@@ -2,80 +2,78 @@
 
 ## Resumen
 
-`szl-receipt-attn` no es un modelo de lenguaje ni un sistema de IA generativa, sino un **kernel de atención fusionada** escrito en Triton, desarrollado por SZL Holdings. Su propósito es proporcionar una implementación de atención eficiente (similar en silueta a FlashAttention) que, además, emite un **recibo SHA3-256** por cada llamada, encadenable opcionalmente para auditoría y trazabilidad. Este enfoque responde a la necesidad de gobernanza en IA: permite verificar de forma criptográfica que una determinada operación de atención se ejecutó con unos parámetros concretos, sin depender de la confianza en el entorno de ejecución.
+`SZLHOLDINGS/szl-receipt-attn` no es un modelo de lenguaje, sino un repositorio de Hugging Face de tipo "card-only" que actua como puntero a un kernel. Segun la propia model card, auditada el 21 de diciembre de 2026, el repositorio contiene 12 ficheros y 640.130 bytes en total, exclusivamente tarjeta de modelo, licencia, avisos, activos graficos y recibos de auditoria. No hay pesos, no hay codigo fuente ejecutable y nada del contenido puede cargarse como modelo.
 
-El kernel está publicado en Hugging Face como un repositorio de código fuente (librería `kernels`) y en GitHub como espejo canónico. Según la model card, el estado actual es `import-LIVE` en CPU (medido el 2026-08-28), mientras que la ejecución en GPU no está disponible (sin cubin y sin pruebas temporizadas). No se trata de un modelo con pesos, sino de una pieza de infraestructura para cómputo verificable. La licencia es Apache-2.0.
+El nombre del repositorio alude a un kernel de atencion ("receipt-attn") cuya implementacion real reside en otro lugar: la libreria `kernels` de Hugging Face (version 0.16 y posteriores) solo carga kernels desde el repositorio de kernels `kernels/SZLHOLDINGS/szl-receipt-attn`, y la fuente de verdad del codigo esta en el repositorio de GitHub `szl-holdings/szl-receipt-attn`. Su relevancia practica es, por tanto, la de un marcador de redireccion y un ejemplo de auditoria de organizacion: la organizacion SZLHOLDINGS publico un audit org-wide de sus 401 repositorios en `SZLHOLDINGS/wave-logs`, bajo `mesh/2026-12-21/org-model-audit/`, que identifica este repositorio como no cargable.
 
-En el contexto de la IA, este kernel se enmarca en la iniciativa de SZL Holdings de construir "infraestructura de IA gobernada", donde las decisiones de un agente pueden ser inspeccionadas y probadas. Aunque no ofrece capacidades de razonamiento o generación, su relevancia radica en la capa de auditoría que aporta a los pipelines de atención.
+No se dispone de arquitectura, tamano de parametros, contexto ni datos de entrenamiento porque el artefacto no es un modelo. Cualquier evaluacion tecnica del kernel debe hacerse consultando el repositorio de kernels o el repositorio de GitHub enlazados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernel Triton de atención fusionada (tiled, estilo FlashAttention) |
-| Parametros totales | No aplica (no es un modelo con pesos) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No aplica |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No aplica (repositorio de código fuente) |
+| Arquitectura | no disponible (repositorio card-only, sin pesos ni codigo; el nombre sugiere un kernel de atencion) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (no contiene pesos; 12 ficheros, 640.130 bytes, solo tarjeta, licencia, avisos, activos y recibos) |
 
 ## Arquitectura y entrenamiento
 
-El kernel implementa una atención escalada por producto punto (SDPA) con enmascaramiento causal, siguiendo una estructura de tiles (bloques) similar a FlashAttention. La implementación está escrita en Triton y se integra como una extensión de PyTorch a través del módulo `szl_receipt_attn`. No hay pesos entrenados ni proceso de entrenamiento; es una función pura que toma `q`, `k`, `v` y un parámetro `causal` y devuelve la salida de atención junto con un objeto `ReceiptChain` que acumula los recibos.
+No hay arquitectura de modelo que describir: el repositorio no almacena pesos ni codigo fuente del kernel. La model card indica explicitamente que la carga debe hacerse a traves de la libreria `kernels` (0.17.2 o superior, con `torch`), mediante `get_kernel("SZLHOLDINGS/szl-receipt-attn", version=1, trust_remote_code=True)`, y que el flujo `hf-kernel-publish` del repositorio de GitHub construye el kernel, lo verifica con `get_kernel` y actualiza este puntero.
 
-La característica distintiva es la emisión de un recibo SHA3-256 por cada llamada, que se puede encadenar opcionalmente. Esto permite verificar posteriormente que la operación se ejecutó con los tensores de entrada exactos y el modo causal especificado. El repositorio incluye una función `selfcheck` que compara la salida con la referencia de PyTorch (`torch_reference`) y reporta `max_abs_vs_sdpa=0.0`, lo que indica que la salida coincide exactamente con la atención estándar de PyTorch. No se documentan innovaciones adicionales en el entrenamiento, ya que no existe.
+La card advierte ademas de que los commits de este repositorio de modelo no constituyen revisiones del kernel. No se han publicado datos de entrenamiento, composicion del dataset, ni tecnicas de ajuste (RLHF, DPO u otras), porque no existe un proceso de entrenamiento asociado a este artefacto.
 
 ## Capacidades
 
-- Ejecución de atención causal y no causal sobre tensores `q`, `k`, `v` de forma eficiente mediante tiles de Triton.
-- Emisión de un recibo SHA3-256 por cada llamada, encadenable en un `ReceiptChain` para trazabilidad.
-- Verificación de integridad mediante `selfcheck`, que compara la salida con la referencia de PyTorch.
-- Integración con PyTorch a través de `get_kernel` desde Kernel Hub, con soporte para `backend="cpu"`.
-- Compatibilidad con el ecosistema Triton para compilación en tiempo de ejecución.
-- No incluye capacidades de generación de texto, razonamiento, código, visión ni tool calling.
+- El repositorio no ofrece capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, audio ni multilingues.
+- No soporta tool calling ni function calling: no es un modelo.
+- No soporta agentes ni razonamiento multi-paso.
+- La unica funcionalidad operativa documentada es la carga de un kernel mediante `kernels.get_kernel` con `version=1` y `trust_remote_code=True`, siempre que se apunte al repositorio `kernels/SZLHOLDINGS/szl-receipt-attn`.
+- Los activos graficos (logotipo SZL Orbit) se distribuyen bajo CC BY 4.0 con aviso de marca registrada separado.
 
 ## Casos de uso
 
-- **Auditoría de inferencias de modelos**: en un pipeline de IA donde se necesita demostrar que una determinada atención se calculó con unos valores específicos, el recibo SHA3-256 sirve como prueba criptográfica. Por ejemplo, en cumplimiento normativo para sistemas de IA de alto riesgo.
-- **Trazabilidad de decisiones de agentes**: un agente que ejecuta múltiples pasos de atención puede encadenar recibos para reconstruir la secuencia exacta de operaciones, útil para depuración forense o análisis post-mortem.
-- **Verificación de integridad en entornos distribuidos**: al ejecutar atención en múltiples nodos, los recibos permiten confirmar que cada nodo realizó el cálculo esperado, sin necesidad de reenviar los tensores completos.
-- **Pruebas de regresión en kernels**: los desarrolladores de kernels de atención pueden usar `selfcheck` y los recibos para validar que una nueva optimización produce resultados idénticos a la referencia de PyTorch.
-- **Cumplimiento de políticas de gobernanza de IA**: organizaciones que requieren que cada operación de atención quede registrada de forma inmutable pueden integrar este kernel en sus infraestructuras.
-- **Investigación en atención verificable**: para experimentos donde se necesita comparar diferentes implementaciones de atención y demostrar que producen el mismo resultado, el recibo y el `selfcheck` proporcionan una base objetiva.
+- Auditoria de repositorios de Hugging Face: usar este repositorio como caso de estudio de un artefacto "card-only" detectado por el audit org-wide de SZLHOLDINGS, comprobando que el tamano del repo (0.0 GB) y la ausencia de safetensors o GGUF confirman que no es cargable.
+- Localizacion de kernels de atencion: si un equipo necesita el kernel real, la carga correcta se hace con `get_kernel` apuntando a `kernels/SZLHOLDINGS/szl-receipt-attn`, no descargando este repositorio.
+- Trazabilidad de publicaciones: el flujo `hf-kernel-publish` del repo de GitHub actualiza este puntero, por lo que puede usarse para verificar que revision de kernel corresponde a una version publicada.
+- Gobernanza de licencias: el repositorio separa la licencia del codigo (apache-2.0) de la de los activos de marca (CC BY 4.0 con notice de marca), util como referencia para politicas de cumplimiento.
+- Formacion interna: sirve para ensenar a distinguir un repositorio de modelo de un repositorio de kernel en el ecosistema de Hugging Face y por que `trust_remote_code` exige revision previa.
+- Monitorizacion de repositorios huerfanos: la fecha de auditoria (2026-12-21) y el tag `szl-audit:2026-12-21` permiten automatizar alertas sobre repositorios sin contenido cargable en una organizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que no hay mediciones de tokens por segundo ni de consumo energético. El único dato de rendimiento es la verificación de exactitud (`max_abs_vs_sdpa=0.0`) y el estado `import-LIVE` en CPU, pero sin cifras de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos ni codigo, por lo que no hay mediciones de precision, latencia ni throughput asociadas a este artefacto.
 
 ## Requisitos de hardware
 
-- **CPU**: el kernel está verificado y operativo en CPU, con `import-LIVE` medido. No se especifican requisitos mínimos de CPU, pero al ser Triton, se espera una arquitectura x86-64 moderna con soporte AVX2 o similar.
-- **GPU**: actualmente **no disponible**. La model card indica que no hay cubin (binarios CUDA) ni ejecución en GPU probada. Por tanto, no se recomienda su uso en GPU en este estado.
-- **Dependencias**: requiere PyTorch y Triton (versión `0.16.1` según el estado). La integración se realiza mediante `get_kernel` de Kernel Hub.
-- **Despliegue**: se puede cargar como módulo Python (`szl_receipt_attn`) o mediante `get_kernel("SZLHOLDINGS/szl-receipt-attn", revision="main", trust_remote_code=True)`.
-- **Latencia y throughput**: no se han publicado estimaciones.
+- VRAM para inferencia: no disponible; no hay pesos que cargar.
+- GPU recomendadas: no disponible; la card no especifica requisitos de GPU para el kernel real.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la unica via documentada es la libreria `kernels` (>= 0.17.2) junto con `torch`, mediante `get_kernel("SZLHOLDINGS/szl-receipt-attn", version=1, trust_remote_code=True)`. No aplica vLLM, llama.cpp, Ollama ni TGI, al no existir un modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay una categoría de "modelos" comparable, ya que esto es un kernel de atención. Se puede comparar con otras implementaciones de atención como FlashAttention o SDPA de PyTorch, pero no se dispone de datos de rendimiento publicados para `szl-receipt-attn`. La principal diferencia es la emisión de recibos SHA3-256, que añade una capa de auditoría no presente en las implementaciones estándar. No se han publicado comparativas con FlashAttention u otros kernels.
+No disponible. No se conocen modelos comparables porque este repositorio no es un modelo; su equivalente funcional seria el repositorio de kernels `kernels/SZLHOLDINGS/szl-receipt-attn`, que no es un modelo de lenguaje y no admite comparacion en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo**: no contiene pesos, no genera texto ni realiza ninguna tarea de IA por sí mismo. Es una pieza de infraestructura.
-- **GPU no disponible**: actualmente solo funciona en CPU; la ejecución en GPU no está probada ni soportada.
-- **Sin benchmarks**: no hay métricas de rendimiento, lo que impide evaluar su eficiencia frente a alternativas.
-- **Dependencia de Triton**: requiere una versión específica de Triton (`0.16.1`) y puede haber problemas de compatibilidad con otras versiones.
-- **Riesgo de mal uso**: el recibo SHA3-256 solo garantiza que la operación se ejecutó con los tensores dados; no valida la corrección del modelo ni la calidad de la salida.
-- **Licencia Apache-2.0**: permite uso comercial, pero debe incluirse la atribución correspondiente.
-- **Advertencia de producción**: al ser un kernel relativamente nuevo y sin pruebas exhaustivas en GPU, no se recomienda su uso en entornos de producción críticos sin una validación adicional.
+- El repositorio no contiene pesos ni codigo ejecutable: intentar cargarlo como modelo fallara.
+- La card indica que los commits de este repositorio no son revisiones del kernel; no deben usarse para fijar versiones.
+- `get_kernel` con `trust_remote_code=True` implica ejecucion de codigo remoto: debe revisarse el codigo del kernel antes de usarlo en produccion.
+- La licencia apache-2.0 cubre el repositorio, pero los activos graficos tienen licencia CC BY 4.0 y un aviso de marca registrada (SZL Holdings / Stephen Lutar) que restringe su uso.
+- No hay informacion sobre sesgos, alucinacion, idiomas ni rendimiento porque no existe un modelo subyacente.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y su tamano es de 0.0 GB, coherente con un artefacto de solo documentacion.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face](https://huggingface.co/SZLHOLDINGS/szl-receipt-attn)
-- [Repositorio canónico en GitHub](https://github.com/szl-holdings/szl-receipt-attn)
-- [Organización SZL Holdings en GitHub](https://github.com/szl-holdings)
-- [Documentación de SZL Holdings](https://szl-holdings.github.io/docs-site/)
-- [Developer Hub de SZL Holdings](https://holdings.a-11-oy.com/docs-site/developers/)
-- [SZL-Forge-1.5B-ReceiptAgent en FriendliAI](https://friendli.ai/models/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent)
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receipt-attn
+- Repositorio de kernels (carga real): https://huggingface.co/kernels/SZLHOLDINGS/szl-receipt-attn
+- Codigo fuente en GitHub: https://github.com/szl-holdings/szl-receipt-attn
+- Audit org-wide publicado: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`
+- Activos de marca y licencia CC BY 4.0: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/LICENSE
+- Aviso de marca registrada: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/NOTICE

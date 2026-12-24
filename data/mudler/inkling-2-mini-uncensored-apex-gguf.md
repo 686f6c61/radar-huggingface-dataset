@@ -1,97 +1,99 @@
 # mudler/Inkling-2-Mini-Uncensored-APEX-GGUF
 
 ## Resumen
+Inkling-2-Mini-Uncensored-APEX-GGUF es un conjunto de cuantizaciones GGUF del modelo OpenUncensored/Inkling-2-Mini-Uncensored, una derivada "abliterated" (sin rechazo aprendido) del modelo thinkingmachines/Inkling-2-Mini. Lo publica mudler, responsable del proyecto LocalAI y del proyecto APEX, en un repositorio que agrupa ocho variantes de cuantización para distintos niveles de VRAM, además de archivos auxiliares (proyector de visión y borrador de decodificación especulativa).
 
-Inkling-2-Mini-Uncensored-APEX-GGUF es una colección de cuantizaciones GGUF del modelo OpenUncensored/Inkling-2-Mini-Uncensored, una variante "abliterated" (sin mecanismos de rechazo) del modelo thinkingmachines/Inkling-2-Mini. El trabajo de cuantización lo firma mudler, autor del proyecto LocalAI, dentro de su iniciativa APEX (Adaptive Precision for EXpert Models), orientada a comprimir modelos de arquitectura Mixture-of-Experts (MoE) preservando calidad mediante asignación de precisión por rol de tensor y posición de capa.
+El checkpoint original tiene 26.070.385.152 parámetros (unos 26.000 millones) con arquitectura de mezcla de expertos (MoE). Las cuantizaciones van de 11,34 GB (tier Nano, solo con imatrix) a 20,68 GB (tier Balanced), e incluyen un proyector multimodal en F16 y un borrador DSpark para decodificación especulativa. El modelo se publica bajo licencia Apache 2.0.
 
-El modelo subyacente es un MoE de aproximadamente 26.070 millones de parámetros totales, con pesos originales en BF16 y una versión fuente de unos 19,5 GB en formatos float de 4 y 8 bits. La colección incluye ocho ficheros GGUF organizados en cuatro niveles de calidad (Quality, Balanced, Compact, Mini, Nano) con y sin importance matrix (imatrix), además de un proyector de visión en F16 y un drafter de decodificación especulativa DSpark.
-
-La relevancia actual de esta ficha es doble: por un lado, ofrece una vía práctica de ejecutar un MoE de 26B en hardware de consumo mediante cuantización k-quant con imatrix; por otro, ilustra el ecosistema de derivados "uncensored" y su problemática asociada (ausencia de evaluación, riesgos de contenido y trazabilidad de licencias). El autor advierte explícitamente que se trata de una "unevaluated preview": los ficheros se comprobaron solo para cargar y generar texto coherente, sin ejecutar perplexity, KL ni benchmarks.
+Es relevante ahora porque el autor describe los archivos como una "preview sin evaluar": se comprobó que cargan y producen texto coherente, pero no se han medido perplejidad, KL ni benchmarks. La serie APEX propone cuantizar los expertos enrutados en precisiones más bajas que el resto de tensores según su papel y posición en la red, aprovechando que solo una fracción del MoE se activa por token.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer; derivado de thinkingmachines/Inkling-2-Mini |
-| Parametros totales | 26.070.385.152 (~26,07B) |
+| Arquitectura | Transformador de mezcla de expertos (MoE) |
+| Parametros totales | 26.070.385.152 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF k-quant en cuatro tiers: Quality (20,07 GB), Balanced (20,68 GB), Compact (14,10 GB), Mini (12,36 GB), Nano (11,34 GB); versiones con y sin imatrix; drafter en Q8_0; proyector de visión en F16 |
+| Tipos de cuantizacion | Tiers Quality, Balanced, Compact, Mini y Nano, con y sin imatrix; imatrix propia incluida como `imatrix.gguf` (90.752.000 bytes) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
+Tamaños de los archivos publicados:
+
+| Archivo | Tamano | Uso previsto |
+|---|---|---|
+| Inkling-2-Mini-Uncensored-APEX-Quality.gguf | 20,07 GB | maxima calidad |
+| Inkling-2-Mini-Uncensored-APEX-I-Quality.gguf | 20,07 GB | maxima calidad, imatrix |
+| Inkling-2-Mini-Uncensored-APEX-Balanced.gguf | 20,68 GB | proposito general |
+| Inkling-2-Mini-Uncensored-APEX-I-Balanced.gguf | 20,68 GB | proposito general, imatrix |
+| Inkling-2-Mini-Uncensored-APEX-Compact.gguf | 14,10 GB | GPU de consumo |
+| Inkling-2-Mini-Uncensored-APEX-I-Compact.gguf | 14,10 GB | GPU de consumo, imatrix |
+| Inkling-2-Mini-Uncensored-APEX-I-Mini.gguf | 12,36 GB | pequeno, solo imatrix |
+| Inkling-2-Mini-Uncensored-APEX-I-Nano.gguf | 11,34 GB | el mas pequeno, solo imatrix |
+
 ## Arquitectura y entrenamiento
+La arquitetura es de mezcla de expertos (MoE), según las etiquetas del repositorio y el texto de la model card. La cuantización APEX ("Adaptive Precision for EXpert Models") asignia precisiones distintas según el papel del tensor y la posición de la capa: los expertos enrutados concentran la mayor parte de los pesos pero solo unos pocos se activan por token, por lo que toleran precisión más baja. No se dispone de datos sobre número de expertos, top-k de enrutamiento, dimensión del estado oculto ni cabezas de atención.
 
-La arquitectura es un transformer con capas Mixture-of-Experts, según indican las etiquetas del repositorio y la propia metodología APEX, que distingue entre expertos enrutados (la mayor parte de los pesos, pero con activación dispersa por token) y el resto de tensores. El modelo base es una versión abliterated de thinkingmachines/Inkling-2-Mini, es decir, un ajuste que elimina o atenúa la dirección de rechazo del modelo original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
-
-La innovación técnica principal de esta entrega es el esquema de cuantización APEX: en lugar de aplicar una precisión uniforme, asigna bits por rol de tensor y posición de capa, aprovechando que los expertos enrutados toleran menor precisión porque solo unos pocos se activan por token. Las variantes con prefijo `I-` incorporan una importance matrix calculada sobre los propios pesos BF16 de este modelo (no reutilizada del base) a partir de datos de calibración diversos: chat, código, razonamiento, tool-calling, trazas agénticas y Wikipedia. El fichero `imatrix.gguf` pesa 90.752.032 bytes. Además, se incluye un drafter de decodificación especulativa DSpark en Q8_0 (503.890.240 bytes) para `--spec-type draft-dspark` en llama.cpp b12720 o superior, y un proyector de visión F16 (639.348.992 bytes) convertido con `convert_hf_to_gguf.py --mmproj`.
+El modelo base está derivado por "abliteration" (eliminación direccional de las direcciones de rechazo) a partir de thinkingmachines/Inkling-2-Mini. La model card de esta cuantización no documenta el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO. Las cuantizaciones `I-` utilizan una importance matrix calculada sobre los propios pesos BF16 de este modelo (no reutilizada de un modelo distinto), con datos de calibración de chat, código, razonamiento, tool calling, trazas agénticas y Wikipedia. El checkpoint fuente ocupa unos 19,5 GB en pesos de 4 y 8 bits: los tiers Quality y Balanced no son más pequeños que origen, sino que conservan más bits por peso.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno, según la etiqueta `conversational` del repositorio.
-- Razonamiento y generación de código, inferidos de los datos de calibración usados para la imatrix (chat, code, reasoning, tool-calling, agentic traces).
-- Tool calling y function calling: la imatrix incluye trazas específicas de tool-calling y agentic traces, lo que sugiere soporte en el modelo base.
-- Capacidad de visión: se distribuye un proyector multimodal F16 (`mmproj-Inkling-2-Mini-Uncensored-F16.gguf`), lo que habilita entrada de imágenes en llama.cpp.
-- Decodificación especulativa: soporte de drafter DSpark para acelerar la generación en llama.cpp.
-- Modo "uncensored": el ajuste abliterated elimina los mecanismos de rechazo del modelo original; el autor no ha evaluado el comportamiento de rechazo resultante.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional multi-turno (pipeline `conversational`, `endpoints_compatible`).
+- Capacidades de visión mediante el proyector `mmproj-Inkling-2-Mini-Uncensored-F16.gguf`, convertido del checkpoint OpenUncensored con `convert_hf_to_gguf.py --mmproj`.
+- Decodificación especulativa opcional mediante el borrador DSpark Q8_0 (`--spec-type draft-dspark`), derivado del bloque `mtp.safetensors` del checkpoint upstream.
+- Razonamiento y generación de código: el material de calibración de la imatrix incluye chat, código, razonamiento, tool calling y trazas agénticas, aunque el repo no detalla las capacidades efectivas medidas.
+- Comportamiento "uncensored" (abliterated): el autor no ha probado el comportamiento de rechazo del modelo cuantizado.
+- Multilingüe: no disponible (los idiomas no figuran en los metadatos del repositorio).
 
 ## Casos de uso
-
-- Despliegue local en estaciones de trabajo con GPU de consumo: el tier Compact (14,10 GB) o Mini (12,36 GB) permite ejecutar un MoE de 26B en GPUs con 16-24 GB de VRAM mediante llama.cpp u Ollama, algo inviable con los pesos BF16 originales.
-- Asistente conversacional autoalojado sin filtros de contenido: útil en entornos de investigación donde se necesita estudiar el comportamiento del modelo sin capas de rechazo, por ejemplo para análisis de sesgos o de dinámicas de seguridad.
-- Generación de código en pipelines internos: la imatrix calibrada con código y trazas agénticas favorece este uso; puede integrarse en herramientas de autocompletado o revisión con llama.cpp como backend.
-- Automatización agéntica con tool calling: el modelo puede orquestar llamadas a funciones en flujos multi-paso, aprovechando el drafter DSpark para reducir latencia en producción.
-- Procesamiento de documentos con imágenes: gracias al proyector de visión F16, puede emplearse para extracción de información de capturas, diagramas o formularios escaneados en local.
-- Experimentación con cuantización MoE: los distintos tiers (Quality, Balanced, Compact, Mini, Nano) permiten comparar el impacto de la precisión en la calidad de salida, útil para investigadores que estudian técnicas de compresión.
-- Fine-tuning o evaluación de derivados abliterated: al estar en Apache 2.0, sirve como base para estudiar la transferibilidad de la abliteración entre cuantizaciones.
+- Asistente conversacional local con visión: desplegar el tier Compact (14,10 GB) en una GPU de 24 GB junto con el proyector F16 (0,64 GB) para turnos de chat que incluyan capturas o diagramas, usando llama.cpp o LocalAI.
+- Investigación sobre alineación y seguridad: el linaje "abliterated" permite estudiar cómo el paso de abliteración afecta al comportamiento de rechazo y a la calidad general; el repositorio sirve como base reproducible comparando tiers con y sin imatrix.
+- Evaluación de decodificación especulativa: usar el borrador DSpark (0,50 GB) con `--spec-type draft-dspark` en llama.cpp b12720 o posterior para medir la aceleración obtenida frente a generar sin borrador, teniendo en cuenta que el borrador se entrenó contra el modelo upstream, no contra esta derivada abliterada.
+- Servidores de inferencia compatibles con API de endpoints: el repositorio está etiquetado como `endpoints_compatible`, por lo que se puede exponer el GGUF a través de LocalAI o cualquier runtime compatible para pruebas de integración con clientes de chat.
+- Punto de partida para pipelines experimentales de tool calling y trazas agénticas: la imatrix incluyó este tipo de datos, así que el tier Balanced es un candidato razonable para prototipos de agentes; conviene validar la calidad antes de producción dada la falta de benchmarks.
+- Comparativas de cuantización en hardware modesto: el tier Nano (11,34 GB) permite ejecutar el MoE en tarjetas con 12-16 GB y medir el compromiso calidad/tamaño frente a los tiers superiores, sin necesidad de ejecutar el modelo en BF16.
+- Generación de datos sintéticos sobre temas con refusals habituales: el modelo abliterated puede usarse en entornos controlados para obtener completaciones que modelos alineados rechazan, siempre asumiendo la responsabilidad del uso y las obligaciones de Apache 2.0.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que se trata de una "unevaluated preview" y que no se han ejecutado pruebas de perplexity, KL divergence ni benchmarks de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que los archivos son una preview sin evaluar: se comprobó la carga y la coherencia de texto en un prompt corto por tier, un prompt con imagen y una ejecución del borrador, pero no se han calculado perplejidad ni divergencia KL. Tampoco se midió throughput ni latencia.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre 11,34 GB (tier Nano, solo imatrix) y 20,68 GB (tier Balanced con imatrix), según el fichero elegido.
-- Tier Nano (11,34 GB): apto para GPUs de 12 GB como RTX 3060 12 GB o RTX 4070.
-- Tier Mini (12,36 GB) y Compact (14,10 GB): aptos para GPUs de 16 GB como RTX 4060 Ti 16 GB, RTX 4070 Ti Super o RTX 4080.
-- Tiers Quality y Balanced (20,07-20,68 GB): requieren GPUs de 24 GB como RTX 3090, RTX 4090 o A10G; también pueden ejecutarse en A100 40 GB o H100 con holgura.
-- El autor menciona que su hardware local es una NVIDIA DGX Spark con 122 GB de memoria unificada, suficiente para MoEs de 30-50B; los modelos mayores requieren cómputo alquilado en H100/H200/Blackwell.
-- Opciones de despliegue: llama.cpp (versión b12720 o superior para el drafter DSpark), Ollama, y presumiblemente cualquier runtime compatible con GGUF; el repositorio incluye la etiqueta `endpoints_compatible` y está vinculado al equipo de LocalAI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: depende del tier y de la longitud de contexto. El tier Nano (11,34 GB) cabe en 12-16 GB; Compact (14,10 GB) en 16-24 GB; Balanced y Quality (20,07-20,68 GB) en 24 GB o más, con margen para KV cache según contexto. El proyector F16 añade 0,64 GB y el borrador DSpark Q8_0 otros 0,50 GB.
+- GPU recomendadas: cualquier GPU con 24 GB para los tiers Balanced/Quality; tarjetas de 16-24 GB para Compact (RTX 4090, RTX 3090, RTX 5080/5090 o equivalentes); para los tiers mayores también A100/H100/H200. El autor menciona que su equipo local es una NVIDIA DGX Spark con 122 GB de memoria unificada.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con los tiers Compact, Mini y Nano; los tiers Balanced y Quality entran en 24 GB sin contexto largo extenso.
+- Opciones de despliegue: llama.cpp (b12720 o posterior para el borrador dspark), LocalAI, y cualquier runtime GGUF con soporte MoE; Ollama o vLLM no se mencionan en la información disponible.
+- Latencia y throughput estimados: no disponible. La decodificación especulativa con el borrador DSpark es la única optimización de velocidad indicada, sin cifras.
 
 ## Comparativa con modelos similares
+No hay benchmarks publicados para este modelo, por lo que la comparación se limita a disponibilidad y linaje.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored-APEX-GGUF | ~26,07B (MoE) | no disponible | Apache 2.0 | GGUF | Cuantización APEX con imatrix y visión |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | safetensors | Modelo original sin abliterar |
-| OpenUncensored/Inkling-2-Mini-Uncensored | ~26,07B | no disponible | Apache 2.0 | safetensors (BF16, ~19,5 GB en 4/8 bits) | Versión abliterated del anterior |
-| mudler/Inkling-2-Mini-APEX-GGUF | ~26,07B (MoE) | no disponible | Apache 2.0 | GGUF | Cuantización APEX del modelo original sin abliterar |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Inkling-2-Mini-Uncensored-APEX-GGUF (este) | 26,07B totales (MoE) | no disponible | Apache 2.0 | Cuantizaciones APEX GGUF, proyector vision y drafter incluidos; sin evaluar |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Modelo upstream del que deriva el abliterated |
+| OpenUncensored/Inkling-2-Mini-Uncensored | no disponible | no disponible | no disponible | Derivada abliterated sin cuantizar (~19,5 GB en 4/8 bits) |
+| mudler/Inkling-2-Mini-APEX-GGUF | no disponible | no disponible | Apache 2.0 | Mismas cuantizaciones APEX sobre el modelo upstream, sin abliterar |
+| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | Apache 2.0 | Publica un drafter equivalente (SHA-256 idéntico al de este repo) |
 
 ## Limitaciones y advertencias
-
-- Modelo sin evaluar: el autor declara que no se han ejecutado perplexity, KL ni benchmarks; no hay garantía sobre calidad o comportamiento.
-- Comportamiento de rechazo no probado: al ser una variante abliterated, se desconoce el grado real de supresión de rechazos y puede generar contenido sensible sin filtros.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; sin benchmarks no puede cuantificarse su magnitud relativa.
-- Sesgos conocidos: no documentados en la información disponible; los derivados uncensored suelen amplificar sesgos al eliminar capas de alineación.
-- Idiomas soportados no especificados: no hay lista oficial de idiomas, por lo que el rendimiento multilingüe es incierto.
-- Longitud de contexto no disponible: no puede planificarse su uso en tareas de contexto largo sin verificación empírica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías y la responsabilidad sobre el contenido generado recae en el desplegador.
-- Los tiers Quality y Balanced no son más pequeños que el checkpoint fuente (~19,5 GB); se ofrecen por compatibilidad con k-quant, no por ahorro de espacio.
-- El drafter DSpark fue entrenado contra el modelo upstream, no contra esta variante abliterated; su eficacia en la decodificación especulativa puede diferir.
-- El fichero `dspark-Inkling-2-Mini-Q8_0_Old.gguf` solo es compatible con builds antiguos del fork de llama.cpp de Unsloth; no carga en llama.cpp mainline.
+- Preview sin evaluar: no hay perplejidad, KL ni benchmarks; la calidad y el comportamiento del modelo no están garantizados.
+- Comportamiento de rechazo no probado: el autor no verificó si la abliteración eliminó efectivamente los rechazos ni con qué coste en calidad.
+- Alucinación y sesgos: no hay estudios; el origen abliterated puede degradar la calibración y la adherencia a instrucciones de seguridad.
+- Contexto e idiomas desconocidos: los metadatos no indican longitud de contexto ni idiomas soportados.
+- El borrador DSpark se entrenó contra el modelo upstream, no contra esta derivada abliterada; aunque embebding, unembedding, norm y `mtp.safetensors` son byte-idénticos a los del upstream, la eficacia de la decodificación especulativa no está medida en esta variante.
+- El archivo `dspark-Inkling-2-Mini-Q8_0_Old.gguf` solo carga en builds antiguos del fork de llama.cpp de Unsloth; el llama.cpp principal no lo admite. Usar un solo borrador.
+- Licencia Apache 2.0: permite uso comercial con atribución; no hay cláusulas adicionales conocidas, pero el autor del modelo base no ha participado en estas cuantizaciones y su model card sigue siendo responsable del comportamiento del modelo.
+- Los tiers Quality y Balanced no ahorran espacio frente al checkpoint fuente (~19,5 GB); si el objetivo es reducir huella, hay que usar Compact, Mini o Nano.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/mudler/Inkling-2-Mini-Uncensored-APEX-GGUF
-- Modelo base abliterated: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
-- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantización APEX del modelo original: https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF
-- Cuantizaciones de referencia de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Modelo base: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+- Modelo upstream: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Proyecto LocalAI: https://github.com/mudler/LocalAI
 - Proyecto APEX: https://github.com/localai-org/apex-quant
-- LocalAI: https://github.com/mudler/LocalAI
-- Patreon del autor: https://www.patreon.com/cw/mudler
-- Buy Me a Coffee del autor: https://www.buymeacoffee.com/mudler
-- GitHub Sponsors del autor: https://github.com/sponsors/mudler
+- Cuantizaciones APEX del modelo upstream: https://huggingface.co/mudler/Inkling-2-Mini-APEX-GGUF
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Apoyo al autor (Patreon): https://www.patreon.com/cw/mudler
+- Apoyo al autor (Buy Me a Coffee): https://www.buymeacoffee.com/mudler
+- Apoyo al autor (GitHub Sponsors): https://github.com/sponsors/mudler

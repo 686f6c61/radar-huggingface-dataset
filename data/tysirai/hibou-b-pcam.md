@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Hibou-B-PCam es un modelo de clasificación binaria de parches histopatológicos de cáncer de mama, publicado por TysirAI bajo el identificador `tysirai/Hibou-B-PCam`. No es un modelo de lenguaje: es un clasificador de imágenes médicas construido sobre el encoder de visión `histai/hibou-b`, un Vision Transformer fundacional para patología presentado en el artículo de Nechaev et al. (arXiv:2406.05074).
+Hibou-B-PCam es un modelo de clasificacion binaria de imagenes histopatologicas desarrollado por TysirAI sobre el encoder Hibou-B de HistAI. Concretamente, detecta tejido metastasico en el centro de un parche de la base de datos PatchCamelyon (PCam). El modelo combina un Vision Transformer B/16 preentrenado en laminas histopatologicas con una cabeza lineal de regresion logistica, y se publica como un paquete "hosted" en la libreria `tysirai`.
 
-La arquitectura es un esquema de dos etapas: el encoder ViT `hibou-b` permanece congelado y sobre sus características se ajusta una regresión logística (scikit-learn) con estandarización incorporada en la cabeza, regularización C = 0,0001, entrenada sobre el split de entrenamiento de PCam (262.144 parches). La tarea concreta es detectar tejido metastásico en el centro de un parche PCam, con salida de logits, probabilidades y etiqueta.
+El modelo es relevante porque muestra un caso de uso muy concreto de reutilizacion de un encoder fundacional de patologia: el encoder permanece congelado y solo se ajusta una cabeza lineal sobre las 262.144 imagenes del split de entrenamiento de PCam. El resultado declarado es una accuracy de 93,46 % y un AUROC de 98,4 % en el split de test, con una licencia Apache-2.0 en codigo y pesos y un uso restringido a investigacion.
 
-Su relevancia es acotada pero clara: demuestra un flujo de trabajo reproducible de adaptación de un encoder fundacional de patología a una tarea concreta con una cabeza lineal, con métricas publicadas en PCam (accuracy 0,935, AUROC 0,984) y con la advertencia explícita de uso solo en investigación, no para diagnóstico.
+No se trata de un modelo generativo: su unica tarea es la clasificacion multiclase (en la practica, dos clases) de parches histopatologicos, con entradas de tipo imagen y salidas de logits, probabilidades y etiqueta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (encoder `histai/hibou-b` congelado) + cabeza de regresión logística lineal |
-| Parametros totales | no disponible (el repositorio solo contiene la cabeza; el encoder se carga desde `histai/hibou-b`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
+| Arquitectura | Vision Transformer (ViT-B/16, encoder Hibou-B) con cabeza lineal de regresion logistica |
+| Parametros totales | no disponible (el tamano del repo es 0.0 GB porque los pesos del encoder se cargan de forma externa) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision por parches) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (clasificación de imágenes) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento CC0-1.0 |
-| Formato de pesos | safetensors (solo la cabeza; el encoder se referencia externamente por commit) |
+| Idiomas soportados | no disponibles (no aplica) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento CC0-1.0 |
+| Formato de pesos | safetensors (encoder externo en `histai/hibou-b`, commit `7fdc8cce`); la carpeta del modelo solo contiene la cabeza lineal |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un encoder ViT fundacional de patología, `histai/hibou-b` (commit `7fdc8cce365ebfd9e7e60ee6ee9a8d4d59388f3c`), que se mantiene congelado, con una cabeza lineal de clasificación. La cabeza es una regresión logística de scikit-learn sobre características estandarizadas, con la estandarización plegada dentro de la cabeza y coeficiente de regularización C = 0,0001. El ajuste se realizó sobre el split de entrenamiento de PCam (262.144 parches) y la selección de C se hizo por accuracy en el split oficial de validación.
+El modelo reutiliza el encoder Hibou-B de HistAI (Nechaev et al., arXiv:2406.05074), un ViT-B/16 preentrenado en laminas histopatologicas. Sobre ese encoder congelado se ajusta una cabeza lineal: una regresion logistica de scikit-learn sobre caracteristicas estandarizadas, con la estandarizacion integrada en la cabeza, hiperparametro `C = 0.0001`, entrenada sobre el split de entrenamiento de PCam (262.144 parches). El valor de `C` se eligio maximizando la accuracy en el split de validacion oficial.
 
-El preentrenamiento del encoder procede de diapositivas histológicas no divulgadas de `histai/hibou-b`; el ajuste de la cabeza usa el conjunto `tysirai/PatchCamelyon-Cls@v1`. La receta está documentada en `src/tysirai/packs/histo/recipes/hibou-b-pcam-v1.yaml`. Los pesos del encoder no se alojan en este repositorio: el grafo los carga desde `histai/hibou-b` en el commit indicado y verifica su SHA-256. El repositorio de `histai/hibou-b` está restringido (gated), por lo que es necesario aceptar sus términos en el Hub y configurar un token de Hugging Face.
+El encoder no se copia en el repositorio: el grafo lo carga desde `histai/hibou-b` en el commit `7fdc8cce` y verifica su SHA-256. Ese repositorio es de acceso restringido, por lo que es necesario aceptar sus terminos en Hugging Face y configurar un token. El modelo esta pensado para GPU: en CPU, el autocast en float16 resulto unas diez veces mas lento que float32, y los kernels de precision reducida de torch han provocado fallos por instruccion ilegal en algunas CPU (incidencia #403), por lo que en CPU conviene fijar el `dtype` del nodo `enc` a float32.
 
 ## Capacidades
 
-- Clasificación binaria de parches histopatológicos de mama (tejido metastásico en el centro del parche PCam).
-- Salida de logits (`cls:logits`, tensor B×C), probabilidades opcionales (`cls:probs`) y etiqueta opcional (`cls:label`, int64).
-- Entrada de tipo imagen (`images`).
-- Inferencia mediante la librería `tysirai` con carga desde el Hub (`tysirai.load("hf://tysirai/Hibou-B-PCam@v1")`).
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: es un clasificador de visión especializado.
+- Clasificacion binaria de parches histopatologicos de PCam: deteccion de tejido metastasico en el centro del parche.
+- Salidas de logits (`cls:logits`, tensor `(B, C)`), probabilidades opcionales (`cls:probs`) y etiqueta opcional (`cls:label`, int64).
+- Entrada de tipo imagen; procesamiento por lotes (dimension `B`).
+- No soporta generacion de texto, tool calling ni agentes: es un clasificador de vision puro.
+- Capacidades multilingues: no aplica.
 
 ## Casos de uso
 
-- Investigación en patología computacional: evaluar la transferibilidad de encoders ViT fundacionales (`hibou-b`) a tareas de clasificación de metástasis en ganglios linfáticos mediante cabezas lineales congeladas.
-- Reproducción de experimentos: la receta y las métricas publicadas permiten reproducir el ajuste de la cabeza sobre PCam y comparar con otros encoders.
-- Línea base (baseline) en pipelines de clasificación de parches: sirve como referencia rápida antes de entrenar modelos más complejos o de ajustar el encoder completo.
-- Filtrado previo en conjuntos de diapositivas: aplicar el clasificador para priorizar parches candidatos a revisión por patólogos en entornos de investigación.
-- Evaluación de métodos de adaptación congelada: comparar el rendimiento de una cabeza logística frente a fine-tuning completo o cabezas MLP sobre el mismo encoder.
-- Docencia y formación: ejemplo reproducible de integración de un encoder gated del Hub con verificación de integridad por SHA-256 y una cabeza ligera.
+- Triaje de laminas en investigacion traslacional: prefiltrar regiones candidatas con sospecha de metastasis antes de la revision por un patologo, usando las probabilidades del modelo para priorizar casos.
+- Construccion de pipelines de analisis de imagen completa (WSI): aplicar el clasificador parche a parche y agregar las predicciones para localizar zonas de interes en la lamina.
+- Validacion de encoders fundacionales de patologia: usar el modelo como referencia de como se comporta Hibou-B en una tarea estandar de deteccion de metastasis, con cifras reproducibles sobre PCam.
+- Docencia y formacion en patologia computacional: demostrar el flujo de ajuste de una cabeza lineal sobre un encoder congelado y evaluar su rendimiento con accuracy, AUROC, balanced accuracy y F1 macro.
+- Generacion de etiquetas automaticas a gran escala en conjuntos histopatologicos no etiquetados, con revision humana posterior y umbral de confianza ajustable a partir de `cls:probs`.
+- Experimentos de benchmarking de modelos de patologia: el modelo se integra en el board `TysirAI histo-pcam board 2026.2` y permite comparaciones con otros encoders evaluados bajo el mismo protocolo `histo/pcam@v1`.
+- Deteccion de falsos negativos en conjuntos de control: aplicar el modelo a parches etiquetados como negativos para localizar posibles errores de anotacion en el conjunto de datos.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas en el protocolo PCam (`histo/pcam@v1`):
+Resultados declarados por el autor en el `model-index` de la model card para la tarea `medical/classification/multiclass` sobre PCam (tipo `tysirai/PatchCamelyon-Cls`, split test, revision v1):
 
-| Metrica | Valor |
-|---|---|
-| Accuracy | 0,935 (intervalo del 95 %: 0,932 a 0,937) |
-| AUROC | 0,984 |
-| Balanced accuracy | 0,935 |
+| Metrica | Valor | Verificado |
+|---|---|---|
+| Accuracy | 93,46 % | No |
+| AUROC | 98,4 % | No |
+| Balanced accuracy | 93,46 % | No |
+| F1 macro | 93,45 % | No |
 
-No se han publicado resultados comparativos frente a otros modelos en la información disponible.
+El autor indica ademas, en las notas de la model card, un intervalo de confianza del 95 % para la accuracy de 0,932 a 0,937 sobre el protocolo `histo/pcam@v1`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no incluye el encoder; el consumo depende de `histai/hibou-b`, cuyos pesos se cargan externamente).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: librería `tysirai` (carga desde el Hub con token de Hugging Face por el acceso restringido de `histai/hibou-b`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El modelo esta pensado para GPU; en CPU el rendimiento cae de forma significativa (el autocast en float16 fue unas diez veces mas lento que float32 en ViT-B/16 con timm y torch 2.15).
+- En CPU conviene fijar `dtype` a float32 por la incidencia #403 de kernels de precision reducida que han provocado fallos en algunas CPU.
+- No disponible la VRAM estimada en la informacion proporcionada; el tamano de los pesos del encoder no se detalla en la ficha.
+- No disponibles GPU recomendadas ni compatibilidad con consumer GPU en la informacion proporcionada.
+- Opciones de despliegue: la libreria `tysirai` con `tysirai.load("hf://tysirai/Hibou-B-PCam@v1")`; requiere token de Hugging Face por el acceso restringido a `histai/hibou-b`. No se documentan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la información proporcionada. Como referencia contextual, el modelo se apoya en el encoder `histai/hibou-b` de la familia Hibou (Nechaev et al., arXiv:2406.05074), pero no se han publicado métricas frente a otros clasificadores de PCam en esta ficha.
-
-| Modelo | Parametros | Contexto | Rendimiento en PCam | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/Hibou-B-PCam | no disponible (solo cabeza) | no aplica | accuracy 0,935; AUROC 0,984 | Apache-2.0 | Hugging Face (encoder gated) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no identifica modelos comparables con cifras bajo el mismo protocolo `histo/pcam@v1`.
 
 ## Limitaciones y advertencias
 
-- Uso solo en investigación; el propio autor indica explícitamente que no es apto para diagnóstico.
-- El encoder `histai/hibou-b` está restringido (gated): es necesario aceptar sus términos en el Hub y disponer de un token de Hugging Face para cargarlo.
-- El repositorio solo contiene la cabeza lineal; los pesos del encoder no se copian y se verifican por SHA-256 en el commit `7fdc8cce365ebfd9e7e60ee6ee9a8d4d59388f3c`, por lo que cualquier cambio en el repositorio externo puede afectar a la carga.
-- El preentrenamiento del encoder se realizó sobre diapositivas no divulgadas, lo que limita la trazabilidad completa de los datos.
-- Modelo especializado en una única tarea (clasificación binaria de parches PCam); no generaliza a otras modalidades ni a texto.
-- Riesgo de sesgo y de generalización fuera de la distribución de PCam no evaluado en la información disponible.
-- Sin datos publicados de cuantización, latencia ni requisitos de hardware.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- Uso exclusivo en investigacion: la propia model card indica "Research use only; not for diagnosis". No debe usarse para diagnostico clinico.
+- Riesgo de alucinacion y sesgos: no disponibles datos especificos; el modelo es un clasificador y puede fallar en dominios distintos al de PCam (preparaciones, tinciones o escaneres diferentes).
+- Acceso restringido al encoder: los pesos de `histai/hibou-b` no estan alojados por TysirAI; hay que aceptar sus terminos en Hugging Face, configurar un token y validar el SHA-256 del commit `7fdc8cce`.
+- Dependencia externa: si el repositorio `histai/hibou-b` o el commit cambian o desaparecen, la carga del modelo se rompe.
+- La carpeta del modelo solo contiene la cabeza lineal; sin el encoder externo el modelo no es funcional.
+- Licencia: Apache-2.0 en codigo y pesos; datos de entrenamiento CC0-1.0. No obstante, la clausula de uso solo en investigacion debe respetarse en produccion.
+- Rendimiento en CPU pobre y propenso a fallos de precision reducida en algunas arquitecturas; se recomienda GPU o float32 en CPU.
+- Los resultados de benchmarks declarados no estan verificados (`verified: false`), y el intervalo de accuracy del protocolo oficial no coincide exactamente con el valor puntual declarado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tysirai/Hibou-B-PCam
-- Encoder externo: https://huggingface.co/histai/hibou-b
-- Pesos del encoder (commit fijado): https://huggingface.co/histai/hibou-b/resolve/7fdc8cce365ebfd9e7e60ee6ee9a8d4d59388f3c/model.safetensors
-- Artículo: https://arxiv.org/abs/2406.05074
-- Código original: https://github.com/HistAI/hibou
+- Paper: Nechaev et al., Hibou: A Family of Foundational Vision Transformers for Pathology: https://arxiv.org/abs/2406.05074
+- Codigo original: https://github.com/HistAI/hibou
+- Pesos del encoder: https://huggingface.co/histai/hibou-b
+- Dataset de evaluacion: https://huggingface.co/datasets/tysirai/Histopathology-PCam-Leaderboard-results (revision 2026.2)
+- Repositorio de datos de entrenamiento: https://huggingface.co/datasets/tysirai/PatchCamelyon-Cls (revision v1)

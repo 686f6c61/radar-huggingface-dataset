@@ -2,59 +2,53 @@
 
 ## Resumen
 
-Decido-1-XL es un adaptador LoRA de rango 16 sobre el modelo base DeepSeek-V4-Flash-0731, desarrollado por decido-ai. No es un modelo generativo de propósito general, sino un clasificador especializado en la toma de decisiones estructuradas: recibe un documento y un conjunto de preguntas con opciones (por ejemplo, "¿el cliente pide un reembolso?") y devuelve la opción más probable con puntuaciones calibradas. El adaptador se entrena sobre atención y el experto compartido del modelo base, con 437.000 preguntas de decisión.
+Decido-1-XL es un adaptador LoRA de rango 16 publicado por decido-ai sobre el modelo base DeepSeek-V4-Flash-0731 (284B parámetros totales, 13B activos), orientado a clasificación de decisiones y calibración probabilística. El adaptador se aplica sobre la atención y el experto compartido, y se entrenó con 437.000 preguntas de decisión etiquetadas, lo que lo convierte en la variante de mayor puntuación de la familia Decido 1 en modo de una sola pasada (sin razonamiento explícito).
 
-El modelo forma parte de la familia Decido 1, que abarca variantes desde 0,6B hasta el modelo base de 284B parámetros totales y 13B activos. Decido-1-XL es la variante de mayor tamaño de la familia y requiere un nodo de 4 GPU A100 de 80 GB, lo que lo posiciona como la opción de referencia para entornos con infraestructura dedicada. Su puntuación media en el conjunto de seis grupos de evaluación es de 87,25 (IC del 95 %: 86,22–88,29), frente a los 83,85 del modelo de referencia Jev 1.13.
+Su relevancia radica en que resuelve el problema de convertir un modelo de lenguaje grande en un clasificador de decisiones con puntuaciones calibradas (Brier, ECE) para múltiples etiquetas simultáneas sobre documentos de contexto, algo que los LLM generalistas hacen de forma inestable. El repositorio ocupa 0,2 GB (solo el adaptador, temperaturas y prompts); los pesos del modelo base (~156 GB en FP4/FP8) se descargan desde el repositorio de DeepSeek.
 
-La relevancia de este modelo radica en su enfoque: en lugar de competir en generación de texto, se especializa en clasificación y calibración de decisiones con un harness de evaluación reproducible. Es relevante para equipos que necesitan automatizar decisiones binarias o de múltiples opciones sobre documentos largos con garantías de calibración, aunque su licencia MIT y su dependencia de hardware de gama alta condicionan su adopción.
+La arquitectura heredada es la del modelo base (transformer con mezcla de expertos), y el modelo no incluye ventana de contexto propia: hereda la de DeepSeek-V4-Flash-0731, que no se detalla en la información disponible. Requiere un nodo de 4 GPU A100 de 80 GB para ejecutarse, ya que no existe ruta de CPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (DeepSeek-V4-Flash) con adaptador LoRA de rango 16 sobre atención y experto compartido |
-| Parametros totales | 284B (modelo base); adaptador LoRA de 195 MB |
-| Parametros activos | 13B (modelo base MoE) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), heredada de DeepSeek-V4-Flash-0731; adaptador LoRA de rango 16 sobre atención y experto compartido |
+| Parámetros totales | 284B (modelo base); adaptador LoRA de 195 MB |
+| Parámetros activos | 13B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP4/FP8 para el modelo base (~156 GB); adaptador en safetensors |
+| Tipos de cuantización | FP4/FP8 para los pesos del modelo base; adaptador en safetensors (bf16) |
 | Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT); modelo base en su propio repo |
-| Libreria | peft |
-| Pipeline | text-classification |
-| Tamano del repo | 0,2 GB (solo adaptador) |
-| Inferencia | no (inference: false en model card) |
+| Formato de pesos | safetensors (formato PEFT/LoRA); modelo base descargado aparte en FP4/FP8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4-Flash es un transformer con arquitectura Mixture of Experts (MoE) de 284B parámetros totales y 13B activos. Sobre él se aplica un adaptador LoRA de rango 16 que afecta a las capas de atención y al experto compartido, entrenado con 437.000 preguntas de decisión. El adaptador se distribuye como pesos PEFT en safetensors (195 MB) y requiere descargar el modelo base por separado (~156 GB en FP4/FP8).
+El modelo es un adaptador PEFT de rango 16 insertado en las capas de atención y en el experto compartido del modelo MoE DeepSeek-V4-Flash-0731. El runtime incluido en el paquete `decido-ai` implementa carga en pipeline de 4 etapas con kernels fusionados de expertos en FP4, atención de banda exacta y numeración fp32 para el router y el MoE. El adaptador se entrenó con 437.000 preguntas de decisión supervisadas, orientadas a clasificación con calibración de probabilidades por etiqueta.
 
-El entrenamiento es supervisado en dominio (in-domain supervised): según las propias divulgaciones del autor, se usaron las particiones de entrenamiento de varios datasets cuyas particiones de test/evaluación forman parte de los grupos de benchmark (MASSIVE, VitaminC, tareas Open-Jev). La receta de Decido-1 sin ninguna partición de entrenamiento de un dataset puntuado obtiene 82,04, por debajo de Jev (83,85), por lo que el margen sobre Jev debe interpretarse como supervisado en dominio. El runtime incluye kernels fusionados FP4 para expertos, atención de banda exacta y numérica fp32 en router/MoE, con pipeline de 4 etapas. No se especifica el uso de RLHF o DPO.
+La model card declara explícitamente que el entrenamiento utilizó los conjuntos de entrenamiento de varios datasets cuyos splits de test/evaluación aparecen en los grupos de benchmark (MASSIVE, VitaminC, tareas OpenJev). La receta sin ninguno de esos splits puntúa 82,04, por debajo de Jev 1.13 (83,85), por lo que la mejora debe interpretarse como supervisada en dominio. No se han documentado fases de RLHF, DPO ni decodificación especulativa específicas para el adaptador.
 
 ## Capacidades
 
-- Clasificación de decisiones: dado un documento y un conjunto de preguntas con opciones, devuelve la opción más probable con puntuaciones calibradas.
-- Calibración de probabilidades: el modelo reporta Brier score y ECE competitivos frente a Jev en varias comprobaciones.
-- Preguntas de opción múltiple y binarias sobre documentos largos (1.000 tokens de documento, 5 preguntas en los ejemplos de latencia).
-- Evaluación multi-tarea: cubre los grupos JevBench, Kev, OpenJev (18 tareas), Nimble, VitaminC y MASSIVE-en.
-- Determinismo bit-exacto en repeticiones (0/100 cambios en la prueba de repetibilidad).
-- No soporta generación de texto libre, tool calling, agentes ni razonamiento multi-paso: es un modelo de clasificación, no un LLM generativo.
-- Capacidades multilingües limitadas al inglés (language: en).
-- No dispone de modo thinking, visión ni audio.
+- Clasificación de decisiones multi-etiqueta sobre documentos largos: recibe un documento y un conjunto de preguntas binarias (por ejemplo, `{"refund": "Is the customer asking for a refund?"}`) y devuelve puntuaciones calibradas.
+- Calibración probabilística: métricas Brier y ECE comparables a Jev 1.13 en 3 de 5 comprobaciones (Brier) y 3 de 5 (ECE), con un 4,0% de inversiones por orden de opciones en el conjunto agrupado.
+- Modo de una sola pasada (no-reasoning): es la variante Decido más fuerte sin razonamiento explícito, con puntuación media de seis grupos de 87,25.
+- Clasificación con precisión determinista: repetibilidad bit-exacta (0 de 100 cambios) en ejecuciones repetidas.
+- Capacidad multilingüe limitada al inglés (etiqueta de idioma del repo: en).
+- Soporte de generación de texto, tool calling, agentes, visión o audio: no disponible (el modelo es un adaptador de clasificación, no un LLM conversacional de propósito general).
+- Etiquetas think: no aplica; la model card describe el modelo como single-pass, sin razonamiento.
 
 ## Casos de uso
 
-- Clasificación de solicitudes de atención al cliente: el modelo recibe el texto de la conversación y un conjunto de preguntas (por ejemplo, "¿el cliente pide un reembolso?", "¿el cliente está enfadado?") y devuelve la opción más probable con calibración, lo que permite enrutar tickets automáticamente con umbrales de confianza.
-- Moderación de contenido con decisiones binarias: clasificar documentos o mensajes según políticas predefinidas, usando las puntuaciones calibradas para decidir cuándo escalar a revisión humana.
-- Análisis de documentos legales o contractuales: extraer decisiones estructuradas (tipo de cláusula, presencia de obligaciones) sobre documentos de hasta 1.000 tokens en los ejemplos del autor, con la ventaja de que el modelo base soporta contexto largo.
-- Etiquetado automático de datasets: usar el modelo para pre-anotar grandes corpus con preguntas de clasificación y revisar solo los casos de baja confianza, aprovechando la calibración reportada.
-- Evaluación de sistemas de decisión: servir como modelo de referencia en pipelines de evaluación de clasificadores, dado su harness reproducible y sus métricas publicadas (Brier, ECE, flips de orden de opciones).
-- Investigación en calibración: estudiar el comportamiento de modelos MoE grandes con adaptadores LoRA en tareas de decisión, gracias a la disponibilidad del adaptador y del runtime empaquetado.
-- Clasificación de intenciones en asistentes conversacionales: mapear la intención del usuario a un conjunto cerrado de acciones antes de invocar un sistema generativo separado.
+- Enrutamiento de tickets de atención al cliente: clasificar cada mensaje en categorías binarias como reembolso, cancelación o queja; el adaptador devuelve una probabilidad por etiqueta, lo que permite fijar umbrales y derivar a agentes humanos solo los casos con confianza baja.
+- Moderación de contenido con umbral calibrado: evaluar si un documento cumple varias políticas simultáneas; la calibración (Brier y ECE) permite presupuestar la tasa de falsos positivos por umbral en lugar de aceptar una salida binaria sin control.
+- Triaje documental en back-office: procesar lotes de contratos o correos con un conjunto fijo de preguntas de decisión, usando ~0,45 A100-segundos por pregunta (~0,126 A100-horas por 1.000 prompts de ~330 tokens) para planificar coste por millar.
+- Anotación asistida de datasets: generar etiquetas iniciales para corpus que luego se revisan; la repetibilidad bit-exacta (0/100 cambios) facilita auditorías y reproducción.
+- Sistemas de ensamblaje con Decido-1: combinar este adaptador con Decido-1 mediante ensemble log-lineal (archivo `E.json`) para 87,08 de media, útil cuando se busca estabilidad en la calibración a costa de duplicar el coste de inferencia.
+- Extracción de decisiones en pipelines de cumplimiento normativo: aplicar preguntas binarias estandarizadas (por ejemplo, si un documento contiene una autorización explícita) sobre documentos largos, con la ventaja de que el modelo base MoE procesa 284B con solo 13B activos, manteniendo el coste por token controlado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (ejecuciones en GPU, bf16):
+Resultados publicados en la model card sobre seis grupos de benchmark (copias congeladas, mismo arnés para todos los modelos). Puntuación = métrica de precisión por grupo y media de los seis.
 
 | Grupo de benchmark | Decido-1-XL (GPU) | Decido-1 (GPU) | Jev 1.13 (publicado) |
 |---|---:|---:|---:|
@@ -64,58 +58,66 @@ Resultados publicados por el autor en la model card (ejecuciones en GPU, bf16):
 | Nimble | 92,55 | 88,30 | 91,84 |
 | VitaminC | 84,97 | 86,98 | 78,46 |
 | MASSIVE | 88,86 | 88,29 | 87,14 |
-| Media de seis grupos | 87,25 | 85,65 | 83,85 |
+| **Media de los seis** | **87,25** | **85,65** | **83,85** |
 
-Comparación pareada frente a Decido-1 sobre las mismas 85.721 unidades: +1,60 (IC del 95 %: +0,53 a +2,64). El ensemble E = Decido-1 ⊕ XL obtiene 87,08. XL por sí solo: Brier ≤ Jev en 3 de 5 comprobaciones, flips de orden de opciones del 4,0 % agrupado. Coste de GPU: ~0,45 segundos A100 por pregunta (0,126 horas A100 por 1.000 prompts de ~330 tokens; pipeline de 4 GPU, ~3.000 tokens/s).
+Otros datos publicados:
+
+- Intervalo de confianza al 95% de la media: 86,22–88,29.
+- Comparación emparejada frente a Decido-1 en las mismas 85.721 unidades: +1,60 [95% +0,53, +2,64].
+- Ensemble Decido-1 ⊕ XL: 87,08.
+- Brier: XL por debajo o igual a Jev en 3 de 5 comprobaciones; falla en Kev v9 (0,252 frente a 0,212). ECE por debajo o igual a Jev en 3 de 5.
+- Inversiones por orden de opciones: 4,0% agrupado en XL; 3,2% en el ensemble.
+- Consistencia del runtime empaquetado: 97,5% de coincidencia en la respuesta principal sobre 79 preguntas registradas, comparado con la ejecución de referencia.
+- Latencia y coste: ~0,45 A100-segundos por pregunta; ~0,126 A100-horas por 1.000 prompts de ~330 tokens; ~3.000 tokens/s con pipeline de 4 GPU.
+- No se reportan resultados de MMLU, HumanEval o GSM8K para este adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base ocupa ~156 GB en FP4/FP8; se necesita un nodo con 4 GPU A100 de 80 GB (320 GB totales) para cargar el modelo base y el adaptador.
-- GPU recomendadas: 4× A100 80 GB (configuración probada de extremo a extremo desde un `pip install` limpio con decido-ai 1.0.2). No hay build para CPU.
-- No cabe en GPU de consumo (RTX 4090, etc.) ni en un solo A100.
-- Opciones de despliegue: paquete `decido-ai` con runtime propio (`decido._vendor.ds`) que incluye cargador A100 con kernels fusionados FP4 para expertos, atención de banda exacta, numérica fp32 en router/MoE y pipeline de 4 etapas. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: ~0,45 segundos A100 por pregunta; ~3.000 tokens/s en pipeline de 4 GPU; 0,126 horas A100 por 1.000 prompts de ~330 tokens. En la comparativa familiar, la latencia de XL se indica como "solo GPU" (~0,45 A100-s por pregunta).
-- Reproducibilidad: en 79 preguntas de evaluación registradas, el mismo top answer se obtiene el 97,5 % de las veces (las numéricas greedy varían ligeramente entre configuraciones de GPU).
+- VRAM estimada: 4 GPU A100 de 80 GB (~320 GB en total) para el modelo base en FP4/FP8 (~156 GB) más el adaptador de 195 MB y el estado del pipeline. No hay versión para CPU.
+- GPU recomendadas: nodo de 4× A100 80 GB, validado de extremo a extremo con `pip install "decido-ai[xl]"` (versión 1.0.2, 2026-11-06). No se indica compatibilidad con H100, RTX 4090 ni otras GPU en la información disponible.
+- GPU de consumo: no cabe en ninguna GPU de consumo; el modelo base solo ya ocupa ~156 GB.
+- Opciones de despliegue: el paquete `decido-ai` con el runtime `decido._vendor.ds` (cargador de A100 con kernels FP4 fusionados, pipeline de 4 etapas). No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~3.000 tokens/s en el nodo de 4 GPU; ~0,45 A100-s por pregunta. No se proporcionan cifras de latencia por pregunta en el nodo completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parámetros | Contexto | Puntuación seis grupos | Licencia | Hardware |
+| Modelo | Base | Parámetros | Contexto | Puntuación (seis grupos) | Licencia | Ejecución |
 |---|---|---|---|---|---|---|
-| Decido-1-XL | DeepSeek-V4-Flash | 284B totales / 13B activos | no disponible | 87,25 | MIT | 4× A100 80 GB |
-| Decido-1-Max | Gemma-4-26B-A4B | 26B totales / 4B activos | no disponible | 89,23 | MIT | Laptop (lento) o GPU bf16 |
-| Decido-1-Think | Gemma-4-26B-A4B | 26B totales / 4B activos | no disponible | 88,71 | MIT | Laptop (lento) o GPU |
-| Decido-1 | Gemma-4-26B-A4B | 26B totales / 4B activos | no disponible | 85,38 (CPU) / 85,65 (GPU) | MIT | CPU 32 GB+ RAM o GPU |
-| Jev 1.13 (referencia) | no disponible | no disponible | no disponible | 83,85 | no disponible | no disponible |
+| **Decido-1-XL** | DeepSeek-V4-Flash-0731 | 284B totales / 13B activos | no disponible | 87,25 (GPU) | MIT | 4× A100 80 GB |
+| Decido-1-Max | Gemma-4-26B-A4B | 26B (A4B) | no disponible | 89,23 (GPU) | no disponible | Portátil (lento) o GPU dedicada |
+| Decido-1-Think | Gemma-4-26B-A4B | 26B (A4B) | no disponible | 88,71 (GPU) | no disponible | Portátil (lento) o GPU |
+| Decido-1 | Gemma-4-26B-A4B | 26B (A4B) | no disponible | 85,38 (CPU) | no disponible | CPU de portátil con 32 GB+ de RAM o GPU |
+| Jev 1.13 | no disponible | no disponible | no disponible | 83,85 (publicado) | no disponible | no disponible |
 
-Decido-1-XL es el modelo de mayor tamaño de la familia y el que menor puntuación obtiene entre las variantes GPU de gama alta (Max: 89,23; Think: 88,71), pero supera a Decido-1 (85,65 en GPU) y a Jev 1.13 (83,85). Su ventaja frente a Max y Think es la base DeepSeek-V4-Flash, con mayor capacidad de parámetros totales, aunque su coste de hardware es mucho mayor.
+El resto de variantes de la familia (Decido-1-Fast, Decido-1-Ultra, Decido-Web 3, Decido-Vision v2) no se detallan en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento supervisado en dominio: se usaron particiones de entrenamiento de datasets cuyas particiones de test forman parte de los benchmarks (MASSIVE, VitaminC, tareas Open-Jev). El margen sobre Jev debe leerse como supervisado en dominio; Jev se evaluó zero-shot. La receta sin esas particiones obtiene 82,04, por debajo de Jev.
-- Las cifras de Jev provienen de la ejecución publicada por AutoTrust, con una dispersión entre ejecuciones de hasta 1,6 puntos; no son una ejecución propia.
-- Solo inglés: el modelo declara `language: en` y no se documentan capacidades multilingües.
-- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni generación de texto libre. Su uso está acotado a clasificación y calibración.
-- Requiere hardware de gama alta (4× A100 80 GB) y no tiene build para CPU; el modelo base (~156 GB) debe descargarse por separado.
-- Riesgo de alucinación en el sentido de asignar una opción con alta confianza cuando el documento no contiene información suficiente; la calibración reportada (Brier ≤ Jev en 3 de 5 comprobaciones, ECE ≤ Jev en 3 de 5) no elimina este riesgo.
-- Flips de orden de opciones del 4,0 % agrupado: la respuesta puede depender del orden en que se presentan las opciones.
-- Licencia MIT permite uso comercial, pero el modelo base DeepSeek-V4-Flash tiene su propia licencia que debe verificarse por separado.
-- El adaptador no incluye el modelo base: el repositorio solo contiene 195 MB de pesos, temperaturas y el bundle de prompts.
-- No se han publicado datos sobre sesgos demográficos o culturales en la información disponible.
+- Supervisión en dominio: el entrenamiento incluyó splits de train de datasets cuyos test están en los benchmarks (MASSIVE, VitaminC, tareas OpenJev). Sin esos datos la receta puntúa 82,04, por debajo de Jev 1.13 (83,85). La ventaja sobre Jev debe leerse en ese contexto; Jev se evaluó zero-shot.
+- Las cifras de Jev proceden de la ejecución publicada por AutoTrust, no de una ejecución con el arnés propio; la variación entre ejecuciones de Jev llega a 1,6 puntos.
+- OpenJev se evalúa sobre 18 de sus 19 tareas; el pool de reranking de GSM8K queda fuera.
+- Sesgo de idioma: el modelo solo declara inglés. No hay evaluación en castellano ni en otros idiomas.
+- Riesgo de alucinación en clasificación: el adaptador devuelve probabilidades, no texto libre, pero puede asignar alta confianza errónea en etiquetas fuera de dominio; la model card no documenta análisis de sesgos ni de dominios fuera de distribución.
+- Calibración no uniforme: Brier falla frente a Jev en 2 de 5 comprobaciones (Kev v9: 0,252 frente a 0,212) y ECE falla en 2 de 5. Las inversiones por orden de opciones alcanzan el 4,0%.
+- Requisito de hardware muy alto (4× A100 80 GB) y ausencia de ruta de CPU, lo que limita el despliegue a infraestructura de centro de datos.
+- El campo `inference: false` en la model card indica que no se espera inferencia con el pipeline estándar de Hugging Face; hay que usar el paquete `decido-ai`.
+- Licencia MIT, sin restricciones comerciales conocidas, aunque el modelo base DeepSeek-V4-Flash-0731 tiene su propia licencia que debe verificarse por separado.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia independiente de uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/decido-ai/decido-1-xl
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
-- Paquete PyPI: https://pypi.org/project/decido-ai/
 - Documentación y playground: https://getdecido.ai
+- Paquete PyPI: https://pypi.org/project/decido-ai/
 - Colección Decido 1: https://huggingface.co/collections/decido-ai/decido-1-6aed66fd09af05c057795ca8
 - Decido-1: https://huggingface.co/decido-ai/decido-1-26b-a4b
 - Decido-1-Fast: https://huggingface.co/decido-ai/decido-1-fast-1.7b
 - Decido-1-Ultra: https://huggingface.co/decido-ai/decido-1-ultra-0.6b
 - Decido-1-Max: https://huggingface.co/decido-ai/decido-1-max-26b-a4b
 - Decido-1-Think: https://huggingface.co/decido-ai/decido-1-think-26b-a4b
-- Decido-Web v2: https://huggingface.co/decido-ai/decido-web-v2
-- Decido-Web v2-Fast: https://huggingface.co/decido-ai/decido-web-v2-fast
-- Decido-1 web-trained: https://huggingface.co/decido-ai/decido-1-web-26b-a4b
+- Decido-Web 3: https://huggingface.co/decido-ai/decido-web-3
+- Decido-Web 3 Fast: https://huggingface.co/decido-ai/decido-web-3-fast
 - Decido-Vision v2: https://huggingface.co/decido-ai/decido-vision-v2
 - Decido-Vision-1-Fast: https://huggingface.co/decido-ai/decido-vision-1-fast
+- Recursos gráficos de la model card: https://huggingface.co/decido-ai/decido-1-xl/resolve/main/assets/hero.png, https://huggingface.co/decido-ai/decido-1-xl/resolve/main/assets/family.png, https://huggingface.co/decido-ai/decido-1-xl/resolve/main/assets/vs-jev.png

@@ -2,100 +2,114 @@
 
 ## Resumen
 
-ChessTal CNN es una red neuronal convolucional de tamano reducido (1.143.949 parametros, 4,6 MB en formato ONNX) desarrollada por tuliovianna para una tarea muy concreta dentro de la vision por computador aplicada al ajedrez: clasificar una unica casilla de un tablero en una de 13 clases (las 12 piezas mas la casilla vacia). Es la pieza central de un pipeline mas amplio, ChessTal, que convierte la imagen de un diagrama o captura de pantalla de un tablero en una cadena FEN (Forsyth-Edwards Notation), el formato estandar de representacion de posiciones de ajedrez.
+ChessTal CNN es una red neuronal convolucional pequena (1,14 M de parametros, 4,6 MB) desarrollada por tuliovianna que clasifica una casilla individual de un tablero de ajedrez en una de 13 clases: las 12 piezas (blancas y negras) mas la casilla vacia. Es el nucleo de la herramienta ChessTal, cuyo pipeline completo (deteccion del tablero, ajuste de la rejilla, troceado y ensamblado del FEN) convierte una imagen de un tablero en una cadena FEN (Forsyth-Edwards Notation), el formato estandar de posiciones de ajedrez.
 
-El modelo resuelve un problema practico y acotado: extraer posiciones de diagramas impresos en libros y periodicos, capturas de plataformas como chess.com o Lichess, y publicaciones en redes sociales donde el tablero aparece rodeado de otro contenido. Al operar sobre entrada en escala de grises de 64x64 pixeles, se vuelve independiente de los temas de color del tablero, lo que le permite generalizar a diagramas en blanco y negro y a cualquier esquema cromatico en pantalla.
+El modelo esta pensado para diagramas impresos de libros y revistas, diagramas de periodico con casillas oscuras tramadas, capturas de pantalla de plataformas como chess.com o Lichess y publicaciones en redes sociales donde el tablero aparece rodeado de otro contenido. Su entrada en escala de grises es deliberada: elimina la dependencia del tema de color del tablero y mejora la generalizacion a diagramas en blanco y negro y a cualquier esquema de color en pantalla.
 
-Es relevante por su eficiencia: funciona en cualquier CPU en milisegundos, sin necesidad de GPU, y se distribuye con licencia MIT. El pipeline completo (deteccion de tablero, ajuste de rejilla, recorte y ensamblado del FEN) es de codigo abierto, con implementaciones en Python (ONNX Runtime + OpenCV) y en Rust (motor tract, binario unico).
+Su relevancia practica radica en que se ejecuta en CPU en milisegundos sin necesidad de GPU, se distribuye en ONNX (opset 17, float32) con licencia MIT y dispone de implementaciones abiertas del pipeline completo en Python (ONNX Runtime + OpenCV) y en Rust (un unico binario sobre tract).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (3 bloques Conv2D + BatchNorm + MaxPool, Flatten, Dense 128, Dropout 0.5, Dense 13 softmax) |
+| Arquitectura | CNN (3 bloques Conv2D + BatchNorm + MaxPool, seguidos de Flatten, Dense 128 con Dropout 0.5 y Dense 13 con softmax) |
 | Parametros totales | 1.143.949 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 64x64x1) |
-| Tipos de cuantizacion | no disponible (el autor distribuye float32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija de 64x64x1) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en float32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | en (etiqueta de idioma declarada; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17, float32, 4,6 MB); entrenado con Keras 3 / TensorFlow y exportado con tf2onnx |
+| Formato de pesos | ONNX (opset 17, float32, 4,6 MB) |
+
+Detalles adicionales de entrada y salida:
+
+| Parametro | Valor |
+|---|---|
+| Entrada | Tensor float32 `[batch, 64, 64, 1]` (NHWC), escala de grises, pixeles normalizados a 0..1 |
+| Salida | Tensor float32 `[batch, 13]`, probabilidades softmax |
+| Clases | `bb bk bn bp bq br empty wb wk wn wp wq wr` |
+| Framework de entrenamiento | Keras 3 / TensorFlow, exportado con tf2onnx (diferencia maxima frente a Keras: 2 x 10^-6) |
+| Tamano del repositorio | 0,0 GB (solo `modelo_cnn.onnx` y `classes_cnn.json`) |
 
 ## Arquitectura y entrenamiento
 
-La red es una CNN secuencial sencilla pensada para clasificacion de imagenes pequenas. La entrada es un tensor float32 de forma `[batch, 64, 64, 1]` en formato NHWC, en escala de grises con valores normalizados a `0..1`. La salida es un tensor `[batch, 13]` con probabilidades softmax sobre las clases `bb bk bn bp bq br empty wb wk wn wp wq wr`. La arquitectura concreta es: Conv2D 32 (3x3, ReLU) + BatchNorm + MaxPool 2x2, Conv2D 64 (3x3, ReLU) + BatchNorm + MaxPool 2x2, Conv2D 128 (3x3, ReLU) + BatchNorm + MaxPool 2x2, Flatten, Dense 128 (ReLU), Dropout 0.5 y Dense 13 con softmax. La eleccion de entrada en grises es deliberada para independizar el modelo del tema de color del tablero.
+La red es una CNN secuencial de tres bloques convolucionales: Conv2D de 32 filtros (3x3, ReLU) + BatchNorm + MaxPool 2x2, Conv2D de 64 filtros con la misma estructura y Conv2D de 128 filtros con la misma estructura. A continuacion aplana la salida, aplica una capa densa de 128 neuronas con ReLU y Dropout 0,5, y termina en una capa densa de 13 neuronas con softmax. El total es de 1.143.949 parametros en 4,6 MB.
 
-El entrenamiento uso un dataset sintetico de 8.736 casillas (7.280 de entrenamiento y 1.456 de validacion, equilibrado entre las 13 clases). Cada casilla se recorta de tableros renderizados que combinan alrededor de 60 temas de tablero y 70 conjuntos de piezas de chess.com y Lichess, un estilo de periodico impreso con tramado diagonal en las casillas oscuras, coordenadas de tablero (a-h, 1-8) dibujadas dentro de las casillas, resaltados de ultima jugada y puntos de sugerencia, y una simulacion de baja resolucion (reduccion y ampliacion) en el 25 % de las imagenes de entrenamiento. Se dio peso extra al aspecto por defecto de chess.com (tablero verde y piezas Neo). Como aumentacion en tiempo de ejecucion se aplicaron pequenas traslaciones y zoom, cambios de brillo y contraste y ruido gaussiano; no se usaron inversion de color ni volteos porque alterarian la etiqueta. El optimizador fue Adam con entropia cruzada categorica dispersa, tamano de lote 32, parada temprana sobre la perdida de validacion (detenida en la epoca 30) y reduccion de la tasa de aprendizaje al estancarse. El dataset no se distribuye.
+El entrenamiento se realizo sobre un dataset sintetico de 8.736 recortes de casilla (7.280 de entrenamiento y 1.456 de validacion, perfectamente balanceado entre las 13 clases, 112 por clase en validacion). Cada recorte procede de un tablero renderizado que combina unos 60 temas de tablero y 70 conjuntos de piezas de chess.com y Lichess, un estilo de periodico impreso con tramado diagonal en las casillas oscuras, coordenadas del tablero (a-h, 1-8) dibujadas dentro de las casillas con el color de cada plataforma, resaltados de casilla (amarillo de ultimo movimiento, rojo, azul) y puntos de sugerencia de movimiento. En el 25 % de las imagenes de entrenamiento se simulo baja resolucion (reduccion y ampliacion). Se dio peso extra al aspecto por defecto de chess.com (tablero verde con piezas Neo), el mas frecuente en capturas de pantalla.
+
+La aumentacion en linea aplico pequenas traslaciones y zoom (para simular troceados imperfectos), cambios de brillo y contraste y ruido gaussiano. No se usaron inversion de color ni volteos, ya que cambiarian la etiqueta (blanco por negro, piezas invertidas). El optimizador fue Adam con entropia cruzada categorica dispersa, tamano de lote 32, parada temprana sobre la perdida de validacion (detencion en la epoca 30) y reduccion del learning rate a la mitad en meseta. El dataset no se distribuye.
 
 ## Capacidades
 
-- Clasificacion de una casilla de ajedrez en 13 clases (12 piezas mas vacia), con entrada en escala de grises de 64x64.
-- Reconocimiento robusto a temas de color, ya que opera en grises e ignora el esquema cromatico del tablero.
-- Funcionamiento sobre diagramas impresos en blanco y negro con tramado diagonal en casillas oscuras.
-- Funcionamiento sobre capturas de pantalla de plataformas web y de aplicaciones (chess.com, Lichess y otras).
-- Tolerancia a coordenadas de tablero dibujadas dentro de las casillas y a resaltados de ultima jugada y puntos de sugerencia.
+- Clasificacion de una casilla de ajedrez en 13 clases (12 piezas mas casilla vacia) a partir de una imagen en escala de grises de 64x64.
+- Reconocimiento robusto a temas de color: al operar en escala de grises, funciona con tableros de cualquier esquema cromatico, incluidos diagramas impresos en blanco y negro.
+- Reconocimiento de diagramas de periodico con casillas oscuras tramadas.
+- Reconocimiento de capturas de pantalla de chess.com, Lichess y otras plataformas y aplicaciones.
+- Tolerancia a coordenadas del tablero dibujadas dentro de las casillas, resaltados de ultimo movimiento y puntos de sugerencia.
+- Tolerancia a baja resolucion (simulada en el 25 % del entrenamiento).
 - Inferencia en CPU en milisegundos, sin GPU.
-- Integracion como componente de un pipeline mayor que detecta el tablero, ajusta la rejilla, recorta las casillas y ensambla el FEN.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision general ni capacidades multilingues: es un clasificador de imagenes de proposito especifico.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un clasificador de imagenes de proposito especifico.
+- El pipeline completo que la rodea (deteccion del tablero, ajuste de rejilla, troceado y ensamblado del FEN) esta disponible en codigo abierto en Python y Rust.
 
 ## Casos de uso
 
-- Digitalizacion de diagramas de libros y revistas de ajedrez: el modelo clasifica cada casilla de un diagrama escaneado en blanco y negro y, junto con el pipeline de deteccion y ajuste de rejilla, reconstruye la posicion en FEN para su carga en un motor o base de datos.
-- Conversion de capturas de pantalla de chess.com y Lichess en posiciones analizables: al soportar los temas y conjuntos de piezas por defecto de estas plataformas, permite extraer la posicion de una partida capturada y pasarla a un motor de analisis.
-- Extraccion de posiciones de publicaciones en redes sociales: el pipeline localiza el tablero aunque este rodeado de otro contenido y produce el FEN de la posicion mostrada.
-- Archivado y catalogacion de colecciones de diagramas de prensa: el modelo, con su tolerancia al tramado diagonal de periodicos, permite procesar lotes de recortes y asociar a cada uno su FEN para indexacion.
-- Herramientas de accesibilidad y estudio: conversion automatica de diagramas a notacion textual para su lectura por lectores de pantalla o para su inclusion en apuntes y materiales docentes.
-- Componente embebido en aplicaciones de escritorio o moviles: al pesar 4,6 MB y ejecutarse en CPU en milisegundos, puede integrarse en herramientas locales sin dependencia de servicios en la nube, por ejemplo en un editor de posiciones o en un plugin de un visor de libros electronicos.
-- Preprocesado para motores de ajedrez y bases de datos: generacion masiva de FEN a partir de imagenes para alimentar analisis por lotes o para reconstruir partidas historicas a partir de diagramas de prensa.
+- Digitalizacion de posiciones de libros y revistas de ajedrez: el modelo clasifica cada casilla de un diagrama impreso y el pipeline ensambla la cadena FEN, permitiendo importar posiciones historicas a un tablero digital o a una base de datos de partidas sin transcripcion manual. El entrenamiento con tramado diagonal en casillas oscuras lo hace adecuado para este escenario.
+- Extraccion de posiciones desde capturas de pantalla de chess.com o Lichess: el pipeline detecta el tablero dentro de la captura, lo ajusta a la rejilla y clasifica las 64 casillas; el peso extra dado al aspecto por defecto de chess.com reduce los errores en el caso mas frecuente.
+- Analisis de publicaciones en redes sociales: permite recuperar la posicion mostrada en una imagen publicada, por ejemplo para analisis automatico de tacticas o para alimentar un motor de ajedrez con la posicion reconstruida.
+- Construccion de bases de datos de diagramas: procesado por lotes de imagenes para generar un corpus de posiciones en FEN indexable, aprovechando que la inferencia en CPU es rapida y no requiere GPU.
+- Integracion en herramientas de escritorio o moviles: la implementacion en Rust (un unico binario sobre tract) y el tamano de 4,6 MB permiten incrustar el modelo en aplicaciones ligeras sin dependencias pesadas.
+- Generacion de etiquetas para entrenar otros modelos: la model card indica que la red de diagramas de chess-book-ocr se entreno con diagramas de libros impresos usando ChessTal para producir las primeras etiquetas.
+- Verificacion automatica de diagramas en editoriales o archivistas: comprobar que la posicion impresa coincide con la FEN esperada antes de publicar.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index y en la model card (precision sobre la particion de validacion sintetica de 1.456 casillas, 112 por clase):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
+
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Clasificacion de casillas (13 clases) | ChessTal synthetic chess squares (validacion, 1.456 recortes) | Precision de validacion (%) | 99,66 |
+
+Desglose por clase en la misma particion de validacion (112 recortes por clase):
 
 | Clase | Precision | Clase | Precision |
 |---|---|---|---|
-| White king `wk` | 100,00 % | Black king `bk` | 99,11 % |
-| White queen `wq` | 99,11 % | Black queen `bq` | 98,21 % |
-| White rook `wr` | 100,00 % | Black rook `br` | 100,00 % |
-| White bishop `wb` | 100,00 % | Black bishop `bb` | 100,00 % |
-| White knight `wn` | 100,00 % | Black knight `bn` | 99,11 % |
-| White pawn `wp` | 100,00 % | Black pawn `bp` | 100,00 % |
-| Empty | 100,00 % | **Global** | **99,66 %** |
+| Rey blanco `wk` | 100,00 % | Rey negro `bk` | 99,11 % |
+| Dama blanca `wq` | 99,11 % | Dama negra `bq` | 98,21 % |
+| Torre blanca `wr` | 100,00 % | Torre negra `br` | 100,00 % |
+| Alfil blanco `wb` | 100,00 % | Alfil negro `bb` | 100,00 % |
+| Caballo blanco `wn` | 100,00 % | Caballo negro `bn` | 99,11 % |
+| Peon blanco `wp` | 100,00 % | Peon negro `bp` | 100,00 % |
+| Vacia | 100,00 % | Total | 99,66 % |
 
-El autor informa ademas que, sobre un conjunto de 12 tableros reales (diagramas de libros, diagramas de periodico, capturas de chess.com y Lichess y publicaciones en redes sociales), el pipeline completo reproduce la posicion exacta en los 12 casos. No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+Ademas, la model card indica que, sobre un conjunto de 12 tableros del mundo real (diagramas de libros, diagramas de periodico, capturas de chess.com y Lichess y publicaciones en redes sociales), el pipeline completo reproduce la posicion exacta en los 12 casos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU. El fichero ONNX float32 ocupa 4,6 MB y los requisitos de memoria en ejecucion son del orden de decenas de MB.
-- GPU recomendadas: no requiere GPU. Funciona en cualquier CPU moderna en milisegundos por casilla.
-- Cabe en cualquier GPU de consumo, aunque no es necesario usarla; tambien cabe en dispositivos de bajos recursos.
-- Opciones de despliegue: ONNX Runtime (proveedor CPUExecutionProvider), con el pipeline completo en Python (ONNX Runtime + OpenCV) o en Rust mediante el motor tract en un binario unico. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no se publican cifras concretas; el autor indica ejecucion en CPU en milisegundos por casilla.
+- VRAM estimada para inferencia: no aplica; el modelo pesa 4,6 MB en float32 y puede ejecutarse en CPU con ONNX Runtime (`CPUExecutionProvider`), sin memoria de GPU.
+- GPU recomendadas: no son necesarias; cualquier GPU compatible con ONNX Runtime serviria, pero no se documenta ningun proveedor distinto de CPU.
+- Cabe en cualquier GPU de consumo, y tambien en entornos sin GPU (portatiles, Raspberry Pi, contenedores pequenos).
+- Opciones de despliegue: ONNX Runtime en Python (con OpenCV para el pipeline), tract en Rust (binario unico, implementacion `chesstal-rs`). La model card no menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador CNN.
+- Latencia y throughput: la model card indica que se ejecuta en CPU en milisegundos por casilla, sin dar cifras exactas de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de reconocimiento de tableros de ajedrez en la informacion proporcionada. Como referencia de categoria, se compara con alternativas genericas de clasificacion de imagenes y con el propio pipeline ChessTal:
-
-| Modelo | Parametros | Entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ChessTal CNN (este modelo) | 1.143.949 | 64x64x1 grises | Clasificacion de casilla (13 clases) | MIT | ONNX en Hugging Face + pipeline en Python y Rust |
-| Clasificadores CNN genericos de imagenes | variable | variable | Clasificacion general | variable | variable |
-| Otros modelos de tablero a FEN | no disponible | no disponible | Tablero a FEN | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia de categoria, la model card menciona `tuliovianna/chess-book-ocr`, otro modelo del mismo autor orientado a leer libros de ajedrez completos (texto y jugadas) y cuyo diagrama de red se entreno con diagramas de libros impresos; la model card remite a ChessTal para capturas de pantalla, publicaciones en redes sociales y fotografias sueltas, y a chess-book-ocr para libros completos. No se detallan parametros, contexto ni resultados de ese modelo en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo clasifica una unica casilla; la conversion completa a FEN depende del pipeline externo de deteccion de tablero, ajuste de rejilla y recorte, que no forma parte de este repositorio.
-- El dataset de entrenamiento es sintetico y no se distribuye; el rendimiento en dominios muy distintos a los simulados (por ejemplo, tableros 3D, piezas artisticas no incluidas o diagramas con deformaciones severas) no esta documentado.
-- La validacion se realizo sobre una particion sintetica; la evaluacion en 12 tableros reales es un indicio positivo pero de tamano reducido y no constituye una validacion estadistica amplia.
-- Riesgo de confusion entre piezas de silueta similar (por ejemplo, rey y reina negros, con precisiones del 99,11 % y 98,21 % respectivamente en validacion) y de errores en casillas con resaltados o coordenadas superpuestas.
-- No procesa texto ni lenguaje natural: no tiene capacidades multilingues ni de razonamiento; la etiqueta de idioma `en` es meramente declarativa.
-- No se documentan sesgos sociales en el sentido habitual de modelos de lenguaje, pero si un sesgo de dominio hacia los estilos de chess.com y Lichess y hacia el aspecto por defecto de chess.com, que recibio peso extra en el entrenamiento.
-- Licencia MIT: permite uso comercial y modificacion con atribucion; conviene revisar las condiciones de las piezas y temas de terceros que inspiraron el dataset sintetico si se redistribuyen derivados.
-- Para produccion, es recomendable validar el pipeline completo sobre una muestra representativa del dominio objetivo antes de confiar en la conversion automatica a FEN.
+- El modelo clasifica una casilla individual; por si solo no detecta el tablero, no ajusta la rejilla ni ensambla el FEN. Estas tareas dependen del pipeline externo (Python o Rust).
+- El dataset de entrenamiento es sintetico y no se distribuye; el rendimiento en condiciones de imagen muy distintas (fotografias con perspectiva fuerte, iluminacion desigual, piezas fisicas) no esta documentado.
+- La precision del 99,66 % y los resultados sobre los 12 tableros reales son datos declarados por el autor y no verificados de forma independiente.
+- La clase con menor precision en validacion es la dama negra (98,21 %), seguida de rey negro, dama blanca, caballo negro y caballo blanco (99,11 %); los errores se concentran en esas clases.
+- Se entreno sin inversion de color ni volteos, de modo que una imagen invertida o con el tablero orientado al reves respecto a la convencion produciria etiquetas incorrectas si el pipeline no lo corrige.
+- No procesa texto ni lenguaje natural: la etiqueta de idioma `en` es informativa y no implica capacidades multilingues.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, sin restricciones adicionales documentadas.
+- La model card no documenta sesgos ni riesgos de alucinacion en el sentido de modelos generativos; el riesgo principal es la clasificacion erronea de casillas en imagenes fuera de la distribucion de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tuliovianna/chess-diagram-to-fen
-- Pipeline en Python: https://github.com/tuliovianna-lab/chesstal
-- Pipeline en Rust: https://github.com/tuliovianna-lab/chesstal-rs
-- Motor tract (Rust): https://github.com/sonos/tract
+- Implementacion Python del pipeline (ONNX Runtime + OpenCV): https://github.com/tuliovianna-lab/chesstal
+- Implementacion Rust del pipeline (tract, binario unico): https://github.com/tuliovianna-lab/chesstal-rs
+- Modelo hermano para libros de ajedrez: https://huggingface.co/tuliovianna/chess-book-ocr
+- Motor de inferencia en Rust (tract): https://github.com/sonos/tract

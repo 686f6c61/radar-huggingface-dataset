@@ -5,7 +5,7 @@
   "author": "mlboydaisuke",
   "url": "https://huggingface.co/mlboydaisuke/MiniCPM5-1B-MLX-w4h8",
   "created_at": "2026-12-21T07:34:17.000Z",
-  "updated_at": "2026-12-21T07:36:19.000Z",
+  "updated_at": "2026-12-23T23:40:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 1080632832,
   "parameters_human": "1.08B",

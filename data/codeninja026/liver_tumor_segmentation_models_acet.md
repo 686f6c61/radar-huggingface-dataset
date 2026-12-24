@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Codeninja026/Liver_Tumor_Segmentation_Models_ACET es un repositorio publicado en Hugging Face por el usuario Codeninja026 que, por su identificador y su nombre, parece agrupar modelos de segmentacion de tumores hepaticos orientados a tareas de imagen medica. El repositorio se distribuye bajo licencia MIT y se encuentra en la region `us`. En el momento de la consulta registra 0 descargas y 0 likes, y fue creado y actualizado el 20 de diciembre de 2026.
+ACET-Net es un conjunto de modelos de segmentacion 3D de higado y tumores hepaticos en imagenes medicas, publicado por el usuario Codeninja026 en Hugging Face. El repositorio agrupa los pesos de inferencia del modelo completo ACET-Net, dos ablaciones entrenadas con las semillas 44 a 48, y un localizador de higado basado en una 3D U-Net de Stage 1. La nomenclatura ACET corresponde a "Anatomy-Conditioned Error Transport", una propuesta orientada a mejorar la deteccion de lesiones pequenas en segmentacion volumetrica.
 
-La model card disponible es practicamente vacia: unicamente contiene el bloque de metadatos con la licencia MIT, sin descripcion tecnica, sin arquitectura declarada, sin datos de entrenamiento ni resultados de evaluacion. Tampoco se indica el pipeline de Hugging Face asociado, y no consta informacion sobre idiomas soportados. Esto impide caracterizar con rigor el modelo mas alla de su proposito inferido a partir del nombre.
+El modelo se entrena sobre los conjuntos publicos LiTS y 3DIRCADb, y el repositorio incluye tanto los exports de inferencia como archivos ZIP64 con los historiales completos de entrenamiento (checkpoints, configuraciones y artefactos de las ejecuciones). El tamano del repositorio es de 32,1 GB, lo que refleja la inclusion de estos archivos de entrenamiento ademas de los pesos.
 
-Por su relevancia actual, el repositorio debe considerarse un artefacto experimental o de investigacion sin documentacion publica verificable. Cualquier evaluacion tecnica o decision de uso en produccion requeriria inspeccionar directamente los ficheros de pesos y el codigo del repositorio, ya que la informacion textual disponible no permite confirmar arquitectura, tamano, contexto ni rendimiento.
+Es relevante para investigadores en imagen medica que necesiten reproducir o comparar metodos de segmentacion 3D con enfasis en lesiones pequenas, ya que el autor publica codigo de fabrica del modelo, scripts de entrenamiento, evaluacion y una aplicacion web de demostracion. No obstante, se trata de artefactos de investigacion no validados para uso clinico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | ACET-Net (red de segmentacion 3D condicionada por anatomia) y ablaciones; localizador Stage 1 basado en 3D U-Net |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (modelo de vision 3D, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en `.pt`, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (no aplica; entrada de imagenes medicas) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch (`.pt`), con archivos `config.json` por semilla y archivos ZIP64 de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por el nombre del repositorio (`Liver_Tumor_Segmentation_Models_ACET`) cabe inferir que se trata de modelos de segmentacion de imagenes medicas, probablemente redes convolucionales o arquitecturas tipo U-Net o transformer de vision aplicadas a tomografia computarizada (TC) o resonancia magnetica (RM) abdominal, pero esta inferencia no esta respaldada por ningun dato tecnico en la informacion proporcionada.
+ACET-Net es una arquitectura de segmentacion 3D disenada para la tarea de segmentacion de tumores hepaticos con especial atencion a lesiones pequenas. El nombre completo del proyecto, "Anatomy-Conditioned Error Transport for Small Lesion-Aware 3D Liver Tumor Segmentation", indica que el metodo condiciona la prediccion en informacion anatomica (presumiblemente la mascara de higado) y transporta errores para mejorar la sensibilidad en lesiones de menor tamano. El repositorio incluye ademas un localizador de higado de Stage 1 basado en 3D U-Net, que actua como etapa previa para delimitar la region hepatica.
 
-Tampoco consta informacion sobre el conjunto de datos de entrenamiento, el numero de tokens o imagenes procesadas, la composicion del dataset, la resolucion de entrada, ni si se emplearon tecnicas de aumento de datos, validacion cruzada o ajuste fino supervisado. No hay evidencia de entrenamiento con refuerzo, DPO ni tecnicas de decodificacion especulativa. El acronimo ACET del identificador no aparece definido en la model card.
+El entrenamiento se realizo sobre los datasets publicos LiTS y 3DIRCADb, combinados en una copia de Kaggle atribuida por el autor. Se publican exports de inferencia para el modelo completo y dos ablaciones, con semillas 44 a 48, cada una con sus pesos y configuracion. El autor advierte explicitamente que el entrenamiento es estocastico y que no se ha establecido un reentrenamiento bit a bit exacto. No se dispone de informacion sobre numero de tokens, composicion detallada del dataset, ni sobre uso de RLHF o DPO (no aplica a un modelo de segmentacion).
 
 ## Capacidades
 
-- Segmentacion de imagenes medicas: capacidad inferida del nombre del repositorio, no confirmada por documentacion.
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Vision, audio u otras modalidades: no disponible, salvo la posible entrada de imagen implicita en la tarea de segmentacion.
+- Segmentacion 3D de higado y tumores hepaticos en volumenes de imagen medica (TC abdominal, segun los datasets LiTS y 3DIRCADb).
+- Localizacion previa del higado mediante el localizador Stage 1 (3D U-Net).
+- Deteccion orientada a lesiones pequenas gracias al mecanismo de condicionamiento anatomico y transporte de errores.
+- Exportaciones de inferencia para el modelo completo y dos ablaciones entrenadas, utiles para estudios comparativos.
+- Incluye aplicacion web de demostracion con comandos para Windows, Linux y Docker.
+- No dispone de capacidades de lenguaje, tool calling, agentes ni multilingues; es un modelo puramente de vision 3D.
 
 ## Casos de uso
 
-- Segmentacion de tumores hepaticos en TC abdominal: si el repositorio contiene pesos entrenados para ello, el modelo se aplicaria sobre volumenes de TC para delimitar regiones tumorales y apoyar la planificacion quirurgica o radioterapica. La idoneidad no puede confirmarse sin documentacion.
-- Investigacion en imagen medica: el repositorio puede servir como punto de partida para experimentos de segmentacion, comparacion de arquitecturas o reproduccion de resultados, siempre que se inspeccionen los pesos y el codigo incluidos.
-- Evaluacion comparativa de modelos de segmentacion: al estar bajo licencia MIT, podria integrarse en pipelines de investigacion que comparen distintas aproximaciones de segmentacion hepatica.
-- Formacion academica: uso en practicas de posgrado sobre procesamiento de imagen medica y aprendizaje profundo, sujeto a la verificacion previa de los artefactos publicados.
-- Prototipado de herramientas de asistencia radiologica: como componente experimental en prototipos de apoyo al diagnostico, sin uso clinico directo mientras no existan validaciones publicadas.
-- Integracion en pipelines de analisis de imagen: si los pesos son compatibles con frameworks estandar (PyTorch, TensorFlow), podrian cargarse en pipelines de inferencia por lotes sobre estudios abdominales.
+- Investigacion en segmentacion de tumores hepaticos: el modelo se puede cargar con `hf download` para reproducir experimentos sobre LiTS o 3DIRCADb y comparar con baseline 3D U-Net.
+- Estudios de ablacion: los exports de las dos ablaciones por semilla permiten analizar el impacto de componentes del metodo ACET en la segmentacion de lesiones pequenas.
+- Evaluacion comparativa de metodos: el codigo del repositorio GitHub incluye scripts de evaluacion que permiten regenerar tablas y figuras del manuscrito.
+- Prototipado de pipelines de imagen medica: el localizador Stage 1 puede usarse como etapa de preprocesado para acotar la region hepatica antes de aplicar el modelo completo.
+- Demostracion interactiva: la aplicacion web incluida (con soporte Docker) permite probar el modelo con el localizador Stage 1 y ACET-Net semilla 44 sobre volumenes de prueba.
+- Docencia y formacion: el archivo de entrenamiento completo (checkpoints, historiales, configuraciones) sirve como material didactico para estudiar el ciclo completo de entrenamiento de una red de segmentacion 3D.
+- Auditoria de reproducibilidad: los archivos SHA256SUMS y el manifiesto de los ZIP64 permiten verificar la integridad de los artefactos publicados.
 
 ## Benchmarks y rendimiento
 
@@ -54,26 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse la arquitectura y el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al no tratarse presumiblemente de un modelo de lenguaje, estas herramientas no serian aplicables.
+- VRAM estimada para inferencia: no disponible (el tamano del repositorio es de 32,1 GB, pero incluye archivos de entrenamiento; el peso real por modelo no se detalla).
+- GPU recomendadas: no disponible; al tratarse de segmentacion 3D volumetrica, se espera necesidad de GPU con memoria suficiente para volumenes 3D, pero no hay datos publicados.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: carga directa con PyTorch (`.pt` + `config.json`), aplicacion web con soporte Windows, Linux y Docker; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion tecnica suficiente para establecer una comparativa con modelos de segmentacion hepatica comparables (por ejemplo, variantes de nnU-Net, MedSAM o Swin-UNETR). Los datos publicos del repositorio no permiten confirmar parametros, contexto, rendimiento ni disponibilidad de pesos, por lo que la comparativa se considera no disponible.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ACET-Net (este repo) | Segmentacion 3D de higado/tumores | no disponible | no aplica | no disponible | MIT | Hugging Face + GitHub |
+| 3D U-Net (Stage 1 incluido) | Localizador hepatico 3D | no disponible | no aplica | no disponible | MIT (en este repo) | Incluido |
+| Otros metodos LiTS/3DIRCADb | Segmentacion 3D | no disponible | no aplica | no disponible | variable | no disponible |
+
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Documentacion ausente: la model card no incluye descripcion, arquitectura, datos de entrenamiento ni evaluacion, lo que impide verificar el comportamiento del modelo.
-- Repositorio sin traccion publica: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validacion por terceros.
-- Riesgo de alucinacion o predicciones erroneas: en tareas de segmentacion medica, errores de delimitacion pueden tener consecuencias clinicas graves; no debe usarse en entornos clinicos sin validacion prospectiva.
-- Sesgos conocidos: no disponibles; se desconoce la distribucion demografica, etnica y de equipos de adquisicion del dataset de entrenamiento.
-- Limitaciones de idioma y contexto: no aplicables o no disponibles segun la naturaleza del modelo.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion, pero no implica garantia alguna sobre la calidad o seguridad de los pesos.
-- Caveat para produccion: no se recomienda su uso en produccion sin auditoria tecnica de los ficheros del repositorio, verificacion de procedencia de los datos y evaluacion independiente del rendimiento.
+- Los modelos son artefactos de investigacion y no han sido validados para uso clinico; no deben emplearse en diagnostico ni en decisiones medicas.
+- El entrenamiento es estocastico y no se ha establecido un reentrenamiento bit a bit exacto, lo que limita la reproducibilidad exacta.
+- No se publican metricas de rendimiento (Dice, sensibilidad, etc.) en la informacion disponible.
+- El uso de los datasets LiTS y 3DIRCADb esta sujeto a los terminos de las fuentes originales y al aviso de atribucion del autor.
+- La licencia MIT del repositorio no exime del cumplimiento de las condiciones de uso de los datos de origen.
+- No hay informacion sobre sesgos, dominios de generalizacion (por ejemplo, otros tipos de escaner o protocolos) ni sobre comportamiento fuera de distribucion.
+- El repositorio es muy grande (32,1 GB) por la inclusion de archivos de entrenamiento; la descarga selectiva de un solo modelo y su `config.json` es la via recomendada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Codeninja026/Liver_Tumor_Segmentation_Models_ACET
+- Repositorio GitHub: https://github.com/Codeninja026/Anatomy-Conditioned-Error-Transport-for-Small-Lesion-Aware-3D-Liver-Tumor-Segmentation
+- Guia de reproducibilidad: https://github.com/Codeninja026/Anatomy-Conditioned-Error-Transport-for-Small-Lesion-Aware-3D-Liver-Tumor-Segmentation/blob/main/REPRODUCIBILITY.md
+- Guia de la aplicacion web: https://github.com/Codeninja026/Anatomy-Conditioned-Error-Transport-for-Small-Lesion-Aware-3D-Liver-Tumor-Segmentation/blob/main/web_app_full_model/README.md
+- Descargador de pesos: https://github.com/Codeninja026/Anatomy-Conditioned-Error-Transport-for-Small-Lesion-Aware-3D-Liver-Tumor-Segmentation/blob/main/web_app_full_model/scripts/download_weights.py
+- Aviso de atribucion de datasets: https://github.com/Codeninja026/Anatomy-Conditioned-Error-Transport-for-Small-Lesion-Aware-3D-Liver-Tumor-Segmentation/blob/main/DATASET_ATTRIBUTION.md
+- Copia combinada en Kaggle: https://www.kaggle.com/datasets/codeninjalucky/livetumor-dataset-lits-3dircadb1-combined
+- Directorio de archivos de entrenamiento: https://huggingface.co/Codeninja026/Liver_Tumor_Segmentation_Models_ACET/tree/main/training_archives

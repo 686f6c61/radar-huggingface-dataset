@@ -2,86 +2,83 @@
 
 ## Resumen
 
-OAICA 35B-A3B KAT-Coder es un modelo de lenguaje de tipo mezcla de expertos (MoE) con 34.083.611.296 bytes de pesos, derivado de KAT-Coder-V2.5-Dev sobre una base Qwen3.6-35B-A3B y fusionado con un LoRA de tool calling. Lo publica el usuario oaica en Hugging Face y se distribuye cifrado en un contenedor propietario `.oqm` (clave id 10, con control de licencia o *lease-gated*) repartido en nueve ficheros de 4 GiB que deben reensamblarse antes de su uso.
+OAICA 35B-A3B KAT-Coder es una variante empaquetada y cifrada del modelo KAT-Coder-V2.5-Dev, derivado a su vez de Qwen3.6-35B-A3B. Lo publica el usuario oaica en Hugging Face y lo distribuye como un contenedor propietario `.oqm` de 34,08 GB dividido en ocho partes de 4 GiB. El modelo combina una arquitectura Mixture of Experts (235B nominales con 3B activos en la denominacion 35B-A3B, segun la nomenclatura del autor) con una torre de vision integrada y soporte nativo de tool calling.
 
-El modelo destaca por su ventana de contexto nativa de 262.144 tokens, ampliable a 1.048.576 tokens mediante YaRN x4 en tiempo de ejecución sin cambiar los bytes de los pesos. Incorpora además una torre de visión Qwen3.6 embebida y un tokenizador TOK1, y está orientado explícitamente a tool calling y a tareas de codificación.
+La propuesta resulta relevante para desarrolladores que necesitan un modelo de codigo con ventana de contexto muy grande: 262.144 tokens nativos ampliables a 1.048.576 mediante YaRN x4 en tiempo de ejecucion sin cambiar los pesos. El autor reporta una prueba de recuperacion tipo needle con 948.915 tokens resuelta en 626 segundos, y otra de 336.916 tokens en 113 segundos.
 
-Su relevancia es limitada por la naturaleza del empaquetado: no se publican pesos en formatos estándar (safetensors, GGUF), sino un contenedor cifrado que exige una clave de arranque y un servidor propietario (`oaica_server`). La licencia es `other`, atribuida a BizTransit Sdn Bhd, y no se declaran idiomas soportados.
+A diferencia de las publicaciones habituales de modelos abiertos, este checkpoint no expone pesos en safetensors ni GGUF: se entrega cifrado, con bloqueo por clave (key id 10, licencia gestionada con arrendamiento) y requiere un servidor propietario `oaica_server` con una `OAICA_LICENSE_KEY` para arrancar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen3.6-35B-A3B) con torre de vision Qwen3.6 embebida |
-| Parametros totales | 35B (34.083.611.296 bytes en disco) |
-| Parametros activos | 3B (denominacion A3B) |
-| Longitud de contexto | 262.144 nativa; 1.048.576 con YaRN x4 |
-| Tipos de cuantizacion | no disponible (contenedor cifrado `.oqm`; flags de KV cache FP4/FP16/I8) |
-| Idiomas soportados | no disponible |
-| Licencia | other (BizTransit Sdn Bhd, 891234-X) |
-| Formato de pesos | `.oqm` cifrado, nueve particiones de 4 GiB (`kat-coder-i-compact-prod.enc.oqm.part-000` a `part-008`) |
+| Arquitectura | Mixture of Experts (denominacion 35B-A3B, base Qwen3.6), con fusion de LoRA de tool-calling y torre de vision Qwen3.6 embebida |
+| Parametros totales | 35B segun la denominacion del modelo (11.000 millones aproximados no verificables en la info disponible; cifra exacta no disponible) |
+| Parametros activos | 3B segun la denominacion (cifra oficial no disponible) |
+| Longitud de contexto | 262.144 tokens nativos; 1.048.576 con YaRN x4 en runtime |
+| Tipos de cuantizacion | No disponible; KV cache configurable en FP4, F16 e I8 mediante variables de entorno |
+| Idiomas soportados | No disponible |
+| Licencia | other (BizTransit Sdn Bhd, 891234-X) — contenedor shareware con clave obligatoria |
+| Formato de pesos | Contenedor `.oqm` cifrado, 8 partes de 4 GiB (`part-000` a `part-007`), tokenizer TOK1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de KAT-Coder-V2.5-Dev, construido sobre Qwen3.6-35B-A3B, una arquitectura MoE con 35B parámetros totales y 3B activos por token. Sobre esa base se ha fusionado un LoRA específico de tool calling. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo se presenta como KAT-Coder-V2.5-Dev (Qwen3.6-35B-A3B base) fusionado mediante LoRA de tool-calling, con torre de vision Qwen3.6 incrustada y tokenizer TOK1. La arquitectura de partida es un transformer Mixture of Experts con 35B parametros totales y 3B activos por token, segun la convencion A3B.
 
-Las innovaciones declaradas son tres: una torre de visión Qwen3.6 embebida en el mismo contenedor (verificada según el autor con una transcripción "OAICA VISION 42"), un tokenizador propio denominado TOK1 y la extensión de contexto mediante YaRN x4 aplicada en tiempo de ejecución con las variables `OAICA_ROPE_YARN`, `OAICA_ROPE_YARN_FACTOR` y `OAICA_ROPE_YARN_ORIG_CTX`. El autor reporta una prueba de recuperación de aguja en contexto largo: 948.915 tokens recuperados en 626 s y 336.916 tokens en 113 s.
+No se detallan en la model card los datos de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni detalles de la fusion. Tampoco se describe el proceso de cifrado del contenedor mas alla de la clave (key id 10) y del esquema de licencia con arrendamiento. La innovacion operativa destacable es la extension de contexto YaRN x4 aplicable en tiempo de ejecucion sin reescritura de pesos, mas la comprobacion de integridad mediante SHA-256 por parte y por fichero completo tras concatenar con `cat`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre contextos muy largos (hasta 262k nativos, 1M con YaRN).
-- Tool calling / function calling: la model card muestra el ejemplo `get_weather({"city":"Kuala Lumpur"})` con `finish_reason=tool_calls`.
-- Capacidades de visión mediante la torre Qwen3.6 embebida.
-- Enfoque declarado en tareas de codificación (herencia de KAT-Coder).
-- Tokenizador TOK1 propio.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido: no disponible.
+- Generacion de codigo y asistencia en lenguajes de programacion, con especial enfasis en tareas de programacion derivadas del linaje KAT-Coder.
+- Tool calling / function calling: el autor verifica `finish_reason=tool_calls` con una llamada real `get_weather({"city":"Kuala Lumpur"})`.
+- Vision: torre Qwen3.6 embebida, con una transcripcion "OAICA VISION 42" verificada sobre el contenedor cifrado.
+- Contexto largo aplicable a analisis de repositorios completos o documentos extensos gracias a 262.144 tokens nativos, ampliables a 1.048.576 con YaRN.
+- Soporte de agentes y razonamiento multipaso por combinacion de tool calling y ventana extendida.
+- Capacidad multilingue: no confirmada en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de código con contexto de repositorio completo: la ventana nativa de 262.144 tokens permite cargar varios ficheros fuente y documentación en un mismo prompt sin trocear, y la extensión YaRN a 1M habilita análisis de monorepos grandes.
-- Agentes con tool calling: el LoRA fusionado de tool calling y el formato de respuesta `finish_reason=tool_calls` lo hacen adecuado para orquestar llamadas a APIs externas en pipelines de automatización.
-- Revisión de código en CI/CD: integrado mediante `oaica_server`, puede analizar diffs extensos y devolver sugerencias estructuradas como parte de un pipeline de integración continua.
-- Procesamiento de documentos largos con visión: la torre Qwen3.6 embebida permite extraer información de capturas, diagramas o páginas escaneadas junto con texto de referencia extenso.
-- Análisis forense o de logs masivos: la ventana de 1M tokens con recuperación verificada de aguja a 948.915 tokens sirve para localizar información concreta en volúmenes de registro muy grandes.
-- Generación asistida de tests y documentación técnica: el sesgo hacia código del modelo base y el soporte de tool calling permiten generar y ejecutar pruebas de forma iterativa.
-- Despliegue en servidor propio con control de licencia: el esquema *lease-gated* encaja en entornos corporativos que requieren control de acceso al modelo.
+- Auditoria de repositorios completos: la ventana de 262.144 tokens permite cargar arboles de proyecto enteros con sus ficheros clave y pedir revisiones de seguridad o refactors cruzados; con YaRN x4 se pueden abordar monorepos mayores con una sola pasada.
+- Agentes de automatizacion con herramientas externas: el modelo esta entrenado y fusionado explicitamente para tool calling, por lo que encaja como planificador dentro de un bucle de agentes que invoca APIs mediante JSON, siempre que el backend `oaica_server` resuelva la licencia.
+- Analisis de imagenes tecnicas: la torre de vision integrada sirve para interpretar capturas de interfaz, diagramas de arquitectura o fotos de errores en pantalla y traducirlas a codigo o texto estructurado.
+- Asistente de programacion con contexto normativo: el caso documentado en la model card (consulta `get_weather` con Bukit Jalil) ilustra la integracion con API locales para entornos de desarrollo empresarial en region malasia.
+- Extraccion de informacion de documentos muy largos: la prueba needle de 948.915 tokens en 626 segundos demuestra viabilidad para localizar evidencias en contratos, expedientes o registros extensos; su uso en produccion requerira GPU con al menos 80 GB.
+- Generacion asistida de codigo en pipelines de CI/CD: con el check de `finish_reason` y el formato de llamadas a herramientas se puede integrar en revisiones automatizadas o generacion de pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento aportado por el autor es la prueba de aguja en contexto largo (948.915 tokens recuperados en 626 s; 336.916 tokens en 113 s) y el requisito de al menos 80 GB de memoria GPU para el modo de 1M tokens.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento en contexto largo son los del autor: recuperacion de un needle de 948.915 tokens en 626 s y de 336.916 tokens en 113 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el contenedor ocupa 21,5 GB en el repositorio (34.083.611.296 bytes reensamblados). El modo de 1M tokens con YaRN requiere, según el autor, al menos 80 GB.
-- GPU recomendadas: para el modo 1M, GPU con 80 GB o más (A100 80GB, H100). Para el modo 262k no se especifica.
-- GPU de consumo: no disponible; no hay confirmación de que quepa en RTX 4090 u otras tarjetas consumer.
-- Opciones de despliegue: exclusivamente `oaica_server` con el contenedor `.oqm` y variables de entorno `OAICA_OQM`, `OAICA_OQM_STANDALONE`, `OAICA_LICENSE_KEY`, `OAICA_KV_FP4`, `OAICA_KV_F16`, `OAICA_KV_I8`, `OAICA_ROPE_YARN*`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible, salvo los tiempos de la prueba de aguja mencionados.
+- Contexto completo de 1M: la model card indica explicitamente que requiere al menos 80 GB de memoria GPU, en linea con un modelo de 35B parametros con KV cache FP4/F16/I8 configurable.
+- Contexto nativo de 262k: no se publica cifra exacta; con 35B parametros y KV cache configurable hace falta al menos una GPU de clase datacenter (A100 80 GB, H100 80 GB) o varias consumer.
+- GPU consumer: no se garantiza ejecucion comoda, dado el tamano y el cifrado exclusivo `.oqm`; no hay GGUF ni safetensors en el repo que permitan cuantizar a 4 bits en una RTX 4090.
+- Despliegue: exclusivamente mediante `oaica_server` (propietario) y contenedor `.oqm`; no hay soporte oficial de vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles, salvo los tiempos de la prueba needle mencionados.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
 |---|---|---|---|---|
-| OAICA 35B-A3B KAT-Coder | 35B totales / 3B activos (MoE) | 262k nativo, 1M con YaRN | other (BizTransit Sdn Bhd) | Contenedor `.oqm` cifrado, requiere clave |
-| Qwen3.6-35B-A3B (base) | 35B totales / 3B activos (MoE) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
-| KAT-Coder-V2.5-Dev | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
+| OAICA 35B-A3B KAT-Coder `.oqm` | 35B (3B activos, segun denominacion) | 262k nativos, 1M con YaRN | other, shareware con clave | Cifrado `.oqm`, solo `oaica_server` |
+| Qwen3.6-35B-A3B base | 35B (3B activos) | 262k segun el autor | no verificada en esta ficha | Safetensors en Hugging Face (fuera de esta ficha) |
+| KAT-Coder-V2.5-Dev | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
+La comparativa con alternativas concretas queda limitada porque no se han publicado pesos abiertos ni benchmarks del modelo empaquetado. El dato diferencial frente a la base Qwen3.6 es la fusion del LoRA de tool calling, la torre de vision y el contenedor cifrado con licencia gestionada.
 
 ## Limitaciones y advertencias
 
-- El modelo se distribuye cifrado en un contenedor propietario `.oqm` que exige una clave de licencia para arrancar; sin clave no es utilizable.
-- No hay pesos en formatos estándar (safetensors, GGUF), lo que impide su uso con los runners habituales (vLLM, llama.cpp, Ollama, TGI).
-- La licencia `other` con titularidad de BizTransit Sdn Bhd no detalla condiciones de uso comercial; debe revisarse antes de cualquier despliegue en producción.
-- El repositorio muestra 0 descargas y 0 likes, y no hay información sobre validación independiente del modelo.
-- No se declaran idiomas soportados, por lo que el comportamiento multilingüe es desconocido.
-- No hay benchmarks publicados; las únicas métricas son las aportadas por el propio autor.
-- Riesgo de alucinación y sesgos: no disponible.
-- El modo de 1M tokens requiere al menos 80 GB de VRAM y latencias altas (626 s para la recuperación de aguja a 948.915 tokens).
-- La fusión de un LoRA de tool calling sobre la base puede degradar capacidades generales no evaluadas; no hay datos al respecto.
+- Sin pesos verificables: el contenedor `.oqm` esta cifrado y solo se puede inspeccionar su integridad (SHA-256 de cada parte y del fichero concatenado en la model card), no sus tensores.
+- Dependencia de licencia: la licencia BizTransit Sdn Bhd exige una `OAICA_LICENSE_KEY` y un `oaica_server` para arrancar; no es un modelo libre para uso comercial sin acuerdo previo.
+- Idiomas y sesgos: no se publica informacion sobre cobertura linguistica ni evaluaciones de sesgo; se debe asumir un comportamiento de la base Qwen3.6 sin garantias adicionales.
+- Riesgo de alucinacion: no hay evaluaciones de fiabilidad ni de codigo publicado; el uso en produccion requiere validacion humana.
+- Formato propietario: la ausencia de safetensors o GGUF impide el despliegue en stacks habituales (vLLM, llamacpp, transformers) y bloquea la cuantizacion estandar.
+- Hardware: la ventana de 1M exige 80 GB o mas de memoria GPU; el uso a 262k en hardware consumer no esta soportado explicitamente.
+- Repositorio sin traccion: 0 descargas y 0 likes a la fecha de alta; no hay comunidad ni reportes independientes que confirmen rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oaica/oaica-35b-a3b-kat-coder-oqm
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Model card fuente (incluida en la pagina anterior, con hashes y comandos de servicio)
+- Repositorios, papers y demos adicionales: no disponibles en la informacion proporcionada

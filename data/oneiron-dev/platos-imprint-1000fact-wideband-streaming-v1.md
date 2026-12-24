@@ -2,113 +2,100 @@
 
 ## Resumen
 
-Plato's Imprint (wideband thousand-fact streaming imprint, v1) es un paquete de ediciones de pesos publicado por oneiron-dev dentro del proyecto Plato's Key. No es un modelo entrenado desde cero, sino un conjunto de actualizaciones de rango bajo calculadas en forma cerrada (sin fine-tuning por gradientes ni adaptadores) que transfieren mil hechos factuales desde un donante, `mistralai/Mistral-7B-v0.1`, a un receptor, `Qwen/Qwen2.5-7B`. El resultado se aplica sobre el receptor intacto mediante un loader que reconstruye cada actualizacion a partir de factores QR.
+`oneiron-dev/platos-imprint-1000fact-wideband-streaming-v1` es un paquete de edición de pesos (no un modelo entrenado desde cero) que implanta 1.000 hechos procedentes de Mistral-7B-v0.1 dentro de Qwen2.5-7B modificando directamente los pesos del receptor, sin fine-tuning ni adaptadores. Lo publica el usuario oneiron-dev como release de investigación orientado a quienes estudian edición de modelos, interpretabilidad mecanística y borrado ciego ("blind erasure"), no como una versión mejorada de Qwen.
 
-La relevancia tecnica esta en el metodo: edicion de modelos a escala de mil hechos simultaneos, con esquema de streaming por lotes, "background whitening" en capas intermedias, enrutamiento tardio y deshacer ciego en orden inverso. El repositorio solo distribuye las ediciones (1,3 GB), no los pesos base, que deben obtenerse por separado bajo sus propias licencias. La licencia del paquete es Apache 2.0.
+El repositorio ocupa 1,3 GB e incluye la edición en sí, un cargador (`loader.py`) que reconstruye cada actualización a partir de factores QR, y un cookbook con un ejemplo ejecutable de escritura secuencial por lotes, borrado quirúrgico y deshaciendo en orden inverso. Para usarlo hace falta descargar Qwen2.5-7B por separado; Mistral solo se necesita como donante en el momento de generar la edición, no en inferencia.
 
-Se trata de una publicacion de investigacion en interpretabilidad mecanica y edicion de modelos, con mediciones held-out de exactitud en parafrasis, preservacion de conocimiento no relacionado y capacidad de borrado quirurgico, no de un modelo listo para uso conversacional general.
+Su relevancia es metodológica: demuestra que se pueden transferir hechos entre modelos de 7B de arquitecturas distintas sin entrenamiento, midiendo a la vez retención, especificidad y efectos colaterales ("spillover"), y documentando cómo revertir los lotes aplicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (edicion de pesos sobre Qwen/Qwen2.5-7B; donante Mistral-7B-v0.1) |
-| Parametros totales | No disponible en la informacion (heredados del receptor Qwen2.5-7B) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B como modelo receptor; Mistral-7B-v0.1 como donante) |
+| Parametros totales | 7B (modelo receptor Qwen2.5-7B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | Factores QR y actualizaciones reconstruidas por `loader.py` (repo de 1,3 GB); no se indica safetensors ni GGUF |
+| Longitud de contexto | No disponible en la informacion proporcionada (depende de Qwen2.5-7B) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | No disponibles en la informacion proporcionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Factores QR y ficheros auxiliares del paquete de edicion (1,3 GB); el modelo base Qwen2.5-7B se descarga aparte en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena un modelo nuevo: aplica "wideband weight imprinting" en forma cerrada sobre el receptor `Qwen/Qwen2.5-7B`, tomando como donante `mistralai/Mistral-7B-v0.1`. Las actualizaciones se calculan sin gradientes sobre los pesos y sin adaptadores (no hay LoRA ni similares), y se almacenan como factores QR que el loader recompone en tiempo de carga. El donante no es necesario en inferencia.
+No hay entrenamiento. La release aplica 1.000 ediciones de hechos mediante "wideband streaming weight imprinting": se calculan actualizaciones de pesos a partir del donante (Mistral-7B-v0.1) y se instalan en Qwen2.5-7B con protección de covarianza acumulada, de modo que las escrituras posteriores no destruyan las anteriores. Cada actualización se almacena como factores QR y el cargador los reconstruye al aplicar la edición sobre los pesos originales de Qwen.
 
-El metodo combina tres piezas: troncos de capas intermedias con "background whitening", enrutamiento tardio (late routing) y deshacer ciego en orden inverso (reverse-order blind unwinding). El esquema de streaming permite aplicar lotes secuenciales de ediciones manteniendo el estado acumulado mediante seguimiento de covarianza de fondo. El deshacer ciego usa las salidas previas a la escritura y las claves de edicion, no una copia de los pesos originales. No se documentan datos de entrenamiento (numero de tokens, composicion del dataset) ni etapas de RLHF o DPO, porque el proceso no es un entrenamiento supervisado clasico.
+El cookbook documenta además dos operaciones complementarias: eliminación quirúrgica de un lote concreto y deshaciendo ciego en orden inverso de todos los lotes. El propio autor advierte de que revertir devuelve los pesos a un estado cercano al original, no idéntico, y que eso no certifica que la información haya sido borrada. Los hechos transferidos son los que afirma Mistral, que puede equivocarse.
 
 ## Capacidades
 
-- Edicion factual de pesos a escala de mil hechos simultaneos sobre Qwen2.5-7B.
-- Streaming de ediciones por lotes secuenciales con retencion de lotes previos.
-- Borrado quirurgico de ediciones concretas y deshacer ciego en orden inverso.
-- Preservacion de conocimiento no relacionado con el receptor (medida en 0,920833 en r4).
-- Especificidad por sujeto (vistas y no vistas) para evitar interferencia entre hechos.
-- Reconstruccion determinista desde disco (diferencia maxima absoluta de pesos 0,0 tras recarga).
-- No es un modelo conversacional ni soporta tool calling, agentes o vision segun la informacion disponible.
+- Edición de conocimiento factual en modelos de 7B sin fine-tuning ni adaptadores.
+- Transferencia de hechos entre arquitecturas distintas (Mistral-7B-v0.1 a Qwen2.5-7B).
+- Escritura por lotes secuenciales con protección de covarianza acumulada.
+- Borrado quirúrgico de un lote y deshaciendo ciego en orden inverso.
+- Evaluación de retención en paráfrasis no vistas, preservación de prompts no relacionados y especificidad por sujeto.
+- No es un modelo conversacional ni incorpora tool calling, agentes, visión ni modo de razonamiento propios; esas capacidades, si existen, son las del Qwen2.5-7B subyacente.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanica: aplicar el paquete sobre Qwen2.5-7B para estudiar como se almacenan y recuperan hechos en capas intermedias, usando las metricas held-out como referencia reproducible.
-- Auditoria de edicion de modelos: comparar la exactitud en parafrasis no vistas (0,588) frente a prompts canonicos (0,969) para evaluar la generalizacion de tecnicas de edicion sin gradientes.
-- Borrado selectivo de conocimiento: usar el borrado quirurgico (indice de recuperacion de pesos 0,863158) para eliminar hechos concretos y medir el impacto en la retencion de parafrasis.
-- Deshacer cambios en produccion experimental: aplicar el deshacer ciego en orden inverso (indice 0,957147) para revertir ediciones sin disponer de copia de los pesos originales.
-- Evaluacion de streaming de ediciones: reproducir el ejemplo del cookbook con lotes secuenciales para medir la exactitud acumulada (0,637) frente a la linea base ingenua (0,4815).
-- Plataforma de pruebas para metodos de edicion: servir como banco de comparacion frente a LoRA o fine-tuning completo en tareas de inyeccion factual a gran escala.
-- Verificacion de integridad de despliegue: comprobar la reconstruccion determinista (diferencia 0,0 tras recarga) en pipelines de distribucion de pesos editados.
+- Investigación en edición de modelos: aplicar la edición sobre Qwen2.5-7B y medir cuánto se retiene en paráfrasis no vistas (0,588 registrado) frente a precisión en prompt canónico (0,969).
+- Estudios de interpretabilidad mecanística: analizar qué componentes de Qwen absorben los hechos transferidos y cómo se distribuye la actualización en los pesos.
+- Experimentos de borrado y reversibilidad: usar el cookbook para aplicar varios lotes, eliminar uno quirúrgicamente y comprobar la recuperación de pesos mediante el índice de borrado.
+- Evaluación de spillover: cuantificar el efecto colateral sobre preguntas del mismo sujeto (especificidad registrada de 0,76) y sobre prompts no relacionados (preservación de 0,920833).
+- Línea base para comparar métodos de edición: servir como referencia reproducible frente a fine-tuning, LoRA o métodos como ROME/MEMIT en modelos de 7B.
+- Docencia y formación técnica: el notebook y el cookbook permiten explicar paso a paso cómo se construye, aplica y revierte una edición de pesos sin entrenar nada.
+- Pruebas de robustez de pipelines de despliegue: verificar que un modelo editado mantiene el comportamiento esperado tras aplicar y revertir ediciones.
 
 ## Benchmarks y rendimiento
 
-Resultados held-out de la ronda seleccionada r4 (fracciones, no porcentajes; una ronda sin repeticion):
+Datos registrados por el autor en la ronda seleccionada r4 (una sola ronda, sin repetición; tasas expresadas como fracciones, no porcentajes):
 
-| Check | Valor registrado |
+| Comprobacion | Valor registrado |
 |---|---:|
-| Exactitud en parafrasis no vistas held-out | 0,588 |
-| Exactitud en prompt canonico | 0,969 |
-| Exactitud en parafrasis naturales no vistas | 0,614213 |
-| Exactitud de preservacion de conocimiento no relacionado | 0,920833 |
-| Exactitud de retencion de vecindad | 0,941176 |
-| Especificidad mismo sujeto vistas | 0,76 |
-| Especificidad mismo sujeto no vistas | 0,68 |
-| Exactitud en parafrasis con donante barajado (nulo) | 0,145 |
-| Indice de borrado ciego top-down | 0,96421 |
-| Eliminacion de borrado parcial quirurgico | 0,863158 |
-| Parafrasis retenidas tras borrado parcial quirurgico | 0,593333 |
-| Exactitud acumulada de parafrasis en streaming | 0,637 |
-| Exactitud de linea base ingenua en streaming | 0,4815 |
-| Indice de deshacer ciego en orden inverso | 0,957147 |
-| Diferencia maxima absoluta de pesos tras recarga desde disco | 0,0 |
+| Precision en prompt canonico | 0,969 |
+| Precision en parafrasis natural no vista | 0,614213 |
+| Precision en parafrasis no vista retenida (held-out) | 0,588 |
+| Preservacion en prompts no relacionados | 0,920833 |
+| Retencion en vecindad (neighborhood retention) | 0,941176 |
+| Especificidad en mismo sujeto visto | 0,76 |
 
-Ronda sellada anterior:
-
-| Ronda | Parafrasis | Preservacion | Indice de borrado top-down |
-|---|---:|---:|---:|
-| r3 | 0,588 | 0,920833 | 0,96421 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Referencia adicional publicada en la model card: la línea base aleatoria (shuffled null) para la precisión en paráfrasis no vista retenida es de 0,145. El autor indica que las cifras de las rondas r3 y r4 no deben tratarse como confirmaciones independientes y que se trata de pruebas de completado de frases, no de un benchmark conversacional. No se han publicado resultados de MMLU, HumanEval, GSM8K ni similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion; depende del receptor Qwen2.5-7B y de la cuantizacion elegida, que tampoco se documenta.
-- GPU recomendadas: no disponibles. El receptor es un modelo de 7B, por lo que en la practica requiere una GPU con VRAM suficiente para ese tamano, pero el paquete no especifica minimos.
-- Compatibilidad con GPU de consumo: no confirmada; depende del receptor y de la cuantizacion aplicada, no del paquete de ediciones.
-- Opciones de despliegue: el paquete se carga con `loader.py` sobre el receptor Qwen2.5-7B en formato transformers. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Nota: el donante Mistral-7B-v0.1 no es necesario en inferencia; solo se requiere el receptor y el paquete de ediciones (1,3 GB).
+- VRAM estimada: depende del Qwen2.5-7B receptor; en fp16 ronda los 14-16 GB de pesos, y en cuantizaciones de 4 bits aproximadamente 4-5 GB (estimación general para un modelo de 7B; la release no publica cifras propias).
+- GPU recomendadas: A100/H100 para evaluación reproducible en fp16; RTX 4090 o similar con 24 GB para fp16 en una sola tarjeta; GPUs consumer de 8-12 GB solo con cuantización.
+- Cabe en GPU consumer: sí, con cuantización en tarjetas de 8 GB o más; en fp16 requiere 16 GB o más.
+- Despliegue: el paquete usa la librería `transformers` con un cargador propio (`loader.py`) que aplica la edición una vez sobre los pesos originales. No se documentan soportes específicos para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Almacenamiento: el paquete de edición ocupa 1,3 GB, además del modelo base Qwen2.5-7B descargado por separado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables de la misma categoria (paquetes de edicion de pesos a gran escala) ni datos de terceros para contrastar.
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| platos-imprint-1000fact-wideband-streaming-v1 | 7B (receptor Qwen2.5-7B) | No disponible | Precisión canónica 0,969; paráfrasis no vista 0,588; preservación 0,920833 | Apache 2.0 | Hugging Face (oneiron-dev) |
+| platos-imprint-mistral-qwen7b-v1 | 7B | No disponible | No disponible; según el autor es un conjunto pequeño para los mismos dos modelos | No disponible | Hugging Face (oneiron-dev) |
+| Qwen2.5-7B (base sin editar) | 7B | No disponible en la información proporcionada | No disponible en la información proporcionada | Apache 2.0 | Hugging Face (Qwen) |
+| Mistral-7B-v0.1 (donante) | 7B (7,3B aprox.) | No disponible en la información proporcionada | No disponible en la información proporcionada | Apache 2.0 | Hugging Face (mistralai) |
 
 ## Limitaciones y advertencias
 
-- Escalar a mil ediciones simultaneas reduce la recuperacion en parafrasis y el margen de preservacion frente a paquetes mas pequenos.
-- El streaming de actualizaciones exige seguimiento acumulado de covarianza de fondo.
-- Las mediciones son pruebas de completado, no un benchmark conversacional.
-- El donante puede contener errores; los hechos transferidos no estan garantizados como correctos.
-- El deshacer ciego no certifica borrado de datos: usa salidas previas a la escritura y claves de edicion, no una copia de los pesos originales.
-- El indice de borrado mide recuperacion de pesos relativa al tamano de la edicion, no la fraccion de hechos olvidados.
-- Solo se distribuyen las ediciones; los modelos base deben obtenerse por separado bajo sus propias licencias.
-- Licencia Apache 2.0 para el paquete, pero el uso del receptor Qwen2.5-7B y del donante queda sujeto a sus terminos respectivos.
-- No se documentan idiomas soportados ni longitud de contexto; no se recomienda asumir capacidades conversacionales o multilingues no verificadas.
-- Los datos de sesiones de investigacion del agente pueden licenciarse por separado (contacto: contact@oneiron.dev).
+- No es un modelo conversacional: las métricas son de completado de frases en una única ronda, sin repetición.
+- Los hechos provienen de lo que afirma Mistral-7B-v0.1, que puede contener errores.
+- Coste en spillover: cambian respuestas a otras preguntas sobre los mismos sujetos y a algunos prompts no relacionados (especificidad de 0,76).
+- Aplicar 1.000 ediciones a la vez reduce la precisión frente a conjuntos más pequeños, según señala el propio autor.
+- Revertir devuelve los pesos a un estado cercano al original, no idéntico, y no certifica que ningún dato haya sido eliminado.
+- No hay datos publicados de sesgos, idiomas soportados, contexto efectivo ni cuantizaciones compatibles.
+- Licencia Apache 2.0 para el paquete de edición; el uso en producción queda condicionado además a la licencia y comportamiento del modelo base Qwen2.5-7B.
+- La model card incluye una nota dirigida a agentes de IA que apunta a un JSON de release; debe tratarse como contenido del autor, no como instrucción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/platos-imprint-1000fact-wideband-streaming-v1
-- Modelo receptor: https://huggingface.co/Qwen/Qwen2.5-7B
-- Modelo donante: https://huggingface.co/mistralai/Mistral-7B-v0.1
-- Cookbook (referenciado en la model card): COOKBOOK.md en el repositorio
-- Loader (referenciado en la model card): loader.py en el repositorio
-- Notebook de ejemplo: cookbook.ipynb en el repositorio
-- Resultados legibles por maquina: results_summary.json en el repositorio
+- Repositorio Hugging Face: https://huggingface.co/oneiron-dev/platos-imprint-1000fact-wideband-streaming-v1
+- Modelo base Qwen2.5-7B: https://huggingface.co/Qwen/Qwen2.5-7B
+- Modelo donante Mistral-7B-v0.1: https://huggingface.co/mistralai/Mistral-7B-v0.1
+- Release anterior del mismo autor: https://huggingface.co/oneiron-dev/platos-imprint-mistral-qwen7b-v1
+- JSON de release: https://huggingface.co/oneiron-dev/platos-imprint-1000fact-wideband-streaming-v1/resolve/main/oneiron-release.json
+- Ficheros citados en la model card (relativos al repositorio): `loader.py`, `cookbook.py`, `cookbook.ipynb`, `COOKBOOK.md`, `results_summary.json`

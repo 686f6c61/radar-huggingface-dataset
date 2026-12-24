@@ -2,55 +2,56 @@
 
 ## Resumen
 
-`jshmhsb/sandwich-opd-math` es un repositorio de investigación que contiene 34 checkpoints de estudiante y todos los resultados de evaluación de un estudio sobre destilación on-policy (OPD) aplicada a razonamiento matemático. El modelo base de todos los checkpoints es Qwen/Qwen3.5-2B, destilado a partir del profesor Qwen/Qwen3.8-27B, y en algunos métodos se emplea además Qwen/Qwen3.5-0.8B como modelo de referencia "débil". Los tres modelos comparten tokenizador.
+`jshmhsb/sandwich-opd-math` es un repositorio de investigación publicado por el usuario jshmhsb que reúne 34 checkpoints de estudiante obtenidos mediante destilación on-policy (OPD) para razonamiento matemático, junto con todos los resultados de evaluación del estudio. Cada checkpoint es un ajuste fino de Qwen/Qwen3.5-2B (2.000 millones de parámetros, familia Qwen3.5) destilado a partir de un profesor Qwen/Qwen3.8-27B, y en algunos métodos se emplea además Qwen/Qwen3.5-0.8B como modelo de referencia "débil". Los tres modelos comparten tokenizador, lo que permite comparar distribuciones token a token.
 
-La pregunta de investigación es si la diferencia entre un profesor fuerte y un modelo más débil de la misma familia indica al estudiante dónde debe aprender. Se probaron dos mecanismos: `wgap` (ponderación por brecha, que escala la pérdida OPD de cada token según la divergencia KL entre profesor y modelo débil) y `cmp` (objetivo de contraste, que en lugar de igualar al profesor ajusta una distribución proporcional a `p_init · (p_teacher / p_weak)^c`). El checkpoint con ambos mecanismos (`cmp + wgap`) alcanza 87,7 en MATH500 y 32,8 de pass@1 en el conjunto AIME90, frente a 76,3 y 13,1 del estudiante sin entrenar.
+La pregunta de investigación es si la diferencia entre un profesor fuerte y un modelo más débil de la misma familia indica al estudiante dónde debe aprender. Se prueban dos mecanismos: `wgap` (ponderación de la pérdida OPD por la divergencia KL entre profesor y modelo débil) y `cmp` (objetivo de contraste `q ∝ p_init · (p_teacher / p_weak)^c`, con `p_init` el estudiante congelado sin entrenar). La combinación `cmp + wgap` alcanza 87,7 en MATH500 y 32,8 de pass@1 agregado en AIME90, frente a 76,3 y 13,1 del estudiante sin entrenar, y 98,0 y 77,2 del profesor de 27B.
 
-El interés actual del repositorio es metodológico: demuestra que la señal de un modelo débil de la misma familia mejora la destilación on-policy de forma medible (+3,7 pass@1 en AIME90 con `wgap`, y aproximadamente +9 con `cmp`), y publica todos los checkpoints y resultados por semilla para permitir replicación. El tamaño del repo indicado en Hugging Face es 0,0 GB.
+Es relevante porque documenta con semillas múltiples e intervalos de confianza qué señales de destilación funcionan realmente en modelos pequeños de razonamiento, y porque libera checkpoints completos en bf16 safetensors listos para usar con `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B) |
-| Parametros totales | ~2B (modelo base Qwen3.5-2B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (checkpoints en bf16 safetensors) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16), tokenizer y chat template incluidos |
+| Arquitectura | Transformer decoder-only (familia Qwen3.5, modelo base Qwen/Qwen3.5-2B) |
+| Parametros totales | ~2.000 millones (2B, segun el modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; las evaluaciones generan hasta 15.360 tokens nuevos y el entrenamiento hasta 4.096 |
+| Tipos de cuantizacion | no disponible (checkpoints publicados en bf16 safetensors) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bf16), tokenizer y chat template incluidos en cada carpeta |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen/Qwen3.5-2B, un transformer de aproximadamente 2.000 millones de parámetros. El entrenamiento es destilación on-policy: en cada ronda se generan rollouts del estudiante sobre prompts nuevos (temperatura 1.0, hasta 4.096 tokens nuevos, descartando rollouts truncados) y se aplica una pérdida de divergencia KL inversa sobre todo el vocabulario, evaluada en los tokens generados por el estudiante.
+El modelo es un ajuste fino del transformer decoder-only Qwen/Qwen3.5-2B. El entrenamiento es destilación on-policy: en cada ronda el estudiante genera un rollout sobre un prompt nuevo y la pérdida se calcula sobre sus propios tokens con KL inversa de vocabulario completo `KL(p_student ‖ target)`. Se usan 32 rondas de 256 prompts nuevos de DeepMath-103K filtrados con dificultad ≥ 4 y decontaminación por 13-gramas contra los conjuntos de evaluación. Cada prompt produce un rollout a temperatura 1,0 con hasta 4.096 tokens nuevos; los rollouts truncados se descartan. El optimizador es AdamW (β = 0,9 y 0,95) con learning rate constante de 1e-6 tras 8 pasos de warm-up, grad clip 1,0 y sin weight decay, con 32 secuencias por paso (~120–128 pasos en total). El prompt es la pregunta seguida de `Please reason step by step, and put your final answer within \boxed{}.`, en la plantilla de chat de Qwen con `enable_thinking=False` (modo sin razonamiento explícito).
 
-El conjunto de datos es DeepMath-103K filtrado por dificultad ≥ 4, con decontaminación mediante n-gramas de 13 contra los conjuntos de evaluación. El procedimiento consta de 32 rondas × 256 prompts nuevos, con 32 secuencias por paso de optimizador (aproximadamente 120-128 pasos), AdamW (β = 0.9, 0.95), learning rate constante de 1e-6 tras 8 pasos de warm-up, grad clip 1.0 y sin weight decay. El prompt es la pregunta seguida de `Please reason step by step, and put your final answer within \boxed{}.`, en la plantilla de chat de Qwen con `enable_thinking=False` (modo sin razonamiento explícito).
-
-Las innovaciones metodológicas son dos. Primero, `wgap` pondera la pérdida de cada token con `w = 0.5 + 0.5 · min(g / ḡ, 5)` (renormalizado a media 1 por micro-batch), donde `g = KL(p_teacher ‖ p_weak)` en esa posición. Segundo, `cmp` sustituye el objetivo del profesor por `q ∝ p_init · (p_teacher / p_weak)^c` con c = 1, usando como base `p_init` el estudiante congelado sin entrenar (con el estudiante vivo, `cmp-self`, el entrenamiento colapsa). Las variantes `swgt`, `fwgt`, `wgap_init`, `tconf` y `tconf_hi` (ponderaciones derivadas del estudiante o de la confianza del profesor) no superan el nivel de OPD estándar.
+Las innovaciones técnicas son las dos variantes de destilación propuestas. `wgap` pondera cada token por `w = 0.5 + 0.5 · min(g / ḡ, 5)`, renormalizado a media 1 por micro-lote, donde `g = KL(p_teacher ‖ p_weak)`. `cmp` sustituye el objetivo del profesor por `q ∝ p_init · (p_teacher / p_weak)^c` con `c = 1`, usando como base el estudiante congelado sin entrenar (con el estudiante vivo, `cmp-self`, el entrenamiento colapsa) y limitando el ratio a tokens con probabilidad del profesor ≥ 1e-3. Los resultados muestran que la ponderación solo ayuda cuando la brecha proviene de un modelo más débil: variantes como `swgt`, `fwgt`, `wgap_init`, `tconf` y `tconf_hi` quedan en nivel OPD.
 
 ## Capacidades
 
 - Generación de texto y razonamiento matemático paso a paso, con respuesta final en formato `\boxed{}`.
-- Resolución de problemas de competición: MATH-500, AIME 2024/2025/2026, HMMT, BRUMO, CMIMC y SMT (evaluados en el estudio).
-- Modo sin razonamiento explícito (`enable_thinking=False`) en todos los entrenamientos y evaluaciones.
-- Generación en inglés únicamente.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües.
+- Resolución de problemas de competición (MATH-500, AIME 2024/2025/2026, HMMT, BRUMO, CMIMC, SMT).
+- Modo sin razonamiento explícito (`enable_thinking=False`) en entrenamiento y evaluación.
+- Capacidad multilingüe limitada al inglés según la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; el razonamiento se limita a la cadena de pasos dentro de una única generación.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en destilación on-policy: el repositorio permite reproducir y comparar variantes (`wgap`, `cmp`, `cmp + wgap`, `swgt`, `fwgt`, `tconf`) con resultados por semilla y scripts de evaluación, lo que lo hace adecuado para estudiar métodos de destilación sin entrenar desde cero.
-- Evaluación de razonamiento matemático en modelos pequeños: los checkpoints sirven como referencia de hasta dónde llega un modelo de ~2B con destilación de un profesor de 27B en MATH-500 y AIME, útil para calibrar expectativas de tamaño frente a rendimiento.
-- Generación de soluciones matemáticas con formato verificable: el modelo produce respuestas en `\boxed{}` que pueden validarse automáticamente con `math-verify`, lo que facilita integrarlo en pipelines de evaluación o corrección automática.
-- Estudio de señales de contraste entre modelos de la misma familia: `cmp` y `wgap` demuestran que la diferencia profesor-modelo débil es una señal aprovechable, aplicable a otros dominios donde se disponga de un modelo fuerte y uno débil con el mismo tokenizador.
-- Fine-tuning posterior sobre dominios matemáticos específicos: al ser un checkpoint de 2B con licencia Apache 2.0 y pesos safetensors estándar, puede partirse de él para ajustes adicionales con menos recursos que un modelo de mayor tamaño.
-- Análisis de estabilidad entre semillas: los 34 checkpoints y sus resultados permiten medir varianza de entrenamiento (por ejemplo, `cmp` con 5 semillas: MATH500 entre 86,2 y 87,6; AIME90 pass@1 entre 30,4 y 31,2), útil para diseñar experimentos con réplicas.
+- Evaluación de métodos de destilación: el repositorio sirve como banco de pruebas reproducible para comparar OPD, `wgap`, `cmp` y su combinación con múltiples semillas y resultados por checkpoint.
+- Asistente de resolución de problemas matemáticos de nivel escolar y universitario: el modelo genera razonamiento paso a paso y encierra la respuesta en `\boxed{}`, formato directamente parseable por un corrector automático como `math-verify`.
+- Generación de soluciones para problemas de competición: con 32,8 de pass@1 agregado en AIME90 y 64,2 de pass@16, es adecuado para muestrear varias soluciones y seleccionar por consenso o verificación.
+- Fine-tuning posterior sobre dominios matemáticos específicos: al ser un checkpoint de 2B con licencia Apache 2.0 y safetensors estándar, se puede continuar el ajuste en una sola GPU de consumo.
+- Investigación sobre señales de destilación: los checkpoints `wgap`, `cmp`, `swgt`, `fwgt`, `tconf`, `keep`, `pfx` y los experimentos de reinicio desde prefijos críticos permiten reproducir y extender el estudio.
+- Prototipado de pipelines de evaluación matemática: los scripts y resultados por ejecución en `results/runs/<run>/` permiten validar arneses de evaluación con `math-verify` y muestreo a temperatura 0,6 y top-p 0,95.
+- Despliegue en entornos con recursos limitados: un modelo de 2B en bf16 ocupa unos 4 GB de pesos, por lo que cabe en GPUs de consumo para inferencia interactiva de problemas matemáticos.
 
 ## Benchmarks y rendimiento
 
-Medias ± desviación estándar sobre semillas. MATH500 es avg@4; AIME24/25/26 son avg@16 (30 problemas cada uno). AIME90 agrupa los 90 problemas de AIME: pass@1 = avg@16 y pass@16 = proporción de problemas resueltos al menos una vez en 16 muestras.
+Medias ± desviación estándar sobre semillas. MATH500 es avg@4; AIME24/25/26 son avg@16 (30 problemas cada uno). AIME90 agrupa los 90 problemas: pass@1 = avg@16, pass@16 = proporción de problemas resueltos al menos una vez en 16 muestras.
 
-| Metodo | Semillas | MATH500 | AIME24 | AIME25 | AIME26 | AIME90 pass@1 | AIME90 pass@16 |
+| Método | Semillas | MATH500 | AIME24 | AIME25 | AIME26 | AIME90 pass@1 | AIME90 pass@16 |
 |---|---|---|---|---|---|---|---|
 | Estudiante sin entrenar (Qwen3.5-2B) | – | 76,3 | 13,3 | 14,2 | 11,9 | 13,1 | 50,0 |
 | OPD | 3 | 82,0 ± 0,4 | 23,1 ± 0,4 | 20,8 ± 0,8 | 20,8 ± 0,9 | 21,6 ± 0,5 | 53,0 ± 4,5 |
@@ -60,49 +61,49 @@ Medias ± desviación estándar sobre semillas. MATH500 es avg@4; AIME24/25/26 s
 | cmp + wgap | 5 | 87,7 ± 0,8 | 39,7 ± 1,8 | 25,9 ± 1,8 | 33,0 ± 0,8 | 32,8 ± 1,3 | 64,2 ± 3,2 |
 | Profesor (Qwen3.8-27B) | – | 98,0 | 81,7 | 71,5 | 78,3 | 77,2 | 93,3 |
 
-Hallazgos reportados con bootstrap emparejado sobre problemas y muestras:
+Hallazgos con bootstrap emparejado sobre problemas y muestras:
 
-- `wgap` mejora sobre OPD en +3,7 de pass@1 en AIME90 (IC 95 % [+1,6; +5,9]).
-- La mejora depende de que la brecha provenga de un modelo más débil: las ponderaciones calculadas con la pérdida del propio estudiante (`swgt`, `fwgt`), con el estudiante congelado (`wgap_init`) o con la confianza del profesor (`tconf`, `tconf_hi`) dan resultados de nivel OPD.
-- `cmp` aporta la mayor ganancia (cmp − OPD ≈ +9 pass@1). Añadir `wgap` suma +2,4 pass@1 ([+0,5; +4,3]) pero no mejora pass@16; los efectos por problema correlacionan con r ≈ 0,4.
-- Reiniciar desde prefijos críticos no ayudó: 21,9 frente a 25,4 de `wgap` con la misma semilla. Mantener o recortar rollouts truncados (`keep`, `pfx`) dio resultados de una semilla a pocos puntos de `wgap`.
+- La ponderación por brecha ayuda: `wgap − OPD = +3,7` en AIME90 pass@1 (IC 95 % [+1,6; +5,9]).
+- Lo relevante es que la brecha provenga de un modelo más débil; `swgt`, `fwgt`, `wgap_init`, `tconf` y `tconf_hi` quedan en nivel OPD.
+- El objetivo de contraste es la palanca principal (`cmp − OPD ≈ +9` pass@1). Añadir `wgap` aporta +2,4 pass@1 adicionales ([+0,5; +4,3]), sin ganancia en pass@16.
+- Los dos efectos correlacionan por problema (r ≈ 0,4) y la mayor parte del pass@1 extra llega en problemas que `cmp` ya resuelve con cierta frecuencia.
+- Reiniciar desde prefijos críticos no ayudó (21,9 frente a 25,4 de `wgap` con la misma semilla). Conservar o recortar rollouts truncados (`keep`, `pfx`) dio resultados de una sola semilla a pocos puntos de `wgap`.
+
+Resultados por checkpoint destacados (semilla 0 salvo indicación): `v5l-opd-cmp-wgap` obtiene 87,8 / 42,5 / 28,5 / 34,2 y 35,1 de AIME90 pass@1; sus semillas 1–4 quedan entre 86,2 y 88,4 en MATH500 y 31,6–32,x en AIME90 pass@1. Los checkpoints `cmp` semillas 1–4 se mueven entre 86,3 y 87,6 en MATH500 y 30,4–31,2 en AIME90 pass@1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se proporciona en la información disponible. Como referencia por tamaño, un modelo de ~2B en bf16 ocupa aproximadamente 4-5 GB de pesos, más caché KV dependiente del contexto (contexto no disponible).
-- GPU recomendadas: no se especifican en la información disponible.
-- Encaje en GPU de consumo: no confirmado en la información disponible; por tamaño, un modelo de ~2B en bf16 o cuantizado suele caber en GPU de consumo, pero no hay datos publicados por el autor.
-- Opciones de despliegue: la model card indica `library_name: transformers` y pesos safetensors; no se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~4 GB de pesos en bf16 para el modelo de 2B, más KV cache. Con 15.360 tokens de generación y contexto largo, la caché puede añadir varios GB según el tamaño real de capa y número de cabezas (no disponible).
+- GPU recomendadas: cualquier GPU con ≥ 8 GB para bf16 en contexto moderado; A100, H100 o L40S para evaluación con lotes grandes y 16 muestras por problema.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con holgura en bf16 y en GPUs de 8–12 GB con cuantización (aunque el repositorio solo publica bf16 safetensors).
+- Opciones de despliegue: `transformers` (librería declarada), vLLM y TGI para servir con lotes; llama.cpp u Ollama requieren conversión previa a GGUF, no incluida en el repositorio.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Almacenamiento: el repositorio ocupa 162,6 GB por contener 34 checkpoints completos en bf16; para desplegar basta descargar una carpeta de `checkpoints/`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH500 | AIME90 pass@1 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | MATH500 | AIME90 pass@1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| sandwich-opd-math (cmp + wgap) | ~2B | No disponible | 87,7 ± 0,8 | 32,8 ± 1,3 | Apache 2.0 | Hugging Face (jshmhsb) |
-| Qwen3.5-2B (base sin entrenar) | ~2B | No disponible | 76,3 | 13,1 | No disponible en la ficha | Hugging Face (Qwen) |
-| Qwen3.5-0.8B (modelo débil) | ~0,8B | No disponible | No disponible | No disponible | No disponible en la ficha | Hugging Face (Qwen) |
-| Qwen3.8-27B (profesor) | ~27B | No disponible | 98,0 | 77,2 | No disponible en la ficha | Hugging Face (Qwen) |
+| jshmhsb/sandwich-opd-math (cmp + wgap) | 2B | no disponible | 87,7 | 32,8 | apache-2.0 | Hugging Face, 34 checkpoints |
+| Qwen/Qwen3.5-2B (sin destilar) | 2B | no disponible | 76,3 | 13,1 | no disponible | Hugging Face (modelo base) |
+| Qwen/Qwen3.8-27B (profesor) | 27B | no disponible | 98,0 | 77,2 | no disponible | Hugging Face (profesor) |
+| Qwen/Qwen3.5-0.8B (referencia débil) | 0,8B | no disponible | no disponible | no disponible | no disponible | Hugging Face (referencia) |
 
-No se dispone de datos de benchmarks de otros modelos de ~2B ajenos a esta familia en la información proporcionada, por lo que no se incluye comparación con alternativas externas.
+La comparativa relevante es interna a la familia: el estudiante destilado con `cmp + wgap` supera al Qwen3.5-2B sin entrenar en +11,4 puntos de MATH500 y +19,7 de AIME90 pass@1, a costa de seguir muy por debajo del profesor de 27B (diferencia de 10,3 en MATH500 y 44,4 en AIME90 pass@1). No se dispone de comparación con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no cuantificado; el modelo está entrenado y evaluado en matemáticas y su comportamiento fuera de dominio no se caracteriza.
-- Limitaciones de idioma: solo inglés (`en`); no hay evaluación multilingüe.
-- Contexto: la longitud de contexto no está documentada; las evaluaciones generan hasta 15.360 tokens nuevos, pero no se indica la ventana máxima soportada.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero los modelos base Qwen subyacentes tienen sus propias condiciones que deben verificarse.
-- Caveat de producción: el repositorio es un artefacto de investigación con 34 checkpoints y resultados por semilla; no hay una versión "recomendada" oficial, ni documentación de despliegue, ni garantías de calidad fuera de los conjuntos matemáticos evaluados.
-- El método `cmp` depende de usar el estudiante congelado como base (`p_init`); con el estudiante vivo (`cmp-self`) el entrenamiento colapsa, lo que limita su aplicación directa sin acceso al checkpoint inicial.
-- Las evaluaciones usan un formato de prompt concreto (`\boxed{}`, `enable_thinking=False`) y parámetros de muestreo fijos (temperatura 0,6, top-p 0,95); el rendimiento puede degradarse con otros formatos.
-- El tamaño del repositorio indicado es 0,0 GB y las descargas y likes son 0, lo que sugiere que los pesos pueden no estar completamente subidos o que el repositorio es reciente; conviene verificar la disponibilidad de los archivos antes de planificar su uso.
+- Sesgos conocidos: no se documentan sesgos específicos; al estar entrenado solo con datos matemáticos en inglés, el comportamiento fuera de ese dominio no está evaluado.
+- Riesgo de alucinación: el modelo puede producir cadenas de razonamiento plausibles con resultados incorrectos; las métricas de pass@1 en AIME (32,8) implican que la mayoría de las respuestas individuales son erróneas.
+- Limitaciones de contexto e idioma: solo inglés; la longitud de contexto del modelo base no se detalla en la información proporcionada. Las evaluaciones usan modo sin razonamiento explícito (`enable_thinking=False`), por lo que el comportamiento con etiquetas think activadas no está caracterizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-2B y el profesor Qwen/Qwen3.8-27B tienen sus propias condiciones que deben verificarse antes de uso productivo.
+- Caveats de producción: el repositorio está orientado a investigación (0 descargas, 0 likes, creado en diciembre de 2026), pesa 162,6 GB por los 34 checkpoints y no incluye versiones cuantizadas ni scripts de despliegue. Los resultados de una sola semilla (por ejemplo, `keep`, `pfx` o prefijos críticos) no son concluyentes. El método `cmp` depende de conservar el estudiante congelado como base; usar el estudiante vivo provoca colapso del entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jshmhsb/sandwich-opd-math
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Modelo débil de referencia: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Profesor: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo profesor: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo de referencia débil: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Dataset: https://huggingface.co/datasets/zwhe99/DeepMath-103K
-- No se han proporcionado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.
+- Paper, blog, repositorio de código y demos: no disponibles en la información proporcionada.

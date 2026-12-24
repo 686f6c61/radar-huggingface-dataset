@@ -2,107 +2,96 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-2xSpark-FP8 es un paquete de pesos pre-cuantizados publicado por mordor-forge para ejecutar el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 en un clúster de dos NVIDIA DGX Spark (GB10, arquitectura sm_121, 128 GiB de memoria unificada cada uno) conectados por 200 GbE RoCEv2. El modelo base es un MoE de 552.000 millones de parámetros totales con 8.000 millones activos en prefill y 16.000 millones activos en decode, con ventana de contexto nativa de 1.048.576 tokens y capacidad de visión.
+DeepSeek-V4.1-Flash-1214-2xSpark-FP8 es un paquete de pesos cuantizados publicado por mordor-forge para servir el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 552.000 millones de parámetros totales y un diseño asimétrico de codificador-decodificador causal (8B activos en prefill, 16B activos en decode). La cuantización está optimizada específicamente para un clúster de dos NVIDIA DGX Spark (GB10, `sm_121`, 128 GiB de memoria unificada por nodo) con comunicación Dual-Rail 200 GbE RoCEv2 y paralelismo de tensores TP2.
 
-El paquete combina cuantización Direct-FP8 para 37 capas MoE, cachés de rango EXL3 preconstruidas y cuantización de 4 bits E-Means y LDLQ en las matrices W_down de capas seleccionadas, lo que reduce el peso activo a unos 84,5 GiB por nodo frente a los 95,9 GiB por nodo de una configuración EXL3 pura de 2,9 bits por peso. La relevancia actual reside en que demuestra inferencia de un MoE de más de medio billón de parámetros con contexto de 1M y routing MoE sin pérdida (router top_p = 1.0) sobre hardware de escritorio de NVIDIA, con mediciones en vivo de prefill, decode y benchmarks de razonamiento.
+El paquete combina capas MoE en cuantización Direct-FP8 de clase 3 bits (aproximadamente 2.56 bits por peso) con capas densas, atención, cabezal de salida y capas L20-L22 en EXL3, y se distribuye con cachés de rango preconstruidas para evitar el paso de compilación offline. Su relevancia radica en que permite ejecutar un modelo de 552B con contexto nativo de 1.048.576 tokens y visión activada sobre hardware de escritorio de gama alta (dos DGX Spark), un escenario que con pesos densos en 8 bits requeriría más de 514 GiB.
+
+El repositorio ocupa 191,4 GB en disco y declara licencia `mit-and-apache-2.0` (etiquetada como `other` en Hugging Face), sin datos publicados sobre idiomas soportados ni benchmarks verificados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas de atención, indexer, engram.wkv, MTP y encoder de visión; capas MoE en L00–L19 y L23–L39 |
-| Parametros totales | 552B (552.000 millones) |
+| Arquitectura | MoE con codificador-decodificador causal asimétrico; 40 capas base (L00-L39) con profundidades de bucle D = 1/2/3 correspondientes a 40/52/64 visitas de capa; 384 expertos enrutados más 1 experto compartido fusionado (5 bits) |
+| Parametros totales | 552.000 millones (552B) en el clúster; aproximadamente 276B residentes por Spark |
 | Parametros activos | 8B en prefill / 16B en decode |
-| Longitud de contexto | 1.048.576 tokens (1M), pool KV compartido de 1.572.864 |
-| Tipos de cuantizacion | Direct-FP8 (37 capas MoE), EXL3 (cachés de rango), E-Means 4 bits (W_down en L18–L19 y L35–L38), LDLQ 4 bits (W_down en L39), experto compartido fusionado de 5 bits |
-| Idiomas soportados | no disponible |
-| Licencia | MIT y Apache-2.0 (mit-and-apache-2.0) |
-| Formato de pesos | safetensors (overlay denso y encoder de visión), .fp8.tffpw (shards Direct-FP8), .bin (cachés EXL3), tablas LUT binarias |
+| Longitud de contexto | 1.048.576 tokens (1M) nativa |
+| Tipos de cuantizacion | Direct-FP8 (E4M3) `TFQ3` ~2.56 bpw en capas MoE (28 capas base en (2,3), L15 y L30 en (3,3), L18-L19 y L35-L38 en (3,4) con centroides E-Means de Meta FAIR, L39 en (3,4) con LDLQ); EXL3 en capas densas, atención, indexer, `engram.wkv`, `lm_head`, L20-L22 y MTP; efectivo global ~2.63 bpw |
+| Idiomas soportados | No disponible (el campo `language` de la model card no está poblado) |
+| Licencia | `mit-and-apache-2.0` (etiqueta HF: `other`, con enlace a NOTICE) |
+| Formato de pesos | Safetensors (overlay denso), `.fp8.tffpw` (capas MoE Direct-FP8), cachés binarias EXL3 de rango (`.bin`), tablas RoPE `.f32`, cubins `sm_121`; librería `tensorfold` |
+
+Otros datos del paquete: 338 archivos y 178,28 GiB totales distribuidos en `tfpw/` (74 archivos, 150,59 GiB), `rank-cache/` (2 archivos, 25,96 GiB), `dense-overlay/` (21 archivos, ~994 MiB), `kit/` (225 archivos, ~636 MiB), `adapters/` opcional (9 archivos, ~136 MiB con `sushi-dsv41-loop-v1` FP32 y `LiteTree-DSpark` BF16) y `tables/`. El modelo base declara tablas Engram N-gram de 189,12 GiB por nodo, que no se incluyen y deben transmitirse desde NVMe local.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 552.000 millones de parámetros totales y 384 expertos enrutados más un experto compartido fusionado de 5 bits. El paquete cuantiza 37 capas MoE (L00–L19 y L23–L39) en Direct-FP8, con 74 shards .fp8.tffpw repartidos entre rank0 y rank1 (75,29 GiB por rango). Las capas L15 y L30 usan configuración (3,3) con K=3; las capas L18–L19 y L35–L38 aplican cuantización E-Means de 4 bits de Meta FAIR a W_down, y L39 usa LDLQ de 4 bits en W_down. Las cachés de rango EXL3 (12,98 GiB por rango) conservan los 15.543 tensores densos activos, de atención, indexer, engram.wkv, lm_head, L20–L22 y MTP, y eliminan 173,4 GiB de expertos EXL3 no usados.
+La arquitectura es un MoE asimétrico de codificador-decodificador causal con 40 capas base y profundidades de recurrencia configurable (D = 1, 2 o 3, mapeadas a 40, 52 o 64 visitas de capa). El enrutamiento MoE mantiene `router top_p = 1.0`, es decir, sin poda de expertos: el paquete conserva las 37 capas MoE completas (L00-L19 y L23-L39) con 384 expertos enrutados y un experto compartido fusionado de 5 bits. Las capas L20-L22 se sirven en EXL3 junto al resto de componentes densos (atención, indexer, `engram.wkv`, `lm_head` y Multi-Token Prediction). La cuantización es una innovación propia: TensorFold combina un códec de 3 bits (`TFQ3`) ejecutado como Direct-FP8 (E4M3) sobre Tensor Cores de Blackwell (`sm_121`), centroides E-Means de 4 bits en las `W_down` de seis capas críticas (L18-L19, L35-L38) y LDLQ uniforme de 4 bits en L39. Las cachés de rango preconstruidas eliminan el requisito de compilación offline (`tf-dsv41-rank-cache`) y reducen el peso residente activo en GPU a ~9,2 GiB por rango, con el resto de expertos EXL3 no usados eliminados (~173,4 GiB ahorrados).
 
-El paquete incluye además un adaptador opcional de bucle de 3 profundidades nativo 1214 (sushi-dsv41-loop-v1, ~135 MiB en FP32) y un rescorer de árbol BF16 LiteTree-DSpark (457,7 KiB). Se requiere descargar por separado dos shards oficiales de Engram (model-00047-of-00048.safetensors y model-00048-of-00048.safetensors, 189 GiB) del repositorio base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo RLHF, DPO u otras etapas de alineación. Tampoco se detallan innovaciones de decodificación especulativa más allá de la presencia de un módulo Multi-Token Prediction (MTP) en las cachés de rango y del adaptador opcional `LiteTree-DSpark` (rescorer BF16 en árbol) junto al adaptador de recurrencia de 3 profundidades.
 
 ## Capacidades
 
-- Generación de texto con contexto nativo de 1.048.576 tokens y pool KV compartido de 1.572.864.
-- Razonamiento matemático y de dominio científico: AIME 2025 I y II con 10/10 (100%) y GPQA Diamond con 22/24 (91,7%).
-- Escalado de esfuerzo de pensamiento (thinking-effort) con niveles low, high y max y tokens de razonamiento monótonos (2.937 → 4.314 → 4.775).
-- Capacidad de visión habilitada (TF_DS_VISION = 1) con encoder de visión de 925,6 MiB y 266 tensores de visión y aligner.
-- Tool calling y function calling: BFCL v3 con 86,0% (172/200).
-- Seguimiento de instrucciones: IFEval con 95,0% (19/20).
-- Comprensión de gráficos: ChartQA con 85,0% (17/20).
-- Recuperación en contexto largo: RULER 64K–128K con 100,0% (24/24).
-- Routing MoE sin pérdida con router top_p = 1.0.
-- Decodificación especulativa mediante el rescorer LiteTree-DSpark.
-- Soporte multilingüe: no disponible.
+- Generación de texto autoregresiva con ventana de contexto nativa de 1.048.576 tokens.
+- Razonamiento y matemáticas: no hay benchmarks publicados en la información disponible que cuantifiquen estas capacidades.
+- Generación y comprensión de código: no se aportan métricas concretas en la información proporcionada.
+- Capacidad de visión activada mediante el codificador visual incluido en `dense-overlay/model-vision.safetensors` (925,6 MiB, 266 tensores) y `kit/vision/gate_bias_vl.safetensors` (43 tensores).
+- Eficiencia MoE con enrutamiento sin poda (`router top_p = 1.0`), conservando todos los expertos enrutados.
+- Recurrencia de profundidad configurable (D = 1/2/3) mediante el adaptador opcional `sushi-dsv41-loop-v1`.
+- Multi-Token Prediction (MTP) presente en las cachés EXL3 de rango.
+- Rescorer en árbol opcional (`LiteTree-DSpark`, BF16) para reordenación de candidatos.
+- Soporte de tool calling, function calling y flujos agénticos multi-paso: no documentado de forma explícita en la información disponible.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales extensos y documentación de producto en la misma ventana sin truncamiento.
-- Generación de código en producción: con tool calling verificado en BFCL v3 (86,0%) y modo de pensamiento desactivable, puede integrarse en pipelines de CI/CD para revisión de código y generación de parches con latencia de decode de 96,1 tok/s en bs=1.
-- Análisis de documentos largos: la ventana de 1.048.576 tokens y el 100% en RULER 64K–128K permiten resumir y consultar contratos, informes o bases de código completas en una sola pasada.
-- Razonamiento matemático y científico: los resultados de AIME 2025 (100%) y GPQA Diamond (91,7%) lo hacen adecuado para tutoría, verificación de demostraciones y resolución de problemas de nivel competición con esfuerzo de pensamiento configurable.
-- Análisis de imágenes y gráficos: con visión habilitada y ChartQA al 85,0%, sirve para extracción de datos de gráficos, inspección de capturas y descripción de diagramas técnicos.
-- Agentes multi-paso: el soporte de tool calling y el adaptador de bucle de 3 profundidades permiten cadenas de razonamiento con llamadas a herramientas en entornos de automatización.
-- Despliegue en clúster de escritorio: el paquete está diseñado para dos DGX Spark con 16,3 y 16,9 GiB de UMA libre en reposo, lo que permite ejecutar el modelo en hardware local sin centros de datos.
+- Procesamiento de documentos largos y análisis de repositorios completos: la ventana de 1M tokens permite ingerir novelas, expedientes o árboles de código enteros en una sola pasada, útil para resumen, extracción estructurada y preguntas sobre el corpus sin troceado.
+- Asistentes conversacionales de investigación con memoria extensa: mantener hilos de trabajo de decenas de miles de tokens de forma continua gracias al contexto nativo de 1.048.576 tokens, con el horizonte de 8B activos en prefill para peticiones largas y 16B en decode para respuestas.
+- Análisis de imágenes técnicas: el codificador visual incluido permite describir diagramas, capturas de interfaz o documentación escaneada y combinar esa entrada con texto en la misma conversación.
+- Despliegue on-premise en clúster de dos DGX Spark: el paquete está preconstruido para TP2 sobre GB10 con cachés listas, lo que evita la compilación offline y permite servir el modelo en una instalación cerrada con DoE limitada a NVMe local para las tablas Engram.
+- Exploración de arquitecturas MoE recurrentes: el adaptador de recurrencia de 3 profundidades permite comparar el efecto de D = 1 frente a D = 2 y D = 3 sobre la misma base, útil para investigación sobre profundidad efectiva en MoE.
+- Rescoring y reordenación de candidatos: con el rescorer `LiteTree-DSpark` BF16 se puede reordenar un conjunto de generaciones candidatas de un modelo menor y usar DeepSeek-V4.1-Flash solo como verificador, reduciendo cómputo frente a generar todas las respuestas con el modelo grande.
+- Evaluación de cuantización de código abierto: el paquete sirve como banco de pruebas reproducible para medir pérdida de calidad de Direct-FP8 con `TFQ3` más E-Means frente a pesos originales en un entorno de dos nodos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Condiciones |
-|---|---|---|
-| AIME 2025 I & II (#11–#15) | 10/10 (100%) | bs=4, effort=high, D=1 y D=3 |
-| GPQA Diamond (24 preguntas) | 22/24 (91,7%) | bs=4, effort=high, D=1 y D=2 |
-| AIME 2025 I (scaling) | 15/15 low, 14/15 high, 15/15 max | Tokens de pensamiento 2.937 / 4.314 / 4.775 |
-| IFEval | 95,0% (19/20) | Baseline pre-E-Means |
-| ChartQA | 85,0% (17/20) | Baseline pre-E-Means |
-| BFCL v3 | 86,0% (172/200) | Baseline pre-E-Means |
-| RULER 64K–128K | 100,0% (24/24) | Baseline pre-E-Means |
-| Cold prefill | 3.603,5 tok/s (46,5K) / 3.841,9 tok/s (128K) | 2× DGX Spark GB10, 2200 MHz |
-| Decode | 96,1 tok/s (bs=1) / 156,1 tok/s (bs=4 agregado) | T=0,7, 512 tokens, thinking OFF |
-| Decode con thinking ON | 62,4 tok/s (bs=1) / 114,9 tok/s (bs=4 agregado) | Prosa con thinking ON |
-
-No se han publicado resultados de benchmarks comparativos con modelos de terceros en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones verificadas en vivo sobre dos DGX Spark con TensorFold `v1214-spark-rc2.9`, relojes GPU bloqueados a 2200 MHz y `router top_p = 1.0`, pero no incluye cifras de MMLU, HumanEval, GSM8K u otros benchmarks en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM (UMA) estimada: 75,29 GiB de pesos FP8 más ~9,2 GiB de EXL3 por Spark, es decir, ~84,5 GiB por rango sobre 128 GiB de memoria unificada por nodo.
-- Memoria libre en reposo: 16,3 GiB en Spark 0 y 16,9 GiB en Spark 1.
-- GPU: dos NVIDIA DGX Spark con GB10 (sm_121) y 128 GiB de UMA cada uno; no está pensado para GPU de consumo estándar.
-- Interconexión: 200 GbE RoCEv2 de doble carril entre los dos nodos.
-- Almacenamiento: 191,4 GB de repositorio más 189 GiB de shards oficiales de Engram descargados aparte; se menciona un NVMe Spill v2 de 128 GiB y una caché de prefijo en RAM de 4 GiB.
-- Despliegue: motor TensorFold (fork Gdetrane/TensorFold, versión v1214-spark-rc2.1 o superior) con el CLI de receta mordor-forge/DeepSeek-v4.1-Flash-1214-2x-DGX-Sparks; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill en frío de 3.603,5 tok/s a 46,5K y 3.841,9 tok/s a 128K; decode de 96,1 tok/s (bs=1) y 156,1 tok/s agregado (bs=4) con thinking OFF.
+- VRAM estimada: aproximadamente 169,0 GiB de peso residente activo en el clúster, repartidos en ~84,5 GiB por Spark; el paquete en disco ocupa 178,28 GiB en 338 archivos, con 191,4 GB de tamaño total de repositorio.
+- Por rango, el footprint activo declarado de las cachés EXL3 es de ~9,2 GiB por Spark, más ~75,29 GiB por rango procedentes de `tfpw/` en las capas MoE Direct-FP8.
+- GPU recomendadas: NVIDIA DGX Spark con GB10 (`sm_121`) y 128,00 GiB de memoria unificada por nodo. No hay datos de compatibilidad con H100, A100 o GPUs de consumo.
+- ¿Cabe en GPU de consumo? No disponible; la memoria unificada de 128 GiB por nodo y el requisito de dos nodos apuntan a un formato de clúster, no de tarjeta individual.
+- Red: Dual-Rail 200 GbE RoCEv2 entre los dos Sparks para el paralelismo de tensores TP2.
+- Almacenamiento: las tablas Engram N-gram de 189,12 GiB por nodo se transmiten desde NVMe local y no forman parte del paquete.
+- Opciones de despliegue: motor de inferencia TensorFold (fork `Gdetrane/TensorFold`, etiqueta `v1214-spark-rc2.9`, Apache-2.0) mediante la receta `mordor-forge/DeepSeek-v4.1-Flash-1214-2x-DGX-Sparks` (Apache-2.0), con CLI que incluye `doctor`, `plan`, `wizard`, `fetch` y `build-engine`; `dense-overlay/` se monta en solo lectura como `/model:ro` en ambos nodos. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; solo consta que las mediciones se tomaron con relojes GPU bloqueados a 2200 MHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-2xSpark-FP8 | 552B totales, 8B/16B activos | 1.048.576 | AIME 2025 100%, GPQA 91,7%, BFCL v3 86,0% | MIT y Apache-2.0 | Hugging Face, 0 descargas |
-| DeepSeek-V4.1-Flash-1214 (base, EXL3 puro 2,9 bpw) | 552B totales, 8B/16B activos | 1.048.576 | Prefill 2.119,9 tok/s a 46,5K (1,70× más lento que este paquete) | MIT y Apache-2.0 | Hugging Face |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| mordor-forge/DeepSeek-V4.1-Flash-1214-2xSpark-FP8 | 552B totales, 8B/16B activos | 1.048.576 tokens | Direct-FP8 `TFQ3` ~2.56 bpw + EXL3 (~2.63 bpw efectivo) | `mit-and-apache-2.0` | Hugging Face, con receta y motor Apache-2.0 en GitHub |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | 552B totales, 8B/16B activos | 1.048.576 tokens | No se especifica en la información disponible | No disponible en la información proporcionada | Hugging Face (`deepseek-ai`) |
+| Otros paquetes cuantizados comparables de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única alternativa documentada en la información disponible es la configuración EXL3 pura del mismo modelo base, que ocupa 95,9 GiB por rango frente a 84,5 GiB de este paquete y ofrece 3,5 y 6,3 GiB de UMA libre en reposo frente a 16,3 y 16,9 GiB.
+El único punto de comparación documentado es el modelo base sin cuantizar; no se aportan métricas comparativas de rendimiento ni otros repositorios equivalentes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no se documenta en la información proporcionada; los benchmarks de razonamiento muestran alta precisión en dominios evaluados, pero no se aportan datos de calibración.
-- Limitaciones de contexto o idioma: los idiomas soportados no están disponibles; el contexto nativo es de 1M tokens, pero las mediciones de RULER solo cubren 64K–128K.
-- Restricciones de licencia: licencia MIT y Apache-2.0; el paquete incluye una carpeta LICENSES/ y el enlace de licencia apunta al repositorio base, por lo que conviene revisar las condiciones de los shards oficiales de Engram descargados por separado.
-- Dependencia externa obligatoria: sin los dos shards oficiales de Engram (189 GiB) el paquete no es funcional.
-- Requiere hardware específico: dos DGX Spark GB10 con sm_121 y 200 GbE RoCEv2; no hay soporte documentado para GPU de consumo ni para motores de inferencia estándar como vLLM, llama.cpp u Ollama.
-- Motor no estándar: depende de TensorFold (fork Gdetrane/TensorFold, versión v1214-spark-rc2.1+) y de un CLI de receta externo.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- El paquete elimina 173,4 GiB de expertos EXL3 no usados; el autor afirma paridad bit-exacta en texto y visión, pero no se aportan pruebas independientes.
-- Los benchmarks adicionales (IFEval, ChartQA, BFCL v3, RULER) corresponden a una línea base previa a la cuantización E-Means, no a la versión final.
+- El sufijo `-FP8` del nombre es engañoso: el almacenamiento no es FP8 denso de 8 bits, sino códecs de cuantización de clase 3 bits que se ejecutan como Direct-FP8 (E4M3) en Tensor Cores de `sm_121`. Un FP8 denso de los 552B MoE/densos requeriría ~514,1 GiB (o ~703,2 GiB con las tablas Engram de 189,12 GiB), por encima de los 256 GiB de memoria unificada del clúster.
+- Las tablas Engram N-gram de 189,12 GiB por nodo no se incluyen en el paquete y deben obtenerse del repositorio base y servirse desde NVMe local; sin ellas el comportamiento de contexto largo y de la familia de variantes no es completo.
+- La cuantización agresiva (~2.56 bpw en capas MoE) introduce un riesgo de degradación de calidad frente a los pesos originales; la model card no publica benchmarks que lo cuantifiquen, por lo que cualquier validación en producción debe hacerse con evaluación propia.
+- El repositorio declara 0 descargas y la etiqueta de licencia `other` con nombre `mit-and-apache-2.0`; las condiciones exactas están en el archivo NOTICE y deben revisarse para uso comercial.
+- No hay datos publicados sobre idiomas soportados, sesgos ni tasas de alucinación.
+- El despliegue está acoplado a la arquitectura DGX Spark/GB10 (`sm_121`) y al motor TensorFold `v1214-spark-rc2.9`; no se documentan alternativas de ejecución.
+- El adaptador de recurrencia `sushi-dsv41-loop-v1` y el rescorer `LiteTree-DSpark` son opcionales y aparecen solo en el directorio `adapters/`; no se indica si el comportamiento por defecto corresponde a D = 1.
+- El repositorio es muy reciente (creado el 18 de diciembre de 2026) y su reproducibilidad depende de los binarios y cubins `sm_121` incluidos en `kit/`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mordor-forge/DeepSeek-V4.1-Flash-1214-2xSpark-FP8
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Receta y CLI de configuración: https://github.com/mordor-forge/DeepSeek-v4.1-Flash-1214-2x-DGX-Sparks
-- Fork del motor TensorFold: https://github.com/Gdetrane/TensorFold
-- Licencia del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Nota de licencia: https://huggingface.co/mordor-forge/DeepSeek-V4.1-Flash-1214-2xSpark-FP8/blob/main/NOTICE
+- Receta de servicio y CLI (Apache-2.0): https://github.com/mordor-forge/DeepSeek-v4.1-Flash-1214-2x-DGX-Sparks
+- Fork del motor de inferencia TensorFold `v1214-spark-rc2.9` (Apache-2.0): https://github.com/Gdetrane/TensorFold/releases/tag/v1214-spark-rc2.9

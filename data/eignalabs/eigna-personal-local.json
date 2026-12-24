@@ -5,7 +5,7 @@
   "author": "eignalabs",
   "url": "https://huggingface.co/eignalabs/eigna-personal-local",
   "created_at": "2026-12-21T11:29:14.000Z",
-  "updated_at": "2026-12-21T16:49:42.000Z",
+  "updated_at": "2026-12-23T20:43:53.000Z",
   "license": "eigna-personal-local",
   "license_family": "unknown",
   "pipeline_tag": "any-to-any",
@@ -13,9 +13,6 @@
   "languages": [],
   "tags": [
     "gguf",
-    "ncm",
-    "o1-state",
-    "constant-state",
     "multimodal",
     "local-ai",
     "eigna-bots",
@@ -27,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 231,
+  "downloads_30d": 340,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",

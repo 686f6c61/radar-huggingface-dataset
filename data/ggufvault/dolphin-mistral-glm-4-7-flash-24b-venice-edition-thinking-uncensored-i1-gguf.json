@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Dolphin-Mistral-GLM-4.7-Flash-24B-Venice-Edition-Thinking-Uncensored-i1-GGUF",
   "created_at": "2026-12-22T09:53:03.000Z",
-  "updated_at": "2026-12-22T15:26:16.000Z",
+  "updated_at": "2026-12-23T17:09:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 603,
   "trending_score": 0,
   "parameters": 23572403200,
   "parameters_human": "23.57B",

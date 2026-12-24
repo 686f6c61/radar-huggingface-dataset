@@ -2,51 +2,47 @@
 
 ## Resumen
 
-MIDA Omni-Coder 3B (X-LoRA) es un paquete de adaptadores PEFT publicado por el usuario t4t455 sobre el modelo base Qwen/Qwen2.5-3B. No es un modelo completo, sino una combinación de dos LoRA expertos —uno derivado de Qwen2.5-3B-Instruct para conversación en ruso e inglés, y otro derivado de Qwen2.5-Coder-3B-Instruct para generación de código— unificados mediante un router X-LoRA entrenable que asigna pesos dinámicamente a cada experto según los estados ocultos.
+MIDA Omni-Coder 3B (X-LoRA) es un adaptador PEFT de tipo X-LoRA (Mixture of LoRA Experts) publicado por el usuario t4t455 sobre el modelo base Qwen/Qwen2.5-3B. Su objetivo es combinar en un unico checkpoint dos especialidades: conversacion general en ruso e ingles (derivada de Qwen2.5-3B-Instruct) y generacion de codigo (derivada de Qwen2.5-Coder-3B-Instruct), mediante un router entrenable que reparte pesos entre ambos expertos en funcion de los estados ocultos de la consulta.
 
-La arquitectura sigue el esquema Mixture of LoRA Experts (X-LoRA): el router, con profundidad 4 y activación softmax, es el único componente entrenado, mientras que los dos expertos actúan como deltas sobre el mismo backbone Qwen2.5-3B. El paquete pesa aproximadamente 0,4-0,5 GB y requiere el modelo base en bf16 (unos 6,2 GB) para funcionar, lo que sitúa el consumo total en torno a 7 GB de VRAM.
+La relevancia tecnica del proyecto radica en el uso de enrutamiento dinamico X-LoRA con dos deltas extraidas con mergekit-extract-lora (rango 16) y un clasificador de profundidad 4 con softmax como unico componente entrenado. El autor documenta tambien una variante GGUF Q4_K_M (~2 GB) en la que ambas deltas se fusionan estaticamente en la base, ya que llama.cpp no soporta el enrutamiento dinamico de X-LoRA.
 
-Su relevancia es limitada pero ilustrativa: muestra cómo especializar un modelo compacto de 3.000 millones de parámetros en dos dominios (chat y código) sin duplicar pesos, y cómo el enrutado dinámico de LoRA puede aplicarse a modelos pequeños. El repositorio cuenta con 0 descargas y 0 likes en el momento de la consulta, y no incluye licencia declarada ni idiomas oficiales.
+El estado del repositorio es de publicacion reciente (creado el 18 de diciembre de 2026) con cero descargas y cero likes, y la propia model card indica que los artefactos finales (adapter_config.json, adapter_model.safetensors, tokenizador y GGUF) se generan al ejecutar un notebook en Colab T4 de aproximadamente una hora, por lo que deben considerarse pendientes de verificacion en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con X-LoRA / Mixture of LoRA Experts sobre Qwen/Qwen2.5-3B |
-| Parametros totales | Base Qwen2.5-3B (~3.090 millones) mas adaptadores LoRA y router X-LoRA (~0,4-0,5 GB en disco, bf16) |
-| Parametros activos | No es MoE de pesos completos; el router X-LoRA (depth 4, softmax) pondera dinámicamente dos expertos LoRA |
-| Longitud de contexto | No disponible en la model card (heredada de Qwen2.5-3B, no confirmada) |
-| Tipos de cuantizacion | El paquete X-LoRA no se convierte a GGUF; la model card propone fusiones estáticas de cada experto por separado (~2 GB Q4_K_M por archivo) |
-| Idiomas soportados | Ruso e inglés (según la model card); no se declaran más idiomas |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adapter_model.safetensors para el router, subcarpetas 0/ y 1/ con los adaptadores); librería PEFT |
+| Arquitectura | Qwen2 (transformer decoder-only) con adaptador X-LoRA / Mixture of LoRA Experts sobre Qwen/Qwen2.5-3B |
+| Parametros totales | ~3B en el modelo base; parametros del adaptador (router + deltas r=16) no disponibles |
+| Parametros activos | no disponible (no es un MoE clasico de expertos densos; el enrutamiento es a nivel de LoRA) |
+| Longitud de contexto | 4096 tokens en la configuracion de Ollama documentada; contexto nativo del base no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (GGUF documentado, ~2 GB); otras cuantizaciones no disponibles |
+| Idiomas soportados | ruso e ingles (segun la model card); resto no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | PEFT (adapter_config.json + adapter_model.safetensors) y GGUF (mida-omni-coder-3b-Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en Qwen/Qwen2.5-3B como backbone congelado y añade dos adaptadores LoRA: el experto 0 (adapter_voice_chat), delta sobre Qwen2.5-3B-Instruct orientado a conversación en ruso e inglés, y el experto 1 (adapter_coder), delta sobre Qwen2.5-Coder-3B-Instruct orientado a código. Sobre ambos se sitúa un router X-LoRA configurado con profundidad 4 y activación softmax, que es el único componente entrenado y que produce, para cada estado oculto, una combinación lineal de los dos expertos.
+El modelo se construye en tres pasos segun la model card. Primero se extraen las deltas LoRA (r=16) de Qwen/Qwen2.5-3B-Instruct y Qwen/Qwen2.5-Coder-3B-Instruct respecto al base Qwen/Qwen2.5-3B mediante `mergekit-extract-lora`. Esas dos deltas se registran como expertos 0 (voice/chat) y 1 (coder) en una configuracion `peft.XLoraConfig` con clasificador de profundidad 4 y activacion softmax. Todo el modelo base y las deltas permanecen congelados; unicamente se entrena el router, que asigna pesos a los expertos en tiempo de inferencia a partir de los estados ocultos.
 
-La model card no documenta el volumen de tokens de entrenamiento, la composición del dataset, ni si se empleó RLHF, DPO u otra técnica de alineación. Tampoco se detallan hiperparámetros del entrenamiento del router más allá de la profundidad 4 y la activación softmax. La innovación técnica principal es precisamente el esquema X-LoRA: en lugar de fusionar los expertos en un único conjunto de pesos, el router decide en tiempo de inferencia cuánto peso dar a cada uno según el contexto, lo que permite alternar entre comportamiento conversacional y de programación dentro de una misma generación.
-
-Un detalle operativo relevante: la model card indica que el router dinámico X-LoRA no se convierte a llama.cpp, por lo que para despliegue en GGUF hay que fusionar estáticamente cada experto por separado (celdas 8a-8b del notebook mida_xlora_build.ipynb), generando aproximadamente 2 GB en Q4_K_M por archivo.
+El entrenamiento del router se realiza sobre un dataset sintetico de aproximadamente 650 dialogos en ruso e ingles que incluyen charla general, codigo y ejemplos de transicion entre ambos dominios, durante 3 epocas con AdamW y tasa de aprendizaje 1e-3. Para la distribucion en GGUF, como llama.cpp no implementa el enrutamiento dinamico de X-LoRA, las dos deltas se fusionan de forma estatica en el modelo base (`base + delta_voice + delta_coder`), de modo que el archivo resultante pierde el router y ofrece ambas capacidades de forma fija.
 
 ## Capacidades
 
-- Generación de texto conversacional en ruso e inglés mediante el experto voice_chat.
-- Generación de código mediante el experto coder, heredado de Qwen2.5-Coder-3B-Instruct.
-- Enrutado dinámico entre ambos dominios a través del router X-LoRA, sin necesidad de cambiar de modelo.
-- Plantilla de chat compatible con el formato de Qwen2.5 (apply_chat_template con mensajes system/user/assistant).
-- Soporte de inferencia en GPU (bf16, ~7 GB de VRAM) y en CPU (bf16 ~7 GB de RAM, fp32 ~13 GB).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think).
+- Generacion de texto conversacional en ruso e ingles mediante el experto derivado de Qwen2.5-3B-Instruct.
+- Generacion y asistencia de codigo mediante el experto derivado de Qwen2.5-Coder-3B-Instruct.
+- Enrutamiento adaptativo por peticion entre conversacion y codigo en la variante X-LoRA completa (no en la variante GGUF fusionada).
+- Soporte de plantilla de chat estilo Qwen mediante `apply_chat_template`.
+- Capacidades de tool calling, agentes, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional bilingüe ruso/inglés en entornos con recursos limitados: el experto voice_chat permite mantener diálogos multi-turno con plantilla de chat estándar de Qwen2.5, y el consumo de ~7 GB de VRAM en bf16 lo hace viable en GPUs de gama media.
-- Autocompletado y generación de código en IDE o pipelines locales: el experto coder, derivado de Qwen2.5-Coder-3B-Instruct, puede integrarse en herramientas de edición asistida donde no se dispone de GPUs de gran memoria.
-- Enrutado automático de consultas mixtas: al combinar chat y código en un mismo paquete, el router X-LoRA permite atender en una sola sesión preguntas conversacionales y peticiones de código sin cargar dos modelos.
-- Experimentación académica con Mixture of LoRA Experts: el repositorio sirve como referencia reproducible (peft 0.22) para estudiar el enrutado dinámico de adaptadores sobre un backbone de 3.000 millones de parámetros.
-- Prototipado de asistentes en ruso: el experto voice_chat está específicamente orientado a conversación en ruso e inglés, útil para demos y pruebas de concepto en esos idiomas.
-- Despliegue en CPU para entornos sin GPU: con ~7 GB de RAM en bf16 (aunque lento) o ~13 GB en fp32, puede ejecutarse en servidores sin acelerador para tareas de baja concurrencia.
-- Generación de código en pipelines de CI/CD con requisitos de memoria estrictos: fusionando estáticamente el experto coder en Q4_K_M (~2 GB) se obtiene un modelo de código desplegable en llama.cpp.
+- Asistente local de proposito general en escritorio: la variante GGUF Q4_K_M (~2 GB) cabe en un PC domestico con 3-4 GB de RAM y sin GPU, y permite usar Ollama o LM Studio para charla general y consultas de codigo en un unico archivo.
+- Autocompletado y explicacion de fragmentos de Python en editores integrados: el experto coder heredado de Qwen2.5-Coder-3B-Instruct puede responder peticiones cortas tipo "escribe una funcion de ordenacion" documentadas en la propia model card.
+- Chat de atencion tecnica bilingue ruso/ingles en contextos de desarrollo: el modelo mantiene turnos conversacionales en ambos idiomas y alterna con preguntas de codigo gracias al router cuando se usa la variante X-LoRA.
+- Prototipado de agentes con modelos pequenos en entornos con poca VRAM (a partir de 8 GB en bf16), donde el enrutamiento por estados ocultos evita mantener dos modelos cargados.
+- Evaluacion comparativa de tecnicas MoE ligero sobre LoRA: el repositorio sirve como referencia reproducible de extraccion de deltas con mergekit y entrenamiento de router XLoraConfig con PEFT >=0.22 y transformers >=4.49.
+- Banco de pruebas de investigacion en fusion estatica de expertos LoRA: permite comparar la calidad entre el enrutamiento dinamico (PEFT) y la fusion estatica en GGUF para un mismo par de especialidades.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +50,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia X-LoRA en bf16: ~7 GB (base Qwen2.5-3B ~6,2 GB más adaptadores y router ~0,4-0,5 GB).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM; la model card indica "GPU desde 8 GB", lo que incluye RTX 3060 Ti/3070/4060 Ti de 8 GB, RTX 4070/4080/4090, A10, L4, A100 y H100.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM en bf16.
-- Modo CPU: ~7 GB de RAM en bf16 (lento) y ~13 GB en fp32.
-- Opciones de despliegue: transformers + peft (probado con peft 0.22) para el paquete X-LoRA; para llama.cpp/Ollama es necesario fusionar estáticamente cada experto por separado y convertir a GGUF (Q4_K_M ~2 GB por archivo). No se documenta compatibilidad directa con vLLM ni TGI para el router X-LoRA.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para la variante X-LoRA completa en bf16: a partir de 8 GB segun la model card (modelo base de ~3B param + deltas r=16). En CPU es posible pero lento.
+- VRAM para la variante GGUF Q4_K_M: no requiere GPU; 3-4 GB de RAM segun la model card.
+- GPU recomendadas: el autor documenta el entrenamiento del router en Colab T4; para inferencia no se especifican GPU concretas, solo el umbral de 8 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM para la variante PEFT (por ejemplo RTX 3070/4060 Ti o superiores); la variante GGUF funciona en CPU.
+- Opciones de despliegue: PEFT con transformers>=4.49 y peft>=0.22, Ollama (con Modelfile), llama.cpp y LM Studio para el GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MIDA Omni-Coder 3B (X-LoRA) | Base 3B + adaptadores LoRA | No disponible | X-LoRA con 2 expertos (chat ru/en + código) | No disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen2.5-3B | ~3,09B | 32K (según documentación de Qwen2.5, no confirmado en esta ficha) | Modelo base generalista | Qwen Research License / Apache 2.0 según variante (no confirmado aquí) | Hugging Face, ampliamente usado |
-| Qwen/Qwen2.5-Coder-3B-Instruct | ~3,09B | 32K (según documentación de Qwen2.5, no confirmado en esta ficha) | Especializado en código | Qwen Research License / Apache 2.0 según variante (no confirmado aquí) | Hugging Face |
-| Qwen/Qwen2.5-3B-Instruct | ~3,09B | 32K (según documentación de Qwen2.5, no confirmado en esta ficha) | Instrucciones generales | Qwen Research License / Apache 2.0 según variante (no confirmado aquí) | Hugging Face |
+| MIDA Omni-Coder 3B (X-LoRA) | ~3B base + adaptador | 4096 en Ollama; nativo no disponible | X-LoRA con 2 expertos (chat ru/en + coder) | apache-2.0 | HF t4t455/mida-omni-coder-3b-xlora |
+| Qwen/Qwen2.5-3B-Instruct | ~3B | no disponible en la informacion proporcionada | LLM generalista con post-entrenamiento | apache-2.0 | HF Qwen/Qwen2.5-3B |
+| Qwen/Qwen2.5-Coder-3B-Instruct | ~3B | no disponible en la informacion proporcionada | Especializado en codigo | apache-2.0 | HF Qwen/Qwen2.5-Coder-3B |
 
-La comparativa directa con alternativas del mismo tamaño es limitada porque el paquete X-LoRA no es un modelo autónomo: depende de Qwen2.5-3B y añade enrutado dinámico entre dos especializaciones. Frente a usar Qwen2.5-3B-Instruct o Qwen2.5-Coder-3B-Instruct por separado, la ventaja es disponer de ambos comportamientos en un solo artefacto; la desventaja es la dependencia de peft, la ausencia de licencia declarada y la imposibilidad de convertir el router a GGUF.
+La comparativa se limita a los modelos referenciados en la propia model card; no se dispone de datos de rendimiento ni de una tercera alternativa evaluada de forma independiente.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe verificarse antes de cualquier despliegue productivo.
-- Idiomas declarados únicamente ruso e inglés; el rendimiento en castellano u otros idiomas no está documentado ni garantizado.
-- Riesgo de alucinación inherente a un modelo de 3.000 millones de parámetros, agravado por la ausencia de benchmarks publicados.
-- El router X-LoRA no se convierte a llama.cpp; para GGUF hay que fusionar estáticamente cada experto, perdiendo el enrutado dinámico.
-- La longitud de contexto no está confirmada en la model card; aunque el backbone Qwen2.5-3B soporta ventanas amplias, el comportamiento del router en contextos largos no está documentado.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de validación comunitaria ni mantenimiento.
-- La model card no documenta datos de entrenamiento, composición del dataset ni técnicas de alineación, lo que dificulta evaluar sesgos.
-- El paquete requiere el modelo base Qwen2.5-3B en bf16 (~6,2 GB adicionales), por lo que no es autocontenido.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso, lo que limita su uso en pipelines de agentes.
+- El texto esta redactado en ruso y los ejemplos de datos sinteticos cubren ruso e ingles; el soporte de castellano no esta documentado.
+- La variante GGUF fusiona las deltas de forma estatica y pierde el router dinamico, por lo que la seleccion de experto no ocurre en tiempo de inferencia.
+- El router se entrena con un dataset sintetico de ~650 dialogos, lo que supone un volumen muy reducido y un riesgo alto de sobreajuste o de enrutamiento erroneo en dominios fuera de esa distribucion.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 2026-12-18; los artefactos (adapter_config.json, adapter_model.safetensors, GGUF) pueden no estar presentes hasta ejecutar el notebook de construccion.
+- No hay benchmarks publicados, por lo que no existe evidencia cuantitativa de la calidad respecto a los modelos base.
+- La licencia apache-2.0 permite uso comercial del adaptador, pero conviene verificar las condiciones de los modelos fuente Qwen2.5-3B, Qwen2.5-3B-Instruct y Qwen2.5-Coder-3B-Instruct, que aparecen referenciados en la model card pero cuyos terminos no se detallan en la informacion proporcionada.
+- Riesgo de alucinacion inherente a un modelo de 3B sin evaluacion publicada; no se recomienda su uso en produccion sin validacion previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/t4t455/mida-omni-coder-3b-xlora
+- Hugging Face: https://huggingface.co/t4t455/mida-omni-coder-3b-xlora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B
-- Modelo de referencia para el experto de chat: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Modelo de referencia para el experto de código: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Librería PEFT: https://github.com/huggingface/peft
+- Modelo fuente del experto de conversacion: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Modelo fuente del experto de codigo: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Libreria PEFT: https://github.com/huggingface/peft
+- mergekit (extraccion de LoRA): https://github.com/arcee-ai/mergekit
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com
+- Notebook de construccion referenciado en la model card: mida_xlora_build.ipynb (no se proporciona URL)

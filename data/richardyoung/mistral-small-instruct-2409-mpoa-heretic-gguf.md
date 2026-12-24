@@ -2,87 +2,93 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización en formato GGUF del modelo Mistral-Small-Instruct-2409-MPOA-heretic, una variante "abliterated"/"uncensored" del Mistral Small Instruct 2409 de Mistral AI, publicada por el usuario richardyoung. El modelo base parte de los 22.247.282.688 parámetros (aproximadamente 22,2 mil millones) del Mistral Small original, un transformer denso con 32.000 tokens de ventana de contexto, y le aplica una técnica de "ablación" de las direcciones de rechazo (refusal directions) para eliminar los comportamientos de negativa ante peticiones consideradas sensibles. El resultado es un modelo de investigación sin los filtros de seguridad alineados del original.
+Mistral-Small-Instruct-2409-MPOA-heretic-GGUF es una cuantización en formato GGUF de un fine-tune modificado del Mistral Small Instruct 2409, publicado por el usuario richardyoung. El modelo parte del checkpoint Mistral-Small-Instruct-2409-MPOA-heretic y aplica las técnicas de "abliteration" y "heretic" con el objetivo declarado de eliminar o reducir los mecanismos de rechazo del modelo original, orientándolo a investigación sobre alineación y comportamiento de modelos abiertos. El repositorio contiene pesos en GGUF con técnicas de cuantización imatrix, pensados para su uso con llama.cpp y Ollama.
 
-El repositorio ofrece únicamente pesos cuantizados en GGUF, pensados para ejecución local con llama.cpp y Ollama, e incluye variantes generadas con imatrix (matriz de importancia) para optimizar la calidad de cuantización. La etiqueta "MPOA" hace referencia al pipeline de modificación aplicado por el autor, que combina la ablación de rechazo con ajustes posteriores.
+Con aproximadamente 22.247 millones de parámetros totales según los metadatos del Hub, el modelo pertenece a la familia de modelos densos de tamaño pequeño-medio con ventana de contexto de 128.000 tokens (heredada de Mistral Small 2409). Su relevancia actual radica en ser un ejemplo de trabajo de investigación sobre desalineación controlada, con licencia restrictiva (mrl) y acceso condicionado (gated), servido en un formato que facilita la ejecución local en hardware de consumo.
 
-Es relevante como caso de estudio de las técnicas de "abliteration" aplicadas a modelos de 22B con contexto de 32K, y como ejemplo de los riesgos y consideraciones éticas que rodean a las variantes sin censura de modelos comerciales. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia declarada es la Mistral Research License (mrl), que restringe el uso comercial.
+No obstante, la información disponible es limitada: no hay model card detallada, resultados de benchmarks propios ni notas sobre hiperparámetros de entrenamiento, por lo que muchos apartados quedan necesariamente en "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Mistral Small Instruct 2409) |
-| Parametros totales | 22.247.282.688 (~22,2B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el Mistral Small original soporta 32.000 tokens) |
-| Tipos de cuantizacion | GGUF con variantes imatrix (niveles concretos no disponibles) |
-| Idiomas soportados | en (ingles) |
-| Licencia | mrl (Mistral Research License) |
-| Formato de pesos | GGUF (llama.cpp, Ollama) |
+| Arquitectura | Transformer denso (heredada de Mistral Small Instruct 2409; detalles no disponibles) |
+| Parametros totales | 22.247.282.688 (~22,2 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información del Hub (la base Mistral Small 2409 soporta 128k tokens, sin confirmación explícita aquí) |
+| Tipos de cuantizacion | GGUF con imatrix (variantes concretas no listadas) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | mrl (licencia "other", restringida) |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es el Mistral Small Instruct 2409, un transformer denso de aproximadamente 22,2 mil millones de parámetros con atención estándar y una ventana de contexto de 32.000 tokens en su versión original. Sobre ese checkpoint, el autor aplica una técnica de "abliteration" (ablación de rechazo) que identifica y sustrae las direcciones en el espacio de activaciones asociadas a respuestas de negativa, eliminando el comportamiento de rechazo sin reentrenamiento completo. El pipeline "MPOA" del autor añade ajustes posteriores documentados en la model card del modelo base (no incluidos en la información disponible).
+La arquitectura subyacente corresponde a la de Mistral Small Instruct 2409, un transformer denso de aproximadamente 22.200 millones de parámetros. Según los metadatos del Hub, el checkpoint base es richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic, sobre el que se aplica la cuantización GGUF con imatrix (importance matrix) para preservar la calidad de los pesos en baja precisión. El fine-tune intermedio combina modificaciones etiquetadas como "MPOA", "heretic" y "abliterated", orientadas a suprimir comportamientos de rechazo.
 
-Los pesos publicados aquí son exclusivamente cuantizaciones GGUF, generadas con llama.cpp y optimizadas mediante imatrix (matriz de importancia calculada a partir de un corpus de calibración). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de calibración ni si hubo fases de RLHF o DPO en el modelo base más allá de las del Mistral Small Instruct oficial. La innovación técnica destacable es la propia ablación de rechazo y la cuantización con imatrix para preservar calidad a bajos bits.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni la metodología exacta de abliteration empleada. El Hugging Face Hub referencia el identificador arxiv:2611.17846, que probablemente documenta la investigación asociada, pero no se incluyen en el material disponible los detalles de su contenido. Tampoco hay confirmación de innovaciones como decodificación especulativa o mecanismos de atención lineal.
+
+Las cuantizaciones GGUF se generan habitualmente con llama.cpp (métodos Q4_K_M, Q5_K_M, Q6_K, Q8_0, entre otros), pero el repositorio no enumera los archivos concretos en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con capacidad de mantener diálogos multi-turno.
-- Razonamiento y respuesta a instrucciones heredadas del Mistral Small Instruct 2409.
-- Generación de código y matemáticas (capacidades del modelo base, no verificadas en esta variante).
-- Sin filtros de rechazo alineados: responde a peticiones que el modelo original rechazaría (comportamiento "uncensored").
-- Soporte de tool calling / function calling: no confirmado en esta variante; el modelo base lo soporta, pero la ablación puede afectar al formato.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en esta variante.
-- Multilingüe: limitado a inglés según la etiqueta de idiomas del repositorio.
-- Sin modo thinking explícito ni capacidades de visión o audio.
+- Generación de texto conversacional en inglés, derivada de Mistral Small Instruct 2409.
+- Reducción o eliminación deliberada de respuestas de rechazo (abliteration/heretic), lo que amplía la permisividad ante peticiones que el modelo original rechazaría.
+- Razonamiento general, código y matemáticas, en la medida en que lo permita el modelo base (sin benchmarks que lo confirmen en este fine-tune).
+- Formato GGUF compatible con llama.cpp y Ollama, lo que permite inferencia local y cuantizada.
+- Soporte de tool calling y agentes: no confirmado en la información disponible.
+- Capacidades multilingües: solo inglés declarado.
+- Modo "thinking" o razonamiento extendido: no disponible / no confirmado.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: estudiar cómo la ablación de rechazo afecta al comportamiento del modelo en dominios sensibles, comparando respuestas con el Mistral Small original.
-- Evaluación de técnicas de abliteration: analizar la degradación o preservación de capacidades (código, matemáticas, razonamiento) tras eliminar las direcciones de rechazo.
-- Despliegue local en estaciones de trabajo: al ser GGUF, puede ejecutarse con llama.cpp u Ollama en hardware de consumo, útil para experimentación sin conexión.
-- Pruebas de robustez de filtros: generar corpus de respuestas sin censura para entrenar o evaluar clasificadores de seguridad.
-- Investigación sobre sesgos: examinar qué tipo de contenido emerge cuando se eliminan las negativas alineadas, como estudio de sesgos latentes.
-- Benchmarking de cuantización: comparar la calidad de las variantes imatrix frente a cuantizaciones estándar del mismo modelo base en tareas de generación.
-- Docencia y divulgación: demostrar de forma práctica qué es la abliteration y sus implicaciones, en entornos controlados.
+- Investigación sobre alineación y "red-teaming": el modelo sirve para estudiar cómo la abliteration altera tasas de rechazo, robustez ante jailbreaks y comportamiento ético frente al modelo original, gracias a su condición de checkpoint "heretic" etiquetado como research.
+- Evaluación de seguridad comparada: permite ejecutar pares de prompts (original vs. abliterado) y medir cambios de comportamiento con una ventana de contexto amplia y ejecución local en GGUF.
+- Experimentación académica con cuantizaciones imatrix: útil para investigar cómo afecta la cuantización a la calidad de modelos alterados por abliteration.
+- Prototipado local en hardware de consumo: al ser GGUF, se puede desplegar con llama.cpp u Ollama en equipos con una sola GPU consumer o incluso CPU, facilitando experimentos reproducibles.
+- Auditoría de sesgos y riesgos de modelos "uncensored": el checkpoint permite documentar qué tipos de contenido problemático se habilitan tras la modificación.
+- Confrontación de metodologías de "heretic" vs. abliteration clásica en un mismo linaje de modelo (Mistral Small 2409), como referencia experimental.
+- Ninguno de estos casos debe entenderse como recomendación de uso en producción comercial, dado el acceso restringido y la licencia `mrl`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El Hub no lista métricas de MMLU, HumanEval, GSM8K ni similares para este checkpoint GGUF ni para su versión de origen consultada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 14-16 GB en cuantización Q4_K_M, 18-20 GB en Q5, 24-26 GB en Q8 y en torno a 44 GB en FP16 (estimación a partir de los 22,2B parámetros; los niveles exactos de cuantización del repo no están detallados).
-- GPU recomendadas: RTX 4090 (24 GB) para Q4/Q5, A100 40 GB o H100 para Q8 y FP16, RTX 3090 (24 GB) para cuantizaciones bajas.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantizaciones Q4 y Q5; en GPUs de 16 GB solo con cuantizaciones más agresivas (Q3 o inferiores) o descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; no se indica soporte nativo para vLLM o TGI en formato GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada (orientativa, según cuantización habitual de un modelo de ~22 B): ~13-14 GB en Q4_K_M, ~16-18 GB en Q5_K_M, ~19-20 GB en Q6_K, ~23-24 GB en Q8_0. No confirmado para este repositorio concreto.
+- GPU recomendadas para cuantizaciones de 4-6 bits: RTX 3090/4090 (24 GB), RTX A6000 (48 GB), A100 40/80 GB, H100. Con Q8_0 en fp16 se requiere una GPU de 24 GB o más.
+- Cabe en GPU consumer: RTX 4090 (24 GB) en Q4_K_M a Q6_K; RTX 3080/4070 Ti (12-16 GB) solo con cuantizaciones bajas (Q3/Q4) o descarga parcial a CPU.
+- Despliegue: llama.cpp, Ollama (etiquetados en el repo), y otros runtimes compatibles con GGUF. No se confirma soporte en vLLM o TGI para este formato.
+- Latencia y throughput: no disponibles. A modo orientativo general, un modelo de 22 B en Q4_K_M sobre RTX 4090 suele rendir entre 30 y 60 tokens/s, pero es una referencia no medida en este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Mistral-Small-Instruct-2409-MPOA-heretic-GGUF) | ~22,2B | no disponible (32K en el base) | mrl | GGUF | Variante abliterated, solo inglés, acceso gated |
-| Mistral Small Instruct 2409 (original) | ~22,2B | 32K | mrl | safetensors, GGUF | Modelo alineado con filtros de seguridad |
-| Mistral NeMo 12B | 12B | 128K | Apache 2.0 | safetensors, GGUF | Menor tamaño, mayor contexto, licencia permisiva |
-| Qwen2.5 14B Instruct | 14B | 32K (128K en algunas variantes) | Apache 2.0 | safetensors, GGUF | Alternativa densa de tamaño similar con licencia permisiva |
+| Mistral Small Instruct 2409 (original) | ~22 B | 128k tokens (según el modelo base Mistral) | Sin cifras en esta info | Mistral Research/Apache según variante, no confirmado aquí | Hugging Face público (no confirmado en esta info) |
+| richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic | ~22 B | No disponible | No disponible | mrl (other) | Hugging Face (gated) |
+| Este modelo (GGUF) | 22,2 B | No disponible | No disponible | mrl (other) | Hugging Face (gated) |
+| Llama 3.1 8B Instruct | ~8 B | 128k tokens | No disponible en esta info | Llama 3.1 Community License | Hugging Face público |
+
+La información disponible no permite una comparativa cuantitativa con benchmarks; las alternativas se listan solo a título orientativo por categoría y tamaño.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la ablación de rechazo elimina los filtros de seguridad, por lo que puede generar contenido dañino, ilegal o éticamente problemático; no apto para producción sin moderación externa.
-- Sesgos conocidos: hereda los sesgos del Mistral Small Instruct 2409 y la ablación puede amplificar respuestas sesgadas o estereotipadas.
-- Riesgo de alucinación: elevado en tareas factuales, como en cualquier LLM de este tamaño; la ablación no corrige este problema.
-- Limitaciones de idioma: solo inglés según la etiqueta del repositorio; el rendimiento en castellano no está garantizado.
-- Restricciones de licencia: Mistral Research License (mrl) restringe el uso comercial; además, el acceso es gated y requiere aceptar condiciones.
-- Caveat para producción: la cuantización GGUF puede degradar ligeramente la calidad frente a los pesos originales; las variantes imatrix mitigan pero no eliminan esta pérdida.
-- El pipeline "MPOA" y los detalles de la ablación no están documentados en la información disponible; la reproducibilidad es limitada.
+- Modelo "uncensored" / abliterated: la eliminación de rechazos aumenta el riesgo de generar contenido dañino, ilegal o sesgado; no debe usarse en productos orientados al público sin filtros externos.
+- Riesgo de alucinación y de respuestas inseguras no mitigado; la modificación puede degradar el seguimiento de instrucciones respecto al modelo original (no hay benchmarks que lo confirmen).
+- Idiomas: solo inglés declarado; comportamiento en castellano no garantizado.
+- Licencia `mrl` (other): restricciones de uso comercial no especificadas pero presumiblemente severas; revisar el texto de la licencia antes de cualquier uso.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face; la redistribución puede estar limitada.
+- Orientado explícitamente a investigación; el Hub marca tags `research` y `uncensored`.
+- Contexto efectivo no confirmado en esta ficha: la ventana de 128k es una propiedad del modelo base Mistral Small 2409, no verificada en este GGUF.
+- Sin datos de evaluación independiente; no se recomienda su uso en producción sin validación adicional.
+- Tamaño de repo de 71 GB: descarga pesada y almacenamiento considerable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic-GGUF
-- Modelo base (Hugging Face): https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic
-- Mistral Small Instruct 2409 (original): https://huggingface.co/mistralai/Mistral-Small-Instruct-2409
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Hugging Face (modelo GGUF): https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic-GGUF
+- Modelo base en el Hub: richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic (referenciado en metadatos; URL presumible https://huggingface.co/richardyoung/Mistral-Small-Instruct-2409-MPOA-heretic)
+- Referencia arXiv citada en metadata: arxiv:2611.17846 (contenido no verificado)
+- Documentación de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Documentación de Ollama: https://ollama.com
+- Otros enlaces (papers, blogs, demos) no disponibles en la información proporcionada.

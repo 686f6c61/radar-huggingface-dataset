@@ -5,7 +5,7 @@
   "author": "akrett",
   "url": "https://huggingface.co/akrett/LFM3-1.7B-extraction-GGUF",
   "created_at": "2026-12-07T01:46:32.000Z",
-  "updated_at": "2026-12-23T04:37:51.000Z",
+  "updated_at": "2026-12-24T03:12:39.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -62,7 +62,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 473,
+  "downloads_30d": 494,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",

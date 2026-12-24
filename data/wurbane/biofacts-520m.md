@@ -2,106 +2,89 @@
 
 ## Resumen
 
-`WUrbane/biofacts-520m` es un repositorio que agrupa cuatro modelos de lenguaje de 520 millones de parámetros afinados sobre el conjunto de datos BioFacts, un corpus de datos biomédicos. Lo desarrolla el usuario WUrbane y cada subcarpeta del repositorio corresponde a un modelo completo con su propia model card y un fichero `EXPORT.json` que documenta hiperparámetros, hashes y modelo base.
+BioFacts 520M es un conjunto de cuatro checkpoints de 520M de parametros derivados de un estudio controlado sobre optimizadores (AdamW frente a Muon) publicado bajo el marco RebindEval. El autor, WUrbane, parte de dos checkpoints preentrenados con 42B de tokens (uno optimizado con AdamW y otro con Muon, ambos de 520M) y los afina durante una epoca sobre BioFacts, una tarea sintetica de control que mide memorizacion de hechos: 16 familias de 32 personas ficticias con cuatro atributos cada una, presentadas con distintas frecuencias segun el nivel.
 
-El objetivo del proyecto parece ser un estudio sistemático del efecto del optimizador durante el preentrenamiento (AdamW frente a Muon) y durante el ajuste fino (AdamW frente a Muon), combinando ambos ejes en cuatro variantes con tasas de aprendizaje ajustadas para cada caso. Todos los modelos se entrenaron en GPUs A100 con precisión de matmul tf32, durante 682 pasos de fine-tuning y con una semilla fija (20261022).
+El objetivo no es un modelo de proposito general, sino un banco de pruebas reproducible para responder a una pregunta mecanistica: cuando un modelo resuelve problemas de razonamiento generados por reglas, ejecuta el calculo aprendido o recupera de memoria. RebindEval evalua con numeros nuevos (Seen) y con nombres entrenados trasladados a roles que nunca ocuparon (Rebind). La relevancia actual radica en que proporciona evidencia empirica sobre como la eleccion del optimizador afecta al enlace de variables, un aspecto poco estudiado frente al debate sobre datos y arquitectura.
 
-Es relevante como ejemplo reproducible de experimentación controlada en modelos pequeños: el repositorio expone explícitamente la matriz de hiperparámetros y permite comparar directamente el impacto de AdamW y Muon en un mismo corpus y presupuesto de cómputo. La información pública disponible es escasa: no se publican resultados de benchmarks, idiomas, licencia ni pipeline.
+Los modelos emplean la arquitectura Llama clásica (decodificador transformer denso) con 32 capas, dimension oculta de 1024, MLP de 4096 y 16 cabezas de atencion. Cada subcarpeta del repositorio contiene un directorio completo de modelo (pesos, configuracion, tokenizador, model card y `EXPORT.json`).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (deducida de `AutoModelForCausalLM`; detalles no disponibles) |
-| Parámetros totales | 520 millones (según el nombre del repositorio; no confirmado en la model card) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en safetensors; cuantizaciones derivadas no documentadas) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Librería | transformers |
-| Tamaño del repositorio | 12,8 GB (cuatro subcarpetas de modelo) |
-| Variantes | 4 subcarpetas: `rrbf-520m-A-adamw-lr1e-4-k1-o22`, `rrbf-520m-A-muon-lr1e-3-k1-o22`, `rrbf-520m-M-adamw-lr3e-5-k1-o22`, `rrbf-520m-M-muon-lr3e-4-k1-o22` |
-| Precisión de entrenamiento | tf32 (matmul) |
-| Hardware de entrenamiento | A100 |
+| Arquitectura | Llama (transformer decodificador denso), 32 capas, hidden size 1024, MLP 4096, 16 cabezas |
+| Parametros totales | 799,6M totales / 536,9M sin embeddings |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens (prompt <= 1024, objetivo <= 768) |
+| Tipos de cuantizacion | no disponible (pesos exportados en FP32) |
+| Idiomas soportados | en (ingles) |
+| Licencia | base-model-terms (licencia "other", heredada del modelo base) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de la clase `AutoModelForCausalLM` de transformers, lo que implica un modelo de lenguaje causal autorregresivo. El nombre `520m` sugiere 520 millones de parámetros, aunque no se detalla la configuración de capas, dimensiones ni cabezas de atención.
+La arquitectura es un transformer autoregresivo estandar de tipo Llama, denso y de tamano medio (536,9M de parametros no-embedding, 799,6M totales), con 32 capas, ancho de 1024, MLP de 4096 y 16 cabezas de atencion. No hay innovaciones arquitectonicas propias; el interes reside en el protocolo de entrenamiento y evaluacion.
 
-El entrenamiento se organiza en dos etapas. En la primera, cada modelo base se preentrena con un optimizador concreto (`OptimizerStudy/adamw_*` u `OptimizerStudy/muon_*`). En la segunda, cada base se afina sobre BioFacts con AdamW o Muon, generando las cuatro combinaciones:
-
-| Subcarpeta | Base preentrenada con | Optimizador de fine-tuning | LR principal | Pasos | Semilla |
-|---|---|---|---|---|---|
-| `rrbf-520m-A-adamw-lr1e-4-k1-o22` | AdamW | AdamW | 1e-4 | 682 | 20261022 |
-| `rrbf-520m-A-muon-lr1e-3-k1-o22` | AdamW | Muon | 1e-3 | 682 | 20261022 |
-| `rrbf-520m-M-adamw-lr3e-5-k1-o22` | Muon | AdamW | 3e-5 | 682 | 20261022 |
-| `rrbf-520m-M-muon-lr3e-4-k1-o22` | Muon | Muon | 3e-4 | 682 | 20261022 |
-
-No se documentan el número de tokens de entrenamiento, la composición del dataset BioFacts, ni si hubo RLHF, DPO u otras etapas de alineamiento. Tampoco se mencionan innovaciones técnicas como decodificación especulativa o atención lineal.
+Los modelos base se preentrenaron sobre 42B de tokens con dos optimizadores distintos (AdamW o Muon), produciendo dos "fuentes" (A y M). Sobre cada fuente se ejecuta un ajuste fino de una sola epoca (682 pasos, batch de 64 secuencias, hasta 2048 tokens) sobre BioFacts, replicado con AdamW y Muon. El optimizador comparado actualiza las matrices ocultas de atencion y MLP; embeddings, capa de salida y normas usan siempre AdamW con η = 3e-5. Muon emplea momento 0.95 con Nesterov, cinco iteraciones de Newton-Schulz y escala de actualizacion √max(1, m/n). Learning rates: 1e-4 (fuente AdamW, AdamW), 1e-3 (fuente AdamW, Muon), 3e-5 (fuente Muon, AdamW) y 3e-4 (fuente Muon, Muon). Sin weight decay, clipping de gradiente a norma 1, calentamiento lineal de 48 pasos seguido de coseno hasta 0,1× el pico, precision FP32 con productos en TF32. Hardware de entrenamiento: NVIDIA H100, H200, A100 y A800.
 
 ## Capacidades
 
-- Generación de texto autorregresiva mediante `AutoModelForCausalLM`.
-- Ajuste específico sobre BioFacts, orientado presumiblemente a contenido biomédico o factual (la model card no detalla la naturaleza del corpus).
-- Carga directa con `transformers` mediante el parámetro `subfolder`.
-- Soporte de cuantización: no documentado explícitamente, aunque al estar en safetensors es compatible con herramientas estándar de cuantización (llama.cpp, bitsandbytes, GPTQ) siempre que la arquitectura sea compatible; no confirmado.
-- Tool calling / function calling: no disponible en la documentación.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de texto autoregresiva en ingles sobre prompts estructurados de BioFacts.
+- Recuerdo de hechos almacenados (recall) evaluado mediante teacher forcing en prompts tipo cloze con la formulacion de entrenamiento.
+- Razonamiento de composicion de dos saltos (TwoHop) evaluado sobre la respuesta greedy completa.
+- Enlace de variables (variable binding) y evaluacion de rebinding: trasladar nombres entrenados a roles nuevos.
+- Capacidad de respuesta a prompts de hasta 1024 tokens generando hasta 768 tokens objetivo (ventana total 2048).
+- No dispone de soporte documentado de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Evaluación comparativa de optimizadores: los cuatro checkpoints permiten medir en igualdad de condiciones el efecto de AdamW y Muon en preentrenamiento y fine-tuning sobre un mismo corpus; útil para investigación en optimización de modelos pequeños.
-- Fine-tuning posterior sobre dominios biomédicos: al estar ya ajustado sobre BioFacts, puede servir como punto de partida para tareas de extracción de entidades, clasificación o generación de resúmenes en texto biomédico, siempre que se valide su calidad empíricamente.
-- Experimento de laboratorio con recursos moderados: 520 millones de parámetros caben en una única GPU consumer de gama alta en cuantización de 8 o 4 bits, lo que permite reproducir el flujo de carga y evaluación en local.
-- Base para destilación o adaptación con LoRA: el tamaño reducido y el formato safetensors facilitan aplicar adaptadores de bajo rango para tareas específicas sin reentrenar el modelo completo.
-- Estudio de sensibilidad a la tasa de aprendizaje: las cuatro variantes usan LR distintas (1e-4, 1e-3, 3e-5, 3e-4), lo que permite analizar la interacción entre optimizador y LR en un régimen controlado.
-- Benchmark interno de pipelines de entrenamiento: el fichero `EXPORT.json` de cada subcarpeta documenta hiperparámetros y hashes, útil para auditar reproducibilidad en flujos MLOps.
-- Docencia y formación: caso práctico para explicar diferencias entre optimizadores de primer orden y métodos tipo Muon en modelos de escala media.
+- Investigacion sobre optimizadores: comparar AdamW y Muon manteniendo fijos datos, arquitectura y presupuesto de pasos, usando los cuatro checkpoints como replicas controladas de un mismo experimento.
+- Estudios de mecanica interpretativa: analizar si el modelo recupera hechos de memoria o ejecuta un calculo aprendido, aprovechando la separacion entre particiones Seen y Rebind.
+- Evaluacion de memorizacion frente a generalizacion: usar las frecuencias 320, 16, 4 y 1 por persona para trazar curvas de memorizacion y elegir el regimen util en experimentos de control.
+- Banco de pruebas de metricas de binding: validar nuevas metricas de enlace de variables con un conjunto sintetico de estructura conocida y ground truth exacto.
+- Reproduccion de resultados: los `EXPORT.json` por subcarpeta registran learning rates, matrices bajo Muon, potencia espectral y hash de schedule, lo que permite auditar y replicar cada ejecucion.
+- Deteccion de fugas por memoria en modelos de razonamiento: usar Rebind como prueba adversarial para comprobar si un modelo de 520M generaliza reglas o memoriza cadenas de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La evaluacion se realiza con las metricas propias de RebindEval (recall de BioFacts por teacher forcing y TwoHop sobre la respuesta greedy) y los registros estan en el dataset `WUrbane/rebindeval-results`; los valores numericos concretos no se especifican en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,1 GB solo para pesos (520 M × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 2 y 4 GB según longitud de contexto.
-- VRAM estimada en cuantización de 8 bits: alrededor de 0,6 GB de pesos; en 4 bits, alrededor de 0,3 GB.
-- GPU recomendadas para entrenamiento: A100, según indica la model card (host class `a100`, matmul tf32).
-- GPU para inferencia: cabe holgadamente en cualquier GPU consumer con 4 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.), siempre que la arquitectura sea compatible con los kernels disponibles.
-- Opciones de despliegue: `transformers` está confirmado. vLLM, llama.cpp, Ollama o TGI no están documentados; su viabilidad depende de la arquitectura concreta, que no se detalla.
-- Latencia y throughput: no disponibles.
-- Nota sobre el repositorio: el tamaño total es de 12,8 GB para cuatro modelos de 520 M, lo que sugiere pesos en precisión alta o múltiples ficheros por subcarpeta; conviene descargar solo la subcarpeta necesaria.
+- Inferencia en FP32: los pesos de 799,6M de parametros ocupan aproximadamente 3,2 GB, mas la cache KV para 2048 tokens (32 capas, 16 cabezas), lo que situa el consumo en torno a 4-5 GB de VRAM.
+- Cuantizacion: no se distribuyen variantes cuantizadas; el protocolo de evaluacion asume FP32.
+- GPU recomendadas: el modelo cabe en cualquier GPU consumer moderna (RTX 3090, RTX 4090, incluso 8 GB) y tambien en A100, H100, A800 y H200, que fueron las usadas en entrenamiento.
+- Despliegue: compatible con `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) usando `subfolder`; al ser arquitectura Llama estandar es convertible a GGUF/llama.cpp y soportado por vLLM y TGI, aunque no hay pipelines publicados para este checkpoint.
+- Prestaciones estimadas: no disponibles; el entrenamiento uso GPUs H100/H200/A100/A800 con FP32 y TF32.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparación se limita a características estructurales con alternativas de escala similar ampliamente conocidas.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Proposito |
 |---|---|---|---|---|
-| `WUrbane/biofacts-520m` | 520 M (según nombre) | No disponible | No disponible | Hugging Face (4 subcarpetas) |
-| GPT-2 medium | 355 M | 1024 tokens | MIT | Hugging Face |
-| GPT-2 large | 774 M | 1024 tokens | MIT | Hugging Face |
-| Qwen2.5-0.5B | 494 M | 32 768 tokens | Apache 2.0 | Hugging Face |
+| BioFacts 520M (este) | 799,6M totales / 536,9M sin embeddings | 2048 | base-model-terms | Control de memorizacion y binding |
+| AdamW source 520M | misma arquitectura | 2048 | base-model-terms | Preentrenamiento AdamW (42B tokens) |
+| Muon source 520M | misma arquitectura | 2048 | base-model-terms | Preentrenamiento Muon (42B tokens) |
+| Llama de ~0,8B tipo SmolLM/Qwen2 | ~0,5-1B | 2048-32 768 | Apache-2.0 / MIT | Proposito general |
 
-La comparación de rendimiento con estos modelos no está disponible porque no se han publicado benchmarks para `biofacts-520m`.
+La comparacion con modelos de proposito general no es significativa en rendimiento de tareas estandar, ya que BioFacts 520M no fue ajustado para ello; la comparativa relevante es frente a sus propios checkpoints de origen y a las otras variantes del estudio RebindEval.
 
 ## Limitaciones y advertencias
 
-- No se documenta la licencia, lo que impide confirmar si el uso comercial está permitido; debe consultarse al autor antes de cualquier despliegue en producción.
-- No se publican idiomas soportados; el ajuste sobre BioFacts sugiere un sesgo hacia contenido biomédico en inglés, pero no está confirmado.
-- No hay benchmarks ni evaluación de calidad, por lo que no se puede garantizar el rendimiento en tareas downstream.
-- Al ser un modelo de 520 M ajustado sobre un corpus especializado, es esperable un riesgo elevado de alucinación fuera del dominio de BioFacts; no se ha medido.
-- La longitud de contexto no está documentada; no debe asumirse más allá de lo que permita la arquitectura base, que tampoco se detalla.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- El tamaño del repositorio (12,8 GB) es desproporcionado para cuatro modelos de 520 M; conviene verificar el contenido antes de descargarlo completo.
-- No se documenta si los modelos incluyen capas de seguridad, filtros de contenido o alineamiento; no deben usarse en aplicaciones sensibles sin evaluación previa.
-- El proyecto parece orientado a investigación sobre optimizadores, no a uso en producción; la model card no incluye garantías de estabilidad ni soporte.
+- Modelo experimental de investigacion: no esta destinado a produccion ni a tareas generales de generacion.
+- Especializado en una tarea sintetica (BioFacts) con prompts muy concretos; fuera de ese formato su utilidad es limitada.
+- Solo ingles y vocabulario/tokenizador heredados del preentrenamiento base.
+- Riesgo elevado de alucinacion fuera del dominio; incluso dentro de BioFacts, el modelo puede memorizar en lugar de ejecutar el razonamiento, precisamente lo que RebindEval mide.
+- Licencia `base-model-terms` (no estandar); revisar las condiciones heredadas del modelo base antes de cualquier uso comercial.
+- El entrenamiento uso kernels GPU no deterministas, por lo que una reproduccion exacta de resultados requiere tolerancia en las metricas.
+- El repositorio ocupa 12,8 GB y contiene cuatro modelos completos en FP32; descargar solo la subcarpeta necesaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/WUrbane/biofacts-520m
-- Modelos base referenciados en la model card: `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporcionan URLs directas en la información disponible)
+- Modelo en Hugging Face: https://huggingface.co/WUrbane/biofacts-520m
+- Modelo base AdamW: https://huggingface.co/OptimizerStudy/adamw_520m_4
+- Modelo base Muon: https://huggingface.co/OptimizerStudy/muon_520m_4
+- Pagina del proyecto RebindEval: https://wenbinwang12.github.io/RebindEval/
+- Codigo en GitHub: https://github.com/WenbinWang12/RebindEval
+- Dataset de resultados: https://huggingface.co/datasets/WUrbane/rebindeval-results
+- Coleccion de modelos RebindEval: https://huggingface.co/collections/WUrbane/rebindeval-models-6b02e99f64daa99e5a95a36a

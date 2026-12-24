@@ -2,94 +2,83 @@
 
 ## Resumen
 
-exp43-crnn-exp35recipe-allreal-synpunct-s43 es un modelo de reconocimiento optico de caracteres (OCR) manuscrito desarrollado por el usuario cyttic, publicado en Hugging Face bajo licencia MIT. No es un modelo de lenguaje: se trata de una red neuronal recurrente convolucional (CRNN) con decodificacion CTC disenada para leer lineas de texto manuscrito y transcribirlas a caracteres. El identificador del modelo indica que se trata del experimento 43, entrenado con la receta del experimento 35 sobre un conjunto de datos historico en hebreo (HHD), con datos reales y un 20% de lineas sinteticas de digitos y puntuacion por epoca.
+exp43-crnn-exp35recipe-allreal-synpunct-s43 es un modelo de reconocimiento óptico de caracteres (OCR) para líneas de texto manuscrito hebreo, desarrollado por el autor cyttic. Se trata de una red neuronal convolucional recurrente (CRNN) con 5 bloques convolucionales y una BiLSTM de 3 capas, que totaliza 5.329.926 parámetros y emplea una cabeza CTC para la decodificación de secuencias de caracteres.
 
-El modelo tiene 5.329.926 parametros (aproximadamente 5,3 millones), lo que lo situa en la categoria de modelos ligeros que pueden ejecutarse en CPU o en GPU de consumo. Su relevancia practica esta en la transcripcion automatica de documentos historicos manuscritos, un caso de uso donde los modelos generativos grandes no son adecuados por coste, latencia y falta de especializacion en lineas de texto manuscrito.
+El modelo se entrenó con la receta exp35 sobre los conjuntos HHD train y test, combinando líneas reales del dataset Pinkas con un 20 % de líneas sintéticas de dígitos y puntuación por época, aumentación Mishkefet y validación cruzada sobre un 10 % de los escritores de HHD. La semilla utilizada es 43. En la mejor época (54), el modelo alcanza un CER de 0,0531 con decodificación greedy y de 0,0475 con beam search de ancho 12 más un modelo de lenguaje de caracteres.
 
-La informacion disponible es limitada: la model card es muy escueta y no incluye datos sobre composicion exacta del dataset, idiomas soportados ni resultados de benchmarks comparativos con otros sistemas de OCR. La ficha se completa con los datos tecnicos disponibles y se marcan explicitamente como "no disponible" los campos que el autor no ha publicado.
+Es relevante para desarrolladores e investigadores en OCR de escritura manuscrita hebrea que necesiten un modelo compacto (5,3 M de parámetros) desplegable en entornos con recursos limitados, con licencia CC BY-NC-SA 4.0 que restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN con CTC (5 bloques convolucionales + BiLSTM de 3 capas) |
+| Arquitectura | CRNN con 5 bloques convolucionales + BiLSTM de 3 capas y cabeza CTC |
 | Parametros totales | 5.329.926 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de lineas, no de secuencias largas) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones GGUF publicadas) |
-| Idiomas soportados | no disponible (el dataset HHD es de hebreo historico, pero no se declara explicitamente) |
-| Licencia | MIT |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de línea, procesa imagen de línea completa) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | hebreo (implícito por los datasets HHD y Pinkas); no disponible como lista oficial |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
-| Clases de salida | 198 (incluye blank en indice 0) |
-| Decodificacion | CTC greedy y beam search (beam 12) con modelo de lenguaje de caracteres |
+
+Ficheros incluidos en el repositorio: `model.safetensors`, `charset.json` (198 clases, blank 0), `results.json` y `train_log.tsv`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CRNN clasica para OCR de lineas: cinco bloques convolucionales que extraen caracteristicas visuales de la imagen de la linea, seguidos de una BiLSTM de tres capas que modela la secuencia temporal y una capa de salida con CTC. El modelo predice secuencias de caracteres sin necesidad de segmentacion previa de palabras o glifos, lo que lo hace adecuado para escritura manuscrita con separacion irregular.
+La arquitectura es una CRNN estándar para reconocimiento de texto en imagen: 5 bloques convolucionales que extraen características visuales de la imagen de línea manuscrita, seguidos de una BiLSTM de 3 capas que modela la secuencia de características y una capa de salida CTC con 198 clases de caracteres (índice 0 reservado para blank). El modelo tiene 5.329.926 parámetros, un tamaño muy contenido para tareas OCR.
 
-El entrenamiento sigue la receta del experimento 35: datos HHD de entrenamiento y test, funcion de perdida SCE (probablemente una variante de cross-entropy), y una mezcla por epoca de lineas reales del corpus Pinkas completa con un 20% de lineas sinteticas de digitos y puntuacion. Se aplica aumentacion de datos Mishkefet. La semilla utilizada es 43 y el mejor epoch fue el 54, seleccionado sobre el 10% de escritores del conjunto HHD. Los resultados reportados son CER 0,0531 con decodificacion greedy y 0,0475 con beam 12 mas modelo de lenguaje de caracteres.
+El entrenamiento siguió la receta exp35: se usaron los conjuntos HHD train+test, SCE como función de pérdida, líneas reales del dataset Pinkas y un 20 % de líneas sintéticas de dígitos y puntuación por época. Se aplicó aumentación Mishkefet y se seleccionó la mejor época sobre el 10 % de los escritores de HHD. La semilla es 43 y la mejor época alcanzada fue la 54. No se especifica el número total de tokens de entrenamiento ni el número de épocas máximo en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito a nivel de linea completa, sin segmentacion previa.
-- Transcripcion de caracteres con un vocabulario de 198 clases (incluye blank CTC).
-- Manejo de digitos y signos de puntuacion, reforzado mediante el 20% de lineas sinteticas por epoca.
-- Decodificacion CTC greedy y beam search con modelo de lenguaje de caracteres para reducir errores.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo discriminativo de OCR, no generativo de lenguaje.
-- No dispone de modo thinking, vision general, audio ni capacidades multilingues declaradas.
+- Reconocimiento de líneas de texto manuscrito hebreo mediante OCR a partir de imágenes.
+- Decodificación CTC con greedy o beam search (ancho 12) combinada con un modelo de lenguaje de caracteres.
+- Reconocimiento de 198 clases de caracteres, incluyendo dígitos y puntuación (según `charset.json`).
+- No se dispone de información sobre tool calling, function calling, capacidades de agente, visión completa (más allá de OCR de líneas), audio, thinking mode ni otras capacidades especiales.
+- Capacidades multilingües: no disponibles; los datos de entrenamiento son hebreos (HHD y Pinkas).
 
 ## Casos de uso
 
-- Digitalizacion de archivos historicos manuscritos: el modelo transcribe lineas de documentos del corpus HHD (Pinkas) con un CER cercano al 5%, adecuado para indexacion y busqueda posterior con revision humana.
-- Procesamiento por lotes de manuscritos en proyectos de humanidades digitales: al tener solo 5,3 millones de parametros, puede ejecutarse en CPU sobre miles de imagenes de linea sin coste de GPU.
-- Extraccion de digitos y puntuacion en formularios manuscritos: el entrenamiento con lineas sinteticas de digitos y puntuacion lo hace util para campos numericos en documentos escaneados.
-- Preprocesado para pipelines de OCR combinados: puede usarse como lector de lineas especializado delante de un corrector ortografico o de un modelo de lenguaje que posprocese la salida.
-- Investigacion en reconocimiento de escritura historica: sirve como linea base reproducible (semilla 43, receta documentada) para comparar variantes de aumentacion o decodificacion.
-- Transcripcion asistida en entornos con recursos limitados: su tamano permite desplegarlo en dispositivos edge o en contenedores sin GPU dedicada.
-- Generacion de datos de entrenamiento: las transcripciones con beam search y modelo de lenguaje pueden servir como pseudoetiquetas para aumentar corpus de OCR.
+- Digitalización de archivos manuscritos hebreos: el modelo puede procesar líneas segmentadas de documentos históricos o administrativos y transcribirlas a texto, gracias a su entrenamiento con HHD y Pinkas, orientados a escritura manuscrita hebrea.
+- Reconocimiento de formularios manuscritos con dígitos y puntuación: el 20 % de líneas sintéticas de dígitos y puntuación por época lo hace adecuado para campos numéricos y marcas de puntuación en formularios hebreos.
+- Integración en pipelines de OCR de bajo coste: con solo 5,3 M de parámetros, puede ejecutarse en CPU o GPU consumer dentro de un flujo de segmentación de líneas y transcripción.
+- Investigación en OCR de escritura manuscrita: sirve como línea base reproducible (semilla 43, receta exp35 documentada, resultados CER en `results.json`) para comparar mejoras de arquitectura o aumentación.
+- Post-procesado con beam search y modelo de lenguaje de caracteres: la decodificación beam 12 + char LM reduce el CER de 0,0531 a 0,0475, útil en contextos donde la precisión prima sobre la latencia.
+- Anotación automática asistida de corpus hebreos: puede transcribir líneas de datasets para su posterior corrección humana en proyectos de digitalización.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la model card son los del mejor epoch (54) sobre el conjunto de validacion HHD:
+Resultados del autor sobre la mejor época (54):
 
 | Metrica | Valor |
 |---|---|
-| CER validacion HHD (greedy) | 0,0531 |
-| CER validacion HHD (beam 12 + char LM) | 0,0475 |
-| Mejor epoch | 54 |
+| CER (greedy) en validación HHD | 0,0531 |
+| CER (beam 12 + char LM) en validación HHD | 0,0475 |
 
-No se han publicado resultados de benchmarks comparativos con otros sistemas de OCR en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible más allá de los dos valores anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (5,3 millones de parametros, unos 21 MB de pesos) mas memoria para activaciones de la BiLSTM y los mapas convolucionales, que depende de la altura de la imagen de entrada.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son mas que suficientes. El modelo tambien funciona en CPU.
-- Cabe en cualquier GPU de consumo actual e incluso en dispositivos embebidos.
-- Opciones de despliegue: al ser un modelo CRNN con CTC y no un transformer, no es compatible directamente con vLLM, TGI ni llama.cpp. Requiere un script de inferencia propio (PyTorch con safetensors) o exportacion a ONNX/TorchScript.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera un throughput alto en CPU y muy alto en GPU, pero no hay cifras publicadas.
+- Con 5,3 M de parámetros, la inferencia cabezas de imagen por línea es muy ligera; la VRAM estimada es de pocos cientos de MB en fp32 (no se proporcionan cifras oficiales).
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1650 y similares) y previsiblemente en CPU para lotes pequeños; no se dispone de datos de latencia o throughput oficiales.
+- Opciones de despliegue: no disponibles en la información proporcionada; el formato de pesos es safetensors, por lo que se requerirá un framework compatible (por ejemplo PyTorch) sin cuantizaciones documentadas.
+- Para procesar imágenes de línea, el coste dominante será el preprocesado de imagen más que el propio modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| exp43-crnn-exp35recipe-allreal-synpunct-s43 | 5,3 M | CRNN + CTC para OCR de lineas | no aplica | MIT | Hugging Face |
-| TrOCR (variantes base/large) | 62 M - 558 M | Transformer encoder-decoder para OCR | no aplica | MIT | Hugging Face |
-| Kraken / Calamari | variable | CRNN + CTC para OCR historico | no aplica | Apache 2.0 / MIT | GitHub |
-
-No se dispone de datos de rendimiento comparativo entre estos sistemas en la informacion proporcionada. La comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de información sobre modelos comparables en la información proporcionada (no hay benchmarks ni referencias a alternativas como TrOCR, Kraken, Tesseract u otros modelos de OCR hebreo). Por tanto, la comparativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no declara los idiomas soportados; el entrenamiento se realizo sobre el corpus HHD (manuscrito historico hebreo), por lo que el rendimiento fuera de ese dominio es desconocido.
-- El CER de validacion (0,0475-0,0531) se mide sobre el 10% de escritores del HHD; en escritores o documentos no vistos el error puede ser mayor.
-- No hay informacion sobre sesgos del modelo ni sobre el impacto de la aumentacion sintetica en la diversidad de estilos.
-- Riesgo de alucinacion: al ser un modelo CTC discriminativo, no genera texto libre, pero puede producir secuencias plausibles incorrectas en lineas mal segmentadas o de baja calidad.
-- No se han publicado versiones cuantizadas ni exportaciones ONNX; la integracion en produccion requiere trabajo adicional de conversion.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de uso en produccion ni de validacion externa.
-- La fecha de creacion (2026-12-03) es posterior a la fecha actual, lo que sugiere un posible error en los metadatos del repositorio.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y obliga a compartir las obras derivadas con la misma licencia.
+- Ámbito restringido al hebreo manuscrito (HHD y Pinkas); el rendimiento en otros idiomas o escrituras no está documentado.
+- No hay información sobre sesgos del modelo ni sobre tasas de alucinación en OCR (aunque el CTC produce transcripciones directas, pueden aparecer caracteres incorrectos).
+- Entrenado en líneas segmentadas; no incluye detección de líneas ni reconocimiento de página completa.
+- El CER de validación (0,0475–0,0531) procede de un 10 % de escritores de HHD; el rendimiento en escritores no vistos fuera de esa partición no está documentado.
+- No se especifican longitudes máximas de línea ni comportamiento con imágenes degradadas o ruidosas.
+- No se dispone de cuantizaciones optimizadas ni de formatos GGUF/ONNX publicados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cyttic/exp43-crnn-exp35recipe-allreal-synpunct-s43
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Hugging Face: https://huggingface.co/cyttic/exp43-crnn-exp35recipe-allreal-synpunct-s43
+- No se han encontrado en la información disponible otros enlaces relevantes (papers, blogs, repositorios o demos).

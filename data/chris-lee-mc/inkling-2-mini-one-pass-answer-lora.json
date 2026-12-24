@@ -5,7 +5,7 @@
   "author": "chris-lee-mc",
   "url": "https://huggingface.co/chris-lee-mc/Inkling-2-Mini-One-Pass-Answer-LoRA",
   "created_at": "2026-12-22T09:36:04.000Z",
-  "updated_at": "2026-12-22T10:25:41.000Z",
+  "updated_at": "2026-12-23T20:35:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 34,
   "trending_score": 0,
   "parameters": null,

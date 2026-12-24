@@ -2,95 +2,128 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Strata es un paquete de pesos cuantizados del modelo Mistral NemoChonk Nano 95B-A7B Preview, empaquetado por strata-engine para su uso con el motor de inferencia local Strata. El modelo base es un transformer de arquitectura Mixture of Experts (MoE) con 95.200 millones de parametros totales, de los cuales 6.700 millones se activan por token, lo que permite ejecutar un modelo de gran escala en hardware de consumo.
+NemoChonk-Nano-95B-A7B-Preview-Strata es un empaquetado cuantizado del modelo MoE multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por strata-engine (18 de diciembre de 2026) para su uso con el motor de inferencia local Strata. El modelo original tiene 95.200 millones de parametros totales, de los cuales 6.700 millones estan activos por token, y acepta entrada image-text-to-text. Su ventana de contexto alcanza los 1.048.576 tokens, aunque Strata usa 131.072 por defecto y reduce automaticamente el contexto a 32.768-65.536 tokens en GPU con 12-16 GB de VRAM.
 
-El paquete se distribuye en dos variantes de cuantizacion (Ultra y Compact) mas dos archivos opcionales: un borrador MTP (Multi-Token Prediction) para decodificacion especulativa y un modulo de vision para entrada de imagenes. Strata gestiona la memoria distribuida entre VRAM y RAM del sistema, cacheando los expertos activos en la GPU y el resto en memoria del sistema o disco.
+La contribucion del repositorio no es el modelo en si, sino dos packs de pesos (Ultra y Compact) mas dos ficheros opcionales: un drafter MTP con 5 pasos de decodificacion especulativa y un modulo de vision. La idea clave es que Strata mantiene en VRAM los expertos en uso y descarga el resto a RAM o disco, lo que permite ejecutar un modelo de ~95B con entre 10 y 16 GB de VRAM y 32-48 GB de RAM del sistema.
 
-Es relevante porque demuestra que un modelo MoE de casi 100.000 millones de parametros puede ejecutarse en tarjetas graficas de consumo desde 10 GB de VRAM, con un contexto de hasta 1.048.576 tokens y soporte multimodal opcional, todo bajo la licencia Mistral 5 Ecosystem Open Weight.
+La relevancia practica esta en la tabla de calidad verificable frente al modelo de referencia (KLD 0.0097 y 98,25% de top-1 en Ultra) y en las cifras de velocidad publicadas en hardware de consumo y profesional (hasta 264 tokens por segundo en RTX PRO 6000 con draft tokens). La licencia (mistral-5-ecosystem-open-weight-license) y el requisito de Strata 0.2.35 o superior condicionan su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) |
-| Parametros totales | 95,2B |
-| Parametros activos | 6,7B por token |
-| Longitud de contexto | Hasta 1.048.576 tokens (por defecto 131.072 en Strata; 32.768 a 65.536 en GPU de 12-16 GB) |
-| Tipos de cuantizacion | Ultra: ~4,26 bits por parametro (expertos ruteados a 4,02 bpw); Compact: ~3,21 bits por parametro (expertos ruteados a 2,92 bpw); router a 16 bpw; matrices densas a 8,66 bpw; BF16 en componentes selectos |
-| Idiomas soportados | Aproximadamente 50 (segun Mistral) |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | `.strata` (formato propietario del motor Strata); tamano del repo 91,7 GB |
+| Arquitectura | MoE, derivada de mistralai/NemoChonk-Nano-95B-A7B-Preview; el empaquetado es un formato propio de Strata (ficheros .strata) |
+| Parametros totales | 95.200 millones (95,2B) |
+| Parametros activos | 6.700 millones (6,7B) |
+| Longitud de contexto | 1.048.576 tokens maximo; 131.072 por defecto en Strata; 32.768-65.536 en GPU de 12-16 GB |
+| Tipos de cuantizacion | Ultra (~4,26 bpw de media en el fichero) y Compact (~3,21 bpw); expertos enrutados a 4,02/2,92 bpw, router a 16,00 bpw, cabezal de salida a 8,19 bpw |
+| Idiomas soportados | Unos 50, segun la lista de Mistral |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta "other") |
+| Formato de pesos | .strata (packs Ultra y Compact; ficheros opcionales DMTP5 y Vision); tamano del repo: 91,7 GB |
+| Entrada/salida | image-text-to-text (las imagenes requieren el fichero opcional Vision) |
+| Nivel de razonamiento | low, high o max (por defecto high) |
+| Muestreo recomendado | temperature=1.0, top_p=1.0, min_p=0.005 |
+| Requisito de motor | Strata 0.2.35 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Mistral NemoChonk Nano 95B-A7B Preview, emplea una arquitectura Mixture of Experts con 95,2B de parametros totales y 6,7B activos por token. La model card del paquete Strata no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
+El modelo base es una mezcla de expertos de Mistral con 95,2B parametros totales y 6,7B activos por token. Los expertos compartidos, las matrices densas de atencion, el router, los embeddings y el cabezal de salida se almacenan por separado, lo que permite cuantizar de forma diferenciada cada bloque: el router queda en 16,00 bpw, la atencion y matrices densas en 8,66 bpw, el experto compartido y el cabezal de salida en 8,19 bpw, y solo los expertos enrutados bajan a 4,02 (Ultra) o 2,92 bpw (Compact). Los parametros BF16 se conservan en algunas secciones, segun la tabla de cuantizacion del autor.
 
-La innovacion tecnica principal del paquete es la gestion de memoria de Strata: los expertos ruteados se almacenan con cuantizacion agresiva (4,02 bpw en Ultra, 2,92 bpw en Compact) mientras que el router se mantiene a 16 bits y las matrices densas (atencion, expert compartido, embeddings, cabeza de salida) a 8,19-8,66 bpw o BF16. El archivo opcional DMTP5 extiende la cabeza MTP original de 3 tokens a 5 pasos para decodificacion especulativa, con paridad greedy del 100% respecto a la inferencia sin borrador y una aceptacion media de 1,78 tokens por verificacion. El archivo Vision anade soporte de entrada de imagenes.
+Los datos de entrenamiento (tokens, composicion del dataset, uso de RLHF/DPO) no se detallan en la informacion disponible; el repositorio solo documenta la relacion de cuantizacion con el modelo base. Las innovaciones tecnicas destacables son dos: la decodificacion especulativa mediante el cabezal MTP extendido a 5 pasos (fichero DMTP5, 1,08 GB), que duplica tokens candidatos por paso de verificacion con salida identica token a token en modo greedy, y el esquema de cacheo de expertos entre VRAM y RAM del sistema gestionado por Strata.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con niveles de esfuerzo configurables: low, high (por defecto) y max.
-- Decodificacion especulativa mediante el archivo opcional DMTP5 (cabeza MTP extendida a 5 pasos).
-- Entrada multimodal de imagen-texto mediante el archivo opcional Vision.
-- Contexto extensible hasta 1.048.576 tokens, con ajuste automatico segun la VRAM disponible.
-- Soporte multilingue de aproximadamente 50 idiomas segun Mistral.
-- Muestreo recomendado por Mistral: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`.
-- Soporte de tool calling, function calling y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de codigo, matematicas y agentes: no disponibles en la informacion proporcionada.
+- Generacion de texto en modo chat con control explicito del esfuerzo de razonamiento (low, high, max).
+- Razonamiento multi-paso en modos high y max.
+- Entrada de imagenes (image-text-to-text) mediante el fichero opcional Vision de 1,74 GB.
+- Contexto muy largo: hasta 1.048.576 tokens con Tekken como tokenizador del modelo base.
+- Multilingue: aproximadamente 50 idiomas segun la lista de Mistral.
+- Decodificacion especulativa nativa con MTP de 5 pasos (aceptacion medida de ~1,56 tokens por paso de verificacion).
+- Cuantizacion selectiva por bloque que conserva alta fidelidad en router y matrices densas.
+- Soporte de tool calling y agentes: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos: gracias a su contexto de hasta 1.048.576 tokens, el modelo puede analizar libros completos, expedientes legales o repositorios de codigo en una sola pasada sin fragmentacion, manteniendo coherencia entre secciones distantes.
-- Analisis de imagenes con el archivo Vision: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o documentos escaneados y generar descripciones o respuestas sobre ellos, integrandose en flujos de digitalizacion.
-- Asistente local en estaciones de trabajo: con el pack Compact (10 GB de VRAM minimos y 32 GB de RAM), el modelo puede ejecutarse en un portatil o sobremesa con GPU de gama media, ofreciendo un asistente de razonamiento sin dependencia de la nube.
-- Generacion de texto de alta calidad con esfuerzo de razonamiento ajustable: el parametro de esfuerzo (low/high/max) permite equilibrar latencia y profundidad segun la tarea, desde respuestas rapidas hasta analisis complejos.
-- Investigacion y experimentacion con modelos MoE a gran escala: investigadores sin acceso a clusters pueden reproducir experimentos con un modelo de 95,2B parametros en hardware consumer, evaluando tecnicas de cuantizacion y decodificacion especulativa.
-- Despliegue de inferencia acelerada con borrador MTP: el archivo DMTP5 permite reducir la latencia de generacion manteniendo paridad greedy exacta, adecuado para aplicaciones interactivas donde la velocidad de respuesta es critica.
-- Evaluacion comparativa de cuantizaciones: las metricas de calidad publicadas (KLD y top-1 frente al modelo original) permiten a desarrolladores elegir entre Ultra y Compact segun sus requisitos de fidelidad y memoria.
+- Asistente de analisis de documentos extensos: con una ventana de hasta 1.048.576 tokens puede procesar libros tecnicos, expedientes o repositorios completos de una sola pasada, evitando chunking y recuperacion parcial.
+- Revision de contratos y cumplimiento normativo: el modo de razonamiento "max" y el contexto largo permiten comparar clausulas entre documentos largos conservando referencias cruzadas.
+- Atencion al cliente automatizada: conversaciones multi-turno con 131.072 tokens por defecto en Strata mantienen historial extenso sin truncar; la opcion Compact reduce el coste de memoria en despliegues modestos.
+- Generacion de codigo asistida con contexto de repositorio: al cargar el indice completo del proyecto en el prompt, el modelo puede razonar sobre varios ficheros simultaneamente; el tool calling no esta acreditado en la informacion disponible.
+- Analisis de imagenes y documentos escaneados: con el fichero Vision puede extraer texto y describir figuras en un pipeline de digitalizacion combinado con el texto de contexto largo.
+- Tramitacion local sin datos hacia la nube: al ejecutarse en una sola GPU de 10-16 GB de VRAM con Strata, encaja en entornos regulados donde no se permite enviar informacion a proveedores externos.
+- Prototipado y evaluacion de investigacion: el papel de NemoChonk en un pipeline de experimentos es viable usando el pack Compact (38,15 GB) en tarjetas de 12 GB y RAM de 32 GB.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de calidad de cuantizacion frente al modelo original como referencia, evaluadas con teacher-forcing sobre `Golden-36` (5.760 tokens puntuados) y el vocabulario Tekken completo de 262.144 tokens:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La unica evaluacion cuantitativa publicada es la fidelidad frente al modelo de referencia (teacher-forced, Golden-36, 5.760 tokens evaluados, 262.144 tokens de vocabulario Tekken):
 
-| Pack | Tokens puntuados | KLD media | Top-1 | Top-5 | Flips de alta confianza |
+| Pack | Tokens | KLD media | top-1 | top-5 | Flips de alta confianza |
 |---|---:|---:|---:|---:|---:|
-| Ultra | 5.760 | 0,0097 | 98,25% | 99,90% | 0,00% (0 / 3.274) |
-| Compact | 5.760 | 0,0418 | 94,58% | 99,74% | 0,09% (3 / 3.274) |
+| Ultra | 5.760 | 0,0097 | 98,25% | 99,90% | 0,00% (0/3.274) |
+| Compact | 5.760 | 0,0418 | 94,58% | 99,74% | 0,09% (3/3.274) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las cifras de velocidad (tokens por segundo de respuesta y lectura de prompt) para RTX 5090, RTX PRO 6000, R9700, Strix Halo y Apple M5 Max aparecen como TBD en la model card.
+Velocidad medida en Strata 0.2.35, un chat a la vez, greedy, en tokens por segundo (respuesta / con draft tokens / lectura de prompt de 4.096 tokens):
+
+| Equipo | Pack | Respuesta | Con draft tokens | Lectura de prompt |
+|---|---|---:|---:|---:|
+| RTX PRO 6000 | Ultra | 227 | 264 | 5.366 |
+| RTX 5090 | Ultra | 214 | 238 | 2.935 |
+| Apple M5 Max | Ultra | 74 | 87 | 1.949 |
+| R9700 | Ultra | 64 | 77 | 435 |
+| Intel Arc Pro B70 | Ultra | 36 | — | 779 |
+| Strix Halo | Ultra | 32 | 33 | 410 |
+| RTX PRO 6000 | Compact | 232 | 266 | 5.494 |
+| RTX 5090 | Compact | 242 | 285 | 3.840 |
+| Apple M5 Max | Compact | 78 | 91 | 1.922 |
+| R9700 | Compact | 78 | 90 | 744 |
+| Intel Arc Pro B70 | Compact | 67 | — | 1.150 |
+| Strix Halo | Compact | 34 | 36 | 471 |
+
+La fila de Intel Arc Pro B70 con Ultra incluye una primera pasada que lee expertos del disco porque Ultra no cabia en la VRAM y los 31,5 GiB de RAM del equipo; tras esa fase escribe a unos 40 tokens por segundo. La RTX 4090 no esta medida.
 
 ## Requisitos de hardware
 
-- VRAM minima: 10 GB para ambos packs (Compact y Ultra).
-- RAM del sistema: 32 GB para Compact; 48 GB para Ultra.
-- Configuracion recomendada: 12 GB de VRAM + 32 GB de RAM para Compact; 16 GB o mas de VRAM + 48 GB de RAM para Ultra.
-- GPU de referencia mencionadas en los benchmarks pendientes: RTX 5090, RTX PRO 6000, RTX 4090, R9700, Strix Halo y Apple M5 Max.
-- Cabe en GPU consumer: si, desde 10 GB de VRAM (por ejemplo, RTX 4090 o tarjetas de 12-16 GB), con cache de expertos en RAM del sistema.
-- Opciones de despliegue: motor Strata 0.2.35 o superior (aplicacion de escritorio para Windows, Linux y Mac, o instalacion por terminal). No se mencionan vLLM, llama.cpp, Ollama ni TGI para el formato `.strata`.
-- Latencia y throughput: no disponibles (tabla de velocidad con valores TBD). Se conoce que el borrador DMTP-5 + LiteTree logra paridad greedy del 100% con aceptacion media de 1,78 tokens por verificacion.
+- VRAM minima: 10 GB en ambos packs (Ultra y Compact), siempre que el sistema tenga RAM de 32 GB (Compact) o 48 GB (Ultra).
+- VRAM recomendada: 12 GB + 32 GB de RAM para Compact; 16 GB o mas + 48 GB de RAM para Ultra.
+- Caben en tarjetas consumer de gama media-alta: RTX 5090 (Ultra a 214 tok/s), R9700 (64-78 tok/s), Intel Arc Pro B70 (36-67 tok/s) y plataformas sin GPU dedicada como Strix Halo (32-36 tok/s) o Apple M5 Max (74-91 tok/s).
+- Mejor rendimiento en GPU profesional: RTX PRO 6000 (Ultra 227 tok/s, Compact 232 tok/s).
+- Opciones de despliegue: exclusivamente Strata 0.2.35 o posterior (aplicacion de escritorio para Windows, Linux y Mac, o instalacion por terminal con install.sh / install.ps1); no se documentan conversiones a GGUF, vLLM, llama.cpp, Ollama ni TGI.
+- Almacenamiento: ficheros .strata de 50,70 GB (Ultra) y 38,15 GB (Compact), mas 1,08 GB del drafter DMTP5 y 1,74 GB del modulo Vision.
+- Latencia estimada: lectura de prompt de 4.096 tokens entre 410 y 5.494 tokens por segundo segun equipo; el throughput y la latencia por peticion en produccion, con concurrencia y batching, no estan documentados.
+- El modo de razonamiento "max" y contextos largos incrementan el coste de memoria y tiempo; Strata reduce el contexto automaticamente (32.768-65.536 tokens) en tarjetas de 12-16 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparacion directa con modelos alternativos en la informacion proporcionada. Como referencia estructural, el modelo base Mistral NemoChonk Nano 95B-A7B Preview es el punto de comparacion natural, del que este paquete es una cuantizacion. No se han encontrado en la busqueda web cifras de rendimiento de modelos comparables de la misma categoria (MoE de ~95B con ~7B activos) que permitan una tabla comparativa rigurosa.
+| Aspecto | NemoChonk-95B-A7B-Strata (Ultra) | NemoChonk-Nano-95B-A7B-Preview (original) | Alternativas de la categoria MoE ~100B |
+|---|---|---|---|
+| Parametros totales | 95,2B | 95,2B | No disponible en la informacion proporcionada |
+| Parametros activos | 6,7B | 6,7B | No disponible |
+| Contexto | 1.048.576 tokens | 1.048.576 tokens | No disponible |
+| Formato | .strata (Ultra 4,26 bpw / Compact 3,21 bpw) | Peso nativo Mistral (BF16/FP16) | No disponible |
+| Fidelidad al original | KLD 0,0097, top-1 98,25% | Referencia | No disponible |
+| Idiomas | ~50 (lista de Mistral) | ~50 | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license | Licencia de Mistral | No disponible |
+| Motor de ejecucion | Strata 0.2.35+ | Multiples (no detallados) | No disponible |
+
+El registro consultado no incluye modelos comparables de la misma categoria; la comparacion solo puede establecerse con el modelo base.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base; deben asumirse los sesgos tipicos de modelos entrenados con datos web a gran escala.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modelo es de tipo generativo y no se han publicado evaluaciones de fidelidad factual.
-- La cuantizacion Compact introduce divergencias medibles respecto al original: KLD media de 0,0418 y 0,09% de flips de alta confianza (3 de 3.274 tokens), frente a 0,00% en Ultra.
-- El contexto maximo de 1.048.576 tokens se reduce automaticamente en GPU con poca memoria (32.768 a 65.536 tokens en tarjetas de 12-16 GB), por lo que el contexto completo requiere hardware con suficiente VRAM y RAM.
-- La licencia mistral-5-ecosystem-open-weight-license impone condiciones especificas de uso comercial que deben revisarse en el archivo LICENSE.md antes de desplegar en produccion.
-- El formato `.strata` es propietario del motor Strata; no es directamente compatible con otros runtimes de inferencia (vLLM, llama.cpp, Ollama, TGI).
-- Requiere Strata 0.2.35 o superior; versiones anteriores no soportan estos packs.
-- El soporte de imagenes y de decodificacion especulativa depende de archivos opcionales adicionales (Vision y DMTP5) que deben descargarse por separado.
-- Los datos de velocidad por GPU estan pendientes (TBD), por lo que no es posible estimar latencia o throughput reales en produccion a partir de la informacion disponible.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un despliegue muy reciente y poca validacion comunitaria.
+- Licencia: mistral-5-ecosystem-open-weight-license; no es una licencia permisiva (MIT/Apache) y sus condiciones para uso comercial, redistribucion y modelos derivados deben revisarse antes de llevar este empaquetado a produccion.
+- Dependencia del motor: los pesos .strata no son directamente portables a vLLM, llama.cpp, Ollama o TGI; requieren Strata 0.2.35 o posterior, lo que limita la portabilidad y la disponibilidad en servidores gestionados.
+- Cobertura de hardware de Strata: la documentacion del autor reconoce que la RTX 4090 aun no esta medida y que algunos backends (por ejemplo, Intel) todavia carecen de decodificacion especulativa.
+- Rendimiento muy dependiente de la memoria: el esquema de cacheo de expertos entre VRAM y RAM/almacenamiento anade una variabilidad grande (casos de 32 tok/s en Strix Halo frente a 227-264 tok/s en RTX PRO 6000).
+- Compact presenta una perdida no trivial medible: KLD 0,0418 frente a 0,0097 de Ultra, con un 94,58% de top-1; para tareas sensibles a la fidelidad del modelo original (generacion estructurada, codigo, desplazamientos probabilisticos) es preferible Ultra.
+- El modelo base es de tipo Preview segun su propio identificador; no hay garantia de que sus pesos y capacidades finales coincidan con una version estable futura.
+- Riesgo de alucinacion: no se documentan evaluaciones de veracidad, sesgo ni toxicidad; se debe tratar como un modelo sin calibracion acreditada fuera de la tarea de fidelidad reportada.
+- El modulo Vision es opcional y pesa 1,74 GB; sin el, el pipeline image-text-to-text declarado en la ficha no opera completam­ente.
+- La documentacion no detalla la longitud real de contexto utilizable por token de entrada con el precio de memoria: ventanas cercanas a 1M de tokens son posibles segun el autor, pero el comportamiento en tareas de recuperacion concreta no esta evaluado.
+- Dato de licencia declarado con doble etiqueta: `other` en los tags y `mistral-5-ecosystem-open-weight-license` en el campo license; verificar el fichero LICENSE.md del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio GitHub de Strata: https://github.com/Niko1221/Strata
+- Repositorio de Strata: https://github.com/Niko1221/Strata
 - Releases de Strata: https://github.com/Niko1221/Strata/releases
-- Pagina de descarga de Strata: https://www.stratat.com/en/download
-- Sitio web de Strata: https://www.stratat.com/en
+- Descarga del motor Strata (frontend alternativo): https://www.stratat.com/en/download
+- Descarga del motor Strata (version china): https://www.stratat.com/zh/download

@@ -40,21 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "lazarenkod (Dmitry Lazarenko) - Hugging Face",
-      "url": "https://huggingface.co/lazarenkod",
-      "snippet": "lazarenkod/gemma4-e2b-fluent-books Text Generation • 2B•Updated 1 day ago• 43 • 1"
-    },
-    {
-      "title": "lazarenkod (Dmitry Lazarenko) – Datasets - Hugging Face",
-      "url": "https://huggingface.co/lazarenkod/datasets",
-      "snippet": "User profile of Dmitry Lazarenko on Hugging Face"
-    },
-    {
-      "title": "Core ML | Apple Developer Documentation",
-      "url": "https://developer.apple.com/documentation/coreml",
-      "snippet": "Core ML itself builds on top of low-level primitives like Accelerate and BNNS, as well as Metal Performance Shaders. If your app integrates AI models using the latest architectures and inference techniques, see Core AI."
-    }
-  ]
+  "sources": []
 }

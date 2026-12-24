@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "hf-index-slots/serial-plate-read-r1c6cc414",
+  "slug": "hf-index-slots-serial-plate-read-r1c6cc414",
+  "author": "hf-index-slots",
+  "url": "https://huggingface.co/hf-index-slots/serial-plate-read-r1c6cc414",
+  "created_at": "2026-12-24T12:48:45.000Z",
+  "updated_at": "2026-12-24T12:48:45.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Fluorure d'hydrogène — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Fluorure_d%27hydrog%C3%A8ne",
+      "snippet": "Le fluorure d'hydrogène est un gaz incolore de formule chimique HF (un atome d' hydrogène (H) et un atome de fluor (F)). Il a une …Read more"
+    },
+    {
+      "title": "Hydrogen fluoride - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Hydrogen_fluoride",
+      "snippet": "HF is diatomic in the gas phase, consisting of separate molecules. As a liquid, HF forms relatively strong hydrogen bonds, hence its …Read more"
+    }
+  ]
+}

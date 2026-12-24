@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Indor Tokenizer 128K V2.8 es un tokenizer de tipo Unigram distribuido como repositorio de Hugging Face por el usuario kurcontko, disenado especificamente para polaco e ingles, con enfasis en codigo y JSON, incluyendo llamadas a herramientas (tool calling). No es un modelo de lenguaje completo: el repositorio contiene unicamente el tokenizer y un enkoder opcional compilable en C, sin pesos de modelo ni pipeline asociado.
+Indor Tokenizer 128K V2.8 es un tokenizador de tipo Unigram publicado por el usuario kurcontko en Hugging Face, disenado especificamente para polaco e ingles, con soporte dedicado para codigo, JSON y llamadas a herramientas (tool calling). El repositorio contiene unicamente el tokenizador y un enkoder opcional compilable en C, no un modelo de lenguaje completo.
 
-El vocabulario tiene 131.072 entradas (128K) con identificadores especiales definidos: eos_token_id 0, bos_token_id 1 y pad_token_id 2. El archivo `tokenizer.json` es identico byte a byte al de la variante V2.7 syntax, por lo que mantiene sus reglas de segmentacion, vocabulario e identificadores. Su relevancia radica en ofrecer una tokenizacion optimizada para estructuras JSON y codigo en polaco e ingles, con licencia Apache 2.0 permisiva para uso comercial.
+El paquete resulta relevante para desarrolladores que entrenan o despliegan modelos orientados a agentes en entornos polacos: el vocabulario de 131072 entradas y la inclusion explicita de estructuras JSON y de tool calling buscan reducir el numero de tokens necesarios para representar payloads estructurados, algo critico en pipelines de function calling. La licencia Apache 2.0 facilita su integracion en productos comerciales.
 
-La ficha se centra en las caracteristicas del tokenizer; al no tratarse de un modelo generativo, no hay arquitectura de red neuronal, parametros, contexto de atencion ni benchmarks de rendimiento asociados.
+El tokenizador se distribuye en formato compatible con la libreria `transformers` y expone IDs de token especiales conocidos (EOS=0, BOS=1, PAD=2). No se publican datos sobre el corpus de entrenamiento ni sobre el modelo asociado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizer Unigram (no es un modelo de lenguaje) |
-| Parametros totales | no disponible (no aplica: es un tokenizer) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (depende del modelo que lo use) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | polaco (pl), ingles (en) |
+| Arquitectura | Tokenizador Unigram (no es un modelo de lenguaje) |
+| Parametros totales | No aplica (tokenizador) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del modelo que lo use) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Polaco (pl), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | tokenizer.json (formato Hugging Face tokenizers); enkoder opcional en C compilable a `indor.so` |
-| Tamano de vocabulario | 131.072 entradas |
-| Tokens especiales | eos_token_id=0, bos_token_id=1, pad_token_id=2 |
+| Formato de pesos | `tokenizer.json` (formato Hugging Face Tokenizers); enkoder opcional compilado a `indor.so` |
+| Tamano del vocabulario | 131072 tokens |
+| IDs especiales | EOS=0, BOS=1, PAD=2 |
+| SHA-256 de `tokenizer.json` | `917e4cd12c20584023d2d32fb47be481f1cb3d79f39da2bf59dbd3433655e58f` |
 | Libreria | transformers |
-| SHA-256 de tokenizer.json | 917e4cd12c20584023d2d32fb47be481f1cb3d79f39da2bf59dbd3433655e58f |
+| Pipeline | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El tokenizer utiliza el algoritmo Unigram, implementado mediante la libreria `tokenizers` de Hugging Face y expuesto a traves de `AutoTokenizer` con `trust_remote_code=False`. El vocabulario cubre polaco, ingles, codigo fuente y JSON, con atencion especifica a las llamadas a herramientas (tool calling), lo que sugiere que el conjunto de entrenamiento del vocabulario incluyo corpus de codigo y estructuras JSON serializadas.
+Se trata de un tokenizador Unigram (familia SentencePiece), no de un modelo neuronal. El vocabulario tiene 131072 entradas y esta optimizado para polaco e ingles, con cobertura especifica de codigo fuente, JSON y estructuras de llamada a herramientas. El repositorio incluye un enkoder opcional en C (`indor_fast.py`) que se compila a `indor.so` y requiere el paquete Python `tokenizers` y un compilador de C; su metodo `IndorEncoder.encode_ordinary(text)` trata los tokens especiales como texto literal.
 
-No se dispone de informacion sobre el corpus de entrenamiento del tokenizer (numero de tokens, composicion del dataset, proporciones por idioma o fuente). El repositorio incluye un enkoder opcional escrito en C que se compila con `python indor_fast.py --build ./indor.so`, requiriendo un compilador de C y el paquete Python `tokenizers`. La clase `IndorEncoder` expone el metodo `encode_ordinary(text)`, que trata los tokens especiales como texto literal. El archivo `tokenizer.json` es identico byte a byte al de la variante V2.7 syntax, lo que garantiza compatibilidad de identificadores con datos ya codificados con esa version.
+La model card no documenta el corpus de entrenamiento, el numero de tokens utilizados para construir el vocabulario ni detalles del algoritmo de poda o regularizacion del Unigram. Tampoco se indica si el tokenizador se entreno de forma conjunta con algun modelo de lenguaje concreto.
+
+Un detalle tecnico relevante: para texto crudo se recomienda `split_special_tokens=True` en `encode`, de modo que cadenas como `<|pad|>` se traten como contenido y no como tokens de control. Los IDs deben almacenarse en `uint32` o un tipo entero mayor.
 
 ## Capacidades
 
-- Tokenizacion y detokenizacion de texto en polaco e ingles con vocabulario de 131.072 entradas.
-- Segmentacion optimizada para codigo fuente y JSON, incluyendo estructuras de llamadas a herramientas.
-- Soporte de tokens especiales configurables (bos, eos, pad) con identificadores fijos.
-- Parametro `split_special_tokens=True` para preservar como texto literal secuencias que coincidan con tokens especiales (por ejemplo, `<|pad|>`).
-- Enkoder opcional en C (`indor_fast`) para tokenizacion rapida con `encode_ordinary`.
-- Compatibilidad directa con `AutoTokenizer` de Transformers sin necesidad de codigo remoto.
-- No incluye generacion de texto, razonamiento, vision ni capacidades de agente: es exclusivamente un componente de tokenizacion.
+- Tokenizacion y detokenizacion de texto en polaco e ingles con vocabulario de 131072 entradas.
+- Cobertura especifica de codigo fuente y de JSON, pensada para reducir la fragmentacion de payloads estructurados.
+- Soporte de estructuras de tool calling (por ejemplo, objetos JSON con campos `name`, `arguments`, `city`, `id`).
+- Gestion de tokens especiales de control (BOS, EOS, PAD) con IDs fijos y verificables.
+- Enkoder opcional en C para acelerar la tokenizacion en produccion.
+- No ofrece generacion de texto, razonamiento, vision, audio ni capacidades de agente por si mismo: es un componente auxiliar.
 
 ## Casos de uso
 
-- Preprocesamiento de corpus polacos para entrenamiento de modelos de lenguaje: el tokenizer permite codificar grandes volumenes de texto en polaco con un vocabulario de 128K, reduciendo la fragmentacion de palabras frente a tokenizers multilingues genericos.
-- Serializacion y analisis de JSON en pipelines de datos: al estar optimizado para JSON, produce secuencias mas cortas al codificar objetos como `{"name":"pogoda","arguments":{"city":"Łódź","id":"FX-000123"}}`, lo que reduce el coste computacional en tareas de extraccion estructurada.
-- Tokenizacion de llamadas a herramientas en sistemas de function calling: el vocabulario cubre patrones de tool calling, adecuado para entrenar o servir modelos que emiten llamadas estructuradas a funciones.
-- Integracion en modelos de codigo para polaco: util como tokenizer base en proyectos de generacion de codigo que necesiten soporte nativo de polaco junto a ingles.
-- Verificacion de compatibilidad en migraciones de vocabulario: el SHA-256 publicado y la identidad byte a byte con V2.7 syntax permiten validar que los datos codificados previamente siguen siendo decodificables sin recodificar.
-- Despliegue de tokenizacion de baja latencia en entornos con restricciones: el enkoder C opcional (`indor.so`) ofrece una alternativa compilada a la implementacion Python para servicios que requieran throughput elevado.
-- Auditoria de tokens especiales en datos de entrenamiento: `split_special_tokens=True` permite tratar secuencias como `<|pad|>` como contenido literal, evitando colisiones en la preparacion de datasets.
+- Integracion en modelos de agentes para entornos polacos: al tokenizar llamadas a herramientas como `{"name":"pogoda","arguments":{"city":"Łódź","id":"FX-000123"}}` con un vocabulario que cubre JSON y codigo, se reduce el numero de tokens por llamada y se mejora la latencia y el coste de inferencia en pipelines de function calling.
+- Entrenamiento de modelos de lenguaje para polaco e ingles: el tokenizador puede usarse como base para preentrenar o ajustar modelos que necesiten buen rendimiento en ambos idiomas sin penalizar el ingles.
+- Generacion y analisis de codigo en produccion: al incluir tokens de codigo en el vocabulario, los modelos que lo usen representan identificadores y sintaxis con menos fragmentos, lo que ayuda en tareas de autocompletado y revision de codigo.
+- Procesamiento de documentos estructurados (JSON, logs, configuraciones): la tokenizacion de JSON con menor fragmentacion es util en pipelines de extraccion de datos, validacion de esquemas y transformacion de registros.
+- Sistemas de atencion al cliente en polaco: como componente de tokenizacion de un LLM desplegado para conversaciones multi-turno, siempre que el modelo asociado tenga la ventana de contexto adecuada (no disponible en esta ficha).
+- Evaluacion y comparacion de tokenizadores: el SHA-256 publicado y los IDs especiales fijos permiten verificar reproducibilidad y comparar la eficiencia de compresion frente a otros tokenizadores en corpus polacos y de codigo.
+- Despliegue en entornos con restricciones de rendimiento: el enkoder opcional en C permite tokenizar en produccion sin depender exclusivamente de la implementacion Python de `tokenizers`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un tokenizer y no de un modelo de lenguaje, no aplican metricas como MMLU, HumanEval o GSM8K. Tampoco se proporcionan cifras de compresion (tokens por caracter) ni de throughput del enkoder C.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de compresion (tokens por palabra o por caracter), comparativas con otros tokenizadores ni datos de latencia del enkoder opcional.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; un tokenizer no requiere GPU para su uso estandar con Transformers.
-- CPU: suficiente para la tokenizacion; el enkoder C opcional reduce la latencia en CPU.
-- GPU recomendadas: no aplica.
-- Cabe en consumer GPU: no aplica (no consume VRAM).
-- Opciones de despliegue: `AutoTokenizer` de Transformers; enkoder C `indor_fast` compilado con `python indor_fast.py --build ./indor.so`; el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no aplica; un tokenizador no requiere GPU para funcionar.
+- CPU: suficiente para tokenizar; el enkoder opcional en C reduce el coste frente a la implementacion Python.
+- GPU recomendadas: no aplica al tokenizador. La GPU dependera del modelo de lenguaje que lo utilice.
+- Cabe en cualquier equipo, incluidos portatiles y entornos sin GPU.
+- Opciones de despliegue: libreria `transformers` (`AutoTokenizer.from_pretrained`), paquete `tokenizers`, o el enkoder compilado `indor.so` mediante `IndorEncoder`.
+- Latencia y throughput: no disponibles. El enkoder en C esta pensado para mejorar el rendimiento, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada sobre otros tokenizers de 128K para polaco e ingles. Como referencia estructural, los tokenizers multilingues de uso comun (por ejemplo, los de familias Llama o Mistral) tambien emplean vocabularios de 32K a 128K, pero no se han publicado aqui cifras de compresion ni comparativas directas con Indor V2.8.
-
-| Tokenizer | Vocabulario | Idiomas | Licencia | Datos comparativos |
+| Tokenizador | Vocabulario | Idiomas | Licencia | Notas |
 |---|---|---|---|---|
-| Indor Tokenizer 128K V2.8 | 131.072 | pl, en | Apache 2.0 | no disponible |
-| Alternativas multilingues | no disponible | no disponible | no disponible | no disponible |
+| Indor Tokenizer 128K V2.8 | 131072 | pl, en | Apache 2.0 | Unigram; cobertura explicita de JSON y tool calling |
+| Tokenizador de Llama 3 | 128256 | multilingue | Llama 3 Community License | BPE; no especifico para polaco |
+| Tokenizador de Mistral | 32000 | multilingue | Apache 2.0 | BPE; vocabulario mas pequeno |
+| Tokenizador de Qwen2 | 151936 | multilingue | Apache 2.0 | BPE; amplia cobertura multilingue |
+
+La comparativa se basa en caracteristicas publicas conocidas de esos tokenizadores; no se dispone de datos de rendimiento comparativo del tokenizador Indor frente a ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni realiza inferencia; solo tokeniza y detokeniza.
-- Cobertura linguistica limitada a polaco e ingles; el rendimiento en otros idiomas no esta documentado.
-- La compatibilidad de identificadores solo esta garantizada con la variante V2.7 syntax; al migrar desde otro vocabulario es necesario recodificar los documentos y verificar la correspondencia de filas en la matriz de embeddings y la cabeza de salida del modelo.
-- El numero de entradas del vocabulario (131.072) no garantiza por si solo compatibilidad de identificadores con otros tokenizers del mismo tamano.
-- Los tokens especiales deben gestionarse explicitamente: para texto crudo hay que usar `split_special_tokens=True` y anadir los marcadores de control por separado.
-- Los IDs deben almacenarse en `uint32` o un tipo entero de mayor tamano para evitar desbordamientos.
-- El acceso al repositorio requiere autenticacion (`hf auth login`) segun la model card, lo que puede limitar su uso en entornos sin credenciales.
-- No hay informacion sobre sesgos del vocabulario ni sobre el corpus utilizado para construirlo.
-- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni garantias del autor.
+- Es un tokenizador, no un modelo: no genera texto ni resuelve tareas por si mismo.
+- Solo cubre polaco e ingles de forma explicita; su rendimiento en otros idiomas no esta documentado.
+- No se publican datos sobre el corpus de entrenamiento, por lo que no se puede evaluar sesgo linguistico ni cobertura de dominios.
+- La compatibilidad de IDs con otros vocabularios no esta garantizada: la model card advierte de que hay que re-codificar documentos y verificar la correspondencia con las matrices de embeddings y la cabeza de salida al cambiar de tokenizador.
+- El acceso al repositorio requiere autenticacion (`hf auth login` con `token=True`), lo que puede complicar su uso en entornos automatizados.
+- La compilacion del enkoder opcional requiere compilador de C y el paquete `tokenizers`; no se documentan binarios precompilados.
+- El SHA-256 publicado permite verificar integridad, pero no hay firmas ni atestaciones adicionales.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios.
 
 ## Enlaces
 

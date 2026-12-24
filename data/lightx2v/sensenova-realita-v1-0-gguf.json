@@ -20,8 +20,8 @@
     "base_model:quantized:lightx2v/SenseNova-Realita-V1.0",
     "region:us"
   ],
-  "likes": 17,
-  "downloads_30d": 18610,
+  "likes": 18,
+  "downloads_30d": 18933,
   "trending_score": 14,
   "parameters": 33122992896,
   "parameters_human": "33.12B",

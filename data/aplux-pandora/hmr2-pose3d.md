@@ -2,90 +2,94 @@
 
 ## Resumen
 
-HMR2-Pose3D es una adaptación cuantizada del modelo HMR2.0 ViT-Base (`hmr_vit-base_d3-a8x24-m384`) orientada a la estimación de pose humana 3D, forma corporal SMPL y parámetros de cámara a partir de una sola imagen RGB. Lo publica APLUX-Pandora como un paquete listo para ejecutarse sobre NPU de Qualcomm, con soporte para los SoC QCS8550, QCS9075, QCS8625 y QCS8275. El modelo base declarado en la model card es `nttcom/TruncHierVFM`, del repositorio de NTT Communications.
+HMR2-Pose3D es una adaptación cuantizada del modelo HMR2.0 ViT-Base (`hmr_vit-base_d3-a8x24-m384`), publicado por APLUX-Pandora a partir del trabajo upstream de NTT Communications (TruncHierVFM). Resuelve la estimación de pose humana 3D en tiempo real: a partir de una imagen RGB devuelve puntos clave 2D y 3D, parámetros de forma corporal SMPL (`betas`) y estimación de cámara. El modelo está orientado a ejecución en NPU de Qualcomm (SoCs QCS8550, QCS9075, QCS8625 y QCS8275), no a GPU de servidor.
 
-El interés de esta ficha es doble: por un lado, es un ejemplo de despliegue de un modelo de visión 3D en hardware embebido con cuantización w8a16 y formato propietario AIDEM; por otro, su licencia no es estándar (una licencia propia de APLUX combinada con los derechos MIT del modelo original), lo que obliga a revisar los términos antes de cualquier uso comercial. El repositorio ocupa 0,7 GB y se distribuye con carpetas de destino específicas por SoC.
+Su relevancia radica en que empaqueta un transformer de visión para inferencia en el borde con el formato AIDEM y el SDK `pandora_hmr2_pose3d`, sin requerir instalación separada de QNN. El repositorio ocupa 0,7 GB e incluye carpetas específicas por SoC. Es un modelo de visión por computador, no un modelo de lenguaje: no tiene contexto de texto, capacidades multilingües ni generación de lenguaje.
 
-No hay información pública sobre el entrenamiento, los datos utilizados ni métricas de evaluación en la model card, de modo que esta ficha se limita a los datos disponibles y marca explícitamente los huecos.
+La adaptación añade cuantización w8a16 para el estimador HMR2 y, de forma opcional, soporte multipersona mediante un detector YOLOv5s w8a8 publicado aparte por el mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HMR2.0 ViT-Base (`hmr_vit-base_d3-a8x24-m384`) |
+| Arquitectura | Vision Transformer (ViT-Base) HMR2.0, variante `hmr_vit-base_d3-a8x24-m384` |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
-| Tipos de cuantizacion | w8a16 (activaciones de 8 bits, pesos de 16 bits); formato AIDEM para NPU Qualcomm |
-| Idiomas soportados | no disponible (entrada de imagen, sin componente textual) |
-| Licencia | `aplux-pandora-model-adaptations` (licencia propia) sobre modelo base MIT |
-| Formato de pesos | AIDEM (SDK propietario de APLUX-Pandora), organizado en `targets/<soc>_qnn248/` |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, entrada de imagen con resolución 384) |
+| Tipos de cuantizacion | w8a16 para HMR2; w8a8 para el detector YOLOv5s opcional |
+| Idiomas soportados | no disponible (no aplica: modelo de visión) |
+| Licencia | `aplux-pandora-model-adaptations` (licencia "other"); arquitectura y pesos originales bajo MIT de NTT; el acuerdo Pandora se aplica solo a las contribuciones que APLUX puede licenciar |
+| Formato de pesos | AIDEM (cargado por el SDK `pandora_hmr2_pose3d`); carpetas por objetivo QNN (`qcs8550_qnn248`, `qcs9075_qnn248`, `qcs8625_qnn248`, `qcs8275_qnn248`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es HMR2.0 ViT-Base, un transformer de visión (ViT-Base) que predice parámetros de pose humana 3D, forma corporal en el espacio SMPL (`betas`), puntos clave 3D (`joints_3d`), puntos clave 2D (`joints_2d`) y parámetros de cámara (`pred_cam`). El identificador `hmr_vit-base_d3-a8x24-m384` sugiere una variante ViT-Base con parche de 384 píxeles, aunque la model card no detalla la configuración de capas ni de atención.
+El modelo sigue la arquitectura HMR2.0 (Human Mesh Recovery 2.0) con backbone ViT-Base de aproximadamente 384 píxeles de entrada y 24 bloques de atención (`a8x24` en la denominación). La salida son puntos clave 2D y 3D, parámetros de forma SMPL (`betas`) y estimación de cámara. La adaptación de APLUX-Pandora no reentrena el backbone, sino que cuantiza los pesos (w8a16) y los empaqueta en formato AIDEM para ejecución en NPU de Qualcomm mediante el LMS de Aidlux.
 
-No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni técnicas de aumento de datos. Tampoco se describe ninguna innovación técnica adicional más allá de la cuantización a w8a16 y la compilación a formato AIDEM para ejecución en NPU Qualcomm. El modelo base es `nttcom/TruncHierVFM`, del que hereda la arquitectura y los pesos originales bajo licencia MIT.
+No se proporcionan datos sobre el conjunto de entrenamiento original (número de tokens de imagen, composición del dataset, uso de RL/DPO), ya que HMR2-Pose3D hereda los pesos de HMR2.0 y el repositorio no documenta el proceso de entrenamiento. Tampoco se detalla el proceso de calibración de la cuantización. La única innovación documentada es el pipeline de despliegue: formato AIDEM, SDK Python `pandora_hmr2_pose3d` con API `HMR2Estimator.from_pretrained(...)` y soporte opcional de detección multipersona con YOLOv5s w8a8.
 
 ## Capacidades
 
-- Estimación de pose humana 3D a partir de una imagen RGB.
-- Predicción de forma corporal SMPL (`betas`).
-- Predicción de puntos clave 3D (`joints_3d`) y 2D (`joints_2d`).
-- Estimación de parámetros de cámara (`pred_cam`).
-- Ejecución en NPU de Qualcomm con cuantización w8a16.
-- Soporte para múltiples SoC: QCS8550, QCS9075, QCS8625 y QCS8275.
-- API Python (`HMR2Estimator`) con carga de modelo desde directorio local y precisión configurable.
-- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingüismo.
+- Estimación de pose humana 2D y 3D a partir de una imagen RGB: devuelve `joints_2d`, `joints_3d` y parámetros de forma corporal SMPL (`betas`).
+- Estimación de cámara (intrínsecos/extrínsecos) asociada a la pose.
+- Inferencia de una persona por recorte o de múltiples personas combinando con el detector YOLOv5s opcional (`pandora_yolov5`).
+- Ejecución en NPU de Qualcomm con precisión w8a16, con medición de latencia en NPU (`last_inference_ms`).
+- API Python y demo web en el repositorio de demostración.
+- No dispone de generación de texto, razonamiento, tool calling, capacidades de agentes, visión-lenguaje ni procesamiento de audio. No es un modelo multimodal generativo.
 
 ## Casos de uso
 
-- Análisis de postura en tiempo real en dispositivos embebidos: el modelo se ejecuta sobre NPU Qualcomm con cuantización w8a16, lo que permite estimar pose 3D en el propio dispositivo sin enviar vídeo a la nube. Es adecuado para aplicaciones de gimnasio, rehabilitación o ergonomía.
-- Seguimiento de movimiento en robótica: la salida de puntos clave 3D y parámetros de cámara permite reconstruir la pose de una persona para interacción humano-robot en tiempo real sobre SoC QCS8550 o QCS9075.
-- Aplicaciones de realidad aumentada: la estimación de cámara y forma corporal SMPL permite superponer elementos virtuales alineados con el cuerpo de la persona en el dispositivo.
-- Control de calidad en líneas de producción: detección de posturas anómalas o ergonomía incorrecta de operarios mediante una cámara y un SoC QCS8625 o QCS8275.
-- Análisis deportivo en directo: extracción de pose 3D por fotograma para calcular ángulos articulares y métricas de movimiento en un dispositivo portátil.
-- Telemedicina y seguimiento domiciliario: estimación de postura y forma corporal para seguimiento de ejercicios o rehabilitación, con procesamiento local que evita transmitir imágenes sensibles.
-- Investigación en visión por computador: uso como baseline cuantizado de HMR2.0 para comparar precisión frente a la versión en punto flotante en hardware Qualcomm.
+- Monitorización de postura en el borde: el modelo devuelve puntos clave 3D y parámetros SMPL adecuados para detectar posturas ergonómicas o riesgos de lesión en cámaras de fábrica; se ejecuta directamente en la NPU de dispositivos con QCS8550 sin enviar vídeo a la nube.
+- Análisis deportivo o de rehabilitación: la estimación de `joints_3d` y `betas` permet seguir la cinemática articular y el perfil corporal de un paciente o atleta en tiempo real sobre un dispositivo integrado.
+- Robótica de interacción humana: un robot equipado con SoC Qualcomm puede estimar la pose de la persona que tiene delante para planificar movimientos seguros usando las coordenadas 3D estimadas.
+- Aplicaciones de realidad aumentada: superposición de mallas o elementos virtuales sobre el cuerpo del usuario gracias a `betas` SMPL y a la estimación de cámara.
+- Control de interfaces sin contacto: la pose 2D/3D se usa para gestos o señalización en kioscos y paneles interactivos con cómputo local.
+- Análisis multipersona en espacios públicos: combinando el estimador con el detector YOLOv5s opcional se pueden procesar hasta varias personas por frame en entornos peatonales con latencia de borde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de precisión (MPJPE, PA-MPJPE o PVE) ni comparativas con otros modelos de estimación de pose.
+
+El único dato de rendimiento es la latencia medida en NPU (`est.last_inference_ms`), que se imprime en el ejemplo del SDK, pero cuyo valor concreto no se especifica en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 0,7 GB y el modelo está pensado para NPU Qualcomm, no para GPU convencional.
-- GPU recomendadas: no aplica; el formato AIDEM y el SDK `pandora_hmr2_pose3d` están orientados a NPU de Qualcomm.
-- SoC soportados: QCS8550 (`qcs8550_qnn248`), QCS9075 (`qcs9075_qnn248`), QCS8625 (`qcs8625_qnn248`) y QCS8275 (`qcs8275_qnn248`).
-- Requisito de dispositivo: Aidlux LMS instalado (`sudo lms check` debe devolver true); no requiere instalación separada de QNN.
-- Opciones de despliegue: SDK Python `HMR2Estimator` con precisión `w8a16`; demo web incluida en el repositorio GitHub `APLUX-Pandora/hmr2-pose3d-demo`.
-- Latencia y throughput: no disponibles.
+- Ejecución principal en NPU Qualcomm: SoCs soportados QCS8550, QCS9075, QCS8625 y QCS8275, cada uno con su carpeta de objetivo QNN.
+- Requiere Aidlux LMS activo (`sudo lms check` devuelve true); no necesita instalación separada de QNN.
+- No se documenta soporte para GPU de servidor (A100, H100, RTX 4090), ni para CPU, vLLM, llama.cpp, Ollama o TGI.
+- Tamaño del repositorio: 0,7 GB, incluyendo todas las carpetas de objetivo y los archivos compartidos.
+- Para procesamiento multipersona, el detector YOLOv5s w8a8 opcional se descarga aparte desde `APLUX-Pandora/YOLOv5`.
+- Latencia y throughput: no disponibles de forma numérica más allá de la lectura de `last_inference_ms` en tiempo de ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Backbone | Plataforma objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HMR2-Pose3D (APLUX-Pandora) | no disponible (ViT-Base) | no aplica | no disponible | `aplux-pandora-model-adaptations` sobre MIT | Hugging Face, 0 descargas |
-| HMR2.0 original (NTT Communications) | no disponible (ViT-Base) | no aplica | no disponible en esta ficha | MIT | Repositorio `nttcom/TruncHierVFM` |
-| Otros estimadores de pose 3D SMPL (no especificados) | no disponible | no aplica | no disponible | variable | no disponible |
+| HMR2-Pose3D (este) | Estimación de pose 3D (SMPL) | ViT-Base HMR2.0 | NPU Qualcomm (QCS8550 y similares) | `aplux-pandora-model-adaptations` (upstream MIT) | Hugging Face y demo en GitHub |
+| HMR2.0 (upstream) | Estimación de pose 3D (SMPL) | ViT-Base HMR2.0 | GPU (PyTorch) | MIT | No disponible en esta ficha |
+| 4D-Humans / HMR2.0 de Meta | Estimación de pose 3D (SMPL) | ViT-L/3D | GPU | MIT | No disponible en esta ficha |
+| YOLOv5s w8a8 (APLUX-Pandora) | Detección de personas 2D | YOLOv5s | NPU Qualcomm | Licencia del autor (no detallada) | Hugging Face |
 
-La comparativa se limita al modelo base declarado, ya que no se han proporcionado datos de alternativas concretas ni métricas que permitan una comparación cuantitativa.
+Nota: los dos modelos intermedios (HMR2.0 upstream y 4D-Humans) se citan por ser los trabajos de la familia HMR2, pero los datos de esta comparativa no provienen de la información proporcionada y deben verificarse antes de su uso en producción.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de precisión ni comparativas frente al modelo original en punto flotante; se desconoce la pérdida de exactitud introducida por la cuantización w8a16.
-- La licencia `aplux-pandora-model-adaptations` es propia y restrictiva; la model card indica que los derechos MIT del modelo original se mantienen, pero la aplicación de la licencia de APLUX a las contribuciones propias debe revisarse antes de uso comercial.
-- El modelo depende del SDK propietario `pandora_hmr2_pose3d` y del formato AIDEM, lo que limita su portabilidad fuera del ecosistema Qualcomm/Aidlux.
-- No hay información sobre sesgos, dominios de entrenamiento ni comportamiento fuera de distribución (por ejemplo, oclusiones severas o poses atípicas).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria pública.
-- La model card menciona una grabación de demo "reservada para después del lanzamiento", lo que indica que el material de evaluación aún no está disponible.
-- No se especifican requisitos de memoria ni latencia, lo que dificulta planificar despliegues en producción.
+- El modelo está ligado a la NPU de Qualcomm mediante el SDK AIDEM y Aidlux LMS; no es portable directamente a GPU o CPU sin esfuerzo adicional.
+- La cuantización w8a16 introduce pérdida de precisión respecto al modelo en coma flotante original, y no se han publicado métricas que cuantifiquen dicha pérdida.
+- El modelo trabaja con una única persona por recorte; para escenas con varias personas hay que combinarlo con el detector YOLOv5s opcional.
+- No es un modelo de lenguaje: no admite instrucciones de texto ni razonamiento, y no tiene capacidades multilingües.
+- No se documenta el rendimiento en condiciones de oclusión, resolución reducida o poses poco habituales; el riesgo de estimaciones erróneas en esas condiciones es alto.
+- La licencia `aplux-pandora-model-adaptations` (Pandora Model SDK) debe revisarse antes de cualquier uso comercial; el acuerdo Pandora se aplica solo a las contribuciones que APLUX puede licenciar, y la arquitectura y pesos originales conservan derechos MIT de NTT.
+- El model card indica que la grabación de demostración está pendiente de publicación, por lo que no hay evidencia visual de funcionamiento end-to-end en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes en la fecha de consulta: no hay validación comunitaria del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/APLUX-Pandora/HMR2-Pose3D
-- Repositorio demo en GitHub: https://github.com/APLUX-Pandora/hmr2-pose3d-demo
+- Repositorio de demo y SDK: https://github.com/APLUX-Pandora/hmr2-pose3d-demo
 - Documentación de la API Python: https://github.com/APLUX-Pandora/hmr2-pose3d-demo/blob/main/sdk/PYTHON_API.md
 - Ejemplos: https://github.com/APLUX-Pandora/hmr2-pose3d-demo/blob/main/examples/README.md
-- Licencia Pandora: https://huggingface.co/APLUX-Pandora/HMR2-Pose3D/blob/main/LICENSES/Pandora-Model-SDK.en.txt
-- Modelo base: https://github.com/nttcom/TruncHierVFM
+- Repositorio upstream (TruncHierVFM, NTT): https://github.com/nttcom/TruncHierVFM
+- Licencia Pandora Model SDK: https://huggingface.co/APLUX-Pandora/HMR2-Pose3D/blob/main/LICENSES/Pandora-Model-SDK.en.txt
+- Modelo base en Hugging Face: https://huggingface.co/nttcom/TruncHierVFM
+- Detector YOLOv5s opcional: https://huggingface.co/APLUX-Pandora/YOLOv5
+- Repositorio Python de YOLOv5: https://github.com/APLUX-Pandora/YOLOv5

@@ -2,108 +2,99 @@
 
 ## Resumen
 
-Texel-4.1 es un modelo de superresolución (upscaling) de imágenes especializado en texturas de videojuegos, desarrollado por TheRizzlers. Se trata de la variante "detail" de Texel-4 y aplica un factor de escala fijo de 2× sobre texturas de color (albedo), eliminando artefactos de compresión como las rejillas de bloques BC1/DXT, el blocking de JPEG y el ruido, y reconstruyendo el grano fino de la superficie en lugar de suavizarlo. El modelo está pensado para que materiales como grava, roca y tierra conserven una textura real y no un aspecto "pintado".
+Texel-4.1 es un modelo de superresolucion 2x especializado en texturas de videojuegos, desarrollado por TheRizzlers como una variante orientada al detalle de Texel-4. Su objetivo es restaurar texturas comprimidas con dano de bloque (BC1/DXT, JPEG) y ruido, reconstruyendo grano de superficie fino en lugar de suavizarlo, algo relevante para materiales como grava, roca o tierra.
 
-Arquitectónicamente es ResSR, una CNN residual con upsampling mediante PixelShuffle y una conexión skip de tipo nearest-neighbour, con 128 canales, 80 convoluciones y 11,97 millones de parámetros. Se distribuye como un único archivo ONNX en fp32 de 48 MB, lo que permite ejecutarlo sin Python a través de chaiNNer o con onnxruntime en Python, y admite cualquier tamaño de entrada con salida siempre exactamente 2×.
+A diferencia de los upscalers genericos orientados a fotografia, Texel-4.1 prioriza la percepcion de detalle sobre la fidelidad pixel a pixel, sacrificando alrededor de 1,5 dB de PSNR frente a Texel-4 a cambio de una energia de detalle de 0,92 frente a 0,52 (donde 1,0 equivale a la textura original). Se distribuye como un unico archivo ONNX de 48 MB con arquitectura ResSR y 11,97 millones de parametros, ejecutable tanto en chaiNNer como en onnxruntime sobre CPU o GPU CUDA.
 
-Su relevancia actual radica en que aborda un problema muy concreto del pipeline de remasterización de videojuegos: recuperar detalle en texturas comprimidas de baja resolución sin introducir patrones de rejilla repetitivos, un fallo habitual en upscalers genéricos como Real-ESRGAN. La licencia CC0 1.0 sobre los pesos facilita su integración en herramientas y flujos comerciales.
+Su relevancia actual reside en el flujo de remasterizacion de assets: permite recuperar texturas de juegos clasicos o comprimidos de forma automatica, sin dependencias de Python, con licencia CC0 1.0 y sin introducir patrones de rejilla repetitivos, un problema habitual en los modelos generativos de superresolucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResSR, CNN residual con PixelShuffle y skip nearest-neighbour |
+| Arquitectura | ResSR: CNN residual con PixelShuffle y skip nearest-neighbour; 128 canales, 80 convoluciones |
 | Parametros totales | 11,97 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible; se distribuye en fp32 |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | CC0 1.0 (dedicación al dominio público) |
-| Formato de pesos | ONNX (fp32) |
-| Canales internos | 128 |
-| Numero de convoluciones | 80 |
-| Factor de escala | 2× fijo |
-| Entrada | float32, `[batch, 3, H, W]`, RGB en 0..1 |
-| Salida | `[batch, 3, 2H, 2W]` |
-| Tamano del archivo | 48 MB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision) |
+| Tipos de cuantizacion | No disponible; se distribuye en fp32 |
+| Idiomas soportados | No disponible (modelo de imagen, sin capacidades linguisticas) |
+| Licencia | CC0 1.0 (dominio publico) |
+| Formato de pesos | ONNX (archivo unico `Texel-4.1_2x_fp32.onnx`, 48 MB) |
+| Factor de escala | 2x exacto, cualquier tamano de entrada |
+| Entrada / salida | float32 `[batch, 3, H, W]` RGB 0..1 / `[batch, 3, 2H, 2W]` |
+| Pipeline | image-to-image |
 
 ## Arquitectura y entrenamiento
 
-Texel-4.1 emplea la misma arquitectura que Texel-4: ResSR, una red convolucional residual con 128 canales y 80 convoluciones que realiza el upsampling mediante PixelShuffle y suma una conexión skip con interpolación nearest-neighbour. El modelo totaliza 11,97 millones de parámetros y produce una salida de exactamente el doble de resolución que la entrada.
+Texel-4.1 emplea la misma arquitectura que Texel-4: ResSR, una red convolucional residual con 128 canales, 80 capas de convolucion y 11,97 millones de parametros. El muestreo ascendente se realiza mediante PixelShuffle combinado con un skip de tipo nearest-neighbour, lo que permite reconstruir detalle de alta frecuencia sin ampliar el coste computacional de forma cuadratica.
 
-El entrenamiento consistió en un fine-tuning desde Texel-4 durante 10.000 pasos con una función de recompensa orientada al detalle. La pérdida combina estadísticas de textura de VGG19 (matrices de Gram), distancia de features VGG y L1 a nivel de píxel. Los recortes de entrenamiento priorizan parches de textura con mucha información, y las entradas incorporan daño severo de compresión BC1 y JPEG para imitar archivos reales de videojuegos. Se añadió una penalización en el dominio de la frecuencia (FFT) para evitar que el modelo invente patrones de rejilla repetitivos. Los datos de entrenamiento provienen de texturas de *The Legend of Zelda: Breath of the Wild* y *Bonelab*, además de fotografías de DIV2K; todas las comprobaciones se realizaron sobre texturas reales sin reducir.
+El modelo parte de Texel-4 y se afina durante 10.000 pasos con una funcion de recompensa orientada al detalle: matrices de Gram de estadisticas de textura extraidas de VGG19, distancia de caracteristicas VGG y perdida L1 sobre pixeles. Los recortes de entrenamiento priorizan parches de textura con mucha informacion, y las entradas incorporan dano severo de BC1 y JPEG para acercarse a archivos reales de juego. Ademas, se aplica una penalizacion FFT para evitar que el modelo invente patrones de rejilla repetitivos. Los datos de entrenamiento incluyen texturas de *The Legend of Zelda: Breath of the Wild* y *Bonelab*, junto con fotografias de DIV2K; ninguno de esos datos se distribuye con el modelo.
 
 ## Capacidades
 
-- Superresolución 2× de texturas de color (albedo) de videojuegos con cualquier tamaño de entrada.
-- Eliminación de artefactos de compresión BC1/DXT (rejillas de bloques), blocking de JPEG y ruido.
-- Reconstrucción de grano fino de superficie (grava, roca, tierra) en lugar de suavizado.
-- Supresión de patrones de rejilla repetitivos gracias a la penalización FFT durante el entrenamiento.
-- Procesamiento por lotes (`batch` en la primera dimensión del tensor).
-- Ejecución en GPU vía CUDAExecutionProvider o en CPU vía CPUExecutionProvider de onnxruntime.
-- Integración sin código en chaiNNer mediante los nodos Load Model (ONNX) y Upscale Image.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de imagen a imagen.
+- Superresolucion 2x exacta de texturas de color (albedo) de videojuegos con cualquier resolucion de entrada.
+- Eliminacion de artefactos de compresion: bloques BC1/DXT, blocking JPEG y ruido.
+- Reconstruccion de grano de superficie fino (grava, roca, tierra) frente al suavizado tipico de upscalers clasicos.
+- Entrada y salida RGB en float32 normalizada en 0..1; soporte de batch.
+- Ejecucion via ONNX Runtime con proveedores CUDA y CPU, o mediante chaiNNer sin programar.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas o multimodales: es un modelo puramente de imagen a imagen.
+- No procesa mapas de normales, mascaras ni otros data maps; para transparencias debe upscalarse el canal alfa por separado (por ejemplo con Lanczos).
 
 ## Casos de uso
 
-- Remasterización de texturas de terreno en mods de juegos: el modelo está entrenado específicamente para reconstruir el grano de grava, roca y tierra, por lo que es adecuado para sustituir texturas de baja resolución de *Breath of the Wild* u otros títulos con materiales similares.
-- Limpieza de texturas comprimidas heredadas: al estar entrenado con daño BC1 y JPEG, puede procesar archivos extraídos directamente de juegos antiguos para eliminar rejillas de bloques y blocking antes de reutilizarlos.
-- Pipeline automatizado en chaiNNer: se puede encadenar Load Model (ONNX) → Upscale Image dentro de un flujo de procesamiento por lotes de assets sin escribir código Python.
-- Procesamiento por lotes con onnxruntime: el script de la model card permite iterar sobre directorios de texturas y generar salidas 2× en un pipeline de build de un mod.
-- Texturas repetibles (tiling): siguiendo la recomendación de wrap-pad de 16 px por lado y recorte de 32 px en la salida, se pueden escalar texturas seamless sin costuras visibles.
-- Generación de mipmaps de mayor calidad: al duplicar la resolución de una textura base antes de generar la cadena de mipmaps, se obtiene una pirámide con más detalle en los niveles cercanos a cámara.
-- Preparación de assets para motores modernos: conversión de texturas de un juego clásico a resoluciones compatibles con pipelines PBR actuales, manteniendo el aspecto original del material.
+- Remasterizacion de texturas de juegos clasicos: aplicando Texel-4.1 a assets comprimidos en BC1/DXT se pasa de 512x512 a 1024x1024 con grano reconstruido, util cuando el material original ya no esta disponible en alta resolucion.
+- Limpieza de albedos danados por JPEG: texturas almacenadas como imagenes JPEG con blocking pueden recuperarse antes de integrarlas en un motor, evitando el aspecto suavizado de un filtro bicubico.
+- Pipeline automatizado de assets en chaiNNer: usando los nodos Load Model (ONNX) y Upscale Image se puede escalar en lote una carpeta completa de texturas sin escribir codigo ni instalar Python.
+- Integracion en exportadores propios con onnxruntime: el modelo puede embeberse en una herramienta de build de assets que ejecute inferencia sobre CUDA o CPU con el mismo binario de 48 MB.
+- Texturas en tile (materials repetibles): aplicando el procedimiento de wrap-pad de 16 px, upscale y recorte de 32 px en cada borde, se obtienen materiales sin costuras y sin patrones de rejilla, algo que el modelo evita por su penalizacion FFT.
+- Prototipado de assets en estudios pequenos: al ser un archivo ONNX de 48 MB con licencia CC0, se puede desplegar en estaciones con GPU consumer (RTX 3060/4090) o incluso en CPU para pruebas de concepto.
+- Mejora de vistas previas de texturas en visores o catalogs: escalar albedos a 2x para renderizados de inspeccion rapida sin alterar el asset original.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 83 texturas de terreno de *Breath of the Wild*, reducidas 2× y vueltas a escalar. "Perceptual distance" compara features de VGG19 (menor es mejor); "Detail" es la energía de detalle fino relativa a la textura real, donde 1,0 equivale a igual detalle.
+Evaluacion sobre 83 texturas de terreno de *Breath of the Wild*, reducidas 2x y reconstruidas al tamano original. La "distancia perceptiva" compara caracteristicas VGG19 (menor es mejor) y "detalle" mide la energia de detalle fino relativa a la textura real, donde 1,0 equivale a igual detalle.
 
-| Metodo | PSNR | Perceptual distance ↓ | Detail | Colour shift |
+| Metodo | PSNR | Distancia perceptiva ↓ | Detalle | Desplazamiento de color |
 |---|---|---|---|---|
 | Lanczos | 33,98 dB | 0,697 | 0,30 | 0,1/255 |
 | Texel-4 | **35,46 dB** | 0,599 | 0,52 | 0,3/255 |
 | **Texel-4.1** | 33,94 dB | **0,538** | **0,92** | 0,5/255 |
 | Real-ESRGAN x2plus | 30,00 dB | 0,834 | 0,60 | 8,2/255 |
 
-En 100 fotografías de DIV2K, Texel-4.1 obtiene 30,60 dB frente a 27,17 dB de Real-ESRGAN x2plus, y conserva 0,95 del detalle real frente a 0,73. En uso real (texturas de 1024² escaladas a 2048² sin reducción previa), el pico de patrón de rejilla es de 23–60, frente a aproximadamente 20 de Texel-4 y 244–331 de Real-ESRGAN.
+Sobre 100 fotografias de DIV2K, Texel-4.1 obtiene 30,60 dB frente a 27,17 dB de Real-ESRGAN x2plus y conserva 0,95 del detalle real frente a 0,73. En uso real (texturas de 1024² escaladas a 2048², sin reduccion previa), el pico de patron de rejilla es de 23–60, frente a unos 20 en Texel-4 y 244–331 en Real-ESRGAN, es decir, Texel-4.1 no anade patrones repetitivos visibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 11,97 M de parámetros en fp32 y ejecución por teselas o lotes pequeños, la huella es reducida (el archivo de pesos ocupa 48 MB).
-- GPU recomendadas: cualquier GPU compatible con CUDAExecutionProvider de onnxruntime; no se especifican modelos concretos en la información disponible.
-- Cabe en GPU de consumo: sí, por el reducido tamaño del modelo; no se detallan modelos concretos.
-- Opciones de despliegue: onnxruntime (Python) con CUDAExecutionProvider o CPUExecutionProvider; chaiNNer mediante nodos ONNX.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo pesa 48 MB en fp32 y 11,97 M de parametros; no se han publicado mediciones de VRAM, pero el peso y las activaciones son muy reducidos y cabe holgadamente en cualquier GPU moderno, incluso en numerosamente pequenos. La memoria dominante es la de las activaciones, que crece con H x W; con procesado por imagenes de 1024² o 2048² es manejable, y con tiles grandes puede escalarse por trozos.
+- GPUs recomendadas: cualquier GPU con soporte CUDA (el autor muestra el proveedor CUDAExecutionProvider), incluidas RTX 3060, RTX 4090, A100 o H100. Tambien funciona en CPU con CPUExecutionProvider.
+- Consumer GPU: si, encaja en cualquier GPU consumer con al menos unos cientos de MB libres; el cuello de botella es el ancho de banda y el numero de operaciones, no la memoria.
+- Opciones de despliegue: onnxruntime (CUDA o CPU) y chaiNNer mediante Load Model + Upscale Image. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de imagen.
+- Latencia y throughput: no disponible (no hay datos publicados). El modelo tiene 80 convoluciones a 128 canales, coste moderado para un 2x con PixelShuffle, pero no se aportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Escala | PSNR (BotW) | Detail | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| **Texel-4.1** | 11,97 M | 2× | 33,94 dB | 0,92 | CC0 1.0 | ONNX |
-| Texel-4 | 11,97 M | 2× | 35,46 dB | 0,52 | no disponible en la información | no disponible en la información |
-| Real-ESRGAN x2plus | no disponible | 2× | 30,00 dB | 0,60 | no disponible en la información | no disponible en la información |
-| Lanczos (interpolación) | no aplica | 2× | 33,98 dB | 0,30 | no aplica | no aplica |
+| Modelo | Parametros | Escala | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Texel-4.1 | 11,97 M | 2x | Detalle de texturas de juego | CC0 1.0 | ONNX, 48 MB |
+| Texel-4 | 11,97 M | 2x | Fidelidad pixel a pixel, tambien fotos | CC0 1.0 (segun el repositorio del autor) | ONNX, repo Hugging Face |
+| Real-ESRGAN x2plus | No disponible en la informacion | 2x | Superresolucion generativa general | No disponible en la informacion | No disponible en la informacion |
+| Lanczos (referencia) | 0 | 2x | Filtro clasico de interpolacion | No aplica | Uso libre |
 
-Texel-4.1 prioriza el detalle perceptual (0,92) sobre la fidelidad pixel a pixel (PSNR 33,94 dB), mientras que Texel-4 maximiza el PSNR (35,46 dB) a costa de menor detalle. Real-ESRGAN x2plus queda por debajo en ambas métricas y presenta un desplazamiento de color mucho mayor (8,2/255 frente a 0,5/255).
+Frente a Texel-4, Texel-4.1 gana en distancia perceptiva (0,538 frente a 0,599) y en detalle (0,92 frente a 0,52) pero pierde unos 1,5 dB de PSNR (33,94 frente a 35,46 dB) y se recomienda Texel-4 para fotos o cuando importa el PSNR. Frente a Real-ESRGAN x2plus, Texel-4.1 es superior en la evaluacion de texturas (PSNR 33,94 frente a 30,00 dB, menos desplazamiento de color 0,5/255 frente a 8,2/255) y en fotos DIV2K (30,60 frente a 27,17 dB), y no introduce patrones de rejilla repetitivos (pico 23–60 frente a 244–331).
 
 ## Limitaciones y advertencias
 
-- El PSNR es aproximadamente 1,5 dB inferior al de Texel-4; parte del grano que añade es plausible pero no exactamente el original.
-- En fotografías, Texel-4 suele ser la mejor opción según el propio autor.
-- Solo procesa texturas de color (albedo); no debe usarse en normal maps, máscaras u otros mapas de datos.
-- Solo admite RGB: para texturas con transparencia hay que escalar el canal alfa por separado (por ejemplo con Lanczos).
-- El archivo ONNX no es consciente de tiling; para texturas repetibles hay que aplicar wrap-pad de 16 px por lado y recortar 32 px en la salida.
-- Riesgo de alucinación de detalle: el modelo puede inventar grano que no estaba en la textura original.
-- Entrenado con texturas de *Breath of the Wild* y *Bonelab* y fotos de DIV2K; los datos de entrenamiento no se distribuyen y su copyright permanece con sus propietarios. El proyecto no está afiliado ni respaldado por Nintendo ni por Stress Level Zero.
-- Los pesos se publican bajo CC0 1.0, pero la licencia no cubre posibles reclamaciones sobre los datos de entrenamiento.
-- No se han documentado sesgos demográficos ni limitaciones idiomáticas por tratarse de un modelo de imagen.
+- El PSNR es aproximadamente 1,5 dB inferior al de Texel-4: parte del grano anadido es plausible pero no coincide con el original, por lo que no es adecuado cuando se exige fidelidad exacta.
+- En fotografias el autor recomienda Texel-4; Texel-4.1 esta optimizado para texturas de juego.
+- Solo acepta RGB: no procesa transparencias; el canal alfa debe tratarse por separado (Lanczos, por ejemplo).
+- No debe usarse sobre normal maps, mascaras ni data maps: solo texturas de color.
+- No es tile-aware: para materiales repetibles hay que aplicar wrap-pad de 16 px y recorte de 32 px en la salida.
+- Los datos de entrenamiento incluyen texturas con copyright de Nintendo (*Breath of the Wild*) y Stress Level Zero (*Bonelab*), ademas de DIV2K; los pesos son CC0 pero el proyecto no esta afiliado ni respaldado por dichas empresas.
+- No hay informacion sobre sesgos, comportamiento con texturas no presentes en el dominio de entrenamiento o posibles artefactos fuera de los casos evaluados.
+- Las mediciones de rendimiento se limitan a los conjuntos de evaluacion del autor (83 texturas de BoTW y 100 fotos DIV2K); no hay benchmarks independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheRizzlers/Texel-4.1
-- Modelo base Texel-4: https://huggingface.co/TheRizzlers/Texel-4
-- chaiNNer (herramienta de procesamiento por nodos): no disponible en la información proporcionada
-- onnxruntime: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/TheRizzlers/Texel-4.1
+- Version orientada a fidelidad: https://huggingface.co/TheRizzlers/Texel-4
+- Paper, blog, demo y otros enlaces: no disponible.

@@ -2,88 +2,87 @@
 
 ## Resumen
 
-MoE-MOPD-Qwen3-30B-A3B es una coleccion de checkpoints de ajuste fino mediante aprendizaje por refuerzo (RLVR con GSPO) sobre el modelo base Qwen3-30B-A3B, un transformer de mezcla de expertos (MoE) de 30.000 millones de parametros totales con aproximadamente 3.000 millones activos por token. Lo publica el usuario JunjieMeng en Hugging Face como parte del proyecto MoE-MOPD, cuyo objetivo es especializar dominios concretos (busqueda, seguimiento de instrucciones, matematicas y generacion de codigo) mediante tecnicas de RL con verificacion programatica.
+MoE-MOPD-Qwen3-30B-A3B es un repositorio de checkpoints especializados por dominio obtenidos mediante aprendizaje por refuerzo con GSPO (Group Sequence Policy Optimization) sobre el modelo base Qwen/Qwen3-30B-A3B, un transformer MoE de 30.000 millones de parametros totales y 3.000 millones activos. Lo publica el autor JunjieMeng en Hugging Face y forma parte del proyecto MoE-MOPD alojado en GitHub.
 
-El repositorio no contiene un unico modelo, sino varios especialistas por dominio almacenados en subcarpetas (`experts/<dominio>/checkpoint-<paso>/`), con cinco pasos planificados (50, 100, 150, 200 y 250) por dominio. La relevancia actual reside en que permite estudiar el efecto del RL por dominio sobre un MoE grande, incluyendo contrastes de deriva de longitud y colapso, y reutilizar cada especialista de forma independiente con Transformers.
+El repositorio no contiene un unico modelo, sino 20 checkpoints verificados (5 pasos por cada uno de los dominios search, if, math y code), cada uno en su propia subcarpeta y utilizable como modelo independiente. El objetivo es estudiar la especializacion por dominio mediante RLVR/GSPO (reinforcement learning with verifiable rewards, con objetivos de tipo GRPO/GSPO) y comparar los expertos resultantes frente a variantes de contraste.
 
-El repo ocupa 61,1 GB en safetensors, con pesos en BF16 para el especialista de busqueda y FP32 para los de seguimiento de instrucciones, matematicas y codigo. El modelo no tiene descargas ni apenas traccion (1 like), y la model card indica que la subida sigue en curso.
+La relevancia actual reside en que documenta publicamente tanto checkpoints "pico" como contrastes de deriva de longitud (search@250) y de colapso sin IcePop (math@250), lo que resulta util para investigar la estabilidad del entrenamiento con RL en arquitecturas MoE de 30B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), base Qwen3-30B-A3B |
+| Arquitectura | Transformer MoE (derivada de Qwen3-30B-A3B) |
 | Parametros totales | 30.000 millones (30B) |
-| Parametros activos | 3.000 millones (3B) aproximadamente |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos almacenados en BF16 y FP32) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards de hasta 5.000.000.000 bytes de payload) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No se distribuyen cuantizaciones; checkpoints en BF16 y FP32 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (shards de hasta 5.000.000.000 bytes de payload mas cabeceras) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-30B-A3B, un transformer MoE con 30B parametros totales y unos 3B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. Sobre esta base se aplica RLVR (aprendizaje por refuerzo con recompensas verificables) mediante el algoritmo GSPO, en el marco del proyecto MoE-MOPD. Cada dominio se entrena por separado y se guardan checkpoints en los pasos 50, 100, 150, 200 y 250.
+El modelo parte de Qwen/Qwen3-30B-A3B, un transformer de mezcla de expertos con 30B de parametros totales y 3B activos por token. Sobre esa base, el proyecto MoE-MOPD aplica entrenamiento por refuerzo con recompensas verificables (RLVR) usando el algoritmo GSPO, que optimiza la politica a nivel de secuencia y resulta adecuado para tareas con recompensa programatica en search, instruction following, matematicas y generacion de codigo.
 
-La model card menciona contrastes especificos: `search@250` como contraste de deriva de longitud, `math@250` como contraste de colapso sin IcePop, y especialistas de busqueda (`search@100`), seguimiento de instrucciones (`if@250`), matematicas (`math@100`) y codigo (`code@250`). Los pesos se reempaquetan en shards safetensors agrupando tensores completos hasta 5.000.000.000 bytes de payload, preservando nombres, formas, dtypes y bytes originales, con verificacion SHA-256 por tensor antes de la subida. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo DPO o RLHF adicional.
+El repositorio contiene 20 checkpoints (pasos 50, 100, 150, 200 y 250 para cada dominio) en rutas del tipo `experts/<dominio>/checkpoint-<paso>/`. Los checkpoints destacados en la model card son `search@100` (BF16), `if@250` (FP32), `math@100` (FP32) y `code@250` (FP32), ademas de dos contrastes: `search@250` (deriva de longitud) y `math@250` (colapso sin IcePop, una tecnica de enmascaramiento/estabilizacion de gradientes). El empaquetado en shards conserva nombres, formas, dtypes y bytes originales de cada tensor, con verificacion SHA-256 por tensor antes de la subida y un `manifest.json` con hashes y tamanos.
 
 ## Capacidades
 
-- Generacion de texto en dominios especializados: busqueda, seguimiento de instrucciones, matematicas y codigo.
-- Razonamiento y resolucion de problemas verificables mediante RLVR.
-- Generacion de codigo (especialista `code`).
-- Seguimiento de instrucciones (especialista `if`).
-- Busqueda y recuperacion de informacion (especialista `search`).
-- Razonamiento matematico (especialista `math`).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Modo thinking, vision o audio: no disponible en la informacion.
+- Generacion de texto autoregresiva con Transformers (soporte Qwen3 MoE).
+- Especializacion por dominio: busqueda/recuperacion razonada, seguimiento de instrucciones, matematicas con recompensa verificable y generacion de codigo.
+- Reasoning de varios pasos en los dominios entrenados con RLVR.
+- Capacidad de ajuste de comportamiento segun el checkpoint elegido (distintos pasos y dominios).
+- Capacidades de tool calling y function calling: no confirmadas en la informacion proporcionada.
+- Capacidades multimodales o de audio: no disponibles.
+- Modo thinking: no confirmado en la informacion proporcionada.
 
 ## Casos de uso
 
-- Especialista de busqueda en pipelines RAG: usar `experts/search/checkpoint-100` para generar consultas y respuestas sobre documentos recuperados, aprovechando el ajuste RL especifico de dominio.
-- Generacion de codigo asistida: integrar `experts/code/checkpoint-250` en un asistente de programacion o en un pipeline de CI/CD para sugerir parches y tests, con pesos en FP32 para maxima fidelidad numerica.
-- Seguimiento de instrucciones en produccion: desplegar `experts/if/checkpoint-250` como modelo de chat o asistente que respeta formatos y restricciones de salida.
-- Tutoria y resolucion de problemas matematicos: usar `experts/math/checkpoint-100` para generar soluciones paso a paso verificables.
-- Investigacion en RL para MoE: comparar checkpoints en los pasos 50-250 para estudiar deriva de longitud y colapso, usando los contrastes documentados (`search@250`, `math@250`).
-- Evaluacion de tecnicas de especializacion: reutilizar los especialistas como linea base frente a modelos generalistas en tareas de dominio acotado.
-- Fine-tuning posterior: partir de un especialista ya ajustado por RL como punto de arranque para tareas mas especificas.
+- Investigacion en RLVR: usar los checkpoints por paso (50 a 250) para analizar la evolucion del rendimiento y la aparicion de deriva de longitud o colapso durante el entrenamiento con GSPO en modelos MoE.
+- Generacion de codigo asistido: el especialista `code@250` actua como modelo de completado/razonamiento de codigo, util en pipelines internos de desarrollo donde se quiera comparar frente al Qwen3-30B-A3B base.
+- Razonamiento matematico de referencia: `math@100` sirve como baseline especializado en problemas matematicos con solucion verificable, adecuado para evaluar pipelines de destilacion o generacion de datos sinteticos.
+- Seguimiento de instrucciones complejas: `if@250` puede emplearse en tareas de formateo estricto, extraccion estructurada o respuestas sujetas a restricciones explicitas.
+- Busqueda razonada (search): `search@100` es util en configuraciones de retrieval-augmented generation donde se requiere multi-hop reasoning sobre documentos recuperados.
+- Estudio de estabilidad de MoE: comparar `math@100` frente a `math@250` (colapso sin IcePop) y `search@100` frente a `search@250` (deriva de longitud) para calibrar hiperparametros de RL en modelos de 30B.
+- Servicio de generacion de texto: cualquier checkpoint puede desplegarse como modelo causal-LM en infraestructura con GPU de clase datacenter, ya que activa solo 3B de parametros por token.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica los checkpoints seleccionados como "paper specialist peak" por dominio, sin cifras numericas de MMLU, HumanEval, GSM8K u otros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 30B parametros totales y 3B activos, en BF16 el modelo completo ronda los 60 GB, y en FP32 alrededor de 120 GB.
-- GPU recomendadas: no disponible en la informacion; por tamano, se requeririan GPUs de clase A100/H100 de 80 GB o configuraciones multi-GPU para cargar el modelo completo en BF16/FP32.
-- Cabe en consumer GPU: no de forma directa con los pesos almacenados; seria necesario cuantizar, y no se documentan cuantizaciones.
-- Opciones de despliegue: Transformers reciente con soporte Qwen3 MoE y Accelerate (`device_map="auto"`); vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion.
-- Latencia y throughput estimados: no disponible.
+- Memoria estimada (BF16): aproximadamente 60 GB de pesos para los 30B totales, mas activaciones y KV cache; unos 70-80 GB de VRAM en total para inferencia comoda.
+- Memoria estimada (FP32): aproximadamente 120 GB de pesos; requiere A100 80GB, H100 80GB o varias GPUs para los checkpoints almacenados en FP32 (if, math, code).
+- GPUs recomendadas: A100 80GB, H100 80GB o H200 para los checkpoints FP32; A100 40GB o 80GB y L40S/H100 para los BF16 (search).
+- Consumer GPU: no cabe en RTX 4090 (24 GB) en BF16 sin cuantizacion; no se distribuyen pesos cuantizados en el repositorio, por lo que seria necesario cuantizar localmente a GGUF/4-bit, con impacto en la fidelidad del modelo de investigacion.
+- Opciones de despliegue: Transformers con Qwen3 MoE y Accelerate (documentado por el autor, con `subfolder` y `dtype` explicito). vLLM, llama.cpp, Ollama y TGI no estan documentados para estos checkpoints; vLLM seria la opcion natural si soporta Qwen3 MoE, pero no se confirma en la informacion proporcionada.
+- Latencia y throughput: no disponibles. Al activar solo 3B parametros por token, se espera un coste computacional menor que un dense de 30B, pero no hay medidas publicadas.
+- Aparte, el repo tiene un tamano de 2137,3 GB por incluir 20 checkpoints; conviene descargar solo el subfolder necesario con `--include "experts/<dominio>/checkpoint-<paso>/*"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MoE-MOPD-Qwen3-30B-A3B | 30B / ~3B | no disponible | Apache 2.0 | Hugging Face (repo JunjieMeng) |
-| Qwen3-30B-A3B (base) | 30B / ~3B | no disponible | Apache 2.0 | Hugging Face (Qwen) |
-| Alternativas de 30B MoE | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa directa con otros modelos de la misma categoria no esta documentada en la informacion proporcionada; el unico punto de referencia claro es su modelo base Qwen3-30B-A3B, del que hereda arquitectura y licencia.
+| Modelo | Parametros (total / activos) | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| MoE-MOPD-Qwen3-30B-A3B | 30B / 3B | No disponible | Apache-2.0 | Hugging Face (JunjieMeng) | 20 checkpoints especializados por dominio, con contrastes de deriva y colapso |
+| Qwen/Qwen3-30B-A3B (base) | 30B / 3B | No disponible en la informacion proporcionada | Apache-2.0 | Hugging Face (Qwen) | Modelo base sin RL por dominio; referencia directa de partida |
+| Otros especialistas RLVR derivados de Qwen3-30B-A3B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion; al derivar de Qwen3-30B-A3B hereda los sesgos del modelo base.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; los especialistas de dominio pueden sobreajustarse y degradar el rendimiento fuera de su dominio.
-- Limitaciones de contexto o idioma: no se documentan la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-30B-A3B.
-- Caveats para produccion: la subida esta en curso ("Upload in progress"), el repo no tiene descargas y solo 1 like, por lo que no hay validacion comunitaria; los pesos en FP32 duplican el requisito de memoria; cada checkpoint es un modelo independiente y no una mezcla; no se documentan cuantizaciones ni benchmarks.
-- Los contrastes documentados (`search@250` con deriva de longitud, `math@250` con colapso sin IcePop) sugieren inestabilidad en pasos avanzados de RL, por lo que conviene validar el checkpoint elegido antes de usarlo.
+- El repositorio contiene 20 checkpoints, no un modelo general: el rendimiento es especifico del dominio y puede degradarse fuera de el.
+- Los checkpoints marcados como contrastes (`search@250`, `math@250`) existen precisamente para ilustrar deriva de longitud y colapso sin IcePop; no son los recomendados para uso productivo.
+- Riesgo de alucinacion: modelo de 30B con RLVR; no hay evaluaciones publicadas de fidelidad que lo acoten.
+- Idiomas soportados: no documentados en la model card; el entrenamiento RL se centra en dominios (search, IF, math, code) sin especificar cobertura linguistica.
+- Licencia Apache-2.0: permite uso comercial con atribucion y sin marca blanca; no obstante, el repo tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay validacion comunitaria del comportamiento.
+- Repositorio de 2137,3 GB: coste de almacenamiento elevado; requiere descarga selectiva por subfolder.
+- Los checkpoints FP32 (if, math, code) duplican el coste de memoria frente a BF16.
+- No hay documentacion sobre tool calling, modo thinking ni longitud de contexto; cualquier uso que dependa de esas capacidades debe validarse empiricamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JunjieMeng/MoE-MOPD-Qwen3-30B-A3B
-- Repositorio del proyecto MoE-MOPD: https://github.com/junjie-meng/MoE-MOPD
+- Modelo en Hugging Face: https://huggingface.co/JunjieMeng/MoE-MOPD-Qwen3-30B-A3B
+- Proyecto MoE-MOPD (GitHub): https://github.com/junjie-meng/MoE-MOPD
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- Manifest de checkpoints: https://huggingface.co/JunjieMeng/MoE-MOPD-Qwen3-30B-A3B/blob/main/manifest.json
+- Manifiesto de checkpoints: https://huggingface.co/JunjieMeng/MoE-MOPD-Qwen3-30B-A3B/blob/main/manifest.json

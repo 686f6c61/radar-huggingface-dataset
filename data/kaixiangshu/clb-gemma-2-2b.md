@@ -2,89 +2,97 @@
 
 ## Resumen
 
-Counterfactual Lexical Bases (CLB) para `google/gemma-2-2b` es un artefacto de interpretabilidad mecanicista, no un modelo generativo independiente. Lo publica Kaixiang Shu y consiste en dos tablas de direcciones indexadas por palabra junto con un backbone lineal ajustado sobre las activaciones internas de Gemma 2 2B. El objetivo es descomponer y manipular la representacion lexica del modelo base en capas concretas, lo que permite experimentos de interpretabilidad controlados sin reentrenar la red neuronal.
+Kaixiangshu/clb-gemma-2-2b no es un modelo de lenguaje generativo, sino un paquete de interpretabilidad mecanística publicado junto al artículo "Words as Coordinates: Replacing Sparse Autoencoders with Counterfactual Lexical Bases" (arXiv:2612.09835). Se construye sobre google/gemma-2-2b: cada descarga contiene dos tablas de direcciones indexadas por palabras y un backbone lineal ajustado, que sustituyen a los autoencoders dispersos (SAE) clásicos como método de descomposición de representaciones internas.
 
-El paquete se distribuye con presets predefinidos (`paper-8x` y `low-data-8192`) y referencias (`adjacent`, `input`) para cuatro capas (2, 8, 16 y 24, numeracion uno-based tras el bloque y antes de la normalizacion final). Cada bundle incluye las direcciones en FP32 y los parametros del backbone lineal en FP64, y se carga mediante la libreria `counterfactual-lexical-basis` con `CLB.from_pretrained(...)`.
+El repositorio expone un catálogo de configuraciones (preset, capa y referencia) con presets como `paper-8x` y `low-data-8192`, capas 2, 8, 16 y 24 (numeración uno-based, tras el bloque y antes de la normalización final), y referencias `adjacent` o `input`. Cada capa se puede cargar de forma independiente mediante la librería `counterfactual-lexical-basis`. El tamaño total del repositorio es de 5,9 GB.
 
-Es relevante para investigadores que trabajan en mecanistica de modelos Gemma y necesitan artefactos reproducibles de direcciones lexicas contrafactuales. No es un modelo para inferencia generativa general: su utilidad esta en analisis de circuitos, edicion de activaciones y estudios de representacion. El repositorio ocupa 5,9 GB e incluye shards opcionales de reproduccion con pasajes de FineWeb-Edu.
+Su relevancia actual es metodológica: propone reemplazar los SAE por bases léxicas contrafactuales (CLB), es decir, direcciones del espacio de activaciones asociadas a palabras concretas mediante intervenciones contrafactuales, lo que permite analizar y editar el comportamiento de Gemma-2-2B a nivel de neurona/dirección con un coste de entrenamiento menor (`low-data-8192` usa 8192 ejemplos frente al preset `paper-8x`). El repositorio está orientado a investigadores de interpretabilidad y no a despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Artefacto de interpretabilidad sobre transformer decoder (Gemma 2 2B); backbone lineal ajustado |
-| Parametros totales | No disponible (el modelo base Gemma 2 2B tiene 2,6 mil millones; el artefacto CLB anade tablas de direcciones y backbone lineal) |
+| Arquitectura | CLB sobre transformer decoder de google/gemma-2-2b (tablas de direcciones léxicas + backbone lineal) |
+| Parametros totales | No disponible (el modelo base Gemma-2-2B tiene 2,6 mil millones; el paquete CLB añade dos tablas de direcciones y un backbone lineal por capa) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la model card) |
-| Tipos de cuantizacion | No disponible (direcciones en FP32, backbone en FP64) |
-| Idiomas soportados | No disponible |
-| Licencia | `clb-with-gemma-terms` (Apache 2.0 para las contribuciones del autor + Gemma Terms of Use y Prohibited Use Policy para materiales de Google) |
-| Formato de pesos | `safetensors` (repo de 5,9 GB) |
+| Longitud de contexto | No disponible (heredada del modelo base google/gemma-2-2b) |
+| Tipos de cuantizacion | No disponible; las tablas de direcciones conservan FP32 y el backbone FP64 archivados |
+| Idiomas soportados | No disponibles |
+| Licencia | clb-with-gemma-terms: Apache 2.0 para las direcciones y el backbone CLB, más Gemma Terms of Use y Prohibited Use Policy para el material cubierto por Google |
+| Formato de pesos | safetensors; archivo de tensor por capa, más catálogo, config y vocabulario; shards opcionales en `reproduction/` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto se construye sobre `google/gemma-2-2b` (commit `c5ebcd40d208330abc697524c919956e692655cf`), un transformer decoder de 2,6 mil millones de parametros. CLB no modifica los pesos del modelo base: produce dos tablas de direcciones indexadas por palabra y un backbone lineal ajustado que mapean activaciones internas a direcciones lexicas contrafactuales en capas especificas. Las capas cubiertas son 2, 8, 16 y 24 (numeracion uno-based, tomadas tras el bloque y antes de la normalizacion final).
+El paquete implementa el método CLB (Counterfactual Lexical Basis) descrito en el artículo arXiv:2612.09835. Para cada capa seleccionada se almacenan dos tablas indexadas por palabras con direcciones en el espacio de activaciones y una estimación lineal ajustada que reconstruye aproximaciones de esas direcciones ("backbone"). El catálogo cubre capas 2, 8, 16 y 24 del transformer de Gemma-2-2B, con referencias contrafactuales `adjacent` (contexto vecino) o `input` para la capa 24, y 16 donantes propios y 16 de contexto por configuración (`16 / 16`).
 
-El ajuste se realiza con dos presets: `paper-8x` (configuracion del articulo, con 16 donantes propios y 16 de contexto por capa) y `low-data-8192` (variante con menos datos). Las referencias disponibles son `adjacent` (contexto adyacente) e `input` (solo en capa 24). Las direcciones conservan sus valores FP32 archivados y el backbone sus parametros FP64. Los shards de `reproduction/` contienen muestras congeladas de entrenamiento (pasajes muestreados y tokenizados de FineWeb-Edu, crawl `CC-MAIN-2013-20`) para reconstruir los diccionarios. No se documentan en la model card el numero total de tokens de entrenamiento ni si hubo RLHF/DPO, ya que el artefacto no es un modelo generativo entrenado por refuerzo.
+El entrenamiento se realizó sobre pasajes muestreados y tokenizados de HuggingFaceFW/fineweb-edu (crawl `CC-MAIN-2013-20`). El preset `paper-8x` corresponde a la configuración experimental del artículo, mientras que `low-data-8192` refleja un régimen de bajos datos con 8192 ejemplos de entrenamiento. Los shards de `reproduction/` incluyen las muestras congeladas de entrenamiento para reconstruir los diccionarios. No se han publicado detalles sobre número total de tokens, fases de alineación (RLHF/DPO) ni innovaciones de decodificación.
 
 ## Capacidades
 
-- Analisis de representaciones lexicas en capas 2, 8, 16 y 24 de Gemma 2 2B.
-- Extraccion de direcciones contrafactuales indexadas por palabra mediante `CLB.from_pretrained`.
-- Carga selectiva por capa: solo descarga el catalogo, config, vocabulario y tensor de la capa elegida.
-- Reproduccion de diccionarios a partir de los shards congelados en `reproduction/`.
-- Soporte de fijacion de revision (`revision=`) para citar ejecuciones reproducibles.
-- No soporta generacion de texto, tool calling, agentes ni vision por si mismo; esas capacidades pertenecen al modelo base.
+- Análisis de interpretabilidad mecanística: descomposición de activaciones de Gemma-2-2B en direcciones léxicas por palabra y capa.
+- Intervención sobre activaciones: sustitución de estados internos usando direcciones de la tabla (análogo a feature steering con SAE, pero con palabras como coordenadas).
+- Reconstrucción lineal de direcciones mediante el backbone ajustado.
+- Selección por capa: carga independiente de capas 2, 8, 16 o 24 con diferentes presets y referencias.
+- Reproducibilidad: shards con las muestras congeladas para recomputar los diccionarios.
+- No genera texto por sí mismo: no incluye un modelo generativo; debe combinarse con google/gemma-2-2b.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: cargar un bundle por capa y analizar como se codifican palabras concretas en las activaciones de Gemma 2 2B, comparando presets `paper-8x` y `low-data-8192`.
-- Edicion de activaciones en produccion de experimentos: usar las direcciones contrafactuales para intervenir representaciones y medir el efecto en la salida del modelo base, con trazabilidad por commit.
-- Reproduccion de resultados academicos: los shards de `reproduction/` permiten reconstruir los diccionarios y verificar cifras del articulo asociado.
-- Auditoria de sesgos lexicos: inspeccionar que direcciones se asocian a terminos sensibles en capas intermedias y altas del modelo base.
-- Desarrollo de herramientas de interpretabilidad: integrar `CLB` en pipelines propios que necesiten direcciones lexicas precalculadas sin reentrenar el backbone.
-- Estudio comparativo entre capas: evaluar la evolucion de la representacion lexica desde la capa 2 hasta la 24 usando la misma interfaz de carga.
+- Investigación en interpretabilidad mecanística: cargar la capa 16 (preset `paper-8x`, referencia `adjacent`) y analizar cómo representaciones internas se alinean con palabras concretas para validar la metodología CLB frente a SAE en Gemma-2-2B.
+- Edición controlada de activaciones: intervenir en la capa 24 (referencia `input`) para modular comportamiento específico del modelo base Gemma-2-2B en tareas de generación o clasificación, útil en estudios de steering.
+- Reproducción de resultados del artículo: ejecutar el código del repositorio github.com/k-Jayus/CLB contra el preset `paper-8x` y verificar las métricas del paper.
+- Experimentos de bajos datos: usar `low-data-8192` para comparar coste y fidelidad del ajuste frente al preset completo, útil en laboratorios con presupuesto computacional limitado.
+- Auditoría de representaciones multilingües o léxicas: consultar los diccionarios por palabra sobre el vocabulario de Gemma-2-2B para detectar correlaciones semánticas y composición de features.
+- Penalización o refuerzo de tokens concretos en pipelines de evaluación: combinar el modelo base con las direcciones de una capa concreta para medir sensibilidad del modelo a palabras específicas en benchmarks de seguridad o sesgo.
+- Docencia y divulgación: explicar la descomposición de un LLM usando tablas de direcciones indexadas por palabra como material pedagógico en asignaturas de interpretabilidad, aprovechando que cada capa se descarga de forma independiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no reporta métricas estándar (MMLU, HumanEval, GSM8K); el artículo asociado (arXiv:2612.09835) debería consultarse para las comparativas con SAE.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo pesa 5,9 GB y el backbone se almacena en FP64, lo que incrementa el consumo frente a FP32/FP16.
-- GPU recomendadas: no especificadas por el autor; al tratarse de un artefacto de analisis sobre Gemma 2 2B, se requiere ademas cargar el modelo base para la mayoria de experimentos.
-- Cabe en GPU consumer: probablemente si para el artefacto CLB aislado; para el modelo base Gemma 2 2B se necesita una GPU con suficiente VRAM (no cuantificada en la model card).
-- Opciones de despliegue: la libreria `counterfactual-lexical-basis` (carga local o desde Hub); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM para el paquete CLB: no disponible; el repositorio pesa 5,9 GB y la carga por capa descarga solo catálogo, config, vocabulario y tensor correspondiente, por lo que la inferencia del CLB en CPU es viable en la mayoría de los portátiles.
+- Para combinar con Gemma-2-2B en FP16: aproximadamente 5-6 GB de VRAM para el modelo base; en bf16 igual.
+- GPU recomendadas para el modelo base: NVIDIA A100, H100 (estudios a gran escala), RTX 4090, RTX 3090, L4 (producción de bajo coste); en cuantización de 4 bits (GGUF Q4) el modelo base cabe en GPU consumer con 4-6 GB (RTX 3060, RTX 4060).
+- Opciones de despliegue del modelo base: llama.cpp, Ollama, vLLM y TGI para Gemma-2-2B; el CLB no dispone de integración en esos motores y se usa mediante la librería Python `counterfactual-lexical-basis`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kaixiangshu/clb-gemma-2-2b | Artefacto de interpretabilidad sobre Gemma 2 2B | No disponible (base 2,6 B) | No disponible | `clb-with-gemma-terms` | Hugging Face |
-| google/gemma-2-2b | Modelo generativo base | 2,6 B | No disponible en esta ficha | Gemma Terms | Hugging Face |
-| Alternativas de interpretabilidad para Gemma 2 2B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Criterio | Kaixiangshu/clb-gemma-2-2b | SAE de Gemma-2-2B (p. ej. Gemma Scope) | MLP/attention probing |
+|---|---|---|---|
+| Base | google/gemma-2-2b | google/gemma-2-2b | google/gemma-2-2b |
+| Método | Bases léxicas contrafactuales + backbone lineal | Autoencoders dispersos entrenados sobre residuos/MLP | Clasificadores lineales por capa |
+| Escalabilidad de identificabilidad | Direcciones indexadas por palabra | Features aprendidas sin etiqueta léxica directa | Requiere etiquetas externas |
+| Licencia | Apache 2.0 + Gemma Terms | Gemma Terms | Variable según autor |
+| Disponibilidad | Repositorio único, 0 descargas, sin benchmarks comparativos | Ampliamente difundido en la comunidad de interpretabilidad | Implementaciones ad hoc |
 
-No se dispone de informacion sobre otros artefactos CLB comparables en la busqueda realizada.
+No se dispone de más datos comparativos porque el artículo y la ficha del repositorio no publican métricas cruzadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no debe usarse para inferencia de texto, codigo o agentes de forma directa.
-- Requiere el modelo base `google/gemma-2-2b` para la mayoria de experimentos, con las obligaciones de la Gemma Terms of Use y la Prohibited Use Policy.
-- La licencia `clb-with-gemma-terms` combina Apache 2.0 (contribuciones del autor) con terminos de Google; el uso comercial esta sujeto a ambas.
-- Los shards de `reproduction/` incluyen pasajes de FineWeb-Edu (ODC-By 1.0) y las paginas originales pueden tener sus propios terminos.
-- Solo cubre cuatro capas (2, 8, 16, 24) y dos presets; no hay cobertura documentada para otras capas o configuraciones.
-- Riesgo de alucinacion y sesgos: no aplica al artefacto en si, pero si al modelo base sobre el que se construye.
-- No se documentan idiomas soportados ni limitaciones de contexto especificas del artefacto.
-- Los valores en FP64 del backbone pueden requerir mas memoria de la esperada en GPUs consumer.
+- El autor no ha publicado idiomas soportados, benchmarks ni métricas de fidelidad en la información disponible; cualquier evaluación de calidad exige reproducir el paper.
+- No es un modelo generativo: su uso sin google/gemma-2-2b carece de sentido; por tanto, hereda todos los sesgos y riesgos de alucinación del modelo base.
+- Los diccionarios CLB se construyen sobre FineWeb-Edu (crawl `CC-MAIN-2013-20`): la cobertura léxica está sesgada hacia inglés educativo de esa ventana temporal y dominio, con menor cobertura para lenguas fuera del inglés y dominios técnicos/coloquiales.
+- El repositorio declara 0 descargas y 0 likes; no existe validación externa independiente en el momento de la ficha.
+- La licencia combina Apache 2.0 (CLB) y Gemma Terms / Prohibited Use Policy: para cualquier uso comercial hay que respetar ambas, y el material de Gemma (modelo base y derivados) está sujeto a restricciones de Google.
+- El material de `reproduction/` (>1 GB aprox.) contiene pasajes de FineWeb-Edu bajo ODC-By 1.0 con atribución requerida a Common Crawl y FineWeb-Edu; las páginas originales pueden tener términos adicionales.
+- Las tablas conservan FP32 y el backbone FP64; cuantificarlas de forma adicional introduce cambios no garantizados respecto de los resultados del paper.
+- La nomenclatura de capas es uno-based y posterior al bloque anterior a la normalización final: confundirla con indices cero-based del código de Hugging Face puede sesgar los experimentos.
+- El repositorio está orientado a investigación y no dispone de SLA, mantenimiento garantizado ni soporte en plataformas de despliegue estándar (vLLM, TGI, Ollama).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kaixiangshu/clb-gemma-2-2b
-- Modelo base Gemma 2 2B: https://huggingface.co/google/gemma-2-2b/tree/c5ebcd40d208330abc697524c919956e692655cf
-- Dataset FineWeb-Edu (data card fijada): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu/blob/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9/README.md
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Licencia ODC-By 1.0: https://opendatacommons.org/licenses/by/1-0/
-- Terminos de Common Crawl: https://commoncrawl.org/terms-of-use
-- Terminos de Gemma: incluidos en el repo como `LICENSES/Gemma-Terms.txt`
-- Politica de uso prohibido de Gemma: incluida en el repo como `LICENSES/Gemma-Prohibited-Use.txt`
+- Repositorio Hugging Face: https://huggingface.co/Kaixiangshu/clb-gemma-2-2b
+- Modelo base Gemma-2-2B (revisión pinneada): https://huggingface.co/google/gemma-2-2b/tree/c5ebcd40d208330abc697524c919956e692655cf
+- Modelo base, referencia principal: https://huggingface.co/google/gemma-2-2b
+- Artículo: https://huggingface.co/papers/2612.09835 (arXiv:2612.09835)
+- Código: https://github.com/k-Jayus/CLB
+- Dataset de entrenamiento (FineWeb-Edu): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Data card de FineWeb-Edu (revisión pinneada): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu/blob/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9/README.md
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0.html
+- Licencia ODC-By 1.0 (FineWeb-Edu): https://opendatacommons.org/licenses/by/1-0/
+- Términos de Common Crawl: https://commoncrawl.org/terms-of-use
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

@@ -1,88 +1,81 @@
 # haodongli/L1FT
 
 ## Resumen
+L1FT (L₁ Fine-Tuning) es una técnica de ajuste fino y un conjunto de checkpoints para modelos de accion-mundo (World Action Models, WAM) orientados a aprendizaje de politicas roboticas. Lo desarrolla un equipo de investigacion (Haodong Li, Shaoteng Liu, Wei Huang, Tianyu Wang y colaboradores, con codigo asociado en el repositorio `adobe-research/ASimpleWAM`). El problema que aborda es el coste de inferencia de los modelos generativos basados en difusion para prediccion de acciones: en lugar de ejecutar multiples pasos de denoising, L1FT permite predecir la accion en un unico paso ("You Only Denoise Once").
 
-L1FT (L₁ Fine-Tuning) es un metodo de ajuste fino para modelos de accion-mundo (World-Action Models, WAM) orientado a la prediccion de acciones roboticas en un solo paso. Lo desarrolla el autor haodongli en el marco del proyecto ASimpleWAM de Adobe Research, y se publica bajo licencia Apache 2.0 con el identificador `haodongli/L1FT`. El problema que resuelve es la lentitud de los metodos de difusion aplicados a politica robotica: en lugar de ejecutar un proceso iterativo de denoising de varios pasos en tiempo de inferencia, L1FT aplica un ajuste fino con perdida L₁ que permite predecir la accion en un unico paso de denoising, reduciendo la latencia de control.
+El repositorio contiene variantes entrenadas para dos suites de benchmark de robotica manipulativa, LIBERO y RoboTwin 2.0, y en cada una tres configuraciones: FastWAM, FasterWAM e ImageWAM. Cada variante incluye un checkpoint `model.pt` y un `fixed_noise.pt`. El tamano total del repositorio es de 176,5 GB. La licencia es Apache 2.0, lo que permite uso comercial con atribucion.
 
-El repositorio contiene checkpoints entrenados para dos suites de manipulacion robotica: LIBERO y RoboTwin 2.0. Para cada suite se publican tres variantes de arquitectura denominadas FastWAM, FasterWAM e ImageWAM, cada una con un fichero `model.pt` y un `fixed_noise.pt` (ruido fijo utilizado por el esquema de denoising de un paso). El pipeline declarado en Hugging Face es `robotics`, no generacion de texto: no se trata de un modelo de lenguaje, sino de un modelo de politica visuomotora.
-
-El repositorio ocupa 176,5 GB, lo que indica pesos de gran tamano o multiples checkpoints empaquetados. La relevancia actual del trabajo radica en que los modelos de accion basados en difusion son precisos pero demasiado lentos para bucles de control a alta frecuencia; L1FT ataca directamente ese cuello de botella manteniendo el paradigma de denoising en entrenamiento pero colapsandolo a un paso en inferencia.
+Por su naturaleza es un artefacto de investigacion con pipeline `robotics`: no es un modelo de lenguaje generalista, sino una policy para control robotico que consume observaciones visuales (y presumiblemente estado del robot) y produce acciones. Sus idiomas y capacidades de texto no constan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World-Action Model (WAM) basado en difusion con ajuste fino L₁ para denoising de un paso; variantes FastWAM, FasterWAM e ImageWAM |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la entrada son observaciones visuales y estado robotico) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robotica, sin interfaz de lenguaje) |
+| Arquitectura | Modelo de accion-mundo (World Action Model) basado en difusion con ajuste fino L1 para denoising en un paso; arquitectura detallada no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje con ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible (checkpoints en `model.pt` de PyTorch) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`), con ficheros `model.pt` y `fixed_noise.pt` por variante |
-| Pipeline | robotics |
-| Tamano del repositorio | 176,5 GB |
-| Suites de entrenamiento | LIBERO y RoboTwin 2.0 |
-| Variantes publicadas | FastWAM, FasterWAM, ImageWAM (x2 suites) |
+| Formato de pesos | PyTorch (`model.pt`), mas fichero auxiliar `fixed_noise.pt` por variante |
+
+Variantes publicadas: FastWAM, FasterWAM e ImageWAM, cada una con checkpoints para LIBERO y para RoboTwin 2.0.
 
 ## Arquitectura y entrenamiento
+Se trata de un modelo de accion-mundo (WAM) generativo: la prediccion de acciones se formula como un proceso de difusion (denoising) condicionado por observaciones. La innovacion principal de L1FT es sustituir el objetivo de entrenamiento habitual por un ajuste fino con perdida L1 que colapsa el proceso en un unico paso de denoising, reduciendo el coste computacional de inferencia de N pasos a 1 sin cambiar la arquitectura base del WAM. El fichero `fixed_noise.pt` sugiere que la generacion en un paso se apoya en un ruido inicial fijo en lugar de muestreo aleatorio por inferencia.
 
-L1FT se construye sobre modelos de accion-mundo que combinan un modelo de mundo (prediccion de la dinamica visual) con un cabezal de politica que genera acciones mediante difusion. La innovacion central es el ajuste fino con una perdida L₁ sobre el objetivo de denoising: en lugar de muestrear multiples pasos de difusion en inferencia, el modelo aprende a mapear directamente el ruido fijo (`fixed_noise.pt`) a la accion objetivo en un solo paso. Esto convierte un proceso iterativo de N pasos en una unica evaluacion de red, con la consiguiente reduccion de latencia.
-
-Se publican tres variantes de arquitectura: FastWAM, FasterWAM e ImageWAM, que presumiblemente difieren en el compromiso entre velocidad de inferencia y fidelidad de la representacion visual (ImageWAM sugiere un sesgo hacia entradas de imagen). El entrenamiento se realiza sobre dos benchmarks de manipulacion robotica: LIBERO (tareas de manipulacion en simulacion) y RoboTwin 2.0 (tareas bimanuales). No se dispone en la informacion proporcionada del numero de tokens, composicion del dataset, ni de si se empleo RLHF o DPO; en modelos de robotica estos conceptos no aplican del mismo modo que en LLM. Tampoco se detalla el esquema de entrenamiento (offline/online, imitation learning, numero de demostraciones).
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta de los datasets (mas alla de LIBERO y RoboTwin 2.0 como suites de evaluacion/entrenamiento), ni si hubo etapas de RLHF o DPO, algo esperable dado que no es un modelo de lenguaje. Las variantes FastWAM, FasterWAM e ImageWAM parecen corresponder a distintos compromisos entre velocidad de inferencia y uso de representaciones de imagen, pero su definicion precisa no esta documentada en el material consultado.
 
 ## Capacidades
-
-- Prediccion de acciones roboticas en un solo paso de denoising (one-step action prediction).
-- Politica visuomotora para manipulacion: recibe observaciones visuales y estado del robot, y produce acciones de control.
-- Modelado de mundo: prediccion de la dinamica visual del entorno (World-Action Model).
-- Inferencia eficiente: eliminacion del bucle iterativo de difusion en tiempo de ejecucion.
-- Evaluacion en dos suites: LIBERO y RoboTwin 2.0.
-- Tres variantes de arquitectura para balancear velocidad y calidad (FastWAM, FasterWAM, ImageWAM).
-- No dispone de capacidades de generacion de texto, codigo, matematicas, tool calling, agentes conversacionales ni multilingue, al no ser un modelo de lenguaje.
-- No se documenta soporte de vision-lenguaje ni modo de razonamiento explicito.
+- Prediccion de acciones roboticas en un solo paso de denoising ("one-step action prediction") a partir de observaciones.
+- Aprendizaje de politicas robotico (robot policy learning) sobre tareas de manipulacion.
+- Evaluacion en las suites LIBERO y RoboTwin 2.0, que cubren tareas manipulativas simuladas.
+- Inferencia eficiente: el ajuste L1 reduce drasticamente el numero de evaluaciones de red por accion respecto a un WAM de difusion estandar.
+- Modo condicionado por imagen en la variante ImageWAM.
+- No se documentan capacidades de generacion de texto, tool calling, agentes, dialogo multilingue, razonamiento simbolico, vision general ni audio.
 
 ## Casos de uso
-
-- Control de manipulacion en simulacion con LIBERO: usar los checkpoints de la carpeta `LIBERO/` para evaluar politicas de manipulacion en las tareas estandar del benchmark, aprovechando la prediccion de un solo paso para reducir la latencia del bucle de control.
-- Manipulacion bimanual en RoboTwin 2.0: emplear los checkpoints de `RoboTwin2.0/` para tareas cooperativas de dos brazos, donde la latencia baja es critica para la coordinacion entre efectores.
-- Despliegue en robot real con requisitos de tiempo real: la prediccion en un paso de denoising permite frecuencias de control superiores a las de metodos de difusion iterativos, adecuada para bucles de control a decenas de hercios.
-- Investigacion en eficiencia de modelos de accion: servir como linea base para comparar el coste de inferencia de difusion multi-paso frente a denoising de un paso bajo la misma arquitectura.
-- Integracion en pipelines de imitation learning: usar los checkpoints como inicializacion para ajuste fino en nuevas tareas de manipulacion, aprovechando el esquema L₁ para mantener la inferencia rapida.
-- Evaluacion comparativa de variantes: seleccionar entre FastWAM, FasterWAM e ImageWAM segun el presupuesto de computo disponible en el robot o en el servidor de inferencia.
-- Prototipado de politicas en entornos simulados antes de transferencia a hardware, usando los ficheros `fixed_noise.pt` para reproducir exactamente el esquema de muestreo de un paso.
+- Control de manipulacion en simulacion (LIBERO): usar los checkpoints `LIBERO/FastWAM` o `FasterWAM` como policy entrenada para ejecutar tareas de manipulacion en el entorno LIBERO, aprovechando la prediccion en un paso para cerrar el bucle de control a mayor frecuencia.
+- Control de manipulacion bimanual/cooperativo en RoboTwin 2.0: emplear `RoboTwin2.0/FastWAM` o `ImageWAM` como policy base para tareas del benchmark RoboTwin 2.0 y comparar el compromiso velocidad/precision entre variantes.
+- Despliegue embebido con presupuesto de computo ajustado: la prediccion en un unico paso reduce la latencia en comparacion con WAM de difusion con 10-100 pasos, lo que la hace candidata para brazos roboticos con hardware limitado (pendiente de medir latencia real, no publicada).
+- Investigacion en aprendizaje por imitacion: servir como linea base reproducible (licencia Apache 2.0) frente a la cual medir metodos de destilacion de difusion o aceleracion de policies generativas.
+- Ajuste fino sobre nuevos dominios: reentrenar o fine-tuning de `model.pt` sobre datasets propios de robot manteniendo el esquema L1 para conservar la inferencia en un paso.
+- Evaluacion comparativa de tecnicas de acceleration: comparar FastWAM, FasterWAM e ImageWAM bajo la misma tarea para cuantificar la perdida de exito al reducir el coste de inferencia.
+- Integracion en pipelines de robotica con ROS/ROS 2 (no documentada explicitamente): exportar el checkpoint como modulo de inferencia PyTorch y llamarlo desde el nodo de control; requiere trabajo de integracion propio.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de tasas de exito en LIBERO ni en RoboTwin 2.0, ni comparativas numericas de latencia o throughput frente a metodos de difusion multi-paso.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo enlaza al paper arXiv:2612.27170 y a una pagina de proyecto con un video de demostracion, sin tablas de tasas de exito (success rate) en LIBERO ni RoboTwin 2.0.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 176,5 GB, pero ese tamano incluye seis checkpoints (tres variantes en dos suites) mas ficheros de ruido fijo; el tamano por checkpoint individual no se especifica.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tipo de carga (modelos de accion visuomotores con backbone visual), se requeriria al menos una GPU con memoria suficiente para el checkpoint individual, pero no se aportan cifras.
-- Cabe en GPU de consumo: no disponible; no se puede confirmar sin conocer el tamano por checkpoint.
-- Opciones de despliegue: los pesos son PyTorch (`.pt`), por lo que el despliegue se haria con PyTorch directamente o mediante el repositorio de codigo asociado (ASimpleWAM). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible. El objetivo declarado del metodo es reducir la latencia frente a difusion multi-paso, pero no se aportan numeros.
+- VRAM estimada: no disponible. El repositorio pesa 176,5 GB en total, repartidos en 6 checkpoints `model.pt` (dos suites x tres variantes) mas sus `fixed_noise.pt`; cada checkpoint individual podria rondar decenas de GB, pero el tamano exacto por variante no consta.
+- GPU recomendadas: no disponibles. Dado el tipo de modelo (WAM basado en difusion para robotica) es probable que el entrenamiento requiera GPUs con 40-80 GB (A100/H100), pero no hay dato confirmado.
+- GPU de consumo: no se puede confirmar que quepa en RTX 4090 (24 GB) sin cuantizacion o sin conocer el tamano real del checkpoint.
+- Opciones de despliegue: los pesos estan en PyTorch (`model.pt`), por lo que el despliegue seria con PyTorch/TorchScript/ONNX tras conversion; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLM y aqui no aplican).
+- Latencia y throughput: no disponibles. La propuesta L1FT reduce el denoising a 1 paso, lo que en principio disminuye la latencia frente a WAM multi-paso, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de modelos comparables (parametros, contexto, rendimiento o licencia) para construir una comparativa rigurosa. La unica referencia contextual es el propio marco ASimpleWAM de Adobe Research, del que L1FT es una variante de ajuste fino. Cualquier comparacion con otros modelos de politica robotica (por ejemplo, metodos de difusion de accion multi-paso) requeriria datos que no estan disponibles en esta ficha.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| L1FT (este) | WAM de difusion con fine-tuning L1, one-step | no disponible | no disponible | Apache 2.0 | Hugging Face + repo ASimpleWAM |
+| WAM de difusion multi-paso estandar (base de la tecnica) | WAM de difusion | no disponible | no disponible | no disponible | no disponible |
+| Policies de manipulacion para LIBERO/RoboTwin (p. ej. basadas en imitation learning) | Policy neuronal | no disponible | no disponible | no disponible | parcialmente publicas |
+
+No se dispone de datos verificados de parametros ni rendimiento de modelos alternativos en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto, codigo ni respuestas conversacionales; su unica salida son acciones roboticas.
-- La model card es minima: no incluye detalles de arquitectura, numero de parametros, datos de entrenamiento ni resultados de evaluacion, lo que dificulta la reproducibilidad.
-- El colapso a un solo paso de denoising puede reducir la calidad de la accion frente a difusion multi-paso; no se aportan datos que cuantifiquen esa perdida.
-- Dependencia de `fixed_noise.pt`: el esquema de inferencia de un paso asume un ruido fijo concreto; usar otro ruido o modificar el muestreo puede degradar el rendimiento.
-- Evaluacion limitada a dos suites simuladas (LIBERO y RoboTwin 2.0); no se documenta transferencia a robot real ni robustez ante condiciones fuera de distribucion.
-- Licencia Apache 2.0: permite uso comercial con atribucion, pero conviene revisar las licencias de los datasets y backbones subyacentes, que no se detallan.
-- El repositorio de 176,5 GB implica costes de almacenamiento y descarga considerables; no se indica que checkpoints son necesarios para cada caso de uso.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma, que no aplican en el sentido habitual de los LLM, pero tampoco se documentan sesgos de politica (por ejemplo, sesgo hacia las tareas de entrenamiento).
+- Al ser un artefacto de investigacion, el pipeline no esta documentado en detalle (no hay scripts de inferencia en la model card), lo que anade coste de integracion.
+- Las tareas cubiertas se limitan a las suites LIBERO y RoboTwin 2.0; la transferencia a robots reales o dominios fuera de estos benchmarks no esta demostrada.
+- El colapso a un solo paso de difusion puede degradar la diversidad y la calidad de las acciones frente a un WAM multi-paso; el compromiso exacto no esta publicado en la informacion disponible.
+- Los ficheros `fixed_noise.pt` implican un ruido inicial fijo por variante; cambios en la distribucion del init podrian afectar el comportamiento.
+- No se documentan sesgos ni idiomas (no aplica como modelo de lenguaje, pero si existe sesgo dependiente de los datos de robotica de entrenamiento, tipicamente simulados, con brecha sim-to-real).
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero conviene revisar los terminos de datasets y simuladores subyacentes (LIBERO, RoboTwin 2.0) antes de produccion.
+- Riesgo de alucinacion no aplica a texto, pero si existe riesgo de acciones alucinadas/inseguras sin evaluacion en entorno real.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/haodongli/L1FT
-- Pagina del proyecto: https://haodong2000.github.io/L1FT/
-- Video de demostracion: https://haodong2000.github.io/media/L1FT.mp4
-- Paper en arXiv: https://arxiv.org/abs/2612.27170
-- Repositorio de codigo (ASimpleWAM, Adobe Research): https://github.com/adobe-research/ASimpleWAM
+- Hugging Face: https://huggingface.co/haodongli/L1FT
+- Paper (arXiv): https://arxiv.org/abs/2612.27170
+- Pagina de proyecto: https://haodong2000.github.io/L1FT/
+- Video demo: https://haodong2000.github.io/media/L1FT.mp4
+- Repositorio GitHub: https://github.com/adobe-research/ASimpleWAM

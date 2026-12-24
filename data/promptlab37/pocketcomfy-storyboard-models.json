@@ -5,7 +5,7 @@
   "author": "Promptlab37",
   "url": "https://huggingface.co/Promptlab37/PocketComfy-storyboard-models",
   "created_at": "2026-12-04T02:32:41.000Z",
-  "updated_at": "2026-12-04T02:35:48.000Z",
+  "updated_at": "2026-12-24T03:36:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
-  "storage_bytes": 14610831456,
-  "storage_human": "14.6 GB",
+  "storage_bytes": 14920999568,
+  "storage_human": "14.9 GB",
   "context_length": 262144,
   "base_model": "huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated",
   "formats": [
@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "أبو الهول في الميثولوجيا الإغريقية: أنشطة للطلاب",
-      "url": "https://www.storyboardthat.com/ar/mythology/%d8%a3%d8%a8%d9%88-%d8%a7%d9%84%d9%87%d9%88%d9%84",
-      "snippet": "انها ترويع مدينة طيبة حتى أوديب يحل لغزها. وكان أبو الهول مخلوق الذي رعب مدينة طيبة، وعدم السماح لأي شخص بالدخول أو مغادرة المدينة حتى يتمكنوا من حل لغزها. الرجل الوحيد الذي كان قادرا على …Read more"
-    }
-  ]
+  "sources": []
 }

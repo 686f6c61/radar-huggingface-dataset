@@ -1,98 +1,84 @@
 # SingularityEdge/FlyDrone-SNN
 
 ## Resumen
+FlyDrone-SNN es un sistema de control robótico bioinspirado que implementa una red neuronal de impulsos (SNN) de cerebro completo de *Drosophila melanogaster* acoplada a un entorno de simulación de cuadricóptero en MuJoCo. Lo desarrolla el usuario SingularityEdge y se publica con licencia MIT en Hugging Face. El componente central reproduce el conectoma FlyWire FAFB v783 con 138.639 neuronas y 14.792.434 sinapsis restringidas por la ley de Dale, modeladas con neuronas ALIF (Adaptive Leaky Integrate-and-Fire) sobre kernels CUDA C propios.
 
-FlyDrone-SNN es un controlador de vuelo experimental basado en una red neuronal de impulsos (SNN) construida sobre la topología del conectoma de *Drosophila melanogaster* publicado en FlyWire v783. El modelo, desarrollado por SingularityEdge, mapea directamente píxeles de una cámara de profundidad de 16x16 junto con el estado de la IMU a comandos de RPM para un cuadricóptero en el simulador `gym-pybullet-drones`. No es un modelo de lenguaje: es un artefacto de robótica que explora si la estructura de un cerebro biológico de mosca puede servir como política de control end-to-end.
+El sistema resuelve el problema de control de vuelo sin PID: la red recibe entradas sensoriales inspiradas en la mosca (visión DVS retinotópica en la médula y propiocepción de halterios lateralizados) y produce directamente consignas de RPM para los cuatro rotores mediante una VNC motora con impulsos. La plasticidad se implementa con e-prop causal de dos fases y neuromodulación endógena (DA PAM/PPL1, OCT y SER), lo que permite entrenamiento supervisado con DAgger y refinamiento por RL sin crítico.
 
-La arquitectura emplea 138.639 neuronas LIF (leaky integrate-and-fire) y 15.091.983 sinapsis dirigidas con signos excitatorios/inhibitorios fijados por el conectoma. El entrenamiento combina un readout lineal FORCE/RLS, DAgger en bucle cerrado y e-prop con actor-crítico. El repositorio ocupa 0,5 GB y se distribuye bajo licencia AGPL-3.0.
-
-Es relevante ahora porque representa un intento auditable y reproducible de validar la hipótesis del "reservorio conectómico" en control robótico, pero el propio autor documenta que las compuertas de vuelo G1-G4 no se superan y que los checkpoints entregados dependen únicamente del readout lineal, no de la plasticidad e-prop.
+Es relevante ahora porque demuestra que un conectoma biológico completo puede ejecutarse en tiempo real en una GPU de consumo (unos 550-600 MiB de VRAM en una RTX 3070 de 8 GB) dentro de un bucle cerrado de física a 120 Hz, lo que abre la puerta a arquitecturas neuromórficas verificables frente a redes densas convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SNN sobre conectoma FlyWire v783 de *Drosophila*; neuronas LIF con sinapsis sign-constrained |
-| Parametros totales | 138.639 neuronas LIF, 15.091.983 sinapsis |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de control, no de secuencia) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica; la model card declara `en` para documentación) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | checkpoints `.pkl` (PyTorch) |
+| Arquitectura | SNN de tipo ALIF sobre conectoma FlyWire FAFB v783; frontend sensorial multimodal (DVS retinotópico + halterios) y VNC motora de impulsos (`1.301 DN -> 4x32 ALIF -> decodificación de tasa fija`) |
+| Parametros totales | 138.639 neuronas y 14.792.434 sinapsis (magnitudes sinápticas en `flywire_v783_weights.npz`, ~60 MB) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No aplica como modelo de lenguaje; el estado es la dinámica del conectoma y la ventana sensorial del bucle a 120 Hz |
+| Tipos de cuantizacion | No disponible (pesos sinápticos precompilados en NPZ; signos de Dale inmutables en `int8`) |
+| Idiomas soportados | Inglés exclusivamente (`language: en`); no es un modelo generativo de texto |
+| Licencia | MIT |
+| Formato de pesos | NPZ (`flywire_v783_bundle.npz` ~198 MB y `flywire_v783_weights.npz` ~60 MB) con manifiesto JSON y SHA-256; repo total ~0,9 GB |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un modelo híbrido SNN + frontend sensorial + decodificador motor. El núcleo `AutonomousFlyBrainSNN` ejecuta 138.639 neuronas ALIF con parámetros biológicos concretos ($v_{rest}=-52$ mV, $v_{th}=-45$ mV, $\tau_m=20$ ms, $\tau_{syn}=5$ ms, $\beta=1{,}8$ mV y $\tau_a=200$ ms), homeostasis de tasa de disparo local (`h_thresh`), ganancia modulada por OCT y frenado por SER. Las sinapsis rápidas siguen la ley de Dale con signos inmutables (`ACH=+1`, `GABA=-1`, `GLUT=-1`) y se almacenan como grafos CSR separados para DA (PAM frente a PPL1), OCT y SER. Los kernels CUDA C propios cubren la integración ALIF, la aplicación de signos de Dale, la elegibilidad de e-prop y la transposición del adjunto a 3 saltos.
 
-La red es una SNN recurrente con dinámica LIF: constante de membrana `tau_mem = 20 ms`, sináptica `tau_syn = 5 ms`, salida `tau_out = 15 ms`, retardo `t_delay = 1.8 ms` y refractario `t_refrac = 2.2 ms`. Los pesos se expresan como `w = sign * theta` con `theta >= 0`, donde el signo lo impone el conectoma. La entrada codifica cámara de profundidad 16x16, IMU en marco corporal (160 canales gaussianos), copia eferente (8) y sesgo (1), totalizando 425 canales no negativos, con un mapa retinotópico R1-6 y un reflejo haltere de 1 salto. La salida agrega 1.299 neuronas descendentes y 1.680 premotoras (2.979 en total), que se mezclan linealmente en comandos `[collective, roll_torque, pitch_torque, yaw_torque]` y luego a RPM de 4 motores mediante un mezclador CF2X fijo.
-
-El entrenamiento usa un profesor PD markoviano críticamente amortiguado a 50 Hz, recolección de dataset con ruido DART, arranque rápido del readout con FORCE/RLS en línea, DAgger offline y en bucle cerrado con e-prop OSTL de 3 saltos, y e-prop actor-crítico con aleatorización de dominio. Los kernels CUDA se implementan en CuPy (`GPUEpropRunner`). Un hallazgo crítico del autor: la inspección de pesos revela que `theta` y `g_in` permanecen en su inicialización en todos los checkpoints entregados, por lo que el rendimiento procede solo del readout lineal RLS y habilitar e-prop lo degrada (de 100% a 55% y luego 0% en `p3_hover_v2`).
+El entrenamiento combina dos pipelines: un preentrenado de 12 escenarios con e-prop ALIF conjunto del cerebro FlyWire y la VNC, y un pipeline de DAgger supervisado con múltiples rondas y desplazamiento temporal. El refinamiento usa e-prop RL sin crítico con aleatorización de masa e inercia, turbulencia Dryden y ráfagas de viento, además de perturbaciones de daño. La plasticidad no usa backprop clásico: emplea e-prop causal de Bellec et al. (2020) con elegibilidad de adaptación lenta (`eps_a`), puerta de DA endógena que preserva el signo y alineado con adjunto firmado del conectoma. No se documenta el número de tokens ni un corpus de texto: la señal de entrenamiento proviene de la simulación física en MuJoCo (`MJC_GND_DRAG_DW`, 240 Hz RK4 con bucle de consigna a 120 Hz).
 
 ## Capacidades
-
-- Control de vuelo end-to-end de un cuadricóptero en simulación `gym-pybullet-drones` a partir de profundidad visual e IMU.
-- Inferencia en tiempo real: 255,5 Hz en RTX PRO 6000 Blackwell (3,91 ms/paso) y 69,4 Hz en Tesla T4 (14,41 ms/paso).
-- Hover en bucle cerrado con 98,5% de episodios sin choque en 15 s (197/200).
-- Codificación de población gaussiana de 16 bins para IMU y copia eferente.
-- Reflejo haltere de 1 salto proyectado sobre neuronas premotoras de readout.
-- Relay opcional de 1 salto desde lobula VPN (configuración G3-VPN).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- Percepción visual inspirada en mosca: frontend DVS por diferencia de fotogramas e intensidad logarítmica con contraste de bordes espacial, mapeado retinotópicamente a columnas de médula ON (`Mi1`, `Tm3`) y OFF (`Tm1`, `Tm2`).
+- Propiocepción lateralizada: IMU de halterios con oposición hemisférica (`roll`, `yaw`, `acc_y`) y señales bilaterales balanceadas (`pitch`, `acc_x`, `acc_z`).
+- Control motor directo sin PID: la VNC motora traduce 1.301 neuronas descendentes a 4 grupos de 32 neuronas ALIF rápidas y decodifica consignas de RPM para los cuatro rotores (`0 spikes -> 0.0 RPM`).
+- Neuromodulación endógena: liberación y decaimiento de dopamina (PAM/PPL1 con significados opuestos de recompensa/aversión), octopamina (ganancia) y serotonina (frenado).
+- Plasticidad en línea: e-prop causal ALIF de dos fases con elegibilidad lenta y adjunto del conectoma a 3 saltos.
+- Seguridad de arranque: decodificadores con sesgo cero (`b === 0`), de modo que sin actividad no se generan consignas de rotor.
+- Robustez a perturbaciones: soporte para viento Dryden con ráfagas y escenarios de daño durante el entrenamiento y la evaluación.
+- No dispone de generación de texto, razonamiento simbólico, tool calling ni capacidades multilingües.
 
 ## Casos de uso
-
-- Investigación en neurociencia computacional: usar el conectoma FlyWire como reservorio fijo para estudiar qué fracción del control es atribuible a la topología frente a un readout lineal entrenado, con controles de grafo barajado preservando grado (pendientes en el repo).
-- Benchmark de SNN en robótica: comparar latencia y tasa de choque de una SNN conectómica frente a controladores PD o redes densas en tareas de hover y navegación en PyBullet.
-- Estudio de e-prop en bucle cerrado: el repositorio documenta que e-prop degrada la solución RLS, lo que lo convierte en un caso de referencia para diagnosticar inestabilidad de crédito temporal en SNN recurrentes.
-- Reproducción de pipelines DAgger con profesor ruidoso: el código incluye `ParallelDroneBatch` y sustitución del profesor DSLPID por un PD markoviano, útil para estudiar colapso de profesores bajo latencia y ruido.
-- Docencia en sistemas neuromórficos: el modelo sirve como ejemplo ejecutable de codificación sensorial, dinámica LIF y readout descendente en un entorno de simulación accesible.
-- Prueba de concepto de control con cámara de baja resolución: la entrada 16x16 permite evaluar cuánta información visual basta para estabilizar un cuadricóptero, aunque los resultados G3 muestran que la vía visual no llega a las neuronas descendentes con `w_scale_x = 0.5`.
+- Control de cuadricóptero en simulación sin sintonización PID: el sistema opera en bucle cerrado a 120 Hz sobre MuJoCo, usando una red conectómica fija; como la decodificación es de sesgo cero y de tasa fija, la dinámica de vuelo no depende de ganancias ajustadas a mano.
+- Investigación neuromórfica reproducible: investigadores pueden ejecutar un conectoma de *Drosophila* completo (FAFB v783) en una GPU de consumo y comparar la dinámica del SNN frente a modelos de control clásicos sin depender de hardware neuromórfico especializado.
+- Estudio de plasticidad biológica: la combinación de e-prop causal, neuromodulación PAM/PPL1 y homeostasis permite experimentar con reglas de aprendizaje locales verificables frente a backprop convencional.
+- Entrenamiento por imitación y RL en robótica: los pipelines de DAgger y e-prop RL sin crítico sirven como referencia para entrenar políticas con feedback humano en el bucle (HITL) y dominio aleatorizado.
+- Benchmarking de kernels CUDA para SNN: los kernels propios (integración ALIF, Dale, e-prop y adjunto del conectoma) son un objetivo de prueba para medir throughput y consumo de memoria en GPUs de consumo.
+- Percepción neuromórfica de bajo consumo: el pipeline DVS retinotópico más halterios digitales se puede reutilizar como frontend en sensores de visión y de inercia con arquitectura de impulsos.
 
 ## Benchmarks y rendimiento
-
-| Compuerta | Tarea / condicion | Objetivo | Resultado medido | Estado |
-|---|---|---|---|---|
-| RT (Blackwell) | Inferencia 1 dron (138k / 15,1M) | >= 50 Hz | 255,5 Hz (3,91 ms/paso) | PASA |
-| RT (Tesla T4) | Inferencia 1 dron (138k / 15,1M) | >= 50 Hz | 69,4 Hz (14,41 ms/paso) | PASA |
-| G1 | Hover, 15 s, 200 ep | >= 99% sin choque, AGL <= 0,15 m, tilt < 0,30 rad | 98,5% (197/200), AGL = 0,265 m, tilt_p95 = 0,534 rad | FALLA |
-| G2 | Navegación lenta (speed=0,35), held-out, 64 ep | choque <= 3%, progreso >= 70% del profesor | 4,7% choque, 0,06 m frente a 4,55 m del profesor (1,4%) | FALLA |
-| G3 | Navegación completa (speed=1,0), held-out, 64 ep | choque <= 2%, progreso >= 80% del profesor | 100% choque (60 too_high); con relay VPN: 53,1% choque (34 tilt), 39% progreso | FALLA |
-| G4 | Aleatorización de dominio, 64 ep | choque <= 5% | 89,1% pre-P5 y 90,6% post-P5 (profesor: 56,2% choque) | FALLA |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es un LLM.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible en la model card; el repositorio de 0,5 GB sugiere que los pesos caben holgadamente en GPUs de consumo, pero no se publica el desglose de memoria de activaciones.
-- GPU validadas: Tesla T4 (69,4 Hz) y RTX PRO 6000 Blackwell (255,5 Hz).
-- GPU de consumo: probablemente viable en RTX 4090 y similares por el tamaño del grafo, aunque no hay medición publicada.
-- Despliegue: inferencia vía CuPy con kernels CUDA propios (`GPUEpropRunner`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: 3,91 ms/paso en Blackwell y 14,41 ms/paso en T4, suficiente para el objetivo de 50 Hz.
-- Entrenamiento: requiere recolección de dataset con `ParallelDroneBatch` y DAgger en bucle cerrado; no se especifican requisitos de memoria para entrenamiento.
+- VRAM estimada: 550-600 MiB en GPU NVIDIA de consumo, con el grafo CSR completo residente; probado en una RTX 3070 de 8 GB.
+- Repositorio completo: ~0,9 GB en disco por los archivos NPZ y las tablas del conectoma.
+- GPU recomendadas: NVIDIA con soporte CUDA; cabe en GPUs de consumo (RTX 3070 o superior) y también en A100/H100 si se requieren ejecuciones en paralelo o lotes.
+- Aceleradores: los kernels están escritos en CUDA C con CuPy, por lo que no hay ruta de ejecución en CPU documentada; no se mencionan backends neuromórficos de hardware (Loihi, SpiNNaker) en la información disponible.
+- Despliegue: el paquete es `custom` (librería propia `flydrone_snn`), no compatible con vLLM, llama.cpp, Ollama ni TGI; se usa mediante Python, MuJoCo, CUDA y CuPy, con `examples/quickstart_flight_step.py` y `examples/watch_flight.py`.
+- Latencia y throughput: no disponible; solo se documenta el bucle de simulación a 240 Hz RK4 con consigna directa de RPM a 120 Hz.
+- Entorno: `viewer_hud.py` aporta visor 3D de MuJoCo con HUD RGB/DVS conmutable con la barra espaciadora.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Licencia | Estado |
-|---|---|---|---|---|
-| FlyDrone-SNN | 138.639 neuronas, 15,1M sinapsis | SNN conectómica LIF + RLS | AGPL-3.0 | Experimental, compuertas G1-G4 fallidas |
-| Controladores PD/DSLPID en gym-pybullet-drones | no aplica | Control clásico | MIT (típico del simulador) | Referencia funcional; el profesor PD supera al modelo en varias métricas |
-| Redes densas de control RL (PPO/SAC) en gym-pybullet-drones | típicamente 10^5-10^6 parámetros | MLP + RL | variable | Maduras, sin dependencia de conectoma |
+| Modelo | Naturaleza | Escala | Contexto / bucle | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FlyDrone-SNN (este) | SNN ALIF sobre conectoma FlyWire v783 + MuJoCo | 138.639 neuronas, 14,79 M sinapsis | Bucle físico a 120 Hz, sin ventana de texto | MIT | Hugging Face, ~0,9 GB |
+| Modelos de control RL para cuadricópteros (p. ej. políticas PPO en MuJoCo) | Redes densas profundas | Decenas de miles a millones de parámetros | Bucle de control estándar; sin conectoma | Variable (a menudo MIT/Apache) | No incluidos en esta ficha |
+| Modelos neuromórficos de cerebro parcial de *Drosophila* | SNN sobre subconjuntos del conectoma | Subconjuntos de decenas de miles de neuronas | Escala variable; no siempre bucle físico cerrado | Variable | No disponible en esta ficha |
+| Cerebro completo FlyWire en frameworks genéricos (Brian2, NEST) | Simulación SNN sin kernels específicos | 138.639 neuronas | Sin bucle físico acoplado a 120 Hz | Variable | No comparado en la información disponible |
 
-No se dispone de comparativas publicadas con otras SNN conectómicas para control de drones en la información proporcionada.
+No se recogen cifras de rendimiento de los modelos comparables en la información proporcionada, de modo que la comparación se limita a naturaleza, escala, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-
-- Modelo marcado como "HIGHLY EXPERIMENTAL" por el propio autor.
-- Las compuertas de vuelo G1-G4 no se superan: hover al 98,5% pero con AGL de 0,265 m frente al objetivo de 0,15 m, y navegación completa con 100% de choques sin relay VPN.
-- Los checkpoints entregados son "reservorio puro": `theta` y `g_in` no se actualizan y el rendimiento proviene solo del readout RLS; e-prop degrada el control.
-- Brechas de representación: velocidades angulares y laterales tienen R² negativo desde la actividad del readout, y la entrada visual no alcanza las neuronas descendentes con `w_scale_x = 0,5`.
-- No se han ejecutado controles de grafo barajado preservando grado, por lo que no se mide la contribución real de la topología FlyWire frente a los atajos de 1 salto.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte para uso en red y distribución; revisar implicaciones antes de uso comercial o integración en productos.
-- Solo validado en simulación `gym-pybullet-drones`; no hay evidencia de transferencia a hardware físico.
-- Sin soporte multilingüe, tool calling ni razonamiento general: no debe evaluarse como modelo de lenguaje.
+- El modelo no es un LLM ni un modelo de propósito general: no genera texto, no razona simbólicamente y no admite tool calling; cualquier uso fuera del bucle de control requiere reutilizar sus componentes (frontend DVS, halterios, kernels SNN).
+- Entrenado y validado en MuJoCo con el modelo de dinámica `MJC_GND_DRAG_DW` y el cuadricóptero CF2X; el rendimiento fuera de ese simulador o en hardware físico no está documentado.
+- Requiere GPU NVIDIA con CUDA y CuPy; no se documenta ruta de ejecución en CPU, ROCm ni aceleradores neuromórficos.
+- Los pesos NPZ son específicos de la librería `custom` y del manifiesto SHA-256; la ausencia de una verificación de integridad en el pipeline de carga puede producir estados inconsistentes.
+- Riesgo de deriva por la dinámica recurrente: al ser un SNN de 138.639 neuronas con lazos de realimentación a 3 saltos, perturbaciones no modeladas (cambios bruscos de masa, inercia o fallos de rotor) pueden producir comportamientos no previstos; el entrenamiento incluye aleatorización y daño, pero no hay garantías formales.
+- Las condiciones de arranque con sesgo cero implican que sin actividad de entrada no se genera empuje; un fallo del frontend sensorial lleva a caída libre, no a un control degradado suave.
+- El soporte de idiomas se limita a inglés en la documentación del autor; el repositorio no incluye datos en castellano.
+- Licencia MIT: permite uso comercial con atribución, pero el conectoma FlyWire FAFB v783 procede de una fuente externa cuyos términos de redistribución no se detallan en la información disponible y deben verificarse antes de uso comercial.
+- Comunidad reducida: 0 descargas y 5 'likes' en el momento de la consulta, lo que limita el soporte y la validación independiente.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/SingularityEdge/FlyDrone-SNN
-- Documentación interna citada: `docs/REPORT_E2E.md`, `docs/RESEARCH_DIRECTION.md`, `docs/PLAN_E2E.md` (dentro del repositorio del modelo)
-- FlyWire v783 (conectoma de referencia): no disponible en la información proporcionada
-- Bellec et al. 2020 (e-prop): no disponible en la información proporcionada
-- Repositorio `gym-pybullet-drones`: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/SingularityEdge/FlyDrone-SNN
+- Referencia de plasticidad citada en la model card: Bellec et al. (2020), "A solution to the learning dilemma for recurrent networks of spiking neurons" (no se incluye URL en la información disponible)
+- Conectoma de referencia: FlyWire FAFB v783 (no se incluye URL en la información disponible)
+- No se documentan enlaces a paper, blog, repositorio Git ni demo más allá de la propia ficha de Hugging Face.

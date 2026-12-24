@@ -2,98 +2,97 @@
 
 ## Resumen
 
-Rune-HTR models es un paquete de modelos ONNX para reconocimiento de texto manuscrito (HTR) sobre manuscritos runicos medievales. Lo publica el usuario phenningsson en Hugging Face y da soporte al Space Rune-HTR, que ejecuta la inferencia completamente en el navegador del usuario mediante onnxruntime-web. El problema que resuelve es la transcripcion automatica de documentos historicos escritos en runas, un nicho con pocos recursos abiertos y donde la mayoria de los sistemas HTR estan entrenados para alfabetos latinos modernos.
+Rune-HTR models es un conjunto de modelos ONNX publicados por phenningsson que implementa un pipeline completo de reconocimiento de texto manuscrito (HTR) para manuscritos runicos medievales. El repositorio no contiene modelos entrenados desde cero por el autor, sino exportaciones: dos segmentadores YOLO26 derivados de modelos de Riksarkivet (regiones y lineas) y un reconocedor Kraken VGSL LSTM denominado `round2p_seed7`. El conjunto permite segmentar regiones de escritura, aislar lineas individuales y transcribir glifos runicos, todo ejecutable integramente en el navegador del visitante mediante `onnxruntime-web`.
 
-El repositorio (0,1 GB) contiene cuatro artefactos: dos exportaciones ONNX de modelos YOLO26 de Riksarkivet para segmentacion de regiones y de lineas de escritura, un reconocedor Kraken VGSL LSTM entrenado desde cero sobre transcripciones diplomaticas de Menota, y un fichero `codec.json` con el codigo de 27 simbolos del reconocedor (el blank de CTC ocupa el indice 0). La arquitectura es, por tanto, un pipeline en cascada deteccion de regiones, deteccion de lineas y reconocimiento secuencial con CTC, no un unico modelo extremo a extremo.
-
-Es relevante ahora porque demuestra un flujo HTR completo ejecutable en cliente (WebGPU, sin servidor), con licencias abiertas y con metricas de error publicadas sobre conjuntos de prueba verificados a mano, incluido un conjunto no visto en entrenamiento (SKB A 120) que permite evaluar la generalizacion real.
+El modelo es relevante por su nicho y su orientacion a despliegue ligero: el repositorio ocupa unos 0.1 GB y esta pensado para el Hugging Face Space Rune-HTR, de modo que cualquier investigador puede reutilizar el pipeline de segmentacion y transcripcion en entorno web o local con las especificaciones de entrada/salida documentadas. La transcripcion sigue la convencion diplomatica de Menota (dos signos de puntuacion, `:` para divisores de palabra y `.` para puntos) y el reconocedor se entreno sobre ediciones de AM 28 8vo (Codex Runicus) y SKB A 120.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de tres modelos: YOLO26 (segmentacion de regiones), YOLO26 (segmentacion de lineas) y Kraken VGSL LSTM (reconocimiento con CTC) |
+| Arquitectura | Pipeline de tres etapas: dos segmentadores YOLO26 (deteccion e instancia) mas reconocedor Kraken VGSL LSTM con CTC |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; el reconocedor procesa lineas de altura 120 px y anchura variable W |
-| Tipos de cuantizacion | no disponible (se distribuyen exportaciones ONNX sin cuantizar) |
-| Idiomas soportados | no disponible como lista; cubre escritura runica medieval (27 simbolos) |
-| Licencia | AGPL-3.0 para los modelos de segmentacion; reconocedor entrenado con datos CC BY-SA 4.0; Kraken es Apache-2.0 |
-| Formato de pesos | ONNX (`regions.onnx`, `lines.onnx`, `recognizer.onnx`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen; reconocedor procesa lineas de altura fija 120 px) |
+| Tipos de cuantizacion | ONNX sin cuantizar documentada; no se detallan variantes de cuantizacion |
+| Idiomas soportados | Escritura runica medieval; idiomas naturales no disponibles |
+| Licencia | AGPL-3.0 (segmentadores y exportaciones derivadas); reconocedor entrenado sobre datos CC BY-SA 4.0 |
+| Formato de pesos | ONNX (`.onnx`) mas `codec.json` con el codec de 27 simbolos |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina dos detectores YOLO26 exportados a ONNX desde los modelos de Riksarkivet `yolo26s-handwritten-regions-2` y `yolo26s-handwritten-lines-within-regions-2`. Ambos reciben `images` de forma `[1,3,1024,1024]` con letterbox de Ultralytics (relleno 114) y producen detecciones end-to-end sin NMS (`output0`, `[1,300,38]`, con xyxy, confianza, clase y 32 coeficientes de mascara; filtro de confianza 0,25) mas un proto `output1` de forma `[1,32,256,256]`. Las mascaras de instancia se obtienen como sigmoid(coeficientes @ proto), recortadas a la caja, con interpolacion bilineal y umbral 0,5.
+El pipeline consta de tres modelos encadenados. Primero, `regions.onnx` (exportacion ONNX de `Riksarkivet/yolo26s-handwritten-regions-2`) segmenta regiones de texto con entrada `[1,3,1024,1024]` y salida end-to-end sin NMS (`output0` `[1,300,38]` con xyxy, confianza, clase y 32 coeficientes de mascara, mas `output1` `[1,32,256,256]` proto). Segundo, `lines.onnx` (exportacion de `Riksarkivet/yolo26s-handwritten-lines-within-regions-2`) segmenta lineas dentro de esas regiones con las mismas especificaciones de entrada/salida. Tercero, `recognizer.onnx` es un Kraken VGSL LSTM entrenado desde cero con el pipeline del corpus runehtr: lineas segmentadas por los dos YOLO26, recortadas con aplanamiento de pergamino y estiramiento de contraste, y alineadas a las transcripciones diplomaticas de Menota.
 
-El reconocedor es una LSTM VGSL de Kraken entrenada desde cero con un pipeline de alineamiento: lineas segmentadas por los dos YOLO26, recortadas con aplanado de pergamino y estirado de contraste, y alineadas con las transcripciones diplomaticas de Menota de AM 28 8vo (Codex Runicus) y SKB A 120, ambas bajo CC BY-SA 4.0. La convencion de transcripcion es facsimil modificado con normalizacion a solo dos signos de puntuacion: `:` para cada separador de palabra y `.` para cada punto. La entrada del reconocedor es `line` de forma `[1,1,120,W]` (escala de grises, altura 120, relleno blanco de 16 px, intensidades divididas por 255 e invertidas para que la tinta valga 1) y la salida `probs` de forma `[N,28,1,W]` con softmax sobre blank de CTC mas 27 runas, decodificada de forma greedy. No se documenta el numero de tokens de entrenamiento ni el uso de RLHF o DPO; en un modelo HTR supervisado por CTC no aplican.
+El reconocedor recibe imagenes en escala de grises de forma `[1,1,120,W]`, con relleno blanco de 16 px, intensidades divididas por 255 e invertidas (tinta = 1). Devuelve `probs` de forma `[N,28,1,W]`, softmax sobre CTC blank (indice 0) mas 27 runas, y se decodifica de forma voraz. No se documentan etapas de RLHF, DPO ni ajuste por preferencias, al tratarse de modelos de vision.
 
 ## Capacidades
 
-- Segmentacion de regiones de escritura manuscrita sobre paginas de manuscritos.
-- Segmentacion de lineas de escritura dentro de cada region.
-- Reconocimiento de texto runico con un codec de 27 simbolos y decodificacion CTC greedy.
-- Ejecucion integra en navegador con onnxruntime-web y WebGPU, sin envio de imagenes a un servidor.
-- Preprocesado especifico para pergamino: aplanado y estirado de contraste antes del reconocimiento.
-- Normalizacion de la salida a dos signos de puntuacion (`:` y `.`) segun la convencion de transcripcion diplomatica.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision general ni audio.
+- Segmentacion de regiones de escritura manuscrita con deteccion end-to-end sin NMS.
+- Segmentacion de lineas dentro de regiones detectadas.
+- Reconocimiento de caracteres runicos (27 simbolos mas CTC blank) sobre lineas individuales.
+- Salida con convencion diplomatica Menota: `:` para divisores de palabra y `.` para puntos.
+- Ejecucion integramente en navegador con `onnxruntime-web`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingues de lenguaje natural ni modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalizacion de manuscritos runicos en archivos y bibliotecas: el pipeline segmenta regiones y lineas y transcribe cada linea con el LSTM, produciendo texto alineado por linea util para catalogacion y busqueda.
-- Edicion diplomatica asistida: la salida respeta la convencion de facsimil modificado con `:` y `.`, lo que reduce el trabajo de normalizacion posterior en ediciones academicas.
-- Herramienta web sin servidor para investigadores: al ejecutarse con onnxruntime-web en el navegador, permite transcribir imagenes de manuscritos sin subir material sujeto a derechos o restricciones de custodia a infraestructura externa.
-- Evaluacion de calidad de digitalizaciones: la confianza de las detecciones (filtro 0,25) y las probabilidades CTC permiten marcar lineas dudosas para revision humana.
-- Procesamiento por lotes en pipelines de investigacion: los ONNX pueden invocarse desde Python con onnxruntime para transcribir corpus completos de forma reproducible.
-- Prototipado de nuevos alfabetos o convenciones: al ser un pipeline modular con codec externo (`codec.json`), se puede sustituir el reconocedor o reentrenar el LSTM manteniendo los segmentadores.
-- Docencia y demostraciones de HTR: el coste de despliegue es nulo en cliente y el pipeline ilustra las tres etapas clasicas de un sistema HTR.
+- Transcripcion de manuscritos runicos medievales: encadenar `regions.onnx`, `lines.onnx` y `recognizer.onnx` para obtener texto diplomatico de paginas digitalizadas, aprovechando la convencion Menota de la salida.
+- Investigacion en humanidades digitales: procesar corpus de codices como AM 28 8vo o SKB A 120 de forma reproducible con modelos ligeros y sin infraestructura GPU dedicada.
+- Demo interactiva en navegador: integrar los tres ONNX en un Hugging Face Space o web propia con `onnxruntime-web`, sin enviar imagenes a servidores externos.
+- Preservacion y catalogacion de archivos: segmentar regiones y lineas para indexar automaticamente paginas de fondos historicos antes de una revision humana.
+- Alineacion con ediciones existentes: usar la salida con `:` y `.` para comparar transcripciones generadas frente a ediciones diplomaticas de Menota.
+- Pipeline de investigacion reproducible: reutilizar las especificaciones de entrada/salida documentadas para construir scripts de evaluacion con conjuntos de test verificados manualmente.
+- Deteccion previa de paginas con escritura runica: usar `regions.onnx` como filtro para localizar areas de texto en lotes de imagenes de archivo.
 
 ## Benchmarks y rendimiento
 
-Resultados de CER publicados en la model card sobre conjuntos de prueba verificados a mano:
+Resultados de error de caracter (CER) sobre conjuntos de test verificados manualmente:
 
-| Conjunto de prueba | Lineas | CER |
+| Conjunto de test | Lineas | CER |
 |---|---|---|
-| AM 28 8vo | 240 | 1,56 % |
-| SKB A 120 (no visto en entrenamiento) | 132 | 10,99 % |
-| Ambos | 372 | 4,43 % |
+| AM 28 8vo | 252 | 1.56% |
+| SKB A 120 (no visto en entrenamiento) | 120 | 10.99% |
+| Ambos | 372 | 4.43% |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no son aplicables a un modelo HTR.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,1 GB, por lo que los tres ONNX caben con holgura en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el diseno apunta a ejecucion en navegador con WebGPU, lo que incluye GPUs integradas y dedicadas de gama media.
-- Cabe en GPU consumer: si, al tratarse de modelos de segmentacion YOLO26s y una LSTM VGSL de reconocimiento.
-- Opciones de despliegue: onnxruntime-web (WebGPU) en navegador, onnxruntime en Python, y cualquier runtime compatible con ONNX; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
+- VRAM estimada: no disponible; el repositorio ocupa 0.1 GB en total, lo que sugiere un consumo bajo de memoria, pero no se documentan cifras exactas.
+- GPU recomendadas: no disponibles; el diseno con `onnxruntime-web` apunta a ejecucion en CPU del navegador.
+- Cabe en GPU consumer: previsiblemente si por el tamano del repositorio, aunque no se confirma con datos de memoria.
+- Opciones de despliegue: `onnxruntime-web` en navegador, `onnxruntime` en local, y cualquier runtime compatible con ONNX para los tres grafos.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Rune-HTR models (phenningsson) | Pipeline HTR runico (YOLO26 + Kraken LSTM) | no disponible | no aplica | CER 4,43 % en 372 lineas; 10,99 % en conjunto no visto | AGPL-3.0 (segmentacion), datos CC BY-SA 4.0 | Hugging Face, ONNX |
-| Riksarkivet/yolo26s-handwritten-regions-2 | Segmentacion de regiones manuscritas | no disponible | no aplica | no disponible | AGPL-3.0 | Hugging Face |
-| Riksarkivet/yolo26s-handwritten-lines-within-regions-2 | Segmentacion de lineas manuscritas | no disponible | no aplica | no disponible | AGPL-3.0 | Hugging Face |
-| Kraken (framework HTR) | Framework con modelos VGSL/CTC | depende del modelo | no aplica | no disponible | Apache-2.0 | Codigo abierto |
+| Modelo | Tipo | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Rune-HTR models (este) | Pipeline HTR runico ONNX | Imagen 1024x1024 (segmentacion); lineas de altura 120 px | CER 4.43% en test combinado | AGPL-3.0 | Hugging Face |
+| Riksarkivet/yolo26s-handwritten-regions-2 | Segmentador de regiones | Imagen 1024x1024 | no disponible en la informacion | AGPL-3.0 | Hugging Face |
+| Riksarkivet/yolo26s-handwritten-lines-within-regions-2 | Segmentador de lineas | Imagen 1024x1024 | no disponible en la informacion | AGPL-3.0 | Hugging Face |
+| Kraken VGSL LSTM generico | Reconocedor HTR | Lineas en escala de grises | no disponible en la informacion | Apache-2.0 (framework) | Repositorio Kraken |
 
-Los dos primeros son, de hecho, los modelos de origen de los segmentadores exportados aqui, por lo que la comparativa relevante es con el ecosistema Kraken y con otros sistemas HTR de documentos historicos, para los que no se dispone de cifras comparables en la informacion proporcionada.
+Los dos modelos de Riksarkivet son la base de los segmentadores de este repositorio, por lo que la comparativa se limita a mostrar la relacion de dependencia. No se dispone de datos de otros modelos HTR para runas con los que comparar cifras.
 
 ## Limitaciones y advertencias
 
-- El reconocedor solo cubre 27 simbolos runicos; no transcribe alfabetos latinos ni otros sistemas de escritura.
-- La generalizacion fuera del dominio de entrenamiento es limitada: el CER sube del 1,56 % en AM 28 8vo al 10,99 % en SKB A 120, un conjunto no visto durante el entrenamiento.
-- El entrenamiento se basa en dos manuscritos concretos (AM 28 8vo y SKB A 120); manuscritos con manos, tintas, soportes o estados de conservacion distintos pueden degradar la precision.
-- La salida normaliza la puntuacion a solo `:` y `.`, por lo que se pierde informacion de otros signos presentes en el original.
-- Riesgo de alucinacion en sentido HTR: el decodificador CTC puede producir secuencias plausibles pero incorrectas en lineas mal segmentadas o con bajo contraste; se recomienda revision humana.
-- Los modelos de segmentacion son derivados AGPL-3.0 de modelos de Riksarkivet; el uso en productos o servicios distribuidos debe cumplir con las obligaciones de la AGPL-3.0.
-- Los datos de entrenamiento del reconocedor estan bajo CC BY-SA 4.0, lo que impone obligaciones de atribucion y comparticion derivadas.
-- No se documentan sesgos demograficos ni linguisticos mas alla de la limitacion al corpus runico medieval.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni de mantenimiento continuado.
+- El CER sube del 1.56% en AM 28 8vo al 10.99% en SKB A 120, conjunto no visto en entrenamiento: la generalizacion a manuscritos fuera del corpus de entrenamiento es limitada.
+- El codec cubre solo 27 simbolos runicos; no reconoce otros alfabetos ni texto en idiomas naturales.
+- La licencia AGPL-3.0 de los segmentadores y sus exportaciones impone obligaciones de copyleft en servicios en red; revisar antes de uso comercial.
+- El reconocedor se entreno con datos CC BY-SA 4.0 (Menota), lo que introduce obligaciones de atribucion y comparticion.
+- Los modelos son exportaciones, no modelos reentrenados por el autor: las limitaciones de los modelos originales de Riksarkivet se heredan.
+- No hay metricas de deteccion (mAP, precision/recall) para los segmentadores en la informacion disponible.
+- Riesgo de alucinacion en sentido estricto no aplica, pero si errores de transcripcion y falsos positivos en la segmentacion.
+- No se documentan sesgos conocidos, aunque el rendimiento desigual entre conjuntos sugiere sensibilidad al estilo manuscrito.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/phenningsson/rune-htr-models
-- Modelo de segmentacion de regiones de origen: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2
-- Modelo de segmentacion de lineas de origen: https://huggingface.co/Riksarkivet/yolo26s-handwritten-lines-within-regions-2
-- Catalogo Menota: https://clarino.uib.no/menota/catalogue/menota
-- Space Rune-HTR: enlazado desde la model card, URL no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/phenningsson/rune-htr-models
+- Modelo base de segmentacion de regiones: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2
+- Modelo base de segmentacion de lineas: https://huggingface.co/Riksarkivet/yolo26s-handwritten-lines-within-regions-2
+- Hugging Face Space Rune-HTR: no disponible en la informacion (el README lo menciona sin enlace)
+- Framework Kraken: no disponible en la informacion
+- Menota: no disponible en la informacion
+- manuscripta.se: no disponible en la informacion

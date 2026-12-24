@@ -2,100 +2,116 @@
 
 ## Resumen
 
-Microduck Universal DuckMotion es un conjunto de políticas de seguimiento de movimiento en formato ONNX para el robot bípedo Microduck de Pollen Robotics (configuración `15-DOF mouth-v1` con pico actuado, y versión legacy de `14-DOF`). Lo desarrolla el autor independiente SilentMrE y resuelve un problema concreto de robótica: hacer que un bípedo de bajo coste reproduzca coreografías nuevas (archivos `.bvh`, vídeos `.mp4` de personas y secuencias multi-clip) sin reentrenar una política de reinforcement learning por cada clip.
+Microduck Universal Reactor es un paquete de políticas de control entrenadas con aprendizaje por refuerzo y distribuidas en formato ONNX para el robot bípedo Microduck de Pollen Robotics (configuración `15-DOF mouth-v1` de diciembre de 2026, con pico actuado, y la variante heredada `14-DOF`). Lo publica el usuario SilentMrE en Hugging Face y el código fuente asociado vive en el repositorio `eric-rolph/microduck-robot-brain`. El problema que resuelve es el control de locomoción, seguimiento de captura de movimiento (mocap), misiones expresivas y conducción visuomotora de un bípedo pequeño, todo en un único repositorio ligero (0,1 GB) con pesos congelados y verificados por SHA-256.
 
-La pieza central es `v7_pi_fast`, una política condicionada por un historial de 5 ticks (`330-D -> 15-D`) de apenas `819 KiB`, que se ejecuta a 50 Hz sobre la física de actuadores BAM M6 y se ha validado en simulación MuJoCo con datos de dominio aleatorizado (DR). El interés actual reside en que demuestra que una red minúscula, ejecutable a `11,56 µs` por paso en C++20 en una CPU ARM de un solo hilo, puede generalizar a más de 5.100 clips y mantener el 100 % de supervivencia en bancos de evaluación retenidos, lo que la hace viable en hardware embebido como RK3566 o Raspberry Pi CM4/CM5.
+El paquete incluye tres familias de artefactos: el par Pareto Universal DuckMotion v7 (dos checkpoints ONNX de unos 820 KiB cada uno que mapean una historia de 5 ticks de 330 dimensiones a 15 articulaciones), una política visuomotora jerárquica de fútbol v5 de 1,64 MiB que emite comandos de alto nivel de 4 dimensiones sobre políticas de velocidad y chut congeladas, y un detector de cámara de cabeza para el SoC RK3566 en versiones ONNX FP32, ONNX INT8 (2,70 MiB) y RKNN INT8 (3,72 MiB).
 
-El repositorio incluye además políticas auxiliares: una política visuomotor de fútbol (`headcam_act_soccer_policy_v4.onnx`, `3,44 MiB`) que opera solo con píxeles RGB de `64×64` más 36 dimensiones de propiocepción, y una ablación sin estado (`v7_ablation_stateless_h1.onnx`) para comparar el efecto del historial. La validación en hardware físico está pendiente de entrega de unidades.
+Su relevancia radica en que demuestra un flujo completo de entrenamiento en simulación (MuJoCo a 50 Hz), auditoría reproducible de métricas y exportación a formatos desplegables en hardware embebido, aunque todas las métricas publicadas son de simulación en hosts x86_64/CUDA y los tiempos en el ARM Cortex-A55 del RK3566 están sin medir hasta la recepción del hardware.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política de reinforcement learning (PPO + destilación DAgger) con observación condicionada por historial de 5 ticks; red pequeña de tipo MLP, exportada a ONNX. La política visuomotora auxiliar usa ACT (Action Chunking Transformer) con encoder de píxeles |
-| Parametros totales | No disponible (el tamaño del fichero es `819 KiB` para `v7_pi_fast`; `5,03 MiB` para `v5_expressive`; `3,44 MiB` para la política visuomotora) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica como contexto de texto; la política usa una ventana de historial de 5 ticks a 50 Hz (`330-D` de observación) |
-| Tipos de cuantizacion | No disponible (se distribuye en ONNX float; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No aplica (modelo de control robótico, no de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnxruntime`) |
+| Arquitectura | Políticas de control por aprendizaje por refuerzo (PPO + DAgger con warm-start multi-etapa) exportadas a ONNX; política visuomotora cabezal de 4-D; detector de objetos convolucional sintético para RK3566. No es un modelo de lenguaje. |
+| Parámetros totales | No disponible (el paquete se distribuye como pesos ONNX; el checkpoint DuckMotion v7 `pi_fast` ocupa 819,1 KiB y `r39_slew_safe` 820,9 KiB; la política visuomotora v5 ocupa 1,64 MiB) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica como ventana de texto; el controlador DuckMotion usa historia de 5 ticks con entrada de 330 dimensiones a 50 Hz |
+| Tipos de cuantización | ONNX FP32 e INT8 calibrado (detector RK3566); RKNN INT8 para NPU RK3566 |
+| Idiomas soportados | No disponible (no es un modelo lingüístico) |
+| Licencia | Código Apache 2.0, pesos CC BY-NC 4.0 (`apache-2.0-code-cc-by-nc-4.0-weights`) |
+| Formato de pesos | ONNX (ONNX Runtime), RKNN (RK3566) |
 
 ## Arquitectura y entrenamiento
 
-La política principal `v7_pi_fast` mapea una observación de `330` dimensiones (historial de 5 ticks más 2 dimensiones de objetivos de contacto) a `15` dimensiones de acción correspondientes a las articulaciones del Microduck `mouth-v1`. Se entrenó con PPO en un currículo de warm-start en cuatro etapas (`v7_r5 -> v7_r6 -> v7_r9 -> v7_r16_unified`), con aproximadamente `2.782` iteraciones acumuladas de PPO, una etapa final de `500` iteraciones y una destilación DAgger de `2.500` pasos. La aleatorización de dominio (DR) cubre física de actuadores BAM M6, terreno plano y con pendiente de `±4°/±3°`, y se evalúa con métricas de supervivencia, desplazamiento neto, F1 de contacto pie-suelo y RMSE cinemático.
+El paquete combina tres componentes con naturalezas distintas. El primero, Universal DuckMotion v7, es un par de políticas de control entrenadas mediante una secuencia PPO + DAgger con warm-start multi-etapa (`v7_r9_full_dr -> v7_r16_unified -> v7_r39_direct_anneal`), no un entrenamiento desde cero, que consume una historia de 5 ticks de 330 dimensiones y produce comandos de 15 articulaciones. Se incluyen dos checkpoints por compromiso Pareto: `universal_duckmotion_v7_pi_fast.onnx` (`v7_r16_unified`), que aprueba la puerta de locomoción `motion_audit.py` con `rip=False`, y `universal_duckmotion_v7_r39_slew_safe.onnx` (`v7_r39_direct_anneal`), que falla esa puerta con `rip=True` pero sobrevive al estrés de slew `0,24 rad/tick` en el 98,6 % de los casos frente al 61,1 % del anterior.
 
-La innovación técnica clave es la condición de historial: la ablación emparejada en cómputo e inicialización (`v7_ablation_stateless_h1.onnx`, historial de 1 tick) muestra que pasar a historial de 5 ticks eleva la supervivencia en locomoción con DR completa un `+17,6 %` en plano (`80,4 % -> 98,0 %`) y un `+11,8 %` en pendiente (`78,4 % -> 90,2 %`). El modelo también incorpora una política visuomotora ACT que procesa únicamente RGB de `64×64` más 36 dimensiones de propiocepción, entrenada con DAgger, y logra `100 %` de supervivencia y `75 %` de goles en 20 semillas de test retenidas (frente a `0 %` de goles cuando se ciega la entrada visual).
+El segundo, la política visuomotora jerárquica de fútbol v5, no controla el equilibrio de las 15 articulaciones de forma extremo a extremo: emite un comando visual de alto nivel de 4 dimensiones (`[vx, vy, vyaw, kick_prob]`) que se ejecuta sobre las políticas congeladas a 50 Hz `velocity_mouth_v1.onnx` y `ball_kick_left_mouth_v1.onnx`, lo que explica que la supervivencia de equilibrio sea del 100 % incluso en modo ciego. El tercero, el detector de cámara de cabeza RK3566 v2, se entrenó y calibró al INT8 únicamente con renders sintéticos de MuJoCo sobre 6 clases (`ball`, `person`, `goalpost`, `block_tower`, `cone`, `obstacle`), con 400 fotogramas para la evaluación ONNX INT8 y 64 fotogramas para la comprobación inicial del simulador RKNN en x86_64, que cubrió solo 3 de las 6 clases.
 
 ## Capacidades
 
-- Seguimiento de movimiento de bípedo a 50 Hz sobre física de actuadores BAM M6 en MuJoCo.
-- Generalización zero-shot a clips `.bvh` no vistos, vídeos `.mp4` de personas y secuencias multi-clip, sin reentrenamiento RL por clip.
-- Locomoción bípeda con paso genuino (no "running-in-place"), con `1,413×` de elevación de pie y `0,622` de F1 de swing en locomoción.
-- Control de 15 grados de libertad en la configuración `mouth-v1` (pico actuado) y 14 grados de libertad en la configuración legacy.
-- Política visuomotora de fútbol basada solo en píxeles (`64×64` RGB) con contacto de balón del `100 %` y `0,862 m` de avance en 20 semillas retenidas.
-- Ejecución en CPU de un solo hilo: `11,56 µs` por paso en C++20 (`86,5 kHz`) y `15,1 µs` en Python (`66,1 kHz`).
-- No soporta tool calling, agentes de texto, razonamiento lingüístico ni capacidades multilingües: es un modelo de control motor, no un modelo de lenguaje.
+- Locomoción bípeda a 50 Hz con 15 grados de libertad (incluido el pico actuado en la configuración `15-DOF mouth-v1`) y compatibilidad heredada con `14-DOF`.
+- Seguimiento de captura de movimiento (mocap) mediante una entrada de historia de 5 ticks de 330 dimensiones.
+- Ejecución de clips expresivos: el rendimiento expresivo se reporta por separado del de locomoción (RMSE de 6,42° en expresivo frente a 18,26° en locomoción para `v7_r16_unified`).
+- Locomoción robusta con supervivencia del 98,0 % en el banco retenido completo de 51 clips (153 rollouts sin recorte), con 1,460× de elevación de pie y un coste mecánico de transporte de 5,83.
+- Control visuomotor de alto nivel para fútbol: trayectorias `[vx, vy, vyaw, kick_prob]` con chut integrado sobre políticas congeladas, con 100 % de supervivencia de equilibrio.
+- Detección de objetos en cámara de cabeza sobre 6 clases con `mAP50 = 0,935` y `mAP50-95 = 0,771` en ONNX INT8 sobre 400 fotogramas.
+- Ejecución en CPU de un solo hilo: 11,56 µs (86,5 kHz) en C++20 `robotd` y 20,1 µs p50 (46,8 kHz, ORT 1.30.0) en Python sobre AMD Zen 5 x86_64.
+- Sin capacidades de texto, visión generalista, tool calling ni razonamiento multi-paso: es un paquete de políticas robóticas, no un modelo fundacional.
 
 ## Casos de uso
 
-- Control de locomoción en robot Microduck físico: desplegar `v7_pi_fast` en el RK3566 o Raspberry Pi CM4/CM5 del robot para ejecutar coreografías pregrabadas en `.bvh` a 50 Hz, aprovechando que la política ocupa `819 KiB` y corre en `11,56 µs` por paso en C++20.
-- Retargeting de movimiento desde vídeo: convertir vídeos `.mp4` de personas en secuencias de referencia y alimentarlas a la política para que el bípedo las reproduzca sin entrenar un modelo nuevo por clip.
-- Simulación y validación en MuJoCo: usar los bancos de evaluación retenidos (`78` clips, `234` ejecuciones) y el script `microduck-bench --motion-audit` para comprobar regresiones antes de flashear firmware en el robot.
-- Gemelo digital interactivo: emplear el visor 3D del Space (`twin.html`) para previsualizar misiones de voz y retargeting de mocap antes de ejecutarlas en hardware.
-- Investigación en sim2real: utilizar la ablación `v7_ablation_stateless_h1.onnx` como línea base emparejada para medir el efecto del historial de observación en robustez frente a perturbaciones de dominio.
-- Demostración de fútbol visuomotor: integrar `headcam_act_soccer_policy_v4.onnx` con una cámara de `64×64` RGB para que el robot localice y golpee un balón, con `75 %` de goles en semillas retenidas.
-- Benchmarking de políticas embebidas: comparar latencia y throughput entre C++20 y Python (`86,5 kHz` frente a `66,1 kHz`) para decidir el stack de inferencia en producción.
+- **Demostración interactiva en navegador y gemelo 3D:** el repositorio apunta a un Space de Hugging Face y a un gemelo cinemático 3D estático (`twin.html`); sirve para inspeccionar el retargeting de mocap y la física del balón sin hardware físico, gracias a que los checkpoints pesan menos de 1 MiB.
+- **Control de locomoción en el Microduck real:** el checkpoint `v7_pi_fast` supera la puerta `motion_audit.py` y alcanza un 95,8 % de supervivencia en clips de locomoción, por lo que es la opción para el control base del bípedo una vez llegue la unidad.
+- **Control con límites estrictos de slew:** el checkpoint `v7_r39_slew_safe` mantiene un `p95 |da|` de 0,220 y un 0 % de violaciones de par, con un 98,6 % de supervivencia al slew de 0,24 rad/tick, útil cuando el actuador no tolera cambios bruscos aunque se sacrifique el 0 % de fallo en `motion_audit.py`.
+- **Misiones expresivas y demostrativas:** el paquete incluye clips expresivos separados de los de locomoción, con RMSE expresivo de 6,42° a 8,21°, orientados a rutinas de saludo, inclinación o gestos con pico actuado en eventos y demostraciones.
+- **Fútbol autónomo de bajo nivel de cómputo:** la política visuomotora v5 obtiene un 83,3 % (25/30) de tasa de gol nominal en el baseline local reproducido y un 70,0 % en media OOD de 9 modos, con 100 % de supervivencia, lo que permite competiciones de robots con un presupuesto de cómputo mínimo (0,294 ms p50 en CPU Zen 5 de un hilo).
+- **Detección de balón, personas y obstáculos en la cámara de cabeza:** el detector INT8 de 2,70 MiB ofrece `mAP50 = 0,935` sobre renders sintéticos, suficiente para cerrar el bucle de la política de fútbol cuando una imagen de la cámara de cabeza es la única entrada sensorial.
+- **Despliegue en NPU RK3566:** los artefactos `.rknn` (3,72 MiB) están preparados para la NPU de 0,8 TOPS del RK3566, aunque los tiempos en dispositivo están sin medir, por lo que su uso en producción requiere primero la validación con `scripts/day1_real_camera_finetune.py` sobre fotogramas reales de cámara.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para `v7_pi_fast` (`819 KiB`, `330-D -> 15-D`):
+### Universal DuckMotion v7 (`24×3 = 72` rollouts)
 
-| Suite | Supervivencia (All / Loco) | Loco Net Disp (CI95) | Signed Proj (CI95) | H-18mm / GRF-18mm F1 | RMSE (Loco / Expr) | XL330 Env Viol | CPU 1 hilo (C++20 / Python) |
-|---|---|---|---|---|---|---|---|
-| 78 Held-Out, 234 runs | `100,0 %` / `100,0 %` | `0,903` `[0,84, 0,98]` | `0,682` `[0,58, 0,78]` | `0,578` / `0,535` | `12,84°` (`17,36°` / `5,99°`) | `2,2 %` (`3,6 %`) | `11,56 µs` / `15,1 µs` |
-| 54 Held-Out sin tocar, 162 runs | `100,0 %` / `100,0 %` | `0,971` `[0,87, 1,08]` | `0,731` `[0,62, 0,83]` | `0,584` / `0,514` | `12,03°` (`17,14°` / `5,65°`) | `1,5 %` (`2,7 %`) | `11,56 µs` / `15,1 µs` |
-| Full Sim2Real DR plano / pendiente | `98,6 %` / `91,7 %` | `0,840` / `0,844` | `0,631` / `0,612` | `0,543` / `0,521` | `15,70°` / `16,41°` | `5,4 %` / `6,7 %` | `11,56 µs` / `15,1 µs` |
-| Banco bruto sin filtrar | `100,0 %` (`72/72`) | `0,797` `[0,74, 0,84]` | `0,667` `[0,52, 0,78]` | `0,615` / `0,589` | `14,72°` (`20,52°` / `8,92°`) | `3,1 %` (`6,1 %`) | `11,56 µs` / `15,1 µs` |
-| Ablación H-1 (nom / plano / pendiente) | `100,0 %` / `86,1 %` / `83,3 %` | `0,780` / `0,840` / `0,781` | `0,678` / `0,717` / `0,584` | `0,622` / `0,605` (nom) | `13,94°` / `14,92°` / `15,78°` | `2,0 %` / `5,8 %` (pendiente) | No disponible |
+| Checkpoint (SHA-256) | Tamaño | `motion_audit.py` | RMSE loco / expr | NDR loco / `sndr` | F1 swing (H / GRF) | `p95 \|da\|` / violación de par | Slew 0,24 (todo / loco) | Pendiente ±5° / 1A+2°+40 ms / lag 60 ms |
+|---|---|---|---|---|---|---|---|---|
+| `v7_pi_fast` (`8c468dc0f65e4a6e`) | 819,1 KiB | PASS (`rip=False`) | 21,41° / 8,21° (panel 19,42° / 7,18°) | 1,098 / 0,815 | 0,647 / 0,567 | 1,850 / 1,82 % | 61,1 % / 37,8 % | 20,8 % / 38,9 % / 37,5 % |
+| `v7_r39_slew_safe` (`705309450aa55637`) | 820,9 KiB | FAIL (`rip=True`) | 17,07° / 9,90° (panel 16,05° / 9,30°) | 0,606 / 0,564 | 0,240 / 0,592 | 0,220 / 0,00 % | 98,6 % / 97,8 % | 84,7 % / 90,3 % / 83,3 % |
 
-Auditoría estándar de 72 rollouts (`microduck-bench --motion-audit`): `Honest Gate = PASS`, supervivencia `100,0 %` (`72/72`), desplazamiento neto de locomoción `0,802 [0,764, 0,836]`, elevación de pie `1,413×`, F1 de swing `0,622` (`0,657` global), deriva `0,082 m`, deslizamiento en apoyo `0,023 m/s`, RMSE global `14,52°` (`20,13°` loco / `8,92°` expr) y `Running-in-Place = False`.
+Banco retenido completo de 51 clips sin recorte (`v7_r16_unified`, 153 rollouts): 98,0 % de supervivencia global (95,8 % locomoción / 100 % expresivo), NDR de locomoción 1,055 [0,932; 1,170], NDR con signo 0,756 [0,544; 0,946], 1,460× de elevación de pie, RMSE de locomoción 18,26° (20,17° pierna / 11,94° cabeza) frente a 6,42° expresivo, deriva de yaw solo con IMU de 31,06° de media (179,81° máx.) y coste mecánico de 5,83.
 
-Política visuomotora v4 (`3,44 MiB`): supervivencia `100 %` (`20/20`), contacto de balón `100 %`, avance `0,862 m`, `75 %` de goles en 20 semillas retenidas, `0 %` de goles con entrada visual cegada y `32,0 cm` de separación de dirección lateral.
+### Política visuomotora de fútbol v5
+
+| Entorno | Tasa de gol nominal | OOD (9 modos) | Supervivencia | Chuts a ciegas | Decalaje lateral |
+|---|---|---|---|---|---|
+| Local (Windows 11, MuJoCo 3.13.0, OpenGL, ORT 1.30.0) | 83,3 % (25/30) vs. 73,3 % (22/30) del profesor privilegiado | 70,0 % (40 % oscuro/brillante) | 100 % | 0 % / 0 % | 0,407 m |
+| Colab Linux (MuJoCo 4.2.0, EGL) | 93,3 % vs. 86,7 % del profesor | 78,9 % | 100 % | 0 % / 0 % | No disponible |
+
+La diferencia entre ambos entornos se atribuye a las diferencias de física entre MuJoCo 4.2 y 3.13 y de iluminación entre EGL y OpenGL, no al ONNX.
+
+### Detector de cámara de cabeza RK3566 v2
+
+| Artefacto | Precisión | Notas |
+|---|---|---|
+| `head_camera_detector_v2_320_int8.onnx` (2,70 MiB, SHA-256 `7ba4fea51d218349`) | `mAP50 = 0,935` / `mAP50-95 = 0,771` | 400 fotogramas, 6 clases, 5,45 ms en CPU Zen 5 de 1 hilo |
+| `head_camera_detector_v2_rk3566_int8.rknn` (3,72 MiB, SHA-256 `1ec5e5c129707eaf`) | `mAP50 = 0,986` | 64 fotogramas, solo 3 de 6 clases (`ball`, `person`, `block_tower`), simulador x86_64 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo está pensado para inferencia en CPU. El fichero ONNX principal pesa `819 KiB`, por lo que la huella en memoria es mínima (del orden de pocos MiB incluyendo el runtime de ONNX Runtime).
-- GPU recomendadas: no disponible; no se documenta uso de GPU. El caso objetivo es CPU embebida (RK3566, Raspberry Pi CM4/CM5).
-- Cabe en cualquier GPU de consumo y en microcontroladores/SoC con ONNX Runtime; no se especifican modelos concretos de GPU.
-- Opciones de despliegue: ONNX Runtime (librería declarada `onnxruntime`), con bindings en C++20 y Python; el repositorio de código incluye un sandbox local y un Duck Brain v2.
-- Latencia y throughput: `11,56 µs` por paso en C++20 (`86,5 kHz`) y `15,1 µs` en Python (`66,1 kHz`) en CPU de un solo hilo. La política visuomotora v4 no tiene latencia publicada.
+- **Inferencia en CPU de escritorio:** el paquete está diseñado para ejecutarse sin GPU; el controlador DuckMotion corre a 11,56 µs (86,5 kHz) en C++20 `robotd` y 20,1 µs p50 en Python con ORT 1.30.0 sobre AMD Zen 5 x86_64 de un hilo. La política visuomotora v5 tarda 0,294 ms p50 y el detector INT8 5,45 ms en la misma CPU.
+- **Requisito de memoria:** el repositorio completo ocupa 0,1 GB; los pesos individuales van de 819 KiB a 3,72 MiB, por lo que caben en cualquier CPU, incluida una Raspberry Pi, y en GPU consumer sin problema.
+- **GPU recomendadas:** no disponibles ni necesarias para inferencia; las métricas se midieron en un host x86_64 con CUDA, pero el modelo se distribuye como ONNX y se ejecuta en CPU.
+- **Hardware objetivo:** SoC RK3566 con ARM Cortex-A55 y NPU de 0,8 TOPS. Los tiempos en ese SoC están sin medir hasta la recepción de la unidad física.
+- **Opciones de despliegue:** ONNX Runtime (Python y C++20 `robotd`), RKNN en la NPU RK3566, y el simulador MuJoCo (versiones 3.13.0 y 4.2.0 verificadas). No hay soporte publicado para vLLM, llama.cpp ni TGI porque no es un modelo de lenguaje.
+- **Latencia y throughput:** en simulación a 50 Hz el bucle de control tiene margen sobrado en CPU de escritorio; la latencia real en el microcontrolador o SoC embebido no está publicada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos externos en la información disponible. Las únicas comparaciones internas documentadas son entre variantes del propio repositorio:
+| Modelo | Tipo | Tamaño | Control | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Microduck Universal Reactor (este paquete) | Políticas RL ONNX para bípedo Microduck | 0,8–1,6 MiB por checkpoint | 15-DOF (mouth-v1) y 14-DOF; comandos visuales 4-D | Código Apache 2.0, pesos CC BY-NC 4.0 | Hugging Face, 0 descargas, 0 likes |
+| Checkpoints heredados v3_5k (`14-DOF`), v4_mouth_v1 y v5_expressive del mismo repositorio | Misma familia, versiones anteriores | Similares | 14-DOF / mouth-v1 | Misma licencia | Archivados en subdirectorios del mismo repo |
+| Políticas base MuJoCo referenciadas (`velocity_mouth_v1`, `ball_kick_left_mouth_v1`) | Controladores congelados de bajo nivel | No disponible | Velocidad y chut | No disponible | Empaquetadas en el mismo repositorio |
+| Otros modelos de control bípedo open source | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Variante | Tamano | Obs -> Act | Supervivencia | Loco Net Disp | RMSE global | Latencia Python |
-|---|---|---|---|---|---|---|
-| `v7_pi_fast` | `819 KiB` | `330-D -> 15-D` | `100,0 %` | `0,903` | `12,84°` | `15,1 µs` |
-| `v4_pi_fast` | `521 KiB` | `124-D -> 15-D` | `100,0 %` | `0,112` | `6,83°` | `23 µs` |
-| `v5_expressive` | `5,03 MiB` | `126-D -> 15-D` | `100,0 %` | `0,063` | `7,73°` | `240 µs` |
-| `v3_5k` | `5,01 MiB` | `120-D -> 14-D` | `84/85` (legacy) | No disponible | `4,57°` (legacy) | No disponible |
+No se han localizado alternativas públicas comparables de otros autores en la información proporcionada; la única comparación posible es interna al propio repositorio y a sus checkpoints archivados.
 
 ## Limitaciones y advertencias
 
-- Validación en hardware físico pendiente de entrega de unidades: todos los resultados proceden de simulación MuJoCo a 50 Hz con física de actuadores BAM M6.
-- Compromisos cinemáticos conocidos: la anticipación de holgura produce un RMSE de locomoción de `17,4°–20,1°` y un error de yaw solo con IMU de `29,9°` de media (`179,4°` máximo) en clips de giro rápido.
-- La política visuomotora v4 depende por completo de la entrada visual: con la cámara cegada, la tasa de goles cae al `0 %`.
-- La variante `v3_5k` solo cubre la configuración legacy de `14-DOF` y su supervivencia es inferior (`84/85`).
-- El repositorio no documenta sesgos, riesgos de alucinación ni cobertura multilingüe porque no es un modelo de lenguaje; esas categorías no aplican.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el autor no ofrece soporte ni compromiso de mantenimiento.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no hay evidencia de uso en producción por terceros.
+- **Alcance exclusivamente de simulación:** todas las métricas y tiempos se midieron en MuJoCo a 50 Hz en hosts x86_64/CUDA; el traslado al RK3566 físico, los tiempos en ARM Cortex-A55 y en la NPU de 0,8 TOPS están sin medir hasta la entrega de la unidad.
+- **Licencia no comercial de los pesos:** el código es Apache 2.0 pero los pesos son CC BY-NC 4.0, por lo que el uso comercial de los pesos requiere autorización expresa; consultar el `NOTICE` enlazado en la model card.
+- **Compromiso Pareto no resuelto:** ningún checkpoint supera simultáneamente la puerta inmutable `motion_audit.py` y el estrés de slew de 0,24 rad/tick; `v7_pi_fast` saca un 0 % de violaciones de par, pero solo sobrevive el 37,8 % del slew en locomoción, mientras que `v7_r39_slew_safe` falla la auditoría con `rip=True`.
+- **Dependencia de la versión del simulador:** la misma política visuomotora puntúa 83,3 % en MuJoCo 3.13.0 con OpenGL y 93,3 % en MuJoCo 4.2.0 con EGL; los resultados no son portables entre versiones sin recalibrar.
+- **Deriva de yaw con IMU:** el banco completo reporta una deriva de yaw por solo IMU de 31,06° de media y 179,81° máxima, relevante para misiones largas sin referencia visual o magnética.
+- **Detector entrenado solo con datos sintéticos:** el detector se entrenó y calibró al INT8 únicamente con renders de MuJoCo; la comprobación RKNN cubrió 3 de 6 clases, y la propia model card recomienda ajustar con fotogramas reales mediante `scripts/day1_real_camera_finetune.py` al recibir el hardware.
+- **Entrada de cámara ausente o degradada:** la política v5 registra un 0 % de chuts a ciegas y solo un 40 % de la media OOD en condiciones de oscuridad o brillo extremos.
+- **Sin capacidades lingüísticas ni de propósito general:** el paquete no incluye modelos de texto, visión generalista ni soporte multilingüe; no debe evaluarse como un modelo fundacional.
+- **Popularidad nula:** el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SilentMrE/microduck-universal-reactor
-- Showcase y explorador de benchmarks: https://huggingface.co/spaces/SilentMrE/microduck-universal-duckmotion-showcase
-- Gemelo digital 3D en navegador: https://silentmre-microduck-universal-duckmotion-showcase.static.hf.space/twin.html
-- Código fuente, Duck Brain v2 y sandbox local: https://github.com/eric-rolph/microduck-robot-brain
-- Plantilla de Space Gradio: https://huggingface.co/spaces/SilentMrE/microduck-duckmotion-live
+- Modelo en Hugging Face: https://huggingface.co/SilentMrE/microduck-universal-reactor
+- Space de demostración interactiva: https://huggingface.co/spaces/SilentMrE/microduck-universal-duckmotion-showcase
+- Gemelo cinemático 3D en navegador: https://silentmre-microduck-universal-duckmotion-showcase.static.hf.space/twin.html
+- Código fuente, Duck Brain v2 y kit de hardware: https://github.com/eric-rolph/microduck-robot-brain
+- Aviso de licencia: https://github.com/eric-rolph/microduck-robot-brain/blob/main/NOTICE
+- Robot Microduck de Pollen Robotics: https://www.pollen-robotics.com/ (referencia del fabricante enlazada en las etiquetas)

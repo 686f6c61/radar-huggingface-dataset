@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "infersome/ltx2.3_video_fp8_distilled_transformer",
+  "renamed_at": "2026-12-24T08:27:46.567Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,103 +2,106 @@
 
 ## Resumen
 
-ThoxLFM3-Vision-2B es una especialización mediante LoRA del modelo vision-lenguaje LiquidAI/LFM3-VL-2B, desarrollada por Thox-ai. Se trata de un modelo de 1.728.801.600 parámetros reales (1,92B según el autor, incluyendo el encoder visual y el proyector) orientado a dispositivos edge, con capacidad de entrada de imagen y vídeo. El modelo base no fue entrenado por Thox-ai; esta ficha publica únicamente los adaptadores LoRA y los pesos cuantizados derivados.
+ThoxLFM3-Vision-2B es una especialización mediante LoRA del modelo vision-language LiquidAI/LFM3-VL-2B, desarrollada por Thox-ai (THOX). El modelo combina un language model de la familia LFM3 con un vision encoder y un proyector multimodal, sumando 1,92B de parámetros en total, y está orientado a despliegue en el borde (edge) con capacidad de entrada de imagen y vídeo. Su contexto es de 128K en el modelo base upstream, aunque en los dispositivos de THOX (ThoxMini) se limita a 32K.
 
-El modelo se distribuye en estado de pre-lanzamiento: no existen pesos promocionados definitivos. El repositorio contiene tres ejecuciones de adaptadores (`smoke-v1`, `full-v1` y `completion-v1`), y solo la build `completion-v1` se publica como GGUF Q4_K_M junto con su proyector visual F16. Esta build fue seleccionada por ser la más fuerte en la puerta de evaluación visual interna de THOX.
+El modelo se publica en estado PRE-RELEASE: no existen pesos promovidos definitivamente y el repositorio sirve el build `completion-v1` (el mejor de tres ejecuciones de adaptadores) como GGUF Q4_K_M junto a su proyector de visión en F16. La especialización de THOX fue entrenada sobre un conjunto privado de 109 filas imagen+texto sobre 10 gráficos de THOX, más conjuntos de texto/tool y de decisión de THOX.
 
-La relevancia actual del modelo radica en su enfoque: un modelo vision-lenguaje compacto pensado para ejecución local en dispositivos de la familia THOX (ThoxMini y ThoxClip), con lectura de documentos, extracción estructurada en JSON y comprensión de pantallas o GUI. Su licencia LFM Open License v1.0 impone un techo de facturación anual de 10 millones de dólares para uso comercial sin licencia adicional.
+Es relevante ahora porque es la primera línea vision-language de THOX con soporte de entrada de vídeo, y porque introduce y mide una ablación concreta: el entrenamiento con completion-only loss frente a full-sequence-loss en la "vision gate" interna de THOX. El alcance verificado del modelo, según la propia model card, presenta generalización débil en datos fuera de dominio (1/8 exactas en el mejor build), lo que limita su uso en producción fuera de las tareas entrenadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3-VL (modelo de lenguaje más encoder visual y proyector) |
-| Parámetros totales | 1.728.801.600 (1,92B según el autor) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128K en el modelo base; limitado a 32K en despliegues on-device de ThoxMini |
-| Tipos de cuantización | GGUF Q4_K_M (pesos del modelo) y F16 (proyector visual) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | LFM Open License v1.0 (techo de 10M USD de facturación anual) |
-| Formato de pesos | Safetensors (adaptadores) y GGUF (Q4_K_M + mmproj F16) |
+| Arquitectura | LFM3-VL (language model LFM3 + vision encoder + proyector multimodal) |
+| Parametros totales | 1,92B (language model más vision encoder y proyector) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128K upstream; limitada a 32K en las colocaciones on-device de THOX (ThoxMini) |
+| Tipos de cuantizacion | GGUF Q4_K_M (modelo) + F16 (proyector de visión, 378.995.456 B); adaptadores safetensors |
+| Idiomas soportados | en (inglés) |
+| Licencia | LFM Open License v1.0 (techo de ingresos anuales de 10 millones de USD) |
+| Formato de pesos | safetensors (adaptadores LoRA en `smoke-v1/`, `full-v1/`, `completion-v1/`) y GGUF |
+
+Parámetros del entrenamiento de especialización: LoRA rango 32, alpha 64, 3 épocas, learning rate 1e-4.
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiquidAI/LFM3-VL-2B emplea la arquitectura LFM3-VL, que combina un modelo de lenguaje con un encoder visual y un proyector multimodal. Thox-ai no detalla la arquitectura interna del backbone (transformer, híbrido u otra variante LFM3), por lo que este dato no está disponible. El contexto nativo del modelo base es de 128K tokens, aunque los despliegues en dispositivos de la familia THOX lo limitan a 32K.
+El modelo es una especialización LoRA del base LiquidAI/LFM3-VL-2B, que acopla un language model LFM3 con un vision encoder y un proyector multimodal. Thox-ai entrenó los adaptadores; no entrenó el modelo base. El repositorio contiene tres ejecuciones de adaptadores: `smoke-v1` (prueba de pipeline), `full-v1` (ejecución sobre corpus completo) y `completion-v1` (experimento con completion-only loss). El build publicado es `completion-v1`.
 
-El entrenamiento consistió en una especialización LoRA con rango 32, alpha 64, 3 épocas y tasa de aprendizaje 1e-4. Los datos de entrenamiento son privados: 109 filas de imagen y texto escritas a mano sobre 10 gráficos de THOX, más conjuntos de texto, herramientas y decisiones de THOX. La innovación destacable es el uso de pérdida solo en la completación (completion-only loss) en la build `completion-v1`, que reformateó el corpus a forma prompt-completación y superó a la ejecución con pérdida de secuencia completa en todas las medidas retenidas de la puerta de evaluación visual.
+El entrenamiento de `completion-v1` reformateó el corpus a forma prompt-completion y aplicó completion-only loss, con el objetivo de comprobar si superaba al run de full-sequence-loss. Según la model card, `completion-v1` ganó en todas las medidas held-out de la vision gate de THOX. El corpus de entrenamiento fue un conjunto privado de 109 filas imagen+texto sobre 10 gráficos de THOX, complementado con conjuntos de texto/tool y de decisión de THOX.
 
 ## Capacidades
 
-- Generación de texto y comprensión de imágenes (image-text-to-text).
-- Entrada de vídeo, siendo la primera línea vision-lenguaje de THOX con esta capacidad.
-- Transcripción de texto presente en imágenes (documentos, recibos, gráficos).
-- Extracción estructurada en JSON a partir de imágenes.
-- Comprensión de pantallas y GUI para el sistema operativo ThoxOS.
-- Localización de objetos (object grounding) en imágenes.
-- Preguntas sobre flujos de cámara y vídeos cortos.
-- Capacidad de rechazo controlado: el adaptador acierta 2/2 en filas de "declive" (declinar responder cuando no hay dispositivo representado), frente a 0/2 del modelo base.
-- No se documenta soporte explícito de tool calling ni de razonamiento multi-paso en la información disponible.
-- Capacidades multilingües limitadas al inglés.
+- Entrada de imagen y vídeo (image-text-to-text con soporte de vídeo), siendo la primera línea vision-language de THOX con vídeo.
+- Comprensión visual de documentos, recibos y gráficos.
+- Extracción estructurada en JSON.
+- Transcripción de picos/spikes (spike transcription) en la vision gate interna.
+- Detección de declinaciones (decline rows) en la vision gate.
+- Extracción de campos para retención (retention extraction).
+- Comprensión de pantalla/GUI (orientado a ThoxOS), grounding de objetos.
+- Preguntas sobre alimentación de cámara y vídeos cortos.
+- Generación de texto conversacional y soporte de decisiones/texto/tool según el entrenamiento de THOX.
 
 ## Casos de uso
 
-- Lectura de recibos y documentos: el modelo transcribe líneas de texto de imágenes y extrae campos estructurados en JSON, adecuado para digitalización de facturas en dispositivos edge con contexto de 32K.
-- Comprensión de pantallas y GUI: integrado en ThoxOS, puede interpretar la interfaz de usuario para automatizar tareas de asistencia al usuario en el propio dispositivo.
-- Extracción de datos de gráficos: los 10 gráficos de THOX usados en entrenamiento permiten leer y estructurar información de charts y paneles.
-- Preguntas sobre vídeos cortos y cámaras: su entrada de vídeo permite responder preguntas sobre secuencias de imágenes en dispositivos con cámara, como ThoxClip.
-- Localización de objetos: útil en aplicaciones de visión por computador que requieren identificar y delimitar objetos en una imagen.
-- Asistencia visual en el dispositivo: al ejecutarse como GGUF Q4_K_M de aproximadamente 1,1 GB, cabe en hardware de recursos limitados para tareas de comprensión visual local sin conexión.
-- Filtrado y rechazo controlado: el adaptador puede declinar responder cuando la imagen no contiene el objeto esperado, útil en pipelines de validación automática.
+- Lectura de recibos y extracción de datos estructurados: usar el modelo con entrada de imagen para obtener JSON estructurado (fechas, importes, líneas de producto) y alimentar un pipeline financiero automatizado en el borde.
+- Comprensión de gráficos e informes visuales: procesar gráficos de THOX y documentos con figuras para extraer tablas y series, aprovechando el vision encoder y el proyector F16.
+- Comprensión de pantalla/GUI en ThoxOS: interpretar capturas de pantalla para grounding de objetos y comportamiento de interfaz en el dispositivo, con el límite de contexto de 32K en ThoxMini.
+- Preguntas sobre alimentación de cámara y vídeo corto: responder preguntas sobre fotogramas y clips breves en ThoxClip (co-residente o mesh-serving), al ser la primera versión de THOX con entrada de vídeo.
+- Transcripción de picos/spike transcription en contexto técnico: emplear la capacidad medida en la vision gate (21/21 líneas) para transcribir gráficas de señales en tareas internas de THOX.
+- Extracción de campos para retención y detección de declinaciones: usar las capacidades medidas (12/12 campos; decline rows 2/2) para clasificar y filtrar contenido en flujos de trabajo de anotación.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles provienen de la puerta de evaluación visual interna de THOX, que compara el modelo base sin adaptar con el adaptador `completion-v1`, ambos servidos con la plantilla del autor, thinking desactivado y decodificación greedy.
+THOX publica una "vision gate" interna que compara el build `completion-v1` con el base no adaptado:
 
-| Medida | Base (sin adaptar) | Adaptador completion-v1 |
+| Metrica | completion-v1 | Base no adaptado |
 |---|---|---|
-| Líneas de transcripción encontradas (spike) | 21/21 | 21/21 |
-| "Ningún dispositivo representado" correcto | 1/2 | 2/2 |
-| Retenido exacto / contiene (8 filas) | 0/8 / 1/8 | 1/8 / 3/8 |
-| Filas de declive correctas (retenido) | 0/2 | 2/2 |
-| Extracción de retención (campos) | no disponible | 12/12 |
+| Spike transcription | 21/21 lineas | no disponible |
+| Held-out contains | 3/8 | 1/8 |
+| Decline rows | 2/2 | 0/2 |
+| Retention extraction | 12/12 campos | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La única comprobación de carga publicada es una pregunta aislada ("What is the capital of France?") respondida con "Paris" en llama-cpp-python 0.3.38, en modo greedy, sin ejecutar el proyector de visión ni `llama-server`; según el autor, es una comprobación de carga, no una evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB para los pesos Q4_K_M más 379 MB del proyector visual F16, es decir, en torno a 1,5 GB en total, más el overhead del runtime.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, el modelo es apto para GPUs de consumo.
-- Cabe en GPU de consumo: sí, por su tamaño reducido (menos de 2 GB en cuantización Q4_K_M).
-- Opciones de despliegue: llama.cpp con una build compatible con LFM3 y el proyector visual. Ollama no está disponible: el runner actual rechaza la arquitectura `lfm3` (verificado el 2026-11-22 con Ollama 0.40.11).
-- Latencia y throughput estimados: no disponibles.
+- Tamaño del repo: 1,6 GB.
+- GGUF Q4_K_M del modelo: 1.099.627.264 bytes; proyector de visión F16: 378.995.456 bytes. El conjunto GGUF completo ronda los 1,48 GB de peso en disco.
+- Inferencia en CPU: verificada la carga del GGUF en un entorno x86 cloud CPU con llama-cpp-python 0.3.38 (prueba de carga de una sola pregunta).
+- VRAM estimada: no disponible de forma explícita; por el tamaño del GGUF Q4_K_M y el proyector F16, el modelo cabe en GPUs de consumo, aunque el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponible.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `--mmproj` y `--jinja --temp 0`, usando un build con soporte `lfm3`; llm-cpp-python. Ollama NO está disponible: el runner actual (verificado contra Ollama 0.40.11 el 2026-11-22) rechaza la arquitectura `lfm3`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Entrada de vídeo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision/video | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxLFM3-Vision-2B | 1,92B (1,73B reales) | 128K base / 32K on-device | Sí | LFM Open License v1.0 | Público (pre-lanzamiento) |
-| LiquidAI/LFM3-VL-2B | 1,92B | 128K | No documentado | LFM Open License v1.0 | Público |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ThoxLFM3-Vision-2B | 1,92B | 128K upstream / 32K en ThoxMini | Imagen y video | LFM Open License v1.0 | Hugging Face (GGUF + adaptadores); pre-release |
+| LiquidAI/LFM3-VL-2B (base) | no disponible | 128K upstream | no disponible en la informacion | LFM Open License v1.0 | Hugging Face |
+| ThoxEdge-RustCoder-0.5B (referencia de la familia THOX) | no disponible | no disponible | texto/codigo, no vision | no disponible | Hugging Face |
 
-La comparación con otras alternativas de la misma categoría no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks comunes para comparar el rendimiento frente a alternativas; la única comparación publicada es contra el propio base LiquidAI/LFM3-VL-2B en la vision gate de THOX.
 
 ## Limitaciones y advertencias
 
-- Estado de pre-lanzamiento: no existen pesos promocionados; la publicación es la build `completion-v1` de tres ejecuciones de adaptadores.
-- Generalización débil en datos retenidos: solo 1/8 exacto y 3/8 por contenido en las 8 filas retenidas, según la propia evaluación del autor.
-- Sin cualificación de dispositivo: no se ha verificado el modelo en hardware de producción.
-- Entrenamiento con datos privados y muy reducidos (109 filas de imagen y texto), lo que limita la cobertura y aumenta el riesgo de sobreajuste a los gráficos de THOX.
-- Riesgo de alucinación en la transcripción y extracción de campos no documentado; la evaluación se limita a tareas mecánicas y controladas.
-- Idiomas: solo inglés, sin soporte multilingüe.
-- Contexto limitado a 32K en los despliegues on-device de ThoxMini, frente a los 128K del modelo base.
-- Licencia LFM Open License v1.0: uso comercial restringido a empresas con facturación anual inferior a 10 millones de dólares; por encima se requiere licencia comercial separada.
-- Uso médico fuera de alcance: el autor declara explícitamente que THOX no hace nada médico.
-- No disponible en Ollama por incompatibilidad del runner con la arquitectura `lfm3`.
-- Sin soporte documentado de tool calling ni de razonamiento multi-paso.
+- Estado PRE-RELEASE: no existen pesos promovidos definitivamente; el repositorio sirve únicamente el build `completion-v1` como GGUF.
+- Generalización débil: la propia model card reporta 1/8 exactas en held-out del mejor build; el rendimiento fuera de las tareas entrenadas es bajo.
+- Sin cualificación de dispositivo: no existe validación on-device publicada.
+- Corpus de entrenamiento muy pequeño y privado (109 filas imagen+texto sobre 10 gráficos de THOX), lo que acota mucho el dominio de aplicación.
+- Solo inglés.
+- Contexto limitado a 32K en las colocaciones on-device de THOX (ThoxMini admite un solo modelo multimodal a la vez).
+- Ollama no soporta la arquitectura `lfm3` en la versión verificada; requiere un build de llama.cpp específico.
+- La prueba de ejecución publicada es exclusivamente de carga y solo texto; el proyector de visión y `llama-server` no se ejecutaron en esa prueba.
+- Licencia LFM Open License v1.0 con techo de ingresos anuales de 10 millones de USD: cualquier uso por encima requiere licencia comercial separada.
+- Uso médico fuera de alcance (el autor declara que no hace nada médico).
+- Endpoints públicos alojados sin censura también fuera de alcance.
+- Riesgo de alucinación no cuantificado en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxLFM3-Vision-2B
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxLFM3-Vision-2B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
 - Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
-- Investigación y model cards de THOX.ai: https://huggingface.co/Thox-ai
+- Organización THOX en Hugging Face: https://huggingface.co/Thox-ai
+- Modelo de referencia de la familia: https://huggingface.co/Thox-ai/ThoxEdge-RustCoder-0.5B

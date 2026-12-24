@@ -1,110 +1,103 @@
 # ryugyosoft/onwx-dash
 
 ## Resumen
+onwx' (onwx-dash) es una aplicación de inferencia local para equipos AMD Ryzen AI que combina la GPU Radeon integrada con la NPU XDNA2 para acelerar la carga de prompt y ejecutar modelos GGUF de gran tamaño. Desarrollada por ryugyosoft, está orientada a Ryzen AI Max (Strix Halo, Radeon 8060S/8050S) y Ryzen AI 300 (Radeon 890M/880M) en Windows y Linux, e incluye interfaz de chat, API compatible con OpenAI y gestión de modelos desde la bandeja del sistema.
 
-onwx-dash (nombre interno de la aplicación "onwx'") es un runtime de inferencia para modelos de lenguaje de gran tamano orientado a PCs con AMD Ryzen AI, desarrollado por ryugyosoft. No es un modelo de lenguaje en si mismo, sino una aplicacion que empaqueta y distribuye pesos GGUF de terceros (DeepSeek V4.1 Flash, MiniMax M3.1 Flash, Mistral 5 Flash, Nemotron 3.5 Bolt, Qwen3.6/3.8) junto con un motor de ejecucion que reparte el calculo entre la GPU Radeon integrada y la NPU XDNA2, y que permite agregar dos PCs mediante USB4.
+Su característica más destacable es la inferencia distribuida por USB4: dos equipos Ryzen AI Max pueden repartir por capas un único modelo y calcular en paralelo, intercambiando las sumas parciales por detrás del cómputo. Con dos máquinas de 128 GB se han ejecutado modelos de hasta 748B parámetros (DeepSeek V4.1 Flash, 301 GB en cuantización) con generación de 42-63 tok/s y contexto de hasta 1.048.576 tokens en la versión 2.7.1.
 
-Su relevancia radica en dos innovaciones tecnicas: (1) el uso conjunto de GPU y NPU para acelerar la lectura de prompt (1,2 a 2,7 veces mas rapido que llama.cpp solo con GPU en un solo equipo), y (2) un esquema de tensor-parallel sobre USB4 en el que ambas maquinas calculan todas las capas simultaneamente, a diferencia del RPC de llama.cpp que divide por capas y deja una maquina ociosa. Esto permite ejecutar modelos MoE de 428B y 748B parametros en dos equipos Ryzen AI Max de 128 GB, con contexto de hasta 1.048.576 tokens en el caso de DeepSeek V4.1 Flash.
-
-El repositorio de Hugging Face ocupa 4,0 GB y contiene la aplicacion, instaladores y configuracion, no los pesos completos de los modelos (que se descargan desde otros repos de GGUF). La licencia declarada es Apache 2.0.
+El repositorio tiene 4,4 GB y licencia Apache 2.0. No se trata de un modelo de pesos en sí, sino del software y la documentación que habilitan la ejecución de modelos de terceros (Meta Muse Glimmer, Mistral 5, DeepSeek V4.1, MiniMax M3.1, Nemotron 3.5) sobre hardware consumer de AMD mediante tensor-parallel por USB4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo: runtime de inferencia sobre llama.cpp y motores propios (gufo-org/gufo para DeepSeek V4.1) |
-| Parametros totales | No disponible (depende del modelo cargado; soporta desde 22 GB GGUF hasta 301 GB) |
-| Parametros activos | No disponible (los modelos MoE soportados activan 9B a 24B por token) |
-| Longitud de contexto | Hasta 1.048.576 tokens con DeepSeek V4.1 Flash; 65.536 tokens con MiniMax M3.1 Flash |
-| Tipos de cuantizacion | GGUF: IQ2_M, UD-IQ2_XXS, UD-Q2_K_XL (segun modelo); mmproj-F16 para vision |
-| Idiomas soportados | No disponible (heredados del modelo cargado) |
+| Arquitectura | Aplicación de inferencia sobre llama.cpp y motor propio para DeepSeek (gufo-org); ejecuta modelos Transformer densos y MoE GGUF |
+| Parametros totales | no disponible (depende del modelo gestionado; soporta desde ~22 GB hasta 301 GB en GGUF) |
+| Parametros activos | no disponible (los modelos MoE gestionados tienen activaciones de 16B-24B por token, p. ej. DeepSeek V4.1 Flash: 16B activos de 748B) |
+| Longitud de contexto | Hasta 1.048.576 tokens (versión 2.2, modelo DeepSeek V4.1 Flash); 65.536 tokens en MiniMax M3.1 Flash |
+| Tipos de cuantizacion | GGUF: Q4_K, UD-Q2_K_XL, UD-IQ2_XXS, IQ2_M; operaciones int8 experimentales en matrices para verificación de borrador (DFlash-2) |
+| Idiomas soportados | no disponible (la documentación está en japonés e inglés; no se declara lista de idiomas del software) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelos de terceros); aplicacion en PowerShell (Windows) y shell (Linux) |
+| Formato de pesos | GGUF (cargados por llama.cpp y por el motor gufo para DeepSeek) |
 
 ## Arquitectura y entrenamiento
+onwx' es un runtime de inferencia, no un modelo entrenado; por tanto no tiene datos de entrenamiento propios. Distribuye el cómputo de un GGUF entre GPU Radeon y NPU XDNA2, y en modo de dos equipos aplica un esquema tensor-parallel en el que cada PC mantiene la mitad de las capas y ambos calculan simultáneamente. Esta arquitectura contrasta con la división por capas de llama.cpp RPC, donde un equipo espera al otro y la generación resulta más lenta que en una sola máquina.
 
-onwx-dash no entrena modelos. Su arquitectura de software combina tres componentes: un motor de inferencia basado en llama.cpp para los modelos GGUF, un motor propio para DeepSeek V4.1 Flash (derivado de gufo-org/gufo, con carpeta libonwx_ds41x) y un modulo de comunicacion USB4 (modulo de kernel onwxtp para transferencia cruda, o TCP/IP sobre USB4 sin modulo). La NPU XDNA2 asiste a la GPU Radeon en la fase de lectura de prompt.
-
-El esquema de dos equipos usa tensor-parallel real: cada PC mantiene la mitad de los pesos y ambas calculan todas las capas en paralelo, con hilos dedicados que intercambian sumas parciales solapadas con el calculo. En DeepSeek V4.1 Flash, las tablas Engram (135 GB) permanecen en SSD del equipo principal y se leen por filas bajo demanda, mientras las capas (165 GB) se reparten entre los dos nodos. Para MiniMax M3.1 Flash y Mistral 5 Flash se reparte el modelo completo. Se soporta decodificacion especulativa con drafters (DSpark de 8 GB para DeepSeek, MTP interno para Mistral 5 Flash y Qwen3.6).
+Entre las innovaciones técnicas documentadas figuran: la ocultación del intercambio de sumas parciales tras el cómputo mediante hilos dedicados; dos modos de transporte USB4 (TCP/IP y conexión directa con el módulo de kernel onwxtp que combina dos cables); la lectura bajo demanda de tablas Engram desde el SSD del equipo principal para DeepSeek V4.1 Flash; y, desde la versión 2.9, la verificación agrupada de borradores especulativos DFlash-2 (verificación de 16 tokens en 98 ms frente a 75 ms por token individual). Existe soporte de tool calling desde la versión 2.2.1 y de entrada de imágenes desde la 2.3 mediante un proyector mmproj-F16.gguf de 0,97 GB.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno con contexto largo (hasta 1M tokens en DeepSeek V4.1 Flash).
-- Razonamiento con modo "pensar" activable o desactivable (en MiniMax M3.1 lo decide el modelo; en DeepSeek se controla desde la interfaz).
-- Generacion de codigo (se reportan 63 tok/s en ingles escribiendo codigo con DeepSeek V4.1 Flash en dos equipos).
-- Tool calling / function calling: soportado desde la version 2.2.1 en DeepSeek V4.1 y MiniMax M3.1.
-- Entrada de imagenes (vision): soportada desde la version 2.3 en DeepSeek V4.1 Flash mediante mmproj-F16.gguf (0,97 GB), con 0,4 a 2,6 segundos por imagen en la GPU del equipo principal. No soportada en MiniMax M3.1 Flash.
-- API compatible con OpenAI en http://localhost:8110/v1 y interfaz de chat en http://localhost:8110/chat.
-- Gestion de modelos desde bandeja del sistema y descarga integrada con fusion de GGUF divididos.
-- Ejecucion distribuida en dos PCs por USB4 (Linux), con transporte TCP/IP o transferencia cruda via modulo onwxtp.
-- Aceleracion hibrida GPU + NPU XDNA2 para lectura de prompt.
+- Generación de texto multi-turno, razonamiento (modo "pensar" activable o controlado por el modelo) y conversación de largo contexto.
+- Tool calling y function calling desde la versión 2.2.1, incluido en el modelo DeepSeek V4.1 Flash y MiniMax M3.1 Flash.
+- Entrada de imágenes en DeepSeek V4.1 Flash (versión 2.3, ~0,4-2,6 s por imagen en GPU), con codificador visual `mmproj-F16.gguf`.
+- Ejecución de modelos MoE de gran escala (DeepSeek V4.1 Flash 748B, Mistral 5 Flash 422B, MiniMax M3.1 Flash 428B) repartidos entre dos máquinas.
+- Decodificación especulativa con borradores DFlash-2 (Muse Glimmer 1.5 30B) y DSpark (DeepSeek V4.1 Flash).
+- Modo de dos equipos por USB4 con transporte TCP/IP o directo (onwxtp), con ajuste de pesos en SSD del equipo principal para tablas Engram.
+- Servidor HTTP con API compatible OpenAI en `/v1` y chat web en `http://localhost:8110/chat`.
+- Gestión de modelos desde la bandeja del sistema y descarga con ensamblado automático de GGUF divididos.
 
 ## Casos de uso
-
-- Ejecucion local de modelos de 400B a 750B en dos equipos Ryzen AI Max de 128 GB: permite correr MiniMax M3.1 Flash (144 GB en UD-Q2_K_XL) y DeepSeek V4.1 Flash (301 GB en UD-IQ2_XXS) sin servidores GPU dedicados, a 19 tok/s y 42-63 tok/s respectivamente.
-- Asistente de codigo con contexto de repositorio completo: DeepSeek V4.1 Flash con 1.048.576 tokens de contexto y tool calling permite cargar arboles de proyecto extensos (se miden 149 segundos de lectura de prompt para 196.000 tokens).
-- Analisis de documentos largos y conversaciones extensas: MiniMax M3.1 Flash con 65.536 tokens sostiene conversaciones de 30.000 tokens a 14 tok/s, util para resumen y Q&A sobre informes extensos.
-- Atencion al cliente automatizada en local: la API OpenAI-compatible en localhost:8110/v1 permite integrar el modelo en backends existentes sin salida a la nube, con tool calling para consultas a sistemas internos.
-- Procesamiento de imagenes en local con vision: DeepSeek V4.1 Flash con mmproj-F16 procesa imagenes en 0,4-2,6 s por imagen en la GPU del equipo principal, adecuado para clasificacion o extraccion de datos de capturas y documentos escaneados.
-- Laboratorio de investigacion en hardware de consumo: la combinacion GPU + NPU y el tensor-parallel sobre USB4 sirven para estudiar esquemas de particionado de modelos MoE y comparar latencias frente a llama.cpp RPC.
-- Despliegue de agentes multi-paso: el soporte de tool calling y razonamiento activable permite cadenas de llamadas a herramientas en entornos donde no se admite enviar datos a APIs externas.
+- Inferencia local de modelos de gran tamaño en hardware consumer: con dos Ryzen AI Max de 128 GB se ejecutan modelos de 144-301 GB que no caben en una sola máquina, a 19-63 tok/s según el modelo y la longitud de contexto.
+- Servidor privado de chat y API para empresas con equipos Strix Halo: la API compatible con OpenAI sigue el esquema `/v1` y la conversación se realiza sobre la ventana de contexto extendida del modelo ejecutado.
+- Atención al cliente con contexto prolongado sobre DeepSeek V4.1 Flash: hasta 1.048.576 tokens y 1.300-1.450 tok/s de lectura de prompt permiten mantener conversaciones muy extensas (4,8万 tokens en ~33 s de prefilling).
+- Automatización con agentes y tool calling: la compatibilidad de function calling en DeepSeek y MiniMax facilita orquestar herramientas y flujos multi-paso en local.
+- Análisis multimodal de documentos: el codificador `mmproj-F16.gguf` permite procesar imágenes (0,4-2,6 s por imagen) junto a texto en el mismo contexto.
+- Desarrollo y prototipado de código asistido: Muse Glimmer 1.5 30B rinde ~59 tok/s en generación de código en una sola máquina, ~73 tok/s con dos; útil para autocompletado y revisión local sin dependencia de nube.
+- Investigación sobre decodificación especulativa y paralelismo distribuido: la documentación aporta configuraciones comparadas frente a llama.cpp en una y dos máquinas, útil para estudiar rendimiento de borradores y transferencia por USB4.
+- Despliegue en infraestructura de dos estaciones: el modelo reside en el equipo principal y este envía la mitad por USB4 al auxiliar en cada carga (~2-3 min de inicialización), simplificando la gestión de ficheros.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible en el sentido de MMLU, HumanEval o GSM8K. Sí se incluyen mediciones de rendimiento de inferencia (tok/s) y de coincidencia de respuestas frente a llama.cpp:
 
-Rendimiento medido en la version 1.2.1 (un equipo: Ryzen AI 9 HX 470 con Radeon 890M y 64 GB; dos equipos: HX 470 + Ryzen AI 9 HX PRO 370):
+| Métrica | 1 Ryzen AI Max+ 395 | 2 Ryzen AI Max+ 395 |
+|---|---|---|
+| Muse Glimmer 1.5 30B (INT4, Q4_K) generación código / razón | ~59 / ~47 tok/s (sin borrador ~14) | ~73 tok/s (código) |
+| Muse Glimmer 1.5 30B carga de prompt | ~470 tok/s | ~650 tok/s |
+| Mistral 5 Flash 422B generación / prompt | no disponible | ~20-22 / ~350 tok/s (con MTP; 14 tok/s en división por capas) |
+| DeepSeek V4.1 Flash 748B generación / prompt | no disponible | 42-63 / ~1.300-1.450 tok/s (v2.7.1) |
+| MiniMax M3.1 Flash 428B generación / prompt | no aplica (no cabe) | ~19 / ~180-290 tok/s |
+| Carga de DeepSeek V4.1 Flash | no disponible | ~3 min (modelo solo en equipo principal) |
 
-| tok/s | onwx' 1 equipo | onwx' 2 equipos TCP/IP | onwx' 2 equipos crudo | llama.cpp 1 equipo | llama.cpp 2 equipos (RPC) |
-|---|---|---|---|---|---|
-| Nemotron 3.5 Bolt 74B-A9B generacion | 14,3 | 21,7 | 22,8 | 12,5 | 11,3 |
-| Qwen3.6 35B-A3B generacion | 25,2 | 36,9 | 38,6 | 24,4 | 22,1 |
-| Qwen3.6 35B-A3B generacion (MTP draft) | 33,9 | 45,6 | 47,4 | - | - |
-| Qwen3.8 27B generacion | 4,3 | 7,7 | 7,9 | 4,5 | 4,4 |
-| Nemotron prompt 8.000 tokens | 270 | 412 | 404 | 184 | 284 |
-| Qwen3.6 prompt 2.000 / 8.000 tokens | 1.018 / 1.043 | 1.342 / 1.500 | 1.357 / 1.488 | 528 / 503 | 715 / 729 |
-| Qwen3.8 27B prompt 2.000 tokens | 183 | 286 | 288 | 143 | 167 |
-
-DeepSeek V4.1 Flash (748B MoE, 16B activos) en dos Ryzen AI Max+ 395 de 128 GB: generacion 42-63 tok/s con drafter (33 tok/s sin el), lectura de prompt 1.300-1.450 tok/s (2,6 s para 3.400 tokens, 33 s para 48.000, 149 s para 196.000), carga en unos 3 minutos.
-
-MiniMax M3.1 Flash (428B MoE, 23B activos) en dos Ryzen AI Max+ 395: generacion ~19 tok/s (16 a 8.000 tokens, 14 a 30.000), lectura de prompt ~290 tok/s a 2.000 tokens, ~220 a 8.000 y ~180 a 30.000, carga en unos 2 minutos.
-
-Mistral 5 Flash Preview (422B MoE, 24B activos) en dos Ryzen AI Max+ 395: lectura de prompt ~350 tok/s, generacion 20-22 tok/s con MTP. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible; solo se reporta coincidencia casi exacta de los primeros 32 tokens frente a llama.cpp en CPU.
+Comparativa de coincidencia con llama.cpp en CPU sobre el mismo GGUF: 32/32 tokens iguales en los prompts probados con DeepSeek V4.1 (v2.7).
 
 ## Requisitos de hardware
-
-- GPU objetivo: AMD Radeon 8060S / 8050S (Ryzen AI Max, Strix Halo) y Radeon 890M / 880M (Ryzen AI 300), con NPU XDNA2 para la asistencia en lectura de prompt.
-- Modo un equipo: modelos de hasta ~22 GB GGUF (Nemotron 3.5 Bolt 74B-A9B) en 64 GB de memoria; modelos mas grandes no caben.
-- Modo dos equipos (Linux, Ubuntu 24.04 o superior): MiniMax M3.1 Flash requiere unos 74 GB por equipo mas ~4,9 GB de contexto; DeepSeek V4.1 Flash requiere ~79 GB en el equipo principal y ~97 GB en el auxiliar, mas SSD con unos 140 GB libres para las tablas Engram y un SSD con ~140 GB extra durante la fusion de GGUF.
-- No cabe en GPU de consumo convencionales (RTX 4090, etc.): el stack esta ligado a APUs AMD Ryzen AI y a memoria unificada.
-- Opciones de despliegue: instalador propio para Windows (PowerShell) y Linux (shell), API OpenAI-compatible, interfaz de chat y bandeja del sistema. No se menciona soporte para vLLM, TGI ni Ollama.
-- Latencia y throughput: ver tabla de benchmarks; lectura de prompt de 2.000 tokens en 1,5-2,6 s segun modelo y configuracion.
+- VRAM/vRAM unificada estimada: 11 GB por equipo para Nemotron 3.5 Bolt 74B-A9B; 68-79 GB para DeepSeek V4.1 Flash repartido (79 GB principal, 97 GB auxiliar con borrador); 74 GB por PC para MiniMax M3.1 Flash más 75 MB por 1.000 tokens de contexto.
+- GPU objetivo: Radeon 8060S/8050S (Ryzen AI Max, Strix Halo) y Radeon 890M/880M (Ryzen AI 300); NPU XDNA2 para acelerar la lectura de prompt. No hay soporte documentado para GPUs NVIDIA en esta información.
+- Configuración mínima práctica: una sola máquina Ryzen AI Max para modelos hasta ~30B en INT4; dos máquinas Ryzen AI Max de 128 GB para modelos de 422-748B.
+- Opciones de despliegue: instalación mediante `install.ps1` (Windows PowerShell) o `install.sh` (Ubuntu 24.04 o superior); servidor local en `localhost:8110` con API `/v1`; uso de llama.cpp como referencia compatible de los GGUF; motor gufo para DeepSeek V4.1 Flash.
+- Transporte USB4: TCP/IP directo o módulo de kernel `onwxtp` para transporte directo (dos cables); no requiere configuración manual de red en modo TCP/IP.
+- Latencia y throughput conocidos: 8 tok/s por hilo de verificación especulativa en Muse Glimmer (16 tokens en 98 ms), ~350 tok/s de prompt en Mistral 5 Flash con dos equipos, ~33 s para 48.000 tokens de prefilling y ~149 s para 196.000 tokens en DeepSeek V4.1.
 
 ## Comparativa con modelos similares
 
-| Criterio | onwx-dash | llama.cpp (RPC 2 equipos) | onwx (solo NPU) |
-|---|---|---|---|
-| Tipo | Runtime GPU + NPU + USB4 | Runtime CPU/GPU con RPC | Runtime solo NPU |
-| Modelos soportados | GGUF hasta 301 GB (DeepSeek V4.1 Flash) | GGUF hasta el limite de memoria | Modelos pequenos para NPU |
-| Contexto maximo | 1.048.576 tokens | No disponible | No disponible |
-| Generacion (Qwen3.6 35B-A3B, 2 equipos) | 38,6 tok/s (crudo) | 22,1 tok/s | No aplica |
-| Licencia | Apache 2.0 | MIT (llama.cpp) | Apache 2.0 |
-| Plataforma | Windows y Linux (2 equipos solo Linux) | Multiplataforma | Ryzen AI |
+| Runtime | Inferencia local | Reparto entre máquinas | Soporte NPU AMD | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| onwx' (onwx-dash) | Sí (GGUF) | Sí, tensor-parallel por USB4 | Sí (XDNA2, carga de prompt) | Apache 2.0 | Hugging Face (ryugyosoft/onwx-dash) |
+| llama.cpp | Sí (GGUF) | Sí, RPC por capas | No | MIT (proyecto upstream) | GitHub y Hugging Face |
+| onwx (mismo autor) | Sí, solo NPU | no disponible | Sí (XDNA2 exclusiva) | no disponible en la información | Hugging Face (ryugyosoft/onwx) |
+| gufo-org/gufo | Sí, motor DeepSeek | No documentado como runtime general | No documentado | no disponible | GitHub (gufo-org/gufo) |
+
+En la documentación del autor, llama.cpp con RPC por capas rinde menos que onwx' en modo de dos máquinas (Mistral 5 Flash: 14 vs 20-22 tok/s de generación; DeepSeek: ~250 vs ~350 tok/s de prompt).
 
 ## Limitaciones y advertencias
-
-- El modo de dos equipos solo funciona en Linux (Ubuntu 24.04 o superior) y requiere cable USB4; la transferencia cruda necesita el modulo de kernel onwxtp.
-- El stack esta restringido a APUs AMD Ryzen AI Max y Ryzen AI 300; no hay soporte para GPU NVIDIA, AMD discretas ni Apple Silicon.
-- Los pesos de los modelos no estan en este repositorio (4,0 GB): se descargan de terceros (Unsloth, ggml-org) y la calidad depende de esas cuantizaciones de 2 bits, con perdida esperable frente a pesos de mayor precision.
-- La coincidencia con llama.cpp es alta pero no exacta (cambia el orden de las sumas en el reparto de dos equipos).
-- No se publican evaluaciones de calidad (benchmarks academicos) ni datos de sesgo o alucinacion.
-- El soporte de vision solo existe para DeepSeek V4.1 Flash; MiniMax M3.1 Flash no admite imagenes.
-- La licencia Apache 2.0 cubre la aplicacion; los modelos descargados tienen sus propias licencias que deben verificarse antes de uso comercial.
-- El proyecto tiene 0 descargas y 4 likes en Hugging Face, con versiones muy recientes (2.8); la madurez en produccion es limitada y las cifras de rendimiento provienen de mediciones del propio autor.
+- Es un software de inferencia, no un modelo: cualquier uso debe evaluar por separado el modelo GGUF subyacente y su licencia (Muse Glimmer, Mistral 5, DeepSeek, MiniMax tienen términos propios).
+- El modo de dos máquinas depende de USB4 y de Ubuntu 26.04 en las pruebas; el módulo `onwxtp` añade una dependencia de kernel que puede requerir compilación o compatibilidad de versión.
+- La memoria de DeepSeek V4.1 Flash exige un SSD con espacio suficiente en el equipo principal para leer las tablas Engram (~140 GB adicionales durante el ensamblado de GGUF).
+- La descarga de deepseek y minimax dividida requiere espacio libre extra (~50-140 GB) para unir los ficheros.
+- No se documenta lista de idiomas ni evaluación de sesgos; la interfaz y documentación están en japonés e inglés, por lo que el soporte multilingüe depende del modelo cargado.
+- La coincidencia con llama.cpp no es exacta (orden de las sumas parciales distinto); es esperable divergencia en tareas sensibles al redondeo.
+- El rendimiento depende del modelo y del tipo de contenido (código frente a prosa) y puede caer con contextos largos (MiniMax: de 19 a 14 tok/s al pasar a 30.000 tokens).
+- La entrada de imágenes no está soportada en MiniMax M3.1 Flash y en llama.cpp sí en DeepSeek V4.1 Flash; comprobar compatibilidad por modelo antes de producción.
+- No se dispone de información sobre soporte de GPUs no AMD ni de hardware sin Ryzen AI; no asumir portabilidad fuera de las plataformas indicadas.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/ryugyosoft/onwx-dash
-- Version solo NPU: https://huggingface.co/ryugyosoft/onwx
-- Mistral 5 Flash Preview GGUF (ggml-org): https://huggingface.co/ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF
-- DeepSeek V4.1 Flash GGUF (Unsloth): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
-- MiniMax M3.1 Flash GGUF (Unsloth): https://huggingface.co/unsloth/MiniMax-M3.1-Flash-GGUF
-- Motor gufo-org/gufo (referenciado en la model card): no disponible como URL directa en la informacion proporcionada
+- Hugging Face: https://huggingface.co/ryugyosoft/onwx-dash
+- onwx (versión solo NPU): https://huggingface.co/ryugyosoft/onwx
+- Instalador Windows: https://huggingface.co/ryugyosoft/onwx-dash/resolve/main/install.ps1
+- Instalador Linux: https://huggingface.co/ryugyosoft/onwx-dash/resolve/main/install.sh
+- Modelos referenciados en la documentación:
+  - https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+  - https://huggingface.co/ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF
+  - https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+  - https://huggingface.co/unsloth/MiniMax-M3.1-Flash-GGUF
+- Motor gufo para DeepSeek V4.1: https://github.com/gufo-org/gufo (ruta `src/models/deepseek41flash`)
+- Servidor local de la aplicación: http://localhost:8110/chat y http://localhost:8110/v1

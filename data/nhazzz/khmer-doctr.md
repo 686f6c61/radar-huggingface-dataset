@@ -2,87 +2,111 @@
 
 ## Resumen
 
-`nhaZzz/khmer-doctr` es un modelo de reconocimiento óptico de caracteres (OCR) especializado en líneas de texto manuscrito en jemer (khmer), desarrollado por el usuario nhaZzz en el contexto de un curso de visión por computador de CADT. El modelo resuelve la transcripción de una única línea de texto por inferencia, convirtiendo una imagen de línea manuscrita en su cadena de texto correspondiente, con normalización NFC y limpieza de caracteres de ancho cero.
+khmer-doctr es un reconocedor de texto manuscrito en jemer (khmer) desarrollado por el usuario nhaZzz en el marco del curso de vision por computador de CADT. Se trata de un modelo CRNN (red convolucional recurrente) construido con la libreria docTR, formado por un extractor de caracteristicas VGG16 con normalizacion por lotes, una capa BiLSTM y decodificacion CTC voraz. Lee una linea de texto por imagen, no paginas completas.
 
-Técnicamente se basa en la implementación CRNN de docTR (`crnn_vgg16_bn`): un extractor de características VGG16 con normalización por lotes, seguido de una BiLSTM y entrenado con pérdida CTC y decodificación greedy. Se entrenó desde cero sobre 12.614 líneas verificadas de jemer procedentes de varias fuentes anotadas, y se descartó la inicialización con pesos preentrenados de docTR por ofrecer un CER de validación notablemente peor (35,3 % frente al 15,96 % del modelo desde cero).
+El modelo resuelve el problema del reconocimiento de escritura manuscrita en jemer, un idioma con alfabeto complejo y escasez de modelos publicos especializados. Se entreno desde cero sobre 12.614 lineas verificadas procedentes de cuatro fuentes, alcanzando un CER del 10,00 % en validacion y del 11,79 % en test con decodificacion voraz. El checkpoint ocupa 63 MB y el repositorio 0,1 GB, lo que facilita su despliegue en entornos con recursos limitados.
 
-Su relevancia radica en que el jemer es un idioma de bajos recursos con escasez de modelos OCR públicos de calidad, y este modelo publica pesos, vocabulario, configuración de preprocesado y métricas de evaluación de forma abierta bajo licencia MIT, lo que facilita su reutilización y su integración en pipelines de digitalización documental.
+Su relevancia actual es acotada pero concreta: es un modelo pequeno, de licencia MIT y con pesos publicados, orientado a un nicho linguistico poco cubierto. No obstante, el repositorio registra cero descargas y cero likes en el momento de la consulta, y la documentacion disponible no incluye informacion sobre parametros totales ni arquitectura de despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN (`doctr.models.crnn_vgg16_bn`): VGG16-BN + BiLSTM + CTC |
+| Arquitectura | CRNN: VGG16-BN como extractor de caracteristicas, BiLSTM y perdida CTC |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen a texto; entrada de imagen de altura 32 px y anchura entre 32 y 736 px) |
+| Longitud de contexto | no aplica; entrada de imagen con `input_shape=(3, 64, 128)` y `max_length=166` caracteres de salida |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | jemer (km) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch `.pth` (`doctr_scratch_best.pth`, 63 MB) |
+| Formato de pesos | PyTorch (`.pth`), checkpoint `doctr_scratch_best.pth` de 63 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura CRNN de docTR: un backbone VGG16 con normalización por lotes extrae características de la imagen de la línea, una BiLSTM modela la secuencia y la salida se entrena con pérdida CTC y se decodifica de forma greedy. El preprocesado convierte la imagen a escala de grises, aplica auto-contraste con recorte del 1 %, redimensiona a altura 32 manteniendo la relación de aspecto (anchura limitada a 32–736 px), replica a tres canales y normaliza. El texto se normaliza a NFC, se eliminan caracteres de ancho cero y se colapsan espacios.
+El modelo sigue el esquema `doctr.models.crnn_vgg16_bn`: un extractor VGG16 con normalizacion por lotes, seguido de una BiLSTM y entrenado con perdida CTC y decodificacion CTC voraz. El preprocesado convierte la linea a escala de grises, aplica autocontraste con recorte del 1 %, redimensiona a altura 64 manteniendo la relacion de aspecto (ancho recortado entre 32 y 1280), rellena con blanco a la derecha hasta un multiplo de 4, replica a tres canales y normaliza. El texto se normaliza a NFC, se eliminan caracteres de ancho cero y se colapsan espacios. Todos estos ajustes se leen desde el checkpoint.
 
-El entrenamiento se realizó desde cero en una GPU Kaggle T4 con 12.614 líneas verificadas de jemer: 1.606 del split de entrenamiento de la clase, 4.189 de Laysopanha (palabras y líneas cortas), 4.202 de SoyVitou y 2.891 de Thareah. Se usó AdamW con schedule coseno one-cycle (10 % de warm-up), learning rate 1e-3, weight decay 1e-4, clipping de gradiente 5, batch de 32, hasta 60 épocas con paciencia de 10 para early stopping, semilla 42 y aumentación ligera (rotación, shear, escala, brillo/contraste, desenfoque y ruido). La ejecución completa duró unos 56 minutos y el mejor CER de validación se alcanzó en la época 57.
+El entrenamiento se realizo desde cero sobre 12.614 lineas verificadas de jemer: 1.606 del split de entrenamiento de la clase, 3.915 de Laysopanha (palabras y lineas cortas), 4.202 de SoyVitou y 2.891 de Thareah. Se descartaron 274 imagenes de Laysopanha sin etiqueta de las 4.189 disponibles. No se usaron los splits de validacion y test de la clase. Se empleo AdamW con schedule coseno one-cycle (10 % de warm-up), tasa de aprendizaje 1e-3, weight decay 1e-4, recorte de gradiente 5, batch 32, hasta 80 epocas con paciencia de early stopping 12, semilla 42 y aumento de datos ligero (rotacion, shear, escala, brillo/contraste, desenfoque y ruido). La ejecucion duro 66 epocas, unas 3,8 horas en una GPU Kaggle T4, con mejor CER de validacion en la epoca 54.
+
+Como alternativa se probo la misma arquitectura partiendo de los pesos preentrenados de docTR, con peores resultados (CER de validacion 13,17 % y de test 15,93 % con decodificacion voraz), por lo que solo el modelo desde cero se integro en la demo. El notebook tambien evaluo una busqueda por haces con un modelo de lenguaje de 5-gramas de caracteres (alpha 0,6, beta 2,0, entrenado solo con las etiquetas de entrenamiento), que obtuvo CER de validacion 7,26 % y de test 8,27 %, aunque la demo usa decodificacion voraz.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito en jemer, una línea de texto por imagen.
+- Reconocimiento de texto manuscrito en jemer, una linea de texto por imagen.
 - Salida de texto normalizado en NFC, sin caracteres de ancho cero y con espacios colapsados.
-- Métricas de evaluación integradas (CER y WER, con desglose para texto puro en jemer y texto mixto).
-- Integración con la librería docTR y con el módulo `khmer_ocr` del proyecto (evaluación y descarga automática de pesos mediante `khmer_ocr.hub`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la lectura de imágenes de línea.
+- Reconocimiento de palabras cortas y lineas cortas, gracias a la incorporacion de los datos de Laysopanha.
+- Decodificacion CTC voraz por defecto; el notebook documenta ademas una variante con busqueda por haces y modelo de 5-gramas de caracteres.
+- No soporta tool calling ni function calling.
+- No dispone de modo de razonamiento extendido.
+- No tiene capacidad de vision general (clasificacion, deteccion, VQA) ni de audio.
+- Capacidad multilingue limitada al jemer; el CER en contenido mixto (15,71 % en test) indica un manejo peor de lineas con mezcla de escrituras.
 
 ## Casos de uso
 
-- Digitalización de manuscritos jemeres: el modelo transcribe líneas recortadas de documentos históricos o administrativos, y su entrenamiento sobre múltiples fuentes (Laysopanha, SoyVitou, Thareah y datos de clase) le permite generalizar a distintas manos y estilos de escritura.
-- Extracción de campos en formularios: integrado en un pipeline que primero detecta y recorta líneas con un detector de texto y luego pasa cada recorte por este modelo, se obtienen los valores manuscritos de formularios en jemer.
-- Archivado y búsqueda documental: al convertir imágenes de líneas en texto indexable, se habilita la búsqueda por palabras clave sobre acervos escaneados en jemer.
-- Evaluación académica de OCR de bajos recursos: el modelo publica CER y WER por split (validación y test) y predicciones en CSV, lo que lo convierte en una línea base reproducible para comparar futuros modelos de OCR en jemer.
-- Procesamiento por lotes en entornos con recursos limitados: con un checkpoint de 63 MB y una arquitectura CRNN ligera, puede ejecutarse en CPU o en GPU de gama media para digitalizar grandes volúmenes de líneas sin infraestructura pesada.
-- Aplicaciones educativas y de accesibilidad: transcripción de apuntes o ejercicios manuscritos en jemer para su conversión a texto digital y posterior lectura por síntesis de voz o corrección automática.
+- Digitalizacion de manuscritos historicos en jemer: el modelo reconoce lineas manuscritas y puede encadenarse con un detector de lineas de docTR para procesar documentos completos, segmentando la pagina en lineas y pasando cada una al reconocedor.
+- Transcripcion de formularios y registros administrativos manuscritos: con 63 MB de checkpoint y entrada fija de altura 64, puede desplegarse en CPU o en GPU de gama baja para procesar lotes de registros escaneados en entornos con presupuesto limitado.
+- Anotacion asistida de corpus jemer: el CER de validacion del 10,00 % y el de test del 11,79 % permiten usar el modelo como primera pasada de transcripcion y corregir manualmente los errores, reduciendo el coste frente a la transcripcion desde cero.
+- Investigacion en OCR de escrituras de baja representacion: al estar entrenado desde cero y con la configuracion documentada (semilla 42, hiperparametros, aumento de datos), sirve como linea base reproducible para comparar arquitecturas en jemer.
+- Integracion en pipelines de docTR: al usar la libreria `doctr` y publicar el reconocedor con su vocabulario y preprocesado en el checkpoint, puede registrarse como reconocedor alternativo de docTR sin reentrenamiento.
+- Extraccion de lineas cortas y palabras sueltas: los datos de Laysopanha aportan ejemplos de palabras y lineas cortas, por lo que es adecuado para reconocer etiquetas, titulos o campos breves en formularios y fichas.
+- Prototipado educativo: el proyecto nace de un curso universitario y su notebook y scripts de evaluacion (`python -m khmer_ocr.evaluate`) facilitan su uso como ejemplo didactico de CRNN con CTC.
 
 ## Benchmarks y rendimiento
 
+Resultados con decodificacion voraz, inferencia imagen a imagen, evaluados con `khmer_ocr.metrics`:
+
 | Split | n | CER | WER | CER jemer | CER mixto |
 |---|---|---|---|---|---|
-| Validación | 194 | 15,96 % | 75,40 % | 15,90 % | n/a |
-| Test | 217 | 19,96 % | 83,82 % | 19,99 % | 17,14 % |
+| val | 194 | 10,00 % | 63,69 % | 9,96 % | no disponible |
+| test | 217 | 11,79 % | 73,99 % | 11,75 % | 15,71 % |
 
-Como referencia interna del propio autor, la misma arquitectura inicializada con pesos preentrenados de docTR obtuvo un CER de validación del 35,3 % y de test del 40,5 %, claramente peor que el modelo entrenado desde cero. No se han publicado comparaciones con otros modelos OCR de jemer en la información disponible.
+El notebook reporta 9,90 % en validacion y 11,89 % en test porque decodifica en lotes rellenados hasta la linea mas ancha; el modelo es ligeramente sensible a ese relleno. Las cifras de la tabla proceden de la evaluacion sobre una sola imagen cada vez, igual que en la demo.
+
+Variantes evaluadas segun la informacion disponible:
+
+| Configuracion | CER val | CER test |
+|---|---|---|
+| Desde cero, decodificacion voraz | 10,00 % | 11,79 % |
+| Desde cero, busqueda por haces con 5-gramas de caracteres | 7,26 % | 8,27 % |
+| Pesos preentrenados de docTR, decodificacion voraz | 13,17 % | 15,93 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa 63 MB y la arquitectura CRNN con backbone VGG16-BN es ligera, por lo que la huella de memoria es reducida.
-- GPU recomendadas: el entrenamiento se realizó en una Kaggle T4; para inferencia son suficientes GPU de gama media o incluso CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo con unos pocos GB de VRAM, aunque no se publican cifras exactas.
-- Opciones de despliegue: librería docTR y el módulo `khmer_ocr` del proyecto (`python -m khmer_ocr.evaluate --model doctr --split val`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con un checkpoint de 63 MB en PyTorch en float32 el peso ronda los 250 MB, por lo que la inferencia imagen a imagen es viable en GPU de gama baja o incluso en CPU.
+- GPU de entrenamiento documentada: una T4 de Kaggle, con 66 epocas en unas 3,8 horas.
+- GPU recomendadas para inferencia: no disponible; por tamano del checkpoint es razonable en cualquier GPU con al menos 1-2 GB de VRAM, aunque no se han publicado mediciones.
+- Cabe en GPU de consumo: si, por el tamano del checkpoint (63 MB) y la entrada de altura 64, aunque no hay datos de rendimiento publicados.
+- Opciones de despliegue: libreria `doctr` y el paquete del proyecto `khmer_ocr` (`python -m khmer_ocr.evaluate --model doctr --split val`), con descarga automatica de pesos via `khmer_ocr.hub` en `models/doctr/weights/` o en `DOCTR_DIR`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo CRNN.
+- Latencia y throughput: no disponibles; solo se conoce la duracion del entrenamiento y que la inferencia del demo es imagen a imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | CER test | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nhaZzz/khmer-doctr | CRNN (VGG16-BN + BiLSTM + CTC) | Jemer | 19,96 % | MIT | Hugging Face (0 descargas, 0 likes) |
-| docTR CRNN preentrenado (inicialización usada por el autor) | CRNN (VGG16-BN + BiLSTM + CTC) | Multilingüe (sin jemer específico) | 40,5 % (en el mismo test) | MIT (librería docTR) | Disponible vía docTR |
-| Otros modelos OCR de jemer | no disponible | Jemer | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Parametros | Contexto / entrada | CER jemer | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| khmer-doctr (este modelo) | CRNN VGG16-BN + BiLSTM + CTC | no disponible | linea de imagen, `max_length` 166 | val 10,00 % / test 11,79 % | MIT | Hugging Face, 0 descargas |
+| docTR CRNN preentrenado | CRNN (pesos preentrenados de docTR) | no disponible | linea de imagen | val 13,17 % / test 15,93 % | no disponible | pesos publicados por docTR |
+| docTR KVQA / otros reconocedores de docTR | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks de otros modelos de OCR en jemer en la informacion proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- El modelo procesa una sola línea de texto por imagen; no incluye detección de líneas ni de regiones, por lo que requiere un paso previo de recorte o detección.
-- El WER es elevado (75,40 % en validación y 83,82 % en test), lo que indica que la segmentación en palabras y la exactitud a nivel de palabra son limitadas aunque el CER sea moderado.
-- El conjunto de evaluación es pequeño (194 líneas de validación y 217 de test), por lo que las métricas tienen alta incertidumbre estadística.
-- Los CSV de predicciones provienen de la ejecución del notebook y no de la evaluación con `python -m khmer_ocr.evaluate`, según indica el propio autor.
-- Soporte exclusivo de jemer; no se ha validado para otros idiomas ni para texto impreso.
-- Riesgo de alucinación y errores en escrituras manuscritas atípicas, ruido o imágenes de baja calidad, dado el tamaño moderado del conjunto de entrenamiento.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo se publica sin garantías y con 0 descargas y 0 likes, lo que refleja una validación externa nula.
-- No se dispone de información sobre sesgos ni sobre el rendimiento en dominios distintos a los del conjunto de entrenamiento.
+- Lee una sola linea de texto por imagen; no realiza deteccion ni segmentacion de lineas, por lo que requiere un detector previo en documentos de varias lineas.
+- El CER en contenido mixto (15,71 % en test) es notablemente peor que en jemer puro (11,75 %), lo que indica degradacion en lineas con mezcla de escrituras.
+- El WER es alto (63,69 % en validacion y 73,99 % en test), muy por encima del CER, lo que sugiere errores que afectan a palabras completas.
+- Sensibilidad al relleno en lotes: el notebook obtiene cifras ligeramente distintas de la evaluacion imagen a imagen.
+- El modelo de lenguaje de 5-gramas mejora el CER (7,26 % val, 8,27 % test) pero no esta integrado en la demo; la demo usa decodificacion voraz.
+- El notebook `notebooks/doctr_khmer_from_scratch_kaggle.ipynb` corresponde a una ejecucion anterior a 32 px y no a la version de 64 px publicada.
+- El entrenamiento excluyo 274 imagenes de Laysopanha sin etiqueta y no uso los splits de validacion y test de la clase, lo que puede limitar la representatividad de la evaluacion.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion, pero no existen garantias de idoneidad en produccion.
+- Sesgos conocidos: no disponibles. Dado el tamano del corpus (12.614 lineas de cuatro fuentes), la generalizacion a otras manos, estilos o calidades de escaneo no esta verificada.
+- Riesgo de alucinacion: propio de los modelos CTC, puede emitir transcripciones plausibles pero incorrectas en lineas borrosas o con ruido; no se han publicado tasas de error especificas por tipo de degradacion.
+- Adopcion practica muy baja: cero descargas y cero likes en el momento de la consulta, sin comunidad de mantenimiento documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nhaZzz/khmer-doctr
-- Repositorio GitHub del proyecto: mencionado en la model card (carpeta `models/doctr`, clave de registro `doctr`), sin URL explícita en la información disponible.
-- Notebook de entrenamiento: `notebooks/doctr_khmer_from_scratch_kaggle.ipynb` (en el repositorio del proyecto).
-- Librería docTR: no se proporciona URL en la información disponible.
+- Repositorio GitHub del proyecto: mencionado en la model card (carpeta `models/doctr`, clave de registro `doctr`), pero sin URL completa disponible en la informacion proporcionada.
+- Notebook de entrenamiento: `notebooks/doctr_khmer_from_scratch_kaggle.ipynb` (dentro del repositorio del proyecto, sin URL publica disponible).
+- Documentacion de docTR (libreria utilizada): no disponible en la informacion proporcionada.

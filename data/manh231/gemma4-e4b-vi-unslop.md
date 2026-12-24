@@ -1,91 +1,87 @@
 # manh231/gemma4-e4b-vi-unslop
 
 ## Resumen
+`manh231/gemma4-e4b-vi-unslop` es un ajuste fino (fine-tune) subido a Hugging Face por el usuario `manh231`, publicado bajo el identificador que sugiere una variante en vietnamita, aunque los metadatos y la model card solo declaran soporte para inglés. El modelo toma como base `unsloth/gemma-2-9b-it-bnb-4bit`, es decir, una versión cuantizada en 4 bits del Gemma 2 9B instruct de Google, y se ha entrenado con Unsloth y la librería TRL para obtener un entrenamiento aproximadamente 2 veces más rápido.
 
-`manh231/gemma4-e4b-vi-unslop` es un ajuste fino (finetune) del modelo `unsloth/gemma-4-E4B-it-unslop-bnb-4bit`, que a su vez deriva de la familia Gemma 4 en su variante E4B (efímera de 4B efectivos) en versión instruction-tuned. El autor, `manh231`, lo publica bajo licencia Apache 2.0 y lo entrena con la librería Unsloth y TRL de Hugging Face, lo que permite un entrenamiento aproximadamente el doble de rápido y con menor huella de memoria que un pipeline estándar.
+A nivel técnico, se trata de un transformer decoder-only de la familia Gemma 2 con 9.241.705.984 parámetros según los metadatos del Hub (pesos completos), pesos en formato safetensors y una ventana de contexto que no se explicita en la información disponible (Gemma 2 9B original soporta 8.192 tokens, pero no se confirma en esta ficha). El repositorio ocupa 34,5 GB, lo que refleja pesos sin cuantizar o artefactos de entrenamiento, y está etiquetado como compatible con text-generation-inference y con el pipeline `text-generation` de transformers.
 
-El modelo tiene 7.996.156.490 parámetros totales según los pesos en safetensors y un repositorio de 16 GB. El pipeline declarado es `image-text-to-text`, lo que indica que conserva la torre de visión del Gemma 4 original y acepta entradas multimodales (imagen y texto). La etiqueta `gemma4` y el nombre del checkpoint base confirman que se trata de un modelo de la generación Gemma 4, aunque la model card no detalla la arquitectura interna ni la longitud de contexto.
+Su relevancia es limitada y estrictamente experimental: cuenta con 123 descargas, 0 likes y una model card mínima sin datos de entrenamiento, dataset, benchmarks ni hiperparámetros. Es útil principalmente como ejemplo reproducible de fine-tuning cuantizado con Unsloth sobre Gemma 2, no como modelo listo para producción.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un checkpoint de investigación con 0 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados ni documentación técnica más allá de la plantilla estándar de Unsloth. Sirve como ejemplo de finetune ligero sobre Gemma 4 con cuantización 4-bit en el modelo base, pero no debe considerarse un modelo listo para producción sin una evaluación propia.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Gemma 4; detalles internos no disponibles |
-| Parametros totales | 7.996.156.490 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el modelo base está en bnb-4bit; el checkpoint publicado está en safetensors sin cuantizar declarada |
-| Idiomas soportados | en (inglés) según la model card |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer decoder-only (familia Gemma 2, tag `gemma2`) |
+| Parámetros totales | 9.241.705.984 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Modelo base cuantizado en 4 bits (bnb-4bit); cuantizaciones adicionales del modelo ajustado: no disponible |
+| Idiomas soportados | Inglés (`en`) según metadatos; el nombre sugiere vietnamita pero no está declarado |
+| Licencia | Apache 2.0 (según metadatos y model card) |
 | Formato de pesos | safetensors |
+| Librería / ecosistema | transformers, text-generation-inference, Unsloth |
+| Modelo base | `unsloth/gemma-2-9b-it-bnb-4bit` |
+| Tamaño del repositorio | 34,5 GB |
+| Descargas / likes | 123 / 0 |
 
 ## Arquitectura y entrenamiento
+La arquitectura corresponde a la familia Gemma 2 de Google: un transformer decoder-only con atención por ventanas deslizantes y atención global alternadas, normalización RMSNorm y mecanismos de atención agrupada (GQA). En esta ficha concreta, el autor ha partido de la versión instruct de 9B cuantizada en 4 bits mediante bitsandbytes (`unsloth/gemma-2-9b-it-bnb-4bit`) y ha aplicado un fine-tuning adicional con Unsloth y TRL, según indica la model card, con una mejora reportada de aproximadamente 2 veces en velocidad de entrenamiento.
 
-La información disponible no permite reconstruir la arquitectura interna más allá de lo que declara el pipeline: un modelo multimodal de tipo image-text-to-text de la familia Gemma 4, en su variante E4B. El checkpoint base es `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, es decir, una versión instruction-tuned cuantizada a 4 bits con bitsandbytes y preparada por Unsloth para entrenamiento eficiente. El finetune se realizó con Unsloth y TRL, lo que sugiere un ajuste supervisado (SFT) sobre el modelo base, aunque la model card no especifica el dataset, el número de tokens de entrenamiento, la composición de los datos ni si hubo etapas de RLHF o DPO adicionales.
-
-No se documentan innovaciones técnicas propias del finetune (decodificación especulativa, atención lineal, mezcla de expertos, etc.). La única innovación atribuible es el uso de Unsloth para acelerar el entrenamiento y reducir el uso de VRAM, un enfoque habitual en finetunes comunitarios sobre modelos Gemma. Cualquier afirmación sobre la arquitectura interna de Gemma 4 E4B (número de capas, cabezas de atención, dimensión oculta, tipo de atención) no está respaldada por la información proporcionada y debe consultarse en la documentación oficial de Google DeepMind.
+No se especifica en la documentación disponible el número de tokens de entrenamiento, la composición del dataset, la metodología de alineación (RLHF, DPO, SFT) ni hiperparámetros como tasa de aprendizaje o número de épocas. Tampoco se detallan innovaciones técnicas propias del ajuste. El único dato distintivo es el uso de QLoRA/entrenamiento sobre un modelo ya cuantizado en 4 bits, técnica que reduce requisitos de memoria a costa de una pequeña degradación potencial de calidad.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, heredada del modelo instruction-tuned base.
-- Procesamiento de entradas imagen-texto (pipeline `image-text-to-text`), lo que permite preguntas sobre imágenes y descripción de contenido visual.
-- Razonamiento de varios pasos y respuesta a instrucciones, siempre que el modelo base Gemma 4 E4B-it las soporte.
-- Soporte de tool calling y function calling: no confirmado en la información disponible; debe verificarse contra la documentación de Gemma 4.
-- Capacidades de agente y multi-step reasoning: no confirmadas en la información disponible.
-- Capacidades multilingües: la model card solo declara inglés (`en`), por lo que no se garantiza soporte de otros idiomas.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional en inglés, heredada del Gemma 2 9B instruct.
+- Razonamiento y respuesta a instrucciones, presumiblemente conservados tras el ajuste.
+- Generación de código y matemáticas básicas como capacidades derivadas del modelo base (no verificadas en el modelo ajustado).
+- Soporte de tool calling o function calling: no disponible en la información proporcionada.
+- Soporte para agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado; no se confirma vietnamita pese al sufijo `vi`.
+- Modo de razonamiento extendido o visión: no disponible.
 
 ## Casos de uso
-
-- Prototipado de asistentes multimodales: el modelo acepta pares imagen-texto, por lo que puede usarse para responder preguntas sobre capturas, diagramas o fotografías en un entorno de experimentación con Transformers.
-- Investigación sobre finetuning eficiente: sirve como referencia de cómo Unsloth y TRL permiten adaptar un Gemma 4 E4B cuantizado a 4 bits con recursos limitados, útil para reproducir pipelines de entrenamiento.
-- Generación de descripciones de imágenes en inglés: adecuado para tareas de captioning o alt-text en inglés, siempre que se valide la calidad con un conjunto propio.
-- Extracción de información de documentos escaneados: combinando la torre de visión con prompts de texto, puede extraer campos de facturas o formularios en inglés.
-- Base para experimentos de alignment: al ser un finetune sobre un instruction-tuned, puede emplearse como punto de partida para probar técnicas de SFT o DPO en modelos Gemma 4 pequeños.
-- Evaluación comparativa de finetunes comunitarios: útil en entornos de investigación para medir el impacto de un finetune ligero frente al checkpoint base en tareas concretas.
-- Chat multimodal de bajo coste en inglés: desplegable en una GPU de consumo mediante cuantización adicional, para demos internas o pruebas de concepto.
+- Experimentación educativa en fine-tuning cuantizado: sirve como caso de estudio para reproducir un pipeline de QLoRA con Unsloth y TRL sobre Gemma 2 9B en una sola GPU de consumo.
+- Prototipado de asistentes en inglés: puede usarse en demos locales de chat con contexto conversacional en inglés apoyándose en transformers y text-generation-inference.
+- Pruebas de comparación de calidad post-ajuste: útil como referencia para medir cuánto degrada o mejora un fine-tune sobre un modelo cuantizado en 4 bits frente al original.
+- Evaluación de adaptación lingüística: si se confirma la intención de adaptar Gemma 2 al vietnamita, este checkpoint puede servir como base para futuros experimentos con más datos en ese idioma.
+- Investigación sobre narrativa o estilos concretos: como el sufijo `unslop` sugiere un ajuste para reducir texto repetitivo o genérico, puede emplearse en estudios de destilación de estilo sobre textos en inglés.
+- Integración en entornos de laboratorio con transformers: al publicarse en formato safetensors, se puede cargar directamente con `transformers` para pruebas de humo, generación de respuestas cortas o evaluación automática en pipelines experimentales.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 8.000 millones de parámetros, en FP16 se necesitan aproximadamente 16 GB de VRAM solo para pesos, más overhead de activaciones y caché KV; en 4-bit (bnb o GGUF Q4) se reduce a unos 5-6 GB.
-- GPU recomendadas: A100 40 GB u H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado o para 8-bit; RTX 3090/4080 para 4-bit.
-- Cabe en GPU de consumo: sí, en 4-bit cabe en GPUs de 8 GB o más (RTX 3060 Ti, RTX 4060, etc.), siempre que se use cuantización GGUF o bnb.
-- Opciones de despliegue: Transformers (librería declarada), TGI (tag `text-generation-inference`), vLLM (si el modelo base lo soporta), llama.cpp/Ollama (requiere convertir a GGUF, no incluido en el repo).
-- Latencia y throughput estimados: no disponibles; dependen del hardware y la cuantización.
+- VRAM estimada: el repositorio contiene 34,5 GB de pesos en safetensors (equivalente a pesos sin cuantizar de 9B en fp16/bf16), por lo que cargar el modelo tal cual requiere del orden de 18-20 GB de VRAM en precisión de 16 bits, más overhead de área de activaciones y KV cache.
+- En cuantización de 4 bits (bnb): aproximadamente 6-8 GB de VRAM para pesos, con margen adicional de 2-4 GB según la longitud de contexto.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para inferencia a gran escala; RTX 4090 (24 GB) para cargar el modelo en fp16 con holgura o en 4 bits; RTX 3090 (24 GB) es suficiente en cuantización 4 bits.
+- GPU de consumo: sí cabe en RTX 4080/4090 y RTX 3090 en cuantización 4 bits; en tarjetas de 12 GB solo con cuantización más agresiva (no disponible como GGUF en este repo).
+- Opciones de despliegue: transformers, text-generation-inference (el repo tiene tag `endpoints_compatible`), Unsloth para reentrenamiento; vLLM, llama.cpp u Ollama no están documentados para este checkpoint.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| manh231/gemma4-e4b-vi-unslop | 7.996.156.490 | no disponible | apache-2.0 | Hugging Face, 0 descargas |
-| unsloth/gemma-4-E4B-it-unsloth-bnb-4bit (base) | no disponible en la información | no disponible | no disponible en la información | Hugging Face |
-| Gemma 3 4B IT (generación anterior) | ~4.000 millones | 128K (según documentación oficial de Gemma 3) | Gemma Terms of Use | Hugging Face, ampliamente usado |
-| Qwen2.5-VL-7B-Instruct | ~7.000 millones | 32K nativo (extensible) | Apache 2.0 | Hugging Face, muy usado |
+| manh231/gemma4-e4b-vi-unslop | 9,24B | No disponible | Apache 2.0 (según autor) | Hugging Face, 123 descargas |
+| unsloth/gemma-2-9b-it-bnb-4bit | 9,24B (4 bits) | 8.192 tokens (según Gemma 2) | Gemma Terms (no Apache) en el modelo original | Hugging Face, ampliamente usado |
+| google/gemma-2-9b-it | 9,24B | 8.192 tokens | Gemma Terms of Use | Hugging Face, referencia oficial |
+| gemma-2-9b-it ajustado por terceros (varios) | 9,24B | Variable | Variable | Comunidad de Hugging Face |
 
-La comparación con Gemma 3 y Qwen2.5-VL se ofrece como referencia de categoría (modelos multimodales de 4-8B), pero los datos de contexto y rendimiento de este finetune concreto no están publicados, por lo que la comparación cuantitativa no es posible.
+Rendimiento comparativo: no disponible, al no haber benchmarks publicados para este checkpoint.
 
 ## Limitaciones y advertencias
-
-- Modelo con 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación por parte de la comunidad.
-- Sin benchmarks publicados: no se puede afirmar que el finetune mejore o degrade las capacidades del checkpoint base.
-- Idioma limitado al inglés según la model card; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la falta de evaluación del finetune.
-- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento ni posibles sesgos introducidos.
-- Licencia Apache 2.0 declarada, pero el modelo base Gemma 4 puede estar sujeto a los términos de uso de Gemma; conviene verificar la compatibilidad antes de uso comercial.
-- El checkpoint base está cuantizado a 4 bits (bnb), lo que puede introducir pérdida de precisión respecto al modelo original en FP16.
-- No se documenta la longitud de contexto efectiva ni el soporte de tool calling, por lo que no debe asumirse en integraciones de agentes.
-- Repositorio de 16 GB: requiere espacio en disco considerable y una descarga lenta en conexiones modestas.
+- La model card es mínima: no hay información sobre dataset, hiperparámetros, duración ni evaluación. No se puede asumir calidad ni estabilidad en producción.
+- La licencia declarada es Apache 2.0, pero el modelo base de Google (Gemma 2) usa Gemma Terms of Use; conviene verificar si el fine-tune puede licenciarse como Apache 2.0 sin restricciones adicionales.
+- El sufijo `vi` sugiere vietnamita, pero el campo `language` solo declara `en`; no hay evidencia de que el modelo realmente funcione en vietnamita.
+- Riesgo de alucinación y degradación por doble cuantización: al partir de un modelo en 4 bits y reentrenar, puede aparecer pérdida de calidad frente al Gemma 2 9B-it original.
+- Contexto efectivo no documentado: si el ajuste sobre un modelo cuantizado modificó las capas de atención, el contexto de 8.192 tokens del modelo base no está garantizado.
+- Modelo con muy poca tracción (0 likes, 123 descargas): sin revisión comunitaria ni validaciones externas.
+- No dispone de capacidades de visión, audio ni tool calling documentadas.
+- Aviso para uso comercial: verificar la licencia real del modelo base Gemma 2 antes de desplegar.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/manh231/gemma4-e4b-vi-unslop
-- Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL de Hugging Face: https://github.com/huggingface/trl
-- Documentación de Gemma: https://ai.google.dev/gemma/docs
+- Hugging Face: https://huggingface.co/manh231/gemma4-e4b-vi-unslop
+- Modelo base en HF: https://huggingface.co/unsloth/gemma-2-9b-it-bnb-4bit
+- Repositorio Unsloth: https://github.com/unslothai/unsloth
+- Repositorio TRL: https://github.com/huggingface/trl
+- Documentación de Gemma 2 (Google): https://ai.google.dev/gemma/docs/core/model_card_2
+- Paper de Gemma 2: https://arxiv.org/abs/2408.00118 (referencia general del modelo base)

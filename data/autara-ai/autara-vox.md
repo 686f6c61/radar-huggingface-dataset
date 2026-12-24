@@ -1,106 +1,87 @@
 # autara-ai/Autara-Vox
 
 ## Resumen
+Autara-Vox es una suite de modelos de neurointerfaz desarrollada por Autara Research Labs que convierte senales neuronales no invasivas en habla o texto. Combina tres componentes: un decodificador de habla silenciosa libre (EMG facial y de mandibula a texto con vocabulario abierto en ingles), un alineador temporal cerebro-habla basado en CLIP temporal sobre EEG cortical, y un clasificador dual-stream de EEG puro y EMG subvocal para habla interna, pronunciada y visualizada.
 
-Autara-Vox es una arquitectura neuronal de decodificación de habla a partir de electroencefalografía (EEG) no invasiva, desarrollada por Autara Research Labs. El modelo aborda el problema de traducir actividad cortical y señales electromiográficas subvocales en representaciones de habla, separando explícitamente dos flujos: oscilaciones corticales puras (1–45 Hz) parcheadas en cuatro centros neuroanatómicos (Broca, Wernicke, occipital y prefrontal) y EMG articulatorio subvocal de mandíbula y rostro (50–200 Hz). Esta separación permite evaluar de forma aislada la contribución de cada componente mediante una compuerta de gating libre de fugas con modos `dual`, `pure_eeg` y `jaw_only`.
+El modelo resuelve dos problemas abiertos en interfaces cerebro-computador: la decodificacion de vocabulario abierto (sin vocabulario cerrado) a partir de EMG silencioso, y la alineacion de senales EEG con representaciones de habla mediante Wav2Vec 2.0 congelado. Es relevante porque publica resultados verificados Contra controles de ruido gaussiano, algo poco comun en la literatura BCI, y libera pesos y codigo bajo licencia MIT.
 
-El sistema se compone de un backbone basado en Conformer para la codificación de las señales EEG y un adaptador BART-base para la generación de texto, e incorpora sondas de verificación en vivo cada 10 épocas junto con controles de ruido gaussiano para validar que el aprendizaje no se debe a artefactos. Los resultados reportados se obtienen sobre 14.208 ensayos sincronizados de OpenNeuro (ds003655, ds003626 y ds004408), con métricas de clasificación y de recuperación de habla continua.
-
-Es relevante ahora porque propone una metodología verificable (controles de ruido, sondas periódicas, gating explícito) para una tarea con alto riesgo de fuga de información, y porque publica pesos entrenados y código reproducible bajo licencia MIT. No obstante, el rendimiento en decodificación de habla continua es todavía bajo (BLEU-1 en torno a 10–11, PER cercano al 89 %), lo que lo sitúa como una contribución de investigación más que como una herramienta lista para producción.
+La arquitectura combina un stem articulatorio temporal y log-STFT, una BiGRU de 2 capas empaquetada, un Conformer enmascarado de 4 capas, CTC a nivel de caracter y destilacion a nivel de frame contra Wav2Vec 2.0 (960 h) y Log-Mel a 62,5 Hz. El tamano del repositorio es de 0,9 GB, consistente con checkpoints PyTorch (`.pt`) y no con pesos en safetensors o GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder EEG) + adaptador BART-base (decoder de texto) |
+| Arquitectura | Conformer enmascarado (4 capas) + BiGRU empaquetada (2 capas) + stem dual temporal/log-STFT; alineador temporal CLIP con convoluciones dilatadas + Conformer; clasificador dual-stream con 4 centros corticales |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventanas de 62,5 Hz para Log-Mel y 50 Hz para alineacion temporal) |
+| Tipos de cuantizacion | no disponible (checkpoints `.pt` en punto flotante) |
+| Idiomas soportados | ingles |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (checkpoints) |
+| Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
+La suite integra tres modelos independientes. `AutaraVoxFreeSpeech` procesa EMG facial y de mandibula con un stem dual (tiempo y log-STFT), una BiGRU de 2 capas empaquetada y un Conformer enmascarado de 4 capas, con salida CTC de caracteres y destilacion a nivel de frame desde un Wav2Vec 2.0 congelado entrenado con 960 h de audio, ademas de supervision Log-Mel a 62,5 Hz. `AutaraVoxBrainSpeechAligner` emplea una capa de calibracion espacial por sujeto (`SubjectSpatialLayer`), gating cortical de 4 centros, convoluciones residuales dilatadas y Conformer, con alineacion CLIP a 50 Hz contra latentes de Wav2Vec 2.0. `AutaraVoxClassifier` segmenta el EEG en 4 centros neuroanatomicos (habla/Broca, auditivo/Wernicke, visual/occipital, memoria/prefrontal) con alineamiento euclideo (EA) no supervisado por sesion y supervision profunda independiente por stream.
 
-La arquitectura combina un encoder basado en Conformer para procesar las señales EEG y EMG, con un adaptador sobre BART-base para la generación de texto en la tarea de decodificación de habla continua. El diseño es de doble flujo: un flujo cortical puro (1–45 Hz) parcheado en cuatro centros neuroanatómicos (Speech/Broca, Auditory/Wernicke, Visual/Occipital y Memory/Prefrontal) y un flujo de EMG articulatorio subvocal (50–200 Hz). Una compuerta de gating con modos `dual`, `pure_eeg` y `jaw_only` permite aislar cada componente sin fugas de información entre flujos, y en el experimento de habla continua la compuerta aprendió a enrutar de forma autónoma entre el 96,4 % y el 99,7 % de la señal al centro auditivo.
-
-El entrenamiento se realizó sobre 14.208 ensayos sincronizados de tres conjuntos de OpenNeuro: ds003655 (memoria de trabajo verbal), ds003626 (habla interna, pronunciada con mandíbula y visualizada) y ds004408 (escucha de habla continua en bucle abierto, sin teacher forcing). Se incluyeron sondas de verificación en vivo cada 10 épocas y controles de EEG con ruido gaussiano aleatorio para descartar artefactos. No se especifica en la información disponible el número total de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO; el modelo es un sistema supervisado de clasificación y decodificación, no un LLM generativo de propósito general.
+El entrenamiento emplea datasets publicos: Gaddy & Klein EMG para habla silenciosa, `ds004408` (19 sujetos x 20 runs, 33.839 ventanas) para cerebro-habla, `ds003655` (48 sujetos + EA) para memoria de trabajo verbal y `ds003626` para las modalidades de habla interna, pronunciada y visualizada. Se aplican sondas de verificacion cada 10 epocas frente a controles de ruido gaussiano, lo que permite cuantificar la senal real por encima del azar. No se menciona RLHF ni DPO.
 
 ## Capacidades
-
-- Decodificación de habla interna, pronunciada y visualizada a partir de EEG (clasificación de tres modalidades).
-- Decodificación de habla continua en bucle abierto con recuperación de texto (Top-5, BLEU-1, ROUGE-L).
-- Clasificación de memoria de trabajo verbal en sujetos no vistos.
-- Separación explícita de componentes cortical y articulatorio mediante gating seleccionable.
-- Transferencia de representaciones desde un backbone preentrenado en memoria verbal hacia tareas de habla.
-- Verificación de integridad mediante sondas en vivo y controles de ruido gaussiano.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multimodales de visión, audio o vídeo.
-- Capacidad multilingüe limitada al inglés (`en`).
+- Decodificacion de habla silenciosa libre (vocabulario abierto de 7.353 palabras) a partir de EMG facial y de mandibula, con 77,7 % de exactitud de caracteres en frases no vistas.
+- Decodificacion de habla silenciosa pura (sin sonido) con 69,5 % de exactitud de caracteres en 141 frases no vistas.
+- Decodificacion de habla articulada con EMG vocalizado (81,0 % de exactitud de caracteres).
+- Alineacion temporal cerebro-habla (CLIP temporal a 50 Hz) sobre EEG cortical con Top-1 de 5,85 %, Top-5 de 15,74 % y Top-10 de 23,99 % en frases no vistas.
+- Clasificacion de memoria de trabajo verbal con 61,1 % de exactitud (60,4 % Macro-F1) en 9 sujetos no vistos.
+- Clasificacion de habla interna, pronunciada y visualizada con 60,9 % de exactitud en EEG puro (3 modalidades) y 68,9 % en EMG de mandibula para 4 palabras pronunciadas.
+- Gating de streams (`dual`, `pure_eeg`, `jaw_only`) con supervision profunda independiente y alineamiento euclideo no supervisado por sesion.
+- Generalizacion a sujetos no vistos en modo zero-shot (Top-5 de 12,29 % en `ds004408`).
+- Generacion de audio `.wav` mediante demo end-to-end (`scripts/demo_free_speech.py`).
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje generativo).
 
 ## Casos de uso
-
-- Investigación en interfaces cerebro-computadora (BCI) no invasivas: el modelo sirve como línea base reproducible para decodificar habla interna a partir de EEG con separación controlada de flujos cortical y articulatorio.
-- Estudios de neurociencia del lenguaje: la parcellación en cuatro centros (Broca, Wernicke, occipital, prefrontal) permite analizar la contribución de cada región a la decodificación, con resultados reportados de sinergia entre los cuatro centros (55,3 % conjunto frente a 37,6–45,5 % individuales).
-- Validación metodológica de pipelines EEG: las sondas cada 10 épocas y los controles de ruido gaussiano permiten auditar si una mejora en métricas se debe a señal neural real o a artefactos, útil para replicar experimentos.
-- Prototipado de sistemas de comunicación asistida: como prueba de concepto para personas con trastornos del habla, aunque el rendimiento actual (BLEU-1 ≈ 10–11, PER ≈ 89 %) no es suficiente para uso clínico.
-- Análisis de atención y escucha: el experimento de habla continua muestra cómo la compuerta enruta la señal al centro auditivo (96,4–99,7 %), lo que puede emplearse para estudiar estados de escucha atencional.
-- Reproducción y extensión de resultados: los checkpoints publicados (`autara_vox_speech_best.pt`, `exp1_inner_mem_transfer_best.pt`, `exp1_inner_scratch_best.pt`, `memory_pretrained_backbone.pt`) permiten reentrenar o adaptar el modelo a nuevos conjuntos de OpenNeuro con los scripts incluidos.
+- Comunicacion asistida para personas con ELA o sindrome de enclaustramiento: decodificacion de habla silenciosa en ingles con 69,5 % de exactitud de caracteres en frases no vistas, sin necesidad de estimulacion invasiva.
+- Rehabilitacion del habla tras accidente cerebrovascular: monitorizacion de habla interna y pronunciada con 60,9 % de exactitud en EEG puro y 68,9 % en EMG de mandibula, util para seguir la recuperacion por sesion.
+- Interfaz de control por pensamiento en entornos de asistencia: clasificacion de memoria de trabajo verbal en 9 sujetos no vistos con 61,1 % de exactitud, adecuada para seleccion de opciones discretas.
+- Investigacion en neurociencia del lenguaje: el alineador CLIP temporal permite mapear ventanas EEG de 50 Hz contra latentes de Wav2Vec 2.0 en 33.839 ventanas de `ds004408`.
+- Sistemas de comunicacion aumentativa en entornos silenciosos: el modelo de EMG silencioso funciona sin sonido, apropiado para entornos donde vocalizar no es posible.
+- Prototipado de BCI no invasivo en laboratorio: la suite incluye scripts de build de datasets, entrenamiento y demo con salida `.wav`, lo que acelera la reproduccion de resultados.
+- Evaluacion de senal frente a ruido: las sondas cada 10 epocas frente a controles gaussianos permiten auditar si un resultado supera el azar antes de llevarlo a produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre 14.208 ensayos sincronizados de OpenNeuro:
-
-| Experimento | Metrica | Autara-Vox | Control de ruido | Referencia interna |
-|---|---|---|---|---|
-| Exp 0 — Memoria de trabajo verbal (ds003655, sujetos no vistos) | Accuracy | 63,1 % | +16,8 % Macro-F1 sobre ruido | no disponible |
-| Exp 1 — Habla interna/pronunciada/visualizada (ds003626, sesión 3 no vista) | Accuracy 3 modalidades (dual + transferencia de memoria) | 69,1 % | +42,9 % sobre ruido | Pure EEG: 55,3 %; Jaw/EXG: 66,6 % |
-| Exp 1 — Macro-F1 (dual + transferencia) | Macro-F1 | 73,7 % | no disponible | no disponible |
-| Exp 1 — Pronunciada + mandíbula, 4 palabras | Accuracy | 68,3 % (2,7× azar) | no disponible | no disponible |
-| Exp 1 — Sinergia de 4 centros (solo EEG puro) | Accuracy conjunta | 55,3 % | no disponible | Visual 45,5 %; Auditivo 45,1 %; Speech 41,0 %; Memoria 37,6 % |
-| Exp 2 — Habla continua (ds004408, sin teacher forcing) | Top-5 | 3,66 % | +1,10 % vs ruido | no disponible |
-| Exp 2 — Habla continua | BLEU-1 | 9,92 | no disponible | Época 30 solo EEG: 11,48 |
-| Exp 2 — Habla continua | ROUGE-L | 11,14 | no disponible | Época 30 solo EEG: 11,77 |
-| Exp 2 — Habla continua (época 30, solo EEG) | PER | 88,74 % | no disponible | no disponible |
-| Exp 2 — Habla continua (época 30, solo EEG) | Diversidad | 18,75 % (3,6× ruido) | no disponible | no disponible |
-
-No se han publicado comparaciones con modelos externos de EEG-to-speech en la información disponible.
+| Experimento | Metrica | Autara-Vox v2 | Control de ruido |
+|---|---|---|---|
+| Exp 3 habla libre (563 frases no vistas) | Exactitud de caracteres | 77,7 % | CER 89,1 % |
+| Exp 3 habla silenciosa pura (141 frases) | Exactitud de caracteres | 69,5 % | CER 89,4 % |
+| Exp 3 EMG vocalizado (422 frases) | Exactitud de caracteres | 81,0 % | no disponible |
+| Exp 2 cerebro-habla (`ds004408`, 3.043 ventanas) | Top-1 / Top-5 / Top-10 | 5,85 % / 15,74 % / 23,99 % | 0,46 % / 2,66 % / 5,69 % |
+| Exp 2 cerebro-habla (358 ventanas zero-shot) | Top-5 / Top-10 | 12,29 % / 18,99 % | 3,07 % / 6,98 % |
+| Exp 0 memoria verbal (`ds003655`, 1.080 ensayos) | Exactitud / Macro-F1 | 61,1 % / 60,4 % | no disponible |
+| Exp 1 EEG puro 3 modalidades | Exactitud / Macro-F1 | 60,9 % / 62,2 % | no disponible |
+| Exp 1 EMG mandibula 4 palabras | Exactitud / Macro-F1 | 68,9 % / 68,0 % | 2,76x azar |
+| Exp 1 dual 4 palabras | Exactitud / Macro-F1 | 60,4 % / 61,4 % | no disponible |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,7 GB, lo que sugiere que los checkpoints caben holgadamente en GPUs de consumo, pero no se confirma el consumo en ejecución.
-- GPU recomendadas: no especificadas por el autor. El script de instalación apunta a CUDA 12.4 (`cu124`), por lo que se requiere una GPU NVIDIA compatible con CUDA 12.4.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio (0,7 GB), aunque no se confirma.
-- Opciones de despliegue: scripts propios en Python con PyTorch (`scripts/demo_thought_to_speech.py`, `scripts/train_inner_speech.py`, `scripts/train_speech_decoder.py`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita. Con un repositorio de 0,9 GB y checkpoints PyTorch en punto flotante, la inferencia cabe en GPUs de consumo de 8-16 GB; no se especifica la precision de los pesos.
+- GPU recomendadas: no disponibles; el ejemplo de instalacion usa `torch` con `cu124`, por lo que se asume un entorno NVIDIA con CUDA 12.4.
+- GPU de consumo: cabe previsiblemente en RTX 3060, RTX 4070 y RTX 4090 por el tamano del repositorio, aunque no hay confirmacion del autor.
+- Despliegue: scripts propios de Python (`scripts/demo_free_speech.py`, `scripts/train_*.py`), con `uv` y `pytest`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No se dispone en la información proporcionada de modelos comparables de EEG-to-speech con los que contrastar parámetros, contexto, rendimiento o licencia. La model card únicamente compara variantes internas del propio sistema (pure EEG, jaw/EXG y dual-stream), no con alternativas externas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Autara-Vox | no disponible | no disponible | Exp 1: 69,1 % accuracy (3 modalidades); Exp 2: BLEU-1 9,92 | MIT | Hugging Face |
-| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con modelos equivalentes en la informacion disponible. Para contexto, los modelos de EMG a habla como el de Gaddy & Klein sobre el mismo dataset suelen reportar exactitudes de caracteres en el rango de 60-80 % en vocabulario abierto, pero no se dispone de cifras verificables en esta ficha. En EEG-habla, los enfoques habituales basados en clasificacion de vocabulario cerrado no son directamente comparables con la alineacion CLIP temporal de Autara-Vox.
 
 ## Limitaciones y advertencias
-
-- Rendimiento bajo en decodificación de habla continua: BLEU-1 en torno a 9,92–11,48, ROUGE-L 11,14–11,77 y PER del 88,74 %, insuficiente para aplicaciones de comunicación reales.
-- Top-5 de recuperación de solo 3,66 % en el mejor checkpoint, lo que indica una capacidad de recuperación léxica muy limitada.
-- Entrenado exclusivamente en inglés (`en`); no hay evidencia de generalización a otros idiomas.
-- Resultados dependientes de tres conjuntos concretos de OpenNeuro (ds003626, ds004408, ds003655); la generalización a otras cohortes, equipos de EEG o paradigmas no está demostrada.
-- Riesgo de fuga de información entre flujos si no se respeta la compuerta de gating; el propio diseño incluye controles de ruido precisamente por este motivo.
-- No es un modelo de lenguaje generativo: no soporta tool calling, agentes ni razonamiento multi-paso, por lo que no debe evaluarse con benchmarks de LLM.
-- Uso clínico o médico no validado; la model card lo etiqueta como `medical` y `neuroscience`, pero no se reportan ensayos clínicos ni certificaciones.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia MIT: permite uso comercial, pero al tratarse de datos EEG de sujetos humanos, el uso práctico está sujeto a las condiciones éticas y de privacidad de los conjuntos OpenNeuro originales.
-- Ausencia de pipeline declarado en Hugging Face y de documentación sobre cuantización o formatos alternativos a PyTorch `.pt`.
+- Sesgos conocidos: no disponibles; el entrenamiento se limita a corpus en ingles y a un numero reducido de sujetos por experimento.
+- Riesgo de alucinacion: no aplica a un modelo generativo de lenguaje, pero la decodificacion CTC puede producir palabras plausibles distintas de la intencion del sujeto, como muestra el ejemplo `"did you thing guont excepmte wey bridge"`.
+- Limitaciones de idioma: solo ingles; no hay soporte multilingue.
+- Limitaciones de contexto: las ventanas son fijas (62,5 Hz en Log-Mel, 50 Hz en alineacion temporal) y el rango de procesamiento continuo no se especifica.
+- Restricciones de licencia: MIT, permite uso comercial con atribucion; los datasets subyacentes (`ds004408`, `ds003655`, `ds003626`, Gaddy & Klein EMG) tienen sus propias condiciones que deben respetarse.
+- Caveats para produccion: las exactitudes de 60-77 % en tareas de habla silenciosa y los Top-1 de 5,85 % en cerebro-habla son insuficientes para uso clinico directo; el modelo esta pensado para investigacion. Requiere calibracion por sujeto (`SubjectSpatialLayer`, EA) lo que implicita una fase de sesion de calibracion. No hay datos de latencia, throughput ni estabilidad a largo plazo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/autara-ai/Autara-Vox
-- Manuscrito IEEE incluido en el repositorio: `paper/autara_vox_paper.pdf`
-- Resultados de sondas en vivo: `paper/results/*_probe_ep*.json`
-- Conjuntos de datos OpenNeuro referenciados: ds003626, ds004408, ds003655 (no se proporcionan URL directas en la información disponible)
-- Repositorio de código y scripts de entrenamiento: incluido en el propio repositorio de Hugging Face (no se proporciona URL separada)
+- Hugging Face: https://huggingface.co/autara-ai/Autara-Vox
+- Paper (incluido en el repositorio): `paper/autara_vox_paper.pdf`
+- Resultados de sondas: `paper/results/*_probe_ep*.json`
+- Repositorio de codigo: no disponible como URL independiente; se distribuye dentro del repositorio de Hugging Face
+- Demo: `scripts/demo_free_speech.py`
+- Datasets de referencia mencionados: Gaddy & Klein EMG, `ds004408`, `ds003655`, `ds003626`

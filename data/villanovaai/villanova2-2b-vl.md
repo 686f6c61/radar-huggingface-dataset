@@ -2,90 +2,107 @@
 
 ## Resumen
 
-Villanova2-2B-VL es un modelo de lenguaje y visión (vision-language) de 2.826.553.344 parámetros (aproximadamente 2,8 mil millones) desarrollado por VillanovaAI. Se trata de un fine-tuning multimodal del modelo base VillanovaAI/Villanova2-2B-Base, orientado a tareas de comprensión de imagen y texto, con especial énfasis en comprensión de documentos y OCR. Su pipeline en Hugging Face es image-text-to-text y utiliza la arquitectura qwen3_vl, lo que lo sitúa en la familia de modelos multimodales derivados de Qwen3-VL.
+Villanova2-2B-VL es un modelo de lenguaje y visión (vision-language model) compacto de 2,83B de parámetros desarrollado por Villanova.AI, diseñado específicamente para la lectura, comprensión y transformación de documentos en inglés, italiano, alemán, español y francés. Construye sobre el modelo de lenguaje denso Villanova2-2B-Base (2,411B de parámetros, preentrenado desde cero con 4,7T de tokens) y le añade un codificador visual ViT de 0,306B de parámetros inicializado desde Qwen3-VL-4B-Instruct, siguiendo la arquitectura Qwen3-VL (`Qwen3VLForConditionalGeneration`).
 
-El modelo está diseñado para un contexto europeo: soporta inglés, italiano, alemán, español y francés, y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. Su tamaño compacto (2,8B parámetros) lo hace apto para despliegue en hardware de gama media, incluyendo GPUs de consumo, lo cual es relevante para equipos que necesitan procesar documentos e imágenes sin depender de infraestructura de gran escala.
+El modelo resuelve el problema del procesamiento documental multimodal en entornos europeos con requisitos de coste y despliegue en hardware modesto. Se ha entrenado en 4 etapas con 12.552.155 ejemplos y 7.360.035 imágenes únicas, totalizando 21,3B de tokens. Su relevancia actual radica en combinar una ventana de contexto de 32.768 tokens (según la configuración de despliegue en vLLM), licencia Apache 2.0 y pesos abiertos de una familia europea, lo que facilita su uso en aplicaciones de OCR, extracción estructurada y atención al ciudadano/empresa sin depender de modelos propietarios estadounidenses.
 
-La relevancia actual del modelo radica en la combinación de multimodalidad, soporte multilingüe europeo y un tamaño reducido, en un momento en el que la comprensión de documentos (facturas, formularios, capturas, PDFs escaneados) es una de las aplicaciones más demandadas en entornos empresariales. El acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+El modelo se publica bajo peso abierto (open weight & data), con el entrenamiento documentado fuente por fuente, y dispone de una versión cuantizada GGUF para inferencia en el borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_vl (transformer multimodal vision-language) |
-| Parametros totales | 2.826.553.344 (aproximadamente 2,8B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, it, de, es, fr |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Vision-language model basado en Qwen3-VL (`Qwen3VLForConditionalGeneration`): LM denso Villanova2-2B-Base + ViT Qwen3-VL de 0,306B |
+| Parametros totales | 2.826.553.344 (2,83B) — LM 2,411B + ViT 0,306B + proyección |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (configuración `--max-model-len 32768` en vLLM) |
+| Tipos de cuantizacion | GGUF (versión Villanova2-2B-VL-GGUF, disponible en Q8_0 y otras variantes); soporte nativo de bfloat16 en transformers |
+| Idiomas soportados | Inglés, italiano, alemán, español, francés |
+| Licencia | Apache 2.0 (pesos y datos abiertos) |
+| Formato de pesos | safetensors (repo 5,7 GB), GGUF para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura qwen3_vl, una arquitectura transformer multimodal que combina un codificador visual con un modelo de lenguaje para tareas de image-text-to-text. Al estar etiquetado como fine-tuning del modelo VillanovaAI/Villanova2-2B-Base, se infiere que el entrenamiento parte de un modelo base de lenguaje al que se le incorpora la capacidad visual mediante ajuste fino supervisado sobre datos multimodal. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo combina un modelo de lenguaje denso preentrenado desde cero (Villanova2-2B-Base, 2.411B parámetros, 4,7T tokens de preentrenamiento) con un codificador visual ViT de 0,306B de parámetros inicializado desde Qwen3-VL-4B-Instruct (Apache 2.0), al que se añade una proyección multimodal. El procesador codifica cada imagen en entre 2.304 y 3.328 tokens visuales (un token por cada bloque de 32×32 píxeles tras un merge 2×2), lo que permite manejar páginas de documento a alta resolución; las imágenes más pequeñas se reescalan.
 
-Las etiquetas del modelo incluyen referencias a dos artículos en arXiv (arxiv:2610.22086 y arxiv:2604.18347), que probablemente documentan la metodología de entrenamiento y evaluación, aunque su contenido no está disponible en la información proporcionada. Tampoco se detallan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+El entrenamiento multimodal se realizó en 4 etapas con 12.552.155 ejemplos y 7.360.035 imágenes únicas, totalizando 21,3B de tokens. Los datos de entrenamiento están documentados fuente por fuente. La model card no detalla explícitamente el uso de RLHF o DPO, aunque el modelo es instruction-tuned y se evalúa con decodificación greedy por defecto. El chat template añade un mensaje de sistema por defecto ("You are Villanova, a helpful AI assistant built by Villanova.AI.") cuando no se proporciona uno. No se indica el uso de técnicas como decodificación especulativa o attention lineal.
 
 ## Capacidades
 
-- Generación de texto e imagen a texto (image-text-to-text) de forma conversacional.
-- Comprensión de documentos: extracción de información de facturas, formularios, recibos y PDFs escaneados.
-- OCR (reconocimiento óptico de caracteres) en imágenes y documentos.
-- Capacidades multilingües en inglés, italiano, alemán, español y francés.
-- Comprensión de imágenes genéricas (descripción, respuesta a preguntas visuales).
-- Soporte de conversación multi-turno (etiqueta conversational).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión, audio u otras capacidades especiales: solo visión confirmada; el resto no disponible.
+- Generación de texto y descripción multimodal a partir de texto e imágenes.
+- Transcripción de documentos a texto o Markdown (mono y multipágina).
+- OCR y extracción de claves/valores y entidades nombradas de documentos de negocio.
+- Resumen y traducción de páginas y documentos en inglés, italiano, alemán, español y francés.
+- Preguntas y respuestas sobre páginas, tablas y gráficos.
+- Comprensión de documentos (document-understanding) con pipeline `image-text-to-text`.
+- Conversación multi-turno con plantilla de chat y mensaje de sistema por defecto.
+- Soporte de despliegue con vLLM, transformers y llama.cpp (vía GGUF).
+- Multilingüismo limitado a los cinco idiomas europeos declarados.
 
 ## Casos de uso
 
-- Digitalización de facturas y recibos: el modelo puede recibir la imagen de una factura y extraer campos estructurados (importes, fechas, emisor) en varios idiomas europeos, lo que lo hace adecuado para pipelines de contabilidad automatizada.
-- Procesamiento de formularios administrativos: en entornos públicos o bancarios, puede leer formularios escaneados en español, francés, italiano o alemán y devolver los datos en texto estructurado, reduciendo la introducción manual.
-- OCR multilingüe en archivos históricos o corporativos: al soportar cinco idiomas, puede transcribir documentos escaneados con mezcla de idiomas europeos, útil en archivos y gestorías.
-- Atención al cliente con soporte visual: un usuario puede enviar una captura de pantalla o una foto de un producto defectuoso y el modelo responde en su idioma, gestionando conversaciones multi-turno.
-- Accesibilidad: descripción de imágenes y lectura de documentos para personas con discapacidad visual, generando descripciones en el idioma del usuario.
-- Moderación de contenido visual en plataformas: clasificación y descripción de imágenes subidas por usuarios, con capacidad de responder en varios idiomas europeos.
-- Extracción de datos de tickets de compra para programas de fidelización: el modelo lee la imagen del ticket y devuelve los ítems y precios, integrándose en un backend mediante la API de transformers.
+- Digitalización de facturas y albaranes: el modelo puede extraer número, fecha y total en formato JSON (así se muestra en el ejemplo de la model card), adecuado por su entrenamiento específico en extracción de claves/valores.
+- Procesamiento de contratos y documentos legales: transcripción a Markdown y resumen de páginas multipágina, apoyado en la ventana de contexto de 32.768 tokens y el codificador de 2.304-3.328 tokens por imagen.
+- Atención al ciudadano en administración pública europea: clasificación y respuesta sobre formularios e instancias en los cinco idiomas declarados, con licencia Apache 2.0 que facilita el despliegue público.
+- OCR y digitalización en archivos: lectura de tablas y gráficos para extracción estructurada en bases de datos, adecuado por la resolución visual y el pipeline document-understanding.
+- Traducción de documentos entre EN/IT/DE/ES/FR: el modelo traduce y resume páginas directamente, sin dependencias de modelos adicionales y con pesos abiertos.
+- Asistentes de lectura de correspondencia empresarial: clasificación de correo escaneado y extracción de datos en pipelines internos, con opción de cuantización GGUF para despliegue en el borde.
+- Fine-tuning domain-specific: como base para adaptar a dominios concretos (sanidad, banca, seguros) gracias a pesos y datos abiertos y licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Benchmark | Resultado Villanova2-2B-VL |
+|---|---|
+| MDU-18 | 58,5 |
+| MMMU | 30,7 |
+| TextVQA | 57,5 |
+
+No se han publicado en la información disponible resultados comparativos de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) ni cifras de modelos alternativos en la misma tabla. Los tres valores anteriores son los únicos aportados por la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 2,8B parámetros en safetensors (aproximadamente 5,7 GB de repo), la inferencia en fp16 requiere alrededor de 6 GB de VRAM; en cuantización de 8 bits, aproximadamente 3-4 GB; en 4 bits, aproximadamente 2 GB (estimaciones orientativas, no confirmadas en la información disponible).
-- GPU recomendadas: para fp16, una GPU con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090); para cuantización, GPUs de 4-8 GB.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060 Ti, RTX 4070 y superiores, así como en GPUs de 8 GB con cuantización.
-- Opciones de despliegue: transformers (librería oficial); vLLM, llama.cpp, Ollama y TGI no están confirmados en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bfloat16 (pesos 2,83B): aproximadamente 5,7-7 GB, según el repo de 5,7 GB y el overhead de activaciones y KV-cache.
+- VRAM con cuantización GGUF Q8_0: en torno a 3-4 GB; cuantizaciones menores (Q4) reducirían más el consumo, aunque la model card solo muestra Q8_0 como ejemplo.
+- GPU recomendadas: tarjetas consumer con 8-12 GB (RTX 3060, RTX 4060, RTX 4070, RTX 4090) pueden ejecutar bfloat16 o GGUF; para mayor concurrencia o contexto largo se recomienda A100/H100 o L40.
+- Despliegue: transformers 4.57, 5.17, 5.19 y 5.20; vLLM 0.32 con `--max-model-len 32768 --limit-mm-per-prompt '{"image": 8}'`; llama.cpp (fuente de la versión GGUF) vía `llama cli -hf VillanovaAI/Villanova2-2B-VL-GGUF:Q8_0`.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota de coste visual: cada imagen consume 2.304-3.328 tokens, por lo que prompts multipágina son costosos en cómputo y memoria; reducir la resolución mínima de imagen abarata prompts largos a cambio de precisión en páginas densas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Multilingue | Disponibilidad |
+| Modelo | Parámetros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Villanova2-2B-VL | 2,8B | no disponible | Apache 2.0 | en, it, de, es, fr | gated en Hugging Face |
-| Qwen2-VL-2B | 2B | 32K (según documentación pública de Qwen) | Apache 2.0 | multilingüe amplio | abierto en Hugging Face |
-| SmolVLM-2B | 2B | no disponible | Apache 2.0 | principalmente inglés | abierto en Hugging Face |
-| InternVL2-2B | 2B | no disponible | MIT | multilingüe | abierto en Hugging Face |
+| Villanova2-2B-VL | 2,83B dense | 32.768 (config vLLM) | MDU-18 58,5; MMMU 30,7; TextVQA 57,5 | Apache 2.0 | Hugging Face, vLLM, llama.cpp |
+| Qwen3-VL-4B-Instruct | ~4B | no disponible en la información | no disponible en la información | Apache 2.0 | Hugging Face |
+| Villanova2-2B-Base | 2,411B dense | no disponible en la información | no disponible en la información | Apache 2.0 | Hugging Face |
+| Villanova2-15B-A3B-VL | 15,5B total / 3,9B activos (MoE) | no disponible en la información | no disponible en la información | Apache 2.0 | Hugging Face |
 
-Nota: los datos de los modelos comparativos provienen de documentación pública general y pueden variar; no se dispone de comparaciones de rendimiento directas con Villanova2-2B-VL.
+La model card señala que, en lectura de texto en escenas de fotos naturales, otros modelos de 2B son claramente más fuertes (TextVQA 57,5), y que el modelo no rinde bien en razonamiento visual multietapa ni STEM de nivel universitario (MMMU 30,7). No se proporcionan cifras comparativas adicionales.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede retrasar la integración en pipelines automatizados.
-- No se dispone de información sobre sesgos conocidos; al entrenarse con datos multilingües europeos, es probable que herede sesgos de dichas fuentes, pero no está documentado.
-- Riesgo de alucinación: como todo modelo generativo, puede inventar texto en tareas de OCR o extracción de datos, especialmente con imágenes de baja calidad; se recomienda validación posterior.
-- Longitud de contexto no documentada: limita la planificación para documentos extensos o conversaciones largas.
-- Idiomas limitados a cinco (en, it, de, es, fr): no se garantiza un rendimiento adecuado en otras lenguas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del acceso gated y las obligaciones de atribución.
-- No se han publicado benchmarks en la información disponible, por lo que no es posible evaluar su rendimiento frente a alternativas sin pruebas propias.
-- El modelo base es Villanova2-2B-Base, de menor tamaño que alternativas de 7B o superiores; puede tener menor capacidad de razonamiento complejo.
+- Riesgo de alucinación y errores en extracción de datos en documentos densos o de baja resolución.
+- Limitado a inglés, italiano, alemán, español y francés; los idiomas fuera de esos cinco no tienen calidad garantizada.
+- No apto para razonamiento visual multietapa ni preguntas STEM de nivel universitario (MMMU 30,7).
+- No apto para lectura de texto en escenas en fotografías naturales; otros modelos de 2B son más fuertes (TextVQA 57,5).
+- No soporta comprensión de vídeo.
+- No debe usarse en decisiones críticas o de alto riesgo sin revisión humana.
+- El coste de tokens visuales por imagen (2.304-3.328) encarece prompts multipágina.
+- La licencia Apache 2.0 del modelo es permisiva, pero los datasets de entrenamiento tienen cada uno sus propios términos; el usuario debe revisar las condiciones de cada fuente de datos.
+- El codificador visual proviene de Qwen3-VL-4B-Instruct (Apache 2.0), por lo que las limitaciones de ese ViT pueden heredarse.
+- No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K), lo que dificulta comparar con modelos de propósito general.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VillanovaAI/Villanova2-2B-VL
+- Modelo en Hugging Face: https://huggingface.co/VillanovaAI/Villanova2-2B-VL
+- Versión GGUF: https://huggingface.co/VillanovaAI/Villanova2-2B-VL-GGUF
 - Modelo base: https://huggingface.co/VillanovaAI/Villanova2-2B-Base
-- Paper 1: https://arxiv.org/abs/2610.22086
-- Paper 2: https://arxiv.org/abs/2604.18347
+- Informe técnico (arXiv 2612.35911): https://arxiv.org/abs/2612.35911
+- Otros papers de la familia citados en tags: arxiv:2610.22086, arxiv:2604.18347
+- Familia de modelos:
+  - https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-Base
+  - https://huggingface.co/VillanovaAI/Villanova2-15B-A3B
+  - https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-VL
+- Codificador visual base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Repositorio de assets: https://huggingface.co/spaces/VillanovaAI/README

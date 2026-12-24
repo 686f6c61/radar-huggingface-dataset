@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit",
   "created_at": "2026-12-06T08:49:37.000Z",
-  "updated_at": "2026-12-23T07:02:37.000Z",
+  "updated_at": "2026-12-23T20:21:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

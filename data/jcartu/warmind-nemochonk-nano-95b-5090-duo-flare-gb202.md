@@ -2,109 +2,98 @@
 
 ## Resumen
 
-WARMIND NemoChonk Nano-95B 5090 DUO (`gb202`) es un checkpoint cuantizado y empaquetado por el usuario jcartu para ejecutar el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` (95B parametros totales, 7B activos, arquitectura MoE) sobre dos GPU consumer RTX 5090 de 32 GB cada una (64 GB de VRAM total). El paquete se distribuye como "core" del runtime propietario Flare (version 0.7.7 o superior) en formato safetensors de 8 bits, con un tamano de repositorio de 58,1 GB.
+WARMIND-NemoChonk-Nano-95B-5090-DUO-FLARE-gb202 es un checkpoint derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview` (modelo de la familia Mistral 5 con arquitectura Mixture-of-Experts de ~95B parametros totales y ~7B activos) optimizado por jcartu para ejecutarse en configuraciones de dos GPU RTX 5090 de 32 GB (64 GB de VRAM total). El modelo se distribuye en formato propietario del runtime `flare`, con pesos en safetensors cuantizados en 8 bits y cuantizacion a nivel de bloque MXFP4/MXFP8 para los tensores de mayor peso.
 
-La propuesta tecnica del autor es doble: por un lado, mover la tabla de embeddings (262K palabras, 1,5 GiB) a RAM del host mediante `--host-embeddings`, lo que reduce la carga por GPU a 27,53 GiB y deja margen bajo el limite util de 31,36 GiB de una RTX 5090; por otro, un conmutador de steering en caliente (`steering_scale`) que permite alternar por peticion entre el modelo original y una variante "WARMIND" sin recargar pesos. Se omite el codificador de vision Pixtral (`--language-model-only`), por lo que el paquete es solo texto.
+La contribucion tecnica principal es el encapsulado especifico para Blackwell `sm120` con grafos CUDA pre-compilados a un presupuesto estricto de `SM<=170` y `cluster4<=164`, logrando cargar el modelo completo en GPU ocupando ~27.34 GiB por tarjeta. Incluye embeddings residentes en RAM del host (`--host-embeddings`), paralelismo de contexto PCIe `DCP=2`, ventana local MTP de 256 tokens y decodificacion especulativa adaptativa (`D=3 W=64`). Ademas, incorpora "steering" inyectado por megakernel para eliminar rechazos benignos (metricas propias: 77/100 a 1/100 en Refusal-100) y guardrails opcionales activables por peticion.
 
-Es relevante porque demuestra inferencia de un modelo MoE de 95B con contexto muy largo (hasta ~636K tokens estimados) y decodificacion especulativa MTP sobre hardware consumer Blackwell SM120, algo que historicamente ha requerido GPU de datacenter. Conviene senalar que el autor reporta las cifras de rendimiento y que no hay verificacion independiente publicada.
+Es relevante ahora por su propuesta de servir un modelo de ~95B parametros en GPUs de consumo con throughput reportado de 400+ tok/s por usuario y capacidad teorica de KV superior a 1.5M tokens en 2 tarjetas, algo inusual para esta clase de modelos y que solo es posible gracias a la combinacion de MoE disperso, cuantizacion agresiva y kernels especificos de la arquitectura Blackwell.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mistral 5, segun el autor), solo texto, con decodificacion especulativa MTP |
-| Parametros totales | 95B (segun el nombre del modelo y la model card; recuento sin verificar) |
-| Parametros activos | 7B |
-| Longitud de contexto | Arquitectura de 1M tokens; ~636.055 tokens estimados residentes en 2x 32 GB, 262.144 verificados en vivo |
-| Tipos de cuantizacion | MXFP8 (pesos y draft head), 8-bit; etiquetas MXFP4/MXFP8 en el modelo |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) derivada de Mistral 5, con decodificacion especulativa MTP local |
+| Parametros totales | ~95B (segun el identificador del modelo base; no verificado por el autor) |
+| Parametros activos | ~7B (segun el identificador del modelo base; no verificado por el autor) |
+| Longitud de contexto | Hasta 262.144 tokens con `--kv-cache-limit 262144`; capacidad KV teorica ~1.5M+ tokens en 2x 32 GB segun el autor |
+| Tipos de cuantizacion | 8-bit con MXFP4/MXFP8 para tensores de mayor peso; embeddings residentes en RAM host |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (paquete "core" para runtime Flare) |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" con nombre especifico) |
+| Formato de pesos | safetensors |
+| Runtime | `flare` (v0.7.7 o superior) |
+| Tamano del repositorio | 65.9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un MoE de 95B parametros totales y 7B activos con arquitectura de contexto de 1M tokens, etiquetado por el autor como Mistral 5. Sobre ese base, este checkpoint aplica cuantizacion MXFP8 compacta (referencia `REC#542` en la model card), absorcion KV-only de MTP (`REC#543`) y kernels especificos para Blackwell SM120 (MoE, FP8 Tensor Core en prefill y steering en linea).
+El modelo hereda la arquitectura MoE del base `mistralai/NemoChonk-Nano-95B-A7B-Preview` (~95B parametros totales, ~7B activos por token) e incorpora las modificaciones del runtime `flare` para ejecucion en Blackwell `sm120`: grafos CUDA re-exportados con `max_sm=170` y `cluster4<=164` (52 de 52 grafos verificados), kernels de megakernel para inyeccion de steering por token y una ventana local MTP (`--mtp-local-window 256`) que permite decodificacion especulativa adaptativa (`D=3`, `W=64`) sin pesos de overlay compilados.
 
-El paquete usa decodificacion especulativa multi-token con `D=3 adaptive (W=64)` MTP y draft head cuantizado en MXFP8, que segun el autor mantiene la tasa de aceptacion completa. La innovacion principal es el conmutador DUO de steering: un parametro de core (`steering_scale`) que va de 0,0 (modelo original) a 1,0 (modo WARMIND) por peticion, sin recargar pesos y con aislamiento de sesion. El autor reporta que el modo WARMIND pasa de 88/100 a 0/100 rechazos con 20/20 en consultas benignas; no se detalla el conjunto de evaluacion ni el metodo de entrenamiento del vector de steering. No hay informacion disponible sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+El modelo soporta paralelismo de contexto PCIe `DCP=2` con cuantizacion FP8 para prefill y `MXFP8` para fill, manteniendo los embeddings de vocabulario (3.0 GiB) en RAM del host para liberar VRAM en las tarjetas. Dado que es un checkpoint de inferencia derivado, no se documenta entrenamiento adicional, datos de entrenamiento ni procesos de RLHF/DPO en la informacion proporcionada; las cifras de calidad proceden del modelo base y de las metricas internas del autor.
 
 ## Capacidades
 
-- Generacion de texto en modo solo texto (sin vision: el codificador Pixtral se omite deliberadamente en este paquete).
-- Razonamiento y generacion de codigo heredados del modelo base; no hay evaluaciones publicadas en la informacion disponible.
-- Contexto largo: hasta ~636K tokens estimados en 2x RTX 5090, con 262.144 verificados en vivo.
-- Decodificacion especulativa MTP activada por defecto (D=3 adaptive, W=64).
-- Conmutacion de steering por peticion (stock vs WARMIND) con `steering_scale`.
-- Concurrencia hasta `max_concurrency = 4` segun la configuracion compilada.
-- Soporte de tool calling, agentes o capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto unicamente (text-only): el autor redirige explicitamente a otro checkpoint para capacidades de vision con Pixtral.
+- Razonamiento y generacion en lenguaje natural en una arquitectura MoE de ~95B con ~7B activos por token.
+- Decodificacion especulativa adaptativa activada por defecto (`D=3 W=64`) con ventana local MTP de 256 tokens.
+- Steering por peticion mediante `--core-parameter steering_scale=1.0` (valores 0.0 = stock, 1.0 = WARMIND) con aislamiento de cache de prefijos entre modos.
+- Guardrails opcionales activables por peticion mediante `atlas_stir_scale` (0.0-1.0) y `atlas_stir_tool` (0-3); por defecto dormidos con 0 ULP de coste.
+- Embeddings en RAM del host (`--host-embeddings`) para ampliar el presupuesto de KV cache en GPU.
+- Soporte de contexto extenso (hasta 262.144 tokens configurados y capacidad teorica superior a 1.5M tokens de KV en 2 tarjetas).
+- Tool calling y capacidades de agente: no documentadas explicitamente en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de 95B en estacion de trabajo: con dos RTX 5090 y 1,5 GiB de RAM del host para embeddings, el modelo cabe integro en GPU (27,53 GiB por tarjeta) y evita intercambio de pesos a RAM o disco, lo que lo hace viable para entornos sin acceso a GPU de datacenter.
-- Analisis de documentos extensos: la capacidad de contexto residente (~636K tokens estimados, 262.144 verificados) permite cargar libros tecnicos, expedientes o bases de codigo completas en una sola sesion sin troceado agresivo.
-- Servicio multi-cliente de baja concurrencia: con `max_concurrency = 4` y 1.293 tok/s agregados a C=4, es adecuado para equipos pequenos que comparten un servidor local de generacion de texto.
-- Evaluacion comparativa de comportamiento con y sin steering: el conmutador DUO permite lanzar la misma peticion en modo stock y en modo WARMIND en el mismo servidor, util para estudios de alineacion y rechazo.
-- Prototipado de pipelines de codigo asistido: el modelo base es de proposito general y el paquete mantiene decodificacion especulativa, por lo que sirve para autocompletado y generacion de codigo en local, siempre que se valide la calidad con benchmarks propios.
-- Despliegue en entornos con requisitos de soberania de datos: al ejecutarse en hardware propio con licencia Apache 2.0, permite procesar informacion sensible sin salida a la nube.
-- Investigacion sobre cuantizacion MXFP8 y MTP: el paquete expone configuracion concreta (`gdp_quantization = mxfp8`, `draft_head_quantization = mxfp8`) que puede reproducirse para estudiar el impacto de la cuantizacion en la aceptacion especulativa.
+- Despliegue local de un modelo de ~95B en un workstation de dos RTX 5090 con capacidad de atender peticiones de un solo usuario a 400+ tok/s segun el autor, sin necesidad de infraestructura en la nube.
+- Investigacion de decodificacion especulativa y paralelismo de contexto PCIe `DCP=2`: sirve como banco de pruebas reproducible con grafos CUDA verificados para comparar politicas de decodificacion en Blackwell `sm120`.
+- Evaluacion de tecnicas de steering por peticion: el parametro `steering_scale` permite alternar entre comportamiento stock y WARMIND a nivel de peticion sin proxy intermedio, util para estudiar el efecto del megakernel de steering en calidad y rechazos.
+- Pruebas de guardrails activables a nivel de turno: `atlas_stir_scale` y `atlas_stir_tool` permiten experimentar con filtros opcionales sin coste cuando estan dormidos, adecuado para laboratorios de alineacion.
+- Servicio interno de generacion de texto con contexto muy largo (hasta 262K tokens documentados) en entornos con dos GPU de 32 GB, como analisis de documentos extensos o resumen de corpus.
+- Benchmarking de kernel fusionado para MoE (router DSMEM, indexer DSA, fills MXFP8) en SM120: el repositorio cita contribuciones de la comunidad verificadas, lo que lo hace util como referencia para desarrolladores de kernels.
+- Uso como linea base de comparacion frente a servidores convencionales (vLLM, TGI) cuando se quiere medir el efecto de optimizaciones especificas de arquitectura Blackwell.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Resultado (gb202-tp2, 2x RTX 5090 32 GB) |
-|---|---|
-| Prefill 32K (`lil-bench`) | 30.309 tok/s (TTFT 1,08 s) |
-| Prefill 128K (`lil-bench`) | 28.395 tok/s (TTFT 4,62 s) |
-| Decode C=1 a 0K | 427,0 tok/s |
-| Decode C=1 a 64K | 418,6 tok/s |
-| Decode C=1 a 128K | 433,3 tok/s |
-| Decode C=2 a 0K | 759 tok/s |
-| Decode C=4 a 0K | 1.293 tok/s |
-| Decode C=4 a 32K | 1.256 tok/s |
-| Arranque | 7,1 s |
-| VRAM cargada por GPU | 27,53 GiB + 1,5 GiB RAM host |
-| Tamano del paquete | 54,14 GiB |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El autor reporta unicamente metricas internas de comportamiento: Refusal-100 pasa de 77/100 a 1/100 con `steering_scale=1.0`, drift stock 0.000000, bleed de prefijos 0/0 y 8/8 de paridad en `C=8` mixto (7/7 gates DUO de texto en PASS). No hay cifras de MMLU, HumanEval, GSM8K ni otros benchmarks publicos.
 
 ## Requisitos de hardware
 
-- VRAM: 27,53 GiB por GPU en dos RTX 5090 de 32 GB (limite util 31,36 GiB por tarjeta, margen de 3,83 GiB por GPU) mas 1,5 GiB de RAM del host para embeddings.
-- GPU recomendadas: 2x RTX 5090 32 GB (Blackwell SM120) es el objetivo declarado. El autor menciona variantes para 1x o 2x RTX PRO 6000 Blackwell de 96 GB (con vision Pixtral) y para 4x 96 GB (modelos de 422B).
-- GPU consumer: si, dos RTX 5090; no cabe en una sola tarjeta de 32 GB segun los datos del autor.
-- Despliegue: runtime Flare v0.7.7 o superior con `--deployment gb202-tp2`, `--host-embeddings`, `--language-model-only`, `--core-parameter steering_scale=1.0` y verificacion de claves Ed25519 (`--publisher-keys`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 1,08 s a 32K y 4,62 s a 128K; 427-433 tok/s en decodificacion de un solo flujo; hasta 1.293 tok/s agregados con concurrencia 4.
+- VRAM: 27.33-27.34 GiB por GPU en configuracion de 2x RTX 5090 (64 GB totales) segun telemetria del autor; el repo pesa 65.9 GB.
+- GPUs objetivo: 2x NVIDIA RTX 5090 de 32 GB con computo `sm120` y presupuesto `SM<=170`.
+- No esta disenado para ejecutarse en una unica GPU de consumo; los grafos estan compilados para 2 tarjetas con `DCP=2`.
+- GPU con display activo: el autor provee flags `--memory-limit -2G --kv-cache-limit 262144` para reservar 2 GiB cuando la GPU 0 conduce el escritorio.
+- Despliegue: runtime `flare` >= v0.7.7 con `CUDA_DEVICE_MAX_CONNECTIONS=32`; no es compatible de fabrica con llama.cpp, vLLM, Ollama ni TGI dado el formato propietario y los grafos pre-compilados.
+- Latencia y throughput: 400+ tok/s por usuario reportados por el autor con decodificacion especulativa adaptativa activa.
+- Capacidad KV: ~1.5M+ tokens teoricos en 2x 32 GB con 675.840 B/token a 128 tokens por peticion.
+- Exportacion a otro numero de SM (por ejemplo, RTX PRO 5000 con 110 SM) requiere seguir la guia `FLARE_SM_COUNT_REEXPORT_GUIDE.md` del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| WARMIND NemoChonk Nano-95B 5090 DUO (este) | 95B totales / 7B activos | 1M arquitectura; ~636K estimados en 2x 32 GB | Apache 2.0 | Solo texto, runtime Flare, cuantizacion MXFP8, steering DUO |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B activos | 1M | no disponible en esta ficha | Modelo base sin cuantizar ni empaquetar |
-| jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202 | 95B / 7B activos | no disponible | Apache 2.0 (segun etiquetas del autor) | Variante con vision Pixtral para 1x o 2x 96 GB |
-| jcartu/WARMIND-NemoChonk-Flash-422B-DUO-FLARE-gb202 | 422B | no disponible | Apache 2.0 (segun etiquetas del autor) | Variante flagship para 4x 96 GB |
-
-No hay datos de rendimiento comparativo entre estas variantes en la informacion disponible.
+| Modelo | Parametros | Contexto | Formato/runtime | Licencia | Notas |
+|---|---|---|---|---|---|
+| jcartu/WARMIND-NemoChonk-Nano-95B-5090-DUO-FLARE-gb202 (este) | ~95B totales / ~7B activos | 262K configurados, ~1.5M KV teoricos | safetensors + flare | mistral-5-ecosystem-open-weight-license | 2x RTX 5090, text-only, steering y guardrails opcionales |
+| jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202 (v3.5.1) | ~95B / ~7B activos | no disponible | safetensors + flare | mistral-5-ecosystem-open-weight-license | Variante con vision Pixtral para 1x o 2x 96 GB |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | ~95B / ~7B activos | no disponible | safetensors | mistral-5-ecosystem-open-weight-license | Checkpoint de referencia; sin optimizaciones para 2x 5090 |
+| WARMIND-NemoChonk-Nano-95B-5090 DUO v3.0 | ~95B / ~7B activos | no disponible | safetensors + flare | mistral-5-ecosystem-open-weight-license | Version previa preservada con tag `@v3.0` |
 
 ## Limitaciones y advertencias
 
-- Solo texto: el codificador de vision Pixtral se omite en este paquete; para vision hay que usar la variante hermana.
-- Dependencia de un runtime propietario: el paquete requiere Flare v0.7.7+ y verificacion de claves Ed25519; no es portable a vLLM, llama.cpp u otros motores sin conversion.
-- Cifras no verificadas: rendimiento, VRAM y contexto maximo son datos del autor; no hay evaluacion independiente ni benchmark de calidad publicado.
-- El recuento de parametros aparece marcado como no verificado en la metadata de Hugging Face; no debe inferirse VRAM a partir de el.
-- El modo WARMIND (`steering_scale = 1.0`) reduce rechazos de 88/100 a 0/100 segun el autor; esto implica un cambio deliberado del comportamiento de seguridad del modelo base y debe evaluarse antes de uso en produccion.
-- Licencia Apache 2.0 en el paquete, pero el modelo base y el runtime Flare tienen sus propias condiciones que deben revisarse por separado.
-- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue sin validacion.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- El paquete ocupa 54,14 GiB y el repositorio 58,1 GB, lo que exige almacenamiento y ancho de banda considerables para su descarga.
-- En equipos con monitor conectado a la GPU 0, el autor recomienda limitar la cache KV (`--kv-cache-limit 2.5G`), lo que reduce el contexto disponible.
+- Modelo text-only: no provee capacidades de vision; el autor recomienda el checkpoint `DUO-FLARE-gb202` v3.5.1 para vision Pixtral, con requisitos de 1x o 2x 96 GB.
+- Idoneidad de hardware muy acotada: las cifras de VRAM y el rendimiento asumen 2x RTX 5090 con `sm120` y presupuesto `SM<=170`; ejecutar en cualquier otra configuracion requiere re-exportar los grafos.
+- El tamano del repo es de 65.9 GB, por lo que el modelo se reparte entre VRAM y RAM del host via `--host-embeddings`; con poca RAM del sistema se degrada la experiencia.
+- Steering y guardrails modifican el comportamiento respecto al modelo base; el propio autor reporta cambios en tasas de rechazo (77/100 a 1/100 en su metrica Refusal-100), lo que debe considerarse antes de usos sensibles.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicos de calidad en la informacion disponible, por lo que cualquier afirmacion sobre rendimiento debe validarse internamente.
+- Idiomas soportados no declarados; no hay garantia documentada de cobertura multilingue.
+- Licencia `mistral-5-ecosystem-open-weight-license` (etiquetada como "other"): es necesario revisar el texto de la licencia del modelo base antes de uso comercial.
+- Es un checkpoint de investigacion ("Black Armory") con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de despliegues en produccion ni soporte de la comunidad.
+- Depende de un runtime propietario (`flare` v0.7.7+) y de claves de publicacion Ed25519 (`--publisher-keys ./publisher.json`) para verificar firmas; integrarlo en pipelines convencionales (vLLM, TGI, Ollama) no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-5090-DUO-FLARE-gb202
+- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-5090-DUO-FLARE-gb202
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante con vision (1x/2x 96 GB): https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202
-- Variante 422B: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-DUO-FLARE-gb202
-- Variante 422B MXFP8: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-MXFP8-DUO-FLARE-gb202
+- Licencia del base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/9cd610c3f4de49ebdaed5ca745acee74757713d6/LICENSE.md
+- Variante con vision Pixtral (v3.5.1): https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202
 - Coleccion WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Repositorio GitHub: https://github.com/jcartu/WARMIND
+- Repositorio WARMIND: https://github.com/jcartu/WARMIND
+- Guia de re-exportacion por SM: https://github.com/jcartu/WARMIND/blob/main/docs/FLARE_SM_COUNT_REEXPORT_GUIDE.md

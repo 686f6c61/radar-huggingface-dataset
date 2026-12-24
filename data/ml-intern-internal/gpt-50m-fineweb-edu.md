@@ -2,87 +2,95 @@
 
 ## Resumen
 
-`ml-intern-internal/gpt-50m-fineweb-edu` es un repositorio de Hugging Face que contiene el script de preentrenamiento (`train.py`) y el plan de ejecución para un modelo GPT-2-style de aproximadamente 51 millones de parámetros, entrenado desde inicialización aleatoria sobre el dataset FineWeb-Edu (configuración `sample-10BT`, en streaming). Lo desarrolla el usuario `ml-intern-internal` en el contexto de la herramienta ML Intern, y su propósito declarado es servir como receta reproducible de preentrenamiento a pequeña escala.
+`gpt-50m-fineweb-edu` es un repositorio de Hugging Face que contiene la receta completa de preentrenamiento desde cero de un modelo de lenguaje de arquitectura GPT-2 con aproximadamente 52 millones de parametros, entrenado sobre el subconjunto `sample-10BT` del dataset FineWeb-Edu. Lo publica la organizacion `ml-intern-internal` como ejemplo reproducible de un pipeline de preentrenamiento de bajo presupuesto.
 
-El punto crítico es que **no se ha publicado ningún checkpoint en el repositorio**: según la propia model card, la ejecución de entrenamiento quedó bloqueada por falta de permisos de cómputo en la sesión que escribió el script. Por tanto, lo que existe hoy es infraestructura de entrenamiento lista para lanzar, no un modelo entrenado con pesos descargables.
+El punto clave es que **el modelo aun no ha sido entrenado**: el repositorio aloja el script `train.py` y la configuracion, pero no hay pesos publicados. El autor escalo el diseno desde una peticion original de 350M parametros y 20B tokens (unos 93 A100-horas, aproximadamente 1.000 dolares) hasta 52M parametros y 1,05B tokens, ajustandose a un presupuesto de 3 dolares y manteniendo la relacion de Chinchilla de 20 tokens por parametro.
 
-La relevancia es, por tanto, educativa y de ingeniería: documenta con detalle hiperparámetros, tamaño de batch efectivo, estrategia de tokenización y empaquetado, estimaciones de coste por hardware y pasos de validación, lo que lo convierte en una referencia útil para quien quiera reproducir un preentrenamiento de escala pequeña con el stack de Hugging Face.
+Su relevancia es metodologica: sirve como referencia didactica de un entrenamiento completo, con receta de optimizador, learning rate, empaquetado de datos y evaluacion en un split de crawl distinto, y con la posibilidad de escalar el mismo script a la configuracion de 350M.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (`transformers.GPT2LMHeadModel`) |
-| Parámetros totales | ~51M (8 capas, d_model 512, 8 cabezas, MLP 2048, embeddings atados) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | GPT-2 (embeddings atados, atencion SDPA) |
+| Parametros totales | ~52M |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantización | no disponible (no se publican pesos) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | ODC-BY |
-| Formato de pesos | no disponible (no hay checkpoint publicado; el script prevee subir checkpoint + tokenizer) |
+| Tipos de cuantizacion | no disponible (no se han publicado pesos) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (no hay checkpoints publicados; el pipeline usa PyTorch/transformers) |
+
+Dimensiones internas: `n_embd` 448, 12 capas, 8 cabezas de atencion. Vocabulario de 50257 tokens con tokenizador BPE de GPT-2 (`openai-community/gpt2`).
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GPT-2 canónica con 8 capas transformer, dimensión de modelo 512, 8 cabezas de atención, capa MLP de 2048 y embeddings atados entre entrada y salida, con vocabulario GPT-2 de 50.257 tokens. Emplea atención SDPA y autocast en bf16. El optimizador es AdamW con β = 0,9/0,95, weight decay 0,1 aplicado solo a matrices, learning rate pico de 1e-3, warmup de 200 pasos seguido de decaimiento coseno hasta el 10 % del pico, y clipping de gradiente de 1,0.
+Arquitectura transformer decoder-only estilo GPT-2, con embeddings de entrada y salida atados y atencion implementada con SDPA. No emplea tecnicas de atencion lineal, MoE ni decodificacion especulativa. El objetivo de diseno es la simplicidad y la reproducibilidad, no la eficiencia.
 
-Los datos provienen de FineWeb-Edu (Penedo et al., 2024, arXiv:2406.17557), configuración `sample-10BT` en streaming, tokenizados al vuelo con el tokenizador GPT-2 mediante 4 workers de dataloader y sharding round-robin sobre ficheros parquet. Los documentos se empaquetan en bloques fijos de 1024 tokens separados por EOS. El batch efectivo es de 65.536 tokens por paso (32 × 2 de acumulación × 1024). La validación se realiza sobre el shard central, con aproximadamente 0,65M tokens, evaluada cada 500 pasos. No se documenta uso de RLHF, DPO ni ninguna fase de ajuste posterior; es exclusivamente preentrenamiento desde cero.
+Receta de entrenamiento: datos de `HuggingFaceFW/fineweb-edu`, configuracion `sample-10BT`, split `train`, en streaming con buffer de mezcla de 10k y empaquetado en bloques fijos de 1024 tokens. Evaluacion held-out sobre la configuracion `CC-MAIN-2025-26`, un crawl distinto. Batch efectivo de 0,5M tokens por paso (32 x 16 de acumulacion x 1024), optimizador AdamW con betas (0,9, 0,95), weight decay 0,1, grad clip 1,0, learning rate pico de 6e-4 con decaimiento coseno y 5% de warmup, dropout 0,0 por ser preentrenamiento de una sola epoca, precision bf16 con AdamW fusionado. Total: 2000 pasos, aproximadamente 1,05B tokens, coherente con la regla de Chinchilla de 20 tokens por parametro. El script escala sin cambios de forma a la configuracion de 350M (`n_embd=1024, n_layer=16, n_head=16`, ~354M con embeddings atados) con `MAX_STEPS=40000` para 20B tokens.
 
 ## Capacidades
 
-- No hay capacidades verificables: el repositorio no contiene pesos entrenados, solo el script de entrenamiento.
-- El script está diseñado para producir un modelo de generación de texto autoregresivo en inglés, sin ajuste instructivo.
-- No se contempla soporte de tool calling ni function calling.
-- No se contempla soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe: no disponible; el dataset y el tokenizador están orientados a inglés.
-- No incluye modo thinking, visión ni audio.
-- Funcionalidad real disponible hoy: pipeline de preentrenamiento reproducible con validación periódica y registro en el proyecto Trackio `gpt50m-fineweb-edu-pretrain`.
+- Generacion de texto autoregresiva en ingles, con ventana de contexto de 1024 tokens.
+- Modelo base de preentrenamiento: no se documenta ajuste por instrucciones, RLHF ni DPO.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles; el dataset y el tokenizador estan orientados a ese idioma.
+- No se documentan capacidades de vision, audio ni modo de razonamiento con etiquetas think.
+- Al no existir pesos publicados, ninguna de estas capacidades es verificable en la practica en el momento de redactar esta ficha.
 
 ## Casos de uso
 
-- Reproducción de un preentrenamiento a escala pequeña: el script permite lanzar un entrenamiento completo de ~51M parámetros sobre 750M tokens en unas 2 horas en una instancia a10g-small por un coste estimado de ~2 USD, útil para validar pipelines de datos y entrenamiento.
-- Docencia y formación en LLMs: sirve como ejemplo didáctico completo de un ciclo de preentrenamiento (tokenización al vuelo, empaquetado en bloques de 1024 tokens, warmup y decaimiento coseno, validación cada 500 pasos) sin la complejidad de un modelo grande.
-- Prueba de humo de infraestructura: el modo smoke (3M tokens, ~45 pasos, sin push) permite medir tokens por segundo en un flavor concreto antes de comprometer presupuesto, tal como describe la model card.
-- Estimación de costes y planificación de cómputo: la tabla de costes incluida (51M/750M tokens, 51M/1B tokens, 350M/7B tokens, 350M/20B tokens) sirve para dimensionar runs mayores con precios de Hugging Face Jobs (a10g-small 1,00 USD/h, A100-large 2,50 USD/h, H200 5,00 USD/h).
-- Base para experimentos de ablación: al ser un GPT-2 pequeño entrenado desde cero con hiperparámetros explícitos, es adecuado para estudiar el efecto de cambios en learning rate, tamaño de batch efectivo o composición del dataset.
-- Punto de partida para fine-tuning posterior: una vez entrenado el checkpoint, podría servir como modelo base de bajo coste para tareas de clasificación o generación en inglés, aunque hoy no existe tal checkpoint.
+- Reproduccion de un preentrenamiento completo desde cero: el repositorio permite ejecutar `SMOKE=1 python train.py` para validar el pipeline en 10 pasos e imprimir tokens por segundo y memoria pico, y despues lanzar los 2000 pasos completos en una GPU de 24 GB. Es adecuado para aprender el ciclo completo de datos, optimizacion y publicacion en el Hub.
+- Docencia e investigacion en escalado: la receta ilustra de forma cuantitativa la regla de Chinchilla (20 tokens por parametro) y el calculo de presupuesto en FLOPs, con la comparacion explicita entre 52M/1,05B y 350M/20B.
+- Base para experimentos de ajuste fino: un modelo denso de 52M con contexto de 1024 tokens y licencia Apache 2.0 es un punto de partida economico para probar tecnicas de fine-tuning o destilacion en una sola GPU.
+- Evaluacion de calidad de datos: el script permite entrenar sobre FineWeb-Edu y evaluar en un crawl distinto (`CC-MAIN-2025-26`), util para medir generalizacion frente a sobreajuste al corpus de entrenamiento.
+- Prototipado de infraestructura de entrenamiento: el uso de `hub_strategy="every_save"` cada 500 pasos y el seguimiento de metricas en un panel de Trackio sirven para validar flujos de checkpointing y observabilidad antes de escalar a modelos mayores.
+- Generacion de texto en ingles de bajo coste: una vez entrenado, un modelo de 52M cabe en GPU de consumo y puede usarse para tareas simples de continuacion de texto o como linea base en comparativas de modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye estimaciones de coste y tiempo de cómputo (FLOPs ≈ 6·N·D), no métricas de calidad del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay pesos publicados y que la tarjeta debe rellenarse con numeros reales tras ejecutar el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir checkpoint. Para referencia, un modelo de ~51M parámetros en bf16 ocuparía del orden de 100 MB de pesos, pero este dato no está confirmado en la información proporcionada.
-- GPU recomendadas para entrenamiento según la model card: a10g-small para el run de 51M, A100-large o H200 para el run de 350M.
-- Cabe en GPU de consumo: no confirmado en la información disponible.
-- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El script propone medir tokens por segundo mediante el smoke test antes de lanzar el entrenamiento completo.
+- VRAM para entrenamiento: 24 GB, segun el autor. Si se produce OOM, recomienda `PER_DEV_BS=16` manteniendo el batch efectivo mediante acumulacion.
+- GPU recomendadas para entrenamiento: L4, A10G o RTX 4090 (clase 24 GB). El autor estima 2 a 3,5 horas para la ejecucion completa de 1,05B tokens en una de estas GPU.
+- Escalado a 350M/20B: aproximadamente 93 A100-horas a unos 125 TFLOPS efectivos.
+- VRAM para inferencia: no disponible, al no existir pesos publicados. Por tamano (52M parametros), en fp16 ocuparia del orden de 0,1 GB de pesos, pero es una estimacion, no un dato del autor.
+- Opciones de despliegue: el repositorio usa `transformers`, `datasets`, `accelerate` y `trackio`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El script imprime tokens por segundo en la prueba de humo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Pesos publicados | Notas |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad de pesos |
 |---|---|---|---|---|---|
-| gpt-50m-fineweb-edu | ~51M | 1024 | ODC-BY | No | Script de entrenamiento, sin checkpoint |
-| GPT-2 small (OpenAI) | 124M | 1024 | MIT | Sí | Modelo entrenado y ampliamente utilizado; referencia habitual para esta escala |
-| Modelos de ~50M en FineWeb-Edu | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| gpt-50m-fineweb-edu | ~52M | 1024 | FineWeb-Edu, 1,05B tokens | Apache 2.0 | No (solo pipeline) |
+| GPT-2 small (openai-community/gpt2) | 124M | 1024 | WebText, ~40 GB de texto | MIT | Si |
+| GPT-2 medium (openai-community/gpt2-medium) | 355M | 1024 | WebText | MIT | Si |
+| Modelos de ~50M de la familia Pythia | ~70M | 2048 | The Pile | Apache 2.0 | Si |
 
-La comparación con GPT-2 small es pertinente por arquitectura y familia, pero no por tamaño ni por disponibilidad de pesos. No se dispone de información sobre otros modelos de ~50M entrenados sobre FineWeb-Edu para establecer una comparativa rigurosa.
+La comparativa se limita a arquitectura y disponibilidad: no hay datos de rendimiento del modelo descrito, por lo que no es posible comparar calidad. Frente a GPT-2 small, este modelo tiene menos de la mitad de parametros pero usa un corpus filtrado por calidad educativa; frente a la configuracion de 350M descrita en la misma tarjeta, comparte receta y solo cambia la forma de la red.
 
 ## Limitaciones y advertencias
 
-- No hay checkpoint publicado: el repositorio no permite descargar ni ejecutar el modelo; solo contiene el script y el plan de entrenamiento.
-- El propio autor indica que el run quedó bloqueado por falta de permisos de cómputo, por lo que no existe evidencia de que el script se haya ejecutado a escala completa.
-- Modelo exclusivamente en inglés y sin ajuste instructivo: no es adecuado para conversación ni para seguir instrucciones sin un fine-tuning posterior.
-- Contexto limitado a 1024 tokens, insuficiente para tareas de contexto largo.
-- Riesgo de sesgos y alucinaciones propio de un modelo preentrenado sobre datos web filtrados por criterio educativo, sin evaluación de seguridad ni alineamiento.
-- Licencia ODC-BY: permite uso comercial con atribución, pero conviene verificar los términos del dataset FineWeb-Edu y del tokenizador GPT-2 por separado.
-- Las estimaciones de coste y tiempo son proyecciones basadas en FLOPs y en precios de Hugging Face Jobs, no mediciones de un run completado.
-- El identificador del repositorio (`ml-intern-internal`) sugiere un uso interno; su estabilidad a largo plazo no está garantizada.
+- El modelo no esta entrenado: no existen pesos publicados, por lo que no puede evaluarse ni desplegarse tal cual.
+- Solo ingles: el dataset y el tokenizador estan orientados a ese idioma; no hay soporte multilingue documentado.
+- Contexto corto de 1024 tokens, insuficiente para tareas que requieran documentos largos o conversaciones extensas.
+- Modelo base sin ajuste por instrucciones ni RLHF: no sigue instrucciones de forma fiable ni esta alineado.
+- Riesgo de alucinacion inherente a un modelo de 52M entrenado con 1,05B tokens; la capacidad de facto sera muy limitada.
+- Sesgos y contaminacion: FineWeb-Edu es un subconjunto filtrado de Common Crawl en ingles, con los sesgos propios de la web; el autor no documenta analisis de sesgos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al no haber pesos no aplica hasta que se publiquen.
+- La evaluacion held-out usa un crawl distinto, lo que es una buena practica, pero no se han publicado resultados.
+- El repositorio depende de variables de entorno (`HF_TOKEN`, `TRACKIO_SPACE_ID`) y de un panel externo de Trackio para el seguimiento.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ml-intern-internal/gpt-50m-fineweb-edu
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Paper de FineWeb-Edu (Penedo et al., 2024): https://arxiv.org/abs/2406.17557
 - Tokenizador GPT-2: https://huggingface.co/openai-community/gpt2
-- ML Intern (herramienta citada en la model card): https://hf.co/chat?mode=ml-intern
+- Panel de seguimiento Trackio: https://huggingface.co/spaces/GuillaumeSalouHF/gpt50m-fineweb-edu-trackio
+- Paper FineWeb-Edu: https://arxiv.org/abs/2406.17557
+- Paper GPT-3: https://arxiv.org/abs/2005.14165
+- Paper Chinchilla: https://arxiv.org/abs/2203.15556
+- ML Intern: https://hf.co/chat?mode=ml-intern

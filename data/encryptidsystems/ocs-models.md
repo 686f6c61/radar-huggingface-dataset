@@ -2,50 +2,56 @@
 
 ## Resumen
 
-`EncryptidSystems/ocs-models` es un repositorio de checkpoints de cabezas lineales (linear heads) publicados por EncryptidSystems para su librería de compresión `ocscompress`. No se trata de un modelo de lenguaje completo: el repositorio contiene cuatro ficheros en formato propietario `ocs-cap/1` con extensión `.gob` (`cap.gob`, `reasoning.gob`, `math.gob` y `code.gob`), cada uno de los cuales actúa como una cabeza de capacidad sobre una tabla de embeddings externa.
+EncryptidSystems/ocs-models es un repositorio de pesos (checkpoint) publicado por EncryptidSystems para el proyecto ocscompress, una librería de compresión y empaquetado de modelos escrita en Go y disponible en GitHub. El repositorio no contiene un modelo en formato convencional de inferencia (no hay pipeline declarado en Hugging Face), sino un contenedor `ocs.safetensors` con tensores que alimentan las herramientas del proyecto: un modelo de n-gramas (`ocs.ngram`) y la matriz de embeddings de tokens (`model.embed_tokens.weight`).
 
-Las cabezas se ajustaron contra embeddings con forma 563206×2560, lo que sugiere un vocabulario de 563.206 tokens y una dimensión de modelo de 2.560, pero las tablas de embeddings en sí no están incluidas en el repositorio. El modelo que consume estas cabezas es `EncryptidSystems/hodge-5.2`, denominado "Hodge-5.2 speaker" en la model card.
+El elemento más sustantivo del checkpoint es la matriz de embeddings en BF16 con forma 563206×2560, lo que implica un vocabulario de 563.206 tokens y una dimensión de embedding de 2.560. El repositorio ocupa 9,4 GB, coherente con un contenedor safetensors de ese tamaño más los artefactos auxiliares. La model card no describe arquitectura de red, proceso de entrenamiento, idiomas ni licencia comercial concreta más allá de "other".
 
-El interés de este repositorio es acotado: sirve como material auxiliar para reproducir o desplegar el sistema Hodge-5.2 dentro del ecosistema `ocscompress`, no como un modelo autónomo evaluable. El repositorio ocupa 1,8 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia es limitada fuera del ecosistema ocscompress: se trata de un artefacto de infraestructura más que de un modelo listo para producción. Está pensado para consumirse con `go run ./cmd/ocspull` dentro de un clon del repositorio de GitHub, no con vLLM, llama.cpp ni transformers. A fecha de la ficha registra 0 descargas y 0 likes, y fue creado el 13 de diciembre de 2026 y actualizado el 23 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezas lineales (linear heads) sobre embeddings externos; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (las cabezas son lineales; el modelo base no se detalla) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | other (sin terminos detallados en la informacion disponible) |
-| Formato de pesos | `.gob` con formato propietario `ocs-cap/1` (no safetensors ni GGUF) |
+| Arquitectura | no disponible (el repo contiene un modelo de n-gramas y una matriz de embeddings; no se describe arquitectura de red) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los embeddings se almacenan en BF16; `ocs.safetensors` es un contenedor safetensors) |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | safetensors (`ocs.safetensors`), mas `tokenizer.json` |
+| Vocabulario | 563.206 tokens |
+| Dimension de embedding | 2.560 |
+| Principales usos | herramienta de compresion/empaquetado ocscompress (Go) |
+| Libreria asociada | ocscompress |
+| Tamano del repositorio | 9,4 GB |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-Cada fichero `.gob` es una cabeza lineal que registra la ruta absoluta del embedding contra el que fue ajustada (`model.embed_tokens.weight`, forma 563206×2560). En la maquina de entrenamiento esas rutas eran `runs/full/embed/cyber.safetensors`, `reasoning.safetensors`, `math.safetensors` y `code.safetensors`. Las tablas de embeddings correspondientes no se distribuyen en este repositorio, por lo que las cabezas no son funcionales de forma aislada.
+El contenido publicado no describe una arquitectura de red neuronal completa. Lo que hay son dos elementos diferenciados: un tensor `ocs.ngram`, que corresponde al modelo de n-gramas leído por `ocslm`, y `model.embed_tokens.weight`, la matriz de embeddings de tokens en BF16 con forma 563206×2560. La model card indica que las "capability heads" apuntan a `ocs.safetensors`, lo que sugiere que el contenedor actúa como punto común de carga para distintas componentes de la herramienta, no como un checkpoint de lenguaje autocontenido.
 
-Las capacidades declaradas por fichero son: `cap.gob` cubre fact, command, talk, cyber y causal; `reasoning.gob` cubre fact, command, talk y reasoning; `math.gob` cubre fact, command, talk y math; `code.gob` cubre fact, command, talk y code. La model card advierte que `math.gob` y `code.gob` se ajustaron sobre una muestra corta de preguntas ("short question sample") y no sobre el corpus completo, lo que implica una cobertura limitada en esas dos capacidades. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+No hay datos sobre número de tokens de entrenamiento, composición del dataset, fases de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. El contenedor se construye con `go run ./cmd/ocspack`, y el título de la librería (`ocscompress`) sugiere que el propósito principal es la compresión o empaquetado de artefactos de modelo mediante un formato propio, con `ocs.safetensors` como formato de serialización. `tokenizer.json` se distribuye en el mismo directorio para el tokenizador asociado.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a comandos a traves del sistema Hodge-5.2 que consume las cabezas.
-- Capacidad de razonamiento (`reasoning.gob`), matematicas (`math.gob`) y codigo (`code.gob`), con la salvedad de que math y code provienen de un ajuste parcial sobre muestra corta.
-- Capacidad "fact", "command" y "talk" presente en las cuatro cabezas.
-- Capacidad "cyber" y "causal" especifica de `cap.gob`.
+- Generación de texto y razonamiento: no disponibles; la información proporcionada no describe un modelo de lenguaje completo ni una tarea declarada.
+- Codigo y matematicas: no disponible.
+- Vision o audio: no disponible.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada del repositorio.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidad especial: empaquetado y carga de un contenedor `ocs.safetensors` con un modelo n-grama y embeddings de 563.206 tokens de vocabulario en 2.560 dimensiones, pensado para consumirse con `cmd/ocspull` dentro del repositorio ocscompress.
+- Encabezados de capacidad ("capability heads") referenciando `ocs.safetensors`, según la model card.
 
 ## Casos de uso
 
-- Reproduccion del sistema Hodge-5.2: cargar las cabezas junto con las tablas de embeddings originales para reconstruir el "speaker" completo en un entorno controlado. Es el unico uso directamente soportado por la documentacion.
-- Investigacion sobre cabezas lineales de capacidad: analizar como se separan dominios (razonamiento, matematicas, codigo, ciber) en cabezas independientes ajustadas sobre el mismo espacio de embeddings de 2.560 dimensiones.
-- Evaluacion de la libreria `ocscompress`: usar los ficheros `.gob` como casos de prueba del formato `ocs-cap/1` y de las rutinas de carga de la libreria.
-- Archivado de checkpoints intermedios: el repositorio conserva los ficheros de `runs/full`, lo que permite comparar frente a snapshots antiguos de `runs/old` que no se incluyen aqui.
-- Integracion en pipelines internos de EncryptidSystems: sustituir cabezas de capacidad sin redistribuir el modelo base completo, al mantener las cabezas separadas de los embeddings.
-- Auditoria de rutas y trazabilidad: las cabezas registran rutas absolutas de la maquina de entrenamiento, lo que permite verificar el origen de cada ajuste en procesos de auditoria interna.
+- Empaquetado de artefactos de modelo en formato ocs: el contenedor `ocs.safetensors` permite serializar juntos el modelo n-grama y la matriz de embeddings, de modo que `cmd/ocspack` y `cmd/ocspull` pueden construir y recuperar el checkpoint de forma reproducible dentro de un flujo Go.
+- Evaluación de tamaño y vocabulario de un modelo en un pipeline propio: con `model.embed_tokens.weight` de forma 563206×2560 en BF16 se puede dimensionar vocabulario y consumo de memoria (aproximadamente 2,8 GB en BF16 para esta matriz) antes de integrar el modelo en una herramienta de compresión.
+- Integración con `ocslm`: el tensor `ocs.ngram` está pensado para que el intérprete `ocslm` lo lea directamente, por lo que el caso natural es la ejecución de un modelo de n-gramas leve para tareas de autocopletado o predicción de secuencias dentro del proyecto.
+- Distribución de artefactos reproducibles: con 9,4 GB y un único contenedor safetensors, el repo funciona como artefacto de descarga idempotente para entornos donde no se permite ejecutar conversiones desde otros formatos.
+- Procesos de CI/CD de empaquetado: `go run ./cmd/ocspack` puede invocarse desde una tubería de integración para regenerar y verificar la integridad del contenedor frente a los tensores de origen.
+- Análisis e investigación sobre tokenización: la distribución de 563.206 tokens en 2.560 dimensiones puede estudiarse en el proyecto para analizar cobertura de vocabulario (aunque no se ha publicado análisis de idioma ni de cobertura).
 
 ## Benchmarks y rendimiento
 
@@ -53,29 +59,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 1,8 GB, pero las cabezas son lineales y el coste real depende del modelo base Hodge-5.2 y de las tablas de embeddings externas (forma 563206×2560, lo que en fp16 supone aproximadamente 2,9 GB solo para una tabla de embeddings).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo base no documentado aqui.
-- Opciones de despliegue: la libreria `ocscompress` (https://github.com/EncryptidSystems/ocscompress) es el unico runtime documentado. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.gob` es propietario.
-- Latencia y throughput estimados: no disponible.
+- VRAM para cargar la matriz de embeddings: alrededor de 2,8 GB en BF16 (563206 × 2560 × 2 bytes); el contenedor completo ocupa 9,4 GB en disco, por lo que el total en memoria depende del tamaño del tensor `ocs.ngram` y de las cabeceras de capacidad, no detallado.
+- GPU recomendadas: no disponibles; no se ha especificado un perfil de memoria ni si el proyecto requiere GPU.
+- Ejecución en consumer GPU: no confirmada; depende de cómo `ocslm` explote los tensores, no descrito en la model card.
+- Despliegue: el soporte de despliegue es específico del repositorio ocscompress (comandos `ocspull`, `ocspack` y el intérprete `ocslm`); no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo de lenguaje completo sino cabezas lineales en formato propietario, por lo que no existe una categoria estandar de modelos comparables. La unica referencia directa es el modelo base `EncryptidSystems/hodge-5.2`, que consume estas cabezas.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (artefactos de infraestructura de compresión/empaquetado con formato propio); la licencia "other" y la ausencia de descargas y de especificaciones impiden una comparación razonable con alternativas como los checkpoints de n-gramas convencionales o los bundles de safetensors estándar.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo autonomo: sin las tablas de embeddings (`cyber.safetensors`, `reasoning.safetensors`, `math.safetensors`, `code.safetensors`) las cabezas no pueden ejecutarse.
-- Las cabezas registran rutas absolutas de la maquina de entrenamiento, lo que puede romper la carga en entornos distintos si la libreria no resuelve las rutas de forma relativa.
-- `math.gob` y `code.gob` se ajustaron sobre una muestra corta de preguntas, no sobre el corpus completo; su cobertura es parcial.
-- La licencia es "other" sin terminos publicados en la informacion disponible; no se puede asumir uso comercial sin consultar al autor.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
-- El formato `.gob` (`ocs-cap/1`) es propietario y solo lo soporta `ocscompress`; no hay conversion documentada a safetensors ni a GGUF.
-- El repositorio no registra descargas ni likes, y no hay documentacion externa, paper ni demo asociados en la informacion disponible.
-- La fecha de creacion y actualizacion del repositorio (diciembre de 2026) es posterior a la fecha habitual de referencia; conviene verificar la vigencia de los enlaces antes de usarlo en produccion.
+- La model card no declara arquitectura, número de parámetros totales, contexto, idiomas ni datos de entrenamiento; cualquier uso en producción requiere inspeccionar el código de ocscompress y el contenido real de los tensores.
+- Licencia "other": no se han publicado términos concretos en la información disponible. No se puede confirmar el uso comercial ni la red de obligaciones; hay que contactar con EncryptidSystems antes de redistribuir o desplegar.
+- El repositorio no tiene pipeline declarado en Hugging Face, 0 descargas y 0 likes; no hay evidencia de uso externo ni de mantenimiento continuado más allá de la actualización del 23 de diciembre de 2026.
+- El artefacto no es un modelo de lenguaje autocontenido según la model card: contiene un n-grama y una matriz de embeddings, por lo que asumir capacidades de generación, código o razonamiento sería incorrecto.
+- No hay información sobre sesgos, alucinaciones ni calidad de tokenización; cualquier evaluación en español debe hacerse por cuenta propia a partir del `tokenizer.json`.
+- Formato no estándar: `ocs.safetensors` se describe como un contenedor "del tipo de un checkpoint BNZ", con semántica propia del proyecto. Los cargadores genéricos de safetensors pueden leer el archivo pero no interpretar los tensores como un modelo.
+- El tamaño de 9,4 GB y el vocabulario de 563.206 tokens implican un coste de memoria no trivial en inferencia (del orden de 2,8 GB solo para embeddings en BF16), incompatible con entornos muy limitados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EncryptidSystems/ocs-models
-- Libreria ocscompress: https://github.com/EncryptidSystems/ocscompress
-- Modelo base Hodge-5.2: https://huggingface.co/EncryptidSystems/hodge-5.2
+- Hugging Face: https://huggingface.co/EncryptidSystems/ocs-models
+- Repositorio ocscompress: https://github.com/EncryptidSystems/ocscompress
+- Servicios de inferencia de Hugging Face: https://huggingface.co/EncryptidSystems/ocs-models/tree/main

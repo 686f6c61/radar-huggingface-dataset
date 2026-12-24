@@ -2,74 +2,85 @@
 
 ## Resumen
 
-LION es un repositorio de modelo publicado en Hugging Face bajo el identificador `qiaosj/LION`, atribuido al usuario `qiaosj`. La informacion disponible se limita a los metadatos del repositorio: licencia Apache 2.0, region `us` y ausencia total de descargas y likes en el momento de la consulta. No hay pipeline declarado, no se especifican idiomas soportados y la model card no contiene mas que el bloque de licencia, sin descripcion tecnica, arquitectura ni datos de entrenamiento.
+LION (Lightweight Input-to-Option Network) es un modelo de seleccion de opciones desarrollado por el usuario qiaosj y publicado en Hugging Face con licencia Apache 2.0. A diferencia de un modelo generativo convencional, LION asigna probabilidades a las opciones que acompanan a cada pregunta, funcionando como un clasificador de opciones multiple choice basado en un decoder de texto preentrenado y ajustado finamente. El checkpoint ocupa 8,4 GB en formato safetensors.
 
-Por lo tanto, no es posible determinar que problema resuelve el modelo, su tamano, su arquitectura o su contexto. La relevancia actual es nula desde el punto de vista practico: se trata de un repositorio sin documentacion ni senales de uso, por lo que no se recomienda su evaluacion en produccion ni su uso como referencia tecnica hasta que el autor publique informacion sustantiva.
+El modelo incorpora un cabezal de lectura de opciones compacto y compuertas residuales aprendidas sobre un decoder de 32 capas. Su modo de inferencia por defecto realiza dos pasadas: las capas 12 a 23 se ejecutan dos veces con las compuertas aprendidas, mientras el resto se ejecuta una sola vez. Requiere un motor de inferencia especifico (LION inference engine) y no puede emplearse como generador de texto libre.
 
-Esta ficha se redacta con la informacion disponible y marca explicitamente como "no disponible" todos los campos que no han podido verificarse.
+Su relevancia practica radica en tareas de evaluacion y seleccion entre alternativas con contextos largos: admite hasta 32.768 tokens por prompt formateado, con procesamiento individual por encima de 8.192 tokens y sin truncado automatico. Fue entrenado sobre 507.539 preguntas con probabilidades de profesor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Decoder de texto preentrenado ajustado finamente con cabezal de lectura de opciones y compuertas residuales aprendidas; inferencia en una o dos pasadas sobre 32 capas |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens por prompt formateado; entrenado hasta 8.192 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (`LION.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un modelo de espacio de estados (SSM).
+LION parte de un decoder de texto preentrenado de 32 capas cuyos pesos originales han sido modificados. Sobre esa base anade un cabezal de lectura de opciones compacto y compuertas residuales aprendidas. La inferencia admite dos configuraciones: `passes=1`, con una sola pasada por las 32 capas, y `passes=2` (valor por defecto), en la que las capas 12 a 23 se ejecutan dos veces con las compuertas aprendidas y el resto una sola vez. Los indices de capa empiezan en cero. Cada pregunta se codifica de forma independiente.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni la existencia de fases de ajuste como RLHF, DPO o SFT. No se documenta ninguna innovacion tecnica asociada (decodificacion especulativa, atencion lineal, cuantizacion nativa, etc.).
+El entrenamiento se realizo sobre 507.539 preguntas con probabilidades de profesor. La mezcla de entrenamiento incluye ejemplos de conjuntos de benchmarks publicos, por lo que los resultados publicos no deben interpretarse como estimaciones independientes sobre datos no vistos. No se realizo validacion ni ajuste de temperatura para este checkpoint; la temperatura es 1,0. No se dispone de datos sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Asignacion de probabilidades a opciones multiple choice para una pregunta dada.
+- Seleccion entre conjuntos de opciones, con eliminacion agrupada para conjuntos de opciones demasiado grandes.
+- Procesamiento de prompts de hasta 32.768 tokens; los prompts de mas de 8.192 tokens se procesan de forma individual.
+- No trunca texto: si un prompt excede el limite, la peticion completa se marca como no soportada.
+- No es un generador de texto libre; los pesos requieren el motor de inferencia especifico de LION.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas porque no se dispone de informacion sobre las capacidades, el tamano, el contexto ni el rendimiento del modelo. Cualquier escenario de aplicacion (atencion al cliente, generacion de codigo, analisis documental, agentes autonomos, etc.) seria especulativo y no estaria respaldado por datos verificables.
-
-Se recomienda al lector no considerar este repositorio para ningun caso de uso hasta que el autor publique una model card con descripcion tecnica, ejemplos de uso y resultados de evaluacion.
+- Evaluacion de examenes tipo test: el modelo recibe el enunciado y las opciones y devuelve probabilidades por opcion, lo que permite puntuar automaticamente bancos de preguntas con enunciados largos de hasta 32.768 tokens.
+- Clasificacion de intenciones con etiquetas candidatas: dado un texto de usuario y un conjunto cerrado de etiquetas, LION asigna probabilidades a cada etiqueta; las etiquetas proporcionan la lista de opciones de forma natural.
+- Enrutamiento de tickets o correos: con el contenido del mensaje como pregunta y las categorias del flujo de soporte como opciones, se obtiene una distribucion de probabilidad util para enrutar o para marcar casos ambiguos.
+- Re-ranking documental por eleccion multiple: se presenta la consulta junto con fragmentos candidatos y se compara la probabilidad asignada a cada opcion, descartando los candidatos con menor probabilidad.
+- Analisis de encuestas de opcion multiple: procesamiento de respuestas abiertas o preguntas de investigacion con opciones predefinidas, aprovechando la ventana de contexto extendida para incluir contexto adicional por pregunta.
+- Control de calidad en revision de contenido: comparar un fragmento con un conjunto de categorias de conformidad o de riesgo y usar las probabilidades como senal de revision manual.
+- Inferencia batch sobre conjuntos de evaluacion: el motor admite prompts largos procesados individualmente, lo que resulta adecuado para evaluar grandes bancos de preguntas de forma reproducible con temperatura fija.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte ademas que la mezcla de entrenamiento incluye ejemplos de conjuntos de benchmarks publicos, por lo que cualquier resultado publico no constituiria una estimacion independiente sobre datos no vistos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
+- El checkpoint pesa 8,4 GB en safetensors; la VRAM necesaria para inferencia dependeria del tamano efectivo del decoder subyacente y del modo de pasadas, ambos no disponibles en la informacion proporcionada.
+- El limite de 32.768 tokens por prompt condiciona la memoria de activaciones en prompts largos; los prompts de mas de 8.192 tokens se procesan individualmente, lo que reduce el batching.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI u otras): no disponible, ya que no consta el formato de pesos ni la arquitectura.
+- Opciones de despliegue: requiere el LION inference engine; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
+- Advertencia: el modo por defecto ejecuta dos pasadas sobre las capas 12 a 23, lo que incrementa el coste frente a `passes=1`.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+No hay datos publicados de rendimiento ni especificaciones de parametros de LION que permitan comparaciones cuantitativas. La categoria (seleccion de opciones con decoder ajustado finamente y motor de inferencia propietario) no tiene equivalentes documentados en la informacion disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LION | No disponible | 32.768 tokens | No disponible | Apache 2.0 | qiaosj/LION en Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene la declaracion de licencia, sin descripcion, arquitectura ni instrucciones de uso.
-- Sin senales de uso: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Riesgo de alucinacion: no evaluable, al no existir informacion sobre el entrenamiento ni sobre evaluaciones.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion, pero la ausencia de documentacion impide verificar el cumplimiento de requisitos adicionales del autor.
-- Advertencia para produccion: no se recomienda su despliegue sin una revision previa del contenido real del repositorio (pesos, scripts y ficheros de configuracion), dado que la informacion publica es practicamente inexistente.
+- No es un modelo generativo: los pesos requieren el LION inference engine y no producen texto libre.
+- Contaminacion de benchmark: la mezcla de entrenamiento incluye ejemplos de conjuntos de benchmarks publicos; los resultados publicos no son estimaciones independientes.
+- Sin validacion ni ajuste de temperatura: temperatura fija en 1,0 y sin validacion documentada para este checkpoint.
+- La precision mas alla de 8.192 tokens no esta establecida, aunque el limite de inferencia sea de 32.768 tokens.
+- No trunca texto: los prompts que exceden el limite se marcan como no soportados, por lo que hay que controlar la longitud antes de enviar.
+- Los prompts de mas de 8.192 tokens se procesan de forma individual, con perdida de paralelismo.
+- No se documentan sesgos conocidos, riesgo de alucinacion (al no generar texto libre) ni idiomas soportados.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/qiaosj/LION
+- Hugging Face: https://huggingface.co/qiaosj/LION
+- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.

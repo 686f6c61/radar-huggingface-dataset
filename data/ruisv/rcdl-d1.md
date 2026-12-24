@@ -2,108 +2,105 @@
 
 ## Resumen
 
-`ruisv/rcdl-d1` es una conversión cuantizada del modelo Liquid AI `d1-2B` (base `LiquidAI/d1-2B`, derivado a su vez de LFM3-VL-2B) preparada para ejecutarse en la NPU del SoC Rockchip RK3588 y RK3588S. A diferencia de un modelo generativo al uso, d1 responde preguntas con nombre sobre un estado (texto, cualquier valor JSON o imágenes) en un único forward pass y sin generar texto: devuelve la probabilidad de un sí/no, la opción elegida entre varias, un nivel, un texto, número o fecha leídos del estado, una estimación o las cajas de objetos en una imagen.
+`ruisv/rcdl-d1` es una conversion cuantizada del modelo LiquidAI/d1-2B (revision `8d1a2371`, derivado de LFM3-VL-2B) preparada por el autor `ruisv` para ejecutarse sobre la NPU de los SoC Rockchip RK3588, RK3588S y RK3576. El modelo no genera texto libre: responde en un unico forward pass a preguntas con nombre sobre un "estado" (texto, cualquier valor JSON o una imagen), devolviendo probabilidades de si/no, eleccion entre opciones, nivel, extraccion de texto, numero o fecha, estimaciones o cajas delimitadoras de objetos.
 
-La relevancia de esta ficha es de nicho: permite llevar un modelo de decisión de 2B parámetros a placas embebidas con NPU Rockchip sin depender de `librknnrt`, `rkllm` ni `rknn-toolkit2`, usando el motor RCDL (versión 0.10.0 o superior) que habla directamente con el driver del kernel `rknpu`. Todas las capas lineales del modelo de lenguaje se ejecutan en int8 sobre la NPU (pesos cuantizados por canal de salida tras rotaciones de Hadamard y activaciones por token), mientras que las convoluciones, la atención en las capas globales y las normalizaciones permanecen en CPU en float32; el codificador visual se ejecuta en float16 en la NPU repartido en nueve piezas.
+La relevancia inmediata es de despliegue: es uno de los pocos artefactos publicados que permite ejecutar un 2B multimodal de decision completamente en la NPU integrada de una placa SBC de bajo coste, con int8 para el modelo de lenguaje y float16 para el codificador visual. El motor RCDL accede directamente al driver del kernel `rknpu`, de modo que no requiere `librknnrt`, `rkllm` ni `rknn-toolkit2`.
 
-El repositorio ocupa 2,1 GB e incluye pesos en safetensors, tokenizador, plantilla de chat, calibración, licencia y los binarios `.rnpu` del codificador visual. La licencia es la LFM Open License v1.0, no Apache-2.0.
+El repositorio ocupa 2,1 GB en total; los pesos del modelo de lenguaje en safetensors (int8 con escala por canal de salida) pesan 1652,9 MB y el codificador visual en nueve piezas `.rnpu` suma 380,0 MB. La licencia es LFM Open License v1.0, no Apache-2.0, con restricciones relevantes para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de decisión derivado de LFM3-VL-2B (transformer con capas globales de atención y máscara específica de d1; codificador visual con convoluciones 3x3 y proyector) |
-| Parametros totales | 2B (según el nombre del modelo base `LiquidAI/d1-2B`) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | Hasta 8192 tokens en el ejemplo de carga (`max_context=8192`); el autor advierte de que la atención crece cuadráticamente por encima de ~1000 tokens |
-| Tipos de cuantizacion | int8 en las capas lineales del modelo de lenguaje (pesos por canal de salida tras rotaciones de Hadamard, activaciones por token); float32 en normas, convoluciones y atención; float16 en el codificador visual |
-| Idiomas soportados | en, zh |
-| Licencia | LFM Open License v1.0 (etiquetada como `other`); uso comercial permitido solo a entidades con ingresos anuales inferiores a 10 millones de USD |
-| Formato de pesos | safetensors (`weights.safetensors`, 1652,9 MB) para el modelo de lenguaje; `.rnpu` (float16, 9 piezas, 380 MB) para el codificador visual; `.npz` para convoluciones y frecuencias rotatorias |
+| Arquitectura | Modelo de decision multimodal derivado de LFM3-VL-2B (decodificador transformer con capas globales y locales de atencion, mas codificador visual ViT con parches de 16x16); inferencia en un solo pase sin generacion de texto |
+| Parametros totales | Nombre comercial "2B" (LiquidAI/d1-2B); numero exacto de parametros no disponible en la informacion |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 8192 tokens (ejemplo de carga `max_context=8192`); las pruebas de rendimiento llegan a estados de 3850 tokens |
+| Tipos de cuantizacion | int8 con escala por canal de salida tras rotaciones de Hadamard en las capas lineales del LM; normas y convoluciones en float32; codificador visual en float16 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | LFM Open License v1.0 (campo `license: other`); uso comercial permitido solo a entidades con ingresos anuales inferiores a 10 millones de USD |
+| Formato de pesos | `weights.safetensors` (esquema del motor RCDL) + nueve ficheros `.rnpu` (float16) + `vision_640.npz` |
 
 ## Arquitectura y entrenamiento
 
-La ficha no documenta el entrenamiento del modelo original: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO. Lo que sí describe es la arquitectura de la conversión. El modelo de lenguaje es un transformer derivado de LFM3-VL-2B con capas globales de atención que aplican la máscara específica de d1: el estado ve todas las preguntas y cada pregunta ve el estado y a sí misma. Las capas lineales se ejecutan en int8 en la NPU con rotaciones de Hadamard aplicadas a los pesos antes de cuantizar por canal de salida y activaciones cuantizadas por token en tiempo de inferencia. Las convoluciones, la atención en capas globales y las normalizaciones se ejecutan en CPU en float32.
+El modelo base es LiquidAI/d1-2B, descrito en la model card como LFM3-VL-2B entrenado adicionalmente para tareas de decision. La tarea no es generativa: el prompt presenta un estado y un conjunto de preguntas con nombre, y el modelo emite en un unico forward pass distribuciones de probabilidad sobre las respuestas (si/no, seleccion entre opciones, nivel, texto, numero, fecha, estimacion o cajas delimitadoras). La model card indica que las preguntas se construyen con la misma mascara que usa el runner oficial de Liquid AI: el estado ve todas las preguntas y cada pregunta ve el estado y a si misma, lo que evita que las preguntas se contaminen entre si dentro del mismo pase.
 
-El codificador visual se exporta en float16 a la NPU en nueve piezas, con las convoluciones 3x3 entre piezas ejecutadas en CPU y los pesos de esas convoluciones más las frecuencias rotatorias almacenados en `vision_640.npz`. El pipeline de conversión se realiza con `python -m rcdl.llm.convert ... --precision w8` y `python -m rcdl.llm.vision` (export-lfm3, compile, attach). La conversión es de RCDL y no ha sido revisada por Liquid AI.
+La conversion afecta a la precision y al reparto de computo, no al entrenamiento: las lineales del modelo de lenguaje pasan a int8 con cuantizacion de activaciones por token y rotaciones de Hadamard; convoluciones, normas y atencion (en float32 sobre CPU, con la mascara de d1 en las capas globales) se quedan en precision completa. El codificador visual se compila en float16 en nueve modulos `.rnpu` que cubren hasta 640 parches de 16x16 pixeles (imagenes de hasta 147.456 pixeles, ya que d1 redondea los lados y puede superar los 576 parches), con las convoluciones 3x3 intermedias ejecutadas en CPU. El tokenizador, la plantilla de chat y la calibracion (temperatura y tablas de probabilidad) se heredan sin cambios del checkpoint. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Decisión en un único forward pass sin generación de texto: probabilidad de sí/no, elección entre opciones, nivel, extracción de texto, número o fecha del estado, estimaciones y detección de objetos con cajas.
-- Procesamiento de estados heterogéneos: texto, cualquier valor JSON e imágenes (hasta 147.456 píxeles, con parches de 16x16 y hasta 640 parches).
-- Respuesta a múltiples preguntas sobre un mismo estado en una sola pasada; cada pregunta adicional solo añade sus propios tokens.
-- Soporte multilingüe limitado a inglés y chino.
-- Calibración de probabilidades incluida (`calibration.json` con temperatura y tablas).
-- No se menciona soporte de tool calling, function calling, agentes ni modo de razonamiento explícito; el modelo no genera texto libre.
-- Ejecución en NPU Rockchip RK3588/RK3588S mediante el motor RCDL, sin `librknnrt`, `rkllm` ni `rknn-toolkit2`.
+- Decision sobre estados: responder preguntas nombradas de tipo si/no, eleccion de opcion, nivel, extraccion de texto, numero o fecha, y estimacion, devolviendo probabilidad por respuesta.
+- Deteccion de objetos mediante cajas delimitadoras sobre imagenes, con IoU de 0,97 o superior frente a la referencia en float32.
+- Procesamiento de estados multimodales: texto, valores JSON arbitrarios e imagenes de hasta 147.456 pixeles.
+- Baterias de multiples preguntas en un mismo pase: 1, 4 o 16 preguntas comparten la lectura del estado; las preguntas adicionales solo anaden sus propios tokens.
+- Operacion bilingue en ingles y chino, tanto en preguntas como en estados.
+- Calibracion de probabilidades mediante temperatura y tablas heredadas del checkpoint, con desviacion inferior a 0,03 respecto a float32 segun el autor.
+- Sin generacion de texto libre, sin tool calling y sin modo de razonamiento extendido: la interfaz es exclusivamente de decision estructurada.
 
 ## Casos de uso
 
-- Clasificación de tickets de soporte en el borde: el modelo recibe el texto del ticket como estado y varias preguntas tipadas (`noul` para sí/no, `choice` para elegir equipo) y devuelve la decisión en una pasada; adecuado porque evita generar texto y consume poco en una placa RK3588.
-- Enrutamiento de solicitudes en un dispositivo local: con preguntas de tipo `choice` se puede decidir a qué cola o equipo va una petición sin enviar datos a la nube, aprovechando que el modelo cabe en ~3,5 GB de memoria libre.
-- Extracción estructurada de campos: preguntas de tipo texto, número o fecha permiten leer valores concretos de un JSON o de un documento de texto sin necesidad de un parser ad hoc.
-- Inspección visual en el borde: con el codificador visual en la NPU se pueden obtener cajas de objetos en imágenes de hasta 147.456 píxeles (1,9 s para una imagen con 3 preguntas en RK3588S), útil en cámaras industriales o control de calidad.
-- Filtrado y moderación local: preguntas sí/no sobre un estado de texto permiten decidir si un contenido cumple una política antes de reenviarlo, con latencias de 1,3 s para estados de 180 tokens.
-- Análisis de documentos largos en dispositivo: con estados de hasta 3850 tokens el modelo responde en 33-41 s según el número de preguntas, viable para resúmenes de decisión offline en placas con NPU.
-- Evaluación de estados JSON en pipelines de automatización: al aceptar cualquier valor JSON como estado, se puede interrogar el resultado de un paso previo para decidir la siguiente acción sin salir del dispositivo.
+- Enrutamiento y clasificacion de incidencias en atencion al cliente: el modelo decide en un pase si un mensaje pide reembolso, devolucion o escalado, leyendo el estado completo y devolviendo la probabilidad de cada opcion, lo que permite fijar umbrales y derivar a revision humana los casos dudosos. Es adecuado porque la decision es acotada y no requiere generacion de respuesta.
+- Extraccion estructurada de campos: sobre un JSON o un texto de factura, pedir campos nombrados (importe, fecha, numero de pedido) como preguntas independientes, con la ventaja de que un unico pase resuelve todas las preguntas sin reenviar el estado.
+- Inspeccion visual en el borde: deteccion de objetos (cajas delimitadoras) en imagenes de hasta 147.456 pixeles capturadas por la camara de una SBC, con 1,2 s por decision de tres preguntas en RK3588S, sin enviar imagenes a la nube.
+- Automatizacion de calidad en linea de produccion: decidir sobre el nivel de defecto a partir de una imagen y un estado de sensores, con latencias de 0,66 s a 2,6 s para estados de texto cortos y una sola pasada por unidad.
+- Clasificacion de documentos y correo en chino e ingles: decidir a que cola o categoria pertenece un texto de hasta miles de tokens; el coste crece de forma sublineal para estados de 180 a 960 tokens (0,66 s a 3,5 s para una pregunta) y de forma cuadratica en atencion por encima del millar de tokens.
+- Disparadores en dispositivos sin conectividad: en rutas de robotica o domotica, decidir si/no o elegir entre niveles a partir de un JSON de telemetria, con ~320 tokens por segundo de lectura de prompt y consumo moderado, manteniendo los datos en el dispositivo.
+- Tareas de evaluacion y anotacion asistida en modelos de decision: comparar respuestas de un sistema frente a criterios textuales con probabilidades calibradas, aprovechando que la salida es una distribucion comparable con los niveles calibrados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor sí publica medidas de fidelidad y latencia en RK3588S y RK3588:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Medida | Resultado |
-|---|---|
-| Fidelidad frente a float32 (51 peticiones, 177 preguntas, 12 con imágenes) | Misma respuesta en todas las preguntas salvo una (puntuación en el límite entre dos niveles: 0,492 en float32 y 0,503 en esta build); probabilidades dentro de 0,03; spans y conteos idénticos; cajas con IoU ≥ 0,97 |
-| Decisión con estado de 180 tokens, 1 pregunta | 1,3 s |
-| Decisión con estado de 180 tokens, 4 preguntas | 2,0 s |
-| Decisión con estado de 180 tokens, 16 preguntas | 4,6 s |
-| Decisión con estado de 960 tokens, 1 pregunta | 5,9 s |
-| Decisión con estado de 960 tokens, 4 preguntas | 6,7 s |
-| Decisión con estado de 960 tokens, 16 preguntas | 9,9 s |
-| Decisión con estado de 3850 tokens, 1 pregunta | 33 s |
-| Decisión con estado de 3850 tokens, 4 preguntas | 35 s |
-| Decisión con estado de 3850 tokens, 16 preguntas | 41 s |
-| Imagen de 147.456 píxeles con 3 preguntas | 1,9 s |
-| Velocidad de lectura del prompt | ~165 tokens/s |
+La model card solo incluye mediciones de fidelidad y latencia de la conversion frente al runner oficial de Liquid AI en float32 sobre los mismos token ids: 51 peticiones con 177 preguntas (12 con imagenes), coincidencia en todas las respuestas salvo una (un caso con probabilidad acumulada 0,492 en float32 y 0,503 en esta conversion, en torno al umbral 0,5), diferencias de probabilidad inferiores a 0,03 e IoU de cajas de 0,97 o superior.
 
-Las medidas se tomaron con NPU a 1 GHz, memoria a su reloj máximo y gobernador de CPU en `performance`; con los gobernadores por defecto la decisión tarda entre un 5 % y un 16 % más.
+| Estado | 1 pregunta | 4 preguntas | 16 preguntas |
+|---|---:|---:|---:|
+| 180 tokens de texto | 0,66 s | 1,0 s | 2,6 s |
+| 960 tokens | 3,5 s | 4,0 s | 6,1 s |
+| 3850 tokens | 22 s | 24 s | 28 s |
+| Imagen de 147.456 pixeles, 3 preguntas | 1,2 s | | |
+
+Medido en RK3588S (kernel BSP 6.1.118, driver NPU 0.9.8) con la NPU a 1 GHz, reloj de memoria al maximo y governor `performance`; con los governors por defecto la latencia aumenta entre un 5 % y un 16 %. El rendimiento de lectura es de aproximadamente 320 tokens por segundo y, por encima de 1000 tokens, la atencion crece con el cuadrado de la longitud al ejecutarse en float32 sobre CPU. Una placa RK3588 (kernel 6.1.141) produce las mismas respuestas bit a bit.
 
 ## Requisitos de hardware
 
-- Placa Rockchip RK3588 o RK3588S con driver NPU de un kernel BSP de Rockchip (RKNPU 0.9.x); el autor probó con kernel 6.1.118 y driver 0.9.8 en RK3588S y kernel 6.1.141 en RK3588.
-- Memoria libre: aproximadamente 3,5 GB.
-- Permisos: el usuario debe pertenecer a los grupos `video` y `render`.
-- No cabe en GPU de consumo: está pensado exclusivamente para la NPU del RK3588/RK3588S.
-- Despliegue: mediante el motor RCDL (0.10.0 o superior), instalable desde el canal conda `https://mirrors.ruis.ai/conda` con `rcdl>=0.10`, `tokenizers`, `huggingface_hub` y `pillow`. No requiere `librknnrt`, `rkllm` ni `rknn-toolkit2`.
-- Latencia y throughput: ver la tabla de benchmarks (1,3 s a 41 s por decisión según longitud del estado y número de preguntas; ~165 tokens/s de lectura de prompt).
+- Plataforma obligatoria: placa con Rockchip RK3588 o RK3588S (y RK3576 con RCDL 0.12.0 o superior) y driver NPU de kernel BSP RKNPU 0.9.x. No funciona en GPU ni CPU x86.
+- Memoria: unos 3,5 GB de memoria libre; el usuario debe pertenecer a los grupos `video` y `render`.
+- Software: RCDL 0.10.1 o superior (0.10.0 construye mal el prompt con longitudes de 66, 194, 322... tokens, multiplos impares de 64 mas 2); `tokenizers`, `huggingface_hub` y `pillow`.
+- Despliegue: motor propio RCDL (`rcdl.llm.load` y `rcdl.llm.d1.Decider`), que accede directamente al driver `rknpu`. No se soportan vLLM, llama.cpp, Ollama ni TGI en esta version.
+- VRAM/ocupacion de acelerador: el modelo de lenguaje corre en int8 en la NPU y el codificador visual en float16 en nueve piezas; las convoluciones 3x3, las normas y la atencion global se ejecutan en CPU en float32 y son el cuello de botella en estados largos.
+- Latencia y throughput: segun la tabla de la seccion anterior (0,66 s a 28 s por decision segun longitud y numero de preguntas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Ejecucion en RK3588 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ruisv/rcdl-d1 | 2B | hasta 8192 tokens (ejemplo de carga) | LFM Open License v1.0 | Hugging Face, formato RCDL para NPU RK3588 | Conversión int8 para NPU; decisiones sin generación de texto |
-| LiquidAI/d1-2B | 2B | no disponible en esta ficha | LFM Open License v1.0 | Hugging Face | Modelo original en float32; el autor lo usó como referencia de fidelidad |
-| LiquidAI/LFM3-VL-2B | no disponible | no disponible | no disponible | Hugging Face | Modelo base del que deriva d1-2B según la model card |
+| ruisv/rcdl-d1 | 2B (nombre comercial) | Hasta 8192 tokens | Si, NPU (int8 LM / fp16 vision) via RCDL | LFM Open License v1.0 | Hugging Face, repo `ruisv/rcdl-d1` |
+| LiquidAI/d1-2B | 2B | No disponible | No (requiere runner de Liquid AI) | LFM Open License v1.0 | Hugging Face, upstream oficial |
+| LFM3-VL-2B | ~2B (VL) | No disponible | No en este formato | LFM Open License v1.0 | Upstream de Liquid AI |
+| Rockchip rkllm (modelos de chat cuantizados) | Variable (1B-3B) | No disponible | Si, via rkllm/librknnrt | Segun modelo base | Ecosistema Rockchip |
 
-No se dispone de datos de benchmarks para comparar el rendimiento de estos modelos entre sí.
+La comparativa se limita a los modelos implicados en la propia model card, ya que no se dispone de datos de alternativas de decision con el mismo interfaz. Frente a LiquidAI/d1-2B, esta version cambia el objetivo (NPU RK3588), la precision (int8 en el LM) y el motor de ejecucion; frente a soluciones `rkllm`, prescinde de `librknnrt` y de `rknn-toolkit2`, a cambio de requerir el ecosistema RCDL y una placa con driver RKNPU 0.9.x.
 
 ## Limitaciones y advertencias
 
-- La licencia es la LFM Open License v1.0, no Apache-2.0: el uso comercial solo se permite a entidades con ingresos anuales inferiores a 10 millones de USD; por encima se necesita licencia de Liquid AI. Las organizaciones sin ánimo de lucro pueden usarlo para investigación y fines no comerciales.
-- Esta conversión es de RCDL y no ha sido publicada ni revisada por Liquid AI.
-- El modelo no genera texto libre: solo responde preguntas tipadas sobre un estado; no sirve para chat ni para generación creativa.
-- La atención en capas globales crece cuadráticamente con la longitud del estado por encima de ~1000 tokens, lo que dispara la latencia (de 1,3 s a 33 s entre 180 y 3850 tokens).
-- Idiomas limitados a inglés y chino.
-- Riesgo de alucinación no evaluado en la información disponible; el modelo devuelve probabilidades calibradas, pero no hay datos sobre precisión en dominios abiertos.
-- Dependencia estricta de hardware: solo RK3588/RK3588S con driver RKNPU 0.9.x y RCDL 0.10.0 o superior; no hay soporte documentado para GPU, CPU genérica ni otros aceleradores.
-- El estado debe caber en la memoria disponible (~3,5 GB libres) y el número de preguntas afecta directamente a la latencia.
-- Una de las 177 preguntas evaluadas difirió del modelo en float32 por una puntuación en el límite entre dos niveles; en producción conviene revisar umbrales cercanos a 0,5.
+- Licencia: LFM Open License v1.0. El uso comercial solo se permite a entidades legales con ingresos anuales inferiores a 10 millones de USD (contando entidades controladas, controladoras o con control compartido); por encima se necesita licencia de Liquid AI. Las entidades sin animo de lucro pueden usarlo para investigacion y trabajo no comercial.
+- La conversion es de RCDL y no ha sido elaborada ni revisada por Liquid AI; los cambios respecto al checkpoint original se detallan en `d1-2b-w8/NOTICE.md`.
+- No genera texto: no puede usarse para chat, redaccion ni agentes; solo devuelve respuestas de decision sobre preguntas nombradas.
+- Dependencia fuerte de hardware y version: solo NPU Rockchip RK3588/RK3588S/RK3576 con kernel BSP y RKNPU 0.9.x; RCDL 0.10.0 construye mal los prompts de longitud 66, 194, 322... tokens.
+- Escalado cuadratico de la atencion por encima de 1000 tokens en float32 sobre CPU: los estados de 3850 tokens tardan 22 s por decision.
+- Un caso de discrepancias sobre umbral: con probabilidades acumuladas cerca de 0,5 la respuesta puede cambiar de nivel respecto a float32 (0,492 frente a 0,503 en la medicion), por lo que conviene aplicar margenes de confianza en produccion.
+- Idiomas limitados a ingles y chino; no consta soporte de castellano.
+- Sin generacion de texto, sin tool calling y sin modo de razonamiento: cualquier logica conversacional o de herramientas debe implementarse fuera del modelo.
+- Riesgo de alucinacion no caracterizado en la informacion disponible; la salida es probabilistica y debe calibrarse con las tablas incluidas en `calibration.json`.
+- Requiere pertenencia a los grupos `video` y `render` y unos 3,5 GB de memoria libre, lo cual limita la cohabitacion con otros servicios en la placa.
+- Repositorio sin descargas ni likes en el momento de la consulta y fecha de creacion muy reciente (17 de diciembre de 2026); aun no hay evidencia externa de uso en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ruisv/rcdl-d1
-- Modelo base: https://huggingface.co/LiquidAI/d1-2B
+- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-d1
+- Modelo base oficial: https://huggingface.co/LiquidAI/d1-2B
 - Repositorio RCDL: https://github.com/ruisv/rcdl
-- Guía de decisiones con d1: https://github.com/ruisv/rcdl/blob/main/docs/LLM.md#decisions-with-d1
-- Licencia LFM Open License v1.0 en el repo: https://huggingface.co/ruisv/rcdl-d1/blob/main/d1-2b-w8/LICENSE
-- Liquid AI: https://www.liquid.ai/
+- Guia de decisiones con d1: https://github.com/ruisv/rcdl/blob/main/docs/LLM.md#decisions-with-d1
+- Texto completo de la licencia: https://huggingface.co/ruisv/rcdl-d1/blob/main/d1-2b-w8/LICENSE
+- Liquid AI (licenciante del modelo original): https://www.liquid.ai/

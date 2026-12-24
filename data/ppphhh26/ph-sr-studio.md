@@ -1,84 +1,87 @@
 # ppphhh26/PH-SR-Studio
 
 ## Resumen
+PH-SR Studio es un modelo de superresolución de vídeo orientado a la reconstrucción de detalle en regiones de baja resolución mediante la síntesis de bordes y texturas. Lo publica el usuario ppphhh26 en Hugging Face y se distribuye acompañado de una aplicación de escritorio para Windows y de una integración para ComfyUI. El repositorio ocupa 32,1 GB y se actualizó el 24 de diciembre de 2026 en la versión v1.2.0.
 
-PH-SR Studio es un paquete de pesos derivados de LTX-2.x, el modelo de generacion de video de Lightricks Ltd., modificado y empaquetado por el usuario ppphhh26 para su uso en una aplicacion de escritorio concreta llamada PH-SR Studio en Windows. El repositorio de Hugging Face (19,8 GB) no contiene un modelo independiente, sino un conjunto de ficheros especificos del pipeline de restauracion de video de Studio: un backbone de video LTX-2.x modificado con un acelerador de dos pasos fusionado, un VAE para Windows Studio, un VAE convolucional para un ejemplo de ComfyUI, dos adaptadores (Free y Preview) y un paquete de adaptador cifrado (Studio.dsm).
+El modelo se ofrece en dos variantes: una edición Open Source, que funciona sin activación en la aplicación de Windows y en ComfyUI, y una edición denominada Latest, que requiere activación mediante una licencia en la aplicación de Windows y que, según el autor, separa mejor contornos próximos y reproduce con más fidelidad el sombreado en zonas de dedos y articulaciones. Ambas ediciones comparten el modelo base y el VAE, según la model card.
 
-La relevancia de esta ficha es limitada para el publico general: no se trata de un modelo nuevo con arquitectura propia, sino de derivados empaquetados de un modelo existente (LTX-2.x) con fines de restauracion de video. No hay informacion publicada sobre parametros, contexto, benchmarks ni idiomas, y la licencia resultante (LTX-2.x Community License) impone restricciones comerciales relevantes que conviene revisar antes de cualquier uso en produccion.
+La relevancia inmediata del proyecto está en su enfoque de producto: no es solo un conjunto de pesos, sino un pipeline completo con cliente de escritorio, gestión de runtimes por GPU (CUDA y, de forma experimental, AMD Radeon), estimación de espacio en disco y exportación por lotes con pausa y reanudación. La información pública disponible no detalla arquitectura, número de parámetros ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivado de LTX-2.x (backbone de video transformer, segun la model card); no se detalla la arquitectura interna |
-| Parametros totales | No disponible (el nombre de fichero ComfyUI/ltx-2-3-22b-VAE sugiere una variante de 22B en LTX-2.3, pero no se confirma para el modelo principal) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
+| Arquitectura | No disponible (modelo de superresolución de vídeo; se menciona un VAE compartido entre ediciones, sin detalle de la red) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (no aplica a un modelo de vídeo en el sentido de ventana de tokens de texto) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | ltx-2.x-community (LTX-2.x Community License Agreement) |
-| Formato de pesos | safetensors y un paquete cifrado propietario (.dsm) |
+| Idiomas soportados | No disponible (el modelo opera sobre vídeo; la interfaz tiene documentación en inglés y chino simplificado) |
+| Licencia | `ltx-2.x-community` (etiquetada como `other` en los metadatos de Hugging Face) |
+| Formato de pesos | `safetensors` (se menciona `Free.safetensors`); también se cita un artefacto `Studio.dsm` para la edición con licencia |
+| Tarea | Superresolución y mejora de vídeo |
+| Librería | `ph-sr-studio` |
+| Tamano del repositorio | 32,1 GB |
+| Fecha de creacion | 19 de diciembre de 2026 |
+| Ultima actualizacion | 24 de diciembre de 2026 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
+La información disponible no describe la arquitectura del modelo: no se indica si es un transformer, un modelo de difusión, una red híbrida o un esquema de restauración por parches. La model card sí confirma que existe un VAE compartido entre las ediciones Open Source y Latest, lo que sugiere un pipeline con codificador/decodificador latente, pero este extremo no se detalla. Tampoco se especifican el número de parámetros, la resolución nativa de trabajo ni el factor de escalado.
 
-La model card indica que Base.safetensors contiene un backbone de video LTX-2.x modificado con un acelerador de dos pasos fusionado y con acondicionamiento precomputado fijo requerido. Video.safetensors es el VAE de Windows Studio y ComfyUI/ltx-2-3-22b-VAE.safetensors es un VAE convolucional destinado unicamente al ejemplo de ComfyUI. Free.safetensors es un adaptador de restauracion gratuito modificado para Studio, y Preview.safetensors es un adaptador de prueba con una marca de agua de "Test Mode" aprendida, tambien modificado para Studio. Studio.dsm es un paquete de adaptador cifrado cuya descarga no concede activacion de dispositivo.
-
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF/DPO ni innovaciones tecnicas adicionales mas alla de la mencion del acelerador de dos pasos fusionado y del acondicionamiento precomputado. Tampoco se detalla el proceso de modificacion aplicado por el autor sobre los pesos originales de LTX-2.x.
+En cuanto al entrenamiento, no hay datos sobre volumen de tokens o fotogramas, composición del dataset, técnicas de alineación (RLHF, DPO) ni método de supervisión. La única referencia cualitativa al proceso es la afirmación del autor de que la edición Latest produce resultados «más consistentes entre entradas» con distintos niveles de pérdida de detalle y distintos tamaños de región, lo que apunta a un entrenamiento con degradaciones sintéticas de varios niveles, sin que se aporte evidencia técnica. Tampoco se documenta ninguna innovación de inferencia como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Restauracion de video en el pipeline de PH-SR Studio para Windows, segun la model card.
-- Generacion o procesado de video a traves del backbone LTX-2.x modificado (capacidad inferida por el origen del modelo, no detallada en la model card).
-- Uso de adaptadores intercambiables: Free (restauracion gratuita) y Preview (modo de prueba con marca de agua aprendida).
-- Integracion con ComfyUI mediante el VAE convolucional ltx-2-3-22b-VAE.safetensors incluido para el ejemplo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponibles.
+- Superresolución de vídeo con reconstrucción de bordes y texturas en regiones de baja resolución.
+- Mejora de detalle en zonas pequeñas, medianas y grandes, según los ejemplos comparativos publicados (manos y pies con cinco tipos de pérdida de detalle).
+- Procesado por lotes en la aplicación de Windows: añadir vídeos o carpetas, definir carpeta de salida, pausar y reanudar, omitir vídeos fallidos y reintentar solo los fallos.
+- Vista previa de cinco segundos antes de lanzar una exportación larga.
+- Estimación previa del tamaño de salida, del uso máximo de disco y del espacio disponible.
+- Integración con ComfyUI mediante el nodo o flujo `PH-SR-Hand-ComfyUI`.
+- Ejecución sin conexión con licencia verificada localmente en el mismo equipo y cuenta de Windows (edición Latest).
+- Soporte de GPU NVIDIA mediante runtime CUDA y soporte experimental de GPU AMD Radeon seleccionadas.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
 
 ## Casos de uso
-
-- Restauracion de video en Windows con PH-SR Studio: el paquete esta disenado para ser descargado con el descargador integrado de Studio y utilizado en su pipeline de restauracion de video, con Base.safetensors como backbone y Video.safetensors como VAE.
-- Procesado por lotes de material de archivo: el adaptador Free.safetensors permite restauracion sin marca de agua, adecuado para digitalizacion de video historico o de baja calidad en flujos internos.
-- Evaluacion previa a licencia comercial: el adaptador Preview.safetensors incorpora una marca de agua de Test Mode aprendida, util para probar el pipeline antes de adquirir una licencia comercial de Lightricks.
-- Experimentacion en ComfyUI: el VAE convolucional ltx-2-3-22b-VAE.safetensors permite reproducir el ejemplo de ComfyUI incluido en el repositorio para integraciones personalizadas.
-- Investigacion sobre adaptadores de restauracion: los ficheros Free y Preview son adaptadores modificados que pueden servir como punto de partida para estudiar tecnicas de restauracion de video sobre LTX-2.x.
-- Flujos de trabajo con activacion de dispositivo: Studio.dsm esta pensado para entornos con activacion de dispositivo gestionada por Studio, no para despliegues abiertos.
+- Restauración de material de archivo: digitalización de vídeo antiguo o de baja resolución en el que faltan bordes y texturas; el modelo reconstruye esas zonas y la aplicación permite procesar carpetas completas en cola con pausa y reanudación.
+- Mejora de vídeo grabado con móvil o cámaras de baja calidad: útil cuando el material se grabó en condiciones de poca luz o con zoom digital y se necesita una versión con detalle aparente para publicación o archivo.
+- Preparación de material para edición y postproducción: subir la resolución de clips de inserción o de plano corto antes de montarlos en una línea de tiempo, con vista previa de cinco segundos para validar el resultado antes de exportar.
+- Flujos de trabajo en ComfyUI: integración del nodo `PH-SR-Hand-ComfyUI` en pipelines de vídeo ya existentes para encadenar superresolución con otros nodos de restauración o codificación.
+- Procesado por lotes de catálogos de vídeo: la gestión de colas, el reintento selectivo de fallos y la estimación de espacio en disco lo hacen adecuado para convertir lotes grandes de clips en un equipo de escritorio con al menos 16 GB de RAM.
+- Evaluación comparativa de técnicas de restauración: los vídeos de prueba de manos y pies publicados por el autor permiten reproducir la comparación entre original, entrada de baja resolución, edición Open Source y edición Latest.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye comparaciones visuales cualitativas (vídeos de ejemplo con manos y pies) entre el original, la entrada de baja resolución, la edición Open Source y la edición Latest, sin métricas numéricas como PSNR, SSIM, LPIPS o tiempos de procesado.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 19,8 GB, lo que da una cota inferior aproximada del espacio en disco necesario, pero no de la VRAM.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: PH-SR Studio en Windows con su descargador integrado; ejemplo de ComfyUI mediante el VAE incluido. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- RAM del sistema: al menos 16 GB para la aplicación de Windows, según la documentación del cliente.
+- Espacio en disco: unos 24 GiB para la instalación y los modelos, más el espacio necesario para los vídeos de entrada y salida. El propio Studio estima el tamaño de salida y el pico de disco antes de exportar.
+- Runtimes: el cliente detecta la GPU e instala el runtime correspondiente; se citan 2,14 GiB para CUDA (NVIDIA) y entre 1,40 y 1,57 GiB para una arquitectura AMD concreta.
+- GPU NVIDIA: el runtime CUDA está soportado; no se enumeran modelos concretos ni VRAM mínima.
+- GPU AMD: soporte experimental en RX 7600, 7700 XT, 7800 XT, 7900, 9060 y 9070, además de 8050S y 8060S. El autor indica que las exportaciones completas en hardware Radeon físico aún están pendientes de validación y que el modo B recurre a la CPU para detección y proyecciones de la edición Latest.
+- VRAM estimada: no disponible. El repositorio de 32,1 GB sugiere pesos de gran tamaño, pero al no conocerse la arquitectura ni las opciones de cuantización no se puede derivar una cifra fiable.
+- Despliegue: aplicación de escritorio para Windows x64 (ZIP de 298,4 MiB que descarga los modelos por separado) y ComfyUI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a esta tarea.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PH-SR Studio | No disponible | No disponible | No disponible | ltx-2.x-community | Hugging Face (ppphhh26/PH-SR-Studio) |
-| LTX-2.x (Lightricks) | No disponible en esta ficha | No disponible | No disponible | LTX-2.x Community License | Modelo original de Lightricks |
-| Otros modelos de restauracion de video | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de superresolución de vídeo ni datos que permitan establecer equivalencias con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Licencia restrictiva: la LTX-2.x Community License Agreement, incluidas la Seccion 4 y el Anexo A, rige el uso y la redistribucion. Las entidades comerciales definidas en el acuerdo deben obtener una licencia de pago separada de Lightricks antes del uso, salvo en los supuestos de la Seccion 2.2.
-- El paquete Studio.dsm esta cifrado y su descarga no concede activacion de dispositivo; sin activacion, ese componente no es utilizable.
-- El adaptador Preview.safetensors incorpora una marca de agua de Test Mode aprendida, por lo que su salida no es apta para produccion sin la licencia o el modo correspondiente.
-- Los ficheros son especificos del pipeline de PH-SR Studio en Windows; no se documenta su uso fuera de ese entorno salvo el ejemplo de ComfyUI.
-- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura de idiomas ni limitaciones de contexto.
-- Al ser derivados modificados de LTX-2.x, cualquier garantia o soporte depende del autor del empaquetado y de Lightricks como titular original.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de validacion por la comunidad.
+- Los detalles generados por IA pueden diferir del original: el propio autor advierte de que la reconstrucción no es fiel a la escena real, lo que desaconseja su uso en contextos forenses o de evidencia.
+- La edición Latest no es de uso libre: requiere un código de licencia, activación en línea en el equipo y verificación posterior sin conexión en el mismo PC y cuenta de Windows, lo que introduce una dependencia de activación en producción.
+- La licencia `ltx-2.x-community` figura como `other` en Hugging Face; no se detallan en la información disponible las restricciones concretas de uso comercial, distribución o atribución, por lo que conviene revisar el archivo `LICENSE` antes de integrar el modelo.
+- El soporte para GPU AMD es experimental y, según el autor, las exportaciones completas en hardware Radeon físico aún no están validadas; puede ser necesario cambiar entre los modos A y B.
+- No hay información sobre sesgos del modelo, comportamiento en contenido sensible, composición del conjunto de entrenamiento ni límites de resolución de entrada.
+- El modelo no está diseñado para tareas de texto, código o razonamiento; su uso fuera de la superresolución de vídeo no está documentado.
+- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta y se publicó hace cinco días, por lo que no existe validación independiente de la comunidad.
+- La documentación y la interfaz están orientadas a Windows x64; no se describe procedimiento para Linux o macOS.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ppphhh26/PH-SR-Studio
-- Licencia (referenciada en la model card): LICENSE dentro del repositorio de Hugging Face
-- Modelo original LTX-2.x de Lightricks Ltd.: no se proporciona enlace en la informacion disponible
+- Modelo en Hugging Face: https://huggingface.co/ppphhh26/PH-SR-Studio
+- Model card en chino simplificado: https://huggingface.co/ppphhh26/PH-SR-Studio/blob/main/README.zh.md
+- Licencia: https://huggingface.co/ppphhh26/PH-SR-Studio/blob/main/LICENSE
+- Descarga del cliente para Windows (v1.2.0): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/client/PH-SR-Studio-Windows.zip?download=true&v=1.2.0
+- Integración con ComfyUI: https://huggingface.co/ppphhh26/PH-SR-Studio/tree/main/ComfyUI/PH-SR-Hand-ComfyUI
+- Vídeos de prueba (manos y pies): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/samples/PH-SR-test-inputs.zip?download=true
+- Tutorial en inglés (1080p, 2 min 23 s): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/tutorial/PH-SR-Studio-EN.mp4?v=040b45b12b
+- Espejo en China (hf-mirror): https://hf-mirror.com/ppphhh26/PH-SR-Studio

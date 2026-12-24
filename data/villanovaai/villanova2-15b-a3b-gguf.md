@@ -2,84 +2,97 @@
 
 ## Resumen
 
-Villanova2-15B-A3B-GGUF es la distribucion en formato GGUF del modelo Villanova2-15B-A3B, un modelo de lenguaje de arquitectura MoE (mixture of experts) desarrollado por VillanovaAI. Con 15.496.409.024 parametros totales y un esquema de activacion de aproximadamente 3.000 millones de parametros por token (indicado por el sufijo A3B), esta pensado para ofrecer un equilibrio entre calidad de generacion y coste computacional en inferencia. El modelo esta orientado a conversacion, soporte de tool calling y uso multilingue en cinco idiomas europeos: ingles, italiano, aleman, espanol y frances.
+Villanova2-15B-A3B-GGUF es la distribucion en formato GGUF del modelo Villanova2-15B-A3B, desarrollado por VillanovaAI. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 15.496 millones de parametros totales y aproximadamente 3.000 millones activos por token (segun la nomenclatura A3B del identificador). El modelo esta disenado para generar texto conversacional y soporta tool calling, con foco en cinco idiomas europeos: ingles, italiano, aleman, espanol y frances.
 
-La relevancia de esta publicacion radica en su formato GGUF, que permite ejecutar el modelo en llama.cpp y entornos derivados (Ollama, LM Studio, etc.) sobre hardware de consumo, algo especialmente interesante para un MoE con 15.500 millones de parametros totales pero solo una fraccion activa por token. La licencia Apache 2.0 facilita su adopcion comercial, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
+El lanzamiento es relevante porque combina una arquitectura MoE dispersa con cuantizaciones GGUF optimizadas para inferencia en el borde (edge), incluyendo ejecucion en NPU de Android (Snapdragon 8 Elite) y en GPU de consumo. El repositorio GGUF ocupa 110,6 GB e incluye multiples niveles de cuantizacion; los pesos completos ocupan unos 15.496 millones de parametros. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
-El modelo base se publico a comienzos de noviembre de 2026 y esta version cuantizada se actualizo el 15 de noviembre de 2026. El repositorio ocupa 110,6 GB, lo que refleja la presencia de multiples niveles de cuantizacion. No se dispone de informacion publica detallada sobre el dataset de entrenamiento, el proceso de alineacion ni los resultados de benchmarks en la informacion proporcionada.
+La model card reporta mediciones de rendimiento con llama-bench tanto en movil como en escritorio, lo que permite evaluar el despliegue practico con datos concretos en lugar de estimaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) basada en transformer; detalles internos no disponibles |
-| Parametros totales | 15.496.409.024 |
-| Parametros activos | Aproximadamente 3.000 millones por token (segun el sufijo A3B; cifra exacta no disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Multiples variantes GGUF (el repositorio ocupa 110,6 GB; niveles concretos no disponibles) |
-| Idiomas soportados | Ingles (en), italiano (it), aleman (de), espanol (es), frances (fr) |
+| Arquitectura | Mixture of Experts (MoE), tipo transformer (detalles internos no disponibles) |
+| Parametros totales | 15.496.409.024 (~15,5 B) |
+| Parametros activos | ~3 B (indicado en el identificador A3B; ratio exacto no disponible) |
+| Longitud de contexto | No disponible en la informacion proporcionada; la model card reporta pruebas con 16.384 tokens de KV prefill, lo que sugiere soporte al menos de 16K |
+| Tipos de cuantizacion | Q4_0, Q8_0, Q4_K_M (mencionadas en la model card); el repo incluye otras cuantizaciones GGUF no listadas |
+| Idiomas soportados | Ingles (en), italiano (it), aleman (de), espanol (es), frances (fr); tags del Hub incluyen arabe (ar), no confirmado en la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) sobre un transformer, con 15.496 millones de parametros totales y una activacion estimada de unos 3.000 millones por token. Esta configuracion permite que el coste de inferencia se acerque al de un modelo denso de 3B mientras se conserva la capacidad representacional de un modelo de 15,5B. Los detalles sobre el numero de expertos, el enrutador, la dimension oculta o el numero de capas no estan disponibles en la informacion proporcionada.
+El modelo emplea una arquitectura Mixture of Experts con 15,5 mil millones de parametros totales y aproximadamente 3 mil millones activos por token. Esta dispersion reduce el coste computacional por token frente a un modelo denso del mismo tamano, lo que explica el rendimiento de 147,4 tokens/s en una RTX 4080 SUPER con cuantizacion Q4_K_M y Flash Attention activado.
 
-No se han publicado en la informacion disponible datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La model card solo confirma el enfoque conversacional, el soporte de tool calling y la cobertura de cinco idiomas europeos.
+No se dispone de informacion detallada sobre el conjunto de datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o PPO. El paper asociado (arXiv:2612.35911, "Villanova2: Building Competitive Open LLMs for Five European Languages") es la referencia indicada por los autores para detalles tecnicos. La model card tambien menciona soporte de tool calling como capacidad entrenada, aunque no detalla el metodo.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, orientada a dialogos de asistente.
-- Soporte de tool calling / function calling, segun los tags del repositorio.
-- Capacidad de razonamiento multi-paso y uso en flujos de agentes (implicito en el soporte de tool calling; no confirmado con benchmarks).
-- Multilingue en ingles, italiano, aleman, espanol y frances.
-- Compatible con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia gestionadas.
-- No se ha confirmado soporte de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Generacion de texto conversacional multi-turno (tags: chat, conversational).
+- Razonamiento y generacion de codigo: no confirmado en la informacion disponible.
+- Tool calling / function calling: confirmado por el tag `tool-calling`.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente.
+- Multilingue en cinco idiomas europeos: ingles, italiano, aleman, espanol y frances.
+- Inferencia en el borde: disenado para ejecucion en llama.cpp, con soporte en NPU de Snapdragon 8 Elite y GPU Vulkan.
+- No se reportan capacidades de vision, audio ni modos de pensamiento extendido.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en Europa: el modelo cubre espanol, frances, aleman, italiano e ingles, lo que permite desplegar un unico asistente multilingue en centros de soporte con requisitos de soberania de datos, ejecutandolo en infraestructura propia mediante GGUF.
-- Asistentes conversacionales en local para desarrolladores: gracias al formato GGUF y a la activacion MoE reducida, se puede ejecutar en estaciones de trabajo con GPU de consumo para prototipar chatbots sin enviar datos a la nube.
-- Integracion en pipelines de agentes con tool calling: el soporte de function calling permite conectar el modelo a APIs internas (ERP, CRM, bases de datos) en flujos de automatizacion de tareas administrativas.
-- Traduccion y reescritura multilingue dentro de la UE: con cinco idiomas europeos soportados, es adecuado para tareas de localizacion de contenido y generacion de borradores en idiomas minoritarios del bloque (italiano, aleman, frances, espanol).
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite incorporar el modelo en productos comerciales sin obligaciones de copyleft, algo relevante para startups y pymes.
-- Experimentacion academica en investigacion sobre MoE: al estar disponible en GGUF y con pesos abiertos, sirve para estudiar el comportamiento de enrutamiento de expertos y el equilibrio calidad/coste en hardware modesto.
-- Generacion de documentacion tecnica y resumenes: su ventana conversacional y su naturaleza multilingue lo hacen util para resumir actas, correos y documentacion interna en entornos corporativos europeos.
+- **Asistente conversacional en espanol para atencion al cliente**: el modelo habla espanol nativamente y soporta conversaciones multi-turno. Con 15,5 B totales y unos 3 B activos, puede ejecutarse en una RTX 4080 SUPER con 126 tokens/s a 16K de contexto, suficiente para historiales de conversacion largos.
+- **Aplicaciones moviles de asistente personal**: la cuantizacion Q4_0 ocupa 8,85 GB y funciona en un OnePlus 13 con 16 GB de RAM a 15,3 tokens/s en NPU, lo que permite asistentes locales sin conexion.
+- **Agentes con tool calling en pipelines internos**: el soporte de function calling permite integrar el modelo en flujos que invocan APIs o bases de datos. La licencia Apache 2.0 y el formato GGUF facilitan servir con `llama-server` en modo compatible con OpenAI.
+- **Generacion de contenido multilingue en Europa**: para redaccion de respuestas o borradores en aleman, frances, italiano y espanol dentro de aplicaciones empresariales, evitando depender de modelos cerrados con restricciones regionales.
+- **Despliegue en entornos sin GPU dedicada**: las cuantizaciones GGUF de bajo bit permiten ejecutar el modelo en CPUs y hardware integrado, adecuado para prototipos o edicion en dispositivo.
+- **Investigacion en modelos MoE eficientes**: el par de modelos Villanova2-2B y Villanova2-15B-A3B permite comparar el impacto de la dispersion MoE en calidad y latencia sobre el mismo SoC.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card reporta unicamente metricas de velocidad con `llama-bench` (batch 1, prompt de 512 tokens, 128 tokens generados, 3 repeticiones):
+
+| Hardware | Modelo | Cuantizacion | PP (t/s) | TG (t/s) | KV prefill |
+|---|---|---|---|---|---|
+| Snapdragon 8 Elite (Hexagon NPU) | Villanova2-2B | Q4_0 | 913 | 27,4 | - |
+| Snapdragon 8 Elite (Hexagon NPU) | Villanova2-2B | Q8_0 | 883 | 17,6 | - |
+| Snapdragon 8 Elite (Hexagon NPU) | Villanova2-15B-A3B | Q4_0 | 378 | 15,3 | - |
+| RTX 4080 SUPER (Vulkan) | Villanova2-15B-A3B | Q4_K_M, Flash Attention | 5.647 | 147,4 | 0 |
+| RTX 4080 SUPER (Vulkan) | Villanova2-15B-A3B | Q4_K_M, Flash Attention | 5.672 | 146,7 | 4.096 |
+| RTX 4080 SUPER (Vulkan) | Villanova2-15B-A3B | Q4_K_M, Flash Attention | 4.912 | 126,4 | 16.384 |
+
+Consumo en movil para el 15B-A3B Q4_0: 0,60 J/token con 9,24 W en el dispositivo a 15,3 t/s (potencia de dispositivo completo, no solo NPU). Huella de pesos: 8,85 GB (15B-A3B Q4_0) y 1,45 GB (2B Q4_0).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion elegida; para un modelo de 15,5B en GGUF, las variantes Q4_K_M suelen requerir del orden de 9-10 GB y las Q8_0 en torno a 16-17 GB, aunque no se confirman los niveles exactos publicados en este repositorio.
-- GPU recomendadas: para cuantizaciones bajas, RTX 4060 Ti de 16 GB, RTX 4070 Ti, RTX 4080 o RTX 4090; para cuantizaciones altas o contexto largo, A100 40 GB, H100 o L40S.
-- Cabe en GPU de consumo: si, en cuantizaciones Q4 o Q5 sobre GPUs con 12-16 GB de VRAM, siempre que el contexto se mantenga moderado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con endpoints (vLLM no soporta GGUF de forma nativa en todos los casos; TGI requiere conversion a safetensors).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM estimada**: Q4_0 del 15B-A3B ocupa 8,85 GB de pesos; con overhead de contexto y KV cache, se recomienda al menos 12-16 GB de VRAM o memoria unificada. Q8_0 y cuantizaciones mayores requieren mas.
+- **GPU recomendadas**: RTX 4080 SUPER funciona con Q4_K_M y Flash Attention (147,4 t/s sin KV prefill). En inferencia de servidor se espera buen rendimiento en A100, H100 o L40S con cuantizaciones de mas bit, aunque no hay mediciones publicadas para esas GPU en la informacion disponible.
+- **Consumer GPU**: cabe en GPUs con 12-16 GB o mas (RTX 4080 SUPER, 4090, tarjetas de 16 GB). En cuantizaciones bajas puede caber en 12 GB.
+- **Dispositivos moviles**: OnePlus 13 (16 GB) ejecuta Q4_0 en NPU a 15,3 t/s; Galaxy S25 (12 GB) ejecuta el modelo 2B.
+- **Opciones de despliegue**: llama.cpp (`llama cli -hf VillanovaAI/Villanova2-15B-A3B-GGUF:Q8_0`), `llama-server` con API compatible con OpenAI (`--port 8080`). vLLM, TGI u Ollama no estan confirmados en la informacion disponible.
+- **Latencia y throughput**: 15,3 t/s en movil (15B-A3B Q4_0), 147,4 t/s en RTX 4080 SUPER (Q4_K_M, batch 1, contexto vacio) y 126,4 t/s con 16.384 tokens de KV prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Villanova2-15B-A3B-GGUF | 15,5B | ~3B (MoE) | No disponible | Apache 2.0 | GGUF |
-| Modelos MoE de tamano similar (p. ej. variantes tipo Qwen MoE o Mixtral de gama baja) | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks de calidad que permitan comparar directamente. La unica comparacion cuantitativa disponible es interna al propio proyecto:
 
-No se dispone de datos verificables de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no puede completarse. La principal ventaja diferencial de Villanova2-15B-A3B-GGUF es su combinacion de licencia Apache 2.0, soporte de cinco idiomas europeos y disponibilidad en GGUF con activacion MoE reducida.
+| Modelo | Parametros | Contexto | TG (t/s) en Snapdragon 8 Elite, Q4_0 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Villanova2-15B-A3B | 15,5 B totales / ~3 B activos | No disponible (al menos 16K) | 15,3 | Apache 2.0 | Hugging Face (GGUF y base) |
+| Villanova2-2B | 2 B | No disponible | 27,4 | No disponible en la informacion | Hugging Face |
+| Alternativas de mismo tamano | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinacion.
-- Sesgos: no hay informacion sobre la composicion del dataset ni sobre auditorias de sesgo; se recomienda evaluacion propia antes de uso en produccion.
-- Cobertura limitada de idiomas: solo cinco idiomas europeos; el rendimiento en otros idiomas (portugues, neerlandes, polaco, etc.) no esta garantizado.
-- Longitud de contexto desconocida: no se puede planificar el uso en tareas de contexto largo sin verificar el valor real en la model card del modelo base.
-- Sin benchmarks publicos: la ausencia de resultados verificables dificulta comparar su calidad frente a alternativas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los terminos del acceso gated y las condiciones de uso aceptable del autor.
-- Formato GGUF: la calidad puede degradarse en cuantizaciones muy agresivas (Q2/Q3); para produccion se recomienda Q4_K_M o superior.
+- No hay datos publicados de evaluacion de calidad; el rendimiento en tareas complejas de razonamiento, codigo o matematicas es desconocido.
+- La model card no detalla el conjunto de entrenamiento ni el metodo de alineacion, por lo que no se puede evaluar sesgo sistematico ni riesgo de alucinacion.
+- El foco de idiomas son cinco lenguas europeas; el tag del Hub incluye arabe pero la model card no lo confirma. Idiomas no listados (incluido portugues o ruso) no estan soportados oficialmente.
+- El repositorio GGUF ocupa 110,6 GB por acumular multiples cuantizaciones; hay que seleccionar un unico archivo para descargar.
+- Licencia Apache 2.0: uso comercial permitido, pero debe incluirse el aviso de licencia.
+- Los datos de rendimiento son de batch 1 (un usuario), no de servidores concurrentes; el throughput con batching no esta medido.
+- La longitud maxima de contexto no esta documentada oficialmente; las pruebas con 16.384 tokens de KV prefill no garantizan esa ventana nominal.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-GGUF
+- Repositorio GGUF: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-GGUF
 - Modelo base: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B
-- Perfil del autor: https://huggingface.co/VillanovaAI
+- Paper: https://arxiv.org/abs/2612.35911
+- llama.cpp: https://github.com/ggerganov/llama.cpp

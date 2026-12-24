@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Thaleia-13.3B-G1m-20261206-initial-GGUF",
+  "slug": "mradermacher-thaleia-13-3b-g1m-20261206-initial-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Thaleia-13.3B-G1m-20261206-initial-GGUF",
+  "created_at": "2026-12-24T08:54:59.000Z",
+  "updated_at": "2026-12-24T10:01:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Lambent/Thaleia-13.3B-G1m-20261206-initial",
+    "base_model:quantized:Lambent/Thaleia-13.3B-G1m-20261206-initial",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13270822912,
+  "parameters_human": "13.27B",
+  "storage_bytes": 96649062880,
+  "storage_human": "96.6 GB",
+  "context_length": 1048576,
+  "base_model": "Lambent/Thaleia-13.3B-G1m-20261206-initial",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

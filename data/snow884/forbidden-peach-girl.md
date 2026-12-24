@@ -1,80 +1,88 @@
 # snow884/forbidden-peach-girl
 
 ## Resumen
-`forbidden-peach-girl` es un LoRA de personaje (character LoRA) para el modelo de generacion de video texto-a-video Wan 2.2 T2V A14B, publicado por el usuario `snow884` en Hugging Face. No es un modelo de lenguaje ni un modelo fundacional: es un adaptador de bajo rango que se aplica sobre los pesos base de Wan-AI/Wan2.2-T2V-A14B para reproducir un personaje concreto denominado "Girl", entrenado sobre material de la plataforma Forbidden Peach.
 
-El repositorio ocupa 0,6 GB e incluye dos ficheros de adaptador correspondientes a los dos expertos (low-noise y high-noise) de la arquitectura Wan 2.2, ademas de un retrato y el video fuente. La activacion del personaje se realiza mediante la palabra clave (trigger) `fpchr0girl`. El modelo se publico y actualizo el 19 de diciembre de 2026 y no registra descargas ni likes en el momento de redactar esta ficha.
+forbidden-peach-girl es un adaptador LoRA para el modelo de generacion de video texto-a-video Wan-AI/Wan2.2-T2V-A14B, publicado por el usuario snow884 en Hugging Face el 19 de diciembre de 2026. Su funcion es especializar el modelo base en un concepto visual concreto (una joven de pelo largo castano oscuro y estilismo definido, junto con una secuencia de transformacion en una criatura vegetal de petalos negros y rosas) y en la generacion consistente de vistas de ese mismo personaje.
 
-Su relevancia es limitada y de nicho: sirve para quien quiera generar video con ese personaje especifico dentro del ecosistema Wan 2.2, pero no aporta capacidades de texto, codigo o razonamiento, y su licencia `other` exige revisar los terminos del autor y del modelo base antes de cualquier uso.
+El repositorio ocupa 0,6 GB, lo que concuerda con un adaptador LoRA y no con un modelo completo: los pesos del modelo base (Wan2.2-T2V-A14B, un modelo de video de la familia Wan 2.2) no se incluyen y deben descargarse por separado. El modelo se distribuye bajo licencia "other" heredada del modelo base y no declara idiomas soportados. A fecha de consulta registra 0 descargas y 0 likes, por lo que se trata de un artefacto recien publicado y sin validacion comunitaria.
+
+Su relevancia es acotada: sirve como ejemplo de personalizacion ligera de un modelo de video de gran tamano mediante LoRA para fijar identidad de personaje y vistas multiangulo (frontales, perfiles, tres cuartos, cuerpo entero y primeros planos), un patron habitual en flujos de trabajo de preproduccion audiovisual y diseno de personajes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Wan-AI/Wan2.2-T2V-A14B, con expertos low-noise y high-noise |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Wan2.2-T2V-A14B es de 14B) |
+| Arquitectura | LoRA sobre transformer de difusion texto-a-video (modelo base Wan-AI/Wan2.2-T2V-A14B) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base se distribuye aparte) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica: modelo de generacion de video) |
+| Longitud de contexto | no disponible (modelo texto-a-video; no aplica ventana de contexto de LLM) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el prompt de texto depende del modelo base) |
+| Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | no disponible (repo de 0,6 GB con ficheros de adaptador LoRA para Wan 2.2) |
+| Formato de pesos | no disponible en la informacion proporcionada (repo de 0,6 GB, formato de adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
-El artefacto es un LoRA de personaje entrenado sobre Wan 2.2 T2V A14B. Wan 2.2 emplea una arquitectura de difusion para generacion de video texto-a-video con dos expertos (high-noise y low-noise), y el repositorio distribuye adaptadores para ambos, lo que indica que el LoRA se aplica en las dos fases del proceso de denoising. El entrenamiento se realizo sobre imagenes y video del personaje "Girl" procedentes de Forbidden Peach, segun indica la model card.
 
-No se dispone de informacion sobre el numero de pasos de entrenamiento, el tamano del dataset, la resolucion de entrenamiento, el rango del LoRA ni hiperparametros como learning rate o scheduler. Tampoco se documenta si hubo tecnicas de regularizacion, captioning detallado o aumento de datos. La unica innovacion tecnica reseñable es la doble adaptacion high-noise/low-noise, coherente con el diseno de Wan 2.2.
+Se trata de un adaptador LoRA (Low-Rank Adaptation) sobre Wan-AI/Wan2.2-T2V-A14B, un modelo de generacion de video a partir de texto de la serie Wan 2.2. El adaptador modifica un subconjunto de pesos del modelo base para incorporar un concepto visual especifico; no se publica informacion sobre las capas adaptadas, el rango del LoRA, la tasa de aprendizaje ni el numero de pasos de entrenamiento.
+
+No hay datos disponibles sobre el conjunto de datos de entrenamiento (numero de imagenes o clips, resolucion, duracion, composicion del dataset, uso de captions automaticas) ni sobre tecnicas de alineacion como RLHF o DPO, que no aplican en el sentido habitual a un adaptador de difusion. La model card unicamente documenta prompts de ejemplo y sus salidas asociadas: una imagen fija de retrato ("portrait.png"), un clip de transformacion ("osc-oc-transformation-story-3-the-last-petal.mp4") y una serie de imagenes de referencia etiquetadas como "stills" con vistas frontal, tres cuartos, perfiles izquierdo y derecho, tres cuartos trasera, primer plano facial, primer plano riendo, cuerpo entero de pie y cuerpo entero caminando.
+
+El patron de los prompts de las "stills" es destacable: instrucciones repetidas para mantener al mismo sujeto de la imagen 1 visible, no sustituirlo por un paisaje o habitacion vacia, no anadir otras personas y preservar identidad, rasgos faciales, pelo, proporciones, colores y ropa. Esto indica que el adaptador se ha disenado para generacion de vistas consistentes de un personaje a partir de una imagen de referencia, probablemente en modo imagen-a-video o video-a-video del modelo base.
 
 ## Capacidades
-- Generacion de video texto-a-video condicionada a un personaje concreto mediante el trigger `fpchr0girl`.
-- Consistencia de identidad del personaje "Girl" en las generaciones, objetivo principal del LoRA.
-- Aplicable a prompts en texto que describan escena, accion y estilo, siempre que el modelo base Wan 2.2 los interprete.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues propias: depende del encoder de texto del modelo base.
-- No dispone de modo thinking, vision ni audio como capacidades del adaptador.
-- Incluye un retrato de referencia y el video fuente en el repositorio, utiles para validar la fidelidad del personaje.
+
+- Generacion de video texto-a-video especializada en un unico personaje femenino con atributos fijos (pelo largo castano oscuro, piel clara, blusa crema de manga larga, falda rosa empolvado con cinturon negro fino).
+- Generacion de secuencias de transformacion corporal (de humana a criatura de vides y petalos negros con brillo rosa oscuro), con control de fases: petalos disolviendose en la piel, venas iluminadas, manos convertidas en mitones negros, extremidades de vid con espinas, pelo convertido en petalos y rosa negra alrededor de la cabeza.
+- Consistencia de identidad en vistas multiangulo: frontal, tres cuartos izquierda y derecha, perfiles limpios, tres cuartos trasera, primer plano facial y cuerpo entero.
+- Control de encuadre y composicion mediante prompt: plano medio, plano cercano, cuerpo entero, angulo bajo, contrapicado suave, profundidad de campo reducida.
+- Control de iluminacion y escenario por prompt: luz de estudio suave sobre pared gris calida, luz nublada en acera urbana, luz de ventana interior, luz de contorno dramatica en calle al atardecer, luz difusa de tarde, luz tungsteno ambar, luz solar moteada en camino arbolado, patio de piedra con luz de dia.
+- Soporte de instrucciones negativas explicitas en el prompt (no sustituir al sujeto, no anadir personas).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, matematicas, codigo ni audio.
 
 ## Casos de uso
-- Generacion de clips con un personaje recurrente: aplicar el LoRA sobre Wan 2.2 con el trigger `fpchr0girl` para mantener la misma identidad visual en distintas escenas y planos.
-- Prototipado de storyboards: producir videos cortos de prueba para previsualizar secuencias antes de un rodaje o una produccion de animacion.
-- Contenido para redes sociales: crear piezas breves con un personaje consistente sin necesidad de modelado 3D ni captura de movimiento.
-- Pruebas de investigacion sobre LoRA en video: usar el repositorio como ejemplo de adaptacion dual high-noise/low-noise en Wan 2.2 para estudiar el efecto de cada experto.
-- Validacion de pipelines de difusion de video: integrar el adaptador en flujos de inferencia de Wan 2.2 para comprobar carga de LoRA, pesos y compatibilidad de versiones.
-- Demos creativas y fan art: generar variaciones del personaje para proyectos personales, siempre que la licencia `other` y los terminos de Forbidden Peach lo permitan.
-- Evaluacion comparativa de fidelidad de personaje: medir con el retrato y el video fuente incluidos cuanto se parece la salida al personaje original.
+
+- Diseno de personajes para preproduccion audiovisual: generar una hoja de personaje con vistas frontal, perfiles, tres cuartos y cuerpo entero a partir de una imagen de referencia, usando los prompts de "stills" documentados en la model card para mantener la identidad entre tomas.
+- Creacion de secuencias de transformacion para fantasia o terror: el adaptador incluye un ejemplo completo de transformacion de humana a criatura vegetal, util para cortometrajes, videoclips o animaticos donde se necesita una transicion corporal gradual y coherente.
+- Prototipado rapido de storyboards: generar fotogramas clave con encuadres e iluminacion concretos (plano medio, primer plano, contrapicado, luz tungsteno) antes de rodar o renderizar en 3D, reduciendo el coste de iteracion de vestuario y localizacion.
+- Generacion de material promocional para marcas de moda o cosmetica: vistas de cuerpo entero y primeros planos con estilismo fijo, utiles para maquetas de campana antes de la sesion fotografica real.
+- Pruebas de coherencia de identidad en pipelines de video generativo: el adaptador sirve como caso de prueba para evaluar cuanto mantiene un modelo texto-a-video la cara, el pelo y la ropa entre planos con angulos distintos.
+- Experimentacion en investigacion sobre LoRA para difusion de video: al ser un adaptador pequeno (repo de 0,6 GB) sobre un modelo base publico, es un punto de partida barato para estudiar personalizacion de conceptos y sobreajuste a un unico sujeto.
+- Generacion de ilustraciones de personaje para narrativa interactiva o juegos: las vistas y expresiones (sonrisa genuina, expresion calmada, mirada a camara) permiten construir retratos y sprites coherentes con un mismo diseno.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Wan2.2-T2V-A14B, no del LoRA (0,6 GB adicionales sobre los pesos base).
-- GPU recomendadas: no disponible; por el tamano del modelo base (14B) se requiere una GPU de gama alta, pero no hay datos confirmados en la informacion proporcionada.
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: no disponible; el adaptador esta pensado para el ecosistema de inferencia de Wan 2.2, sin que la model card especifique herramientas concretas.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende integramente del modelo base Wan2.2-T2V-A14B, cuyos requisitos no se detallan en el repositorio; el adaptador anade una sobrecarga pequena frente a los pesos completos.
+- GPU recomendadas: no disponibles. Por el nombre del modelo base (A14B), se trata de un modelo de gran tamano orientado a GPU de centro de datos, pero no hay datos de VRAM ni de GPU concretas en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible. No se puede confirmar sin los requisitos del modelo base.
+- Opciones de despliegue: no disponibles en la informacion proporcionada. Al ser un adaptador LoRA, debe cargarse junto con Wan-AI/Wan2.2-T2V-A14B en el framework compatible con el modelo base; el repositorio no documenta comandos ni herramientas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone de informacion sobre LoRA comparables de personaje para Wan 2.2 en la informacion proporcionada.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| forbidden-peach-girl | LoRA sobre base 14B | no aplica | no disponible | other | Hugging Face, 0 descargas |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| snow884/forbidden-peach-girl | LoRA sobre Wan2.2-T2V-A14B | no disponible (adaptador de 0,6 GB) | no aplica | sin benchmarks publicados | other | Hugging Face, 0 descargas |
+| Wan-AI/Wan2.2-T2V-A14B | Modelo base texto-a-video | no disponible en la informacion proporcionada | no aplica | no disponible | no disponible | Hugging Face (referenciado como base_model) |
+| Otros LoRA de personaje para video | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria; la unica referencia solida es el propio modelo base Wan-AI/Wan2.2-T2V-A14B, del que este repositorio es un adaptador.
 
 ## Limitaciones y advertencias
-- Es un LoRA de personaje, no un modelo autonomo: sin el modelo base Wan-AI/Wan2.2-T2V-A14B no es utilizable.
-- Licencia `other`: hay que revisar los terminos exactos del autor y del modelo base antes de cualquier uso, incluido el comercial.
-- El material de entrenamiento procede de Forbidden Peach, por lo que pueden aplicarse restricciones adicionales de esa plataforma sobre el personaje y las imagenes.
-- No hay informacion sobre sesgos, calidad de generacion, resolucion maxima ni duracion de los videos producidos.
-- Riesgo de sobreajuste al material fuente: el personaje puede reproducirse bien solo en condiciones similares a las del dataset de entrenamiento.
-- No se documentan limitaciones de idioma del prompt porque el adaptador no procesa texto directamente; dependera del encoder del modelo base.
-- Repositorio sin descargas ni likes: no hay evidencia publica de validacion por parte de la comunidad.
-- Las fechas de creacion y actualizacion (diciembre de 2026) y la ausencia de benchmarks impiden avalar su calidad en produccion.
+
+- Sesgo de sujeto unico: el adaptador esta entrenado para un personaje muy concreto; es previsible que degrade o ignore otros sujetos, estilos o composiciones, y que fuerce la apariencia del personaje incluso cuando el prompt pida otra cosa.
+- Riesgo de alucinacion visual: en generacion de video, los fallos se manifiestan como anatomia incorrecta, parpadeo de identidad entre fotogramas, manos deformes o cambios de vestuario no solicitados; los prompts de la model card insisten en mantener al sujeto visible, lo que sugiere que el modelo base tiende a sustituirlo por escenarios vacios.
+- Contenido sensible: los ejemplos incluyen transformaciones corporales y un personaje joven; conviene revisar las politicas de uso del modelo base y de la plataforma antes de publicar resultados, especialmente en contextos comerciales.
+- Licencia "other": no se detallan los terminos. Al derivar de Wan-AI/Wan2.2-T2V-A14B, las condiciones de uso comercial vendran determinadas por la licencia del modelo base, que no se reproduce en este repositorio; es obligatorio consultarla antes de cualquier despliegue en produccion.
+- Idiomas no declarados: no hay informacion sobre el idioma de los prompts soportados; los ejemplos estan en ingles.
+- Sin validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusion documentada; no hay evidencia independiente de calidad ni de estabilidad.
+- Repositorio de 0,6 GB sin formatos de pesos documentados: no se indica si el adaptador es compatible con las herramientas habituales de difusion (Diffusers, ComfyUI) ni que version del modelo base requiere exactamente.
+- Sin datos de hardware ni de rendimiento: no se puede planificar un despliegue en produccion sin medir previamente VRAM, latencia y coste por clip.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/snow884/forbidden-peach-girl
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
-- Pagina del LoRA en Forbidden Peach: https://forbiddenpeach.adamland.net/browse/loras/427a02fa-29c9-445b-96b5-ed3b7b74d2ad
-- Historia fuente: https://forbiddenpeach.adamland.net/browse/v/d76bbfa1-3e6b-4ae0-86fe-87faa33bed4d
-- Sitio de Forbidden Peach: https://forbiddenpeach.adamland.net

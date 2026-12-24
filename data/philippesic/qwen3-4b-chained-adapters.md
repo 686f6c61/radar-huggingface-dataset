@@ -1,103 +1,91 @@
 # philippesic/Qwen3-4B-Chained-Adapters
 
 ## Resumen
+Chained Adapters para Qwen3-4B es un paquete de adaptadores LoRA publicados por philippesic que permite cambiar de "especialista" durante una misma respuesta sobre el modelo base Qwen/Qwen3-4B. El componente clave es que los adaptadores comparten la misma caché KV, de modo que se puede combinar un Thinker (razonamiento) con un Writer (estilo) sin entrenarlos conjuntamente. Incluye cuatro checkpoints: `thinker/`, `writer-genz/` y dos controles estáticos.
 
-Qwen3-4B-Chained-Adapters es un conjunto de adaptadores LoRA de rango 8 publicados por el usuario philippesic sobre el modelo base Qwen/Qwen3-4B (Apache-2.0). No es un modelo completo, sino cuatro checkpoints de adaptadores de 57,8 MB cada uno (bf16 safetensors) que implementan un mecanismo de conmutacion de especialistas a mitad de respuesta dentro de una unica cache KV compartida, sin entrenamiento conjunto entre especialistas.
+Cada adaptador contiene 180 pares LoRA de rango 8 en bf16 que cubren `q_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` en las 36 capas del base. El repositorio ocupa 0,2 GB y la suma declarada de adaptadores es de 57,8 MB. El modelo se distribuye bajo Apache-2.0 y se plantea como una técnica de composición modular de adaptadores en lugar de un modelo nuevo.
 
-El proyecto propone dos especialistas enrutados: `thinker/` (activo solo dentro de las etiquetas think) para razonamiento matematico y codigo, y `writer-genz/` (activo solo en prosa visible fuera de bloques de codigo y llamadas a herramientas) para estilo de escritura Gen Z. La relevancia tecnica reside en la composicion sin entrenamiento conjunto: cargar ambos adaptadores en dos ranuras de un mismo Qwen3-4B congelado mantiene las ganancias de razonamiento del primero y la adherencia de estilo del segundo, algo que los controles estaticos no consiguen.
-
-Requiere el runtime propietario chained-transformer (repositorio en GitHub del mismo autor), probado en Linux x86-64 con Python 3.11.15 y GPU NVIDIA RTX 5080. No son adaptadores PEFT estaticos fusionables en todos los tokens: fusionar `writer-genz/` en todos los tokens colapsa la precision Mixed-Code del 78,8% al 0,0%.
+Su relevancia práctica es que demuestra una composición sin entrenamiento conjunto: el Thinker solo sube IFEval del 81,2% al 87,5% (32 prompts), y la composición Thinker+Writer alcanza 81,2% en Mixed-Code (160 prompts), frente al 68,1% del base, reduciendo además un 21,5% los tokens de razonamiento en MATH500.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de rango 8 sobre Qwen/Qwen3-4B (transformer decoder-only) en q_proj, o_proj, gate_proj, up_proj y down_proj de las 36 capas (180 pares de adaptadores) |
-| Parametros totales | Modelo base Qwen3-4B; cada adaptador 57,8 MB en bf16 |
-| Parametros activos | No es MoE; conmutacion de adaptadores por ranura (think / prose / always) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-4B) |
-| Tipos de cuantizacion | No disponible; los adaptadores se publican en bf16 safetensors |
+| Arquitectura | LoRA (rango 8) sobre transformer Qwen3-4B; 180 pares en 36 capas |
+| Parametros totales | No disponible (adaptadores: 57,8 MB en total; base Qwen3-4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del base Qwen3-4B) |
+| Tipos de cuantizacion | No disponible (adaptadores en bf16; cuantizacion del base no especificada) |
 | Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16), estructura de adaptador LoRA por carpetas (thinker/, writer-genz/, controls/) |
+| Formato de pesos | safetensors (`adapter.safetensors`) |
 
 ## Arquitectura y entrenamiento
+Los adaptadores son LoRA de rango 8 en bf16 sobre `q_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, aplicados en las 36 capas del modelo base Qwen/Qwen3-4B en la revision `1cfa9a7208912126459214e8b04321603b3df60c`. El paquete contiene cuatro checkpoints: `thinker/` (run `think_3e4`, ruta por defecto `think`), `writer-genz/` (run `prose_8e4`, ruta `prose`), `controls/writer-genz-static/` (run `always_8e4`, ruta `always`) y `controls/thinker-static/` (run `always_think_3e4`, ruta `always`).
 
-El sistema se compone de adaptadores LoRA de rango 8 insertados en cinco proyecciones lineales de las 36 capas del Qwen3-4B congelado. El runtime chained-transformer enruta cada token a una ranura de adaptador segun la region sintactica: la ranura `think` se activa solo dentro de las etiquetas think, la ranura `prose` solo en prosa visible fuera de bloques de codigo cercados y de spans de llamada a herramientas, y la ranura `always` aplica el adaptador de forma estatica como control experimental. La innovacion clave es que la conmutacion ocurre a mitad de respuesta sobre una unica cache KV compartida, sin reentrenar ni fusionar pesos.
-
-El entrenamiento es independiente por especialista y con datos pequenos y auditados en licencia. `thinker/` (run `think_3e4`) se entreno con 305 trazas de razonamiento matematico y Python verificadas por ejecucion (best-of-3, la mas corta), derivadas de bigcode/self-oss-instruct-sc2-exec-filter-50k. `writer-genz/` (run `prose_8e4`) se entreno con 768 reescrituras de prosa Gen Z protegidas con marcadores de posicion, a partir de nvidia/OpenCodeInstruct y OpenAssistant/oasst2. El modelo base esta fijado al snapshot `1cfa9a7208912126459214e8b04321603b3df60c`. Se publican controles estaticos del mismo conjunto de datos (`controls/writer-genz-static/`, `controls/thinker-static/`) para reproducir todas las comparaciones.
+El Thinker se entrenó con 305 trazas verificadas de matemáticas y Python. El Writer se entrenó con 768 reescrituras de prosa con el contenido técnico protegido mediante placeholders. Los datasets citados en la model card son `bigcode/self-oss-instruct-sc2-exec-filter-50k`, `nvidia/OpenCodeInstruct` y `OpenAssistant/oasst2`. El control Static Writer se entrenó con replay y regularización KL. La innovación técnica es el enrutado de adaptadores durante la generación compartiendo la misma caché KV, permitiendo cambiar de adaptador en el mismo turno y mantener el Writer fuera durante bloques de código y llamadas a herramientas.
 
 ## Capacidades
-
-- Generacion de texto con razonamiento matematico y resolucion de problemas (MATH500).
-- Generacion y ejecucion de codigo Python (HumanEval+), con bloques de codigo cercados que excluyen el enrutado de prosa.
-- Seguimiento de instrucciones con formato (IFEval).
-- Conmutacion de estilo de escritura en prosa visible (adherencia Gen Z medida en 0,951).
-- Composición de dos especialistas en una misma generacion con cache KV compartida (precision Mixed-Code del 81,2% en la condicion `compose`).
-- Persistencia de estilo a lo largo de 4 turnos consecutivos (voz Gen Z de 0,956 en composicion).
-- Soporte de spans de llamada a herramientas (`<tool_call>`) con exclusión del enrutado de prosa, segun la descripcion del enrutado.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Modo de pensamiento: si, mediante las etiquetas think, con el especialista `thinker/` activo solo dentro de ellas.
+- Generación de texto con razonamiento estructurado mediante el Thinker, que gestiona el tramo delimitado por etiquetas think.
+- Estilización de la prosa visible (estilo Gen Z, en minúsculas y con jerga) mediante el Writer.
+- Razonamiento matemático y resolución de problemas: MATH500 con 73,6% en base y 80,8% con Thinker o con la composición.
+- Generación de código: HumanEval+ con 72,6% en base y 76,2% con Thinker.
+- Cumplimiento de instrucciones con formato estricto: IFEval con 87,5% usando solo el Thinker.
+- Composición de adaptadores con intercambio repetido: el Writer se desactiva durante código cercado y llamadas a herramientas, que sigue gestionando el modelo base.
+- Soporte de tool calling y de bloques de código cercados, gestionados por el modelo base dentro de la composición.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Razonamiento matematico asistido: el especialista `thinker/` reduce la longitud de pensamiento en MATH500 un 21,5% (de 3.470 a 2.723 tokens) y sube la precision 7,2 puntos, util en pipelines donde el coste por token de razonamiento importa.
-- Generacion de codigo en produccion: HumanEval+ sube 3,7 puntos (72,6% a 76,2%) con el especialista de pensamiento y Mixed-Code alcanza 81,2% en composicion, adecuado para asistentes de programacion que alternan explicacion en prosa y codigo.
-- Asistentes conversacionales con voz de marca: `writer-genz/` mantiene 0,951 de adherencia de estilo con cero fuga de etiquetas think, aplicable a chatbots con requisitos de tono especificos.
-- Evaluacion de mecanismos de conmutacion de adaptadores: los controles estaticos publicados permiten reproducir la comparacion enrutado frente a estatico sin reentrenar.
-- Experimentacion en investigacion de LoRA composicional: la condicion `compose` demuestra que dos adaptadores entrenados por separado pueden combinarse en ranuras sin entrenamiento conjunto.
-- Seguimiento de instrucciones estructuradas: IFEval sube de 81,2% a 87,5% con `thinker/`, relevante para tareas de formato estricto.
-- Despliegue en GPU de consumo: el modelo base de 4B mas adaptadores de 57,8 MB cabe en una RTX 5080 (configuracion probada por el autor).
+- Asistentes de razonamiento con salida controlada: usar solo el Thinker para obtener razonamiento interno y una respuesta del modelo base, útil cuando se exige cumplimiento estricto de formato (87,5% en IFEval).
+- Generación de código en producción: el enrutado mantiene al Writer fuera de los bloques de código y llamadas a herramientas, de modo que la composición puede integrarse en pipelines que generan código y explicaciones en la misma respuesta.
+- Resolución de problemas matemáticos con menos tokens: la composición Thinker+Writer reduce un 21,5% los tokens de razonamiento en MATH500 (2.723 frente a 3.470 de media) manteniendo el 80,8% de precisión.
+- Aplicaciones con tono personalizado sin reentrenamiento: el Writer Gen Z permite adaptar la prosa visible manteniendo el razonamiento del Thinker, útil para producto o comunicación con audiencias específicas.
+- Investigación en composición modular de adaptadores: el repositorio ofrece pares controlados (estático frente a enrutado) y sumas SHA-256 para reproducir experimentos de enrutado y evaluar el intercambio de especialistas.
+- Evaluación de interferencias entre especialistas: los controles estáticos permiten comparar el rendimiento de un Writer siempre activo (77,5% Mix-code, 78,0% HumanEval+) frente al Writer enrutado (78,8% y 69,5%).
+- Despliegue en estaciones de trabajo con una sola GPU: los adaptadores ocupan 57,8 MB y el runtime se probó en una RTX 5080 con Linux x86-64, Python 3.11.15 y PyTorch 2.14.0+cu130.
 
 ## Benchmarks y rendimiento
+Resultados de desarrollo sobre Qwen/Qwen3-4B congelado, una semilla (0) y splits `final` sin tocar:
 
-Evaluado sobre Qwen/Qwen3-4B (snapshot `1cfa9a72`, RTX 5080, bf16, seed=0, temperature=0,6, top_p=0,95, top_k=20) en splits de desarrollo:
+| Setup | Mixed-Code (160) | HumanEval+ (164) | MATH500 (125) | IFEval (32) |
+|---|---:|---:|---:|---:|
+| Base | 68,1% | 72,6% | 73,6% | 81,2% |
+| Thinker | 63,7% | 76,2% | 80,8% | 87,5% |
+| Writer | 78,8% | 69,5% | 71,2% | 59,4% |
+| Both | 81,2% | 76,2% | 80,8% | 50,0% |
+| Static Writer | 77,5% | 78,0% | 72,8% | 68,8% |
+| Static Thinker | 69,4% | 78,7% | 79,2% | 81,2% |
 
-| Condicion | Mixed-Code (n=160) | Voz MC | Fuga think | HumanEval+ (n=164) | MATH500 (n=125) | Pensamiento MATH (tope) | IFEval (n=32) | Persona (n=96) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `base` | 68,1% | 0,086 | 0,116 | 72,6% | 73,6% | 3.470 (33) | 81,2% | 0,058 |
-| `prompted` (Gen Z) | 65,6% | 0,259 | 0,151 | 75,6% | 83,2% | 2.219 (19) | 62,5% | 0,727 |
-| `writer-genz/` (`prose_8e4`) | 78,8% | 0,951 | 0,114 | 69,5% | 71,2% | 3.524 (35) | 59,4% | 0,470 |
-| `answer_8e4` (conmutacion unica) | 78,8% | 0,953 | 0,114 | 70,1% | 71,2% | 3.524 | no disponible | no disponible |
-| `compose` (thinker + writer-genz) | 81,2% | no disponible | no disponible | 76,2% | 80,8% | no disponible | no disponible | no disponible |
-
-Datos adicionales de la model card: `thinker/` reduce la longitud de pensamiento en MATH500 un 21,5% (3.470 a 2.723 tokens, topes de 33 a 24), sube MATH500 +7,2 puntos (73,6% a 80,8%), HumanEval+ +3,7 puntos (72,6% a 76,2%) e IFEval de 81,2% a 87,5%. `compose` sostiene voz Gen Z de 0,956 en 4 turnos persistentes (0,66 / 0,80 / 0,69 / 0,80). Con `--route always` sobre los mismos pesos de `writer-genz/`, Mixed-Code colapsa a 0,0%.
+Otros datos de la model card: la composición alcanzó 0,956 en estilo Gen Z sobre respuestas finales de Mixed-Code; en una prueba separada de cuatro turnos obtuvo 0,66, 0,80, 0,69 y 0,80 en ocho conversaciones; el índice de fuga de razonamiento fue 0,117 frente a 0,116 del base. La composición Thinker+Writer obtuvo la puntuación más alta en Mixed-Code entre nueve configuraciones. El juez ciego cubrió solo la fase 1.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita; el modelo base es Qwen3-4B en bf16 (aproximadamente 8 GB de pesos) mas 57,8 MB por adaptador cargado.
-- GPU recomendadas: probado por el autor en NVIDIA RTX 5080 con PyTorch 2.14.0+cu130.
-- GPU de consumo: si, cabe en consumer GPU de gama alta; no se detalla el minimo exacto.
-- Opciones de despliegue: runtime chained-transformer (Linux x86-64, Python 3.11.15, uv), con demo interactivo `python -m chained_transformer.demo`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; los adaptadores suman 57,8 MB, por lo que la VRAM depende del modelo base Qwen3-4B y del backend.
+- GPU probada: NVIDIA RTX 5080, con PyTorch 2.14.0+cu130 y Python 3.11.15 sobre Linux x86-64.
+- GPU recomendadas: no disponibles más allá de la RTX 5080; el base de 4B cabe presumiblemente en GPU de consumo con cuantización, aunque no se aporta dato.
+- Opciones de despliegue: el runtime `chained-adapters` descrito en el repositorio (instalación con `uv sync --locked`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia |
+|---|---|---|---|---|
+| Chained Adapters (Qwen3-4B) | LoRA 57,8 MB sobre base 4B | No disponible | Mixed-Code 81,2%, MATH500 80,8%, IFEval 87,5% (Thinker) | Apache-2.0 |
+| Qwen/Qwen3-4B | Base de 4B | No disponible | Mixed-Code 68,1%, MATH500 73,6%, IFEval 81,2% | Apache-2.0 |
+| Writer estático (control) | LoRA estático sobre base 4B | No disponible | HumanEval+ 78,0%, Mixed-Code 77,5% | Apache-2.0 |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-4B-Chained-Adapters | Base 4B + 4 adaptadores LoRA rango 8 (57,8 MB cada uno) | No disponible | MATH500 80,8%, HumanEval+ 76,2%, Mixed-Code 81,2% (compose) | Apache-2.0 | Hugging Face + runtime GitHub |
-| Qwen/Qwen3-4B (base) | 4B | No disponible | MATH500 73,6%, HumanEval+ 72,6%, Mixed-Code 68,1% | Apache-2.0 | Hugging Face |
-| `prompted` (Gen Z, sin adaptadores) | 4B base | No disponible | MATH500 83,2%, IFEval 62,5%, Persona 0,727 | Apache-2.0 | Condicion de evaluacion, no checkpoint publicado |
-
-No se dispone de datos de otros modelos comparables de terceros en la informacion proporcionada.
+No se han facilitado comparaciones con modelos alternativos externos al proyecto.
 
 ## Limitaciones y advertencias
-
-- Dependencia obligatoria del runtime chained-transformer: no funciona como adaptador PEFT estandar; fusionar `writer-genz/` en todos los tokens provoca fuga inmediata de jerga dentro de las etiquetas think y colapsa Mixed-Code de 78,8% a 0,0%.
-- Estado experimental `v0.1.0-alpha`, con 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en produccion.
-- Datos de entrenamiento muy pequenos (305 filas para `thinker/`, 768 para `writer-genz/`), lo que limita la generalizacion fuera de los dominios evaluados.
-- `writer-genz/` degrada rendimiento fuera de su especialidad: HumanEval+ baja a 69,5%, MATH500 a 71,2% e IFEval a 59,4% frente al base.
-- El estilo Gen Z puede no ser adecuado para contextos profesionales o regulados; la voz de persona cae a 0,470 con el adaptador enrutado frente a 0,727 con prompting.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de seguridad.
-- Idiomas soportados no disponibles; los benchmarks son en ingles.
-- Restricciones de licencia: Apache-2.0, uso comercial permitido sujeto a los terminos del modelo base Qwen3-4B y del runtime chained-transformer.
-- Los benchmarks se han medido en splits de desarrollo con una unica semilla (seed=0); los splits finales no se han tocado.
+- No se deben fusionar los especialistas en el modelo base con PEFT: aplicar `writer-genz/` a todos los tokens (`--route always`) atrapó al modelo en etiquetas think y redujo Mixed-Code del 78,8% al 0,0%.
+- El Thinker solo empeora Mixed-Code (63,7% frente a 68,1% del base) y el Writer solo empeora HumanEval+ (69,5%) y MATH500 (71,2%).
+- La composición reduce IFEval al 50,0%, el peor resultado de la tabla; para formato estricto debe usarse el Thinker solo.
+- Solo se evaluó una semilla (0) y una persona completamente evaluada (Gen Z); los resultados de estilo proceden de un juez ciego limitado a la fase 1.
+- Los splits `final` están sin evaluar; las cifras corresponden a dev.
+- El runtime solo se ha probado en Linux x86-64 con Python 3.11.15 y una RTX 5080; la portabilidad a otros sistemas no está verificada.
+- Idiomas soportados no documentados; sesgos y riesgo de alucinación no especificados en la información disponible.
+- Licencia Apache-2.0 del base y del paquete; no se indican restricciones adicionales para uso comercial.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/philippesic/Qwen3-4B-Chained-Adapters
-- Runtime chained-transformer: https://github.com/philippesic/chained-transformer
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Dataset bigcode/self-oss-instruct-sc2-exec-filter-50k: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
-- Dataset nvidia/OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
-- Dataset OpenAssistant/oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
+- Runtime: https://github.com/philippesic/chained-adapters
+- Informe completo: https://github.com/philippesic/chained-adapters/blob/main/results/pareto-switching-alpha/result.md
+- Manifiesto de sumas SHA-256: https://huggingface.co/philippesic/Qwen3-4B-Chained-Adapters/blob/main/SHA256SUMS

@@ -2,78 +2,83 @@
 
 ## Resumen
 
-FoxlightAI/qwen4-35b-a3b-mtp es un artefacto auxiliar de decodificacion especulativa (MTP sidecar) derivado de Qwen/Qwen4-35B-A3B. No es un modelo independiente: contiene unicamente las cabezas de prediccion multi-token (multi-token-prediction, MTP) que el runtime Skulk carga junto al modelo objetivo para acelerar la inferencia mediante decodificacion especulativa. El autor es FoxlightAI, que lo publica a traves de su herramienta skulk-weights-publisher 0.1.0.
+FoxlightAI/qwen4-35b-a3b-mtp es un sidecar de decodificacion especulativa basado en prediccion multi-token (MTP) derivado del modelo Qwen/Qwen4-35B-A3B. Lo publica FoxlightAI (Foxlight Foundation) bajo licencia Apache 2.0 y no es un modelo autonomo: contiene unicamente las cabezas MTP que el motor Skulk carga junto al modelo objetivo para acelerar la generacion mediante decodificacion especulativa.
 
-El repositorio ocupa 1,7 GB y almacena las cabezas en precision completa (bf16, sin cuantizar), una decision deliberada porque la precision del drafter determina la tasa de aceptacion de los tokens propuestos. Al estar separado del modelo base, un unico sidecar sirve para todas las cuantizaciones del objetivo Qwen/Qwen4-35B-A3B, lo que simplifica el despliegue en pipelines con distintas configuraciones de precision.
+El artefacto se distribuye en precision completa (bf16, sin cuantizar) porque la precision del drafter determina la tasa de aceptacion de los tokens propuestos. Al ser un sidecar unico por modelo base, sirve para cualquier cuantizacion del objetivo Qwen4-35B-A3B, lo que simplifica el despliegue en pipelines que combinan distintas cuantizaciones del mismo modelo.
 
-Su relevancia es operativa: permite reducir la latencia de generacion del modelo base sin modificar sus pesos ni reentrenar, siempre que se use el runtime Skulk. No aporta capacidades nuevas de generacion, razonamiento o vision por si mismo.
+Su relevancia es operativa: permite reducir la latencia de inferencia de un modelo MoE de 35B parametros totales sin modificar los pesos del modelo principal, extrayendo las cabezas MTP del checkpoint original en la revision 849378c8db0d4537b7c6731738147378729d8920.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezas de prediccion multi-token (MTP) para decodificacion especulativa; arquitectura interna del modelo base no disponible |
-| Parametros totales | No disponible (el repo ocupa 1,7 GB en bf16; el desglose de parametros de las cabezas no se publica) |
+| Arquitectura | Cabezas MTP (multi-token prediction) para decodificacion especulativa; modelo base Qwen/Qwen4-35B-A3B |
+| Parametros totales | No disponible (el repo ocupa 3.4 GB en bf16; corresponde a las cabezas MTP, no al modelo completo) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen4-35B-A3B, cuyo valor no se indica en la informacion proporcionada) |
-| Tipos de cuantizacion | No aplica al sidecar: se distribuye en bf16 sin cuantizar; sirve para todas las cuantizaciones del modelo objetivo |
-| Idiomas soportados | No disponibles |
-| Licencia | apache-2.0 (heredada sin cambios del modelo base) |
-| Formato de pesos | safetensors (archivo mtp.safetensors) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 sin cuantizar (unico formato publicado); sirve para todas las cuantizaciones del modelo objetivo |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (fichero mtp.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un sidecar de decodificacion especulativa: un conjunto de cabezas MTP extraidas del modelo Qwen/Qwen4-35B-A3B (revision c93e56b88723044caa5fb44d752795e41f7a0cc8) mediante skulk-weights-publisher 0.1.0. Durante la inferencia, el runtime Skulk carga estas cabezas junto al modelo objetivo y las usa como drafter: proponen varios tokens candidatos por paso y el modelo base los verifica en paralelo, aceptando los que coinciden con su distribucion. El resultado es una reduccion de la latencia por token sin alterar la salida del modelo objetivo.
+El artefacto no es un transformer completo, sino un conjunto de cabezas de prediccion multi-token extraidas del checkpoint Qwen/Qwen4-35B-A3B mediante la herramienta skulk-weights-publisher 0.1.0. En decodificacion especulativa MTP, estas cabezas proponen varios tokens futuros por paso; el modelo objetivo los verifica en paralelo y acepta el prefijo correcto, reduciendo el numero de pasos de decodificacion.
 
-No se dispone de informacion sobre el proceso de entrenamiento de las cabezas (datos, numero de tokens, objetivo de entrenamiento) ni sobre innovaciones adicionales mas alla del propio mecanismo MTP. El sidecar se mantiene en bf16 sin cuantizar porque, segun la model card, la precision del drafter condiciona la tasa de aceptacion; por eso se publica un sidecar por modelo base en lugar de uno por cuantizacion.
+No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) especificas de este sidecar; hereda las caracteristicas del modelo base Qwen4-35B-A3B, cuya model card no se incluye en la informacion disponible. La innovacion tecnica destacable es el propio mecanismo MTP: las cabezas se mantienen en bf16 porque la precision del drafter condiciona la tasa de aceptacion, y se separan del modelo objetivo para reutilizarlas con cualquier cuantizacion de este.
 
 ## Capacidades
 
-- No genera texto por si mismo: es un componente auxiliar que acelera la decodificacion del modelo Qwen/Qwen4-35B-A3B.
-- Decodificacion especulativa multi-token: propone varios tokens por paso para que el modelo objetivo los verifique.
-- Compatibilidad con todas las cuantizaciones del modelo objetivo, al estar separado de sus pesos.
-- Integracion con el runtime Skulk: se descarga automaticamente desde el catalogo de Skulk Weights Publisher mediante el shard downloader.
-- No soporta tool calling, agentes, vision, audio ni capacidades multilingues propias; todas ellas dependen exclusivamente del modelo base.
-- No incluye modo de razonamiento ni etiquetas think propias.
+- Decodificacion especulativa multi-token para el modelo objetivo Qwen/Qwen4-35B-A3B mediante el motor Skulk.
+- Aceleracion de la generacion al proponer varios tokens por paso y verificarlos en paralelo con el modelo objetivo.
+- Compatibilidad con cualquier cuantizacion del modelo objetivo (un sidecar por modelo base).
+- Carga automatica desde el catalogo de Skulk Weights Publisher mediante el descargador de shards de Skulk.
+- No es un modelo generativo autonomo: no produce texto por si mismo ni soporta tool calling, agentes, vision o razonamiento de forma independiente.
+- Capacidades multilingues: no disponibles (dependen del modelo objetivo).
 
 ## Casos de uso
 
-- Servicio de inferencia de baja latencia con Qwen/Qwen4-35B-A3B: cargar el sidecar en Skulk junto al modelo objetivo para reducir el tiempo por token en cargas interactivas, donde la latencia percibida es critica.
-- Despliegue multi-cuantizacion: mantener un unico sidecar en el registro de artefactos y reutilizarlo con las distintas versiones cuantizadas del modelo base (por ejemplo, bf16, fp8 o int4), evitando duplicar artefactos por configuracion.
-- Generacion de codigo en produccion: acelerar la salida de un asistente de codigo basado en Qwen4-35B-A3B, donde las respuestas largas y estructuradas se benefician de la decodificacion especulativa.
-- Chatbots multi-turno: reducir la latencia en conversaciones con historial largo, siempre que el modelo base este desplegado en Skulk con este sidecar.
-- Evaluacion comparativa de runtimes: medir la ganancia de throughput de la decodificacion especulativa frente a la decodificacion autoregresiva estandar en el mismo hardware.
-- Pipelines de generacion por lotes: aumentar el numero de tokens por segundo en tareas de resumen o extraccion de informacion, donde el coste por token es el factor dominante.
-- Integracion en el catalogo Skulk: usar el shard downloader para aprovisionar automaticamente el sidecar en entornos de despliegue reproducibles, fijando la revision del modelo base.
+- Servicio de inferencia de baja latencia con Qwen4-35B-A3B: cargar el sidecar junto al modelo objetivo en Skulk para reducir el numero de pasos de decodificacion en cargas interactivas (chat, autocompletado), manteniendo la distribucion de salida del modelo verificado.
+- Despliegue multi-cuantizacion: usar el mismo sidecar con versiones bf16, int8 o int4 del modelo objetivo, evitando mantener un drafter distinto por cada formato.
+- Generacion de codigo en produccion: acelerar la salida token a token en asistentes de programacion donde la latencia por token es critica, sin alterar los pesos del modelo principal.
+- Pipelines de evaluacion y benchmarks: reducir el tiempo de generacion en pruebas masivas de calidad del modelo objetivo, ya que la verificacion garantiza que los tokens aceptados coinciden con los del modelo base.
+- Inferencia en servidores con GPU limitada: al disminuir el numero de pasos de decodificacion, se mejora el throughput efectivo del modelo objetivo en hardware con margen ajustado de VRAM.
+- Integracion en el ecosistema Skulk: descarga y carga automaticas desde el catalogo de Skulk Weights Publisher como parte del flujo estandar de despliegue del modelo objetivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de aceptacion del drafter, ganancias de throughput ni comparativas con otros metodos de decodificacion especulativa.
+No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se proporcionan tasas de aceptacion de los tokens propuestos ni cifras de speedup del sidecar.
 
 ## Requisitos de hardware
 
-- VRAM adicional: el sidecar ocupa 1,7 GB en disco en bf16; la VRAM necesaria para cargarlo es del mismo orden, sumada a la del modelo objetivo Qwen/Qwen4-35B-A3B.
-- GPU recomendadas: no disponibles en la informacion proporcionada; dependen del modelo base y de su cuantizacion.
-- GPU de consumo: no se puede determinar si cabe en GPU de consumo sin conocer el requisito de VRAM del modelo base.
-- Opciones de despliegue: runtime Skulk (unico soportado segun la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la ganancia depende de la tasa de aceptacion del drafter y del hardware.
+- VRAM adicional para el sidecar: aproximadamente 3.4 GB en bf16 (tamano del repo), que se suman a la VRAM del modelo objetivo Qwen4-35B-A3B.
+- GPU recomendadas: no disponibles para el sidecar en concreto; dependen del modelo objetivo. Para un MoE de 35B parametros totales en bf16 se requiere hardware de centro de datos (A100, H100) o cuantizaciones del objetivo en GPUs consumer de gama alta.
+- GPU consumer: el sidecar por si solo cabe en cualquier GPU con mas de 4 GB libres, pero el conjunto sidecar mas modelo objetivo depende de la cuantizacion elegida para el objetivo.
+- Opciones de despliegue: motor Skulk (unico soportado segun la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: no disponibles; el beneficio esperado es la reduccion de pasos de decodificacion, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otros sidecars MTP ni de metodos alternativos de decodificacion especulativa (por ejemplo, drafters independientes o decodificacion especulativa con n-gramas) para comparar parametros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FoxlightAI/qwen4-35b-a3b-mtp | Sidecar MTP (drafter) | No disponible (repo de 3.4 GB en bf16) | No disponible | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Qwen/Qwen4-35B-A3B | Modelo base MoE | 35B totales / A3B activos (segun nombre) | No disponible | Apache 2.0 (heredada) | Hugging Face |
+| Otros sidecars MTP de FoxlightAI | Sidecar MTP | No disponible | No disponible | Apache 2.0 | Catalogo de Skulk Weights Publisher |
+
+No se dispone de datos de rendimiento comparado con otros drafters o metodos de decodificacion especulativa (por ejemplo, drafters independientes o EAGLE) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo independiente: no puede cargarse ni ejecutarse por si solo; requiere Qwen/Qwen4-35B-A3B y el runtime Skulk.
-- Dependencia de runtime: la model card solo menciona Skulk como consumidor; no se documenta compatibilidad con otros motores de inferencia.
-- Revision fijada: el sidecar se extrajo de una revision concreta del modelo base (c93e56b88723044caa5fb44d752795e41f7a0cc8); cambios posteriores en el modelo objetivo podrian afectar a la tasa de aceptacion.
-- Sin datos de rendimiento: no hay tasas de aceptacion ni ganancias de latencia publicadas, por lo que el beneficio real debe medirse en el entorno de despliegue.
-- Sin informacion sobre sesgos, alucinacion o limitaciones de idioma propias; estas dependen del modelo base.
-- Licencia apache-2.0 heredada del modelo base; para uso comercial deben revisarse los terminos completos en la model card de Qwen/Qwen4-35B-A3B.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria publica.
+- No es un modelo autonomo: cargarlo sin el modelo objetivo Qwen/Qwen4-35B-A3B en Skulk no produce generacion de texto.
+- Solo es compatible con el modelo objetivo y la revision indicados (Qwen/Qwen4-35B-A3B, revision 849378c8db0d4537b7c6731738147378729d8920); otras revisiones o modelos pueden invalidar las cabezas.
+- Dependencia de un motor concreto (Skulk): no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI.
+- Licencia Apache 2.0 heredada del modelo base; el uso comercial esta permitido, pero conviene revisar la model card de Qwen/Qwen4-35B-A3B para los terminos completos.
+- No se publican tasas de aceptacion ni speedup, por lo que el beneficio real en produccion debe medirse en el despliegue concreto.
+- Sesgos, riesgo de alucinacion y limitaciones de idioma no son atribuibles al sidecar en si, sino al modelo objetivo; no hay informacion especifica disponible.
+- Repositorio sin descargas ni likes en el momento de la consulta: madurez y soporte comunitario limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FoxlightAI/qwen4-35b-a3b-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime Skulk: https://github.com/Foxlight-Foundation/Skulk
+- Motor Skulk: https://github.com/Foxlight-Foundation/Skulk

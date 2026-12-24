@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Oc-e-Non-v1 LiteRT-LM es una conversión al formato LiteRT-LM (el runtime de Google para ejecución en dispositivo, sucesor de TensorFlow Lite) del modelo p-e-w/Oc-e-Non-v1, que a su vez es un ajuste fino de Qwen3-4B-Instruct-2507 orientado a respuestas breves. El trabajo de conversión lo firma el usuario mlboydaisuke y se ha realizado con litert-torch 0.10.0 y ai-edge-quantizer 0.10.1 para LiteRT-LM 0.19. El resultado son dos ficheros `.litertlm` cuantizados (int8 por canal y mixto INT4 con activaciones fp16) pensados para inferencia local en móviles y equipos de sobremesa con GPU.
+Oc-e-Non-v1-LiteRT es una conversión a formato LiteRT-LM del modelo p-e-w/Oc-e-Non-v1, un derivado de Qwen3-4B-Instruct-2507 afinado para responder con la mitad de palabras (estilo "terse"). La conversión la publica mlboydaisuke y está pensada para ejecución en dispositivo (Android, macOS) mediante el runtime LiteRT-LM de Google, no para servidores con vLLM/TGI.
 
-El modelo conserva la arquitectura transformer densa de Qwen3-4B-Instruct-2507 (4 000 millones de parámetros, sin mezcla de expertos) y hereda su licencia Apache 2.0. La modificación de p-e-w consiste en un ajuste con la herramienta Heretic para reducir la longitud media de respuesta aproximadamente a la mitad, eliminando además el modo de razonamiento (thinking mode) del modelo original.
+El modelo base tiene 4.000 millones de parámetros en arquitectura Qwen3 (transformer denso) sin modo de razonamiento ("thinking mode"). Se distribuye en dos ficheros `.litertlm`: uno con cuantización mixta INT4 en bloques de 32 para capas lineales (3,05 GB, más rápido en GPU) y otro en INT8 por canal (4,06 GB, más fiel al original). Ambos fijan la ventana de contexto en 4.096 tokens.
 
-Su relevancia práctica está en la combinación de tamaño contenido, contexto de 4 096 tokens y empaquetado nativo para LiteRT-LM: permite desplegar un modelo de 4B en un Galaxy S26 con 18,1 tokens/s de decodificación en GPU y un pico de memoria de 1,73 GB. Es, por tanto, una opción para asistentes locales en Android o macOS con respuestas concisas.
+Su relevancia práctica es acotada pero concreta: demuestra la tubería `litert-torch` + `ai-edge-quantizer` desde un checkpoint bf16 de Hugging Face hasta un artefacto ejecutable en móvil con decodificación de ~18 tok/s en GPU de Galaxy S26 y ~222 tok/s de prefill. La licencia Apache 2.0 cubre tanto el original como el derivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4 000 millones (heredados del modelo base Qwen3-4B-Instruct-2507) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4 096 tokens (prompt + respuesta + turnos previos) |
-| Tipos de cuantizacion | int8 por canal (todos los lineales y tabla de tokens); mixto INT4 en bloques de 32 para lineales con tabla de tokens y capa de salida en int8 |
-| Idiomas soportados | inglés (`en` según la model card) |
+| Arquitectura | Transformer (Qwen3-4B-Instruct-2507), sin modo de razonamiento |
+| Parametros totales | 4B (heredados de Qwen3-4B-Instruct-2507) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (prompt + respuesta + turnos previos), fijada en ambos ficheros |
+| Tipos de cuantizacion | Mixed INT4 (bloques de 32) + int8 en tabla de tokens y capa de salida con activaciones fp16; INT8 por canal con activaciones fp32 |
+| Idiomas soportados | ingls (`en`) declarado en la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); dos ficheros: `oc_e_non_v1_mixed_int4b32_fp16act_ekv4096.litertlm` (3,05 GB) y `oc_e_non_v1_int8_ekv4096.litertlm` (4,06 GB) |
+| Formato de pesos | `.litertlm` (LiteRT-LM), dos ficheros: `oc_e_non_v1_mixed_int4b32_fp16act_ekv4096.litertlm` (3,05 GB) y `oc_e_non_v1_int8_ekv4096.litertlm` (4,06 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B-Instruct-2507: un transformer denso de 4 000 millones de parámetros. Sobre ese checkpoint, p-e-w aplicó un ajuste con Heretic (herramienta de la comunidad para modificar el comportamiento de modelos) con el objetivo de acortar las respuestas; según la model card del autor original, la longitud media de respuesta se reduce aproximadamente a la mitad. El modelo resultante no tiene modo de pensamiento (thinking mode): responde directamente, sin cadena de razonamiento explícita.
+El modelo subyacente es Qwen3-4B-Instruct-2507 (transformer denso de 4B parámetros), reafinado por p-e-w con la herramienta Heretic para acortar la longitud media de respuesta a aproximadamente la mitad. La model card de p-e-w reporta ese efecto, pero no se informan en la información disponible los datos exactos de entrenamiento (tokens, composición del dataset, uso de RLHF/DPO o similares). El modelo base no incorpora modo de razonamiento, por lo que no genera trazas de pensamiento.
 
-La conversión a LiteRT-LM parte del checkpoint en bf16 (revisión `dbf4e269`) y se realiza con `export_hf` de litert-torch 0.10.0 y sus composites de GPU; la cuantización usa ai-edge-quantizer 0.10.1 con int8 por canal e int4 en bloques de 32. Los metadatos emplean la configuración Qwen3 de LiteRT-LM 0.19.1 con tres cambios: el sampler del checkpoint (top-k 20, top-p 0,8, temperatura 0,7), `<|endoftext|>` como segundo token de parada y ausencia de canal de pensamiento. El tokenizador es el `tokenizer.json` del checkpoint, copiado byte a byte. No se especifican en la información disponible el volumen ni la composición de los datos de entrenamiento del ajuste original.
+La conversión a LiteRT-LM usa `litert-torch 0.10.0` (exportación `export_hf` con composites GPU) y `ai-edge-quantizer 0.10.1` para las cuantizaciones INT8 por canal e INT4 en bloques de 32. La metadata se toma de la configuración Qwen3 de LiteRT-LM 0.19.1 con tres ajustes: sampler del checkpoint (top-k 20, top-p 0.8, temperatura 0.7), `<|endoftext|>` como segundo token de parada y eliminación del canal de pensamiento. El tokenizador es el `tokenizer.json` del checkpoint sin modificaciones.
 
 ## Capacidades
 
-- Generación de texto en inglés con respuestas deliberadamente concisas (sin modo de pensamiento).
-- Razonamiento aritmético básico y resolución de problemas tipo GSM8K (se reportan 75-84 aciertos sobre los primeros 100 problemas según el fichero y el backend).
-- Generación de código: en las pruebas de la model card el modelo escribe funciones Python correctas (se cita el ejemplo de una función de Fibonacci, aunque con un error de resultado en una de las preguntas).
-- Recuperación de contexto multi-turno: la prueba de "3-turn recall" se supera con ambos ficheros, dentro de la ventana de 4 096 tokens.
-- Ejecución en dispositivo (on-device) mediante LiteRT-LM en GPU o CPU, con backend seleccionable por línea de comandos.
-- No dispone de tool calling, function calling, agentes, visión, audio ni capacidades multimodales según la información disponible.
+- Generación de texto en inglés con respuestas deliberadamente breves.
+- Razonamiento básico y matemáticas elementales (ej. GSM8K, primer centenar de problemas).
+- Generación de código corto (la model card menciona una función Python que calcula `fib(n)` en la evaluación).
+- Ventana de 4.096 tokens suficiente para diálogos multi-turno cortos y prompts moderados.
+- No dispone de modo de razonamiento ("thinking mode").
+- No se reporta soporte de tool calling ni function calling.
+- No se reporta soporte de agentes ni de visión/audio.
+- Se ejecuta en dispositivo mediante el runtime LiteRT-LM (Android y macOS).
 
 ## Casos de uso
 
-- Asistentes locales en Android: el fichero mixto INT4 ocupa 3,05 GB y decodifica a 18,1 tokens/s en la GPU de un Galaxy S26 con 1,73 GB de pico de memoria, lo que permite integrarlo en una app de asistente sin conexión.
-- Respuestas breves en interfaces conversacionales: al estar ajustado para reducir a la mitad la longitud media de respuesta, encaja en escenarios donde se prima la concisión (notificaciones, resúmenes de una línea, respuestas de chat).
-- Automatización de tareas de texto en macOS: con LiteRT-LM 0.19.2 sobre un Apple M4 Max se obtienen respuestas equivalentes al modelo original en 12 de 12 preguntas con el fichero int8, útil para scripts locales de generación de texto.
-- Prototipado de aplicaciones móviles con LiteRT-LM: el comando `litert-lm run --from-huggingface-repo` permite probar el modelo en minutos y validar latencia y consumo antes de integrarlo.
-- Clasificación y respuestas de formato corto dentro de una ventana de 4 096 tokens: preguntas y respuestas de un solo turno o conversaciones de hasta tres turnos con recuperación de contexto verificada.
-- Evaluación comparativa de cuantizaciones: los dos ficheros (int8 y mixto INT4) permiten medir el compromiso entre precisión (12/12 frente a 11/12 en el conjunto de preguntas de la model card) y velocidad (18,1 frente a 12,8 tokens/s en GPU) en el mismo hardware.
-- Ejecución en CPU cuando no hay GPU disponible: el fichero mixto INT4 en CPU alcanza 9,1 tokens/s de decodificación con 6,23 GB de pico de memoria, adecuado para equipos de sobremesa sin acelerador.
+- Asistentes en móvil sin conectividad: el fichero Mixed INT4 de 3,05 GB cabe en memoria de dispositivos de gama alta y decodifica a 18 tok/s en GPU de Galaxy S26, apto para respuestas curadas fuera de la nube.
+- Sistemas de preguntas y respuestas cortas en inglés: el estilo "terse" reduce tokens generados y latencia percibida, útil en interfaces de atención rápida.
+- Extracción de campos y resúmenes breves en pipelines on-device: la ventana de 4.096 tokens cubre documentos de una o dos páginas.
+- Prototipado de modelos cuantizados con LiteRT-LM: sirve como ejemplo reproducible (`REPRODUCE.md`) para verificar la tubería `litert-torch` + `ai-edge-quantizer`.
+- Aplicaciones de educación/formación con verificación de respuestas: útil cuando priman respuestas directas y breves por delante de explicaciones extensas.
+- Asistente de código muy acotado (autocompletado y utilidades): la evaluación en GSM8K y el ejemplo de `fib(n)` muestran cierta capacidad algorítmica, suficiente para snippets cortos.
 
 ## Benchmarks y rendimiento
 
-Precisión (decodificación greedy frente al modelo original en Transformers float32 sobre CPU de Mac; LiteRT-LM 0.19.2 en Apple M4 Max):
+Evaluación comparativa frente al modelo original en Transformers (float32, CPU de Mac) y LiteRT-LM 0.19.2 sobre Apple M4 Max:
 
 | Fichero | Backend | 12 preguntas: mismo veredicto | Recuerdo a 3 turnos | GSM8K (primeros 100) |
 |---|---|---:|---|---:|
-| Original (Transformers) | — | — | pasa | 83 |
-| Mixto INT4 | GPU | 11/12 | pasa | 75 y 83 |
-| Mixto INT4 | CPU | 11/12 | pasa | — |
-| int8 | GPU | 12/12 | pasa | 84 |
-| int8 | CPU | 12/12 | pasa | — |
+| Original (Transformers) | — | — | pasa | 85 |
+| Mixed INT4 | GPU | 11 / 12 | pasa | 80 y 88 |
+| Mixed INT4 | CPU | 11 / 12 | pasa | — |
+| INT8 | GPU | 12 / 12 | pasa | 87 |
+| INT8 | CPU | 12 / 12 | pasa | — |
 
-Rendimiento en Samsung Galaxy S26 (1 024 tokens de prefill y 256 de decodificación):
+En móvil (`litert_lm_advanced_main`, LiteRT-LM 0.19.0), primeras 8 de las 12 preguntas: 8/8 en Pixel 11 Pro (GPU y CPU) para ambos ficheros y 8/8 en Galaxy S26 con Mixed INT4 GPU.
 
-| Fichero | Backend | Prefill (tok/s) | Decode (tok/s) | TTFT | Pico (`VmHWM`) |
+Rendimiento en Galaxy S26 (SM-S942Q, Android 16), 1.024 tokens de prefill y 256 de decode:
+
+| Fichero | Backend | Prefill (tok/s) | Decode (tok/s) | Time to first token | Pico VmHWM |
 |---|---|---:|---:|---:|---:|
-| Mixto INT4 | GPU | 222,1 | 18,1 | 4,7 s | 1,73 GB |
-| int8 | GPU | 119,5 | 12,8 | 8,7 s | 1,14 GB |
-| Mixto INT4 | CPU | 36,1 | 9,1 | 28,5 s | 6,23 GB |
-| int8 | CPU | 79,5 | 7,4 | 13,1 s | 7,16 GB |
+| Mixed INT4 | GPU | 222,1 | 18,1 | 4,7 s | 1,73 GB |
+| INT8 | GPU | 119,5 | 12,8 | 8,7 s | 1,14 GB |
+| Mixed INT4 | CPU | 36,1 | 9,1 | 28,5 s | 6,23 GB |
+| INT8 | CPU | 79,5 | 7,4 | 13,1 s | 7,16 GB |
 
-En móviles (primeras 8 de las 12 preguntas, `litert_lm_advanced_main` de LiteRT-LM v0.19.0): 8/8 para cada fichero en GPU y CPU de un Pixel 11 Pro, y 8/8 para el mixto INT4 en GPU de Galaxy S26. En el Mac, dos ejecuciones del mixto INT4 en GPU dieron 75 y 83 en GSM8K, con texto idéntico en 39 de las 100 respuestas; el autor atribuye la variación al sampler por defecto de la ruta GPU de LiteRT-LM en Mac.
+A `--max_num_tokens=4096` (contexto completo), dos ejecuciones adicionales de Mixed INT4 en GPU decodificaron 17,91 y 18,26 tok/s. Mediciones completas en `MEASUREMENTS.md` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el fichero mixto INT4 requiere 1,73 GB de pico en GPU de móvil y 6,23 GB en CPU; el int8, 1,14 GB en GPU y 7,16 GB en CPU. `VmHWM` no contabiliza la memoria que retiene el driver de GPU.
-- GPU recomendadas: GPU integrada de Samsung Galaxy S26 (probada), Pixel 11 Pro (probada), Apple M4 Max (probada). No se han publicado pruebas con A100, H100 ni RTX 4090.
-- GPU de consumo: cabe en móviles de gama alta con 8 GB o más de memoria; el autor advierte que no se probó en teléfonos con 8 GB de memoria.
-- Despliegue: LiteRT-LM 0.19.0 o superior (probado en 0.19.0 en Android y 0.19.2 en Mac). Instalación con `pip install litert-lm` y ejecución con `litert-lm run --from-huggingface-repo mlboydaisuke/Oc-e-Non-v1-LiteRT oc_e_non_v1_mixed_int4b32_fp16act_ekv4096.litertlm --backend gpu --prompt "..."`.
-- Latencia y throughput: en Galaxy S26 GPU, 4,7 s hasta el primer token y 18,1 tokens/s de decodificación; en Mac M4 Max no se reportan cifras de throughput, solo resultados de precisión.
-- Advertencia de descarga: si `run` termina con bus error (código 138 en Mac) o con un log que contiene `too large for file size`, el fichero descargado puede estar incompleto; hay que borrarlo de `~/.litert-lm/cache/huggingface/mlboydaisuke/Oc-e-Non-v1-LiteRT/` y repetir la ejecución.
+- VRAM/RAM estimada: 3,05 GB para Mixed INT4 y 4,06 GB para INT8 en disco; pico medido en Galaxy S26 de 1,73 GB (Mixed INT4 GPU), 1,14 GB (INT8 GPU), 6,23 GB (Mixed INT4 CPU) y 7,16 GB (INT8 CPU) — `VmHWM` no incluye la memoria asignada por el driver GPU.
+- GPUs/dispositivos validados: Galaxy S26 (Android 16), Pixel 11 Pro, Apple M4 Max (macOS). No se han probado terminales con 8 GB de memoria.
+- Consumer GPU de escritorio (RTX 4090, etc.): no reportado en la información disponible; el runtime objetivo es LiteRT-LM, no vLLM/TGI.
+- Despliegue: `litert-lm` (PyPI 0.21.0 requiere Python 3.11+; probado en LiteRT-LM 0.19.0 Android y 0.19.2 Mac), comando `litert-lm run --from-huggingface-repo ... --backend gpu`.
+- Latencia/throughput: ver tabla anterior (prefill 36,1–222,1 tok/s, decode 7,4–18,1 tok/s según fichero y backend en Galaxy S26).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Oc-e-Non-v1 LiteRT-LM (este) | 4 000 M (denso) | 4 096 | `.litertlm` (int8, mixto INT4) | Apache 2.0 | Optimizado para LiteRT-LM; 18,1 tok/s en GPU de Galaxy S26 |
-| p-e-w/Oc-e-Non-v1 | 4 000 M (denso) | no disponible en la información | safetensors (bf16) | Apache 2.0 | Modelo original en Transformers; respuestas breves; GSM8K 83 |
-| Qwen/Qwen3-4B-Instruct-2507 | 4 000 M (denso) | no disponible en la información | safetensors | Apache 2.0 | Modelo base; incluye modo de pensamiento y respuestas más largas |
-| Qwen3-4B-Instruct-2507 en LiteRT-LM | 4 000 M (denso) | no disponible en la información | `.litertlm` | Apache 2.0 | No se reportan conversiones oficiales ni cifras en la información disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Oc-e-Non-v1-LiteRT (este repo) | 4B | 4.096 | Q&A breve en inglés on-device | Apache 2.0 | Hugging Face, formato `.litertlm` |
+| p-e-w/Oc-e-Non-v1 (original) | 4B | no disponible en esta ficha | Q&A breve en inglés | Apache 2.0 | Hugging Face, checkpoint bf16 |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B | no disponible en esta ficha | Instrucción general | Apache 2.0 | Hugging Face, safetensors |
+| Otros 4B para móvil en INT4 | 4B | varía | Instrucción general | varía | no disponible (no se listan en el material) |
+
+La diferencia-clave entre los tres primeros es el runtime/estilo: este repo está empaquetado para LiteRT-LM y hereda el estilo "terse" del derivado de p-e-w; los otros dos son checkpoints de Transformers orientados a servidor. No se mencionan otros modelos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara `en` como único idioma; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Ventana de contexto de 4 096 tokens compartida entre prompt, respuesta y turnos anteriores; conversaciones largas o documentos extensos no caben.
-- El fichero mixto INT4 falla en la pregunta 10 del conjunto de evaluación (da fib(10) = 10 en lugar de 55) y obtiene 11/12 frente a 12/12 del int8; para aplicaciones sensibles a la precisión conviene usar el fichero int8.
-- Variabilidad en GPU de Mac: dos ejecuciones del mixto INT4 dieron resultados distintos en GSM8K (75 y 83) y solo coincidieron en 39 de 100 respuestas, por el comportamiento del sampler por defecto de LiteRT-LM en esa ruta.
-- Sin modo de pensamiento: no es adecuado para tareas que requieran cadenas de razonamiento largas.
-- No se documentan sesgos específicos del ajuste; al derivar de Qwen3-4B-Instruct-2507 hereda los sesgos de su corpus de entrenamiento, no detallado en la información disponible.
-- Riesgo de alucinación inherente a un modelo de 4B, agravado por la brevedad forzada de las respuestas.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base y del ajuste original.
-- Requiere LiteRT-LM 0.19.0 o superior; versiones anteriores no fueron probadas. El autor advierte de un posible fallo silencioso por descarga incompleta del fichero.
+- Idioma único declarado: inglés; el comportamento en otros idiomas no está documentado.
+- Contexto fijo de 4.096 tokens en ambos ficheros: prompts largos pueden truncarse o degradar el rendimiento.
+- El fichero Mixed INT4 falló en la pregunta 10 de las 12 evaluadas (reportó `fib(10)=10` en vez de 55 pese a escribir la función correcta). Uso del INT8 si prima fidelidad al original.
+- El sampler GPU por defecto de LiteRT-LM en Mac (`sampler_handles_input`) produce respuestas greedy no deterministas entre ejecuciones sobre prompts largos; se documentan dos ejecuciones con 80 y 88 en GSM8K y coincidencia total en solo 39 de 100 respuestas.
+- Descargas incompletas: el CLI de litert-lm puede reutilizar ficheros truncados en caché sin verificar tamaño; síntoma: bus error (código 138) o log `too large for file size`. Borrar el fichero y reintentar.
+- No validado en dispositivos de 8 GB de memoria.
+- No dispone de modo de razonamiento, tool calling, visión ni audio documentados.
+- Licencia Apache 2.0 permitida para uso comercial, pero conviene revisar la heredada de Qwen3-4B-Instruct-2507 (enlazada en el repo) por si hay condiciones adicionales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/Oc-e-Non-v1-LiteRT
-- Modelo base del ajuste: https://huggingface.co/p-e-w/Oc-e-Non-v1
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Licencia de Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
-- Mediciones detalladas: https://huggingface.co/mlboydaisuke/Oc-e-Non-v1-LiteRT/blob/main/MEASUREMENTS.md
-- Receta de conversión reproducible: https://github.com/john-rocky/hf-to-litertlm/blob/main/REPRODUCE.md
-- Proyecto Heretic: https://heretic-project.org
+- Hugging Face: https://huggingface.co/mlboydaisuke/Oc-e-Non-v1-LiteRT
+- Modelo base: https://huggingface.co/p-e-w/Oc-e-Non-v1
+- Modelo raíz: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Licencia Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
+- Heretic (herramienta de refinado): https://heretic-project.org
+- Receta de conversión reproducible: https://github.com/john-rocky/hf-to-litertlm/blob/main/REPRODUCE.md#oc-e-non-v1--a-qwen3-4b-instruct-2507-derivative-as-int8-and-mixed-int4-files-from-one-export-with-the-released-litert-torch-0100-gpu-composites-for-litert-lm-019-2026-11-15
+- Mediciones detalladas: `MEASUREMENTS.md` en el repositorio del modelo en Hugging Face

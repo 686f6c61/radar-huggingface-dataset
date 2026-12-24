@@ -5,7 +5,7 @@
   "author": "khoraiss",
   "url": "https://huggingface.co/khoraiss/visdrone-yolo11n-aerostream",
   "created_at": "2026-12-17T13:28:30.000Z",
-  "updated_at": "2026-12-17T13:28:40.000Z",
+  "updated_at": "2026-12-23T10:26:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -23,6 +23,7 @@
     "tracking",
     "bytetrack",
     "real-time",
+    "udp",
     "dataset:VisDrone",
     "license:mit",
     "region:us"

@@ -2,100 +2,102 @@
 
 ## Resumen
 
-AitherApex-552B-PTQ1_0-Pruned192 es una cuantizacion y poda del modelo base deepseek-ai/DeepSeek-V4.1-Flash, publicada por Aitherium. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) dispersa con 552.000 millones de parametros nominales, en el que se han podado de forma conjunta 192 de los 384 expertos por capa (pruning Frobenius G x U x D) y se ha aplicado una cuantizacion ternaria de 1 bit (PTQ1_0, almacenada en GGUF tipo 150) para reducir el espacio de memoria activo.
+AitherApex-552B-PTQ1_0-Pruned192 es una cuantizacion de 1 bit ternaria (PTQ1_0) del modelo sparse Mixture-of-Experts DeepSeek-V4.1-Flash (552B parametros totales), desarrollada por Aitherium y publicada en formato GGUF. El modelo aplica ademas un prunado conjunto de expertos 192 de 384 por capa (criterio Frobenius G x U x D) con el objetivo de que el modelo activo quepa en una maquina unica de 128 GB de memoria unificada, como una NVIDIA DGX Spark GB10 o un Mac Studio de 128 GB.
 
-El objetivo declarado es que el modelo activo quepa en una unica maquina de 128 GB de memoria unificada (por ejemplo, un NVIDIA DGX Spark GB10 o un Mac Studio de 128 GB), mientras que las tablas de memoria Engram (194,561 GiB en Q8_0) se transmiten desde NVMe a un coste de 8,07 ms por token. El autor reporta 18,17 tok/s en un GB10 en reposo.
+Su rasgo distintivo es el uso de tablas Engram externas de 194,561 GiB en Q8_0 alojadas en NVMe, que se transmiten por streaming a 8,07 ms por token y se comparten entre builds. Segun la model card, el build alcanza 18,17 tok/s en un GB10 en reposo. Es relevante ahora porque demuestra una via practica para ejecutar modelos frontera de 552B en hardware de sobremesa con memoria unificada, a cambio de calidad frente a los builds sin prunado de la misma familia.
 
-Su relevancia radica en la combinacion de tecnicas agresivas de compresion (poda de expertos mas cuantizacion ternaria sub-2 bits) con un esquema de memoria externa compartida entre builds, lo que permite ejecutar un modelo de escala 552B en hardware de escritorio en lugar de clusters multi-GPU. La licencia es MIT y los idiomas soportados son ingles y chino.
+El modelo es texto unicamente, soporta ingles y chino, usa licencia propietaria orrl-1.0 y se distribuye como GGUF, con un repo de 274,6 GB. El autor lo marca como build heredado: recomienda para despliegues nuevos los flagships 1214 sin prunado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) dispersa, derivada de DeepSeek-V4.1-Flash; poda conjunta G x U x D de expertos (192/384 por capa) |
-| Parametros totales | 552B (nominal, antes de poda y cuantizacion) |
+| Arquitectura | Mixture-of-Experts disperso (sparse MoE), derivado de DeepSeek-V4.1-Flash; cuantizacion ternaria de 1 bit (PTQ1_0, GGUF type 150) con tablas Engram externas |
+| Parametros totales | 552B (modelo base); expertos prunados 192 de 384 por capa |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | PTQ1_0 ternario de 1 bit (GGUF type 150); tablas Engram en Q8_0 |
-| Idiomas soportados | en, zh |
-| Licencia | MIT |
+| Tipos de cuantizacion | PTQ1_0 (ternaria 1 bit, GGUF type 150); tablas Engram en Q8_0 |
+| Idiomas soportados | Ingles, chino (en, zh) |
+| Licencia | orrl-1.0 (license: other) |
 | Formato de pesos | GGUF (libreria gguf) |
-| Tamano del repositorio | 274,6 GB |
-| Huella GPU reportada | 61,201 GiB GPU + 194,561 GiB NVMe Engram compartido |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DeepSeek-V4.1-Flash, un transformer MoE disperso. Sobre esa base, Aitherium aplica dos transformaciones principales. Primero, una poda conjunta de expertos mediante descomposicion Frobenius G x U x D, que elimina 192 de los 384 expertos alineados en cada capa, reduciendo el numero de expertos activos disponibles a la mitad. Segundo, una cuantizacion post-entrenamiento ternaria de 1 bit (PTQ1_0) con ventana deslizante y sin staging, almacenada en el tipo GGUF 150 para el kernel awzeal_deepseek_v4.cu.
+El modelo parte de DeepSeek-V4.1-Flash, un transformer Mixture-of-Experts disperso de 552B parametros, y no se entrena desde cero: la model card describe una cuantizacion post-entrenamiento a 1 bit ternario con "Zero-Staging Sliding-Window 1-Bit Ternary" (PTQ1_0), almacenada en GGUF type 150 para el runtime `awzeal_deepseek_v4.cu`. El autor distingue este type 150 del usado en AitherZeal-35B (type 143) y de los sub-1-bit LB2.
 
-El autor distingue explicitamente este tipo 150 del tipo 143 usado en AitherZeal-35B y del tipo 150 sub-1-bit LB2. Ademas, el modelo depende de un mecanismo Engram: unas tablas de memoria inmutables de 194,561 GiB en Q8_0 que se comparten con la build sin poda Full384 y que se transmiten desde NVMe a 8,07 ms por token. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
+Sobre esa cuantizacion se aplica un prunado conjunto de expertos con criterio G x U x D y norma de Frobenius, que conserva 192 de los 384 expertos alineados de cada capa. La otra pieza tecnica es el modulo Engram: tablas inmutables de 194,561 GiB en Q8_0 que residen en NVMe y se leen por streaming en 8,07 ms por token, compartidas con el build sin prunado AitherApex-552B-PTQ1_0-Full384. No hay informacion disponible sobre numero de tokens de entrenamiento, composicion del dataset ni metodos de alineacion como RLHF o DPO, ya que estas etapas pertenecen al modelo base y no se detallan en la informacion proporcionada.
 
 ## Capacidades
 
 - Generacion de texto en ingles y chino.
-- Razonamiento y respuesta a instrucciones heredados del modelo base DeepSeek-V4.1-Flash (no se detallan capacidades especificas en la informacion disponible).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a en y zh segun los metadatos.
+- Razonamiento y generacion de codigo y matematicas: no se detallan capacidades especificas ni benchmarks en la model card.
+- Soporte de tool calling y function calling: no confirmado explicitamente para este modelo en la documentacion disponible (el autor recomienda su modelo AitherZeal-35B para cargas agente de uso diario).
+- Vision y audio: no soportados (pipeline text-generation, sin componentes multimodales).
 - Modo thinking: no disponible en la informacion proporcionada.
-- Vision y audio: no disponible en la informacion proporcionada.
-- Memoria externa Engram mediante tablas Q8_0 transmitidas desde NVMe.
+- Capacidad especial: ejecucion con tablas Engram residentes en NVMe y streaming a 8,07 ms/token, que permite inferencia en un equipo unico de 128 GB de memoria unificada.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de escala 552B en una unica maquina de 128 GB de memoria unificada: el modelo activo ocupa 61,201 GiB en GPU y las tablas Engram se transmiten desde NVMe, lo que permite ejecutar un MoE de gran escala en un DGX Spark GB10 o un Mac Studio de 128 GB sin cluster multi-GPU.
-- Despliegue en estaciones de trabajo con memoria unificada: al requerir solo 128 GB de memoria compartida entre CPU y GPU, encaja en equipos de escritorio de gama alta con GPU integrada de gran capacidad, evitando la compra de accelerators de datacenter.
-- Experimentacion en investigacion sobre compresion extrema: la combinacion de poda de expertos y cuantizacion ternaria de 1 bit sirve como banco de pruebas para estudiar el impacto de la poda 192/384 en la calidad del modelo frente a la build Full384.
-- Servicio de generacion de texto en ingles y chino: el modelo esta etiquetado para text-generation y soporta ambos idiomas, por lo que puede emplearse en pipelines de generacion de contenido o resumen en esos dos idiomas.
-- Reutilizacion de tablas Engram compartidas: al compartir las tablas Q8_0 de 194,561 GiB con AitherApex-552B-PTQ1_0-Full384, un mismo host puede servir ambas builds sin duplicar el almacenamiento NVMe.
-- Evaluacion de latencia con memoria externa: el coste reportado de 8,07 ms por token para la transmision NVMe permite medir el impacto del streaming de Engram en cargas interactivas.
+- Investigacion de cuantizacion extrema: el modelo sirve como referencia reproducible para estudiar el efecto combinado de cuantizacion ternaria PTQ1_0 y prunado 192/384 en un MoE de 552B, comparando contra los builds 1214 sin prunado del mismo autor (el autor reporta una KLD de 0,0884 en el flagship MixedV3-Hadamard como referencia de calidad).
+- Evaluacion de memoria unificada de sobremesa: desplegar un modelo frontera de 552B en una DGX Spark GB10 con 128 GB a 18,17 tok/s permite medir de forma realista la viabilidad de agentes locales con un unico equipo.
+- Streaming de memoria desde NVMe: el diseño Engram con lectura en 8,07 ms/token es un caso de estudio para arquitecturas donde los pesos frios o tablas de memoria se almacenan en disco y se sirven bajo demanda.
+- Generacion de texto bilingue ingles-chino: traduccion, redaccion y resumen en ambos idiomas, que son los declarados.
+- Banco de pruebas de runtimes GGUF: validar la implementacion de GGUF type 150 en `awzeal_deepseek_v4.cu` y comparar con las rutas estandar de llama.cpp.
+- Analisis de sensibilidad al prunado: al estar disponibles el build prunado y el sin prunado (Full384) con las mismas tablas Engram compartidas, se puede medir directamente la perdida de calidad atribuible al prunado.
+- Entornos sin GPU de datacenter: prototipos de razonamiento y generacion de codigo en servidores con CPU y NVMe rapido, donde el modelo activo cabe en 128 GB de RAM y las tablas se transmiten por disco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para este build. Los unicos datos cuantitativos disponibles son de ejecucion y, del flagship 1214 de la misma familia para comparacion referencial:
 
-El unico dato de rendimiento reportado por el autor es 18,17 tok/s en un GB10 en reposo, junto con el coste de 8,07 ms por token para la transmision de las tablas Engram desde NVMe.
+| Metrica | Este modelo (Pruned192) | AitherApex-552B-1214-MixedV3-Hadamard (flagship, no prunado) |
+|---|---|---|
+| KLD | no disponible | 0,0884 (Top-1 88,28 %) |
+| Rendimiento en GB10 | 18,17 tok/s (reposo) | no disponible |
+| Tiempo de lectura Engram | 8,07 ms/token (NVMe) | no disponible |
+| Huella activa en GPU | 61,201 GiB | no disponible |
+
+No se han publicado resultados de benchmarks de calidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 61,201 GiB en GPU para el modelo activo, mas 194,561 GiB de tablas Engram en NVMe (no residentes en GPU).
-- Memoria total del sistema: 128 GB de memoria unificada (GPU + CPU compartida) segun el diseno del autor.
-- GPU recomendadas: NVIDIA DGX Spark GB10 (reportado por el autor) y Mac Studio de 128 GB; no se especifican otras GPU en la informacion disponible.
-- Cabe en GPU de consumo: no, el modelo activo de 61,201 GiB excede la VRAM de cualquier GPU de consumo individual; requiere memoria unificada de 128 GB o un entorno multi-GPU no detallado.
-- Opciones de despliegue: formato GGUF con kernel awzeal_deepseek_v4.cu (tipo 150); no se detallan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 18,17 tok/s en GB10 en reposo; 8,07 ms por token de transmision NVMe para Engram.
+- VRAM estimada: 61,201 GiB de memoria para el modelo activo (segun la model card) mas 194,561 GiB de tablas Engram Q8_0, que no necesitan residir en memoria y se sirven desde NVMe.
+- GPU recomendadas: NVIDIA DGX Spark GB10 (memoria unificada de 128 GB) para el objetivo de diseno; Mac Studio de 128 GB; el autor indica que el flagship sin prunado de la familia requiere 1x o 2x H100 o nodos Blackwell de 192-256 GB.
+- Cabe en GPU de consumo: no en GPUs estandar de 24-48 GB; si en plataformas de 128 GB de memoria unificada.
+- Opciones de despliegue: runtime propio `awzeal_deepseek_v4.cu` sobre GGUF type 150; la model card no menciona soporte de vLLM, llama.cpp estandar, Ollama ni TGI.
+- Latencia y throughput: 18,17 tok/s en GB10 en reposo; 8,07 ms por token de lectura de Engram desde NVMe.
+- Almacenamiento: reservar al menos 274,6 GB para el repo y 194,561 GiB adicionales para las tablas Engram Q8_0 compartidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AitherApex-552B-PTQ1_0-Pruned192 | 552B (192/384 expertos podados) | no disponible | 18,17 tok/s en GB10 | MIT | GGUF en Hugging Face |
-| AitherApex-552B-PTQ1_0-Full384 | 552B (sin poda) | no disponible | no disponible | MIT | GGUF en Hugging Face |
-| AitherApex-552B-1214-PTQ1_0-Full384 | 552B (flagship 2x H100) | no disponible | no disponible | MIT | GGUF en Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Modelo | Parametros | Prunado | Huella | KLD / rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AitherApex-552B-PTQ1_0-Pruned192 (este) | 552B MoE | 192/384 expertos | 61,201 GiB + Engram NVMe | 18,17 tok/s en GB10; KLD no disponible | orrl-1.0 | Publicado en Hugging Face, build heredado |
+| AitherApex-552B-1214-MixedV3-Hadamard | 552B MoE | no | no disponible | KLD 0,0884, Top-1 88,28 % | orrl-1.0 | Flagship recomendado por el autor |
+| AitherApex-552B-1214-PTQ1_0-Full384 | 552B MoE | no | slab NVMe de 64 GB | 27,3-28,7 tok/s en 2x H100; 49,8 tok/s en Graviton 5 | orrl-1.0 | Flagship rapido |
+| AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE | 35B MoE | no disponible | 8,81 GiB GPU | 148-179 tok/s en RTX 5090 | no disponible | Modelo recomendado para agentes en workstation |
 
-La comparativa se limita a builds de la misma familia AitherApex y al modelo base, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas de otros autores en la informacion proporcionada.
+Las tres primeras comparten base, cuantizacion ternaria y tablas Engram; la diferencia es el prunado y el hardware objetivo. Fuera de la familia Aitherium no hay modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La poda de 192 de 384 expertos por capa puede degradar la calidad respecto a la build Full384; no se publican benchmarks que cuantifiquen esa perdida.
-- La cuantizacion ternaria de 1 bit (PTQ1_0) introduce una perdida de precision significativa frente a pesos de mayor bit-depth.
-- El modelo depende de tablas Engram externas en NVMe; sin esas tablas o sin el kernel awzeal_deepseek_v4.cu compatible con GGUF tipo 150, el modelo no es funcional.
-- El rendimiento de 18,17 tok/s esta medido en un GB10 en reposo; no se reportan cifras bajo carga concurrente ni con contextos largos.
-- Idiomas soportados limitados a ingles y chino; no se garantiza un rendimiento adecuado en castellano.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- La licencia MIT permite uso comercial, pero el modelo base DeepSeek-V4.1-Flash puede tener condiciones propias que no se detallan en la informacion disponible.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
-- No se especifican parametros activos ni longitud de contexto, datos criticos para planificar el despliegue en produccion.
+- Build heredado: el propio autor recomienda para despliegues nuevos de 552B los flagships 1214 sin prunado; este modelo se mantiene para pruebas en cajas de 128 GB y para servir las tablas Engram compartidas.
+- Prunado agresivo: se eliminan la mitad de los expertos por capa (192/384), con el impacto en calidad sin cuantificar en la model card.
+- Cuantizacion ternaria de 1 bit: PTQ1_0 con sliding window sin staging; se trata de una cuantizacion post-entrenamiento extrema cuyos efectos sobre precision y alucinacion no estan medidos con benchmarks publicos.
+- Runtime no estandar: requiere GGUF type 150 y `awzeal_deepseek_v4.cu`; no se declara compatibilidad con llama.cpp, vLLM u otros.
+- Dependencia de NVMe: el rendimiento y la viabilidad en produccion dependen de la latencia del disco para las tablas Engram (8,07 ms/token), por lo que un NVMe lento degradara el throughput.
+- Idiomas: solo ingles y chino; no hay soporte declarado de castellano.
+- Licencia orrl-1.0 con parametro `license: other`: no se detallan en la informacion proporcionada las condiciones de uso comercial; es obligatorio revisar el archivo LICENSE del repo antes de produccion.
+- Sin datos de sesgos, contexto maximo ni benchmarks de calidad verificables de forma independiente; el repositorio tiene 0 descargas y 1 like en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Pruned192
+- Modelo en Hugging Face: https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Pruned192
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Build sin poda Full384: https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Full384
-- Build flagship 1214: https://huggingface.co/Aitherium/AitherApex-552B-1214-PTQ1_0-Full384
-- Flagship de estacion de trabajo: https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE
-- Repositorio aitherkvcache: https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-128e-ptq1-mote
+- Flagship 1214 MixedV3-Hadamard: https://huggingface.co/Aitherium/AitherApex-552B-1214-MixedV3-Hadamard
+- Flagship 1214 PTQ1_0 Full384: https://huggingface.co/Aitherium/AitherApex-552B-1214-PTQ1_0-Full384
+- Build sin prunado 1017 Full384: https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Full384
+- Modelo recomendado para agentes: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
 - Aither Model Forge: https://app.aitherium.com/forge/models
-- Aither Pool: https://aitherium.com/pool
+- Blog de Aitherium: https://blog.aitherium.com/blog/sleep-wake-spine-consolidation-and-world-model-halting/
+- Manifiesto Omni de la familia: https://omni.a30.run/

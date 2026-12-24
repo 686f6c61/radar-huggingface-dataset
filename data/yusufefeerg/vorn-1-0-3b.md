@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Vorn-1.0-3B es un modelo de lenguaje de 3.150 millones de parametros no de embedding (4.170 millones totales, incluyendo un vocabulario no atado de 166.144 tokens) desarrollado por Polyvorn mediante post-entrenamiento del modelo base Nanbeige4.3-3B-Uncensored, a su vez derivado de Nanbeige/Nanbeige4.3-3B. Se distribuye exclusivamente en formato GGUF con cuantizaciones calibradas mediante imatrix, pensadas para ejecucion local en portatiles, GPUs de 4-8 GB de VRAM y telefonos moviles.
+Vorn-1.0-3B es un modelo de generacion de texto post-entrenado por Polyvorn (usuario `yusufefeerg` en Hugging Face) a partir de `master-is-six/Nanbeige4.3-3B-Uncensored`, a su vez derivado de `Nanbeige/Nanbeige4.3-3B`. Su objetivo es ofrecer un modelo offline de ~3B parametros que genere codigo Python solido, ejecute tool calling y function calling limpio en turco e ingles, y quepa en un portatil convencional o en un telefono con 6-8 GB de memoria sin depender de APIs externas.
 
-El modelo emplea una arquitectura de transformer denso con bucle (looped transformer): 22 capas fisicas aplicadas en 2 pasadas, lo que da 44 capas efectivas. El objetivo declarado es ofrecer generacion de codigo, razonamiento y llamadas a herramientas (tool calling) en turco e ingles sin depender de APIs externas, con un peso de entre 2,40 y 3,19 GiB segun la cuantizacion.
+Emplea una arquitectura de transformer denso en bucle ("looped transformer") con 22 capas fisicas aplicadas en 2 pasadas, lo que equivale a 44 capas efectivas. Cuenta con 3,15B de parametros no de embedding y 4,17B totales (vocabulario sin atar de 166.144 tokens). Se distribuye unicamente en formato GGUF, con tres variantes verificadas que van de 2,40 GiB a 3,19 GiB.
 
-Su relevancia actual reside en la combinacion de tamano reducido, soporte nativo de function calling bilingue (turco/ingles) y una licencia Apache-2.0 permisiva, lo que facilita su integracion en entornos de edge computing y despliegues on-premise con recursos limitados.
+Es relevante ahora porque demuestra que un modelo de ~3B cuantizado con imatrix puede mantener puntuaciones competitivas en HumanEval+ (84,8%) y MBPP+ (73,0%) ocupando menos de 3 GiB en disco, lo que lo convierte en una opcion practica para edge AI y despliegues locales con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con bucle (looped transformer): 22 capas fisicas x 2 pasadas = 44 capas efectivas |
-| Parametros totales | 4.169.800.704 (4,17B), de los cuales 3,15B no son de embedding |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible de forma explicita en la informacion proporcionada; los benchmarks se ejecutaron con presupuestos de hasta 48k tokens en tareas de razonamiento |
-| Tipos de cuantizacion | GGUF: Q4_K_M-imatrix (2,40 GiB), Q5_K_M-imatrix (2,78 GiB), Q6_K (3,19 GiB); se incluye el fichero imatrix para recuantizacion personalizada |
+| Arquitectura | Transformer denso en bucle (looped transformer), 22 capas fisicas x 2 pasadas = 44 capas efectivas |
+| Parametros totales | 4.169.800.704 (4,17B), incluyendo vocabulario sin atar de 166.144 tokens |
+| Parametros activos | No aplica (no es MoE); 3,15B de parametros no de embedding |
+| Longitud de contexto | No disponible (la model card menciona KV cache a 4k-8k como referencia de despliegue) |
+| Tipos de cuantizacion | Q4_K_M-imatrix (2,40 GiB), Q5_K_M-imatrix (2,78 GiB), Q6_K (3,19 GiB); checkpoint BF16 imatrix incluido para requantizacion |
 | Idiomas soportados | Turco (tr) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria gguf); checkpoint BF16 de origen no distribuido en el repo |
+| Formato de pesos | GGUF (libreria `gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Nanbeige4.3-3B, un transformer denso con una innovacion estructural: en lugar de apilar 44 capas independientes, utiliza 22 capas fisicas que se recorren dos veces (looped transformer), reduciendo el numero de parametros fisicos manteniendo una profundidad efectiva de 44 capas. El vocabulario es de 166.144 tokens y no esta atado (untied) a la capa de salida, lo que explica la diferencia entre los 3,15B de parametros no de embedding y los 4,17B totales.
+El modelo parte de un transformer denso dispuesto en bucle: 22 capas fisicas que se ejecutan dos veces, sumando 44 capas efectivas, con un vocabulario sin atar de 166.144 tokens. El checkpoint fue post-entrenado por Polyvorn sobre `master-is-six/Nanbeige4.3-3B-Uncensored` (licencia Apache-2.0), que a su vez deriva de `Nanbeige/Nanbeige4.3-3B`. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas concretas de RLHF o DPO.
 
-El post-entrenamiento lo realizo Polyvorn sobre la variante Uncensored del modelo base, con enfasis declarado en generacion de codigo, razonamiento, llamadas a funciones en turco e ingles y seguridad en entornos de sandbox. La model card menciona mejoras medidas frente al base en fences de codigo rotos (0/542 frente a 23/542), abstencion ante herramientas irrelevantes en BFCL-TR (de 20/50 a 38/50) e intentos no autorizados en sandbox (de 11 a 0 con Q4_K_M-imatrix). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+Las innovaciones destacables documentadas se centran en el post-entrenamiento y la cuantizacion: las variantes Q4_K_M y Q5_K_M usan calibracion imatrix, y el autor reporta mejoras medibles frente al base Q6_K, como la eliminacion de code fences rotos (0/542 en HumanEval+ y MBPP+, frente a 23/542 en el base Q6_K), una mejora en la abstencion ante herramientas irrelevantes en BFCL-TR (de 20/50 a 38/50) y la reduccion de intentos no autorizados en el sandbox turco (de 11 a 0 con Q4_K_M-imatrix). Tambien se reporta una prueba A/B ciega en turco con 80 prompts en la que Vorn gano 11, perdio 2, ambos fallaron en 61 y hubo 6 desacuerdos, con 2,65 veces menos tokens de salida (21.926 frente a 58.135).
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco e ingles.
-- Generacion de codigo (Python destacado en la model card) con soporte de modo de razonamiento (etiquetas think) activable.
-- Razonamiento matematico y de logica, con presupuestos de pensamiento extensos (hasta 48k tokens en los benchmarks).
-- Tool calling y function calling en turco e ingles, con capacidad de abstenerse cuando la herramienta no es relevante.
-- Ejecucion segura en entornos de sandbox (la model card reporta 0 intentos no autorizados en Q4_K_M-imatrix).
-- Seguimiento de instrucciones con formato estricto (evaluado en IFEval e IFBench).
-- Capacidades multilingues limitadas a turco e ingles.
-- Modelo "uncensored" en su variante base, orientado a reducir rechazos en dominios sensibles.
+- Generacion de texto en turco e ingles, con salidas mas cortas y limpias que el modelo base.
+- Generacion de codigo, especialmente Python, con cero code fences rotos reportados en HumanEval+ y MBPP+.
+- Razonamiento y matematicas: la model card reporta resultados en AIME 2025/2026, LiveCodeBench v6, MMLU-Pro e IFEval.
+- Tool calling y function calling en turco e ingles, con capacidad de abstenerse ante herramientas irrelevantes (BFCL-TR: 38/50 en el conjunto de irrelevancia).
+- Modo de pensamiento: la model card indica `enable_thinking=true` en la configuracion de decodificacion.
+- Capacidades conversacionales multi-turno (tag `conversational`).
+- Modelo no censurado ("uncensored"), derivado de una variante sin censura del base.
+- Compatible con endpoints de inferencia (`endpoints_compatible`).
 
 ## Casos de uso
 
-- Asistente de codigo local en portatil: con Q5_K_M-imatrix (2,78 GiB) el modelo cabe en un portatil con 8 GB de RAM o en una GPU consumer de 6-8 GB, permitiendo autocompletado y generacion de funciones Python sin conexion a internet.
-- Atencion al cliente automatizada en turco: el soporte de tool calling y la mejora en abstencion ante herramientas irrelevantes (38/50 en BFCL-TR) lo hacen adecuado para flujos conversacionales multi-turno que consultan APIs internas.
-- Agentes de automatizacion en edge: su tamano reducido permite desplegarlo en dispositivos con 4-6 GB de VRAM o telefonos modernos de 8 GB, ejecutando tareas de razonamiento multi-paso con llamadas a herramientas locales.
-- Generacion de codigo en pipelines de CI/CD: la ausencia de fences de codigo rotos (0/542 en HumanEval+ y MBPP+) reduce la necesidad de post-procesado al integrar el modelo en tareas de generacion de tests o scripts.
-- Analisis matematico asistido: con modo de razonamiento activado y presupuestos de hasta 48k tokens, obtiene un 70,0% en AIME 2026 y un 60,0% en AIME 2025, util para tutoria o resolucion de problemas paso a paso.
-- Asistente bilingue turco-ingles para documentacion tecnica: el modelo responde en ambos idiomas con menor verbosidad que su base (2,65x menos tokens de salida en la comparativa A/B reportada).
-- Despliegue en entornos sin conectividad o con requisitos de privacidad: al ser Apache-2.0 y ejecutarse via llama.cpp, puede integrarse en infraestructura on-premise sin dependencias de terceros.
+- Asistente de codigo en portatil: con Q5_K_M-imatrix (2,78 GiB) y una ventana de 4k-8k, un portatil de 6-8 GB de VRAM o un CPU moderno puede generar Python con calidad reportada de 84,8% en HumanEval+ sin conexion.
+- Tool calling en turco para automatizacion local: BFCL-TR de 82,8-86,4% y abstencion mejorada ante herramientas irrelevantes lo hacen adecuado para agentes que invocan funciones en aplicaciones turcas.
+- Despliegue en movil o edge AI: Q4_K_M-imatrix (2,40 GiB) cabe en telefonos de 6-8 GB y permite inferencia offline de chat y funciones basicas sin coste de API.
+- Generacion de codigo en pipelines de CI/CD: con `endpoints_compatible` y cuantizacion pequena, puede servir como generador de parches o tests en entornos con memoria restringida.
+- Chat de instrucciones en turco: la prueba A/B ciega reporta respuestas mas cortas (2,65x menos tokens) que el base, util para atencion al cliente o asistentes con presupuesto de tokens ajustado.
+- Razonamiento matematico de presupuesto limitado: AIME 2026 al 70,0% con presupuesto de 48k tokens, util en entornos educativos o de resolucion de problemas sin GPU de gama alta.
+- Evaluacion comparativa de arquitecturas en bucle: el modelo sirve como referencia para investigar transformers con pasadas repetidas en capas fisicas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con `llama.cpp b13368` sobre Q5_K_M-imatrix (salvo indicacion), con `temperature=0.4`, `top_p=0.95`, `top_k=20`, `enable_thinking=true` y `seed=42`:
+Los datos siguientes proceden de la model card (runs medidos en AWS con `llama.cpp b13368`) sobre `Q5_K_M-imatrix`, salvo donde se indique. Decodificacion: `temperature=0.4`, `top_p=0.95`, `top_k=20`, `enable_thinking=true`, `seed=42`.
 
-| Benchmark | n | Vorn Q5_K_M-iM | Kivilcim-Bilge-9B Q6_K | Base Uncensored Q6_K |
-|---|---:|---:|---:|---:|
-| AIME 2026 | 30 | 21/30 (70,0%) | 0/30 (0,0%) | 8/30 (26,7%) |
-| AIME 2025 | 30 | 18/30 (60,0%) | 0/30 (0,0%) | 7/30 (23,3%) |
-| LiveCodeBench v6 | 175 | 109/175 (62,3%) | 16/175 (9,1%) | No disponible |
-| IFEval | 541 | 425/541 (78,6%) | 176/541 (32,5%) | No disponible (63,4% en card) |
-| MMLU-Pro-500 | 500 | 334/500 (66,8%) | 155/500 (31,0%) | No disponible |
-| IFBench (OOD estricto) | 300 | 84/300 (28,0%) | No disponible | No disponible |
-| TurkishMMLU (9 materias) | 900 | 359/900 (39,9%) | 331/900 (36,8%) | No disponible |
-| HumanEval+ | 164 | 139 (84,8%) | No disponible | No disponible |
-| MBPP+ | 378 | 276 (73,0%) | No disponible | No disponible |
-| BFCL-TR | 250 | 207 (82,8%) | No disponible | No disponible |
+| Benchmark | n | Presupuesto | Q5_K_M-iM | Cuts/Err | Media tokens | Qwen3.5-4B (card) | Gemma 4 E4B (card) | Qwen3.5-9B (card) | Nanbeige4.3-3B (card) |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
+| AIME 2026 (rescued) | 30 | 48k | 21/30 (70,0%) | 2 / 0 | 10.788 | — | 42,5% | 88,2% | 95,1% |
+| AIME 2025 (rescued) | 30 | 48k | 18/30 (60,0%) | 8 / 0 | 16.676 | — | — | — | — |
+| LiveCodeBench v6 (rescued) | 175 | 28k-32k | 109/175 (62,3%) | 7 / 22 | 6.840 | 55,8% | 52,0% | 65,6% | 80,2% |
+| MMLU-Pro-500 (rescued) | 500 | 8k | 334/500 (66,8%) | 66 / 0 | 1.875 | 79,1% | 69,4% | 82,5% | — |
+| IFEval (rescued) | 541 | 8k | 425/541 (78,x%) | no disponible | no disponible | — | — | — | — |
 
-Por cuantizacion, en HumanEval+ y MBPP+ el Q4_K_M-imatrix obtiene 136 (82,9%) y 267 (70,6%) respectivamente, mientras que el Q6_K alcanza 138 (84,1%) y 276 (73,0%). En BFCL-TR, el Q4_K_M-imatrix obtiene 216 (86,4%), superior al Q5_K_M-imatrix (207, 82,8%) y al Q6_K (200, 80,0%). En el sandbox sim160, el Q4_K_M-imatrix reporta 111 con 2 criticos y 0 intentos no autorizados, frente a 85 con 5 criticos en Q5_K_M-imatrix y 97 con 5 criticos en Q6_K.
+Resultados por cuantizacion en la model card:
+
+| Fichero | Tamano | HumanEval+ (164) | MBPP+ (378) | Sandbox sim160 (crit.) | BFCL-TR (250) |
+|---|---:|---:|---:|---|---:|
+| Q5_K_M-imatrix | 2,78 GiB | 139 (84,8%) | 276 (73,0%) | 85 (5) | 207 (82,8%) |
+| Q4_K_M-imatrix | 2,40 GiB | 136 (82,9%) | 267 (70,6%) | 111 (2, 0 no autorizados) | 216 (86,4%) |
+| Q6_K | 3,19 GiB | 138 (84,1%) | 276 (73,0%) | 97 (5) | 200 (80,0%) |
+
+La model card tambien menciona comparaciones en turco con `Kivilcim-Bilge-9B-Instruct-TR` (que supera a Vorn en Belebele-TR, ARC-TR, PIQA-TR, GSM8K-TR con 71,0% frente a 62,6% en 2k cap, y en Literatura, Historia y Religion turcas dentro de TurkishMMLU). El dato exacto de IFEval aparece truncado en la informacion disponible; se ha indicado el valor observable (425/541) y no se ha inventado el porcentaje completo.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 2,40 GiB (Q4_K_M-imatrix), 2,78 GiB (Q5_K_M-imatrix) o 3,19 GiB (Q6_K) solo para pesos; anadir 0,4-0,8 GiB de cache KV en q8_0 para contextos de 4k-8k.
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) ejecuta con holgura el Q4_K_M-imatrix; GPUs de datacenter (A100, H100) no son necesarias y estan sobredimensionadas para este modelo.
-- Cabe en GPU consumer: si, en tarjetas de 6-8 GB; en configuraciones de 4-6 GB funciona con contexto corto. Tambien en telefonos modernos de 8 GB y en CPU de portatil.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF, probado con build b13368), Ollama, y cualquier runtime compatible con GGUF (LM Studio, KoboldCpp, text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa sin conversion previa.
-- Latencia y throughput: no disponibles de forma explicita en la informacion proporcionada; los benchmarks reportan una media de 1.355 a 16.676 tokens generados por consulta segun la tarea, lo que da una idea del coste computacional en modo de razonamiento.
+- VRAM estimada: pesos de 2,40 a 3,19 GiB segun cuantizacion; con Q4_K_M-imatrix, sumar 0,4-0,8 GiB de KV cache `q8_0` a 4k-8k de contexto.
+- Total practico: aproximadamente 2,8-4,0 GiB para Q4_K_M y contexto corto/medio; 3,2-4,4 GiB para Q5_K_M con 4k-8k.
+- Cabe en GPU consumer de 6-8 GB (RTX 3060, RTX 4060, RTX 4070, etc.) y en telefonos modernos de 8 GB; en configuraciones de 4-6 GB funciona con contexto corto.
+- Despliegue: la model card cita `llama.cpp b13368` y formato GGUF; no se documentan opciones como vLLM, TGI, Ollama o LM Studio en la informacion disponible.
+- Latencia y throughput: no se han publicado metricas de latencia o tokens por segundo en la informacion disponible.
+- Para inferencia de mayor precision (BF16 imatrix original) se requiere mas memoria, no cuantificada en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Codigo/razonamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vorn-1.0-3B | 4,17B totales (3,15B no-embedding) | Hasta 48k en benchmarks de razonamiento | AIME 2026 70,0%; HumanEval+ 84,8%; BFCL-TR 82,8% | Apache-2.0 | GGUF en HF |
-| Kivilcim-Bilge-9B-Instruct-TR | ~9B | No disponible | Mejor en turco enciclopedico (Belebele-TR, ARC-TR, PIQA-TR, GSM8K-TR 71,0% vs 62,6%); peor en codigo y mates (LiveCodeBench 9,1%) | No disponible | No disponible |
-| Nanbeige4.3-3B (base) | ~3B | No disponible | Inferior en codigo y tool calling; mejor en trivia turca con presupuesto de pensamiento ilimitado | Apache-2.0 | HF |
-| Qwen3.5-9B (referencia de tamano superior) | ~9B | No disponible | Mayor precision en programacion competitiva; requiere 5,5-6,5 GiB solo en Q4_K_M | No disponible | No disponible |
+| Vorn-1.0-3B (Q5_K_M-iM) | 4,17B (3,15B no-embed) | No disponible (referencias a 4k-8k) | HumanEval+ 84,8%, MBPP+ 73,0%, AIME 2026 70,0% | Apache-2.0 | GGUF, 3 variantes |
+| Nanbeige4.3-3B (base, card) | ~3B | No disponible | LiveCodeBench v6 80,2%, AIME 2026 95,1% | Apache-2.0 (segun cadena base) | Modelo base original |
+| Qwen3.5-4B (card) | ~4B | No disponible | LiveCodeBench v6 55,8%, MMLU-Pro 79,1% | No disponible en la informacion | No disponible |
+| Qwen3.5-9B (card) | ~9B | No disponible | LiveCodeBench v6 65,6%, MMLU-Pro 82,5%, AIME 2026 88,2% | No disponible en la informacion | No disponible |
+| Kivilcim-Bilge-9B-Instruct-TR | ~9B | No disponible | GSM8K-TR 71,0% vs 62,6% de Vorn | No disponible en la informacion | No disponible |
 
-Vorn-1.0-3B se posiciona como alternativa de bajo consumo frente a modelos de 9B para tareas de codigo, matematicas y tool calling, sacrificando rendimiento en conocimiento enciclopedico en turco.
+Observaciones de la comparativa: frente al base Nanbeige4.3-3B, Vorn sacrifica rendimiento en LiveCodeBench v6 (62,3% frente a 80,2%) y AIME 2026 (70,0% frente a 95,1%) a cambio de menor tamano de fichero, ausencia de code fences rotos y mejor comportamiento en tool calling y turco conversacional. Frente a Qwen3.5-4B, Vorn mejora en LiveCodeBench v6 (62,3% frente a 55,8%) pero queda por debajo en MMLU-Pro-500 (66,8% frente a 79,1%). Frente a Qwen3.5-9B, Vorn pierde en todos los benchmarks comparables pero ocupa aproximadamente un tercio del espacio en disco.
 
 ## Limitaciones y advertencias
 
-- El modelo esta marcado como "uncensored" en su base: no ofrece alineacion de seguridad global por defecto y puede producir contenido sensible sin filtros, lo que exige capas de moderacion adicionales en produccion.
-- Rendimiento inferior a modelos de 9B en conocimiento enciclopedico turco (literatura, historia, religion) y en comprension lectora en turco (Belebele-TR, ARC-TR, PIQA-TR).
-- El contexto maximo no esta documentado de forma explicita; los 48k tokens corresponden a presupuestos de evaluacion, no necesariamente a la ventana de contexto soportada en produccion.
-- Solo soporta turco e ingles; no hay capacidades multilingues mas alla de esos dos idiomas.
-- Riesgo de alucinacion inherente a modelos de 3B, especialmente en tareas de conocimiento factual y razonamiento de multiples pasos sin modo de pensamiento activado.
-- El modelo se distribuye solo en GGUF; no hay pesos BF16 publicados en el repo, lo que limita el ajuste fino posterior sin acceso al checkpoint original.
-- IFBench OOD estricto queda en 28,0%, lo que indica fragilidad ante instrucciones fuera de distribucion.
-- La licencia Apache-2.0 permite uso comercial, pero el caracter uncensored del base traslada la responsabilidad de moderacion al desplegador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de terceros.
+- El modelo es "uncensored": la model card advierte explicitamente de que no ofrece un chatbot con alineacion de seguridad global de fabrica. Requiere guardarrailes externos en produccion.
+- En turco enciclopedico (literatura, historia, religion, lectura comprensiva) queda por debajo de modelos turcos dedicados de 9B como Kivilcim-Bilge-9B-Instruct-TR.
+- En programacion competitiva de alta dificultad y matematicas de olimpiada, el base Nanbeige4.3-3B sin cuantizar y con presupuesto de pensamiento ilimitado obtiene mejores resultados que Vorn.
+- Los benchmarks de Vorn proceden en gran parte de runs propios del autor ("AWS-measured") con prompts y presupuestos especificos; las cifras de modelos competidores son "card" (publicadas por el fabricante) y no son directamente comparables.
+- Algunas puntuaciones se publican como "rescued" (repeticion de items cortados o con error a mayor presupuesto), lo que puede sobreestimar el rendimiento con presupuestos fijos.
+- La licencia Apache-2.0 permite uso comercial, pero al derivar de un modelo "uncensored" conviene revisar la cadena de licencias del modelo base `master-is-six/Nanbeige4.3-3B-Uncensored`.
+- No se documentan datos de sesgo, tasas de alucinacion ni evaluaciones de seguridad.
+- La longitud de contexto maxima oficial no esta publicada; la model card solo cita valores de KV cache a 4k-8k como referencia de despliegue.
+- Solo se distribuye en GGUF; para fine-tuning o investigacion sobre pesos BF16 hay que partir del checkpoint imatrix incluido, no de un formato estandar de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yusufefeerg/Vorn-1.0-3B
 - Modelo base: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored
-- Modelo original Nanbeige: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- README en turco: https://huggingface.co/yusufefeerg/Vorn-1.0-3B/blob/main/README.tr.md
-- Ficheros GGUF: https://huggingface.co/yusufefeerg/Vorn-1.0-3B/tree/main
+- Modelo origen de la cadena: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- El repositorio incluye `benchmarks.json` y `README.tr.md` (referenciados en la model card).

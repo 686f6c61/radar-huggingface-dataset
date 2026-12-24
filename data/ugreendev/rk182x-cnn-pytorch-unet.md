@@ -2,56 +2,48 @@
 
 ## Resumen
 
-RK182X-CNN-Pytorch-UNet es un artefacto de inferencia publicado por UGREENDEV que contiene una red neuronal convolucional de segmentación de imágenes convertida al formato RKNN para su ejecución sobre las NPU Rockchip de la familia RK182X. No se trata de un modelo de lenguaje ni de un modelo fundacional: es una compilación específica de hardware del conocido Pytorch-UNet de milesial, orientada a segmentación binaria de imágenes (clásicamente segmentación de personas sobre fondos en el dataset CARVANA, aunque la arquitectura es genérica).
+CNN-Pytorch-UNet-T20 es una conversión al formato RKNN del modelo de segmentación de imágenes U-Net de `milesial/Pytorch-UNet`, publicada por el usuario UGREENDEV. El artefacto está pensado para ejecutarse en la NPU de los chips Rockchip RK1820 y RK1828, con el runtime RKNN v1.1.0, y no como un modelo de propósito general en PyTorch.
 
-El repositorio está pensado para despliegue en dispositivo (edge), no para servidor. La única configuración disponible es una entrada de 512x288 píxeles con cuantización de pesos y activaciones a 8 bits (w8a8) y reparto en 8 núcleos NPU, dirigida a los chips RK1820 y RK1828 con RKNN Runtime v1.1.0. El tamaño del repositorio es de 0.0 GB según los metadatos, lo que sugiere que los binarios pueden no estar materializados o que el dato está redondeado a la baja.
+La configuración disponible (`Pytorch-UNet-512x288-w8a8-8`) trabaja a resolución 512x288 con cuantización de pesos y activaciones a 8 bits (w8a8) y utiliza 8 núcleos de NPU. Se trata de una red convolucional U-Net clásica para segmentación semántica binaria o multiclase, sin capacidades de lenguaje, visión generativa ni razonamiento.
 
-Su relevancia es acotada pero concreta: sirve como referencia de despliegue de un UNet cuantizado en NPU Rockchip para tareas de segmentación en tiempo real en cámaras, drones o dispositivos industriales. No aporta innovaciones de arquitectura ni de entrenamiento; su valor está en la cadena de conversión y en las garantías de integridad (checksums SHA-256) del artefacto.
+Su relevancia es acotada pero práctica: permite desplegar un segmentador convolucional estándar en hardware Rockchip de bajo consumo sin reentrenar, siempre que se respete la licencia GPL-3.0 del modelo original y se use el runtime y los drivers correspondientes. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no incluye model card con datos de entrenamiento ni métricas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN tipo U-Net (encoder-decoder con conexiones skip), derivada de milesial/Pytorch-UNet |
-| Parametros totales | no disponible (no declarado en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 512x288 píxeles) |
+| Arquitectura | CNN U-Net (encoder-decoder con conexiones de salto), derivada de `milesial/Pytorch-UNet` |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
 | Tipos de cuantizacion | w8a8 (pesos y activaciones a 8 bits) |
-| Idiomas soportados | no disponible (no aplica, tarea de segmentación de imágenes) |
-| Licencia | GPL-3.0 (modelo fuente); los artefactos RKNN derivados quedan sujetos a la misma licencia |
-| Formato de pesos | RKNN (runtime v1.1.0), con config.json y SHA256SUMS por configuración |
-| Tipo de modelo | CNN, pipeline image-segmentation |
-| Resolución de entrada | 512x288 |
-| Chips soportados | RK1820, RK1828 |
-| Núcleos NPU | 8 |
-| Versión de runtime | RKNN Runtime v1.1.0 |
-| Tamaño del repositorio | 0.0 GB (según metadatos de Hugging Face) |
+| Idiomas soportados | no disponible |
+| Licencia | GPL-3.0 |
+| Formato de pesos | RKNN (artefacto convertido para NPU Rockchip); no se distribuyen pesos safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la U-Net canónica implementada en milesial/Pytorch-UNet: un encoder convolucional con downsampling progresivo, un decoder con upsampling y conexiones skip que concatenan mapas de características del encoder con los del decoder, y una cabeza de salida convolucional 1x1 que produce una máscara de segmentación. Es un diseño pensado para segmentación semántica densa con pocos datos, no un transformer ni un modelo híbrido.
+El modelo es una U-Net convolucional: un camino de contracción (encoder) que reduce la resolución espacial y un camino de expansión (decoder) que la recupera, unidos por conexiones de salto. La entrada se fija a 512x288 píxeles y la inferencia se ejecuta en la NPU de los chips RK1820 y RK1828 con 8 núcleos, usando el runtime RKNN v1.1.0.
 
-No se proporciona información sobre el dataset de entrenamiento, el número de tokens o imágenes vistas, ni sobre si hubo ajuste fino adicional tras la conversión. La model card solo documenta el proceso de conversión a RKNN (versión de runtime, cuantización w8a8, resolución fija y número de núcleos NPU). Cualquier detalle de entrenamiento debe consultarse en el repositorio original de milesial/Pytorch-UNet, no en este artefacto.
+No se proporciona información sobre el conjunto de datos de entrenamiento, el número de tokens o imágenes, el número de épocas, el esquema de aumentos de datos ni si hubo ajuste fino posterior. Tampoco se detalla el proceso de conversión a RKNN más allá de la referencia al modelo original `milesial/Pytorch-UNet` y a la versión de runtime. No hay innovaciones técnicas declaradas (ni decodificación especulativa, ni atención lineal, ni modos de razonamiento).
 
 ## Capacidades
 
-- Segmentación de imágenes densa (predicción por píxel) sobre entradas de 512x288.
-- Segmentación binaria o multiclase según la cabeza del modelo fuente; la model card no especifica el número de clases de salida.
-- Ejecución en NPU Rockchip RK1820 y RK1828 con RKNN Runtime v1.1.0.
-- Inferencia cuantizada w8a8 con reparto en 8 núcleos NPU.
-- Verificación de integridad de artefactos mediante SHA-256.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión multimodal ni audio.
-- No soporta instrucciones en lenguaje natural; es un modelo puramente discriminativo.
+- Segmentación de imágenes mediante una red convolucional U-Net a resolución fija de 512x288.
+- Salida de máscaras de segmentación por píxel, adecuada para tareas binarias o multiclase según el modelo origen.
+- Ejecución en NPU Rockchip RK1820 y RK1828 con cuantización w8a8 y 8 núcleos.
+- Verificación de integridad mediante ficheros SHA256SUMS incluidos en el repositorio.
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo de pensamiento ni de entrada de audio o vídeo declarada.
 
 ## Casos de uso
 
-- Segmentación de personas en vídeo embebido: el modelo produce máscaras a 512x288 en NPU RK1820/RK1828, adecuado para aplicaciones de videovigilancia o análisis de aforo en dispositivos de bajo consumo.
-- Preprocesado en pipelines de visión industrial: separación de piezas u objetos del fondo antes de un clasificador o de un sistema de control de calidad, aprovechando la cuantización w8a8 para reducir latencia.
-- Asistencia a la conducción en vehículos ligeros o robots móviles: segmentación de carril o de obstáculos a resolución moderada, donde el coste energético de la NPU es menor que el de una GPU.
-- Segmentación en drones: procesado a bordo de imágenes de cámara con un UNet cuantizado, sin necesidad de transmitir el flujo completo a un servidor.
-- Edición de imagen y vídeo en dispositivo: generación de máscaras para sustitución de fondo o recorte automático en aplicaciones móviles o de escritorio con acelerador Rockchip.
-- Prototipado de despliegue edge: referencia para validar la cadena RKNN Toolkit → RKNN Runtime antes de portar modelos de segmentación propios.
-- Investigación en cuantización: comparación del impacto de w8a8 frente al modelo en punto flotante original en tareas de segmentación densa.
+- Segmentación de imágenes médicas en dispositivos empotrados: el modelo puede generar máscaras de segmentación en un chip RK1820/RK1828 con bajo consumo, siempre que la tarea coincida con la del U-Net original y la resolución 512x288 sea aceptable.
+- Inspección industrial en el borde: integración en cámaras o pasarelas Rockchip para detectar defectos o regiones de interés en tiempo real, usando la NPU en lugar de una CPU o GPU completa.
+- Segmentación de escenas en robótica de bajo coste: el modelo puede ejecutarse localmente en un vehículo o robot con RK1828 para separar obstáculos o superficies, sin depender de la nube.
+- Prototipado de pipelines de visión en hardware Rockchip: sirve como referencia para validar el flujo de conversión RKNN, la verificación SHA-256 y el despliegue con `rknn-smi`.
+- Segmentación de imágenes satelitales o aéreas de baja resolución: el tamaño 512x288 y la cuantización w8a8 permiten procesar recortes en dispositivos con recursos limitados.
+- Control de calidad en líneas de producción: el modelo puede clasificar píxeles de productos en cinta transportadora si se reentrena el U-Net origen con datos propios y se reconvierte a RKNN.
 
 ## Benchmarks y rendimiento
 
@@ -59,43 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Rockchip RK1820 o RK1828, con RKNN Runtime v1.1.0 y driver compatible; verificar la versión en dispositivo con `rknn-smi -v`.
-- No se ejecuta en GPU NVIDIA, CPU genérica ni en otros aceleradores sin reconversión; el artefacto es específico de RKNN.
-- VRAM estimada: no aplica; el modelo consume memoria del sistema y de la NPU del SoC, no memoria de GPU dedicada.
-- GPU recomendadas: ninguna; no es un modelo para GPU.
-- Cabe en consumer GPU: no aplica (formato RKNN propietario).
-- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1820/RK1828; no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Requiere descargar la configuración completa (`Pytorch-UNet-512x288-w8a8-8`) y verificar los checksums antes del despliegue.
+- VRAM estimada: no disponible. El modelo está cuantizado a w8a8 y orientado a NPU, no a GPU; el consumo de memoria depende del runtime RKNN y del chip.
+- GPU recomendadas: no aplica. El artefacto está preparado para NPU Rockchip RK1820 y RK1828.
+- Compatibilidad con GPU de consumo: no disponible; el formato RKNN no es ejecutable directamente en GPUs NVIDIA o AMD.
+- Opciones de despliegue: runtime RKNN v1.1.0 con los drivers correspondientes; verificación previa con `rknn-smi -v`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Cuantización | Hardware | Licencia | Disponibilidad |
+| Modelo | Tipo | Resolucion | Cuantizacion | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| RK182X-CNN-Pytorch-UNet (este) | U-Net CNN | 512x288 | w8a8 | NPU RK1820/RK1828 | GPL-3.0 | Hugging Face, ModelScope |
-| milesial/Pytorch-UNet (fuente) | U-Net CNN | variable | fp32 | GPU/CPU genérica | GPL-3.0 | GitHub |
-| Segmentación con SAM (Meta) | Transformer (ViT) | 1024x1024 | fp16/int8 | GPU | Apache-2.0 (SAM), licencia distinta según variante | Hugging Face, GitHub |
-| DeepLabv3+ (torchvision) | CNN con backbone | variable | fp32/int8 | GPU/CPU | BSD-3-Clause | torchvision |
+| CNN-Pytorch-UNet-T20 (este) | U-Net CNN convertida a RKNN | 512x288 | w8a8 | NPU RK1820, RK1828 | GPL-3.0 | Hugging Face, 0 descargas |
+| milesial/Pytorch-UNet | U-Net CNN en PyTorch | configurable | FP32/FP16 | GPU/CPU genéricos | GPL-3.0 | GitHub, modelo origen |
+| Otras conversiones RKNN de U-Net | U-Net CNN en RKNN | no disponible | no disponible | NPU Rockchip | variable | no disponible |
 
-La comparación es aproximada: SAM y DeepLabv3+ son alternativas de segmentación de propósito general, mientras que este artefacto está atado a un SoC concreto y a una resolución fija. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo específico de hardware: solo funciona en RK1820 y RK1828 con RKNN Runtime v1.1.0; no es portable a otras plataformas sin reconversión.
-- Resolución de entrada fija de 512x288; no admite entradas arbitrarias sin recompilar.
-- Cuantización w8a8: puede degradar la precisión de las máscaras frente al modelo en punto flotante, especialmente en bordes finos y clases poco representadas.
-- Licencia GPL-3.0: el uso comercial exige cumplir las obligaciones copyleft del modelo fuente; los artefactos derivados heredan la licencia.
-- No se documentan sesgos, composición del dataset ni métricas de calidad; no es posible evaluar su robustez en dominios distintos al de entrenamiento.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de falsos positivos o negativos en la máscara de segmentación.
-- El tamaño del repositorio figura como 0.0 GB, lo que puede indicar que los binarios no están materializados o que el dato está redondeado; conviene verificar los checksums SHA-256 antes de desplegar.
-- No se incluyen las librerías de runtime en el repositorio; deben obtenerse por separado bajo su propia licencia.
-- No hay información sobre idiomas ni sobre capacidades multilingües porque la tarea no las requiere.
+- Licencia GPL-3.0: el uso comercial implica obligaciones de copyleft; hay que revisar `LICENSE` y `NOTICE` antes de integrarlo en productos propietarios.
+- Los artefactos son derivados convertidos a RKNN y siguen sujetos a la licencia del modelo origen; además aplican las licencias del RKNN Toolkit y del RKNN Runtime, cuyas bibliotecas no se incluyen en el repositorio.
+- Solo funciona en chips RK1820 y RK1828 con el runtime RKNN v1.1.0 y drivers compatibles; no es portable a GPU ni a CPU sin reconversión.
+- La resolución está fijada a 512x288; entradas de otro tamaño requieren redimensionado previo.
+- No hay información sobre sesgos, dominio de entrenamiento ni calidad de segmentación; el riesgo de resultados incorrectos en dominios distintos al del U-Net original es alto.
+- El repositorio no incluye métricas, ejemplos de salida ni demos; la validación corre por cuenta del usuario.
+- El tamaño del repositorio se reporta como 0.0 GB, lo que puede indicar que los artefactos no están presentes o que la métrica no se ha calculado; conviene verificar los ficheros tras la descarga con `sha256sum -c SHA256SUMS`.
+- No se declaran idiomas soportados ni capacidades de texto; no debe usarse como modelo de lenguaje.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-CNN-Pytorch-UNet
-- Modelo fuente (Pytorch-UNet): https://github.com/milesial/Pytorch-UNet
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-CNN-Pytorch-UNet --revision master`
-- Descarga vía Hugging Face CLI: `hf download UGREENDEV/RK182X-CNN-Pytorch-UNet --revision v1.1.0`
-- Documentación de configuración: subdirectorio `Pytorch-UNet-512x288-w8a8-8/README.md` dentro del repositorio
-- Checksums: `Pytorch-UNet-512x288-w8a8-8/SHA256SUMS`
+- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-CNN-Pytorch-UNet
+- Modelo origen: https://github.com/milesial/Pytorch-UNet
+- Documentación de configuración en el repositorio: `Pytorch-UNet-512x288-w8a8-8/README.md` y `Pytorch-UNet-512x288-w8a8-8/README_CN.md`
+- Ficheros de licencia y atribución: `LICENSE` y `NOTICE` en el repositorio

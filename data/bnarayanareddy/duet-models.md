@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Duet model packages no es un unico modelo de lenguaje, sino un repositorio de paquetes de modelos de voz empaquetados para Duet, una aplicacion Android desarrollada por Nyquist que ejecuta reconocimiento de voz, deteccion de actividad de voz, diarizacion de hablantes y verificacion de hablante integramente en el dispositivo, sin enviar audio a servidores externos. El repositorio actua como catalogo firmado del que la app descarga los paquetes segun la gama del telefono.
+Duet models es un repositorio de paquetes de modelos de voz en formato ONNX y LiteRT pensados para ejecutarse íntegramente en dispositivos Android. Lo mantiene BNarayanaReddy (Duet model lab) para la aplicación Duet, desarrollada por Nyquist, que descarga los modelos desde este repositorio y procesa todo localmente sin enviar datos a servidores externos. El repositorio actúa como catálogo firmado: incluye un `catalog.json` con asignación de paquetes por gama de teléfono y porcentajes de despliegue, una firma Ed25519 y manifiestos con hashes SHA-256 por paquete.
 
-El contenido combina modelos de reconocimiento de voz de la familia Moonshine (variantes tiny y base, cuantizadas e int8) con el detector de actividad de voz Silero VAD, los modelos de diarizacion fastdiar en tres tamanos (2,4 M, 4,6 M y 10,4 M de parametros) y los extractores de embeddings de hablante ReDimNet2 B3 y B6 (4,1 M y 12,3 M de parametros). Todos los pesos estan en formato ONNX, exportados mediante sherpa-onnx, y las licencias de los componentes son MIT.
+No se trata de un único modelo entrenado desde cero, sino de un conjunto empaquetado de modelos upstream de terceros: reconocimiento de voz (Moonshine v2 tiny/base y Moonshine tiny/base en int8), detección de actividad de voz (Silero VAD), diarización de hablantes (fastdiar small/medium/large, de 2,4 M a 10,4 M de parámetros), embeddings de hablante (ReDimNet2 B3 y B6, de 4,1 M y 12,3 M), y síntesis de voz en inglés (Phonon 31M en int8). Los modelos fastdiar se exportaron a ONNX desde los checkpoints PyTorch v0.1.0 de Microsoft y se validaron contra PyTorch.
 
-La relevancia de este repositorio es practica: demuestra un patron de distribucion de modelos de voz para movil basado en un catalogo firmado con Ed25519 y verificacion de integridad por sha256, ademas de ofrecer exports ONNX de fastdiar con el estado de streaming como entradas y salidas explicitas, algo poco comun en los checkpoints originales de PyTorch. Esta pensado exclusivamente para ingles y para inferencia on-device, no para servidores.
+Su relevancia radica en la integración de una cadena completa de voz on-device (ASR, VAD, diarización, verificación de hablante y TTS) bajo licencias permisivas (MIT, Apache-2.0, CC BY 4.0), con verificación criptográfica de integridad, y tamaños que caben en smartphones de gama media.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Variada: Moonshine (ASR encoder-decoder), Silero VAD (red recurrente ligera), fastdiar (diarizacion en streaming), ReDimNet2 (extractor de embeddings de hablante) |
-| Parametros totales | Por paquete: fastdiar-small 2,4 M; fastdiar-medium 4,6 M; fastdiar-large 10,4 M; ReDimNet2 B3 4,1 M; ReDimNet2 B6 12,3 M; Moonshine tiny/base no disponible |
+| Arquitectura | Conjunto de modelos ONNX/LiteRT: ASR (Moonshine, encoder-decoder transformer), VAD (Silero, red recurrente), diarizacion (fastdiar), embeddings de hablante (ReDimNet2, red de extraccion de voiceprints) y TTS (Phonon 31M) |
+| Parametros totales | No aplica a un modelo unico; por paquete: fastdiar small 2,4 M; fastdiar medium 4,6 M; fastdiar large 10,4 M; ReDimNet2 B3 4,1 M; ReDimNet2 B6 12,3 M; Phonon 31M 31 M; Moonshine y Silero VAD: no disponible |
 | Parametros activos | No aplica (no son modelos MoE) |
-| Longitud de contexto | No disponible (modelos de audio, no de texto) |
-| Tipos de cuantizacion | Quantized e int8 en las variantes Moonshine; fastdiar y ReDimNet2 segun export ONNX |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 (Moonshine tiny/base, Phonon 31M); cuantizado (Moonshine v2 tiny/base); resto: no disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | MIT (componentes individuales MIT: Moonshine AI / Useful Sensors, snakers4/silero-vad, Microsoft, Silero Team, Palabra.ai) |
-| Formato de pesos | ONNX |
+| Licencia | MIT (repositorio y Moonshine, Silero VAD, fastdiar, ReDimNet2); Apache-2.0 (Phonon, creditos Mimi/Kyutai CC BY 4.0); sherpa-onnx Apache-2.0 |
+| Formato de pesos | ONNX y LiteRT; manifiestos JSON con SHA-256; catalogo firmado con Ed25519 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: agrupa releases upstream sin cambios salvo el empaquetado, con la excepcion de fastdiar, que se exporta a ONNX desde los checkpoints PyTorch de la version v0.1.0 y se valida contra PyTorch. En ese export, el estado de streaming se expone como entradas y salidas explicitas del grafo ONNX, lo que permite diarizacion incremental en el telefono sin mantener estado oculto fuera del runtime.
+El repositorio no entrena modelos propios: empaqueta y clasifica releases upstream. Los modelos de ASR Moonshine v2 (tiny y base, en ingles) y Moonshine tiny/base en int8 proceden de Moonshine AI / Useful Sensors. La deteccion de actividad de voz usa Silero VAD (snakers4/silero-vad). La diarizacion utiliza fastdiar de Microsoft en tres tamanos (2,4 M, 4,6 M y 10,4 M de parametros), exportados a ONNX desde los checkpoints v0.1.0 con el estado de streaming como entradas y salidas explicitas, y validados frente a la implementacion PyTorch. Los embeddings de hablante se generan con ReDimNet2 B3 y B6 de Palabra.ai. La sintesis de voz en ingles corre sobre Phonon 31M de Gradium, convertido a int8 LiteRT para MediaPipe Audio de Google (voz "freya"), con el codec Mimi de Kyutai.
 
-Los componentes cubren cuatro tareas: reconocimiento de voz (Moonshine v2 tiny y base, y Moonshine tiny y base en int8), deteccion de actividad de voz (Silero VAD), diarizacion de hablantes (fastdiar small, medium y large, cada uno acompanado de Silero VAD v6) y extraccion de voiceprints (ReDimNet2 B3 y B6). Los exports ONNX los realiza sherpa-onnx bajo Apache-2.0. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion de los datasets ni si hubo RLHF o DPO, ya que son modelos de audio y los datos corresponden a los releases upstream.
+La innovacion principal es de empaquetado y seguridad: un catalogo firmado con Ed25519 indica que paquete recibe cada gama de movil y con que porcentaje de rollout; la aplicacion solo confia en un paquete si el `manifest_sha256` del catalogo coincide con su manifiesto y cada archivo coincide con el SHA-256 del manifiesto. Ademas se incluye Silero VAD v6 junto a los paquetes fastdiar y se documenta el credito a Nemotron-3-Diarization de NVIDIA. No se indican datos de entrenamiento (tokens, dataset, RLHF) para los modelos upstream.
 
 ## Capacidades
 
-- Reconocimiento de voz en ingles con las variantes Moonshine tiny y base, en versiones cuantizadas e int8.
-- Deteccion de actividad de voz (VAD) con Silero VAD para segmentar audio y reducir computo.
-- Diarizacion de hablantes en streaming con fastdiar en tres tamanos, con estado explicito en el grafo ONNX.
-- Extraccion de embeddings de hablante (voiceprints) con ReDimNet2 B3 y B6 para verificacion de hablante.
-- Inferencia completamente on-device en Android, sin envio de audio a servidores.
-- Distribucion mediante catalogo firmado: verificacion Ed25519 de `catalog.json` y comprobacion sha256 de cada archivo del manifiesto.
-- Asignacion de paquetes por gama de telefono con porcentajes de rollout definidos en el catalogo.
-- No soporta generacion de texto, razonamiento, codigo, vision ni tool calling; es un conjunto de modelos de audio.
+- Reconocimiento de voz en ingles on-device con Moonshine v2 tiny/base y Moonshine tiny/base en int8.
+- Deteccion de actividad de voz con Silero VAD para segmentar audio y ahorrar computo.
+- Diarizacion de hablantes ("quien habla cuando") en tres tamanos: small, medium y large.
+- Extraccion de embeddings de hablante (voiceprints) con ReDimNet2 B3 y B6 para verificacion e identificacion.
+- Sintesis de voz en ingles con Phonon 31M int8, voz "freya", mediante LiteRT/MediaPipe Audio.
+- Procesamiento local: la aplicacion no envia audio ni resultados al exterior.
+- Distribucion con integridad verificada por firma Ed25519 y hashes SHA-256.
+- Compatibilidad con el runtime sherpa-onnx para los modelos ONNX.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio-de-salida distinto del TTS.
 
 ## Casos de uso
 
-- Transcripcion de voz offline en Android: la app usa Moonshine tiny o base segun la gama del dispositivo para convertir dictado en texto sin conexion, con cuantizacion int8 para reducir memoria y latencia.
-- Reuniones y notas de voz con separacion de interlocutores: fastdiar en streaming, combinado con Silero VAD v6, permite etiquetar quien habla en cada segmento de una grabacion local.
-- Verificacion de hablante en el dispositivo: ReDimNet2 B3 o B6 genera voiceprints para comparar la identidad del usuario en funciones de desbloqueo o autenticacion local.
-- Preprocesado de audio para ahorrar bateria: Silero VAD descarta silencios antes de invocar el ASR, reduciendo el consumo en telefonos de gama baja.
-- Aplicaciones de accesibilidad: dictado por voz continuo en ingles con modelos ligeros que caben en dispositivos con recursos limitados.
-- Distribucion controlada de modelos en produccion movil: el catalogo firmado con Ed25519 y los hashes sha256 permiten actualizar paquetes por fases y verificar integridad antes de ejecutarlos.
-- Investigacion en diarizacion on-device: los exports ONNX de fastdiar con estado de streaming explicito facilitan integrar diarizacion en runtimes moviles y comparar con los checkpoints PyTorch.
+- Transcripcion de notas de voz en Android: Moonshine v2 tiny/base con cuantizacion int8 permite transcribir grabaciones en el propio telefono sin conectividad y sin subir audio a la nube.
+- Reuniones y entrevistas con separacion de hablantes: combinar Silero VAD para segmentar, fastdiar small en gama media o large en gama alta para la diarizacion, y Moonshine para la transcripcion produce actas con etiquetas de hablante.
+- Control por voz de bajo consumo: Silero VAD detecta el inicio de habla y evita ejecutar el ASR cuando no hay voz, reduciendo el gasto de bateria en escucha continua.
+- Verificacion de identidad de hablante: ReDimNet2 B3/B6 genera voiceprints que se comparan para confirmar que el usuario del dispositivo es el titular.
+- Lectura de textos en voz alta: Phonon 31M int8 (voz freya) en LiteRT lee notificaciones o documentos en ingles localmente.
+- Asistencia desatendida en campos: catalog.json permite distribuir paquetes por gama de telefono con porcentajes de rollout, de modo que un dispositivo antiguo recibe modelos ligeros y uno nuevo opciones mayores.
+- Integracion en aplicaciones Android propias: como los modelos estan en ONNX y con manifiestos con SHA-256, un desarrollador puede reutilizar los paquetes y la verificacion de integridad en otra app.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion mencionada es que los checkpoints fastdiar exportados a ONNX se comprobaron contra la implementacion PyTorch, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en sentido estricto; son modelos para inferencia en CPU/NPU de movil. El repo completo ocupa 0,7 GB, pero cada paquete se descarga por separado.
-- Huella por componente: fastdiar-small 2,4 M de parametros, fastdiar-medium 4,6 M, fastdiar-large 10,4 M, ReDimNet2 B3 4,1 M y ReDimNet2 B6 12,3 M; los modelos Moonshine tiny y base son los de mayor coste del conjunto.
-- GPU recomendadas: no aplica; el objetivo es Android on-device. Para pruebas en escritorio puede ejecutarse con sherpa-onnx en CPU.
-- Cabe en GPU de consumo: si, cualquier GPU moderna puede ejecutar los grafos ONNX, aunque el diseno apunta a CPU movil.
-- Opciones de despliegue: sherpa-onnx (runtime principal de los exports), ONNX Runtime, y la propia app Duet en Android.
-- Latencia y throughput: no disponible.
+- VRAM: irrelevante; ejecucion en CPU/NPU de moviles Android. No se publica memoria RAM necesaria.
+- Tamano del repositorio completo: 0,8 GB. Los paquetes individuales son pequeños: fastdiar small/medium/large ocupan 2,4/4,6/10,4 M de parametros; ReDimNet2 B3/B6, 4,1 y 12,3 M; Phonon 31M, 31 M.
+- GPU recomendadas: no se documentan; el hardware objetivo son telefonos Android, segmentados por gama mediante catalog.json.
+- Caben en smarthphones de gama media y alta por el tamano de los modelos; no hay requisitos especificos de GPU de escritorio.
+- Opciones de despliegue: aplicacion Android Duet, runtime sherpa-onnx (ONNX), LiteRT/MediaPipe Audio para el TTS.
+- Latencia y throughput: no disponible. Las cuantizaciones int8 y la VAD previa reducen coste, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Duet model packages (Moonshine, fastdiar, ReDimNet2, Silero VAD) | 2,4 M a 12,3 M por componente | No aplica (audio) | Ingles | MIT | On-device Android, ONNX |
-| Whisper (OpenAI) | 39 M a 1550 M | 30 s de audio por ventana | Multilingue | MIT | ASR en servidor o escritorio |
-| Silero VAD (uso directo) | No disponible | No aplica | Independiente del idioma | MIT | VAD |
-| pyannote.audio | No disponible | No disponible | Multilingue | MIT con condiciones | Diarizacion en servidor |
+No disponible: el repositorio no se corresponde con un unico modelo comparable y no aporta datos de rendimiento frente a alternativas. Se puede leer indirectamente como un ensamblaje de modelos upstream con releases publicos propios:
 
-La comparativa es aproximada: Duet agrupa varios modelos especializados y ligeros para movil, mientras que Whisper y pyannote.audio estan pensados para ejecucion en servidor o escritorio con mayor coste computacional.
+| Paquete | Upstream | Parametros | Licencia | Formato |
+|---|---|---|---|---|
+| Moonshine v2 tiny/base | Moonshine AI / Useful Sensors | no disponible | MIT | ONNX cuantizado |
+| Silero VAD | snakers4/silero-vad | no disponible | MIT | ONNX |
+| fastdiar small/medium/large | Microsoft | 2,4 / 4,6 / 10,4 M | MIT | ONNX |
+| ReDimNet2 B3/B6 | Palabra.ai | 4,1 / 12,3 M | MIT | ONNX |
+| Phonon 31M int8 | Gradium | 31 M | Apache-2.0 | LiteRT |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues en los paquetes incluidos.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- Los modelos Moonshine tiny y base tienen menor precision que variantes mayores; la cuantizacion int8 puede degradar la transcripcion en audio ruidoso.
-- La diarizacion con fastdiar esta limitada por el numero de hablantes y la calidad del VAD; en solapamientos puede confundir turnos.
-- Los voiceprints de ReDimNet2 no deben tratarse como autenticacion biometrica fuerte sin medidas adicionales anti-spoofing.
-- La licencia MIT se aplica a los componentes, pero cada paquete incluye la licencia upstream correspondiente; conviene revisarla antes de redistribuir.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la comunidad.
-- El mecanismo de confianza depende de la clave publica Ed25519 embebida en la app; si se filtra, la cadena de verificacion se compromete.
-- No se han publicado benchmarks ni datos de latencia, por lo que el rendimiento real por gama de telefono no esta documentado.
+- Solo ingles: los modelos de ASR y TTS empaquetados estan etiquetados como "en"; no hay soporte documentado de otros idiomas.
+- No es un modelo entrenado por el autor: las terceras partes (Moonshine, Silero, Microsoft, Palabra.ai, Gradium) mantienen el soporte y las actualizaciones.
+- Riesgo de error de transcripcion y de diarizacion inherente a modelos pequeños (2,4-10,4 M en fastdiar); no hay cifras de WER ni de DER publicadas.
+- Los voiceprints (ReDimNet2) son datos biometricos: su almacenamiento local implica obligaciones legales de privacidad aunque no salgan del dispositivo.
+- La confianza en los paquetes depende de la integridad de la clave publica Ed25519 incrustada en la app; si el catalogo se filtra o la clave se compromete, el modelo de seguridad se debilita.
+- El repositorio tiene 0 descargas y 0 likes en Hugging Face y su pipeline no esta declarado: la madurez de produccion no esta demostrada.
+- Licencias mixtas: MIT mayoritariamente, Apache-2.0 para Phonon y CC BY 4.0 para el codec Mimi; conviene citar a los autores upstream al redistribuir.
+- Los modelos Moonshine y Silero no exponen su numero de parametros en la informacion disponible, lo que dificulta dimensionar memoria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/BNarayanaReddy/duet-models
+- Hugging Face: https://huggingface.co/BNarayanaReddy/duet-models
 - Moonshine: https://github.com/moonshine-ai/moonshine
 - Silero VAD: https://github.com/snakers4/silero-vad
-- fastdiar: https://github.com/microsoft/fastdiar
-- Checkpoints fastdiar v0.1.0: https://github.com/microsoft/fastdiar/releases/tag/v0.1.0
-- ReDimNet2: https://github.com/PalabraAI/redimnet2
+- fastdiar (Microsoft): https://github.com/microsoft/fastdiar
+- fastdiar releases v0.1.0: https://github.com/microsoft/fastdiar/releases/tag/v0.1.0
+- ReDimNet2 (Palabra.ai): https://github.com/PalabraAI/redimnet2
+- Nemotron-3-Diarization (NVIDIA): https://huggingface.co/nvidia/Nemotron-3-Diarization
 - sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx

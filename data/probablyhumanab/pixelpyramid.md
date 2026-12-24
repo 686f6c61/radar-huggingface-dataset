@@ -2,89 +2,93 @@
 
 ## Resumen
 
-PixelPyramid v1.0 es un modelo de difusión de texto a imagen en espacio de píxeles nativo de 64×64 con cuatro canales RGBA, desarrollado por ProbablyHumanAB sobre la arquitectura P-JiT de Linum-AI (modelo base Linum-AI/pjit-21k). Su objetivo es generar sprites de videojuego nítidos, alineados a píxel y con transparencia alfa binaria limpia, evitando el reescalado mediante VAE y los artefactos de desenfoque típicos de los modelos de difusión convencionales.
+PixelPyramid v1.0 es un modelo de difusión de texto a imagen especializado en pixel art y sprites de videojuego, desarrollado por ProbablyHumanAB y publicado en Hugging Face bajo licencia Apache 2.0. A diferencia de los modelos de difusión convencionales que trabajan en un espacio latente comprimido mediante VAE, PixelPyramid opera directamente en espacio de píxeles a resolución nativa de 64×64 con cuatro canales RGBA, lo que evita artefactos de reescalado y produce sprites con transparencia alfa binaria limpia y bordes alineados al píxel.
 
-El modelo opera mediante flow matching directo sobre una rejilla de parches de 4×4 (256 tokens) con un refinador convolucional de etapa tardía (`LateStagePixelRefiner`) que se activa con t ≤ 0,35 para producir contornos de 1 píxel, ojos legibles y sombreado plano. Incluye un LoRA Turbo destilado de 8 pasos que genera un sprite en aproximadamente 0,40 s en una RTX 4090, control opcional de paleta discreta en OKLab con tramado protegido de bordes, y un paquete cuantizado en INT4 para inferencia íntegra en navegador mediante WebGPU.
+El modelo se construye como un fine-tune de la arquitectura P-JiT de 21.000 millones de parámetros de Linum-AI (Linum-AI/pjit-21k), con un tronco en BF16 y normas y refinador en FP32. Incorpora un refinador convolucional de etapa tardía (LateStagePixelRefiner) para condiciones de tiempo bajas, un LoRA Turbo de 8 pasos que reduce la generación a unos 0,40 segundos por sprite en una RTX 4090, y control opcional de paleta discreta en espacio OKLab con dithering protegido en bordes.
 
-Su relevancia actual radica en que cubre un nicho poco atendido —generación de arte de píxeles con control de paleta y alfa real— con flujos listos para ComfyUI, nodos personalizados y despliegue cliente-side sin servidor, lo que lo hace útil tanto para pipelines de producción de activos 2D como para herramientas web interactivas.
+Su relevancia actual radica en que cubre un nicho poco atendido por los modelos generalistas: la generación de assets de pixel art listos para producción, con integración nativa en ComfyUI, un paquete cuantizado en INT4 para inferencia íntegra en navegador mediante WebGPU (3,63 GB en total) y condicionamiento textual enriquecido con Qwen3.5-4B. El repositorio acumula 222 descargas y 1 like desde su creación el 9 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión en espacio de píxeles basada en P-JiT (Linum-AI/pjit-21k), flow matching sobre rejilla de parches 4×4 (256 tokens), 4 canales RGBA, con `LateStagePixelRefiner` convolucional |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (condicionado por codificador de texto Qwen3.5-4B; sin ventana de contexto declarada) |
-| Tipos de cuantizacion | BF16 (tronco principal), FP32 (normas y refinador), INT4 MLX-Affine con `group_size=64` (paquete WebGPU) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (modelo principal 4,36 GB; LoRA Turbo 139 MB; paquete WebGPU 3,63 GB) |
+| Arquitectura | Difusión flow-matching en espacio de píxeles sobre P-JiT (transformer con parches 4×4), con LateStagePixelRefiner convolucional |
+| Parametros totales | 21.000 millones en el modelo base (Linum-AI/pjit-21k); tamaño de repo 8,6 GB |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible; la entrada de imagen es una rejilla de 16×16 parches de 4×4 = 256 tokens a 64×64 RGBA |
+| Tipos de cuantizacion | BF16 (tronco), FP32 (normas y refinador), MLX-Affine INT4 con group_size=64 en el paquete WebGPU |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (diffusers); LoRAs en safetensors; workflows ComfyUI en JSON |
 
 ## Arquitectura y entrenamiento
 
-PixelPyramid emplea un transformer de difusión en espacio de píxeles derivado de P-JiT, sin VAE intermedio: la generación ocurre directamente sobre una imagen de 64×64 con cuatro canales (R, G, B, A) tokenizada en parches de 4×4, lo que da 256 tokens por muestra. El entrenamiento usa flow matching y un refinador convolucional de etapa tardía que solo interviene cuando el nivel de ruido t es inferior o igual a 0,35, momento en el que se fijan detalles finos como contornos de 1 píxel, rasgos faciales y sombreado plano. El condicionamiento textual proviene de estados ocultos multicapa de Qwen3.5-4B (capas 7, 15 y 27), lo que permite prompts descriptivos de 50 a 100 palabras.
+PixelPyramid es un modelo de difusión de flujo (flow matching) que opera directamente sobre un tensor RGBA de 64×64 píxeles, tokenizado en una rejilla de 4×4 parches (256 tokens) sin VAE de por medio. El tronco es un fine-tune de Linum-AI/pjit-21k, con pesos en BF16 y capas de normalización junto al refinador en FP32. Para las condiciones de ruido bajas (t <= 0,35) se activa un refinador convolucional denominado LateStagePixelRefiner, orientado a fijar contornos de 1 píxel, ojos legibles y sombreado plano limpio.
 
-El modelo se afinó sobre el checkpoint base Linum-AI/pjit-21k utilizando los datasets ProbablyHumanAB/moss-pixelart-64-large y ProbablyHumanAB/moss-pixelart-64. Se distribuye un LoRA Turbo destilado de 8 pasos (`pixel_pyramid_64_v19_turbo8.safetensors`) que permite muestrear con CFG 1.0 y sampler Euler/simple. Además, el repositorio incluye LoRAs experimentales para resolución nativa de 32×32 y 16×16, y un adaptador de referencia de estilo y edición de sprites (T=2) entrenado sobre checkpoints anteriores. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
+El condicionamiento textual se obtiene de estados ocultos multicapa de Qwen3.5-4B (capas 7, 15 y 27), lo que permite prompts descriptivos de 50 a 100 palabras con detalles de pose, vestuario, silueta y colores. El modelo se entrenó sobre los conjuntos de datos ProbablyHumanAB/moss-pixelart-64-large y ProbablyHumanAB/moss-pixelart-64. Además, incluye control de paleta discreta en espacio OKLab (paletas de Lospec como Resurrect 64, Endesga 32, PICO-8 o Sweetie 16), generación automática de rampas de 24 colores y dithering protegido en bordes. Un LoRA Turbo de 8 pasos (pixel_pyramid_64_v19_turbo8.safetensors, 139 MB) permite muestrear con CFG 1.0 y sampler Euler/simple en unas 8 iteraciones. Se referencian además dos LoRAs experimentales para resolución 32×32 y 16×16 y un adaptador de referencia de estilo/edición sobre checkpoints v12/v14.
 
 ## Capacidades
 
-- Generación de texto a imagen en espacio de píxeles nativo de 64×64 con canal alfa (RGBA) y transparencia binaria limpia.
-- Producción de sprites de videojuego nítidos, alineados a píxel, con contornos de 1 píxel y sombreado plano.
-- Control de paleta discreta en espacio OKLab: paletas de Lospec (Resurrect 64, Endesga 32, PICO-8, Sweetie 16), rampas automáticas de 24 colores o colores hexadecimales personalizados.
-- Tramado (dithering) protegido de bordes para preservar siluetas y contornos.
-- Modo Turbo de 8 pasos mediante LoRA destilado, con CFG 1.0 y sampler Euler/simple.
-- Condicionamiento textual enriquecido con Qwen3.5-4B (capas 7, 15, 27) y conmutador opcional de "Prompt Enhancer" en el flujo de ComfyUI.
-- Adaptadores experimentales para resolución nativa de 32×32 y 16×16, y para referencia de estilo, turnaround de personaje y edición de sprites.
-- Inferencia en navegador mediante WebGPU con el paquete INT4 y `@huggingface/diffusers` (diffusers.js) más `@huggingface/kernels`.
-- Integración nativa con ComfyUI mediante nodos personalizados (cargador, selector de paleta OKLab, tramado a tablero de ajedrez y previsualización) y flujos de trabajo listos para usar.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad de entrada (el codificador de texto del paquete WebGPU tiene el tower de visión eliminado).
+- Generación de texto a imagen en pixel art nativo a 64×64 RGBA con transparencia alfa binaria limpia.
+- Salida de sprites alineados al píxel, sin artefactos de reescalado ni desenfoque.
+- Control de paleta discreta mediante paletas Lospec, rampas automáticas OKLab de 24 colores o colores hexadecimales personalizados.
+- Dithering con protección de bordes (checkerboard dithering) integrado en los nodos de ComfyUI.
+- Modo Turbo de 8 pasos con LoRA dedicado (CFG 1.0, sampler Euler/simple) para generación rápida.
+- Condicionamiento textual enriquecido con Qwen3.5-4B; switch opcional de Prompt Enhancer en el workflow de ComfyUI.
+- Adaptadores experimentales para resolución nativa 32×32 y 16×16, y para referencia de estilo, turnaround de personaje y edición de sprites.
+- Inferencia 100 % en cliente en navegador mediante WebGPU (diffusers.js y @huggingface/kernels) con el paquete INT4.
+- Integración nativa en ComfyUI mediante nodos propios (ComfyUI-PixelPyramid y ComfyUI-PJiT).
+- Tool calling, agentes, visión general, audio y razonamiento multi-paso: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Producción de sprites para videojuegos 2D: el modelo genera activos RGBA de 64×64 con alfa binaria y contornos alineados a píxel, listos para importar en motores como Godot, Unity o GameMaker sin post-procesado de transparencia.
-- Generación masiva de variantes de personajes en pipelines de contenido: con el LoRA Turbo de 8 pasos (~0,40 s por sprite en RTX 4090) se pueden producir cientos de variantes por lotes para prototipado rápido o contenido procedural.
-- Coherencia de estilo mediante control de paleta: al fijar una paleta de Lospec (por ejemplo Resurrect 64 o PICO-8) con tramado OKLab, todos los sprites de un proyecto comparten una paleta consistente sin retoque manual.
-- Herramientas web interactivas sin servidor: el paquete WebGPU INT4 (3,63 GB totales) permite generar sprites íntegramente en el navegador del usuario, útil para editores de personajes, demos o generadores comunitarios.
-- Integración en ComfyUI para artistas técnicos: los flujos incluidos (TextToImage con subgrafos y Simple de 11 nodos) permiten encadenar PixelPyramid con otros nodos de ComfyUI para composición, edición o variaciones.
-- Edición y turnaround de personajes: el LoRA experimental de referencia de estilo (T=2) y el flujo PixelPyramid-Edit-Turnaround permiten generar vistas coherentes de un mismo personaje o editar sprites existentes.
-- Generación de iconos y elementos de interfaz retro: la resolución nativa de 64×64 con alfa limpia es adecuada para iconos de inventario, retratos de diálogo o elementos de HUD en juegos con estética pixel art.
-- Activos para resolución reducida: los adaptadores experimentales de 32×32 y 16×16 permiten generar directamente a resoluciones menores sin reescalado, útiles para juegos de estilo retro o tilesets.
+- Producción de sprites para videojuegos 2D: generación directa de personajes, ítems y enemigos a 64×64 RGBA con transparencia binaria, listos para importar en motores como Godot, Unity o GameMaker sin postprocesado de recorte.
+- Pipeline de assets con paleta fija: fijar una paleta Lospec (por ejemplo Endesga 32 o PICO-8) para que todo el set de sprites comparta coherencia cromática, usando el control OKLab y el dithering protegido en bordes.
+- Iteración rápida en ComfyUI: con el LoRA Turbo de 8 pasos y CFG 1.0, generar variantes en menos de medio segundo por sprite en una RTX 4090, lo que permite explorar decenas de diseños por minuto.
+- Generación en el navegador para herramientas de creación colaborativa: el paquete INT4 de 3,63 GB (denoiser 1,25 GB + encoder Qwen3.5-4B 2,38 GB) permite que artistas generen sprites sin servidor GPU, mediante WebGPU y diffusers.js.
+- Turnaround y edición de sprites: con el LoRA experimental v14_ref64 (T=2) y el workflow PixelPyramid-Edit-Turnaround, generar vistas de un personaje o editar un sprite existente manteniendo estilo.
+- Prototipado a baja resolución: con los adaptadores experimentales de 32×32 y 16×16, producir iconos y sprites para juegos retro de resolución reducida sin reescalado.
+- Generación automática de hojas de tiles o elementos decorativos: prompts descriptivos de 50 a 100 palabras combinados con el Prompt Enhancer para producir siluetas y sombreados planos coherentes con el estilo pixel art.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Sí se documenta un dato de rendimiento operativo: aproximadamente 0,40 segundos por sprite en una RTX 4090 con el LoRA Turbo de 8 pasos (CFG 1.0, Euler/simple).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo principal en BF16 ocupa 4,36 GB en disco; se estima un uso de VRAM en torno a 6-10 GB incluyendo el codificador de texto Qwen3.5-4B, aunque no se proporciona una cifra oficial.
-- Paquete WebGPU INT4: 3,63 GB totales (1,25 GB denoiser fusionado + 2,38 GB codificador de texto), pensado para ejecutarse en el navegador con WebGPU.
-- GPU recomendadas: RTX 4090 para el modo Turbo (≈0,40 s por sprite según el autor). No se especifican requisitos para otras GPU.
-- Compatibilidad con GPU de consumo: el tamaño del modelo principal (4,36 GB) sugiere que cabe en GPU de consumo con 8 GB o más de VRAM, pero no se confirma en la información disponible.
-- Opciones de despliegue: ComfyUI (con nodos personalizados ComfyUI-PixelPyramid y ComfyUI-PJiT), instalador `install.py`, y navegador mediante WebGPU con `@huggingface/diffusers` (diffusers.js) y `@huggingface/kernels`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de imagen).
-- Latencia y throughput: ≈0,40 s por sprite en RTX 4090 con el LoRA Turbo de 8 pasos, CFG 1.0, sampler Euler/simple. Para el modo base (30 pasos, CFG 3.5) no se indica latencia.
+- VRAM estimada para inferencia: el modelo base en BF16 ocupa 4,36 GB de pesos; el paquete WebGPU cuantizado en INT4 suma 1,25 GB (denoiser fusionado v1.0 + Turbo8) y 2,38 GB (encoder Qwen3.5-4B en dos shards, sin torre de visión), es decir, 3,63 GB totales.
+- GPU recomendadas: RTX 4090 (referencia del autor para ~0,40 s/sprite); el tamaño de pesos permite ejecutar el modelo en GPUs de gama media con suficiente VRAM.
+- Cabe en GPU de consumo: sí, el paquete INT4 de 3,63 GB es compatible con GPUs de consumo con al menos 4 GB de VRAM efectiva; el modelo base BF16 de 4,36 GB requiere holgura adicional para el encoder.
+- Opciones de despliegue: ComfyUI con nodos nativos (ComfyUI-PixelPyramid y ComfyUI-PJiT), diffusers (librería Python), navegador con WebGPU mediante @huggingface/diffusers (diffusers.js) y @huggingface/kernels.
+- Latencia y throughput: ~0,40 s por sprite en RTX 4090 con Turbo 8 pasos; el modo base (30 pasos, CFG 3.5) no reporta tiempo medido.
+- Instalación: script install.py permite descargar pesos, nodos y workflows en un comando para ComfyUI; el paquete WebGPU se descarga excluyendo "webgpu/*" si no se necesita.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa, PixelPyramid se diferencia de los modelos de difusión de propósito general (por ejemplo, Stable Diffusion o Flux) en que opera en espacio de píxeles nativo de 64×64 con alfa RGBA y control de paleta, en lugar de generar a resoluciones altas y reescalar. No obstante, no se dispone de cifras de parámetros, contexto ni benchmarks de esos modelos en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de benchmarks ni comparativas con modelos equivalentes en la información proporcionada. Como referencia estructural, el modelo base indicado por el autor es Linum-AI/pjit-21k (21.000 millones de parámetros, licencia no disponible en esta ficha), del que PixelPyramid es un fine-tune especializado. Otros modelos especializados en pixel art o sprites no aparecen mencionados en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Resolución nativa fija de 64×64: no está pensado para generar imágenes de mayor resolución; los adaptadores de 32×32 y 16×16 son experimentales y entrenados sobre checkpoints anteriores (v12/v14).
-- Los LoRAs experimentales (referencia de estilo, resoluciones reducidas) se entrenaron sobre checkpoints v12/v14, no sobre v1.0, por lo que su compatibilidad y calidad con el modelo principal no están garantizadas.
-- Dependencia de un codificador de texto externo (Qwen3.5-4B de Comfy-Org/Qwen3.5): es necesario descargarlo por separado y colocarlo en `ComfyUI/models/text_encoders/`.
-- El rendimiento óptimo requiere prompts descriptivos de 50-100 palabras; para ideas cortas se recomienda el conmutador "Prompt Enhancer", lo que añade una etapa adicional al flujo.
-- No se han publicado datos sobre sesgos, tasas de alucinación, idiomas soportados ni evaluación cuantitativa de calidad; la información disponible es únicamente la model card del autor.
-- El paquete WebGPU requiere un navegador con soporte de WebGPU y 3,63 GB de descarga; el codificador de texto del paquete WebGPU tiene el tower de visión eliminado, por lo que no admite condicionamiento visual.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Linum-AI/pjit-21k y el codificador Qwen3.5-4B tienen sus propias licencias que deben verificarse antes de un despliegue en producción.
-- El repositorio ocupa 39,4 GB, lo que implica una descarga considerable si no se excluye el directorio `webgpu/` (el propio autor recomienda `--exclude "webgpu/*"` en la instalación para ComfyUI).
+- Resolución nativa fija a 64×64; las resoluciones 32×32 y 16×16 requieren adaptadores marcados como experimentales.
+- Los LoRAs experimentales (v14_ref64, v12_res32, v12_res16) se entrenaron sobre checkpoints anteriores (v12/v14), no sobre v1.0, por lo que su comportamiento con el modelo base actual puede ser irregular.
+- Riesgo de alucinación de detalles finos: al operar en 64×64 píxeles, la información por píxel es limitada y los prompts con exigencia de detalle anatómico o tipográfico pueden no reproducirse con fidelidad.
+- Idiomas soportados no documentados; el condicionamiento textual depende de Qwen3.5-4B y los prompts de ejemplo están en inglés.
+- Sesgos conocidos: no se documentan sesgos del modelo en la información disponible.
+- Uso comercial permitido por la licencia Apache 2.0, pero se debe verificar que los datasets de entrenamiento (ProbablyHumanAB/moss-pixelart-64 y moss-pixelart-64-large) no impongan restricciones adicionales.
+- La calidad de los sprites mostrados en la model card procede de cherry-picking, según indicación del propio autor; los resultados no seleccionados pueden tener calidad inferior.
+- Requiere ComfyUI con nodos propios o el runtime P-JiT para el flujo completo; el uso con diffusers estándar puede necesitar configuración adicional.
+- No se declaran capacidades de visión, audio, tool calling ni agentes; el modelo es únicamente texto a imagen en espacio RGBA.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ProbablyHumanAB/PixelPyramid
+- Demo en navegador (WebGPU): https://pixelpyramid.probablyhuman.se
 - Modelo base P-JiT: https://huggingface.co/Linum-AI/pjit-21k
-- Codificador de texto Qwen3.5: https://huggingface.co/Comfy-Org/Qwen3.5
 - Dataset moss-pixelart-64-large: https://huggingface.co/datasets/ProbablyHumanAB/moss-pixelart-64-large
 - Dataset moss-pixelart-64: https://huggingface.co/datasets/ProbablyHumanAB/moss-pixelart-64
-- Paletas de Lospec: https://lospec.com/palette-list
-- Referencia arXiv citada en los tags: arxiv:2511.13720
+- Paper de referencia arXiv:2511.13720 (https://arxiv.org/abs/2511.13720)
+- Paletas Lospec: https://lospec.com/palette-list
+- Librería diffusers.js: @huggingface/diffusers
+- Librería de kernels: @huggingface/kernels

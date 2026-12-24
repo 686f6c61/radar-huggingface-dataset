@@ -2,135 +2,126 @@
 
 ## Resumen
 
-Qwen3.8-27B-BFLA es una variante de servicio del modelo Qwen3.8-27B de Qwen en la que se sustituye la atencion densa por Block-Filtered Long-Context Attention (BFLA) en las capas de atencion global durante la fase de prefill. El autor del paquete es Arepse y los pesos base provienen de Qwen/Qwen3.8-27B, por lo que el modelo mantiene la arquitectura original (transformer hibrido con capas de red delta con compuerta) y unicamente cambia el mecanismo de atencion en prefill. El objetivo es reducir el coste de atencion en contextos largos sin degradar de forma apreciable la calidad.
+Qwen3.8-27B-BFLA es una adaptación de servicio del modelo Qwen3.8-27B de Qwen, publicada por Arepse, que sustituye la atención densa global durante la fase de prefill por Block-Filtered Long-Context Attention (BFLA), un operador de atención dispersa estructurada por bloques. El objetivo es reducir el coste de prefill en ventanas de contexto muy largas manteniendo la calidad de la atención densa, algo crítico en cargas de trabajo de agentes y documentos extensos.
 
-La relevancia de esta variante es practica: con una ventana de 131.072 tokens en el perfil de servicio publicado, el cuello de botella en cargas agente de muchos turnos es el tiempo hasta el primer token (TTFT). BFLA selecciona un subconjunto de bloques de tokens mediante una politica Ratio-K (ratio objetivo 1/3, minimo 2.048 y maximo 32.768 tokens) y aplica atencion solo sobre ellos, manteniendo la decodificacion con FlashAttention-3 nativa. Segun los datos del autor, esto reduce el tiempo medio por tarea en Terminal Bench 2.1 entre un 13,5 % y un 16,5 % respecto a prefill denso, con una precision ligeramente superior.
+El modelo conserva exactamente los pesos originales de Qwen3.8-27B (27.000 millones de parámetros, arquitectura híbrida con capas de gated delta network y capas de atención global) y solo modifica el camino de cómputo del prefill en esas capas de atención global. La decodificación y las capas de estado lineal se mantienen con FlashAttention-3 nativo en vLLM, de modo que la única variable respecto al modelo base es la estrategia de prefill.
 
-El modelo se distribuye como un paquete de despliegue listo para vLLM 0.31 con un operador BFLA precompilado alojado en Hugging Face Hub, bajo licencia Apache 2.0. No es un fine-tune de capacidades nuevas: es un cambio de kernel y de politica de atencion sobre los pesos originales.
+Es relevante ahora porque demuestra que una atención dispersa bien diseñada puede mejorar, y no solo aproximar, el rendimiento en tareas agénticas de largo horizonte: en Terminal Bench 2.1 con el harness Claude Code, BFLA alcanza un 75,28 % de pass@1 frente al 72,66 % de la atención densa con FlashAttention-3, con un tiempo medio por tarea un 4,66 % menor y ventanas de hasta 131.072 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas de atencion global y capas de red delta con compuerta (gated delta network); atencion global modificada con BFLA en prefill y FlashAttention-3 en decodificacion |
-| Parametros totales | 27B (segun el nombre del modelo base Qwen3.8-27B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens en la configuracion de servicio publicada; 262.144 tokens en la evaluacion del paper |
-| Tipos de cuantizacion | BF16 (pesos y KV cache); no se documentan otras precisiones |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Pesos del modelo base Qwen/Qwen3.8-27B mas operador BFLA precompilado y script de lanzamiento (serve.sh) |
+| Arquitectura | Transformer híbrido: capas de atención global (con BFLA en prefill) y capas de gated delta network; decodificación con FlashAttention-3 |
+| Parametros totales | 27B (heredados del modelo base Qwen3.8-27B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 131.072 tokens (configuración de servicio); las evaluaciones se realizaron con ventana de 256K |
+| Tipos de cuantizacion | BF16 para pesos y caché KV; no se documentan cuantizaciones alternativas |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (tanto launcher como pesos subyacentes) |
+| Formato de pesos | Pesos originales de Qwen3.8-27B servidos mediante vLLM con un operador BFLA precompilado, descargado del Hub (`kernels/Arepse/bfla`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B combina capas de atencion global con capas de red delta con compuerta, un diseno hibrido que reduce el coste de atencion en secuencias largas. Sobre esa arquitectura, BFLA actua exclusivamente en las capas de atencion global durante el prefill: en lugar de atender a todos los tokens previos, filtra bloques mediante una politica Ratio-K con ratio objetivo de 1/3, un minimo de 2.048 tokens y un maximo de 32.768 tokens seleccionados. La decodificacion y la atencion nativa siguen delegandose en FlashAttention-3, y las capas de red delta con compuerta se conservan sin cambios.
+El modelo no ha sido reentrenado: se trata de un modelo derivado por fine-tuning del checkpoint `Qwen/Qwen3.8-27B` en una revisión fijada del repositorio. La innovación se sitúa en el plano del operador de atención. En las capas de atención global, el prefill aplica BFLA, que selecciona un subconjunto de bloques de clave según un presupuesto Ratio-K de 1/3, con un mínimo de 2.048 y un máximo de 32.768 tokens seleccionados. Las capas de gated delta network, propias de la arquitectura híbrida del modelo base, se ejecutan sin cambios y son las responsables de mantener la eficiencia en secuencias largas. El chunked prefill está activado con `max_num_batched_tokens` de 16.384 tokens por paso de planificador y de forma agregada entre todas las peticiones, junto con automatic prefix caching.
 
-No hay entrenamiento adicional documentado: el paquete reutiliza los pesos de Qwen3.8-27B en un commit fijado (37561816e66b5b9153b1b64c10968c18c1e6f4a0) y anade un operador CUDA precompilado publicado en huggingface.co/kernels/Arepse/bfla. La innovacion tecnica es, por tanto, de inferencia y no de modelado: el paper BFLA (arXiv:2605.12193) describe el mecanismo de filtrado por bloques y sus comparativas frente a FlashPrefill V2 y prefill denso con FlashAttention-3 en LongBench-v2, RULER e InfiniteBench.
+El operador BFLA se distribuye ya compilado como kernel en el Hub de Hugging Face y se carga a través del lanzador `serve.sh`, que también instala las dependencias de vLLM. El entorno requerido es Linux x86-64, Python 3.12, GPU SM90 (H100 o H200) con memoria suficiente para servir en BF16, y driver y toolkit compatibles con CUDA 13.0. La comparativa del autor se realizó con vLLM 0.31, tensor parallelism de dos y dos NVIDIA H200. No se documenta ningún proceso de entrenamiento, RLHF, DPO o reentrenamiento de parámetros adicional, más allá de la adaptación del destino del modelo a una rama específica.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional, con soporte de modo de razonamiento activable mediante `enable_thinking` en el chat template.
-- Razonamiento multi-paso y uso de herramientas en bucles agente largos: la evaluacion publicada usa Claude Code con un limite de 250 turnos, lo que evidencia soporte para trayectorias de agente extensas.
-- Ejecucion de tareas de terminal y shell en entornos tipo Terminal Bench 2.1, con llamadas a herramientas y lectura de resultados intermedios.
-- Matematicas basicas y aritmetica en formato de respuesta restringida (el ejemplo de la model card pide responder solo con el entero).
-- Contexto largo de hasta 131.072 tokens en el perfil de servicio publicado y 262.144 tokens en la configuracion de evaluacion del paper, con chunked prefill y automatic prefix caching activados.
-- Entrada exclusivamente de texto: la model card indica "Input: Text" y en la evaluacion se desactivan explicitamente la lectura directa de imagenes y PDF.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento multi-paso con modo de pensamiento activable y desactivable mediante `chat_template_kwargs.enable_thinking`.
+- Agentes de codificación y ejecución de tareas en terminal, con soporte de hasta 250 turnos por tarea y subagentes.
+- Capacidad de manejar contextos muy extensos (131.072 tokens en el servidor y 256K en las evaluaciones) con penalización de latencia reducida en prefill gracias a BFLA.
+- Atención dispersa estructurada por bloques con presupuesto configurable (Ratio-K, mínimo y máximo de tokens seleccionados) en las capas de atención global.
+- Servicio compatible con la API de chat completions de vLLM, con chunked prefill, tensor parallelism 1 o 2 y automatic prefix caching.
+- Despliegue multi-request: hasta 4 peticiones concurrentes según la configuración del lanzador.
+- No se documentan capacidades de visión, audio ni tool calling explícito en la información disponible, aunque el modelo participa en flujos agénticos con Claude Code.
 
 ## Casos de uso
 
-- Agentes de codigo sobre terminal: el modelo resuelve tareas de Terminal Bench 2.1 con un 75,28 % de pass@1 medio en dos ejecuciones, por lo que es adecuado para pipelines donde un agente ejecuta comandos, inspecciona ficheros y corrige errores en un entorno real.
-- Asistentes de programacion con contexto de repositorio: con 131.072 tokens de ventana y prefix caching activado, se puede mantener el arbol de ficheros y el historial de conversacion en el prompt sin reenviar todo el prefijo en cada turno.
-- Analisis de documentos largos y registros: la ventana de 131K tokens permite cargar informes extensos o logs completos; BFLA reduce el TTFT en prefill respecto a atencion densa, lo que abarata las primeras respuestas sobre entradas muy largas.
-- Procesamiento por lotes con chunked prefill: con `max_num_batched_tokens` de 16.384 por paso de planificador y hasta 4 peticiones concurrentes, encaja en servicios de resumen o extraccion sobre muchos documentos medianos.
-- Evaluacion de agentes en entornos simulados: el perfil de servicio con hasta 4 peticiones concurrentes y prefix caching es util para arneses de evaluacion que repiten prefijos de sistema largos entre tareas.
-- Servicio de chat con razonamiento desactivable: el parametro `enable_thinking` permite alternar entre respuestas directas de baja latencia y cadenas de razonamiento largas segun el tipo de consulta.
-- Despliegue en dos GPU con tensor parallelism: el script `serve.sh` admite `TP_SIZE=2`, lo que permite servir el modelo en BF16 sobre dos aceleradores cuando no hay memoria suficiente en uno solo.
+- Atención al cliente con hilos de conversación muy extensos: el modelo soporta 131.072 tokens de contexto con prefill acelerado por BFLA, lo que permite incorporar historiales largos y documentos de referencia sin penalizar tanto el tiempo hasta el primer token.
+- Agentes de codificación en terminal: el escenario validado por el autor (Terminal Bench 2.1 con Claude Code y hasta ocho tareas concurrentes) demuestra que el modelo resuelve tareas de varios turnos con un 75,28 % de pass@1; encaja en pipelines de agentes que editan código, ejecutan comandos y validan resultados.
+- Revisión de repositorios y documentación técnica de gran tamaño: la ventana de 131.072 tokens permite cargar ficheros grandes y READMEs completos en una sola petición, con la penalización de latencia inherente a BFLA reducida respecto a la atención densa.
+- Generación y análisis de código en producción: la API compatible con chat completions de vLLM y el soporte de tensor parallelism facilitan integrar el modelo en servicios internos con dos GPU H200.
+- Procesamiento de historiales largos de soporte técnico o trazabilidad de incidencias: el automatic prefix caching y el chunked prefill reducen el coste cuando varias peticiones comparten un prefijo extenso.
+- Investigación sobre atención dispersa: el launcher y el kernel BFLA precompilado permiten reproducir los resultados del paper y sustituir el prefill por defecto en vLLM como base para nuevos experimentos sobre política de selección de bloques.
+- Despacho concurrente de tareas de agentes en un servidor modesto: con tensor parallelism de dos y hasta cuatro peticiones concurrentes por defecto, puede atender una cola de tareas agénticas en un nodo de dos H200.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Terminal Bench 2.1 (pass@1 medio de 3 ejecuciones sobre las 89 tareas, con Claude Code, hasta 8 tareas concurrentes, límite de 250 turnos, sin búsqueda web ni lectura directa de imágenes y PDF). Datos declarados por el autor del modelo y procedentes de las tablas del paper BFLA:
 
-| Dataset | Metrica | Valor |
-|---|---|---|
-| Terminal Bench 2.1 | Mean pass@1 (%, 2 runs) | 75,28 |
+| Metrica | Dense (FA3) | FlashPrefill V2 | BFLA |
+|---|---:|---:|---:|
+| Pass@1 | 72,66 % | 67,04 % | **75,28 %** |
+| Llamadas al modelo por tarea | 43,1 | **37,8** | 38,4 |
+| Tokens de salida por tarea | **68.463** | 82.350 | 68.478 |
+| Tokens de razonamiento por tarea | **55.147** | 69.824 | 56.018 |
+| Tiempo medio de agente por tarea (min) | 24,69 | 26,73 | **23,54** |
 
-Evaluacion comparativa de prefill publicada en la model card (Qwen3.8-27B en BF16, dos H200, vLLM 0.31, tensor parallelism 2, contexto de 262.144 tokens):
-
-| Metrica | Dense (FA3) · Run 1 | BFLA · Run 1 | Dense (FA3) · Run 2 | BFLA · Run 2 |
-|---|---:|---:|---:|---:|
-| Tareas resueltas | 64/89 | 66/89 | 66/89 | 68/89 |
-| Pass@1 | 71,91 % | 74,16 % | 74,16 % | 76,40 % |
-| Llamadas al modelo por tarea | 44,0 | 38,3 | 38,2 | 38,6 |
-| Tokens de salida por tarea | 67.249 | 67.265 | 65.602 | 71.131 |
-| Tokens de razonamiento por tarea | 53.151 | 55.678 | 53.675 | 57.980 |
-| Tiempo medio de agente por tarea (min) | 26,8 | 23,1 | 28,3 | 23,6 |
-
-LongBench-v2 (503 preguntas, tres ejecuciones, una peticion activa, prefill sin chunking, limite de salida de 2.048 tokens; datos del paper, tablas 1 y 2):
+LongBench-v2 (503 preguntas, tres ejecuciones, petición activa única, prefill sin chunking, límite de salida de 2.048 tokens; paper BFLA, tablas 1 y 2):
 
 | Metodo de prefill | Precision | TTFT medio (s) |
 |---|---:|---:|
-| Dense (FlashAttention-3) | 52,42 % | 10,069 |
-| FlashPrefill V2 | 46,45 % | 7,482 |
+| Dense (FA3) | **52,42 %** | 10,069 |
+| FlashPrefill V2 | 46,45 % | **7,482** |
 | BFLA | 51,69 % | 8,206 |
 
-RULER (media de 13 tareas a 32K, 64K y 128K; tablas 3 y 5 del paper):
+RULER (media de 13 tareas a 32K, 64K y 128K; paper, tablas 3 y 5):
 
-| Metodo de prefill | Puntuacion global | Aceleracion TTFT a 128K | Aceleracion E2E a 128K |
+| Metodo de prefill | Score global | Aceleracion TTFT a 128K | Aceleracion E2E a 128K |
 |---|---:|---:|---:|
-| Dense (FA3) | 96,53 | 1,000x | 1,000x |
-| FlashPrefill V2 | 92,63 | 1,390x | 1,378x |
-| BFLA | 96,28 | 1,253x | 1,243x |
+| Dense (FA3) | **96,53** | 1,000× | 1,000× |
+| FlashPrefill V2 | 92,63 | **1,390×** | **1,378×** |
+| BFLA | 96,28 | 1,253× | 1,243× |
 
-InfiniteBench (media de 12 tareas; tablas 6 y 7 del paper):
+InfiniteBench (media igual de 12 tareas; paper, tablas 6 y 7):
 
 | Metodo de prefill | Macro-media | Aceleracion TTFT | Aceleracion E2E |
 |---|---:|---:|---:|
-| Dense (FA3) | 59,05 | 1,000x | 1,000x |
-| FlashPrefill V2 | 55,03 | 1,360x | 1,216x |
-| BFLA | 58,56 | 1,243x | 1,136x |
+| Dense (FA3) | **59,05** | 1,000× | 1,000× |
+| FlashPrefill V2 | 55,03 | **1,360×** | **1,216×** |
+| BFLA | 58,56 | 1,243× | 1,136× |
 
-Qwen reporta un 73,0 % en Terminal Bench 2.1 con el arnes Terminus para el modelo base, segun su model card.
+Referencia del modelo base: Qwen reporta un 73,0 % en Terminal Bench 2.1 con el harness Terminus, según la model card de Qwen3.8-27B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 27B parametros en BF16, los pesos ocupan aproximadamente 54 GB, a lo que hay que sumar la KV cache para 131.072 tokens y los buffers del operador BFLA.
-- GPU recomendadas: el autor exige una GPU SM90 (serie Hopper o superior) con memoria suficiente para servir en BF16. La evaluacion del paper se realizo sobre dos NVIDIA H200.
-- Configuracion de consumo: no disponible. El requisito de SM90 y el tamano en BF16 descartan, segun los datos publicados, GPU de consumo como la RTX 4090 (SM89).
-- Despliegue: vLLM 0.31 con el operador BFLA precompilado cargado desde Hugging Face Hub, script `serve.sh`, soporte de tensor parallelism (`TP_SIZE=2`), chunked prefill, automatic prefix caching y hasta 4 peticiones concurrentes. No se documentan rutas alternativas como llama.cpp, Ollama o TGI.
-- Entorno: Linux x86-64, Python 3.12, driver y toolkit compatibles con CUDA 13.0.
-- Latencia y throughput: no se publican cifras absolutas de throughput. Si se publican aceleraciones relativas a prefill denso: 1,253x de TTFT y 1,243x E2E a 128K en RULER; 1,243x de TTFT y 1,136x E2E en InfiniteBench; y una reduccion del tiempo medio de agente por tarea del 13,5 % (run 1) y del 16,5 % (run 2) en Terminal Bench 2.1.
+- GPU SM90 obligatoria: la documentación solo contempla H100 u H200 con memoria suficiente para servir en BF16, según el lanzador y el kernel precompilado.
+- Memoria: los pesos en BF16 son de aproximadamente 54 GB; solo caben en una H100 u H200 de 80 GB con una configuración de contexto moderada, y para ventanas de 131.072 o 256K se recomienda tensor parallelism de dos GPUs (dos H200 en la comparativa del autor).
+- No se documenta funcionamiento en GPU de consumo (RTX 4090, etc.) ni cuantizaciones que reduzcan la huella a 24-48 GB; con BF16 no cabe en ninguna GPU de consumo actual.
+- Despliegue: exclusivamente vLLM (versión 0.31 en la comparativa) con el launcher `serve.sh`; no se documentan opciones para llama.cpp, Ollama ni TGI.
+- Configuración de servicio: tensor parallelism 1 por defecto, aumentable a 2 con `TP_SIZE=2`; chunked prefill con 16.384 tokens por paso; hasta 4 peticiones concurrentes; automatic prefix caching activada; presupuesto BFLA Ratio-K 1/3 con mínimo 2.048 y máximo 32.768 tokens.
+- Latencia y throughput: no se dan cifras de throughput en tokens por segundo. Como referencia, en LongBench-v2 con 2.048 tokens de salida, el TTFT medio es de 8,206 s con BFLA frente a 10,069 s con atención densa; en RULER a 128K la aceleración E2E es de 1,243× y en Terminal Bench el tiempo medio por tarea es de 23,54 minutos (frente a 24,69 con densa).
+- Entorno: Linux x86-64, Python 3.12, CUDA 13.0-compatible driver y toolkit.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-BFLA | 27B | 131.072 en servicio; 262.144 en evaluacion | 75,28 % pass@1 medio en Terminal Bench 2.1; 51,69 % en LongBench-v2; 96,28 en RULER | Apache 2.0 | Hugging Face (Arepse), requiere SM90 y CUDA 13.0 |
-| Qwen3.8-27B (base) | 27B | no disponible | 73,0 % en Terminal Bench 2.1 con arnes Terminus; 52,42 % en LongBench-v2; 96,53 en RULER | Apache 2.0 (segun model card upstream) | Hugging Face (Qwen) |
-| Qwen3.8-27B con FlashPrefill V2 | 27B | no disponible | 46,45 % en LongBench-v2; 92,63 en RULER; 55,03 en InfiniteBench | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Prefill | Terminal Bench 2.1 | Licencia |
+|---|---:|---:|---|---:|---|
+| Qwen3.8-27B (base) | 27B | 131.072 (config. de servicio; evaluado a 256K) | Atención densa FA3 | 73,0 % con harness Terminus (dato de Qwen) | Apache-2.0 |
+| Qwen3.8-27B con FlashPrefill V2 | 27B | 256K en la comparativa del paper | Atención dispersa de FlashPrefill V2 | 67,04 % | Apache-2.0 (pesos) / licencia del operador no disponible |
+| Qwen3.8-27B-BFLA | 27B | 131.072 en servicio; 256K en la evaluación | Atención dispersa BFLA | 75,28 % | Apache-2.0 |
 
-La comparativa con FlashPrefill V2 procede de las tablas del paper BFLA, no de un paquete publicado por el autor de esta ficha. Frente a prefill denso, BFLA sacrifica entre 0,25 y 0,49 puntos en RULER e InfiniteBench y 0,73 puntos en LongBench-v2, mientras que FlashPrefill V2 pierde entre 3,9 y 6 puntos con aceleraciones ligeramente mayores.
+En LongBench-v2, RULER e InfiniteBench, BFLA mantiene la precisión de la atención densa dentro de márgenes de entre 0,25 y 0,73 puntos, mientras que FlashPrefill V2 pierde entre 0,86 y 6,05 puntos según el benchmark, a cambio de una aceleración de prefill ligeramente superior (hasta 1,390× en TTFT en RULER 128K frente a 1,253× de BFLA). No se han identificado comparativas con otros modelos de 27B ni con variantes cuantizadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Requisito de hardware estricto: el autor especifica GPU SM90 y CUDA 13.0, lo que excluye GPU de consumo y generaciones anteriores.
-- Solo entrada de texto: no hay soporte documentado de vision, audio ni lectura de imagenes o PDF; en la evaluacion de Terminal Bench se desactivan explicitamente esas lecturas.
-- Idiomas soportados no disponibles: la model card no declara lista de idiomas, por lo que no se puede asumir cobertura multilingue sin verificacion.
-- Perdida de precision en tareas de contexto largo: BFLA queda por debajo de la atencion densa en LongBench-v2, RULER e InfiniteBench, aunque la diferencia es menor que la de FlashPrefill V2.
-- Los resultados del model-index estan marcados como no verificados y las comparativas de Terminal Bench provienen del propio autor; Qwen reporta 73,0 % con un arnes distinto (Terminus), por lo que las cifras no son directamente comparables.
-- El perfil de servicio publicado limita a 4 peticiones concurrentes y 16.384 tokens por paso de planificador; cargas de mayor concurrencia requieren reajustar la configuracion.
-- La licencia Apache 2.0 del paquete de lanzamiento cubre el script y el operador; los pesos y su licencia se rigen por la model card upstream de Qwen3.8-27B.
-- El modelo no tiene descargas registradas en el momento de la consulta y el pipeline no esta declarado, lo que reduce la evidencia de uso en produccion por terceros.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica en la documentacion proporcionada; deben evaluarse con el modelo base Qwen3.8-27B.
+- Restricción de hardware: el operador BFLA precompilado requiere GPU SM90 (H100/H200) y CUDA 13.0-compatible; no hay soporte documentado para A100, L40S ni GPU de consumo.
+- Sin cuantizaciones documentadas: solo se contempla BF16 para pesos y caché KV, por lo que la huella de memoria es de unos 54 GB solo de pesos.
+- Licencia: el launcher y los pesos base están bajo Apache-2.0, pero la licencia del kernel precompilado `kernels/Arepse/bfla` no se detalla en la información proporcionada; conviene verificarla antes de uso comercial.
+- El modelo se distribuye en una revisión fijada del checkpoint base; cualquier actualización de Qwen3.8-27B requerirá recompilar o revalidar el operador y el lanzador.
+- BFLA no mejora el throughput de decodificación ni reduce el coste por token generado: solo acelera el prefill de las capas de atención global mediante selección de bloques, con un presupuesto fijo de Ratio-K 1/3 que puede limitar la fidelidad en documentos donde la información relevante esté fuera de los bloques seleccionados.
+- Riesgo de alucinación inherente a un modelo de 27B; los datos de Benchmark solo cubren tareas agénticas y de contexto largo, y no incluyen pruebas de seguridad, sesgos ni idiomas distintos del inglés.
+- Restricción de concurrencia: la configuración del lanzador limita a 4 peticiones concurrentes; para mayor concurrencia habrá que ajustar la configuración, con el riesgo de degradar la latencia por chunking.
+- Idiomas soportados no documentados en esta ficha; el modelo base Qwen3.8-27B declara multilingüismo en su propia card, pero los detalles deben consultarse allí.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Arepse/Qwen3.8-27B-BFLA
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Commit fijado de los pesos base: https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
-- Model card del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/37561816e66b5b9153b1b64c10968c18c1e6f4a0/README.md
+- Hugging Face del modelo: https://huggingface.co/Arepse/Qwen3.8-27B-BFLA
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B · https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
+- Kernel BFLA precompilado: https://huggingface.co/kernels/Arepse/bfla
 - Repositorio BFLA: https://github.com/Alicewithrabbit/BFLA
-- Operador BFLA precompilado: https://huggingface.co/kernels/Arepse/bfla
-- Paper BFLA (pagina de papers): https://huggingface.co/papers/2605.12193
-- Paper BFLA (arXiv): https://arxiv.org/abs/2605.12193
-- Paper BFLA (HTML v2): https://arxiv.org/html/2605.12193v2
+- Paper BFLA: https://arxiv.org/abs/2605.12193 · https://huggingface.co/papers/2605.12193 · versión HTML: https://arxiv.org/html/2605.12193v2
+- Model card de Qwen3.8-27B (referencia de benchmarks): https://huggingface.co/Qwen/Qwen3.8-27B#benchmark-results
+- Dataset Terminal Bench 2.1: https://huggingface.co/datasets/harborframework/terminal-bench-2.1

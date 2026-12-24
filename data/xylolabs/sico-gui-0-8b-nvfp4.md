@@ -2,95 +2,113 @@
 
 ## Resumen
 
-Sico-GUI-0.8B-NVFP4 es una versión cuantizada en NVFP4 del modelo multimodal microsoft/Sico-GUI-0.8B, publicada por Xylolabs. Se trata de un modelo de 0,8 mil millones de parámetros orientado a tareas de interfaz gráfica (GUI) y conversión de imagen-texto a texto, por lo que combina entrada visual con generación de texto. La cuantización se ha realizado con OBS/GPTQ en formato NVFP4 (grupo-16, FP4 E2M1) mediante ModelOpt, dejando los pesos de visión y el proyector en BF16.
+Sico-GUI-0.8B-NVFP4 es una cuantización en formato NVFP4 (FP4 E2M1 con grupos de 16, generada con ModelOpt y el método OBS/GPTQ) del modelo multimodal microsoft/Sico-GUI-0.8B, publicada por Xylolabs. El modelo base es un modelo de 0,8B de parámetros de la familia qwen3_5 con pipeline image-text-to-text, orientado a tareas de interfaz gráfica y texto, y esta versión lo comprime a un repositorio de 1,0 GB manteniendo los pesos de visión y el proyector en BF16.
 
-El interés de esta versión reside en su reducido tamaño de repositorio (1,0 GB) y en la posibilidad de ejecutarse en vLLM con cuantización `modelopt_fp4`, lo que facilita el despliegue en GPU Hopper (W4A16) o Blackwell (W4A4 nativo). Es una opción relevante para quienes necesitan un modelo ligero de comprensión de pantallas y generación de texto en entornos con memoria limitada, aunque la información publicada sobre el modelo base es escasa.
+La relevancia de esta ficha radica en que permite desplegar un modelo multimodal de menos de mil millones de parámetros en GPUs NVIDIA con soporte de FP4 nativo (H200, DGX Spark) mediante vLLM 0.35.0, con una pérdida de calidad medida y documentada frente al BF16 original. El autor publica métricas de divergencia KL, perplejidad y acierto top-1 sobre WikiText-2, ventanas de chat y ventanas held-out, lo que facilita evaluar el compromiso entre tamaño y precisión antes de llevarlo a producción.
 
-La ficha se basa únicamente en los datos disponibles en la model card y en la información de Hugging Face; los aspectos no documentados se indican como no disponibles.
+La cuantización solo redondea los pesos (W4A16 en la práctica), sin escalas de activación, y el autor documenta que su uso con activaciones de 4 bits empeora la perplejidad, por lo que el caso de uso previsto es la inferencia con pesos FP4 y activaciones en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (imagen-texto a texto), base qwen3_5 según tags; detalles internos no disponibles |
-| Parametros totales | 0,8B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de vLLM usa `--max-model-len 1024` |
-| Tipos de cuantizacion | NVFP4 (ModelOpt, grupo-16 FP4 E2M1) con OBS/GPTQ; visión y proyector en BF16; soporta W4A16 y W4A4 |
-| Idiomas soportados | No disponibles |
-| Licencia | MIT (modelo base) y licencia del modelo Qwen subyacente |
-| Formato de pesos | safetensors (repo de 1,0 GB) |
+| Arquitectura | Transformer multimodal (familia qwen3_5), texto y vision; pesos de vision y proyector en BF16 |
+| Parametros totales | 0,8B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (valor usado en el comando de despliegue con vLLM) |
+| Tipos de cuantizacion | NVFP4 (ModelOpt, FP4 E2M1, grupo 16), cuantizacion de pesos con OBS/GPTQ |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (modelo base Microsoft); se aplica ademas la licencia del modelo Qwen subyacente |
+| Formato de pesos | safetensors (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del modelo base microsoft/Sico-GUI-0.8B (commit `38c4a817a311`). Según los tags de Hugging Face, la arquitectura subyacente corresponde a `qwen3_5` y el pipeline es `image-text-to-text`, lo que indica un modelo multimodal capaz de procesar imágenes y texto para generar texto. No se detalla en la información disponible el número de capas, dimensiones ocultas, mecanismo de atención ni la composición del dataset de entrenamiento del modelo original.
+El modelo base pertenece a la familia qwen3_5 y tiene un pipeline image-text-to-text, es decir, procesa texto e imágenes para generar texto. Esta versión no reentrena el modelo: aplica una cuantizacion NVFP4 de pesos con escalas por grupo de 16 elementos, calibrada mediante OBS/GPTQ sobre el checkpoint microsoft/Sico-GUI-0.8B (revision 38c4a817a311). Los pesos de la torre de visión y el proyector multimodal se mantienen en BF16 sin cuantizar.
 
-La cuantización se ha realizado con OBS/GPTQ en formato NVFP4 con grupo de 16 y tipo FP4 E2M1, usando ModelOpt. Los pesos de visión y el proyector se mantienen en BF16. La model card reporta métricas de fidelidad frente a BF16 medidas en NVIDIA H200 (con activaciones FP4 simuladas en Hopper para W4A4): para W4A16, KL medio de 0,071267 y Top-1 medio en torno al 86-88 %; para W4A4, KL medio de 0,217685 y Top-1 medio en torno al 75-79 %. No se documenta si el modelo base recibió RLHF, DPO u otras etapas de alineamiento.
+La actualizacion del 22 de diciembre de 2026 sustituye los pesos para que las capas que vLLM fusiona compartan una única escala y elimina las escalas de activación. El autor indica que el archivo solo redondea los pesos: al añadir activaciones de 4 bits, la perplejidad sobre DGX Spark empeora de 32,3 y 42,5 a 34,8 y 49,3 en WikiText-2 y held-out respectivamente. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), orientado a comprensión de interfaces gráficas.
-- Cuantización NVFP4 con soporte de inferencia en vLLM mediante `--quantization modelopt_fp4`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo thinking, audio u otras capacidades especiales: no disponibles.
+- Generacion de texto conversacional a partir de entradas de texto e imágenes (pipeline image-text-to-text).
+- Comprension de capturas de pantalla e interfaces graficas, segun la orientacion GUI del modelo base (no hay evaluaciones especificas publicadas en esta ficha).
+- Razonamiento de preguntas cortas sobre hechos y aritmetica: el autor reporta 45 aciertos sobre 60 preguntas cortas frente a 41 del BF16, con decodificacion greedy y modo de pensamiento desactivado.
+- Modo de pensamiento (thinking): la model card menciona que las pruebas se hicieron con el modo de pensamiento desactivado; no se detalla su comportamiento.
+- Contexto de hasta 32.768 tokens en el despliegue recomendado con vLLM.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (no se listan idiomas).
 
 ## Casos de uso
 
-- Automatización de interfaces gráficas: el modelo puede recibir capturas de pantalla y texto para interpretar elementos de la GUI y generar respuestas o acciones descritas en texto, aprovechando su naturaleza image-text-to-text.
-- Asistentes de accesibilidad: descripción de pantallas y elementos visuales en texto para usuarios con discapacidad visual, con un modelo de 0,8B que cabe en GPUs modestas.
-- Agentes de escritorio ligeros: integración en pipelines que analizan pantallas y producen instrucciones textuales, con despliegue en vLLM y cuantización NVFP4 para reducir huella de memoria.
-- Pruebas de UI automatizadas: generación de descripciones o comprobaciones textuales sobre capturas de interfaz en entornos de CI, donde el tamaño reducido del modelo facilita la ejecución en paralelo.
-- Prototipado de asistentes conversacionales multimodales: uso como base para experimentos de chat con entrada de imagen en entornos de investigación con recursos limitados.
-- Despliegue en GPU Hopper o Blackwell: servir el modelo con vLLM (`--quantization modelopt_fp4`) para cargas de inferencia de bajo coste, aprovechando W4A16 en Hopper y W4A4 nativo en Blackwell.
-- Evaluación de cuantización: uso como referencia para comparar fidelidad NVFP4 frente a BF16 en tareas de visión y texto, dado que la model card publica métricas KL y Top-1.
+- Automatizacion de agentes GUI: el modelo puede interpretar capturas de pantalla y generar acciones o texto de ayuda en flujos de automatizacion de escritorio, con un tamaño suficientemente reducido para ejecutarse en una GPU con soporte FP4 y a baja latencia.
+- Asistentes de soporte dentro de aplicaciones: al aceptar texto e imagen, puede responder dudas sobre la interfaz a partir de una captura del usuario, con un contexto de hasta 32.768 tokens que permite incluir historial largo de conversacion.
+- Clasificacion y anotacion de capturas de pantalla a gran escala: su huella de memoria de 0,99 GB permite procesar lotes masivos en una H200 o DGX Spark para etiquetar elementos de UI, describir pantallas o detectar errores visuales.
+- Despliegue en hardware NVIDIA compacto: en DGX Spark mantiene las mismas metricas de perplejidad que en H200 (32,3 en WikiText-2 y 42,5 en held-out), lo que lo hace apto para prototipos o servicios locales con presupuesto de memoria limitado.
+- Generacion de texto con contexto largo: para tareas de resumen de documentos o conversaciones extensas, el limite de 32.768 tokens cubre documentos de varias decenas de paginas con un coste de memoria minimo.
+- Evaluacion comparativa de cuantizaciones: los datos de divergencia KL (media 0,08357) y acuerdo top-1 del 85,68 % permiten usar este checkpoint como referencia en pipelines de validacion de cuantizaciones en produccion.
+- Pruebas de integracion continua con vLLM: al servir con `--quantization modelopt_fp4`, el modelo se puede incluir en un pipeline de tests de regresion donde se comparen respuestas frente al BF16 de referencia.
+- Asistente educativo o de calculo rapido: con 45/60 aciertos en preguntas cortas de hechos y aritmetica, puede usarse en tareas acotadas donde la precision no sea critica y el coste por consulta sea el factor dominante.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad de la cuantización frente a BF16, medidas en NVIDIA H200 (W4A4 con activaciones FP4 simuladas en Hopper):
+El autor publica metricas frente al BF16 del modelo base, calculadas sobre 80 ventanas de WikiText-2, 39 de chat y 40 ventanas held-out de 512 tokens, con las escalas que aplica vLLM:
 
-| Cuantización | Tamaño | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Mean KL | Greedy answers |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4-W4A16 | 0,991 GB | 0,055769 | 87,59 % | 0,069118 | 87,63 % | 0,088914 | 85,13 % | 0,071267 | 17/33 + 3/7 |
-| Xylolabs NVFP4-W4A4 | 0,991 GB | 0,191319 | 77,61 % | 0,210720 | 78,91 % | 0,251014 | 75,06 % | 0,217685 | 16/33 + 2/7 |
+| Cuantizacion | Tamano | KL WikiText-2 | KL chat | KL held-out | KL media | Top-1 | Respuestas correctas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 0,99 GB | 0,06266 | 0,09438 | 0,09366 | 0,08357 | 85,68 % | 5/7 (BF16 5/7) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card remite a BENCHMARKS.md para detalles de configuración y comparación con GGUF.
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA H200 | solo pesos | 32,3 | 42,5 |
+| BF16, NVIDIA H200 | - | 31,7 | 40,5 |
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 32,3 | 42,5 |
+| BF16, NVIDIA DGX Spark | - | 31,7 | 40,5 |
+
+Ademas, el autor indica:
+- Con activaciones de 4 bits tambien cuantizadas, la perplejidad en DGX Spark sube a 34,8 y 49,3 en lugar de 32,3 y 42,5.
+- En 60 preguntas cortas de hechos y aritmetica, el archivo NVFP4 acierta 45 y el BF16 acierta 41 (DGX Spark, decodificacion greedy, modo de pensamiento desactivado).
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 1,0 GB; los pesos cuantizados ocupan 0,991 GB según la model card. La VRAM total dependerá del contexto y de los pesos de visión en BF16, no cuantificados en la información disponible.
-- GPU recomendadas: NVIDIA Hopper (W4A16) y Blackwell (W4A4 nativo), según la model card. Las métricas se midieron en H200.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta soporte en RTX 4090 u otras consumer GPU.
-- Opciones de despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4` (ejemplo: `vllm serve Xylolabs/Sico-GUI-0.8B-NVFP4 --quantization modelopt_fp4 --max-model-len 1024 --max-num-batched-tokens 8192`). No se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferencia en vLLM con el archivo de 0,99 GB; el autor documenta ejecucion en una NVIDIA H200 y en una DGX Spark (memoria unificada). No se detalla VRAM minima adicional por la cache KV, aunque con 32.768 tokens de contexto y un modelo de 0,8B el overhead es reducido frente a modelos mayores.
+- GPU recomendadas: NVIDIA H200 (probado en vLLM 0.35.0), NVIDIA DGX Spark (probado, mismos valores de perplejidad) y, en general, GPUs NVIDIA con soporte claro de FP4.
+- Cabe en GPU de consumo: no disponible; el formato NVFP4 y la ruta `modelopt_fp4` de vLLM estan orientados a arquitecturas NVIDIA compatibles con FP4, y no se aportan pruebas en GPUs de consumo (RTX 4090, etc.).
+- Opciones de despliegue: vLLM 0.35.0 con `vllm serve Xylolabs/Sico-GUI-0.8B-NVFP4 --quantization modelopt_fp4 --max-model-len 32768`; compatible con la libreria `transformers`. No se documentan llamada.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; la model card no publica cifras de tokens por segundo ni de latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con modelos de la misma categoría en la información proporcionada. La model card menciona una comparación con GGUF en BENCHMARKS.md, pero no se incluyen los resultados en el material disponible.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Rendimiento relativo |
+|---|---|---|---|---|---|
+| Xylolabs/Sico-GUI-0.8B-NVFP4 | 0,8B | 32.768 | NVFP4 (grupo 16) | MIT + licencia Qwen | KL media 0,08357, top-1 85,68 % frente al BF16 base |
+| microsoft/Sico-GUI-0.8B (BF16) | 0,8B | no disponible en esta ficha | BF16 | MIT + licencia Qwen | Referencia: perplejidad 31,7 WikiText-2 y 40,5 held-out |
+| Otras cuantizaciones del mismo modelo | 0,8B | no disponible | otras cuantizaciones | MIT + licencia Qwen | Enlaces a BENCHMARKS.md y accuracy-by-size.csv disponibles en el repositorio |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Xylolabs/Sico-GUI-0.8B-NVFP4 | 0,8B (no verificado) | No disponible | MIT + licencia Qwen | Hugging Face, vLLM |
-| microsoft/Sico-GUI-0.8B | 0,8B | No disponible | MIT | Hugging Face |
-| Alternativas de 0,8B multimodales | No disponible | No disponible | No disponible | No disponible |
+No se proporcionan datos de modelos alternativos de la misma categoria; la comparativa se limita al BF16 de referencia y a las demás cuantizaciones del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documentan análisis de sesgo.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo de 0,8B orientado a GUI, cabe esperar errores en interpretación de interfaces complejas, pero no hay datos publicados.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada y el ejemplo de vLLM usa 1024 tokens; los idiomas soportados no se indican.
-- Restricciones de licencia: el modelo base declara MIT, pero también aplica la licencia del modelo Qwen subyacente; conviene revisar ambas antes de uso comercial.
-- Caveats para producción: la cuantización W4A4 reduce notablemente la fidelidad frente a W4A16 (Mean KL 0,217685 frente a 0,071267); el soporte nativo W4A4 requiere Blackwell. Los pesos de visión y el proyector permanecen en BF16, por lo que no se benefician de la cuantización. El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- El modelo tiene pocas descargas (238) y ningún like en el momento de la consulta, lo que limita la evidencia comunitaria sobre su comportamiento en producción.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de un modelo base de 0,8B conviene auditar sesgos en aplicaciones sensibles.
+- Riesgo de alucinacion: propio de un modelo de 0,8B; en las pruebas del autor acierta 45 de 60 preguntas cortas, lo que implica un 25 % de errores en ese conjunto.
+- La cuantizacion introduce perdida medible: KL media de 0,08357, top-1 del 85,68 % y aumento de perplejidad de 31,7 a 32,3 (WikiText-2) y de 40,5 a 42,5 (held-out).
+- Usar activaciones NVFP4 empeora significativamente los resultados (perplejidad 34,8 y 49,3); el archivo esta pensado para redondear solo pesos.
+- Limitaciones de contexto o idioma: no se listan idiomas soportados; el contexto de 32.768 tokens es el maximo documentado en el comando de vLLM, no necesariamente el maximo del modelo base.
+- Restricciones de licencia: el modelo base de Microsoft es MIT, pero se aplica ademas la licencia del modelo Qwen subyacente, que debe revisarse antes de un uso comercial.
+- Requiere soporte NVFP4 (ruta `modelopt_fp4` de vLLM); en GPUs sin FP4 habra que recurrir a otras cuantizaciones del mismo modelo.
+- El recuento de parametros del ID no esta verificado; no se deben inferir tamanos de pesos ni VRAM a partir del nombre.
+- El proyecto tiene solo 452 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-NVFP4
-- Modelo base: https://huggingface.co/microsoft/Sico-GUI-0.8B/tree/38c4a817a311d8c823b45d3f3ef94050acdae9bd
-- Model card del modelo base: https://huggingface.co/microsoft/Sico-GUI-0.8B/blob/38c4a817a311d8c823b45d3f3ef94050acdae9bd/README.md
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/sico-gui-0.8b-nvfp4/
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-NVFP4
+- Modelo base: https://huggingface.co/microsoft/Sico-GUI-0.8B (revision 38c4a817a311)
+- Model card original del base: https://huggingface.co/microsoft/Sico-GUI-0.8B/blob/38c4a817a311d8c823b45d3f3ef94050acdae9bd/README.md
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/sico-gui-0.8b-nvfp4/
 - vLLM: https://github.com/vllm-project/vllm
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del proyecto Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-NVFP4/blob/main/BENCHMARKS.md
+- Datos de precision por tamano: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-NVFP4/blob/main/accuracy-by-size.csv
+- Grafica de KL media: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-NVFP4/resolve/main/accuracy-mean-kl-dark.png
+- Grafica de top-1: https://huggingface.co/Xylolabs/Sico-GUI-0.8B-NVFP4/resolve/main/accuracy-top1-dark.png

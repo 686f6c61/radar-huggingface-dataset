@@ -2,114 +2,111 @@
 
 ## Resumen
 
-3-2-1-compact es un sistema de compactación de contexto para agentes de programación que funciona sin un modelo de lenguaje en tiempo de ejecución. Lo desarrolla el usuario findawebguy y se publica en Hugging Face bajo licencia Apache 2.0. En lugar de pedir a un LLM que lea el historial y escriba un resumen, etiqueta cada turno de la sesión con un clasificador pequeño (una cabeza de unos 3 millones de parámetros) montado sobre el embedding del turno, y construye la sesión compactada mediante código. Cada turno queda indexado, de modo que el agente puede recuperar cualquiera de ellos por identificador o por tema.
+3-2-1-compact es una herramienta de compactación de contexto para agentes de programación que funciona sin invocar a un modelo generativo en tiempo de ejecución. La desarrolla el usuario findawebguy y se distribuye como paquete Python `compact321` junto con una cabeza clasificadora de aproximadamente 3 millones de parámetros y 11 MB en formato ONNX, construida como adaptador sobre el modelo de embeddings `google/embeddinggemma-2`. El repositorio, con licencia Apache 2.0 y etiquetado para `text-classification` en inglés, fue creado el 6 de diciembre de 2026 y actualizado el 18 de diciembre de 2026, con 0 descargas y 0 likes.
 
-El problema que resuelve es el coste y la latencia de la compactación de contexto en sesiones largas de agentes: en un modelo local, pedir un resumen a un LLM puede tardar un minuto o más, ocupa el modelo que el agente necesita y descarta los turnos originales. 3-2-1-compact reduce esa operación a milisegundos (el único coste por turno es un embedding en segundo plano), no genera texto —el resumen se ensambla a partir de la propia sesión, por lo que no puede inventar hechos— y no pierde información, ya que los turnos omitidos o acortados se pueden recuperar.
+El problema que resuelve es el coste de resumir el historial de una sesión de agente cuando este crece demasiado: los harnesses habituales piden a un LLM que lea la historia y escriba un resumen, lo que consume tiempo, ocupa el modelo que necesita el propio agente y descarta los turnos originales. En lugar de eso, 3-2-1-compact etiqueta cada turno a medida que avanza la sesión mediante un clasificador pequeño sobre el embedding del turno, y ensambla la sesión compactada con código, manteniendo todos los turnos indexados para que el agente pueda recuperarlos por identificador o por tema mediante la herramienta `recall_turns`.
 
-El repositorio contiene el paquete Python `compact321`, la cabeza por defecto para el modelo base `google/embeddinggemma-2` (un archivo ONNX de 11 MB) y un plugin para OpenClaw. El modelo base es un adaptador sobre embeddinggemma-2, con pipeline de clasificación de texto y soporte exclusivo de inglés.
+La relevancia actual radica en que, si el agente ya usa embeddinggemma-2 para memoria o búsqueda, la única incorporación es esa cabeza de 11 MB; la compactación tarda milisegundos, no genera texto y, por tanto, no puede inventar hechos, y funciona en local sin GPU (dos modelos pequeños: un embedder y la cabeza de ~3M de parámetros). En las evaluaciones publicadas sobre el conjunto KeepSake, a un 20% de presupuesto de tamaño iguala en respuestas a un resumen con Claude Haiku 5.5 y supera al de Claude Opus 5.5, con el mayor porcentaje de hechos críticos conservados de todos los métodos comparados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador (cabeza) sobre embeddings de `google/embeddinggemma-2`; adaptador |
-| Parametros totales | ~3 millones (cabeza); el embedder base no está incluido en el repo |
+| Arquitectura | Clasificador (cabeza) sobre los embeddings de turno de embeddinggemma-2; adaptador de google/embeddinggemma-2 |
+| Parametros totales | Aproximadamente 3 millones en la cabeza; el embedder base es google/embeddinggemma-2 (parametros del embedder no disponibles) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del embedder base) |
-| Tipos de cuantizacion | ONNX (CPU, CPU int8 según la configuración del plugin) |
-| Idiomas soportados | Inglés (`en`) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX en CPU (opcion `onnx:cpu` y `onnx:cpu:int8` en el plugin de OpenClaw); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`head.onnx`, 11 MB) |
-| Libreria | onnx |
-| Pipeline | text-classification |
-| Tamano del repo | 0.0 GB (cabeza de 11 MB) |
-| Modelo base | google/embeddinggemma-2 |
-| Datasets de entrenamiento | nvidia/SWE-Hero-openhands-trajectories, GOAT-AI/gatcv6, cogito233/subagent-study-data |
+| Formato de pesos | ONNX (head.onnx, ~11 MB) |
 
 ## Arquitectura y entrenamiento
 
-3-2-1-compact no es un modelo generativo: es una cabeza clasificadora de aproximadamente 3 millones de parámetros que se aplica sobre el embedding de cada turno de una sesión de agente. La cabeza etiqueta cada turno (por ejemplo, para decidir qué se conserva, qué se acorta y qué se omite) y el código de `compact321` ensambla la sesión compactada a partir de esas etiquetas. El embedder es `google/embeddinggemma-2`, que el sistema comparte con la memoria o la búsqueda del agente si ya lo usa, de modo que la única adición es la cabeza de 11 MB.
+3-2-1-compact no es un modelo generativo, sino un pipeline de compactación compuesto por dos piezas: un modelo de embeddings (`google/embeddinggemma-2`, sobre el que se define un adaptador) y una cabeza clasificadora pequeña de aproximadamente 3 millones de parámetros que etiqueta cada turno de la sesión a partir de su embedding. El ensamblado de la sesión compactada lo realiza código, no un LLM, de modo que el resumen se construye a partir de la propia sesión.
 
-El entrenamiento se apoya en tres datasets: `nvidia/SWE-Hero-openhands-trajectories` (trayectorias de agentes de programación), `GOAT-AI/gatcv6` y `cogito233/subagent-study-data`. La model card menciona destilación y embeddings entre las etiquetas del repositorio, pero no detalla el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es que la compactación se hace con código y clasificación en lugar de con generación: el resumen se ensambla a partir de la propia sesión, cada turno queda indexado para recuperación posterior (`recall_turns`) y la compactación tarda milisegundos, con un único embedding por turno en segundo plano.
+Según la model card, el entrenamiento incluye destilación (`distillation`) y utiliza tres conjuntos de datos: `nvidia/SWE-Hero-openhands-trajectories`, `GOAT-AI/gatcv6` y `cogito233/subagent-study-data`. No se detallan en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO. La evaluación publicada utiliza KeepSake, un conjunto de 80 sesiones públicas de agentes de programación no empleadas en el entrenamiento.
 
 ## Capacidades
 
-- Compactación de contexto de sesiones de agentes de programación sin LLM en tiempo de ejecución.
-- Etiquetado de turnos mediante clasificación sobre embeddings (pipeline `text-classification`).
-- Ensamblado determinista de la sesión compactada a partir de la propia sesión, sin generación de texto.
-- Indexación de todos los turnos y recuperación por identificador o por tema mediante la herramienta `recall_turns`.
-- Ejecución local sin GPU y sin llamadas a API; el embedder puede correr en ONNX CPU (unos 1,1 GB descargados una vez) o en un servidor compatible con OpenAI.
-- Integración como plugin de motor de contexto en OpenClaw (`compact-321`, en JavaScript, paridad verificada con el paquete Python).
-- Uso desde Python (`from compact321 import Compactor`) y desde otros lenguajes mediante `compact321-server` (HTTP, JSON).
-- Soporte de persistencia del estado de compactación en disco (`persistState`) para sobrevivir a reinicios del gateway.
-- Soporte de compactación de ejecuciones internas (memory-flush y dreaming) mediante `compactInternalRuns`.
-- Solo inglés.
+- Clasificación de turnos de una sesión de agente para decidir qué se conserva, qué se acorta y qué se omite.
+- Compactación de contexto sin generación de texto: el resumen se ensambla con código a partir de la sesión, lo que elimina el riesgo de que se inventen hechos durante la compactación.
+- Indexación de todos los turnos, con recuperación por identificador o por tema mediante la herramienta `recall_turns`.
+- Ejecución local sin GPU y sin llamadas a API: dos modelos pequeños (embedder y cabeza de ~3M de parámetros).
+- Reutilización del embedder existente: si el agente ya ejecuta embeddinggemma-2 para memoria o búsqueda, solo se añade la cabeza de 11 MB.
+- Integración en Python mediante `from compact321 import Compactor` y en cualquier otro lenguaje mediante `compact321-server` (HTTP con JSON).
+- Plugin de motor de contexto `compact-321` para OpenClaw (puerto en JavaScript verificado contra el paquete Python para salida idéntica), que requiere OpenClaw 2026.12.1 o posterior.
+- Capacidad de persistir el estado de la última compactación en disco (`persistState`, activado por defecto) para que un reinicio del gateway no reenvíe todo el historial.
+- El parámetro `keepRecentTokens` (8000 por defecto) mantiene literalmente los turnos más recientes tras cada compactación.
 
 ## Casos de uso
 
-- Sesiones largas de agentes de programación: el harness notifica cada turno terminado, pide la compactación cuando el contexto crece y envía al modelo el resumen almacenado más los turnos recientes en verbatim; el agente recupera turnos antiguos con `recall_turns`. Es adecuado porque la compactación cuesta milisegundos y no ocupa el modelo que el agente está usando.
-- Agentes locales sin GPU: dos modelos pequeños (embedder y cabeza de ~3M parámetros) permiten compactar sesiones en una máquina de escritorio con CPU, sin llamadas a API ni requisitos de VRAM.
-- Integración en OpenClaw: el plugin `compact-321` se carga dentro de OpenClaw (2026.12.1 o posterior, con Node.js) y sustituye la compactación propia del harness para los agentes configurados, sin necesidad de levantar un servidor.
-- Agentes escritos en Python: `from compact321 import Compactor` permite llamar a `Compactor.compress_text` directamente en el bucle del agente, manteniendo los turnos recientes (`keepRecentTokens`, 8000 por defecto) en verbatim.
-- Agentes en otros lenguajes: `compact321-server` expone la compactación por HTTP con JSON, de modo que un harness en Go, Rust o TypeScript puede integrarla sin reimplementar el clasificador.
-- Compartición del embedder existente: si el agente ya usa `embeddinggemma-2` para memoria o búsqueda, 3-2-1-compact reutiliza ese mismo modelo y solo añade la cabeza de 11 MB, evitando duplicar el coste de inferencia del embedder.
-- Evaluación y auditoría de sesiones: como cada turno queda indexado y los hechos críticos se conservan literalmente, el texto compactado sirve para reconstruir qué archivos se cambiaron, qué comando de test o build se ejecutó por última vez o cuál fue la última petición del usuario.
+- Sesiones largas de agentes de programación en local: el harness informa a 3-2-1-compact de cada turno terminado y le pide compactar cuando el contexto es demasiado largo; el coste por turno es un solo embedding en segundo plano y la compactación tarda milisegundos, frente al minuto o más que exige un resumen con un LLM local.
+- Agentes sin presupuesto de API: al no realizar llamadas a API ni generar texto, el método funciona íntegramente en local con dos modelos pequeños y sin GPU, lo que lo hace apto para entornos aislados o de bajo coste.
+- Integración en OpenClaw: el plugin `compact-321` se ejecuta dentro de OpenClaw sin servidor adicional, con el embedder en `auto`, `onnx:cpu` u `onnx:cpu:int8`, o apuntando a un servidor compatible con la API de OpenAI.
+- Recuperación de información de turnos anteriores: cuando el agente necesita un dato de un turno omitido o acortado, la herramienta `recall_turns` lo recupera por identificador o por tema, de modo que la compactación no es destructiva.
+- Compartición de infraestructura con memoria y búsqueda: si el agente ya ejecuta embeddinggemma-2 para memoria o búsqueda, 3-2-1-compact reutiliza ese mismo embedder y solo añade la cabeza de 11 MB, con la opción `embedServers` para conectarse a servidores ya en marcha.
+- Evaluación y comparación de políticas de compactación: el conjunto KeepSake (80 sesiones compactadas al 20% y al 10% de su tamaño, con 6 preguntas por sesión y todos los resultados y calificaciones publicados) permite reproducir y comparar el método frente a truncamiento, enmascaramiento de observaciones y resúmenes con LLM.
+- Integración en pipelines de agentes propios: cualquier agente Python puede importar `Compactor`, y cualquier otro lenguaje puede usar el servidor HTTP JSON siguiendo el mismo patrón (avisar de cada turno, pedir compactación y mantener `recall_turns`).
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados sobre KeepSake, un conjunto de 80 sesiones públicas de agentes de programación no usadas en entrenamiento, compactadas al 20 % y al 10 % de su tamaño, con un lector de pesos abiertos fijo que responde 6 preguntas por sesión a partir del texto compactado. Resultados de 3-2-1-compact 0.3.0 con configuración por defecto (`Compactor.compress_text`):
+Resultados publicados en la model card sobre KeepSake (80 sesiones públicas de agentes de programación no usadas en entrenamiento, compactadas al 20% y al 10% de su tamaño, 6 preguntas por sesión respondidas por un lector de pesos abiertos fijo a partir del texto compactado):
 
-| Metodo | Respuestas @20% | Respuestas @10% | Hechos conservados @20% | Hechos conservados @10% | Tokens LLM / sesion |
+| Metodo | Respuestas @20% | Respuestas @10% | Hechos conservados @20% | Hechos conservados @10% | Tokens de LLM / sesion |
 |---|---|---|---|---|---|
 | Truncamiento (primera peticion + mensajes mas recientes) | 52.3 | 46.1 | 70.6 | 58.8 | 0 |
-| Observation masking | 59.0 | 48.9 | 78.0 | 60.4 | 0 |
-| Resumen LLM: Claude Opus 5.5 | 71.4 | 68.2 | 60.1 | 60.6 | ~90k |
-| Resumen LLM: Claude Haiku 5.5 | 79.4 | 77.4 | 70.4 | 66.2 | ~90k |
+| Enmascaramiento de observaciones | 59.0 | 48.9 | 78.0 | 60.4 | 0 |
+| Resumen con LLM: Claude Opus 5.5 | 71.4 | 68.2 | 60.1 | 60.6 | ~90k |
+| Resumen con LLM: Claude Haiku 5.5 | 79.4 | 77.4 | 70.4 | 66.2 | ~90k |
 | 3-2-1-compact 0.3.0 | 78.2 | 69.5 | 97.1 | 93.2 | 0 |
 
-- Al 20 %, responde tantas preguntas como el resumen de Claude Haiku 5.5 (diferencia emparejada de -1,1 puntos, intervalo del 95 % de -5,4 a +2,8) y más que el resumen de Claude Opus 5.5 (+6,9; intervalo de +2,5 a +11,1).
-- Al 10 %, el resumen de Haiku lidera por 7,9 puntos (intervalo del 95 % de 3,2 a 12,9); 3-2-1-compact empata con el resumen de Opus.
-- "Hechos conservados" es la métrica más alta de todos los métodos en ambos presupuestos: cuenta cuántos elementos críticos de la sesión completa (archivos cambiados, último comando de test o build, último error sin corregir, traspasos de subagentes, última petición del usuario) aparecen literalmente en el texto compactado.
-- Tiempo: 4,9 s por sesión de extremo a extremo, casi todo dedicado a embeber cada turno (embeddinggemma-2 en llama.cpp, AMD Ryzen AI Max+ 395 / Radeon 8060S); la cabeza y el ensamblado tardan unos pocos milisegundos.
+- Al 20%, 3-2-1-compact responde tantas preguntas como el resumen con Claude Haiku 5.5 (diferencia emparejada de -1.1 puntos; intervalo del 95% de -5.4 a +2.8) y más que el resumen con Claude Opus 5.5 (+6.9; intervalo 2.5 a 11.1).
+- Al 10%, el resumen con Haiku 5.5 aventaja en 7.9 puntos (intervalo del 95% de 3.2 a 12.9); 3-2-1-compact empata con el resumen con Opus 5.5.
+- La métrica de hechos conservados cuenta cuántos elementos críticos de la sesión completa (archivos modificados, el último comando de test o build, el último error sin corregir, traspasos de subagente y la última petición del usuario) aparecen literalmente en el texto compactado; es la más alta de todos los métodos en ambos presupuestos, pero favorece a los métodos que conservan texto original y debe leerse junto a la métrica de respuestas.
+- Tiempo: 4.9 s por sesión de extremo a extremo, casi todo empleado en calcular el embedding de cada turno (embeddinggemma-2 en llama.cpp sobre AMD Ryzen AI Max+ 395 / Radeon 8060S); la cabeza y el ensamblado tardan unos pocos milisegundos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU. El embedder en ONNX CPU ocupa aproximadamente 1,1 GB (descargado una vez); la cabeza ONNX pesa 11 MB.
-- GPU recomendadas: no aplica; el sistema está diseñado para ejecutarse en CPU local. La medición publicada se hizo en un AMD Ryzen AI Max+ 395 / Radeon 8060S con embeddinggemma-2 en llama.cpp.
-- Cabe en GPU de consumo: no es necesario; funciona sin GPU.
-- Opciones de despliegue: paquete Python `compact321`, servidor HTTP `compact321-server`, plugin `compact-321` para OpenClaw (Node.js), y embedder en ONNX CPU (`onnx:cpu`, `onnx:cpu:int8`) o en un servidor compatible con OpenAI (con `embedModel`).
-- Latencia y throughput: 4,9 s por sesión de extremo a extremo en el hardware citado, casi todo por el embebido de los turnos; la cabeza y el ensamblado tardan milisegundos. La compactación en sí se describe como de milisegundos, con un único embedding por turno en segundo plano.
+- VRAM en GPU: no requiere GPU; el método está pensado para ejecutarse en CPU.
+- Cabeza clasificadora: ~11 MB (head.onnx), unos pocos milisegundos de inferencia.
+- Embedder: `embeddinggemma-2` en ONNX sobre CPU, con descarga única de aproximadamente 1.1 GB si no hay un servidor de embeddings ya en marcha (opciones `auto`, `onnx:cpu`, `onnx:cpu:int8` o URL compatible con la API de OpenAI).
+- GPU recomendadas: no disponibles ni necesarias; el benchmark se ejecutó en un AMD Ryzen AI Max+ 395 / Radeon 8060S usando embeddinggemma-2 en llama.cpp.
+- Latencia y throughput: 4.9 s por sesión de extremo a extremo, prácticamente todo por el cálculo de embeddings de cada turno; la compactación en sí tarda milisegundos.
+- Despliegue: paquete Python `compact321`, servidor HTTP JSON `compact321-server`, plugin de OpenClaw (`compact-321` vía ClawHub o desde la carpeta `openclaw-plugin/` del repositorio) y uso con llama.cpp para el embedder. No se mencionan vLLM, TGI ni Ollama en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Metodo | Tipo | Respuestas @20% | Respuestas @10% | Hechos conservados @20% | Tokens LLM / sesion | Requisitos |
-|---|---|---|---|---|---|---|
-| 3-2-1-compact 0.3.0 | Clasificador sobre embeddings | 78.2 | 69.5 | 97.1 | 0 | CPU local, embedder + cabeza de 11 MB |
-| Resumen LLM: Claude Haiku 5.5 | Generativo (API) | 79.4 | 77.4 | 70.4 | ~90k | Llamada a API de pago |
-| Resumen LLM: Claude Opus 5.5 | Generativo (API) | 71.4 | 68.2 | 60.1 | ~90k | Llamada a API de pago |
-| Observation masking | Heurística sin modelo | 59.0 | 48.9 | 78.0 | 0 | Ninguno |
-| Truncamiento | Heurística sin modelo | 52.3 | 46.1 | 70.6 | 0 | Ninguno |
+La comparación pertinente no es con modelos generativos de igual tamaño, sino con métodos alternativos de compactación de contexto evaluados en el mismo conjunto KeepSake:
 
-La comparativa con modelos de la misma categoría (clasificadores de compactación de contexto) no está disponible: no se han identificado alternativas equivalentes en la información proporcionada. La tabla anterior compara con los métodos de referencia usados en la evaluación publicada.
+| Metodo | Enfoque | Respuestas @20% | Respuestas @10% | Hechos conservados @20% | Tokens de LLM / sesion | Licencia / disponibilidad |
+|---|---|---|---|---|---|---|
+| Truncamiento | Conservar primera peticion y mensajes recientes | 52.3 | 46.1 | 70.6 | 0 | Metodo generico de harness |
+| Enmascaramiento de observaciones | Ocultar salidas de herramientas | 59.0 | 48.9 | 78.0 | 0 | Metodo generico de harness |
+| Resumen con LLM: Claude Opus 5.5 | LLM generativo que resume el historial | 71.4 | 68.2 | 60.1 | ~90k | Propietario, llamadas a API |
+| Resumen con LLM: Claude Haiku 5.5 | LLM generativo que resume el historial | 79.4 | 77.4 | 70.4 | ~90k | Propietario, llamadas a API |
+| 3-2-1-compact 0.3.0 | Clasificador sobre embeddings + ensamblado por codigo | 78.2 | 69.5 | 97.1 | 0 | Apache 2.0, local |
+
+Modelos comparables de la misma categoria (clasificadores sobre embeddinggemma-2 para compactación) no disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`language: en`); no hay datos sobre rendimiento en otros idiomas.
-- La evaluación se hizo sobre KeepSake, un conjunto creado por los propios autores de 3-2-1-compact; la model card indica que su ficha explica cómo se evita sesgar las puntuaciones, pero conviene tener en cuenta que no es un benchmark independiente.
-- Al 10 % de compactación, el resumen de Claude Haiku 5.5 supera a 3-2-1-compact por 7,9 puntos en respuestas; el sistema solo empata con el resumen de Opus en ese presupuesto.
-- La métrica de "hechos conservados" favorece a los métodos que mantienen texto original, por lo que debe leerse junto a la de respuestas.
-- El modelo base (`google/embeddinggemma-2`) no está incluido en el repositorio; hay que descargarlo aparte (unos 1,1 GB en ONNX CPU) o apuntar a un servidor compatible con OpenAI.
-- La integración con Hermes Agent, OpenCode y Codex CLI figura como "Coming soon"; solo OpenClaw y el uso desde Python o vía HTTP están marcados como funcionales.
-- El plugin de OpenClaw requiere OpenClaw 2026.12.1 o posterior y Node.js.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; es un proyecto reciente (creado el 2026-12-06) sin adopción pública demostrada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias del embedder base y de los datasets de entrenamiento (nvidia/SWE-Hero-openhands-trajectories, GOAT-AI/gatcv6, cogito233/subagent-study-data) antes de desplegar en producción.
-- No se dispone de información sobre sesgos conocidos ni sobre tasas de alucinación; al no generar texto, el riesgo de invención de hechos en el resumen es estructuralmente bajo, pero la clasificación de turnos puede omitir información relevante.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: el resumen se ensambla con código a partir de la sesión, por lo que, según el autor, no puede inventar hechos; el riesgo residual depende del cabeceado de turnos y del ensamblado.
+- La evaluación de respuestas se apoya en un lector de pesos abiertos fijo, no en un LLM generativo de referencia; además, el conjunto KeepSake lo crean los propios autores, que indican cómo se evita sesgar las puntuaciones y publican todas las salidas y calificaciones.
+- La métrica de hechos conservados favorece a los métodos que mantienen texto original, como 3-2-1-compact, por lo que debe leerse conjuntamente con la métrica de respuestas; al 10% de presupuesto, el resumen con Haiku 5.5 supera en 7.9 puntos a 3-2-1-compact en respuestas.
+- Idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Longitud de contexto y contexto máximo del embedder: no disponibles.
+- La integración con Hermes Agent, OpenCode y Codex CLI figura como "coming soon"; solo OpenClaw y los usos Python y HTTP constan como operativos.
+- El plugin de OpenClaw requiere la versión 2026.12.1 o posterior y la adición de `recall_turns` a la lista de herramientas permitidas de cada agente servido.
+- Si no se configura un servidor de embeddings existente, el embedder se descarga (~1.1 GB) una sola vez.
+- Licencia Apache 2.0 en el repositorio; no constan restricciones adicionales para uso comercial en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/findawebguy/3-2-1-compact
+- Hugging Face: https://huggingface.co/findawebguy/3-2-1-compact
+- Repositorio GitHub: https://github.com/findawebguy/3-2-1-compact
+- Plugin en ClawHub: https://clawhub.ai/findawebguy/plugins/compact-321
+- Conjunto de evaluacion KeepSake: https://huggingface.co/datasets/findawebguy/KeepSake
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Dataset de evaluación KeepSake: https://huggingface.co/datasets/findawebguy/KeepSake
-- Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/SWE-Hero-openhands-trajectories
-- Dataset de entrenamiento: https://huggingface.co/datasets/GOAT-AI/gatcv6
-- Dataset de entrenamiento: https://huggingface.co/datasets/cogito233/subagent-study-data
+- Datasets de entrenamiento: https://huggingface.co/datasets/nvidia/SWE-Hero-openhands-trajectories, https://huggingface.co/datasets/GOAT-AI/gatcv6, https://huggingface.co/datasets/cogito233/subagent-study-data

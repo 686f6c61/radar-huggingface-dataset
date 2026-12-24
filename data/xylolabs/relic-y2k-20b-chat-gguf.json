@@ -30,11 +30,11 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1546,
   "trending_score": 0,
   "parameters": 20356438400,
   "parameters_human": "20.36B",
-  "storage_bytes": 64567832368,
+  "storage_bytes": 64567727716,
   "storage_human": "64.6 GB",
   "context_length": 131072,
   "base_model": "GeneralReasoning/Relic-Y2K-20B-Chat",

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Muse-Spark-Open-816B-A42B-Quark-MXFP4 es un checkpoint cuantizado por AMD del modelo multimodal Muse-Spark-Open-816B-A42B, desarrollado originalmente por meta-models. Se trata de un modelo de tipo MoE (Mixture of Experts) con 816.000 millones de parametros totales y 42.000 millones de parametros activos, disenado para generacion condicional multimodal con entradas de texto, imagen, video y audio, y salida exclusivamente de texto.
+Muse-Spark-Open-816B-A42B-Quark-MXFP4 es una version cuantizada por AMD del modelo multimodal Muse-Spark-Open-816B-A42B, desarrollado originalmente por meta-models. Se trata de un modelo de generacion condicional de gran escala (arquitectura MuseSparkForConditionalGeneration) que acepta texto, imagen, video y audio como entrada y produce texto como salida, con un total de 435.489.473.024 parametros en pesos y 42B activos segun la nomenclatura del checkpoint base.
 
-La relevancia de esta version concreta radica en la cuantizacion: AMD ha aplicado su herramienta AMD-Quark (v0.12) para cuantizar los expertos enrutados del MoE a OCP MXFP4 (pesos estaticos y activaciones dinamicas), manteniendo el resto de capas en bf16. Esto reduce el tamano del checkpoint a aproximadamente 1 TB (1014 GB en el repositorio) y lo hace desplegable en GPUs AMD Instinct MI350/MI355 con motores de inferencia como SGLang y vLLM sobre ROCm.
+La contribucion de este checkpoint es la cuantizacion de los expertos MoE enrutados a OCP MXFP4 (pesos estaticos y activaciones dinamicas) mediante AMD-Quark v0.12, manteniendo el resto de parametros en bf16. Esto reduce el tamano del repositorio a aproximadamente 1014 GB y permite servir el modelo en GPUs AMD Instinct MI350/MI355 con SGLang o vLLM sobre ROCm.
 
-El modelo esta pensado para despliegues de alta capacidad en infraestructura AMD, con soporte de razonamiento (reasoning parser), tool calling y decodificacion especulativa mediante un modelo draft (DFlash V2). Su licencia es la muse-model-license, de tipo "other", por lo que conviene revisar los terminos antes de un uso comercial.
+Es relevante ahora porque ofrece una ruta de despliegue lista para produccion sobre hardware AMD para un modelo MoE multimodal de mas de 400B parametros, con recetas de baja latencia que incluyen decodificacion especulativa DFlash V2 y soporte de parsers de razonamiento y tool calling. La licencia es la muse-model-license (categoria "other"), por lo que su uso comercial debe revisarse en el archivo LICENSE.md del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MuseSparkForConditionalGeneration (MoE multimodal) |
-| Parametros totales | 816B (435.489.473.024 parametros en pesos completos segun metadatos del Hub) |
-| Parametros activos | 42B |
-| Longitud de contexto | no disponible (receta vLLM limita a 32.768 tokens en serving) |
-| Tipos de cuantizacion | OCP MXFP4 (pesos estaticos y activaciones dinamicas en expertos MoE); resto en bf16 |
+| Arquitectura | MuseSparkForConditionalGeneration (MoE multimodal; detalles internos de la arquitectura base no disponibles) |
+| Parametros totales | 435.489.473.024 |
+| Parametros activos | 42B (segun la nomenclatura 816B-A42B del checkpoint base) |
+| Longitud de contexto | no disponible en la informacion proporcionada (la receta vLLM limita el servicio a 32.768 tokens) |
+| Tipos de cuantizacion | OCP MXFP4 (8-bit) en expertos MoE enrutados, excepto capas 0 y 61; resto en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | muse-model-license (other) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es MuseSparkForConditionalGeneration, un transformer de tipo Mixture of Experts con 816B de parametros totales y 42B activos por token. El modelo es multimodal: acepta texto, imagen, video y audio como entrada y genera texto. La cuantizacion aplicada por AMD afecta exclusivamente a los expertos enrutados del MoE (capas 1 a 60, excluyendo la capa 0 y la 61), que se convierten a OCP MXFP4 con pesos estaticos y activaciones dinamicas. El resto de componentes (atencion, proyecciones de gate, pre/post expert proj, vision, audio y lm_head) permanecen en bf16.
+El checkpoint deriva de meta-models/Muse-Spark-Open-816B-A42B y emplea la arquitectura MuseSparkForConditionalGeneration, un modelo MoE con capacidad multimodal de entrada (texto, imagen, video y audio) y salida textual. La cuantizacion aplicada mediante AMD-Quark v0.12 convierte los expertos MoE enrutados a OCP MXFP4 con cuantizacion estatica de pesos y dinamica de activaciones, excluyendo explicitamente las capas 0 y 61 del bloque del language model, ademas de lm_head, atencion, gates, proyecciones pre/post expert, vision y audio, que permanecen en bf16.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona soporte de decodificacion especulativa mediante DFlash V2 con un modelo draft dedicado (RadixArk/Muse-Spark-Open-DFlash2), asi como parsers especificos de razonamiento y tool calling (`--reasoning-parser muse`, `--tool-call-parser muse`).
+Los scripts de cuantizacion publicados registran una plantilla LLMTemplate para el tipo de modelo muse_spark, con convertidores de pesos que dividen las proyecciones fusionadas gate_up_proj y down_proj mediante SplitFusedExperts antes de cuantizar. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El despliegue recomendado incluye decodificacion especulativa DFlash V2 con el modelo borrador RadixArk/Muse-Spark-Open-DFlash2 en la receta de SGLang.
 
 ## Capacidades
 
-- Generacion de texto condicional multimodal: entradas de texto, imagen, video y audio.
-- Razonamiento con modo de esfuerzo configurable (`reasoning_effort`: high, etc.) y parser de razonamiento dedicado.
-- Tool calling / function calling con parser especifico (`muse`).
-- Soporte de agentes y razonamiento multi-paso (implicito por el soporte de tool calling y reasoning parser).
+- Generacion de texto a partir de entradas multimodales: texto, imagen, video y audio.
+- Razonamiento con esfuerzo configurable mediante el parametro reasoning_effort (por ejemplo, "high") y parser de razonamiento dedicado (muse).
+- Soporte de tool calling / function calling, con parser especifico muse y opcion de eleccion automatica de herramienta en vLLM.
+- Capacidad de agentes y razonamiento multi-paso derivada del soporte de tool calling y del modo de razonamiento.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Decodificacion especulativa con modelo draft DFlash V2 para baja latencia.
-- Capacidad de vision y audio integrada en el mismo checkpoint (aunque la receta vLLM usa `--language-model-only` para servir solo el camino de texto).
+- Capacidades especiales: modo de razonamiento (parser muse) y decodificacion especulativa DFlash V2 para baja latencia.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal automatizada: el modelo puede procesar conversaciones multi-turno con imagenes o audio adjuntos (capturas, grabaciones) y responder en texto, aprovechando su naturaleza multimodal y el soporte de tool calling para consultar sistemas internos.
-- Generacion de codigo en produccion: con tool calling y parser dedicado, puede integrarse en pipelines de CI/CD para generar parches, revisar codigo o invocar herramientas de build y test.
-- Analisis de video y audio a gran escala: al aceptar video y audio como entrada, es adecuado para transcripcion, resumen y extraccion de informacion en archivos multimedia, siempre que se despliegue en infraestructura MI350/MI355.
-- Agentes autonomos multi-paso: el modo de razonamiento configurable y el soporte de tool calling permiten construir agentes que planifican, invocan herramientas y verifican resultados en tareas complejas.
-- Asistentes de investigacion con contexto largo: la receta vLLM admite hasta 32.768 tokens de contexto en serving, suficiente para documentos extensos y conversaciones largas.
-- Servicio de inferencia de baja latencia: con la receta SGLang (TP4 + EP4, AITER attention, FlyDSL MoE y decodificacion especulativa DFlash V2) se orienta a cargas interactivas donde la latencia importa.
-- Procesamiento de documentos con imagenes: extraccion de informacion de PDFs escaneados, formularios o capturas mediante la entrada de imagen.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con entradas que incluyan imagenes o capturas enviadas por el usuario, gracias a su soporte multimodal de entrada y a un despliegue vLLM configurado con hasta 32.768 tokens de contexto.
+- Analisis de documentos y capturas en soporte tecnico: al aceptar imagen y video como entrada, permite interpretar capturas de error, diagramas o grabaciones de pantalla y devolver texto estructurado con la resolucion.
+- Asistentes con acceso a herramientas: su soporte de tool calling con parser muse y eleccion automatica de herramienta lo hace adecuado para agentes que consultan APIs, bases de datos o sistemas internos en varios pasos.
+- Razonamiento profundo en tareas complejas: el modo de razonamiento con reasoning_effort ajustable y el parser de razonamiento permiten activar pasos intermedios de analisis en problemas de planificacion o analisis de codigo.
+- Procesamiento masivo offline de contenido multimedia: la cuantizacion MXFP4 reduce la huella del modelo y las recetas con TP4/TP8 permiten procesar lotes de transcripciones y descripciones de video en infraestructura AMD Instinct MI350/MI355.
+- Generacion de codigo asistida en pipelines internos: el soporte de tool calling y de razonamiento permite integrarlo en flujos de revision o generacion de codigo donde el modelo consulta documentacion o ejecuta herramientas externas.
+- Servicios de baja latencia en produccion: la receta de SGLang con decodificacion especulativa DFlash V2 y EP4/TP4 esta orientada a reducir la latencia en atencion interactiva sobre clústeres mi355x.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 1014 GB en safetensors; en inferencia con MXFP4 y el resto en bf16 se requiere un despliegue multi-GPU. Las recetas oficiales usan TP4 (SGLang) o TP8 (vLLM) sobre AMD Instinct MI355X.
-- GPU recomendadas: AMD Instinct MI350 / MI355 (microarquitectura soportada segun la model card). No hay soporte declarado para GPUs NVIDIA ni consumer.
-- GPU consumer: no cabe en GPUs consumer; el modelo requiere infraestructura de centro de datos AMD.
-- Opciones de despliegue: SGLang (ROCm, imagen `lmsysorg/sglang-rocm:muse-spark-open`) y vLLM (ROCm, imagen `vllm/vllm-openai-rocm:muse-spark-open`). No se menciona soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La receta SGLang esta optimizada para baja latencia con decodificacion especulativa DFlash V2 (8 tokens draft); la receta vLLM usa chunked prefill, `max-num-seqs 128`, `max-num-batched-tokens 8192` y `max-model-len 32768`.
+- Hardware objetivo declarado: AMD Instinct MI350/MI355 con ROCm sobre Linux.
+- VRAM estimada: el repositorio pesa aproximadamente 1014 GB; con TP4 (receta SGLang) se reparte entre 4 GPUs MI355X, y con TP8 (receta vLLM) entre 8 GPUs MI355X.
+- Receta SGLang: TP4 + EP4, backend de atencion AITER, backend MoE FlyDSL, mem-fraction-static 0.85, decodificacion especulativa DFlash con 8 tokens de borrador y draft model RadixArk/Muse-Spark-Open-DFlash2.
+- Receta vLLM: tensor-parallel-size 8, backend de atencion ROCM_AITER_FA, chunked prefill, max-model-len 32768, max-num-seqs 128, max-num-batched-tokens 8192 y gpu-memory-utilization 0.90.
+- GPU de consumo (RTX 4090 u otras): no viable con los requisitos de memoria descritos; no se proporcionan datos para ese escenario.
+- Opciones de despliegue documentadas: SGLang (imagen lmsysorg/sglang-rocm:muse-spark-open) y vLLM (imagen vllm/vllm-openai-rocm:muse-spark-open). No se documentan despliegues con llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la receta SGLang se describe como optimizada para baja latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Spark-Open-816B-A42B-Quark-MXFP4 (este) | 816B totales / 42B activos | no disponible (32.768 en serving vLLM) | muse-model-license | Hugging Face, ROCm (MI350/MI355) |
-| Muse-Spark-Open-816B-A42B (base, bf16) | 816B totales / 42B activos | no disponible | muse-model-license | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|
+| amd/Muse-Spark-Open-816B-A42B-Quark-MXFP4 | 435.489.473.024 totales, 42B activos | no disponible (servicio vLLM a 32.768) | MXFP4 en expertos MoE + bf16 | muse-model-license | AMD MI350/MI355 |
+| meta-models/Muse-Spark-Open-816B-A42B | 816B-A42B (segun nombre) | no disponible | bf16 | no disponible en la informacion | no disponible |
+| RadixArk/Muse-Spark-Open-DFlash2 | Modelo borrador de decodificacion especulativa | no disponible | no disponible | no disponible en la informacion | no disponible |
 
-No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; como todo LLM de gran escala, puede generar contenido incorrecto, especialmente en tareas de razonamiento o con entradas multimodales ambiguas.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados; el contexto maximo en serving vLLM se limita a 32.768 tokens.
-- Restricciones de licencia: la licencia es muse-model-license (tipo "other"); es obligatorio revisar LICENSE.md antes de cualquier uso comercial.
-- Hardware restringido: solo soportado en AMD MI350/MI355 sobre Linux; no hay recetas para NVIDIA ni para GPUs consumer.
-- La cuantizacion MXFP4 solo afecta a los expertos MoE (capas 1-60); el resto permanece en bf16, por lo que el ahorro de memoria es parcial.
-- El despliegue requiere configuracion especifica (variables de entorno ROCm, backends AITER/FlyDSL, parsers muse) y no es plug-and-play.
-- La receta vLLM usa `--language-model-only`, por lo que el camino multimodal completo puede no estar disponible en esa configuracion concreta.
+- La informacion disponible no detalla sesgos conocidos del modelo base; deben evaluarse antes de un despliegue en produccion.
+- Existe riesgo de alucinacion inherente a modelos generativos de gran escala; no se han publicado evaluaciones de fiabilidad en esta informacion.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue sin verificacion.
+- La cuantizacion MXFP4 en expertos MoE puede introducir degradacion de calidad frente al checkpoint bf16 original; no hay benchmarks publicados que la cuantifiquen.
+- Licencia muse-model-license (categoria "other"): las condiciones de uso comercial estan en LICENSE.md y deben revisarse antes de explotar el modelo en productos.
+- El despliegue documentado esta orientado exclusivamente a AMD MI350/MI355 con ROCm y Linux; no se garantiza funcionamiento en otras plataformas.
+- La receta vLLM fija un limite de servicio de 32.768 tokens y usa --language-model-only, por lo que en ese modo no se sirve el camino multimodal.
+- Las capas 0 y 61 y los componentes de vision y audio se mantienen en bf16, por lo que el consumo de memoria no es homogeneo en todas las capas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/amd/Muse-Spark-Open-816B-A42B-Quark-MXFP4
+- Repositorio Hugging Face: https://huggingface.co/amd/Muse-Spark-Open-816B-A42B-Quark-MXFP4
 - Modelo base: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B
-- AMD-Quark: https://quark.docs.amd.com/latest/index.html
-- SGLang cookbook (Muse-Spark-Open): https://lmsysorg.mintlify.app/cookbook/autoregressive/Meta/MuseSparkOpen
-- vLLM recipe: https://recipes.vllm.ai/meta-models/Muse-Spark-Open-816B-A42B
+- Modelo borrador DFlash2: https://huggingface.co/RadixArk/Muse-Spark-Open-DFlash2
+- Documentacion AMD-Quark: https://quark.docs.amd.com/latest/index.html
+- SGLang cookbook (Muse Spark Open): https://lmsysorg.mintlify.app/cookbook/autoregressive/Meta/MuseSparkOpen#hw=mi355x&strategy=low-latency&quant=mxfp4
+- Receta vLLM: https://recipes.vllm.ai/meta-models/Muse-Spark-Open-816B-A42B?hardware=mi355x&variant=mxfp4
 - Anuncio de soporte AMD en SGLang: https://www.lmsys.org/blog/2026-10-15-meta-muse-spark-open#amd-support
-- Modelo draft DFlash V2: https://huggingface.co/RadixArk/Muse-Spark-Open-DFlash2
+- Licencia: https://huggingface.co/amd/Muse-Spark-Open-816B-A42B-Quark-MXFP4/blob/main/LICENSE.md

@@ -2,100 +2,94 @@
 
 ## Resumen
 
-codemix-nlu es un modelo de comprensión del lenguaje natural (NLU) para clasificación conjunta de intención y extracción de slots (slot filling), diseñado específicamente para medir y mitigar el coste de precisión que introduce el code-mixing romanizado hindi-inglés (hinglish). Lo desarrolla el autor independiente vaibhav-4-ai y se construye sobre el backbone `l3cube-pune/hing-mbert`, un encoder BERT multilingüe adaptado al hindi romanizado.
+codemix-nlu es un repositorio de clasificacion de intenciones publicado por vaibhav-4-ai que contiene dos clasificadores fine-tuneados sobre google/muril-base-cased: uno entrenado solo con peticiones en ingles (`english/`) y otro entrenado con peticiones en ingles y en Hinglish (`english-hinglish/`). El objetivo declarado es responder a una pregunta concreta: si un modelo entrenado con peticiones en ingles entiende las mismas peticiones escritas en Hinglish (mezcla de hindi y ingles).
 
-El modelo resuelve un problema concreto y bien documentado: los sistemas NLU entrenados solo con hindi en escritura devanagari pierden aproximadamente 34 puntos de precisión en intención cuando reciben la misma petición en hinglish romanizado. La receta "fixed" del autor, que incorpora datos romanizados y palabras en inglés durante el entrenamiento, recupera esa caída hasta dejarla en unos 0,4 puntos respecto al devanagari.
+El modelo cubre 22 intenciones de un asistente de voz (alarmas, tiempo, musica, etc.) y se evalua sobre 5.345 peticiones de test escritas por personas tanto en ingles como en Hinglish. La relevancia practica reside en que cuantifica la caida de rendimiento por cambio de idioma o registro: segun la model card, el modelo entrenado solo en ingles pierde 12,4 puntos de accuracy al pasar a Hinglish, mientras que el entrenado con ambos idiomas reduce esa caida a 1,3 puntos.
 
-La relevancia práctica está en el despliegue: se sirve como un único fichero ONNX cuantizado a int8 de 178 MB, ejecutable con onnxruntime sin PyTorch, lo que lo hace viable en CPU y en entornos de baja latencia. El repositorio incluye además 18 ejecuciones de entrenamiento con métricas, curvas, predicciones y estudios de calibración y transferencia, lo que lo convierte en un artefacto reproducible más que en un modelo aislado.
+Se trata de un modelo pequeno orientado a produccion ligera (clasificacion de texto, no generacion), con licencia Apache-2.0 y pesos en safetensors, lo que facilita su despliegue en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer tipo BERT (backbone hing-mbert) con cabeza de intención sobre `[CLS]` y cabeza BIO de slots por palabra |
-| Parametros totales | no disponible (el checkpoint servido pesa 178 MB en int8 ONNX) |
+| Arquitectura | Transformer encoder (MuRIL base, fine-tuning para clasificacion de secuencias) |
+| Parametros totales | no disponible (modelo base google/muril-base-cased; el repositorio ocupa 1,9 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del backbone hing-mbert; no se especifica) |
-| Tipos de cuantizacion | int8 (ONNX); pesos PyTorch completos en `runs_v2/fixed_hing-mbert_seed*/model.pt` |
-| Idiomas soportados | hindi (devanagari) e inglés; evaluación específica en hinglish romanizado |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX int8 (`model.int8.onnx`), `labels.json`, `tokenizer/`; pesos completos en PyTorch (`.pt`, no es un checkpoint de `transformers`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion posterior con herramientas estandar) |
+| Idiomas soportados | ingles (en), hindi (hi); evaluado en Hinglish |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (dos subcarpetas: `english/` y `english-hinglish/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer con dos cabezas: una de clasificación de intención aplicada al token `[CLS]` y otra de etiquetado de secuencia con esquema BIO aplicada a cada palabra. El backbone es `l3cube-pune/hing-mbert`, un BERT multilingüe adaptado al hindi romanizado. El tokenizador se usa con `is_pretokenized=True`, es decir, se tokeniza a nivel de palabra ya segmentada, lo que encaja con la cabeza de slots.
+El modelo parte de google/muril-base-cased, un encoder transformer preentrenado para lenguas indias, y se fine-tunea para clasificacion de secuencias con 22 etiquetas de intencion. El entrenamiento usa semilla 13, early stopping sobre el conjunto de validacion y hasta 10 epocas. La model card indica que MuRIL se eligio frente a otro transformer por su puntuacion en Hinglish sobre validacion.
 
-El entrenamiento se organiza en torno a cinco recetas sobre hing-mbert más una receta fija sobre MuRIL, con tres semillas cada una (18 ejecuciones en total). Los datos provienen de MASSIVE (AmazonScience/massive) y de un conjunto emparejado hinglish-devanagari (vaibhav-4-ai/hinglish-massive-paired). La innovación principal no es arquitectónica sino metodológica: comparar sistemáticamente un modelo entrenado solo con devanagari frente a uno entrenado con datos romanizados e inglés, sobre las mismas peticiones emparejadas, y publicar curvas, calibración y predicciones con probabilidades. Se incluye además un estudio de Optuna con 12 trials para fijar hiperparámetros.
+Los datos provienen del conjunto Hinglish-TOP de Google (parte anotada por humanos, Agarwal et al., 2022, arXiv 2211.07514, licencia Apache-2.0). El preprocesado descrito elimina filas de train y validacion cuyo texto aparece tambien en el fichero de test, y conserva solo las 22 intenciones con al menos 20 filas de entrenamiento. Se comparan dos variantes: una entrenada solo con peticiones en ingles y otra con peticiones en ingles y Hinglish.
 
 ## Capacidades
 
-- Clasificación de intención sobre un conjunto cerrado de 60 intenciones de MASSIVE.
-- Extracción de slots con etiquetado BIO por palabra (55 tipos de slot en el conjunto de entrenamiento).
-- Predicción conjunta intención + slots en una sola pasada del encoder.
-- Manejo de texto code-mixed hindi-inglés en escritura romanizada (hinglish) además de devanagari e inglés.
-- Salida de logits de intención y de slots, con probabilidades de intención por predicción en las ejecuciones publicadas.
-- Inferencia sin PyTorch mediante onnxruntime (entradas `input_ids` y `attention_mask`; salidas `intent_logits` y `slot_logits`).
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Clasificacion de intenciones de texto en 22 clases de un asistente de voz (alarmas, tiempo, musica, etc.).
+- Comprension de peticiones en ingles y en Hinglish (mezcla hindi-ingles).
+- Evaluacion comparativa del efecto de entrenar con datos code-mixed frente a solo ingles.
+- Inferencia via pipeline `text-classification` de transformers, con seleccion de subcarpeta (`english` o `english-hinglish`).
+- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni vision.
 
 ## Casos de uso
 
-- Asistentes de voz y chatbots para usuarios indios que escriben en hinglish: el modelo clasifica la intención y extrae entidades (fechas, nombres, lugares) en la misma petición romanizada, evitando la caída de ~34 puntos que sufre un modelo solo devanagari.
-- Enrutado de peticiones en centros de soporte: con 60 intenciones cerradas y una ventana de contexto suficiente para una frase de usuario, sirve para dirigir tickets al departamento correcto en CPU.
-- Preprocesado de pipelines RAG o de agentes: usar la intención y los slots como señales estructuradas antes de invocar un LLM mayor, reduciendo coste y latencia en la capa de comprensión.
-- Despliegue en dispositivos y edge: el fichero int8 ONNX de 178 MB se ejecuta con onnxruntime en CPU, sin dependencia de PyTorch ni de GPU.
-- Evaluación comparativa de modelos NLU en code-mixing: el paquete `codemix-nlu` permite ejecutar `benchmark-inputs` y `benchmark` sobre el conjunto emparejado para medir otros modelos con la misma metodología.
-- Investigación sobre robustez lingüística: las 18 ejecuciones con métricas, curvas de calibración y transferencia entre backbones sirven como base reproducible para estudiar el efecto del code-mixing en NLU.
-- Filtrado y normalización de consultas en buscadores internos: la combinación de intención y slots permite reescribir la consulta del usuario antes de pasarla al motor de búsqueda.
+- Enrutado de intenciones en asistentes de voz para usuarios indios: el modelo clasifica peticiones como "mujhe kal subah 7 baje utha dena" en la intencion correcta, usando la variante `english-hinglish` para cubrir code-mixing.
+- Analisis de caida de rendimiento por idioma: usar la variante `english/` como linea base para medir cuanto se degrada un clasificador entrenado solo en ingles al recibir Hinglish (segun la model card, 12,4 puntos de accuracy).
+- Filtrado y enrutado de tickets o mensajes de soporte en centros de contacto bilingues hindi-ingles, clasificando la intencion antes de asignar a un agente o flujo.
+- Investigacion en NLU code-mixed: reproducir el experimento con el notebook enlazado y comparar MuRIL frente a DistilBERT multilingual y TF-IDF + regresion logistica.
+- Clasificacion de comandos en aplicaciones de voz on-device o con recursos limitados, dado el tamano reducido del encoder base y la licencia permisiva.
+- Evaluacion de calidad de datos: detectar intenciones con pocos ejemplos (el preprocesado exige al menos 20 filas por clase) y decidir que clases necesitan mas anotacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (3 semillas agrupadas, 557 peticiones de test emparejadas, rangos al 95%):
+Resultados de la model card sobre 5.345 peticiones de test (media de 3 ejecuciones para los transformers):
 
-| Modelo | Devanagari | Hinglish (mismas peticiones) | Test hindi (2.974) |
-|---|---|---|---|
-| plain (solo devanagari) | 82,0% intención | 48,3% (44,8–51,7) | 82,9% |
-| fixed (+ romanizado + inglés) | 85,4% | 85,8% (83,2–88,4) | 84,7% |
-| served int8 (fixed, semilla 13) | 82,7% | 83,2% | no disponible |
-
-En Hinglish-TOP de Google (4.262 peticiones humanas, 17 intenciones mapeadas), el modelo int8 servido obtiene 89,1% (88,2–90,0) en inglés y 85,3% (84,3–86,3) en hinglish, con macro-F1 de 83,8 y 79,2 respectivamente.
+| Modelo | Entrenado con | Accuracy EN | Accuracy Hinglish | Macro-F1 EN | Macro-F1 Hinglish | Caida | Hinglish min | Hinglish max |
+|---|---|---|---|---|---|---|---|---|
+| Siempre 'GET_WEATHER' | - | 17,0 | 17,0 | 1,3 | 1,3 | 0,0 | 17,0 | 17,0 |
+| TF-IDF + regresion logistica | Ingles | 86,0 | 62,2 | 69,4 | 37,3 | 23,8 | 62,2 | 62,2 |
+| TF-IDF + regresion logistica | Ingles + Hinglish | 87,5 | 85,9 | 73,5 | 71,2 | 1,6 | 85,9 | 85,9 |
+| DistilBERT multilingual | Ingles | 92,7 | 57,5 | 83,8 | 44,4 | 35,1 | 50,9 | 61,3 |
+| DistilBERT multilingual | Ingles + Hinglish | 92,4 | 89,5 | 84,1 | 79,5 | 2,9 | 89,2 | 89,9 |
+| MuRIL (este modelo) | Ingles | 84,1 | 71,6 | 52,6 | 42,5 | 12,4 | 70,3 | 73,2 |
+| MuRIL (este modelo) | Ingles + Hinglish | 93,0 | 91,7 | 83,4 | 81,3 | 1,3 | 91,6 | 91,9 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el checkpoint int8 ONNX ocupa 178 MB y se ejecuta en CPU con onnxruntime.
-- GPU recomendadas: no disponibles ni necesarias para el modelo servido; los pesos PyTorch completos en `runs_v2/` se usaron para entrenamiento, sin especificar hardware.
-- Cabe en cualquier GPU consumer y en CPU de portátil; el cuello de botella es el backbone BERT, no el tamaño de las cabezas.
-- Opciones de despliegue: onnxruntime con `model.int8.onnx` y el tokenizador de `tokenizers`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder de clasificación).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es un encoder tipo base (repo de 1,9 GB con dos variantes), por lo que la inferencia en fp32 cabe en GPUs consumer de gama media y en CPU para lotes pequenos.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU con varios GB de VRAM es suficiente.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3060/4060 o superiores; no hay datos oficiales de consumo.
+- Opciones de despliegue: pipeline de transformers (ejemplo en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento hinglish | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Accuracy Hinglish (entrenado EN+HI) | Macro-F1 Hinglish | Licencia |
 |---|---|---|---|---|---|
-| codemix-nlu (int8) | no disponible (178 MB int8) | no disponible | 85,3% Hinglish-TOP; 83,2% test emparejado | Apache 2.0 | Hugging Face, ONNX |
-| Baseline plain (solo devanagari) | mismo backbone | no disponible | 48,3% test emparejado | Apache 2.0 | en el mismo repo |
-| Receta fixed sobre MuRIL | no disponible | no disponible | incluida en `runs_v2/` sin cifra agregada en la card | Apache 2.0 | en el mismo repo |
-| hing-mbert (backbone) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| MuRIL (este modelo) | no disponible | no disponible | 91,7 | 81,3 | Apache-2.0 |
+| DistilBERT multilingual | no disponible | no disponible | 89,5 | 79,5 | no disponible en la ficha |
+| TF-IDF + regresion logistica | no aplica | no aplica | 85,9 | 71,2 | no disponible en la ficha |
 
-No se dispone de comparación con modelos NLU de terceros en la información proporcionada.
+La comparativa se limita a los modelos evaluados en la model card; no se dispone de datos de otros clasificadores de intenciones code-mixed.
 
 ## Limitaciones y advertencias
 
-- El conjunto de test hinglish emparejado fue redactado por un modelo de IA y revisado automáticamente y por una segunda pasada de IA (4 de 100 corregidos), no por un hablante nativo; el resultado en Hinglish-TOP actúa como contraste con escritores reales.
-- En hinglish sin palabras en inglés, el modelo fixed sigue siendo 10,5 puntos peor que en devanagari (rango 3,1 a 18,5).
-- 59 de los 560 pares difieren en contenido (marcados por una pasada de IA); sin ellos la caída es de 34,1 en lugar de 33,7.
-- El baseline plain no se ajustó por separado, por lo que un baseline tuneado podría perder algo menos.
-- La cuantización int8 cuesta unos 3 puntos de intención frente al modelo completo; la página de demo muestra confianza sin calibrar.
-- Los tipos de slot raros en entrenamiento (19 de 55) se detectan mucho menos: PR-AUC de slot 0,48 frente a 0,78 para tipos comunes en el test hindi.
-- Solo cubre 60 intenciones de MASSIVE y solo inglés/hindi; el autor lo declara para investigación y demos, no para producción.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea fuera de la distribución de las 60 intenciones.
-- Licencia Apache 2.0 para código y modelos; MASSIVE es CC BY 4.0 (© Amazon) y Hinglish-TOP es Apache-2.0 (© Google), con obligación de atribución.
+- El modelo solo clasifica 22 intenciones de un asistente de voz; no generaliza a otras taxonomias sin reentrenamiento.
+- La variante `english/` cae 12,4 puntos de accuracy en Hinglish; no debe usarse en produccion con usuarios que mezclen idiomas.
+- La variante `english-hinglish/` muestra una caida de 1,3 puntos, pero los datos de evaluacion provienen del mismo corpus Hinglish-TOP, con posible sesgo de dominio.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si hay riesgo de clasificacion erronea en intenciones poco representadas (el preprocesado exige al menos 20 filas por clase).
+- No hay informacion sobre sesgos demograficos ni sobre el equilibrio de clases del conjunto final.
+- Licencia Apache-2.0: uso comercial permitido con atribucion; el dataset Hinglish-TOP es tambien Apache-2.0 segun la model card.
+- No se han publicado datos de latencia, throughput ni requisitos de hardware.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vaibhav-4-ai/codemix-nlu
-- Repositorio del proyecto: https://github.com/vaibhav-4-ai/codemix-nlu
-- Demo en vivo: https://deferral-curve.onrender.com/codemix
-- Ejemplo de inferencia (deferral-curve): https://github.com/vaibhav-4-ai/deferral-curve
-- Backbone: https://huggingface.co/l3cube-pune/hing-mbert
-- Dataset MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
-- Dataset emparejado hinglish: https://huggingface.co/datasets/vaibhav-4-ai/hinglish-massive-paired
+- Hugging Face: https://huggingface.co/vaibhav-4-ai/codemix-nlu
+- Codigo y notebook: https://github.com/vaibhav-4-ai/codemix-nlu
+- Demo en Spaces: https://huggingface.co/spaces/vaibhav-4-ai/codemix-nlu
+- Dataset Hinglish-TOP: https://github.com/google-research-datasets/Hinglish-TOP-Dataset
+- Paper de referencia: arXiv 2211.07514 (Agarwal et al., 2022)

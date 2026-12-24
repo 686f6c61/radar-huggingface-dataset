@@ -2,125 +2,113 @@
 
 ## Resumen
 
-sttm-asr-zipformer-v1 es un modelo de reconocimiento automático del habla (ASR) en streaming para Gurbani en escritura Gurmukhi, desarrollado por Gurbani-AI-sevadaar. Cubre tres dominios concretos: kirtan (canto devocional), sehaj path (lectura pausada de las escrituras) y nitnem (recitaciones diarias). El modelo está pensado para transcripción en directo: emite palabras mientras se reproduce el audio con menos de un segundo de latencia y está optimizado para ejecutarse en un teléfono.
+sttm-asr-zipformer-v1 es un modelo de reconocimiento automatico del habla (ASR) en streaming desarrollado por Gurbani-AI-sevadaar, orientado a la transcripcion de recitacion sikh en gurmukhi y punjabi: kirtan, sehaj path y nitnem. Se distribuye como grafo ONNX para sherpa-onnx, una libreria de inferencia en C++, con lo que puede ejecutarse en CPU y dispositivos de borde sin un stack de Python pesado.
 
-Arquitectura Zipformer de tamano medio (65 millones de parametros) con cabeza RNN-T podada y cabeza auxiliar CTC, entrenada desde cero con icefall (k2-fsa). Es causal, con chunk de 32 frames (0,64 s) y contexto izquierdo de 256 frames. El vocabulario es de caracteres Gurmukhi individuales (62 caracteres, 66 tokens) en Unicode NFD, con nukta separada.
+El modelo emplea una arquitectura Zipformer, una variante efficiente del transducer RNNT, asi que la libreria oficial (sherpa-onnx) cubre el bucle de decodificacion. El repositorio ocupa 0,9 GB y el acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face. La ventana de contexto y el recuento exacto de parametros no se detallan en la model card.
 
-Su relevancia radica en que es uno de los pocos modelos ASR de Gurbani disenados explicitamente para streaming real, con pesos publicados en ONNX int8 (71 MB en total) que caben en movil, y con resultados comparados frente a modelos de la misma categoria que decodifican clips completos.
+Su interes ahora es doble: por un lado, el dominio es muy especifico (literatura religiosa en gurmukhi, un vocabulario practicamente ausente en los ASR generalistas); por otro, el formato sherpa-onnx permite ejecutar captions en directo en dispositivos modestos. Los datos de entrenamiento provienen de varios datasets propios de kirtan, sehaj path y nitnem, y la evaluacion publicada cubre conjuntos de test con un WER tan bajo como 0,89% en int8 ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer (medium), RNN-T podado con cabeza auxiliar CTC, causal |
-| Parametros totales | 65 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana causal: chunk de 32 frames (0,64 s), contexto izquierdo de 256 frames |
-| Tipos de cuantizacion | int8 (pesos de 8 bits en capas MatMul) y fp32 |
-| Idiomas soportados | Punjabi (pa), en escritura Gurmukhi |
+| Arquitectura | Zipformer (transducer RNNT, con soporte de decodificacion CTC y streaming) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ASR en streaming, ventana definida por el decodificador) |
+| Tipos de cuantizacion | int8 ONNX y PyTorch (fp32) segun model-index |
+| Idiomas soportados | Punjabi (pa), gurmukhi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (int8 y fp32), PyTorch state_dict (.pt), sentencepiece (.model) |
-| Frecuencia de muestreo | 16 kHz mono, feature_dim 80 |
-| Vocabulario | 62 caracteres Gurmukhi, 66 tokens, Unicode NFD |
-| Tamano del repo | 0,6 GB |
+| Formato de pesos | ONNX (sherpa-onnx) y PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Zipformer implementada en icefall (k2-fsa), con codificador causal que procesa chunks de 32 frames (0,64 s) y mantiene un contexto izquierdo de 256 frames. La cabeza de decodificacion es un RNN-T podado acompanado de una cabeza CTC auxiliar. El decodificador de streaming usa modified beam search con 4 haces y blank penalty de 1,0, sin modelo de lenguaje externo.
+Zipformer es una arquitectura de tipo transducer (RNNT) que combina un encoder con bloques de atencion multi-escala, capas de convolucion y normalizacion con atención linealizada; a diferencia de un transformer clasico, su coste de atencion escala mejor con la longitud de la entrada, lo que la hace adecuada para captions en directo. El modelo tambien expone decodificacion CTC ademas de RNNT, lo que permite elegir entre precision y latencia.
 
-El entrenamiento se realizo desde cero con icefall sobre un conjunto de datasets propios y de terceros: gurbani-kirtan-v4-sgpc, gurbani-kirtan-v4-mixed, gurbani-kirtan-v3, gurbani-kirtan-v2, gurbani-sehaj-path-v3-pangati, gurbani-sehajpath-v2, gurbani-nitnem-bani-v4 y baniguru/speech_data_recordings. Los pesos publicados son la media de las epocas 12 a 15; los checkpoints por epoca estan disponibles en el repositorio gurbani-zipformer-v1-checkpoints. El blank penalty y el rango de epocas a promediar se seleccionaron sobre el split de desarrollo, y el conjunto de test se evaluo una sola vez.
+La model card indica que el entrenamiento se realizo sobre datasets propios del proyecto, los cuales aparecen en los tags: gurbani-kirtan-v4-sgpc, gurbani-kirtan-v4-mixed, gurbani-kirtan-v3, gurbani-kirtan-v2, gurbani-sehaj-path-v3-pangati, gurbani-sehajpath-v2, gurbani-nitnem-bani-v4 y baniguru/speech_data_recordings. No se detalla el numero de horas, la composicion exacta del dataset, ni si hubo etapas de refinamiento como RLHF o DPO. Los tags indican que el modelo se entreno con icefall y k2, el framework de referencia para modelos Zipformer en Sherpa/icefall.
+
+No se reporta en la informacion disponible innovacion tecnica adicional (decodificacion especulativa, attention linear concreta, etc.) mas alla de las propias del encoder Zipformer.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en streaming para Gurbani en Gurmukhi, con latencia inferior a 1 segundo.
-- Transcripcion en tres dominios especificos: kirtan (canto), sehaj path (lectura pausada) y nitnem (recitaciones diarias).
-- Decodificacion causal por chunks de 0,64 s, apta para alimentar audio en tiempo real desde microfono.
-- Vocabulario a nivel de caracteres Gurmukhi (62 caracteres, 66 tokens) en Unicode NFD.
-- Dos cabezas de decodificacion: RNN-T podada (principal) y CTC (auxiliar).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo ASR puro).
-- No dispone de capacidades de vision, audio generativo ni modo de pensamiento (etiquetas think).
+- Generacion de texto ASR en gurmukhi y punjabi, con foco en recitacion religiosa (kirtan, sehaj path, nitnem).
+- Inferencia en streaming y tiempo real para captions en directo.
+- Decodificacion RNNT y CTC (la model card menciona ambas etiquetas).
+- Ejecucion en CPU mediante ONNX con cuantizacion int8.
+- Empaquetado nativo para sherpa-onnx, con envoltorios en C++, Python, etc.
+- No se describe soporte de tool calling, agentes, vision ni audio clasico (segmentacion) fuera del propio ASR.
 
 ## Casos de uso
 
-- Subtitulado en directo de sesiones de kirtan: el modelo procesa el audio en chunks de 0,64 s y emite texto Gurmukhi con menos de 1 s de retraso, adecuado para retransmisiones en directo donde no se puede esperar a decodificar el clip completo.
-- Aplicacion movil de transcripcion de nitnem: los pesos int8 ocupan 71 MB en total y el modelo consume aproximadamente 35 ms de CPU por segundo de audio en un solo hilo, por lo que cabe y funciona en un telefono que comparte nucleos con la aplicacion.
-- Asistente de lectura de sehaj path: con un WER de 12,8 % en el conjunto de test de sehaj path, el modelo puede seguir la lectura del usuario y alinear el texto con las escrituras para resaltar la pangati en curso.
-- Archivado y busqueda de grabaciones de kirtan: transcripcion por lotes de grabaciones largas (el conjunto de evaluacion incluye clips de hasta 30 s y la evaluacion vocalcut cubre clips largos) para indexar y buscar por texto en un catalogo.
-- Deteccion y seguimiento de recitaciones en dispositivos de bajo consumo: al ser causal y trabajar por chunks, se puede integrar en un pipeline de audio continuo sin bufferizar clips completos, reduciendo memoria y latencia.
-- Integracion en servicios de sherpa-onnx ya existentes: el modelo se carga con `OnlineRecognizer.from_transducer` y los ficheros `tokens.txt` y los tres ONNX (encoder, decoder, joiner), lo que facilita sustituir o anadir un modelo Gurmukhi a un stack de ASR en produccion.
-- Evaluacion comparativa de ASR para Gurbani: sirve como referencia de streaming frente a modelos que decodifican clips completos (conformer v5, SraVaani v6), con metricas WER/CER publicadas por dominio.
+- Captions en directo en retransmisiones de kirtan: el formato sherpa-onnx con RNNT en streaming permite alimentar sustras de audio continuos y emitir texto gurmukhi con baja latencia, ideal para eventos en gurdwara o streaming web.
+- Transcripcion offline de sehaj path y nitnem: el modelo puede procesar grabaciones de sesiones completas y generar transcripciones alineadas con la bani, aprovechando el vocabulario domain-specific que los ASR generalistas suelen fallar.
+- Accesibilidad y subtitulado para personas con discapacidad auditiva: la combinacion de inferencia en CPU y decodificacion en streaming permite subtitular en tiempo real en movil o Raspberry Pi.
+- Archivado digital de recitaciones: transcripcion masiva de horas de audio para indexar busquedas por pangati o fragmento, usando int8 ONNX para reducir coste de computo.
+- Aplicaciones moviles de estudio de bani: el modelo ONNX cabe en aplicaciones moviles o de borde; puede usarse como asistente de pronunciacion o para verificar si la recitacion coincide con la esperada.
+- Deteccion de errores de recitacion (kirtan/nitnem): la transcripcion por fragmento permite comparar con el texto canonico y destacar desviaciones en tiempo real, como apoyo a cursos y entrenamiento.
+- Investigacion linguistica sobre corpus audiovisuales: la transcripcion permite construir corpus alineados para estudio fonetico y lexical del punjabi religioso.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test retenido (gurbani-asr-v4-eval), decodificacion en streaming (chunk 32, contexto izquierdo 256), modified beam search 4, blank penalty 1,0, sin modelo de lenguaje. WER / CER en %.
+Los datos siguientes estan declarados por el autor en el model-index y no han sido verificados (verified: false). Las filas con "int8 ONNX" usan el grafo ONNX cuantizado; las filas con "PyTorch" usan el modelo en precision completa. Todas las metricas corresponden a streaming con beam de 4.
 
-| Test set | Clips | PyTorch (icefall) | int8 ONNX (sherpa-onnx) |
+| Dataset (test) | Backend | WER | CER |
 |---|---|---|---|
-| Kirtan | 249 | 21,3 / 13,7 | 22,3 / 14,7 |
-| Sehaj path | 453 | 12,8 / 7,0 | 13,6 / 7,7 |
-| Nitnem | 1.975 | 0,96 / 0,60 | 0,89 / 0,59 |
-| Kirtan, todos los clips de gurbani-kirtan-eval-vocalcut (incluidos largos) | 260 | 20,6 / 13,4 | 21,5 / 14,2 |
+| gurbani-asr-v4-eval (Kirtan) | int8 ONNX, streaming, beam 4 | 22,3% | 14,7% |
+| gurbani-asr-v4-eval (Kirtan) | PyTorch, streaming, beam 4 | 21,3% | 13,7% |
+| Dataset no especificado (conjunto 2) | int8 ONNX, streaming, beam 4 | 13,6% | 7,7% |
+| Dataset no especificado (conjunto 2) | PyTorch, streaming, beam 4 | 12,8% | 7,0% |
+| Dataset no especificado (conjunto 3) | int8 ONNX, streaming, beam 4 | 0,89% | 0,59% |
+| Dataset no especificado (conjunto 3) | PyTorch, streaming, beam 4 | 0,96% | 0,60% |
 
-Split de desarrollo (misma decodificacion, PyTorch): kirtan 21,2 / 16,3; sehaj path 7,3 / 3,9; nitnem 0,94 / 0,55.
-
-Comparativa con otros modelos Gurbani sobre las mismas grabaciones de test (WER / CER en %). Los otros dos modelos decodifican el clip completo, no en directo.
-
-| Test set | Zipformer v1 (streaming, < 1 s) | sttm-asr-conformer-v5 RNNT (clip completo) | SraVaani v6 int8 (clip completo) |
-|---|---|---|---|
-| Kirtan | 21,3 / 13,7 | 34,0 / 20,8 | 26,0 / 14,9 |
-| Sehaj path | 12,8 / 7,0 | 20,2 / 7,3 | 7,3 / 4,1 |
-| Nitnem | 0,96 / 0,60 | 0,37 / 0,32 | 21,0 / 8,6 |
-
-Notas de la comparativa: v5 y SraVaani v6 se evaluaron sobre 255 clips de kirtan (version anterior del mismo conjunto); SraVaani v6 solo sobre los primeros 500 clips de nitnem. La decodificacion de clips completos es mas facil que el streaming: v5 en modo en directo (ventanas de 2,5 s) obtiene entre 45 y 50 % WER en kirtan. SraVaani v6 es claramente mejor en sehaj path; Zipformer v1 es mejor en kirtan y nitnem.
-
-Velocidad (tres modelos int8 en la misma CPU AMD EPYC Genoa, 120 clips de test, 15,4 min de audio, mejor de dos pasadas; "x tiempo real" = segundos de audio procesados por segundo):
-
-| Modelo (int8) | 1 hilo | 4 hilos | Decodificacion |
-|---|---|---|---|
-| Zipformer v1 | 28x tiempo real (35 ms por segundo de audio) | 31x | streaming, beam search 4 |
-| SraVaani v6 | 30x (33 ms) | 66x | clip completo, greedy CTC |
-| sttm-asr-conformer-v5 (CTC) | 26x (39 ms) | 48x | clip completo, greedy CTC |
-
-En un solo hilo los tres son aproximadamente igual de rapidos. En uso en directo la diferencia crece: el Zipformer procesa cada segundo de audio una sola vez, mientras que los modelos de clip completo deben redecodificar una ventana deslizante (v5 recomienda decodificar los ultimos 12-13 s cada segundo), lo que supone unas 12 veces mas trabajo por segundo de audio en directo (aproximadamente 0,4-0,5 s de un nucleo por segundo frente a 0,035 s del Zipformer).
+Observaciones: el model-index enumera tres conjuntos de evaluacion pero solo etiqueta el primero (gurbani-asr-v4-eval, split test); los dos restantes no aparecen identificados. La diferencia entre ONNX int8 y PyTorch es pequeña (por debajo de 1,5 puntos de WER en todos los pares), lo que sugiere que la cuantizacion degrada poco el rendimiento. No se han publicado resultados de benchmarks sobre MMLU, HumanEval o GSM8K, porque el modelo es de ASR, no de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: 71 MB en int8 (encoder, decoder y joiner) y 262 MB en fp32.
-- GPU: no disponible; el modelo esta orientado a CPU y a ejecucion en sherpa-onnx. No se publican requisitos de GPU.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y en CPU de movil, dado su tamano reducido.
-- Despliegue: sherpa-onnx (OnlineRecognizer.from_transducer), con ficheros `tokens.txt` y los tres ONNX (encoder, decoder, joiner). El repo incluye tambien pesos PyTorch (`gurbani-zipformer-v1.pt`) para icefall.
-- Latencia: inferior a 1 segundo en streaming; chunk de 0,64 s.
-- Throughput medido: 28x tiempo real con 1 hilo y 31x con 4 hilos (AMD EPYC Genoa, int8); 35 ms de CPU por segundo de audio en un hilo.
-- Escalado: el Zipformer gana poco con mas hilos porque trabaja sobre chunks de 0,64 s, demasiado pequenos para repartir entre nucleos.
+- VRAM estimada: no disponible de forma explicita; el repositorio contiene 0,9 GB, de modo que una cuantizacion int8 del grafo deberia caber en < 1 GB de RAM/VRAM.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre (por ejemplo, RTX 2060, RTX 3050 o superiores); tambien funciona en Intel/Apple Silicon via ONNX.
+- Consumidor: si, cabe con holgura en GPUs de gama media y baja, y tambien en CPU (dado el formato sherpa-onnx).
+- Opciones de despliegue: sherpa-onnx (C++, Python, Android, iOS, etc.), ONNXRuntime y PyTorch para el checkpoint nativo. No se documenta vLLM ni Ollama, porque no es un modelo de texto generativo.
+- Latencia y throughput: no disponibles; el model-index solo reporta WER/CER en streaming con beam 4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / modo | Kirtan WER | Sehaj path WER | Nitnem WER | Licencia |
-|---|---|---|---|---|---|---|
-| Zipformer v1 (este) | 65 M | Streaming, chunk 0,64 s, contexto izq. 256 frames | 21,3 | 12,8 | 0,96 | Apache 2.0 |
-| sttm-asr-conformer-v5 | no disponible | Clip completo (RNNT) | 34,0 | 20,2 | 0,37 | no disponible |
-| SraVaani v6 int8 | no disponible | Clip completo | 26,0 | 7,3 | 21,0 | no disponible |
+No hay en la informacion disponible una comparativa directa publicada frente a otros ASR en gurmukhi/punjabi. En el espacio general, Zipformer esta pensado como alternativa mas rapida y ligera que Whisper, y sherpa-onnx lo despliega en CPU sin GPU, mientras que Whisper tiende a necesitar mas VRAM y no esta entrenado con la misma densidad de vocabulario religioso. No se aportan cifras comparativas verificadas.
 
-Zipformer v1 es el unico de los tres disenado para streaming real; los otros dos decodifican el clip entero y, en modo en directo, el conformer v5 empeora hasta 45-50 % WER en kirtan. SraVaani v6 es mejor en sehaj path y el conformer v5 en nitnem. En velocidad de un solo hilo los tres son comparables; en uso en directo el Zipformer requiere aproximadamente 12 veces menos computo por segundo de audio.
+| Criterio | sttm-asr-zipformer-v1 | Whisper (multilingue general) | ASR Zipformer generico (icefall) |
+|---|---|---|---|
+| Arquitectura | Zipformer RNNT/CTC | Transformer encoder-decoder | Zipformer RNNT |
+| Parametros | No disponible | Segun variante (no aplica aqui) | No disponible |
+| Dominio | Gurmukhi religioso (kirtan, sehaj path, nitnem) | Multilingue general, sin foco en gurmukhi | Voz general |
+| Formato | ONNX, PyTorch | GGUF/Transformers | ONNX, PyTorch |
+| Streaming | Si | No nativo | Si |
+| Licencia | Apache 2.0 | Apache 2.0 / MIT (segun variante) | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: no se documenta; al ser un modelo ASR con vocabulario cerrado de caracteres Gurmukhi, el riesgo se manifiesta como sustituciones o inserciones de caracteres, no como contenido inventado de otro tipo.
-- Limitaciones de dominio: el rendimiento cae notablemente en kirtan (WER 21,3 %) frente a nitnem (0,96 %), probablemente por la presencia de musica y canto; en sehaj path el WER es 12,8 %.
-- Limitacion de idioma: solo punjabi en Gurmukhi; no cubre otros idiomas ni otras escrituras.
-- Contexto limitado: ventana causal de 0,64 s con 256 frames de contexto izquierdo; no aprovecha contexto global del clip como los modelos de decodificacion completa.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y sin garantia; no se documentan restricciones adicionales.
-- Caveats para produccion: los resultados de test se obtuvieron con blank penalty 1,0 y beam search 4 sin modelo de lenguaje; el blank penalty y las epocas promediadas se ajustaron en dev, por lo que puede haber un ligero sobreajuste a esa configuracion. Los pesos publicados son la media de las epocas 12 a 15.
-- Comparativa con caveats: v5 y SraVaani v6 se evaluaron sobre un subconjunto (255 clips de kirtan, primeros 500 de nitnem), no sobre el conjunto completo, por lo que las cifras no son estrictamente equivalentes.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopcion en produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que complica el uso en entornos automatizados de CI/CD.
+- Dataset de evaluacion parcialmente no identificado: dos de los tres conjuntos del model-index no estan etiquetados, lo que dificulta interpretar los WER publicados.
+- Resultados no verificados: todos los valores del model-index tienen verified: false y los publica el propio autor.
+- Dominio muy reducido: punjabi/gurmukhi de recitacion religiosa; el rendimiento en habla conversacional o en punjabi fuera de ese registro es desconocido.
+- No hay datos de sesgo, alucinacion ni robustez frente a ruido: los WER en kirtan (22,3%) sugieren que el audio musical y de congregacion sigue siendo dificil; debe validarse en el caso de uso concreto.
+- Contexto no disponible: al ser un ASR en streaming, la duracion maxima de segmento depende del decodificador y del stack de sherpa-onnx, no del modelo.
+- Sin parametros ni horas de audio documentadas: no se puede estimar coste de entrenamiento ni reproducibilidad.
+- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar los terminos de los datasets fuente citados (gurbani-kirtan-v* etc.) por si tienen condiciones adicionales.
+- No es un modelo generativo ni de chat: no responde a preguntas ni ejecuta tool calling; solo transcribe audio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-zipformer-v1
-- Checkpoints por epoca: https://huggingface.co/Gurbani-AI-sevadaar-lab/gurbani-zipformer-v1-checkpoints
-- Modelo comparable sttm-asr-conformer-v5: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-conformer-v5
-- Modelo comparable SraVaani v6 int8: https://huggingface.co/jssaluja/sggs-asr-sravaani-v6-onnx
-- Dataset de evaluacion: https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-asr-v4-eval
-- Dataset de evaluacion vocalcut: https://huggingface.co/datasets/Gurbani-AI-sevadaar/gurbani-kirtan-eval-vocalcut
-- icefall (k2-fsa): https://github.com/k2-fsa/icefall
+- Libreria de inferencia: sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx)
+- Framework de entrenamiento reference: icefall / k2 (https://github.com/k2-fsa/icefall)
+- Datasets citados en los tags:
+  - Gurbani-AI-sevadaar/gurbani-kirtan-v4-sgpc
+  - Gurbani-AI-sevadaar/gurbani-kirtan-v4-mixed
+  - Gurbani-AI-sevadaar/gurbani-kirtan-v3
+  - Gurbani-AI-sevadaar/gurbani-kirtan-v2
+  - Gurbani-AI-sevadaar/gurbani-sehaj-path-v3-pangati
+  - Gurbani-AI-sevadaar/gurbani-sehajpath-v2
+  - Gurbani-AI-sevadaar/gurbani-nitnem-bani-v4
+  - baniguru/speech_data_recordings
+- Conjunto de evaluacion citado: Gurbani-AI-sevadaar/gurbani-asr-v4-eval
+- No se han encontrado en la busqueda web papers, demos ni blogs adicionales sobre este modelo.

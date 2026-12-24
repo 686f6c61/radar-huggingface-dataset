@@ -2,54 +2,53 @@
 
 ## Resumen
 
-en-ar-distil-opus-mt es un modelo de traduccion automatica ingles-arabe desarrollado por el usuario ahmadsy y publicado en Hugging Face. Se trata de un fine-tune destilado del modelo base Helsinki-NLP/opus-mt-en-ar (76,8M de parametros), entrenado para igualar o superar a su modelo original mediante destilacion a nivel de secuencia a partir de un profesor mas grande, Helsinki-NLP/opus-mt-tc-big-en-ar (241,17M de parametros). El objetivo es ofrecer traduccion ingles-arabe de calidad mejorada en CPU, manteniendo un tamano reducido y una latencia baja.
+en-ar-distil-opus-mt es un modelo de traduccion automatica ingles-arabe desarrollado por el usuario ahmadsy, obtenido mediante destilacion a nivel de secuencia del modelo profesor Helsinki-NLP/opus-mt-tc-big-en-ar (241,17 M de parametros) sobre el estudiante base Helsinki-NLP/opus-mt-en-ar (76,8 M de parametros). El objetivo es ofrecer la huella y la velocidad de un modelo pequeno (84,3 MB en int8) con una calidad superior a la del estudiante original: +2,081 chrF++, +2,584 BLEU y +2,221 spBLEU sobre FLORES-200 devtest.
 
-La arquitectura es Marian (transformer encoder-decoder de 6+6 capas, d_model 512, embeddings atados, vocabulario de 62.802 tokens), la misma familia que los modelos OPUS-MT de Helsinki-NLP. El modelo se distribuye en dos formatos: safetensors fp32 para transformers y una build int8 para CTranslate2, con un tamano de artefacto de aproximadamente 84 MB en int8.
+La arquitectura es Marian (transformer encoder-decoder de 6+6 capas, d_model 512, embeddings atados, vocabulario de 62.802 tokens). El modelo se publica en safetensors fp32 para transformers y como build int8 de CTranslate2 en el subdirectorio `ct2-int8/`. Esta pensado para traduccion ingles-arabe en CPU, con una latencia mediana de 124,8 ms por frase con 8 hilos.
 
-Su relevancia actual radica en que mejora al modelo base en metricas de traduccion (chrF++, BLEU, spBLEU) sobre FLORES-200 devtest sin incrementar practicamente el tamano ni la latencia, lo que lo hace adecuado para despliegues en CPU con requisitos de recursos ajustados.
+Su relevancia radica en que mejora de forma medible al estudiante estandar sin aumentar el coste de inferencia, lo que lo hace util como pieza ligera de traduccion en pipelines de CPU. La licencia de publicacion es CC-BY-4.0, condicionada por la atribucion derivada del profesor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marian (transformer encoder-decoder, 6 capas encoder + 6 capas decoder, d_model 512, embeddings atados) |
-| Parametros totales | 76.817.408 (conteo Marian); 76.355.922 valores tensoriales en safetensors |
+| Arquitectura | Marian (transformer encoder-decoder), 6 capas encoder + 6 capas decoder, d_model 512, embeddings atados, vocabulario 62.802 |
+| Parametros totales | 76,82 M (76.817.408 en el recuento Marian); 76.355.922 valores en safetensors |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; entrenamiento con pares de hasta 128 tokens; truncation a max_length 128 en el ejemplo de uso |
-| Tipos de cuantizacion | int8 (build CTranslate2); fp32 en safetensors; fp16 en evaluacion de checkpoint |
-| Idiomas soportados | ingles (en), arabe (ar) |
-| Licencia | cc-by-4.0 (con atribucion; uso comercial permitido) |
-| Formato de pesos | safetensors (fp32) y CTranslate2 int8 (directorio ct2-int8/) |
+| Longitud de contexto | no disponible (entrenamiento con frases de hasta 128 tokens; generacion con max_new_tokens) |
+| Tipos de cuantizacion | fp32 (safetensors), int8 (CTranslate2) |
+| Idiomas soportados | ingles (en) y arabe (ar) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors y CTranslate2 (int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Marian, un transformer encoder-decoder con 6 capas en el encoder y 6 en el decoder, dimension de modelo 512, embeddings atados y un vocabulario de 62.802 tokens. Es un fine-tune del modelo Helsinki-NLP/opus-mt-en-ar (licencia apache-2.0), cuyo espacio de logits no se alinea con el del profesor debido a vocabularios SentencePiece distintos (61.247 vs 62.802 tokens), por lo que se opto por destilacion a nivel de secuencia (texto) en lugar de a nivel de logits.
+El modelo sigue la arquitectura Marian clasica: un encoder y un decoder de 6 capas cada uno, dimension de modelo 512, embeddings de entrada y salida atados y un vocabulario SentencePiece de 62.802 tokens. Los dos tablas de embeddings posicionales se reconstruyen al cargar y el sesgo de logits se almacena como buffer, de ahi la diferencia entre el recuento de parametros Marian (76.817.408) y los valores presentes en safetensors (76.355.922).
 
-El proceso de destilacion consistio en traducir 119.991 frases en ingles de OPUS-100 con el profesor (Helsinki-NLP/opus-mt-tc-big-en-ar, 241,17M de parametros) de forma greedy, y despues hacer fine-tune del estudiante sobre esas traducciones durante 2 epocas. El entrenamiento uso 7.500 pasos de optimizador, batch efectivo de 32 (16 x 2 de acumulacion), learning rate 3e-5 con cosine y 5 por ciento de warmup, weight decay 0.01, autocast fp16, una GPU y un proceso, con una duracion de 73 minutos. La generacion de etiquetas se hizo con el profesor en modo greedy, batch 64, a 35,15 frases/s, durante 57 minutos en una Quadro RTX 3000. El pool de entrenamiento se filtro de 1.000.000 a 939.353 pares de OPUS-100 y se muestrearon 120.000 con semilla 13, descartando pares de mas de 128 tokens y cualquier fuente presente en FLORES dev/devtest.
+El entrenamiento consistio en destilacion a nivel de secuencia (texto), no de logits, porque el profesor y el estudiante usan vocabularios SentencePiece distintos (61.247 frente a 62.802 tokens) y sus espacios de logits no estan alineados. El profesor (opus-mt-tc-big-en-ar, 241,17 M) tradujo de forma greedy 119.991 frases en ingles extraidas de OPUS-100 (batch 64, 35,15 frases/s, 57 minutos en una Quadro RTX 3000), y el estudiante se ajusto sobre esas traducciones durante 2 epocas: 7.500 pasos de optimizador, batch efectivo 32 (16 x 2 de acumulacion), learning rate 3e-5 con coseno y warmup del 5 %, weight decay 0,01 y autocast fp16, en una sola GPU durante 73 minutos. El conjunto de partida se filtro de 1.000.000 a 939.353 pares de OPUS-100 y se muestrearon 120.000 con semilla 13, eliminando pares de mas de 128 tokens.
 
 ## Capacidades
 
-- Traduccion automatica de ingles a arabe, unica tarea del modelo.
-- Generacion de texto secuencia a secuencia mediante pipeline de traduccion de transformers.
-- Soporte de inferencia en CPU con CTranslate2 en int8.
-- Requiere el prefijo de etiqueta de idioma destino (`>>ara<<`) en el texto de origen, tal como se entreno al estudiante.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
-- No dispone de capacidades de vision ni audio.
-- Capacidad multilingue limitada exclusivamente al par en-ar.
+- Traduccion automatica unidireccional de ingles a arabe (text2text-generation); requiere el prefijo de idioma destino `>>ara<<` en el texto fuente.
+- Generacion de texto condicionada a la entrada con decodificacion greedy o beam search (`num_beams`, `max_new_tokens`).
+- Inferencia en CPU mediante CTranslate2 int8 y via transformers en GPU o CPU.
+- Soporte de procesamiento por lotes en CTranslate2 (`translate_batch`).
+- Ventana de frases corta: entrenado con frases de hasta 128 tokens.
+- No dispone de tool calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica en ingles a arabe en entornos sin GPU: el modelo en int8 ocupa unos 84 MB y responde con una latencia p50 de 124,8 ms por frase en 8 hilos de CPU, lo que permite procesar lotes de documentacion en servidores convencionales.
-- Localizacion de interfaces y textos de producto: al ser un modelo pequeno y rapido, se puede integrar en pipelines de CI/CD para traducir cadenas de recursos de aplicaciones antes de cada release, con un coste computacional minimo.
-- Atencion al cliente automatizada en arabe: se puede usar como capa de traduccion previa a un chatbot o sistema de respuestas, traduciendo las consultas del usuario en ingles al arabe o viceversa en conversaciones multi-turno, aunque el contexto se limita a frases de hasta 128 tokens.
-- Procesamiento de correos y mensajes en soporte tecnico: traduccion por lotes de tickets en ingles a arabe para equipos de soporte que trabajan en arabe, con throughput adecuado en CPU y sin necesidad de infraestructura GPU.
-- Generacion de subtitulos y transcripciones: traduccion de subtitulos en ingles a arabe en herramientas de postproduccion, donde la baja latencia permite procesar horas de texto en minutos en un portatil.
-- Investigacion en traduccion automatica de bajo recursos: sirve como punto de partida o baseline para experimentos de destilacion y fine-tune en pares de idiomas con recursos limitados, dado su tamano reducido y su licencia permisiva con atribucion.
-- Despliegue en dispositivos edge o entornos con restricciones de memoria: el artefacto int8 de 84 MB cabe en dispositivos con poca RAM y permite traduccion local sin conexion.
+- Traduccion de contenido editorial en lote sobre CPU: el modelo procesa frases con un p50 de 124,8 ms en 8 hilos y un artefacto int8 de 84,3 MB, lo que permite ejecutar el pipeline en servidores sin GPU.
+- Traduccion en tiempo real de mensajes o chats en una aplicacion backend: la latencia mediana inferior a 130 ms por frase es compatible con respuestas interactivas cuando se combina con un microservicio de CTranslate2.
+- Preprocesado y localizacion de documentacion tecnica: al ser un build pequeno, puede desplegarse junto a otros servicios en contenedores con poca memoria.
+- Traduccion embebida en aplicaciones de escritorio o moviles sin aceleracion: el formato int8 de CTranslate2 usa 78,4 MB de pesos, adecuado para entornos con recursos limitados.
+- Generacion de corpus sinteticos o aumentacion de datos para entrenar otros sistemas: sirve como traductor economico de ingles a arabe en pipelines de datos.
+- Traduccion de titulares o metadatos en un sistema de busqueda multilingue: su tamano reducido permite indexar muchas frases con un coste de computo bajo.
+- Servicio de traduccion de respaldo en clústeres con GPU saturadas: al ejecutarse en CPU libera la GPU para otros modelos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre FLORES-200 devtest (1.012 frases en ingles), int8 CTranslate2, CPU con 8 hilos, un proceso, medida el 2026-11-16:
+Evaluacion sobre FLORES-200 devtest (1.012 frases en ingles), build int8 de CTranslate2, CPU con 8 hilos y un proceso, ambas filas medidas en la misma sesion el 2026-11-16.
 
 | Metrica | Base opus-mt-en-ar int8 | Este modelo int8 | Delta |
 |---|---|---|---|
@@ -60,46 +59,45 @@ Evaluacion sobre FLORES-200 devtest (1.012 frases en ingles), int8 CTranslate2, 
 | Latencia p50, batch 1 | 130,2 ms | 124,8 ms | -5,4 ms |
 | Latencia p90, batch 1 | 199,2 ms | 191,6 ms | -7,6 ms |
 
-Seleccion de checkpoint sobre FLORES-200 dev (997 frases), fp16 greedy chrF++: de 49,967 (paso 0) a 52,552 (mejor, paso 7.500), con intervalo de confianza del 95 por ciento de +2,585 [2,020, 3,167] mediante bootstrap pareado con 1.000 remuestreos y p(delta > 0) = 1,000. El profesor en int8 mide 57,128 chrF++ / 29,444 BLEU con 250,7 MB y p50 de 279,7 ms en la misma familia de harness.
+Seleccion de checkpoint evaluada sobre FLORES-200 dev (997 frases), fp16 greedy chrF++: 49,967 en el paso 0 y 52,552 en el mejor (paso 7.500), con intervalo de confianza del 95 % de +2,585 [2,020, 3,167] mediante bootstrap pareado de 1.000 remuestreos y p(delta > 0) = 1,000. Para comparar, el profesor int8 mide 57,128 chrF++ y 29,444 BLEU con 250,7 MB y p50 de 279,7 ms en la misma familia de arneses.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; en GPU, el modelo fp32 ocupa aproximadamente 0,3 GB de pesos, por lo que cabe en cualquier GPU consumer con 2 GB o mas.
-- GPU recomendadas: no se especifican; el modelo esta optimizado para CPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) puede ejecutarlo con holgura.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: transformers (safetensors fp32), CTranslate2 int8, y potencialmente llama.cpp/Ollama no aplican por ser Marian; vLLM y TGI no estan documentados para esta arquitectura en la informacion disponible.
-- Latencia y throughput: p50 de 124,8 ms y p90 de 191,6 ms por frase en 8 hilos de CPU con int8, batch 1. El profesor tarda p50 de 279,7 ms en la misma familia de harness.
+- VRAM para el safetensors fp32: aproximadamente 0,3 GB de pesos mas memoria de activaciones; la inferencia en CPU es viable sin GPU.
+- Artefacto int8 de CTranslate2: 78,4 MB de pesos (84,3 MB contando ficheros del tokenizador), ejecutable enteramente en CPU.
+- GPU recomendadas: no se especifican en la informacion disponible; una GPU consumer como cualquier Quadro RTX 3000 fue suficiente para la generacion de etiquetas del profesor, y este modelo mas pequeno requiere mucho menos.
+- Cabe holgadamente en cualquier GPU consumer y tambien en CPU de 8 hilos, donde ofrece p50 de 124,8 ms por frase.
+- Opciones de despliegue: transformers (MarianMTModel), CTranslate2 en modo CPU con `compute_type="int8"` y `intra_threads=8`; no se documenta integracion con vLLM, Ollama ni TGI.
+- Latencia estimada: p50 124,8 ms y p90 191,6 ms por frase, batch 1, en CPU con 8 hilos. El throughput del entrenamiento no aplica a inferencia; el profesor genero etiquetas a 35,15 frases/s en Quadro RTX 3000.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | chrF++ (FLORES-200 devtest) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/limites | Calidad FLORES-200 (chrF++ / BLEU) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| en-ar-distil-opus-mt (este modelo) | 76,8M | hasta 128 tokens en entrenamiento | 53,302 | cc-by-4.0 | Hugging Face |
-| Helsinki-NLP/opus-mt-en-ar (base) | 76,8M | no disponible | 51,221 | apache-2.0 | Hugging Face |
-| Helsinki-NLP/opus-mt-tc-big-en-ar (profesor) | 241,17M | no disponible | 57,128 | cc-by-4.0 | Hugging Face |
+| en-ar-distil-opus-mt | 76,82 M | frases hasta 128 tokens en entrenamiento | 53,302 / 25,219 int8 | CC-BY-4.0 | Hub, safetensors y ct2-int8 |
+| Helsinki-NLP/opus-mt-en-ar (base) | 76,82 M | igual | 51,221 / 22,635 int8 | apache-2.0 | Hub |
+| Helsinki-NLP/opus-mt-tc-big-en-ar (profesor) | 241,17 M | no disponible | 57,128 / 29,444 int8 | cc-by-4.0 | Hub |
 
-El modelo se situa entre el base y el profesor: mejora al base en 2,08 chrF++ con practicamente el mismo tamano y latencia, pero queda 3,8 chrF++ por debajo del profesor, que es 3,0 veces mas grande y aproximadamente 2,2 veces mas lento.
+El modelo destilado aporta entre 2 y 2,6 puntos sobre el estudiante base sin incrementar apreciablemente el tamano, mientras que el profesor mantiene una ventaja de 3,8 chrF++ a 3,0 veces el tamano y aproximadamente 2,2 veces la latencia.
 
 ## Limitaciones y advertencias
 
-- Solo traduce ingles a arabe; no soporta otras direcciones ni otros pares de idiomas.
-- Requiere el prefijo `>>ara<<` en el texto de origen; sin el, el comportamiento no esta garantizado.
-- Longitud de contexto limitada: entrenado con pares de hasta 128 tokens, por lo que frases largas pueden truncarse o degradar la calidad.
-- Riesgo de alucinacion y de traducciones inexactas en dominios especializados (medico, legal, tecnico) no representados en OPUS-100.
-- Sesgos potenciales heredados de los corpus OPUS y de las traducciones del profesor, con posible infrarrepresentacion de variedades dialectales del arabe.
-- Licencia cc-by-4.0: permite uso comercial con atribucion obligatoria al autor y al profesor; la licencia del dataset OPUS-100 figura como desconocida y los corpus OPUS subyacentes tienen licencias mixtas, por lo que la licencia de los datos de entrenamiento se considera no resuelta.
-- La redistribucion de pesos derivados es practica comun en esta familia pero no constituye jurisprudencia establecida.
-- No dispone de mecanismos de seguridad, filtrado ni moderacion de contenido.
-- El Space de demostracion es estatico (ejemplos precalculados), no un servicio en vivo.
+- Solo traduce ingles a arabe; no soporta la direccion inversa ni otros pares.
+- Exige el prefijo `>>ara<<` en el texto fuente; si se omite, la salida puede degradarse.
+- Entrenado con frases de hasta 128 tokens, por lo que textos largos deben dividirse en segmentos.
+- El profesor puntua 3,8 chrF++ por encima: para calidad maxima conviene recurrir a el.
+- Riesgo de alucinacion o de omisiones en frases ambiguas, nombres propios y terminologia especializada, heredado de los datos OPUS-100 y del profesor.
+- La licencia CC-BY-4.0 obliga a atribucion al profesor y a este modelo en usos derivados.
+- Los objetivos de entrenamiento son salidas del profesor, por lo que el modelo hereda sus sesgos y errores.
+- La licencia de OPUS-100 figura como desconocida en su model card y los corpus OPUS subyacentes tienen licencias mixtas; la redistribucion de pesos derivados es practica habitual en esta familia, pero no existe jurisprudencia establecida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahmadsy/en-ar-distil-opus-mt
 - Demo estatica: https://huggingface.co/spaces/ahmadsy/en-ar-translator
-- Modelo base: https://huggingface.co/Helsinki-NLP/opus-mt-en-ar
-- Modelo profesor: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-ar
-- Dataset de entrenamiento: https://huggingface.co/datasets/Helsinki-NLP/opus-100
-- Dataset de evaluacion FLORES-200: https://huggingface.co/datasets/facebook/flores
-- Paper SLKD (destilacion a nivel de secuencia): https://arxiv.org/abs/1912.03334
-- Paper Zipporah (destilacion para traduccion): https://aclanthology.org/D17-1319/
-- Paper Distil-Whisper (referencia de destilacion): https://arxiv.org/abs/2311.00430
+- Modelo base (estudiante): https://huggingface.co/Helsinki-NLP/opus-mt-en-ar
+- Profesor: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-ar
+- Dataset OPUS-100: https://huggingface.co/datasets/Helsinki-NLP/opus-100
+- Paper SLKD (destilacion a nivel de secuencia): arXiv 1912.03334
+- Paper Zipporah (ACL D17-1319): https://aclanthology.org/D17-1319/
+- Paper Distil-Whisper: arXiv 2311.00430

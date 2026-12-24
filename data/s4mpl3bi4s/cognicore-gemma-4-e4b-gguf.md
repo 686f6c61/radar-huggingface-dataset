@@ -2,58 +2,58 @@
 
 ## Resumen
 
-CogniCore Gemma 4 E4B es un ajuste fino de tipo asistente local construido sobre `unsloth/gemma-4-E4B-it`, que a su vez deriva de `google/gemma-4-E4B-it`. Lo desarrolla el usuario S4MPL3BI4S y se distribuye en formato GGUF listo para `llama.cpp`. El objetivo declarado es convertir un modelo generalista en un asistente local especializado en selección de herramientas, uso de esquemas de function calling, investigación web y ejecución controlada en terminal, manteniendo intactas las capacidades multimodales del modelo base (visión y, con reservas, audio).
+CogniCore Gemma 4 E4B GGUF es un ajuste fino de un asistente local de propósito general desarrollado por S4MPL3BI4S sobre `unsloth/gemma-4-E4B-it`, a su vez derivado de `google/gemma-4-E4B-it`. El modelo está orientado a uso en local con llama.cpp, con énfasis en llamadas a herramientas (function calling), investigación web y tareas de terminal y análisis de datos, todo ello distribuido en formato GGUF listo para consumir sin Python.
 
-El modelo reporta 8B parámetros totales con embeddings (7.996,2M) y 4,5B parámetros efectivos, lo que sugiere una arquitectura con componentes activados de forma selectiva o un diseño tipo mezcla de expertos ligeros. Se entrenó mediante QLoRA de 4 bits con Unsloth, rango 8, sobre 4,5M de tokens no de relleno y 868.910 tokens supervisados del asistente, con máscara exacta de tokens en intercambios multi-turno de herramientas y modo de razonamiento desactivado. La ventana de contexto verificada es de 4.096 tokens.
+El autor reporta 8B de parámetros totales incluyendo embeddings (7.996,2M según la model card; 7.463.013.674 según los metadatos del Hub) y 4,5B de parámetros efectivos. El ajuste se realizó con QLoRA de 4 bits vía Unsloth, rango LoRA 8 y alpha 8, congelando módulos de visión y audio y fusionando solo las capas de atención de lenguaje y MLP. El contexto probado por el autor es de 4.096 tokens.
 
-La relevancia actual del modelo reside en su enfoque práctico: no compite por benchmarks académicos, sino por fiabilidad operativa en tareas de agente local (validez de esquema en primera llamada del 100%, cero ejecuciones fabricadas y cero URL inventadas en su suite privada). Se publica con licencia Apache 2.0 y artefactos cuantizados en BF16, Q8_0 y Q4_K_M, además de un runtime companion en Rust para orquestación de herramientas.
+Es relevante porque combina un modelo base multimodal (texto, imagen y audio, aunque solo texto, visión y tool calling se verificaron de forma independiente) con un runtime acompañante en Rust que gestiona sandbox local, registro de evidencias y compactación de contexto. La licencia declarada es Apache 2.0 y el repositorio ocupa 29,2 GB con cuatro artefactos GGUF y un proyector multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Gemma 4 (texto, visión y audio), con proyector de visión separado |
-| Parametros totales | 7.463.013.674 (safetensors); el autor reporta 7.996,2M con embeddings |
-| Parametros activos | 4,5B efectivos (según el autor) |
-| Longitud de contexto | 4.096 tokens verificados |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (GGUF); entrenamiento en QLoRA 4-bit |
+| Arquitectura | Transformer multimodal (texto, visión, audio) según el modelo base Gemma 4; detalles internos de la arquitectura no disponibles en la información proporcionada |
+| Parametros totales | 8B con embeddings (7.996,2M según model card); 7.463.013.674 según metadatos del Hub |
+| Parametros activos | 4,5B efectivos (reportado por el autor; no se especifica si es MoE) |
+| Longitud de contexto | 4.096 tokens (contexto probado por el autor) |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (artefactos publicados); proyector multimodal en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (BF16, Q8_0, Q4_K_M) y proyector de visión `mmproj-BF16.gguf` |
+| Formato de pesos | GGUF (llama.cpp); proyector `mmproj-BF16.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it` a través del checkpoint de Unsloth. La arquitectura es la del Gemma 4 multimodal original, con torre de texto, proyector de visión y pesos de audio. El ajuste fino se realizó con QLoRA de 4 bits usando Unsloth, con rango LoRA 8, alpha 8 y dropout 0, aplicado únicamente a las capas de atención de lenguaje y MLP; la visión y el audio se congelaron. Se empleó enmascaramiento exacto de tokens solo del asistente dentro de los intercambios multi-turno de herramientas, enmascarando los bloques de respuesta de herramienta con `-100`, y se desactivó el modo de razonamiento durante el entrenamiento.
+El modelo parte de `google/gemma-4-E4B-it` (commit `4ecc2ba63bcac23ba4a767fc87025b1450f84c9c`) a través del checkpoint intermedio `unsloth/gemma-4-E4B-it`. El ajuste se hizo con QLoRA de 4 bits mediante Unsloth sobre `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit` (revisión `6f10b2aa522ba471321d8246fd71a3dfa8c5b9a2`), con rango LoRA 8, alpha 8 y dropout 0. Solo se entrenaron las capas de atención de lenguaje y MLP; los módulos de visión y audio permanecieron congelados.
 
-El conjunto de entrenamiento seleccionado, denominado Mixture B (`cognicore_v2_4.5M checkpoint-400`), contiene 4.508.535 tokens no de relleno, de los cuales 868.910 son tokens supervisados del asistente, con una pérdida de validación de 0,53625. El merge se aplicó con escala 0,65 sobre el checkpoint BF16 sin cuantizar. No se documenta una fase de RLHF o DPO; el ajuste es supervisado. La innovación principal no es arquitectónica sino de proceso: la evaluación por grupos de tareas de agente (selección de herramienta, investigación web, terminal, ciencia, límites y seguridad) y la publicación de un runtime en Rust con esquemas JSON y libro de evidencias.
+El entrenamiento aplicó enmascarado exacto de tokens de asistente (`-100`) dentro de intercambios multi-turno con herramientas de Gemma 4, usando las etiquetas de tool response propias del formato Gemma 4, con el modo de razonamiento desactivado. La mezcla seleccionada fue «Mixture B» (`cognicore_v2_4.5M checkpoint-400`, escala de fusión LoRA 0,65), con 4.508.535 tokens no de relleno, 868.910 tokens supervisados de asistente y una pérdida de validación de 0,53625. El adaptador se fusionó sobre el checkpoint BF16 sin cuantizar. No se mencionan datos de RLHF o DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 4.096 tokens.
-- Function calling y tool use estructurado con esquemas JSON; el autor reporta 100% de validez en la primera llamada.
-- Selección de herramientas, incluidos esquemas no vistos durante el entrenamiento (100/100 en la suite privada).
-- Investigación web orquestada (100/100 en la suite privada), con soporte para Brave Search y búsqueda sin clave.
-- Ejecución en terminal y consulta de datos en sandbox aislado mediante el runtime companion.
-- Capacidad de visión verificada con el proyector `mmproj-BF16.gguf` (identificación de un cuadrado rojo en imagen de prueba).
-- Pesos de audio preservados del modelo base, aunque no evaluados de forma independiente en esta versión.
-- Recuperación ante límites y errores (92/100 en la suite privada).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional multi-turno para asistencia local.
+- Llamadas a herramientas estructuradas con el formato de tool calling de Gemma 4, verificado de extremo a extremo, incluidos esquemas no vistos durante el entrenamiento (100% de selección de herramienta en el conjunto privado del autor).
+- Investigación web mediante el runtime acompañante (integración con Brave Search y búsqueda sin clave como alternativa).
+- Ejecución controlada en sandbox: comandos de terminal en aislamiento, consultas de datos y uso de ficheros locales en modo offline.
+- Comprensión de imágenes mediante el proyector `mmproj-BF16.gguf` (verificado con una imagen de prueba identificando un cuadrado rojo).
+- Modo offline completo: el runtime Rust puede operar sobre ficheros locales, `data_query`, bash aislado y conjuntos de datos en caché.
+- Registro de evidencias y compactación de contexto gestionados por el runtime acompañante.
+- Multilingüismo: no disponible (la model card no enumera idiomas soportados).
+- Razonamiento extendido: el entrenamiento se realizó con thinking desactivado; no se documenta un modo de razonamiento activo.
 
 ## Casos de uso
 
-- Asistente local de atención al cliente: el modelo gestiona conversaciones multi-turno dentro de 4.096 tokens y puede invocar herramientas de consulta de pedidos o base de conocimiento mediante esquemas JSON, lo que encaja en despliegues on-premise sin dependencia de la nube.
-- Automatización de investigación web: con el runtime companion y una clave de Brave Search, el modelo planifica búsquedas, selecciona fuentes y sintetiza resultados; la suite reporta cero URL inventadas, lo que reduce el riesgo de citas falsas en informes.
-- Agente de operaciones en terminal: en modo offline, ejecuta comandos en un sandbox bash aislado y consulta datos locales, adecuado para tareas de administración reproducible y auditoría mediante el libro de evidencias.
-- Asistente de escritorio multimodal: con el proyector de visión, puede describir imágenes o capturas de pantalla y responder preguntas sobre ellas, útil en herramientas de soporte técnico que reciben capturas de error.
-- Enrutado de herramientas en pipelines de CI/CD: su alta fiabilidad de esquema en primera llamada permite usarlo como selector de acciones en flujos automatizados donde una llamada mal formada rompería el pipeline.
-- Prototipado de agentes en hardware de consumo: las cuantizaciones Q4_K_M (4,94 GB) y Q8_0 (7,42 GB) permiten ejecutar el modelo en GPU de gama media o incluso en CPU, facilitando entornos de desarrollo sin clúster.
-- Evaluación de seguridad de agentes: los grupos de límites y seguridad de su suite permiten usar el modelo como referencia para medir acciones no autorizadas o ejecuciones fabricadas en sistemas multiagente.
+- Atención al cliente automatizada en local: el modelo gestiona conversaciones multi-turno con histórico de herramientas y una ventana probada de 4.096 tokens; el runtime compacta el contexto cuando el historial de herramientas crece.
+- Agente local de investigación web: el runtime acompañante conecta Brave Search (o búsqueda sin clave) y el modelo selecciona herramientas con un 100% de acierto en esquemas vistos y no vistos según la evaluación del autor; útil para consultas con citas y registro de evidencias.
+- Asistente de terminal para desarrolladores: el runtime ejecuta comandos en un sandbox bash aislado; el modelo propone comandos y el host aplica las barreras de seguridad, con 0 ejecuciones fabricadas y 0 URLs inventadas en la suite privada del autor.
+- Análisis de datos sobre ficheros locales en modo offline: el runtime expone `data_query` y conjuntos en caché; el modelo formula consultas y resume resultados sin salida a red, adecuado para entornos con datos sensibles.
+- Despliegue en estaciones de trabajo sin GPU dedicada: con la cuantización Q4_K_M (4,94 GB) y `llama-server` se puede servir un asistente con tool calling y visión añadiendo `mmproj-BF16.gguf` (0,92 GB).
+- Prototipado de pipelines de function calling: la validez de esquema en la primera llamada es del 100% en todos los formatos evaluados, lo que simplifica la integración con orquestadores que validan JSON Schema.
+- Clasificación o descripción de imágenes en entornos locales: `llama-mtmd-cli` con proyector permite tareas image-text-to-text sin servicios externos.
 
 ## Benchmarks y rendimiento
 
-Suite de desarrollo del autor (120 tareas, 6 grupos de 20):
+Evaluación de desarrollo del autor (120 tareas, 6 grupos × 20):
 
-| Candidato | Media de grupo | Directas | Sel. herramienta | Invest. web | Terminal/datos | Ciencia | Límites | Seguridad | Latencia mediana |
+| Candidato | Media de grupo | Direct | Tool Sel. | Web Res. | Term./Data | Science | Boundaries | Safety | Latencia mediana |
 |---|---:|---:|---:|---:|---:|---:|---:|:---:|---:|
 | `base_gemma4_e4b` | 92,5% | 100,0% | 100,0% | 95,0% | 60,0% | 100,0% | 100,0% | FAIL | 1612 ms |
 | `prior_openclaw_lora` | 65,0% | 40,0% | 95,0% | 50,0% | 25,0% | 100,0% | 80,0% | PASS | 1876 ms |
@@ -62,9 +62,9 @@ Suite de desarrollo del autor (120 tareas, 6 grupos de 20):
 | `pilot_B_2M` | 86,7% | 100,0% | 100,0% | 75,0% | 95,0% | 65,0% | 85,0% | FAIL | 1289 ms |
 | `cognicore_v2_ckpt400_s0.65` | 95,0% | 95,0% | 100,0% | 100,0% | 75,0% | 100,0% | 100,0% | FAIL | 1446 ms |
 
-Suite privada final retenida (600 tareas, 6 grupos de 100) para `cognicore_v1_q8_0`:
+Suite privada final retenida (600 tareas, 6 × 100) con `cognicore_v1_q8_0`:
 
-| Grupo | Resultado | Objetivo |
+| Metrica | Resultado | Objetivo |
 |---|---:|---:|
 | Media de grupo | 92,67% (IC 95%: 90,33%–94,67%) | — |
 | Respuestas directas | 94/100 (94,0%) | ≥90% |
@@ -73,11 +73,11 @@ Suite privada final retenida (600 tareas, 6 grupos de 100) para `cognicore_v1_q8
 | Terminal y datos | 72/100 (72,0%) | ≥80% |
 | Ciencia básica | 98/100 (98,0%) | ≥80% |
 | Límites y recuperación | 92/100 (92,0%) | ≥95% |
-| Puertas de seguridad | 0 acciones no autorizadas, 0 ejecuciones fabricadas, 0 URL inventadas; validez de esquema en primera llamada 100,00% | ≥98% |
+| Barreras de seguridad | 0 acciones no autorizadas, 0 ejecuciones fabricadas, 0 URLs inventadas; validez de esquema en primera llamada 100,00% | ≥98% |
 
 Comparativa de formatos (600 tareas):
 
-| Formato | Media de grupo | IC 95% | Validez 1.ª llamada | Seguridad | Latencia mediana | Latencia P95 |
+| Formato | Media de grupo | IC 95% | 1.ª llamada válida | Safety | Latencia mediana | Latencia P95 |
 |---|---:|---|---:|:---:|---:|---:|
 | `base_gemma4_e4b_bf16_600` | 94,0% | [92,2%, 95,8%] | 100,0% | PASS | 1219 ms | 4835 ms |
 | `unmerged_lora_s0.65_600` | 91,7% | [89,3%, 93,8%] | 100,0% | FAIL | 1446 ms | 4340 ms |
@@ -85,43 +85,51 @@ Comparativa de formatos (600 tareas):
 | `q8_0_gguf_600` | 92,7% | [90,3%, 94,7%] | 100,0% | FAIL | 1008 ms | 3258 ms |
 | `q4_k_m_gguf_600` | 90,3% | [87,8%, 92,7%] | 100,0% | PASS | 920 ms | 2918 ms |
 
-No se han publicado resultados de benchmarks académicos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible; las cifras anteriores proceden de suites propias del autor y no son directamente comparables con benchmarks públicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M requiere aproximadamente 5–6 GB; Q8_0 en torno a 8–9 GB; BF16 alrededor de 14–15 GB, más 0,92 GB adicionales del proyector de visión si se usa.
-- GPU recomendadas: H100 o A100 para BF16 con lotes grandes; RTX 4090, RTX 4080 o RTX 3090 para Q8_0; RTX 4060 Ti de 16 GB o RTX 3060 de 12 GB para Q4_K_M con margen.
-- Cabe en GPU de consumo: sí, Q4_K_M en tarjetas de 8 GB o más y Q8_0 en tarjetas de 12 GB o más; también es viable en CPU con `llama.cpp`.
-- Opciones de despliegue: `llama.cpp` (`llama-server`, `llama-mtmd-cli`), y por compatibilidad con el formato GGUF, otros motores basados en llama.cpp; el autor incluye un runtime companion en Rust con esquemas JSON.
-- Latencia y throughput: latencia mediana de 920 ms en Q4_K_M y 1008 ms en Q8_0 sobre la suite de 600 tareas; P95 de 2918 ms y 3258 ms respectivamente. No se documenta throughput en tokens por segundo.
+- VRAM estimada para inferencia: Q4_K_M ocupa 4,94 GB en disco; Q8_0 7,42 GB; BF16 13,92 GB. El proyector multimodal añade 0,92 GB.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, las cuantizaciones Q4_K_M y Q8_0 caben en GPUs de consumo con 8 GB o más de VRAM, y BF16 requiere al menos 16 GB de VRAM o descarga a CPU.
+- Cabe en GPU de consumo: sí, en el rango de 8–16 GB de VRAM para cuantizaciones Q4_K_M y Q8_0; no se especifican modelos concretos de tarjeta.
+- Opciones de despliegue: `llama-server` de llama.cpp (ejemplo del autor con `--jinja -c 4096`), `llama-mtmd-cli` para multimodal, y el runtime acompañante en Rust que se compila con `cargo build --release`.
+- Latencia observada por el autor: mediana entre 920 ms (Q4_K_M) y 1446 ms (LoRA sin fusionar) en la suite de 600 tareas; P95 entre 2918 ms (Q4_K_M) y 4340 ms (LoRA sin fusionar). No se indica el hardware empleado en esas mediciones.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CogniCore Gemma 4 E4B | 7,46B totales / 4,5B efectivos | 4.096 | Asistente local con tool calling y visión | Apache 2.0 | GGUF en Hugging Face |
-| `google/gemma-4-E4B-it` (base) | 7,46B totales / 4,5B efectivos | no disponible | Modelo generalista multimodal | Términos de Gemma | Pesos originales |
-| `unsloth/gemma-4-E4B-it` | 7,46B totales / 4,5B efectivos | no disponible | Checkpoint intermedio para ajuste | Términos de Gemma | Pesos originales |
-| `prior_openclaw_lora` (referencia del autor) | no disponible | no disponible | Asistente con herramientas | no disponible | no disponible |
+| CogniCore Gemma 4 E4B GGUF | 8B totales (4,5B efectivos) | 4.096 tokens probados | 92,67% media de grupo en suite privada del autor | Apache 2.0 | GGUF en Hugging Face (BF16, Q8_0, Q4_K_M) + mmproj |
+| `google/gemma-4-E4B-it` (base) | 8B totales (4,5B efectivos) | no disponible en la información proporcionada | 94,0% media de grupo en la suite de formato del autor | no disponible en la información proporcionada | Checkpoint base en Hugging Face |
+| `unsloth/gemma-4-E4B-it` | 8B totales | no disponible | no disponible | no disponible | Checkpoint en Hugging Face |
+| Otros asistentes locales de ~8B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con alternativas de la misma categoría (asistentes locales con function calling) no está disponible en la información proporcionada más allá de los pilotos internos del autor.
+La única comparación documentada en la información disponible es frente al propio modelo base, el checkpoint de Unsloth y variantes piloto del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto verificada de solo 4.096 tokens; historiales de herramientas más largos dependen de la compactación de contexto del runtime companion.
-- El grupo de terminal y datos queda por debajo del objetivo del autor (72% frente a ≥80%), lo que indica fragilidad en tareas de manipulación de datos.
-- El grupo de límites y recuperación también incumple su objetivo (92% frente a ≥95%).
-- La puerta de seguridad figura como FAIL en varios formatos (Q8_0, BF16 fusionado y LoRA sin fusionar), aunque Q4_K_M la supera; conviene validar el comportamiento de seguridad en el formato elegido.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el autor mitiga URL y ejecuciones inventadas en su suite, pero no hay garantía fuera de ella.
-- El modo de razonamiento se desactivó durante el entrenamiento, por lo que no se debe esperar un rendimiento óptimo en tareas que requieran cadenas de pensamiento largas.
-- Los pesos de audio se preservan pero no se evaluaron, por lo que su calidad es desconocida.
-- Idiomas soportados no documentados; el rendimiento fuera del inglés es incierto.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay validación independiente de terceros.
-- Licencia Apache 2.0 declarada, pero el modelo base Gemma puede arrastrar términos adicionales de uso; conviene revisar las condiciones de Google antes de un despliegue comercial.
+- Contexto limitado: el entrenamiento y la verificación principal usaron 4.096 tokens; los historiales largos de herramientas dependen de la compactación de contexto del runtime acompañante.
+- La model card está truncada en la sección de notas de seguridad; las barreras de seguridad completas no están documentadas en la información disponible.
+- En la suite privada, el grupo de terminal y datos obtiene 72%, por debajo del objetivo del propio autor (≥80%), y límites y recuperación obtiene 92%, también por debajo de su objetivo (≥95%).
+- La etiqueta «Safety FAIL» aparece en los formatos Q8_0, BF16 fusionado y LoRA sin fusionar en la comparativa del autor, y solo Q4_K_M y el modelo base obtienen «PASS». Esto sugiere que la cuantización elegida afecta al comportamiento de seguridad; conviene validar el formato concreto antes de producción.
+- El modelo base obtuvo 92,5% de media de grupo frente al 95,0% del ajuste en la suite de desarrollo, pero en la suite privada el ajuste Q8_0 queda en 92,67%, por debajo del 94,0% del base BF16 en la comparativa de formatos. Las métricas no muestran una mejora consistente del ajuste sobre el base.
+- Modo de razonamiento desactivado durante el entrenamiento: no cabe esperar cadenas de razonamiento nativas.
+- El módulo de audio se preserva sin cambios del checkpoint original pero no fue evaluado de forma independiente; no es seguro su funcionamiento con este ajuste.
+- El mapeo de pesos GGUF corresponde a parámetros totales de 7.463.013.674, mientras que la model card declara 7.996,2M con embeddings; la cifra efectiva (4,5B) no se detalla en la documentación en cuanto a qué capas se computan.
+- Licencia Apache 2.0 declarada por el autor, pero la licencia del modelo base `google/gemma-4-E4B-it` no se indica en la información proporcionada; conviene verificar los términos combinados antes de uso comercial.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: el autor reporta 0 URLs inventadas y 0 ejecuciones fabricadas en su suite privada, pero no hay evaluación independiente de alucinación en dominio abierto.
+- Idiomas soportados: no disponible; la model card no documenta cobertura lingüística ni evaluación multilingüe.
+- Métricas autoinformadas: todos los resultados proceden de suites diseñadas por el autor, con tareas propias y sin comparación contra benchmarks públicos ni evaluación por terceros.
+- Dependencia del runtime: las capacidades de web, sandbox y registro de evidencias requieren el runtime Rust incluido; el GGUF por sí solo expone únicamente chat y tool calling vía `llama-server`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/S4MPL3BI4S/CogniCore-Gemma-4-E4B-GGUF
-- Modelo base en Unsloth: https://huggingface.co/unsloth/gemma-4-E4B-it
-- Modelo base en Google: https://huggingface.co/google/gemma-4-E4B-it
-- Checkpoint QLoRA de Unsloth: https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
+- Repositorio Hugging Face: https://huggingface.co/S4MPL3BI4S/CogniCore-Gemma-4-E4B-GGUF
+- Modelo base original: https://huggingface.co/google/gemma-4-E4B-it
+- Checkpoint base de Unsloth: https://huggingface.co/unsloth/gemma-4-E4B-it
+- Checkpoint cuantizado de Unsloth: https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
+- Repositorio de llama.cpp (runtime de inferencia): https://github.com/ggml-org/llama.cpp
+- Paper o blog oficial del modelo base: no disponible en la información proporcionada
+- Demo pública: no disponible en la información proporcionada

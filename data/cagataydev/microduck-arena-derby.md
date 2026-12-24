@@ -2,119 +2,109 @@
 
 ## Resumen
 
-Derby es una política de control para robótica simulada publicada por el usuario cagataydev dentro del ecosistema MicroDuck Arena de Pollen Robotics. Se trata de un modelo de tipo "microduck-policy" entrenado específicamente para la prueba Roller Sprint de 2 metros, una carrera de velocidad sobre un robot simulado con ruedas pasivas. El modelo se distribuye como grafo ONNX y no como pesos de un transformer: recibe observaciones de 61 valores y emite 14 consignas articulares a 50 Hz.
+Derby es una política de control para robótica simulada, distribuida como grafo ONNX bajo el identificador `cagataydev/microduck-arena-derby` y publicada el 21 de diciembre de 2026. Se trata de un modelo de la categoria "microduck-policy" orientado a la simulación MicroDuck Arena, concretamente a la prueba de sprint de 2 metros sobre rodillos (roller sprint 2 m). No es un modelo de lenguaje: es un controlador que genera comandos motores a partir de observaciones del entorno simulado.
 
-El modelo parte de la política upstream jrubiosainz/microduck-game-roller (licencia Apache 2.0) y se ha refinado mediante búsqueda de trayectorias y un controlador PPO independiente entrenado en 4.096 entornos paralelos de mjlab. En la evaluación oficial de la Arena registra un tiempo medio de 1,010 s con 5/5 llegadas a meta, y en validación independiente sobre 256 salidas distintas obtiene 255/256 llegadas con una media de 1,605 s.
+El modelo deriva por fusión (relación `merge`) de `jrubiosainz/microduck-game-roller` y fue entrenado sobre los cinco puntos de salida estándar de la prueba. Su resultado oficial en el ranking de la Arena es de 1,010 s de media con 5/5 llegadas a meta, y en conjuntos de salidas no familiares (1.024 inicios por conjunto) alcanza 1,6420 s de media con 1.019 llegadas, lo que lo sitúa primero de seis entrantes comparados en ese escenario no oficial. Su relevancia radica en que documenta de forma reproducible un pipeline completo de política PPO destilada a ONNX, con reconstrucción verificable por SHA-256 y evaluación estadística con intervalos bootstrap.
 
-Su relevancia es acotada pero clara: es un ejemplo reproducible de política de control entrenada con RL para una competición concreta, con artefactos de reconstrucción (script de rebuild, checksums, manifiesto) y una advertencia explícita de que no debe usarse en hardware real. No es un modelo de lenguaje ni un modelo generativo de propósito general.
+El autor advierte explícitamente de que es un especialista "solo simulación": está ajustado para maximizar la velocidad al cruzar la línea y puede volcar inmediatamente después, por lo que no debe trasladarse a un robot físico sin trabajo adicional de control.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control (grafo ONNX) con controlador PPO auxiliar; no es un transformer |
-| Parametros totales | No disponible (el repo ocupa 0.0 GB; no se publica recuento de parámetros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; ventana de observación de 61 valores por paso a 50 Hz |
-| Tipos de cuantizacion | No disponible; exportación en ONNX en precisión nativa |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Política de control por red neuronal (PPO) exportada como grafo ONNX; controlador de bucle cerrado a 50 Hz con 14 objetivos por paso |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; ventana de observación del simulador, sin especificar) |
+| Tipos de cuantizacion | no disponible (distribución en ONNX; el autor no documenta cuantizaciones) |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (policy.onnx), con script de reconstrucción en Python |
+| Formato de pesos | ONNX (`policy.onnx`), reconstruible mediante `source/rebuild.py` con NumPy 2.4.1 y ONNX 1.23.0 |
 
 ## Arquitectura y entrenamiento
 
-La política es un grafo ONNX que mapea gravedad proyectada, posiciones articulares y la acción previa a 14 consignas de articulación a 50 Hz. El grafo funciona en dos regímenes: si la distancia ponderada a una trayectoria registrada es inferior a 0,003, aplica la moción correspondiente; en caso contrario, delega en un controlador PPO denominado Snap, entrenado en 4.096 entornos paralelos de mjlab hasta la actualización 2500. El grafo no recibe semilla aleatoria como entrada.
+La política se entrenó con PPO (Proximal Policy Optimization) sobre los cinco inicios estándar de la prueba de sprint de 2 m. El autor describe un controlador PPO separado para estados no familiares. El control se ejecuta a 50 Hz: cada paso emite 14 objetivos articulares, con suavizado dentro de los límites del servo. El comando de avance seleccionado es de 0,30 m/s, entendido como entrada de control independiente de la velocidad real alcanzada.
 
-El entrenamiento se apoyó en trayectorias de Freewheel derivadas de jrubiosainz/microduck-game-roller bajo Apache 2.0. Se probaron lanzamientos nuevos, aceleración en lazo cerrado con la red Roller licenciada y control lineal cuadrático iterativo con diferencias finitas sobre un modelo MuJoCo con cuatro ruedas pasivas y actuadores con retardo. La búsqueda se ejecutó en Hugging Face Jobs y el refinamiento de intentos fallidos se hizo en local, seleccionando movimientos por tiempo de cruce y orientación del tronco. El suavizado servo aplicado reduce el cambio cuadrático medio de ángulos solicitados por paso a 0,806 radianes, frente a 1,011 radianes de la política original licenciada; varias peticiones superan los límites articulares y la simulación recorta el par aplicado.
+Los datos de entrenamiento y las trayectorias derivan del modelo base `jrubiosainz/microduck-game-roller` (revisión `4fd7158ff64d394d0765a47ed6bc18298298e195`, Apache 2.0) vía su predecesor Freewheel, y se probaron lanzamientos nuevos y aceleración en bucle cerrado. La comparación entre la política inicial (ejecutada sobre Apple silicon) y la reentrenada muestra mejoras de 5 a 35 milisegundos por salida: 1,055→1,020 s en la salida 1, 1,055→1,025 s en la 2, 1,020→0,995 s en la 3, 1,035→1,000 s en la 4 y 1,035→1,010 s en la 5. El número de pasos de control modificados respecto a la política inicial es de 74 y 76 por salida, y los objetivos cambiados por más de 0,01 radianes oscilan entre 758 y 870. La reconstrucción del grafo ONNX se verifica criptográficamente: `source/rebuild.py` regenera el grafo a partir de la política inicial, las claves de observación y las acciones entrenadas y compara el SHA-256 con el de la evaluación.
 
 ## Capacidades
 
-- Control de locomoción simulada para la prueba Roller Sprint de 2 m sobre cinco salidas estándar.
-- Ejecución de trayectorias registradas con conmutación automática a un controlador PPO en estados no familiares.
-- Generalización medida: 64/64 llegadas adicionales en Apple silicon y 255/256 en el panel de validación Linux de 256 salidas.
-- Sin capacidades de generación de texto, visión, audio, código ni matemáticas.
-- Sin soporte de tool calling, function calling ni razonamiento multi-paso.
-- Sin capacidades multilingües (no es un modelo de lenguaje).
-- Emisión de 14 objetivos articulares por paso a 50 Hz a partir de 61 entradas de observación.
+- Control de locomoción en simulación para la prueba de sprint de 2 m sobre rodillos de MicroDuck Arena.
+- Generalización a los cinco puntos de salida estándar con 5/5 de finalizaciones y una media oficial de 1,010 s.
+- Evaluación sobre conjuntos de salidas no familiares: 1.019 finalizaciones sobre 1.024 inicios en el conjunto "fresh" y 1.021 en el conjunto anterior, con medias de 1,6420 s y 1,5684 s respectivamente.
+- Control de bucle cerrado a 50 Hz con 14 objetivos articulares por paso.
+- Ejecución en Linux (Arena runner 5) y validación preliminar en Apple silicon.
+- No dispone de tool calling, razonamiento multi-paso, capacidad multilingüe, visión ni audio.
 
 ## Casos de uso
 
-- Evaluación reproducible de políticas de RL: el repositorio incluye `source/rebuild.py`, `manifest.json`, `evaluation.json` y `SHA256SUMS`, lo que permite reconstruir el grafo ONNX y verificar su hash frente a la evaluación oficial.
-- Investigación en control de robots con ruedas pasivas: sirve como referencia para comparar búsqueda de trayectorias, LQR iterativo y PPO en un mismo entorno MuJoCo.
-- Benchmarking dentro de MicroDuck Arena: la política se puntúa con `uv run arena score policy.onnx --event roller-sprint-2m`, útil para medir mejoras de otras políticas sobre las mismas cinco salidas.
-- Estudio de suavizado servo y límites articulares: el modelo documenta métricas de cambio de consigna por paso (0,806 rad frente a 1,011 rad), aplicables a análisis de estabilidad de controladores.
-- Docencia y divulgación sobre RL aplicado a robótica: el caso ilustra el ciclo completo de derivar una política de un modelo base, entrenar en entornos paralelos y validar con semillas independientes.
-- Análisis de transferencia sim-a-real: el modelo incluye una advertencia explícita de no usar en hardware físico, lo que lo convierte en un caso de estudio sobre cuándo una política simulada no es transferible (inclinación sostenida superior a 60° en 4/5 y 5/5 ejecuciones tras la línea de meta).
+- Benchmark de políticas de control en simulación: integrar Derby en MicroDuck Arena para reproducir los 1.010 s oficiales y usarlo como línea base frente a nuevas políticas PPO en la misma prueba.
+- Investigación en generalización de políticas: los conjuntos de 1.024 inicios no familiares permiten medir la degradación de una política al salir del conjunto de entrenamiento (de 1,010 s a 1,6420 s en el peor caso), con intervalos pareados de 95% por bootstrap.
+- Destilación y exportación a ONNX: el repositorio incluye `source/rebuild.py`, `manifest.json`, `SHA256SUMS` y `evaluation.json`, lo que permite usarlo como referencia de pipeline reproducible de política PPO a grafo ONNX verificable.
+- Simulación de competiciones multiagente: la comparativa de seis políticas sobre los mismos 1.024 inicios sirve para diseñar torneos y rankings con criterios estadísticos explícitos.
+- Validación de controladores en hardware: el autor recomienda explícitamente trabajo adicional de control, pero el modelo sirve como punto de partida para probar en el simulador antes de trasladar un controlador a un robot físico MicroDuck.
+- Docencia y prototipado de robótica: con un grafo ONNX liviano y dependencias NumPy 2.4.1 y ONNX 1.23.0, es adecuado para ejercicios de control de bucle cerrado y comparación de políticas en entornos simulados.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Tiempo medio oficial (5 salidas estándar, Arena) | 1,010 s |
-| Llegadas a meta (evaluación oficial) | 5/5 |
-| Validación Linux (256 salidas independientes) | 255/256 llegadas, media 1,605 s |
-| Llegadas adicionales en Apple silicon | 64/64 |
-| Salida 1: política inicial / reentrenada | 1,055 s / 1,020 s |
-| Salida 2: política inicial / reentrenada | 1,055 s / 1,025 s |
-| Salida 3: política inicial / reentrenada | 1,020 s / 0,995 s |
-| Salida 4: política inicial / reentrenada | 1,035 s / 1,000 s |
-| Salida 5: política inicial / reentrenada | 1,035 s / 1,010 s |
-| Pasos de control actualizados (salidas 1-5) | 75, 76, 74, 75, 76 |
-| Objetivos actualizados (salidas 1-5) | 758, 870, 759, 758, 766 |
-| RMS de cambio de ángulo articular por paso | 0,806 rad (frente a 1,011 rad de la política original) |
-| Inclinación sostenida > 60° tras la línea (comando mantenido / liberado) | 4/5 / 5/5 |
+Los datos publicados proceden de la comparativa del propio modelo en MicroDuck Arena y sus conjuntos de validación.
 
-No se han publicado resultados de benchmarks en la información disponible para métricas estándar de modelos de lenguaje (MMLU, HumanEval, GSM8K u otras).
+| Política | Oficial (s) | Media anterior (s) | Llegadas (anterior) | Media fresca (s) | Llegadas (fresca) |
+|:---|---:|---:|---:|---:|---:|
+| Derby | 1,010 | 1,5684 | 1.021 | 1,6420 | 1.019 |
+| jrubiosainz | 0,882 | 1,8678 | 1.008 | 1,8320 | 1.009 |
+| HlibPlakhtii | 0,886 | 18,9351 | 553 | 18,4019 | 567 |
+| rumezhak | 0,883 | 22,9035 | 449 | 24,5022 | 407 |
+| GinDuck | 0,883 | 30,6306 | 250 | 30,4111 | 256 |
+| alinalabaz | 0,884 | 39,9619 | 1 | 40,0000 | 0 |
+| Freewheel (anterior) | 1,011 | 1,5684 | 1.021 | 1,6420 | 1.019 |
+
+Notas sobre los datos:
+
+- Cada columna usa los mismos 1.024 inicios para todas las políticas. Un fallo penaliza con 40 segundos. Menor es mejor.
+- Derby queda primero de seis por media con penalizaciones en el conjunto de salidas nuevas, comparación no oficial. El ranking oficial de la Arena prioriza los cinco inicios familiares.
+- Diferencia frente al mejor rival por media: +0,2993 s en el conjunto anterior (intervalo pareado del 95%: -0,0051 a +0,6399 s) y +0,1900 s en el conjunto nuevo (intervalo: -0,1146 a +0,5304 s). Ambos intervalos incluyen el cero, por lo que el orden no es concluyente.
+- Validación previa al envío en Linux: 1,010 s de media sobre los cinco inicios estándar, 5/5 llegadas; ejecución de validación separada con 255/256 llegadas y media de 1,605 s.
+- Comparativa por inicio (inicial sobre Apple silicon → reentrenada en Linux): 1→1,020 s; 2→1,025 s; 3→0,995 s; 4→1,000 s; 5→1,010 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el grafo ONNX es pequeño (el repositorio ocupa 0.0 GB) y no requiere GPU dedicada para inferencia.
-- GPU recomendadas: no se especifican; la evaluación se realizó en Apple silicon y en Linux, sin requisito de acelerador concreto.
-- Cabe en cualquier GPU de consumo e incluso en CPU, dado el tamaño del grafo y la frecuencia de control de 50 Hz.
-- Opciones de despliegue: ejecución del grafo ONNX con ONNX Runtime; reconstrucción con NumPy 2.4.1 y ONNX 1.23.0 mediante `python source/rebuild.py`; evaluación con el CLI de la Arena (`uv run arena score policy.onnx --event roller-sprint-2m`) sobre Python 3.12 y runner versión 5.
-- Latencia y throughput: no disponibles de forma explícita; el bucle de control opera a 50 Hz (14 objetivos por paso) y el tiempo de carrera medido es de 1,010 s de media.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio declara un tamaño de 0,0 GB y la política es un grafo ONNX de control a 50 Hz con 14 objetivos por paso, por lo que la huella de memoria es pequeña.
+- GPU recomendadas: no especificadas por el autor. La evaluación oficial se ejecutó en Linux (Arena runner 5) y hay una prueba previa en Apple silicon.
+- Cabe en GPU de consumo: no se documenta un modelo de GPU concreto; el tamaño del grafo permite anticipar ejecución en CPU o GPU modesta, pero el dato no está confirmado en el repositorio.
+- Opciones de despliegue: ONNX Runtime mediante el grafo `policy.onnx`; el autor proporciona `source/rebuild.py` con NumPy 2.4.1 y ONNX 1.23.0 para reconstruir y verificar el grafo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: el controlador funciona a 50 Hz (20 ms por paso), dato documentado. No se publican cifras de throughput ni de latencia de inferencia del grafo ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| cagataydev/microduck-arena-derby | Política de control ONNX | No disponible | 61 valores de observación, 14 salidas a 50 Hz | 1,010 s medio, 5/5 llegadas; 255/256 en validación | Apache 2.0 | Hugging Face |
-| jrubiosainz/microduck-game-roller | Política de control (modelo base) | No disponible | No disponible | Referencia upstream; 1,011 s medio en Apple silicon según Derby | Apache 2.0 | Hugging Face |
-| cagataydev/microduck-arena-freewheel | Política de control (trayectorias) | No disponible | No disponible | 1,011 s medio en las mismas salidas | Apache 2.0 | Hugging Face |
+| Modelo | Rol | Resultado oficial (s) | Media en salidas no familiares (s) | Licencia | Disponibilidad |
+|:---|:---|---:|---:|:---|:---|
+| Derby | Política de control de sprint 2 m | 1,010 | 1,6420 (fresca) / 1,5684 (anterior) | Apache 2.0 | Hugging Face, grafo ONNX |
+| jrubiosainz (microduck-game-roller) | Modelo base de la fusión | 0,882 | 1,8320 / 1,8678 | Apache 2.0 | Hugging Face |
+| Freewheel (anterior) | Predecesor del mismo autor | 1,011 | 1,6420 / 1,5684 | Apache 2.0 | Hugging Face |
+| HlibPlakhtii | Política participante en Arena | 0,886 | 18,4019 / 18,9351 | no disponible | Enlace en Arena |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+Interpretación: Derby es más lento que su modelo base y que otras políticas en los cinco inicios oficiales (0,882–0,886 s frente a 1,010 s), pero es la política más fiable y rápida en inicios no familiares, con 1.019 llegadas frente a 1.009 del modelo base y 553 de HlibPlakhtii. Su ventaja sobre el mejor competidor en salidas nuevas no es estadísticamente concluyente, ya que el intervalo pareado incluye el cero.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de simulación: el autor indica explícitamente que no se ha validado en robots físicos y que debe mantenerse fuera de hardware real.
-- Inestabilidad tras la línea de meta: con el comando mantenido se observa inclinación sostenida superior a 60° en 4/5 ejecuciones, y en 5/5 tras liberar el comando; la política puede volcar inmediatamente después de cruzar.
-- La salida 3 se ejecuta a media velocidad según la model card, lo que afecta a la comparabilidad de tiempos entre salidas.
-- El comando de avance seleccionado (0,30 m/s) es una entrada de control independiente de la velocidad real alcanzada.
-- Varias consignas articulares superan los límites del robot y dependen del recorte de par de la simulación, por lo que el comportamiento fuera del simulador no está garantizado.
-- El grafo no recibe semilla; la variabilidad entre ejecuciones proviene del estado inicial y del controlador PPO en estados no registrados.
-- El vídeo local del repositorio está licenciado bajo CC BY-NC-SA 4.0, no bajo Apache 2.0, por lo que su uso comercial está restringido.
-- Sin datos de sesgos, alucinación o cobertura idiomática: no aplican al no ser un modelo de lenguaje.
-- El modelo base y el marco de entrenamiento proceden de terceros (jrubiosainz y Pollen Robotics); las obligaciones de atribución se recogen en el archivo NOTICE del repositorio.
+- Es un especialista "solo simulación": el autor indica que, tras cruzar la línea, la política puede volcar de inmediato. No debe emplearse en un robot físico sin rediseño del control.
+- Sobreajuste a los cinco inicios estándar: el rendimiento cae de 1,010 s a 1,5684–1,6420 s de media en conjuntos de inicios no familiares.
+- El orden frente a las políticas competidoras en inicios nuevos no es concluyente: los intervalos pareados de 95% (-0,0051 a +0,6399 s y -0,1146 a +0,5304 s) incluyen el cero, y los intervalos no corrigen por la selección del mejor competidor entre cinco.
+- El grupo de comparación en salidas nuevas es una comparación no oficial, no el ranking oficial de la Arena, que prioriza los cinco inicios familiares.
+- El comando de avance de 0,30 m/s es una entrada de control y no una velocidad real medida, lo que complica interpretar el perfil de velocidad resultante.
+- Sesgos conocidos y riesgo de alucinación: no aplican como en modelos de lenguaje, pero no hay datos sobre sesgos de política ni sobre comportamiento fuera del rango de observaciones entrenado.
+- Idiomas y contexto: no disponible; el modelo no procesa texto.
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación del aviso; el repositorio incluye `LICENSE` y `NOTICE` con la atribución completa de cambios respecto al base.
+- Antes de reutilizarlo en producción hay que reproducir el entorno declarado (NumPy 2.4.1, ONNX 1.23.0) y verificar el SHA-256 del grafo reconstruido contra `SHA256SUMS`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-derby
-- Modelo base: https://huggingface.co/jrubiosainz/microduck-game-roller
-- Revisión concreta del modelo base: https://huggingface.co/jrubiosainz/microduck-game-roller/tree/4fd7158ff64d394d0765a47ed6bc18298298e195
-- Arena de evaluación: https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Resultado oficial en la Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABNQKP35SG1SN2DFPEP
+- Repositorio en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-derby
+- Modelo base: https://huggingface.co/jrubiosainz/microduck-game-roller (revisión `4fd7158ff64d394d0765a47ed6bc18298298e195`)
+- Release anterior del mismo autor: https://huggingface.co/cagataydev/microduck-arena-freewheel
 - Revisión de competición: https://huggingface.co/cagataydev/microduck-arena-derby/tree/b63c4084c975a95a572b7e9e610a663d0375185f
-- Política ONNX: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/policy.onnx
-- Manifiesto: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/manifest.json
-- Datos de evaluación: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/evaluation.json
-- Resultados oficiales: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/official.json
-- Checksums: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/SHA256SUMS
-- Archivos de reconstrucción: https://huggingface.co/cagataydev/microduck-arena-derby/tree/main/source
-- Licencia: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/LICENSE
-- Atribución y cambios: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/NOTICE
-- Vídeo local: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/race.mp4
-- Detalles del vídeo: https://huggingface.co/cagataydev/microduck-arena-derby/blob/main/film.json
-- Política Freewheel: https://huggingface.co/cagataydev/microduck-arena-freewheel
-- Marco de entrenamiento: https://github.com/pollen-robotics/microduck_rl
-- Retos MicroDuck: https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e
-- Licencia CC BY-NC-SA 4.0 del vídeo: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Resultado oficial en Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABNQKP35SG1SN2DFPEP
+- Ficheros: `policy.onnx`, `manifest.json`, `evaluation.json`, `official.json`, `field-check.json`, `replication.json`, `SHA256SUMS`, `LICENSE`, `NOTICE`
+- Media: `preview.mp4`, `replay.mp4`, `race.mp4`, `poster.png`, `race.jpg`, `film.json`
+- Reconstrucción: `source/rebuild.py` y directorio `source/`

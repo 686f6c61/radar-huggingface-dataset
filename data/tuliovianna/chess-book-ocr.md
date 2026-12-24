@@ -2,93 +2,96 @@
 
 ## Resumen
 
-chess-book-ocr es un modelo de reconocimiento de texto especializado en notación de ajedrez impresa en libros. Lo desarrolla tuliovianna y parte de PaddlePaddle/PP-OCRv6_medium_rec_safetensors, sobre el que se ha hecho un ajuste fino (finetune) para cubrir lo que un OCR genérico suele fallar: figurinas de piezas (♘f6), marcas de anotación (! ? !? ??) y signos de evaluación (⩲ ⩱ ± ∓ ∞). Adicionalmente incluye una segunda red pequeña que lee diagramas de tablero y los convierte a FEN.
+`tuliovianna/chess-book-ocr` es un conjunto de dos redes neuronales de reconocimiento óptico de caracteres (OCR) especializadas en libros de ajedrez impresos, publicado por el usuario tuliovianna bajo licencia Apache 2.0. Su particularidad es que resuelve los fallos típicos del OCR genérico en este dominio: reconoce figurinas de piezas (♘f6), marcas de anotación (!, ?, !?, ??) y signos de evaluación (⩲, ⩱, ±, ∓, ∞), además de leer diagramas de tablero y convertirlos a notación FEN.
 
-El modelo se distribuye en formato ONNX y se compone de dos redes: `chess-text.onnx` (31 MB) para líneas de texto y `chess-squares.onnx` (3 MB) para diagramas. La red de texto reconoce un alfabeto de 225 caracteres y emplea decodificación CTC; la red de diagramas clasifica cada una de las 64 casillas en 13 clases (vacía o una de las 12 piezas). Es relevante ahora porque permite digitalizar libros de ajedrez impresos a PGN/FEN con alta precisión (99,8-99,99 % de caracteres correctos en los conjuntos medidos), una tarea donde los OCR generalistas fallan sistemáticamente.
+El modelo de texto deriva de PP-OCRv6 medium de PaddlePaddle, reentrenado con un alfabeto de 225 caracteres que incluye símbolos ajedrecísticos, y se distribuye en formato ONNX con versiones de 31 MB (cuantizada) y 62 MB (precisión completa), más pesos PyTorch para reentrenamiento. La red de diagramas es un modelo pequeño de 3 MB entrenado desde cero sobre recortes de casillas de 64×64 píxeles.
+
+Su relevancia radica en que forma parte de un pipeline completo de digitalización de libros de ajedrez a PGN (el proyecto `chess-pdf-pgn`), una tarea donde los OCR generalistas fallan sistemáticamente y donde no existían alternativas abiertas específicas. El repo ocupa 0,2 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de reconocimiento de texto (base PP-OCRv6 medium) + red clasificadora de casillas; inferencia en ONNX |
+| Arquitectura | Red de reconocimiento de texto tipo CRNN/CTC (derivada de PP-OCRv6 medium) para texto; red convolucional de clasificación por casilla para diagramas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (entrada: líneas de 48 px de alto y ancho múltiplo de 8; diagramas de 64 casillas de 64×64 px) |
-| Tipos de cuantizacion | no disponible (se ofrecen versiones ONNX a precisión completa y un `.pt` de PyTorch) |
-| Idiomas soportados | inglés (texto latino con figurinas); cirílico no soportado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje); entrada de texto `[lines, 1, 48, width]` con width múltiplo de 8 |
+| Tipos de cuantizacion | ONNX cuantizado (31 MB) y ONNX a precisión completa (62 MB); pesos PyTorch (63 MB) |
+| Idiomas soportados | Inglés (alfabeto latino con figurinas); otros idiomas europeos no medidos; cirílico no soportado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`chess-text.onnx`, `chess-squares.onnx`, `chess-text-full.onnx`) y PyTorch (`chess-book-ocr-v7.pt`, `chess-book-ocr-squares-v2.pt`) |
+| Formato de pesos | ONNX (`chess-text.onnx`, `chess-squares.onnx`, `chess-text-full.onnx`) y PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La red de texto es PP-OCRv6 medium de PaddlePaddle, reentrenada sobre imágenes de líneas de notación de ajedrez generadas por programa con múltiples fuentes, diseños de figurinas y defectos de impresión y escaneo. La entrada es una imagen en escala de grises (de -1 a 1) de forma `[lines, 1, 48, width]` con ancho múltiplo de 8; la salida es `[lines, width/8, 226]` con puntuaciones antes de softmax, donde la clase 0 significa "nada" y las 225 restantes corresponden a `characters.json`. La decodificación es CTC (las respuestas repetidas en una fila cuentan una vez).
+El componente de texto es un fine-tuning de PP-OCRv6 medium de PaddlePaddle. Se modificó el alfabeto a 225 caracteres (incluyendo figurinas y signos de ajedrez), se cambió la entrada de color a escala de grises en los ficheros ONNX (rango -1 a 1) y se convirtió a ONNX. La salida es `[lines, width/8, 226]` con scores pre-softmax: la clase 0 significa "nada" y el resto corresponde a `characters.json`, decodificado con CTC. El reentrenamiento se hizo sobre imágenes de líneas generadas por programa con múltiples fuentes, diseños de figurinas y defectos simulados de impresión y escaneo.
 
-La red de diagramas se entrenó desde cero sobre casillas de diagramas de libros impresos. Su entrada es `[64, 2, 64, 64]`: un canal con la casilla y otro con la mediana de las 32 casillas de su mismo color en el diagrama (para representar cómo se ve una casilla vacía). La salida son 13 puntuaciones por casilla en el orden ` KQRBNPkqrbnp`. Los datos de entrenamiento no se distribuyen.
+La red de diagramas se entrenó desde cero sobre recortes de casillas de 64×64 píxeles. La entrada es `[64, 2, 64, 64]`: un canal con la casilla (0 papel, 1 tinta) y otro con la mediana de las 32 casillas del mismo color en el diagrama, que aporta contexto sobre el aspecto de una casilla vacía. La salida son 13 scores por casilla en el orden ` KQRBNPkqrbnp` (vacía, piezas blancas y negras). Los datos de entrenamiento no se distribuyen.
 
 ## Capacidades
 
-- Reconocimiento de líneas de notación de ajedrez impresa: movimientos, figurinas de piezas, marcas de anotación y signos de evaluación.
-- Reconocimiento de diagramas de tablero a FEN (clasificación de las 64 casillas en 13 clases).
-- Alfabeto de 225 caracteres con figurinas y signos de ajedrez.
-- Decodificación CTC para secuencias de texto variable.
-- Inferencia en CPU y GPU mediante ONNX Runtime; también hay pesos en PyTorch para reentrenamiento.
-- No genera texto ni dibuja nada: solo reconoce caracteres y piezas en una imagen.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje generativo).
+- Reconocimiento de líneas de notación ajedrecística impresa, incluidas figurinas de pieza y signos de evaluación.
+- Detección de marcas de anotación (!, ?, !?, ??).
+- Lectura de diagramas de tablero a FEN, casilla a casilla.
+- Decodificación CTC para secuencias de longitud variable.
+- Inferencia en CPU mediante ONNX Runtime (versión de precisión completa más rápida en procesador).
+- Reentrenamiento posible con los pesos PyTorch incluidos en `extras/`.
+- No genera texto ni dibuja: solo reconoce caracteres y piezas en una imagen ya recortada.
+- No soporta escritura manual, ni diagramas con casillas negras sólidas o impresos como fotografías, ni alfabeto cirílico.
 
 ## Casos de uso
 
-- Digitalización de libros de ajedrez a PGN: el programa `chess-pdf-pgn` usa `chess-text.onnx` (que ya incluye la red de diagramas) para convertir líneas de notación y diagramas en partidas y posiciones, aprovechando la precisión medida del 99,8-99,99 % en caracteres.
-- Extracción de posiciones de diagramas para bases de datos: `chess-squares.onnx` lee las 64 casillas y devuelve un FEN utilizable para indexar ejercicios o estudios de libros impresos.
-- Procesamiento de colecciones escaneadas: las pruebas sobre libros escaneados (293 y 102 líneas) muestran reconocimiento correcto de movimientos, figurinas y signos, adecuado para lotes de digitalización con revisión posterior.
-- Integración en pipelines de OCR de documentos: al ser ONNX, se puede incrustar en aplicaciones Python con `onnxruntime`, `numpy` y `pillow` sin GPU obligatoria.
-- Reentrenamiento o ajuste: los pesos PyTorch (`chess-book-ocr-v7.pt`, `chess-book-ocr-squares-v2.pt`) permiten adaptar el modelo a otros formatos de libro o fuentes tipográficas.
-- Extracción de anotaciones y evaluaciones: los signos `! ? !? ?? ± ∓ ⩲ ⩱ ∞` se reconocen como caracteres del alfabeto, útil para analizar comentarios de libros de ajedrez.
-- Captura de diagramas desde capturas de pantalla: para una sola imagen, el autor remite a ChessTal, que además localiza el tablero en la imagen.
+- Digitalización de libros de ajedrez a PGN: integrado en `chess-pdf-pgn`, que localiza líneas y diagramas en la página, pasa cada recorte por estas redes y reconstruye las partidas completas en PGN. Es el caso de uso principal y el que motivó el modelo.
+- Extracción de posiciones desde diagramas de libros: la red de casillas convierte un recorte de tablero en FEN, útil para reconstruir estudios, problemas y posiciones comentadas en publicaciones impresas.
+- Creación de corpus de ajedrez para entrenamiento o análisis: permite convertir bibliotecas de libros a PGN para alimentar motores, bases de datos o modelos de lenguaje especializados.
+- Análisis retrospectivo de partidas históricas: digitalizar colecciones de torneos antiguos para estudiar aperturas y variantes con motores modernos.
+- Indexación y búsqueda de contenido en bibliotecas de ajedrez: extraer texto y posiciones para construir índices consultables sobre una colección de PDFs.
+- Herramientas de accesibilidad: convertir notación con figurinas a texto plano o PGN para lectores que no interpretan símbolos gráficos.
+- Integración en aplicaciones de escritorio o CLI en Rust: el proyecto ofrece una librería en crates.io que descarga el modelo automáticamente, lo que facilita incrustar la conversión en herramientas propias.
+- Verificación de calidad en pipelines editoriales: detectar errores de transcripción en libros de ajedrez reeditados comparando el OCR con la notación esperada.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre líneas de libros reales con el programa alrededor de las redes:
+Resultados medidos por el autor sobre líneas de libros reales, con el programa completo alrededor de las redes:
 
-| Conjunto | Líneas | Caracteres correctos | Movimientos, figurinas y signos |
+| Conjunto | Líneas | Caracteres correctos | Jugadas, figurinas y signos |
 |---|---|---|---|
-| Libros nativos digitales, primer conjunto | 1.582 | 99,99 % | todos correctos |
-| Libros nativos digitales, segundo conjunto | 1.725 | 99,99 % | todos correctos |
+| Libros digitales nativos, primer conjunto | 1.582 | 99,99 % | todos correctos |
+| Libros digitales nativos, segundo conjunto | 1.725 | 99,99 % | todos correctos |
 | Libros escaneados | 293 | 99,81 % | todos correctos |
 | Otro libro escaneado | 102 | 99,96 % | todos correctos |
 
-Además, de 4.452 diagramas leídos, el 98,2 % da una posición que podría provenir de una partida. No hay verdad de referencia manual para los diagramas. Los dos conjuntos escaneados fueron transcritos por un modelo de IA y no han sido revisados por una persona; los conjuntos son pequeños y cabe esperar algunos errores en un libro completo.
+En diagramas, de 4.452 leídos, el 98,2 % produce una posición que podría provenir de una partida. No hay ground truth manual para diagramas. Los dos conjuntos escaneados fueron transcritos por un modelo de IA y no han sido revisados por una persona; los conjuntos son pequeños, por lo que cabe esperar algún error en un libro completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo ocupa unos 0,2 GB en el repositorio; `chess-text.onnx` pesa 31 MB y `chess-squares.onnx` 3 MB, por lo que la inferencia cabe en cualquier GPU consumer y también en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente. En CPU se recomienda `chess-text-full.onnx` (62 MB, precisión completa), que según el autor es más rápido en procesador.
-- Cabe en GPU consumer: sí, con margen amplio (RTX 4090, GTX 1660, etc.).
-- Opciones de despliegue: ONNX Runtime (`pip install onnxruntime numpy pillow`), con el script `example.py`; los pesos PyTorch permiten uso desde Python o reentrenamiento.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en CPU: viable y recomendada para el modelo de texto con `chess-text-full.onnx` (62 MB), ya que a precisión completa es más rápido en procesador que la versión cuantizada.
+- Inferencia en GPU: opcional; la versión `chess-text.onnx` (31 MB) está pensada para GPU.
+- VRAM estimada: muy baja, del orden de cientos de MB para el modelo de texto y decenas de MB para el de diagramas; no se publican cifras exactas.
+- Cabe en cualquier GPU de consumo e incluso en equipos sin GPU dedicada.
+- Despliegue: ONNX Runtime (dependencias `onnxruntime`, `numpy`, `pillow`), con ejemplo en `example.py`; también pesos PyTorch para entrenamiento o uso desde Python.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto/entrada | Rendimiento | Licencia |
-|---|---|---|---|---|---|
-| chess-book-ocr (este) | OCR especializado en ajedrez + lector de diagramas | 31 MB + 3 MB (ONNX) | Líneas de 48 px de alto; diagramas 64×64 px por casilla | 99,8-99,99 % caracteres correctos; 98,2 % diagramas válidos | Apache 2.0 |
-| PaddlePaddle/PP-OCRv6_medium_rec_safetensors | OCR genérico (modelo base) | no disponible | no disponible | no disponible en la información proporcionada | no disponible en la información proporcionada |
-| ChessTal (tuliovianna/chess-diagram-to-fen) | Diagrama a FEN con localización del tablero | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+No se han publicado comparativas con otros modelos en la información disponible. Como referencia contextual, el modelo base PP-OCRv6 medium de PaddlePaddle es un OCR generalista en inglés que no reconoce figurinas ni signos ajedrecísticos, y los OCR comerciales o abiertos generalistas (Tesseract, EasyOCR, PaddleOCR estándar) fallan en esos símbolos. No hay datos de benchmarks comparativos publicados en la ficha.
 
 ## Limitaciones y advertencias
 
-- Solo inglés con figurinas; otros idiomas europeos comparten alfabeto pero no se han medido; el cirílico no está soportado.
-- Los espacios junto a una figurina no son fiables: hay que ignorarlos al buscar movimientos.
-- Las figurinas con fuentes inusuales pueden leerse como otra pieza; la confianza del peor carácter ayuda a detectarlas.
-- Los diagramas con casillas negras sólidas o impresos como fotografías se leen mal.
-- No soporta escritura manuscrita.
-- Los conjuntos de evaluación escaneados no fueron revisados por una persona y son pequeños: cabe esperar errores en libros completos.
-- Las redes solo reconocen una línea o un diagrama ya recortado; localizar líneas, columnas y diagramas en la página es trabajo del programa que las rodea.
-- Licencia Apache 2.0 permite uso comercial; el proyecto no está afiliado a PaddlePaddle y es una versión modificada de PP-OCRv6 medium.
+- Solo inglés con figurinas; otros idiomas europeos comparten alfabeto pero no se han medido; cirílico no soportado.
+- Los espacios junto a una figurina no son fiables: deben ignorarse al buscar jugadas.
+- Figurinas con fuentes inusuales pueden leerse como otra pieza; la confianza del peor carácter ayuda a detectarlas.
+- Diagramas con casillas negras sólidas o impresos como fotografías se leen mal.
+- No soporta escritura manual.
+- Los conjuntos de evaluación escaneados no tienen verificación humana y son pequeños.
+- No hay ground truth manual para diagramas; el 98,2 % de posiciones plausibles no equivale a corrección exacta.
+- Las redes solo reconocen caracteres y piezas en recortes ya localizados; la segmentación de líneas, columnas y diagramas en la página es responsabilidad del programa que las rodea.
+- Licencia Apache 2.0 heredada de PP-OCRv6 medium; el proyecto no está afiliado a PaddlePaddle y debe conservarse la atribución correspondiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tuliovianna/chess-book-ocr
-- ChessTal (diagrama a FEN): https://huggingface.co/tuliovianna/chess-diagram-to-fen
+- Programa chess-pdf-pgn (GitHub): https://github.com/tuliovianna-lab/chess-pdf-pgn
+- Librería Rust chess-pdf-pgn: https://crates.io/crates/chess-pdf-pgn
+- Modelo relacionado chess-diagram-to-fen (ChessTal): https://huggingface.co/tuliovianna/chess-diagram-to-fen
 - Modelo base PP-OCRv6 medium: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_safetensors
-- PaddleOCR (repositorio): https://github.com/PaddlePaddle/PaddleOCR
-- Licencia Apache 2.0: https://huggingface.co/tuliovianna/chess-book-ocr/blob/main/LICENSE
+- Repositorio PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR

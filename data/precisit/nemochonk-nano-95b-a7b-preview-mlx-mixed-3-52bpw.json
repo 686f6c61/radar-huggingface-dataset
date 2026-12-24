@@ -5,7 +5,7 @@
   "author": "precisit",
   "url": "https://huggingface.co/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-3.52bpw",
   "created_at": "2026-12-19T11:33:36.000Z",
-  "updated_at": "2026-12-21T21:27:54.000Z",
+  "updated_at": "2026-12-23T15:15:52.000Z",
   "license": "mistral-5-ecosystem",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 236,
+  "downloads_30d": 307,
   "trending_score": 0,
   "parameters": 96862054623,
   "parameters_human": "96.86B",

@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Seshat Agent Mini es una variante ligera de Seshat Agent, desarrollada por PCL-RSI Lab y construida sobre el modelo base Qwen3.8-27B. El modelo se presenta como un agente orientado a ingenieria de software, programacion y razonamiento, impulsado por MetaEvo, el framework de Recursive Self-Improvement (RSI) del laboratorio. Segun la model card, no se ha realizado entrenamiento adicional ni actualizacion de pesos: las mejoras provienen del framework MetaEvo aplicado sobre el modelo base.
+Seshat Agent Mini es una variante ligera de Seshat Agent, publicada por PCL-RSI Lab en Hugging Face. Segun su model card, esta construida sobre Qwen3.8-27B y utiliza MetaEvo, un framework de mejora recursiva (Recursive Self-Improvement, RSI) del propio laboratorio. El modelo esta orientado a ingenieria de software, generacion de codigo y razonamiento.
 
-La relevancia del modelo radica en la mejora reportada sobre DeepSWE v1.1, donde pasa del 31,9% del modelo base en modo 0-shot al 86,7%, un incremento de 54,8 puntos porcentuales (aproximadamente 2,72 veces la tasa de exito original). El autor lo presenta como evidencia de que el enfoque RSI puede mejorar capacidades agenticas en modelos de menor escala.
+El dato mas llamativo de la model card es la mejora reportada en DeepSWE v1.1: pasa del 31,9 % del modelo base en modo 0-shot al 86,7 % con Seshat Agent Mini, lo que el autor presenta como un incremento de 54,8 puntos porcentuales y aproximadamente 2,72 veces la tasa de exito original. La model card afirma explicitamente que no se han realizado entrenamientos adicionales ni actualizaciones de pesos, por lo que la mejora procederia del framework meta-evolutivo que envuelve al modelo.
 
-La informacion publicada es muy limitada: no se detallan la arquitectura interna, el numero de parametros, la longitud de contexto, los idiomas soportados ni la licencia. El repositorio tiene 0 descargas y 5 likes en el momento de la consulta, y la model card anuncia un lanzamiento oficial de las versiones Seshat-agent-pro-v1 y Seshat-agent-mini-v1 para el 12/10/2026.
+La relevancia actual del proyecto radica en su propuesta de aumentar las capacidades agenticas de modelos de 27B sin reentrenar pesos, un planteamiento que, si se confirma de forma independiente, reduciria el coste de obtener agentes de codigo competitivos. La ficha se publica con informacion muy limitada: no hay datos de arquitectura detallados, licencia, idiomas ni pesos descargables, y la model card incluye principalmente una invitacion a una beta privada con acceso por API.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (construido sobre Qwen3.8-27B; arquitectura del base no detallada) |
-| Parametros totales | No disponible (el nombre del base sugiere 27B, sin confirmar) |
+| Arquitectura | No disponible (modelo base declarado: Qwen3.8-27B) |
+| Parametros totales | No disponible (base declarada de 27B) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | No disponible |
+| Formato de pesos | No disponible (no se publican pesos en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que Seshat Agent Mini se construye sobre Qwen3.8-27B y que esta impulsado por MetaEvo, un framework de Recursive Self-Improvement (RSI) del propio laboratorio. No se especifica si MetaEvo implica modificaciones en la arquitectura, en el prompt del sistema, en un bucle de auto-mejora en inferencia o en otra capa del pipeline agentico.
+La model card indica que Seshat Agent Mini se construye sobre Qwen3.8-27B y se ejecuta dentro de MetaEvo, un framework de mejora recursiva (RSI). El autor declara que **no hubo entrenamiento adicional ni actualizacion de pesos**: el comportamiento agentico adicional provendria del framework que orquesta al modelo base, no de un ajuste fino.
 
-El dato mas relevante es que, segun el autor, no hubo entrenamiento adicional ni actualizacion de pesos. Esto sugiere que las mejoras reportadas en DeepSWE v1.1 provienen de la aplicacion del framework MetaEvo sobre el modelo base, no de un fine-tuning clasico. No se proporcionan detalles sobre datos de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
+No se aportan detalles sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos, ni sobre tecnicas de alineacion como RLHF o DPO. Tampoco se describen innovaciones de inferencia como decodificacion especulativa o atencion lineal. La informacion disponible no permite verificar la arquitectura interna del modelo ni la metodologia concreta de MetaEvo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, orientado principalmente a tareas de ingenieria de software y programacion.
-- Capacidades agenticas: el modelo se presenta como un agente, con mejora sustancial en el benchmark DeepSWE v1.1, orientado a tareas de resolucion de problemas de software.
-- Razonamiento multi-paso: implícito en el enfoque agentico y en el framework RSI, aunque no se detallan mecanismos concretos.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento general, segun la descripcion del proyecto.
+- Ingenieria de software autonoma: la tarea principal declarada es la resolucion de tareas de codigo del mundo real.
+- Generacion y edicion de codigo en el contexto de tareas agenticas multi-paso.
+- Razonamiento iterativo orientado a la resolucion de problemas mediante el bucle de mejora de MetaEvo.
+- Soporte de tool calling y function calling: no disponible en la informacion.
 - Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Capacidades especiales (modo de razonamiento explicito, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Resolucion automatizada de issues en repositorios: el modelo puede emplearse como agente que interpreta una issue, navega el codigo y propone un parche. La mejora reportada en DeepSWE v1.1 (86,7% frente a 31,9% del base) lo hace adecuado para tareas de software engineering agentico.
-- Generacion y refactorizacion de codigo en pipelines de desarrollo: integrable como componente de un flujo CI/CD para sugerir cambios o corregir fallos detectados por tests, aprovechando su orientacion a programacion.
-- Asistente de depuracion multi-paso: el enfoque agentico permite encadenar pasos de diagnostico (leer logs, inspeccionar ficheros, proponer hipotesis) en lugar de responder en un unico turno.
-- Evaluacion comparativa de frameworks RSI: util para investigadores que quieran reproducir o contrastar el efecto de MetaEvo sobre un modelo base de escala media, dado que el autor reporta la linea base 0-shot.
-- Prototipado de agentes de codigo en entornos con recursos limitados: al ser una variante "mini" sobre un modelo de 27B (segun el nombre del base), puede desplegarse en infraestructura mas modesta que variantes mayores como Seshat Agent.
-- Generacion de tests y documentacion tecnica: tareas auxiliares de ingenieria de software que se benefician de un modelo afinado hacia codigo y razonamiento.
+- **Resolucion automatica de issues en repositorios**: el modelo puede abordar tareas tipo DeepSWE (reparacion de bugs y cambios en bases de codigo) en ciclos iterativos; el 86,7 % reportado en DeepSWE v1.1 lo situa como candidato para automatizar tareas de mantenimiento sobre pull requests.
+- **Agente de codigo en pipelines de desarrollo**: integrado via API en flujos de integracion continua, puede generar parches y validarlos contra la suite de tests del repositorio antes de abrir una pull request.
+- **Asistente de programacion con contexto de proyecto**: para equipos que necesitan un asistente que ejecute tareas completas (analizar, editar, ejecutar tests) en lugar de solo autocompletar codigo.
+- **Migracion y refactorizacion de codigo**: el enfoque iterativo permite aplicar transformaciones repetitivas y verificables sobre un repositorio, ejecutando el modelo repetidamente con validacion tras cada paso.
+- **Evaluacion de agentes de software**: el propio prototipo sirve como baseline para investigacion en RSI y agentes de codigo, especialmente para comparar frameworks de orquestacion sobre un mismo modelo base.
+- **Automatizacion de pruebas y generacion de casos**: el modelo puede generar tests para funciones existentes dentro del mismo bucle agente, usando la ejecucion de la suite como senal de correccion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base Model (0-shot) | Seshat Agent Mini | Mejora |
+| Benchmark | Modelo base (0-shot) | Seshat Agent Mini | Mejora |
 |---|---:|---:|---:|
-| DeepSWE v1.1 | 31,9% | 86,7% | +54,8 pp |
+| DeepSWE v1.1 | 31,9 % | 86,7 % | +54,8 pp (aprox. 2,72x) |
 
-El autor indica que la tasa de exito se multiplica por aproximadamente 2,72 respecto al modelo base. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Unicos resultados publicados en la model card. No se informan MMLU, HumanEval, GSM8K ni otras evaluaciones, ni resultados de modelos comparables. Las cifras provienen exclusivamente del autor y no se ha encontrado verificacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El nombre del modelo base (Qwen3.8-27B) sugiere un orden de magnitud de decenas de GB en precision completa, pero no se confirma el tamano real ni los formatos de cuantizacion soportados.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- **VRAM para inferencia**: no disponible de forma oficial. Tomando como referencia el tamano declarado del modelo base (27B parametros), una carga en BF16 requeriria aproximadamente 54 GB de VRAM; en cuantizacion de 8 bits, en torno a 27-30 GB, y en 4 bits, alrededor de 14-16 GB. Son estimaciones basadas en el tamano del modelo base, no datos publicados.
+- **GPU recomendadas**: no disponibles. Por tamano del base se necesitarian A100 80 GB o H100 para BF16; para cuantizacion de 8 bits, GPUs de 40-48 GB como A6000 o L40S.
+- **GPU de consumo**: una RTX 4090 (24 GB) podria alojar el modelo base solo con cuantizacion de 4 bits, sin datos verificados de rendimiento; el acceso actual es mediante API, no mediante descarga de pesos.
+- **Opciones de despliegue**: no disponibles. La model card no publica pesos ni integraciones con vLLM, llama.cpp, Ollama o TGI; el acceso anunciado es una beta privada con clave de API.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Seshat Agent Mini | No disponible (base Qwen3.8-27B) | No disponible | DeepSWE v1.1: 86,7% | No disponible | Hugging Face (PCL-RSI-lab) |
-| Seshat Agent | No disponible | No disponible | No disponible | No disponible | Hugging Face (PCL-RSI-lab) |
-| Qwen3.8-27B (base) | ~27B (segun nombre) | No disponible | DeepSWE v1.1: 31,9% (0-shot) | No disponible | No disponible |
+| Seshat Agent Mini | No disponible (base 27B) | No disponible | DeepSWE v1.1: 86,7 % | No disponible | Solo API en beta privada |
+| Seshat Agent | No disponible | No disponible | No disponible | No disponible | Repositorio en Hugging Face |
+| Qwen3.8-27B | 27B (modelo base) | No disponible | DeepSWE v1.1: 31,9 % (0-shot) | No disponible | No disponible en esta informacion |
 
-La unica comparativa con datos numericos es frente al modelo base Qwen3.8-27B en DeepSWE v1.1. No se dispone de informacion suficiente para comparar con alternativas de la misma categoria (mismo tamano o misma tarea agentica de software).
+No se proporcionan datos suficientes para una comparativa mas amplia con modelos de la misma categoria; no disponible.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: no se publican arquitectura, parametros, contexto, idiomas ni licencia, lo que impide evaluar su idoneidad para produccion.
-- Licencia no disponible: no puede confirmarse si se permite uso comercial; debe consultarse con el autor antes de cualquier despliegue.
-- Un unico benchmark: la mejora se reporta solo en DeepSWE v1.1; no hay evidencia de generalizacion a otras tareas de codigo o razonamiento.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en tareas de codigo y agenticas el riesgo es relevante y no hay datos al respecto.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Estado del lanzamiento: la model card anuncia un lanzamiento oficial de las versiones pro-v1 y mini-v1 para el 12/10/2026, por lo que el repositorio actual puede corresponder a una version preliminar.
-- Repositorio con 0 descargas y 5 likes: no hay evidencia de uso comunitario ni validacion independiente de los resultados.
-- Dependencia de MetaEvo: al no haber entrenamiento adicional, el comportamiento depende del framework RSI; no se detalla como se aplica ni si requiere infraestructura adicional en inferencia.
+- **Datos ausentes**: la model card no especifica licencia, idiomas, contexto, formatos de pesos ni arquitectura detallada, lo que impide evaluar el modelo para uso en produccion.
+- **Sin pesos publicados**: el acceso anunciado es mediante API y beta privada por solicitud de correo; no es un modelo descargable en el sentido habitual de open source.
+- **Resultados no verificados**: la unica metrica (DeepSWE v1.1, 86,7 %) procede del propio autor, sin evaluacion independiente ni reproducibilidad publica; conviene tratarla con cautela.
+- **Riesgo de alucinacion**: inherente a modelos de lenguaje; no hay informacion especifica sobre mitigaciones.
+- **Sesgos**: no se documentan sesgos conocidos por la ausencia de documentacion tecnica.
+- **Restricciones de licencia**: desconocidas; no puede asumirse uso comercial permitido.
+- **Nombre y versionado inconsistentes**: la model card mezcla referencias a Seshat-Engineer-Pro-v1, Seshat-Engineer-Mini-v1 y Seshat Agent Mini, lo que anade incertidumbre sobre que version corresponde al repositorio.
+- **Fecha y alcance**: el proyecto se presenta en 2026 como beta privada; no hay evidencia de soporte a largo plazo ni de actualizaciones de pesos.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/PCL-RSI-lab/Seshat-agent-mini
-- Seshat Agent (variante mayor): https://huggingface.co/PCL-RSI-lab/Seshat-agent
+- Repositorio en Hugging Face: https://huggingface.co/PCL-RSI-lab/Seshat-agent-mini
+- Modelo relacionado (Seshat Agent): https://huggingface.co/PCL-RSI-lab/Seshat-agent
 - Organizacion PCL-RSI Lab: https://huggingface.co/PCL-RSI-lab
+- Sitio oficial: https://seshat-ai.org/
+- Guia de integracion de API: https://seshat-ai.org/api_instruct
 - Contacto: seshat.ai2026@gmail.com

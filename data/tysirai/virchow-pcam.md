@@ -2,95 +2,111 @@
 
 ## Resumen
 
-Virchow-PCam es un clasificador binario de imagenes de patologia computacional publicado por tysirai (TysirAI) sobre el encoder Virchow de Paige AI. El modelo recibe un parche de imagen histologica de PCam (PatchCamelyon) y devuelve logits, probabilidades y la etiqueta predicha para la tarea de detectar tejido metastasico en el centro del parche (2 clases). No es un modelo generativo ni un LLM: es una cabeza de clasificacion lineal acoplada a un encoder congelado.
+Virchow-PCam es un modelo de clasificación multiclase de imágenes histopatológicas publicado por TysirAI bajo el identificador `tysirai/Virchow-PCam`. Reutiliza el encoder congelado del modelo fundacional de patología computacional Virchow (Paige AI / Vorontsov et al., Nature Medicine 2024) y le antepone una cabeza lineal para la detección de tejido metastásico en el centro de los parches del dataset PCam (PatchCamelyon), una tarea de dos clases.
 
-Tecnicamente, el modelo es un grafo "hosted" de la libreria `tysirai` que carga los pesos del encoder original `paige-ai/Virchow` desde su propio repositorio (commit `19eebc84`) y aplica una regresion logistica entrenada con scikit-learn sobre caracteristicas estandarizadas. El repositorio de tysirai solo contiene la cabeza lineal; los pesos del encoder no se copian. El modelo reporta una accuracy de 0,930 y un AUROC de 0,982 en el split oficial de validacion de PCam.
+El paquete se distribuye como modelo alojado ("hosted") mediante la librería `tysirai`: el repositorio solo contiene la cabeza lineal y el grafo que carga los pesos originales de `paige-ai/Virchow` en un commit concreto, verificando su SHA-256. El pipeline declarado es `medical/classification/multiclass`, la licencia es Apache-2.0 (código y pesos) y los datos de entrenamiento de la cabeza se publican como CC0-1.0.
 
-Su relevancia es acotada pero concreta: sirve como referencia reproducible de un pipeline de clasificacion histologica con un foundation model de patologia, con licencia Apache-2.0 en codigo y pesos, y datos de entrenamiento bajo CC0-1.0. Esta marcado explicitamente como "research use only; not for diagnosis".
+Es relevante porque demuestra un patrón habitual en patología computacional: adaptar un backbone ViT grande y congelado a una tarea clínica concreta mediante un clasificador ligero entrenado sobre 262.144 parches, manteniendo el encoder intacto y una licencia permisiva. El autor reporta accuracy de 0,930 y AUROC de 0,982 en el split de test oficial de PCam, con una ventana de confianza del 95 % de 0,927 a 0,933 en accuracy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Virchow (paige-ai/Virchow) congelado + cabeza de regresion logistica lineal (scikit-learn) |
-| Parametros totales | No disponible (el repo solo contiene la cabeza lineal; el encoder se carga externamente) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision por parche, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (tarea de vision, sin entrada de texto) |
+| Arquitectura | Encoder ViT congelado (paige-ai/Virchow, ViT-B/16 segun la model card) con cabeza de regresion logistica lineal |
+| Parametros totales | no disponible (el repo pesa 0,0 GB; solo aloja la cabeza lineal, los pesos del encoder se cargan desde paige-ai/Virchow) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de vision por parches; no aplica contexto textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (no se reporta capa linguistica) |
 | Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento CC0-1.0 |
-| Formato de pesos | safetensors (cabeza en el repo tysirai; encoder en `paige-ai/Virchow`) |
+| Formato de pesos | safetensors (encoder externo en paige-ai/Virchow; el repo contiene solo la cabeza) |
+
+Interfaz declarada:
+
+| Slot | Nombre | Tipo |
+|---|---|---|
+| In | `images` | image |
+| Out | `cls:logits` | Tensor(B, C) [cls.logits] |
+| Out | `cls:probs` | Tensor(B, C) [cls.probs] optional |
+| Out | `cls:label` | Tensor(B) int64 [cls.label] optional |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de dos etapas. La primera es el encoder `paige-ai/Virchow` en su version original, cargado desde el repositorio de Paige AI en el commit `19eebc84ae33e79f1b2d866e6ff90ae50e522f9a` y verificado por SHA-256. La segunda es una cabeza de regresion logistica de scikit-learn aplicada sobre caracteristicas estandarizadas, con la estandarizacion plegada dentro de la cabeza. El encoder permanece congelado durante todo el entrenamiento.
+El modelo es un clasificador de imagen binario de dos clases (tejido metastásico en el centro del parche frente a tejido normal) construido sobre el encoder fundacional Virchow. El encoder es un Vision Transformer (la model card menciona ViT-B/16 en el contexto de los benchmarks de CPU) preentrenado por Paige AI sobre diapositivas digitales de patología de origen no divulgado, y se mantiene congelado durante el ajuste.
 
-La cabeza se entreno con el split de entrenamiento de PCam (262.144 parches) y el hiperparametro C = 0,001 se selecciono por accuracy en el split oficial de validacion. El protocolo de datos es `histo/pcam@v1` y la receta de entrenamiento es `probe/1` (`src/tysirai/packs/histo/recipes/virchow-pcam-v1.yaml`). Los datos de preentrenamiento del encoder son diapositivas no divulgadas de Paige AI. No se documenta uso de RLHF, DPO ni tecnicas de decodificacion especulativa, ya que no es un modelo generativo.
+La cabeza es una regresión logística de scikit-learn entrenada sobre features estandarizadas (la estandarización va plegada dentro de la cabeza) con `C = 0.001`, sobre el split de entrenamiento oficial de PCam (262.144 parches). El valor de `C` se seleccionó maximizando la accuracy en el split de validación oficial. No se reporta RLHF, DPO ni ajuste fino del encoder; el protocolo se denomina `probe/1` y la receta vive en `src/tysirai/packs/histo/recipes/virchow-pcam-v1.yaml`. El modelo se publica como grafo de inferencia con slots de entrada y salida tipados (`cls:logits`, `cls:probs`, `cls:label`), lo que permite auditar la fidelidad numérica de la implementación: tolerancias de 0,05 en logits y 0,01 en probabilidades.
 
 ## Capacidades
 
-- Clasificacion binaria de parches histologicos de PCam: tejido metastasico en el centro del parche frente a tejido no metastasico.
-- Salida de logits (`cls:logits`, tensor `Tensor(B, C)`), probabilidades opcionales (`cls:probs`) y etiqueta opcional (`cls:label`, `Tensor(B)` int64).
-- Entrada exclusivamente de imagen (`images`); no acepta texto ni audio.
-- Inferencia por lotes (`B` en las dimensiones de salida).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni modo de razonamiento extendido.
-- Verificacion de integridad de pesos del encoder mediante SHA-256 en tiempo de carga.
+- Clasificación binaria de parches histopatológicos de PCam en dos clases (metástasis en tejido central frente a normal).
+- Devuelve logits, probabilidades opcionales y etiqueta predicha en un único grafo de inferencia.
+- Extracción de features mediante el encoder Virchow congelado, reutilizable para otras tareas de patología si se accede a la salida del nodo `enc`.
+- Procesamiento por lotes: la interfaz tipada `images` produce tensores con dimensión de batch `B`.
+- Inferencia en GPU recomendada (autocast en float16); la model card informa de problemas de precisión reducida en CPU con algunas implementaciones de PyTorch.
+- Soporte de `tool calling`, agentes, razonamiento multi-paso, modo de razonamiento (*thinking*) y capacidades multilingües, de audio o de texto: no disponibles; el modelo es exclusivamente de clasificación de imagen.
 
 ## Casos de uso
 
-- Clasificacion de parches de biopsia en investigacion de metastasis ganglionar: el modelo recibe parches de PCam y devuelve la probabilidad de tejido metastasico, util como linea base reproducible en estudios de patologia computacional.
-- Evaluacion comparativa de encoders de patologia: al usar Virchow congelado con una sonda lineal estandar, permite medir la calidad de las representaciones del encoder frente a otras alternativas bajo el mismo protocolo (`histo/pcam@v1`).
-- Prototipado de pipelines de analisis histologico: la interfaz `tysirai.load("hf://tysirai/Virchow-PCam@v1")` con salidas `cls:logits`, `cls:probs` y `cls:label` facilita integrar el clasificador en notebooks y scripts de investigacion.
-- Filtrado previo en conjuntos de diapositivas: usar el clasificador para priorizar parches con alta probabilidad de metastasis antes de revision manual o de modelos mas costosos.
-- Validacion de infraestructura de modelos "hosted": el grafo carga pesos externos desde `paige-ai/Virchow` con verificacion SHA-256, lo que sirve para probar flujos de carga de pesos remotos y control de integridad.
-- Docencia y reproduccion de experimentos: la receta `probe/1` y el protocolo `histo/pcam@v1` documentados permiten reproducir el entrenamiento de la sonda lineal sobre PCam con un encoder congelado.
+- Investigación en patología computacional con PCam: evaluación de clasificadores de parches sobre el split de test oficial para validar metodologías de detección de metástasis en ganglio linfático con métricas comparables (accuracy, AUROC, balanced accuracy, F1 macro).
+- Preprocesado de diapositivas digitales completas (WSI): dado que PCam trabaja con parches de 96×96 píxeles ampliados a la escala de referencia, el modelo puede usarse para filtrar regiones candidatas antes de pasar a un modelo de mayor nivel, reduciendo el número de parches a inspeccionar.
+- Aprendizaje por transferencia y sondas lineales: como ejemplo reproducible de congelar un backbone de Virchow y entrenar únicamente una regresión logística, sirve como referencia para diseñar nuevos experimentos de patología con datos propios y anotaciones densas.
+- Verificación de pipelines de inferencia: los slots tipados y las tolerancias de fidelidad (atol 0,05/0,01) permiten comprobar que una reimplementación del grafo coincide numéricamente con la referencia en entornos de evaluación.
+- Docencia y formación en patología digital: demostración práctica de un flujo completo de preentrenamiento masivo más ajuste ligero con licencia Apache-2.0 y datos de patología CC0-1.0, útil para proyectos de aula sin coste de licencias.
+- Integración en herramientas de investigación que necesiten una cabeza binaria ligera sobre features de Virchow sin desplegar un clasificador completo desde cero; útil para pilotos internos controlados y para comparativas de modelos de clasificación de tejido metastásico.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (protocolo `histo/pcam@v1`, split oficial de validacion):
+Resultados declarados por el autor (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Accuracy | 0,930 (intervalo del 95 %: 0,927 a 0,933) |
-| AUROC | 0,982 |
-| Balanced accuracy | 0,930 |
+| Dataset | Split | Metrica | Valor |
+|---|---|---|---|
+| PCam (`tysirai/PatchCamelyon-Cls@v1`) | test | accuracy | 93,02 % |
+| PCam (`tysirai/PatchCamelyon-Cls@v1`) | test | auroc | 98,17 % |
+| PCam (`tysirai/PatchCamelyon-Cls@v1`) | test | balanced_accuracy | 93,02 % |
+| PCam (`tysirai/PatchCamelyon-Cls@v1`) | test | f1_macro | 93,00 % |
+| histo/pcam@v1 average (`Histopathology-PCam-Leaderboard-results@2026.2`) | test | accuracy (media) | 93,02 % |
+| histo/pcam@v1 average (`Histopathology-PCam-Leaderboard-results@2026.2`) | test | auroc (media) | 98,17 % |
+| histo/pcam@v1 average (`Histopathology-PCam-Leaderboard-results@2026.2`) | test | balanced_accuracy (media) | 93,02 % |
+| histo/pcam@v1 average (`Histopathology-PCam-Leaderboard-results@2026.2`) | test | f1_macro (media) | 93,00 % |
 
-No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
+La model card añade una ventana de confianza del 95 % para accuracy de 0,927 a 0,933. El resto de resultados de benchmark (MMLU, HumanEval, GSM8K y similares) no aplica o no está publicado; el run de referencia es `a78f4f4363e91a4f` del board `TysirAI histo-pcam board 2026.2`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del encoder Virchow no se especifica en la informacion proporcionada y el repositorio de tysirai solo contiene la cabeza lineal (0,0 GB).
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga mediante la libreria `tysirai` (`tysirai.load("hf://tysirai/Virchow-PCam@v1")`), que descarga el encoder desde `paige-ai/Virchow` en el commit `19eebc84`. No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Requisito adicional: el repositorio `paige-ai/Virchow` esta restringido (gated); es necesario aceptar sus terminos en el Hub y configurar un token de Hugging Face para cargar los pesos del encoder.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un ViT-B/16 con cabeza lineal y parches pequeños, los requisitos dependen del encoder cargado desde `paige-ai/Virchow` y del tamaño de batch, no del repositorio del modelo (0,0 GB).
+- GPU recomendadas: no disponible en la model card; el autor indica que el modelo está pensado para GPU y que en CPU la precisión float16 era unas diez veces más lenta que float32 en ViT-B/16 con torch 2.15.
+- Cabeza en consumer GPU: la cabeza lineal es trivial; el cuello de botella es el encoder ViT que se descarga aparte y no se describe en la model card.
+- Opciones de despliegue: la librería propia `tysirai` (`tysirai.load("hf://tysirai/Virchow-PCam@v1")`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y dado que es un clasificador de imagen no son aplicables.
+- Latencia y throughput: no disponibles. Se menciona que en CPU con autocast float16 el encoder iba aproximadamente diez veces más lento que float32; el autor recomienda fijar `dtype` a float32 en el nodo `enc` cuando se ejecute en CPU y advierte de fallos por instrucción ilegal en algunos kernels de precisión reducida de PyTorch.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en PCam | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/Virchow-PCam | No disponible (encoder externo + cabeza lineal) | No aplica | Accuracy 0,930; AUROC 0,982 | Apache-2.0 (codigo y pesos); datos CC0-1.0 | Hub de Hugging Face; encoder gated en `paige-ai/Virchow` |
-| paige-ai/Virchow | No disponible | No aplica | No disponible | Apache-2.0 | Hub de Hugging Face (gated) |
-| Otras sondas lineales sobre PCam | No disponible | No aplica | No disponible | No disponible | No disponible |
+| tysirai/Virchow-PCam | no disponible | no disponible | accuracy 93,02 %, AUROC 98,17 % (datos del autor) | Apache-2.0 | Hub, carga externa de paige-ai/Virchow |
+| paige-ai/Virchow (encoder fundacional) | no disponible | no disponible | no disponible | Apache-2.0 | Hub, acceso restringido (gated) |
+| Otros modelos de PCam | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | no disponible |
 
-No se dispone de datos comparativos publicados en la informacion proporcionada para otros clasificadores de PCam.
+No se han incluido cifras de modelos comparables porque la información proporcionada no las contiene. La comparación relevante es con el encoder original Virchow: Virchow-PCam reutiliza su representación congelada y añade una cabeza logística entrenada específicamente para PCam, sin modificar pesos del backbone.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo en investigacion: la model card indica explicitamente "research use only; not for diagnosis". No debe emplearse en diagnostico clinico.
-- Sesgos conocidos: no disponibles. El entrenamiento se limita al split de PCam y a las diapositivas no divulgadas del preentrenamiento de Virchow.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion; la accuracy reportada es 0,930, no perfecta.
-- Limitaciones de contexto o idioma: el modelo solo procesa imagenes de parches; no acepta texto ni otros idiomas.
-- Restricciones de licencia: codigo y pesos bajo Apache-2.0 y datos de entrenamiento bajo CC0-1.0, pero el encoder `paige-ai/Virchow` es un repositorio gated cuyos terminos deben aceptarse por separado.
-- Dependencia externa: el modelo no es autocontenido; requiere acceso a `paige-ai/Virchow` en el commit `19eebc84` y un token de Hugging Face. Si el repositorio cambia o se restringe, la carga puede fallar.
-- Fidelidad numerica: la model card declara tolerancias de fidelidad (`atol` 0,05 para `cls:logits` y 0,01 para `cls:probs`), lo que implica que las salidas pueden variar ligeramente entre ejecuciones o implementaciones.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente por la comunidad.
+- Uso exclusivo de investigación: la model card indica explícitamente que no es para diagnóstico clínico ni para uso asistencial sin validación adicional.
+- El repositorio no aloja los pesos del encoder: la carga se hace desde `paige-ai/Virchow` en el commit `19eebc84ae33e79f1b2d866e6ff90ae50e522f9a`, un repositorio con acceso controlado; hay que aceptar sus condiciones en el Hub y configurar un token de Hugging Face.
+- Solo se publica la cabeza lineal; el entrenamiento y la evaluación completos requieren descargar el encoder externo y verificar su SHA-256, como hace el grafo de TysirAI.
+- Sesgos y dominios: el entrenamiento de la cabeza se limita al split PCam de 262.144 parches, con dos clases y un protocolo concreto; el comportamiento fuera de ese dominio (otras coloraciones, otros aumentos o scanners) no está documentado.
+- Calibración y métricas: el AUROC (0,982) es alto, pero accuracy y balanced accuracy coinciden en 0,930, lo que sugiere una distribución razonablemente equilibrada en test; no se reporta análisis de calibración ni de subgrupos.
+- Rendimiento en CPU: la model card advierte de una desaceleración aproximada de diez veces con autocast float16 y de posibles cuelgues por instrucción ilegal en kernels de precisión reducida; usar float32 en el nodo `enc`.
+- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero el clasificador puede producir falsos positivos o negativos en parches fronterizos; no está diseñado para cuantificar incertidumbre clínica sin calibración adicional.
+- Datos de patología: los datos de entrenamiento de la cabeza son CC0-1.0, pero el preentrenamiento del encoder procede de diapositivas no divulgadas de Paige AI; conviene revisar sus términos antes de reutilizarlo en productos.
+- Idiomas: no se declaran idiomas soportados; el modelo no procesa texto ni conversación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/Virchow-PCam
-- Encoder original: https://huggingface.co/paige-ai/Virchow
-- Pesos del encoder (commit fijado): https://huggingface.co/paige-ai/Virchow/resolve/19eebc84ae33e79f1b2d866e6ff90ae50e522f9a/model.safetensors
-- Paper: Vorontsov et al., "A foundation model for clinical-grade computational pathology and rare cancers detection", Nature Medicine, 2024.
+- Encoder original Virchow (Paige AI): https://huggingface.co/paige-ai/Virchow
+- Pesos del encoder en el commit fijado: https://huggingface.co/paige-ai/Virchow/resolve/19eebc84ae33e79f1b2d866e6ff90ae50e522f9a/model.safetensors
+- Dataset de entrenamiento de la cabeza: https://huggingface.co/datasets/tysirai/PatchCamelyon-Cls
+- Resultados del leaderboard PCam: https://huggingface.co/datasets/tysirai/Histopathology-PCam-Leaderboard-results/tree/2026.2
+- Paper de referencia: Vorontsov et al., "A foundation model for clinical-grade computational pathology and rare cancers detection", Nature Medicine, 2024.
+- Receta de ajuste (referenciada en la model card): `src/tysirai/packs/histo/recipes/virchow-pcam-v1.yaml`

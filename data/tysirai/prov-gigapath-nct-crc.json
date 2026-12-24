@@ -40,12 +40,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Prov-GigaPath | Model Catalog | Microsoft Foundry",
-      "url": "http://go/v1/AWZQ8tQFRGUbayiyUAGsshgQR3YLYLklG3AKy6Meg1MiliZnRNUOsz5je9JDfBOfkG2PovqIH0y4Ec_0WWjgMFRHMOKmavHQ4ZJpCCFPa8EUKyVgiK5mC27vfgAUmorO4BCaqGPZNJU4SyusaCqls4ALvwyQaz1xHLIiSvpAYmzyPKjFkkG-bQSvHeKcHsvX15y8aftgmzUIecynOwUNCwC3UgI",
-      "snippet": "Here we present Prov-GigaPath, a whole-slide pathology foundation model pretrained on 1.3 billion 256 × 256 pathology image tiles in 171,189 whole…"
+      "task": null,
+      "dataset": "CRC-VAL-HE-7K",
+      "metric": "balanced_accuracy",
+      "value": 95.75
+    },
+    {
+      "task": null,
+      "dataset": "CRC-VAL-HE-7K",
+      "metric": "accuracy",
+      "value": 96.75
+    },
+    {
+      "task": null,
+      "dataset": "CRC-VAL-HE-7K",
+      "metric": "f1_macro",
+      "value": 95.44
+    },
+    {
+      "task": null,
+      "dataset": "histo/crc@v1 average",
+      "metric": "accuracy, average",
+      "value": 96.75
+    },
+    {
+      "task": null,
+      "dataset": "histo/crc@v1 average",
+      "metric": "balanced_accuracy, average",
+      "value": 95.75
+    },
+    {
+      "task": null,
+      "dataset": "histo/crc@v1 average",
+      "metric": "f1_macro, average",
+      "value": 95.44
     }
-  ]
+  ],
+  "sources": []
 }

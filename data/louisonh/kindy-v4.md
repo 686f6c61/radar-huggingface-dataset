@@ -2,95 +2,108 @@
 
 ## Resumen
 
-Kindy v4 es una familia de modelos de clasificación multi-etiqueta en chino para moderación de contenido en foros y comunidades. Lo desarrolla LouisonH y se publica bajo licencia CC BY 4.0. El modelo resuelve la detección simultánea de ocho categorías de infracción (`violence_extremism`, `sexual_content`, `self_harm`, `unethical_behavior`, `hate_speech`, `pii`, `political_sensitive`, `advertising`) más una etiqueta `normal`, mediante cabezas con activación sigmoide y umbrales calibrados por clase.
+Kindy v4 es una familia de modelos de clasificación multi-etiqueta en chino para la moderación de contenido en comunidades en línea, desarrollada por LouisonH. El modelo resuelve un problema concreto: detectar de forma automática y simultánea ocho tipos de infracción (violencia y extremismo, contenido sexual, autolesión, conducta no ética, discurso de odio, datos personales, contenido político sensible y publicidad) más una clase `normal`, mediante cabeceras sigmoid independientes con umbrales calibrados por categoría.
 
-La familia incluye un modelo profesor de 102,27 M de parámetros (roberta-base de 12 capas) y cuatro estudiantes destilados de dos tamaños: 45,57 M (roberta-base truncado a 4 capas) y 12,28 M (electra-small de 12 capas), cada uno entrenado con datos reales o con una mezcla de reales y destilados. La versión recomendada para despliegue es `v4_roberta_L4_mix`, con un ONNX INT8 de 45,3 MB; la variante ligera `v4_electra_mix` ocupa 12,8 MB en INT8.
+La familia incluye un profesor basado en roberta-base de 12 capas (102,27 M de parámetros) y cuatro estudiantes destilados de dos tamaños: roberta-base truncado a 4 capas (45,57 M) y electra-small (12,28 M), cada uno en variante entrenada solo con datos reales o mixta con datos destilados. El modelo recomendado para despliegue es `v4_roberta_L4_mix` (45,57 M; ONNX INT8 de 45,3 MB), y existe una versión cuantizada W8 del profesor que ocupa 166 MB en RSS.
 
-El interés actual del modelo radica en su enfoque operativo: separa los casos sensibles (`self_harm` y `political_sensitive`) hacia revisión humana en lugar de rechazo automático, y publica umbrales calibrados sobre 1.912 muestras reales de validación, lo que facilita integrarlo en pipelines de moderación con tasas de falsos positivos controladas.
+Su relevancia actual radica en que ofrece una alternativa ligera de despliegue en CPU (onnxruntime + tokenizers, sin `transformers`) con umbrales calibrados sobre validación real y una ruta de revisión humana para las categorías sensibles, lo que permite integrar filtrado en tiempo real en plataformas con presupuestos de memoria muy ajustados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (roberta-base 12L para el profesor; roberta-base truncado a 4L y electra-small 12L para los estudiantes) |
-| Parametros totales | 102,27 M (teacher); 45,57 M (roberta_L4); 12,28 M (electra) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (max_length usado en el ejemplo de inferencia) |
-| Tipos de cuantizacion | INT8 ONNX (disponible para `v4_electra_mix` y `v4_roberta_L4_mix`); checkpoints PyTorch en precisión original |
-| Idiomas soportados | Chino (zh) |
-| Licencia | CC BY 4.0 (permite uso comercial con atribución) |
-| Formato de pesos | PyTorch `.pt` (state_dict + metadatos), ONNX INT8, JSON de metadatos con `calibrated_thresholds` |
+| Arquitectura | Transformer encoder (familia roberta-base y electra-small); clasificación multi-etiqueta con 9 cabeceras sigmoid |
+| Parametros totales | 102,27 M (v4_teacher); 45,57 M (roberta_L4_mix y roberta_L4_real); 12,28 M (electra_mix y electra_real) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (max_length en el ejemplo de inferencia) |
+| Tipos de cuantizacion | INT8 ONNX (ORT CPU); W8 weight-only (INT8 en almacenamiento, cómputo en float32, bloque 128) |
+| Idiomas soportados | zh (chino) |
+| Licencia | CC BY 4.0 (uso comercial permitido con atribución) |
+| Formato de pesos | PyTorch checkpoint (`.pt`), ONNX INT8 (`.onnx`), ONNX W8 (`.onnx` + `.data`) |
 
 ## Arquitectura y entrenamiento
 
-La familia se basa en encoders tipo BERT/RoBERTa con una cabeza de clasificación multi-etiqueta de 9 salidas y activación sigmoide independiente por etiqueta. El profesor emplea `hfl/chinese-roberta-wwm-ext` completo (12 capas, 102,27 M de parámetros). Los estudiantes usan dos bases: `hfl/chinese-roberta-wwm-ext` truncado a 4 capas (45,57 M) y `hfl/chinese-electra-180g-small-discriminator` (12,28 M), ambas con licencia Apache-2.0.
+La familia se organiza en torno a dos backbones (`hfl/chinese-roberta-wwm-ext` y `hfl/chinese-electra-180g-small-discriminator`, ambos Apache-2.0) y dos estrategias de destilación. El profesor es un roberta-base de 12 capas; los estudiantes roberta son el mismo backbone truncado a 4 capas, y los estudiantes electra son electra-small de 12 capas. Cada estudiantes existe en dos versiones: `real` (solo datos reales, 17.201 muestras de entrenamiento: COLD 12.303 + 0o0 4.523 + o0o_review 375) y `mix` (29.767 muestras: 17.201 reales + 12.702 destiladas, sin solapamiento con los benchmarks). La validación es de 1.912 muestras íntegramente reales.
 
-El entrenamiento parte de dos conjuntos: `v4_real` con 17.201 ejemplos de entrenamiento (12.303 de COLD, 4.523 de 0o0 y 375 de o0o_review) y 1.912 ejemplos reales de validación; y `v4_mix` con 29.767 ejemplos (los 17.201 reales más 12.702 destilados), sin solapamiento con los benchmarks. El pipeline de anotación combina dos profesores, un proceso de destilación en cuatro niveles con control de calidad y filtrado de confianza OOF a 5 folds que eliminó 136 muestras sintéticas. Los umbrales por clase se calibraron individualmente sobre las 1.912 muestras de validación real.
+El entrenamiento empleó fusión de etiquetas de dos profesores, control de calidad de destilación en cuatro niveles y filtrado de confianza con out-of-fold de 5 pliegues (se descartaron 136 muestras sintéticas). La salida son 9 probabilidades sigmoid con umbrales por categoría calibrados sobre la validación real (`calibrated_thresholds` en los JSON de metadatos). La versión W8 exige recalcular los umbrales sobre la validación. No se documenta uso de RLHF ni DPO; el modelo es un clasificador supervisado, no generativo.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de texto en chino con 9 salidas simultáneas (8 categorías de infracción más `normal`).
-- Detección de violencia y extremismo, contenido sexual, autolesión, conductas no éticas, discurso de odio, información personal identificable (PII), contenido político sensible y publicidad no deseada.
-- Umbrales calibrados por categoría incluidos en los JSON de metadatos, lo que permite ajustar sensibilidad por clase sin reentrenar.
-- Enrutamiento de zona gris: las categorías `self_harm` y `political_sensitive` están diseñadas para revisión humana y no para rechazo automático.
-- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio: es un clasificador puro.
-- Soporte multilingüe limitado al chino; el propio autor advierte que en inglés el modelo tiende a predecir `safe`.
+- Clasificación multi-etiqueta en chino de contenido generado por usuarios: 8 categorías de infracción más `normal`.
+- Detección simultánea de varias etiquetas por documento mediante cabeceras sigmoid independientes.
+- Umbrales calibrados por categoría para ajustar precisión y exhaustividad por separado.
+- Enrutado a revisión humana para `self_harm` y `political_sensitive`, que no se rechazan automáticamente.
+- Inferencia en CPU de bajo consumo sin `transformers` (onnxruntime + tokenizers) mediante `light_infer.py`.
+- Despliegue con ONNX INT8 (12,8 MB electra; 45,3 MB roberta L4) y W8 (166 MB RSS en el profesor).
+- Sin soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio: es un clasificador de texto.
 
 ## Casos de uso
 
-- Moderación de foros y comunidades en chino: el modelo evalúa cada publicación con una pasada de encoder (hasta 512 tokens) y devuelve probabilidades por categoría; aplicando los umbrales calibrados se obtiene una decisión por etiqueta en una sola inferencia.
-- Filtrado previo de PII en pipelines de ingesta: la etiqueta `pii` permite marcar publicaciones con datos personales antes de almacenarlas o indexarlas, evitando exponer información sensible en bases de datos de entrenamiento o búsqueda.
-- Revisión asistida de contenido político sensible: al no rechazar automáticamente `political_sensitive`, el modelo puede usarse para priorizar la cola de revisión humana en lugar de bloquear, reduciendo falsos positivos en discusión legítima.
-- Detección de autolesión con derivación a moderadores: la categoría `self_harm` se enruta a revisión humana, lo que encaja en protocolos de seguridad que requieren intervención manual antes de cualquier acción.
-- Clasificación de publicidad y spam en comunidades: la etiqueta `advertising` permite filtrar promociones no autorizadas en foros de discusión sin bloquear contenido legítimo de usuarios.
-- Despliegue en CPU con ONNX INT8: la variante `v4_electra_mix_int8.onnx` (12,8 MB) o `v4_roberta_L4_mix_int8.onnx` (45,3 MB) puede ejecutarse con ONNX Runtime en CPU para moderación de alto volumen donde no hay GPU disponible.
-- Evaluación comparativa de sistemas de moderación: los artefactos de `eval/` y `bench/` permiten reproducir las métricas por suite y comparar contra otros guardrails en el benchmark CHILLGuardTest.
+- Moderación en tiempo real de comentarios y publicaciones en foros chinos: cada texto se puntúa contra las 8 categorías con umbrales calibrados y se rechaza o envía a revisión según política, con latencia baja al ejecutarse en CPU vía ONNX.
+- Prefiltrado en colas de revisión humana: el modelo prioriza los casos de `self_harm` y `political_sensitive` para que un moderador los procese primero, reduciendo la cola sin automatizar el rechazo.
+- Detección de datos personales (PII) en publicaciones antes de su almacenamiento o indexación, aprovechando la etiqueta `pii` para anonimizar o bloquear.
+- Filtrado de publicidad no declarada y spam en comunidades: la categoría `advertising` permite retirar publicaciones promocionales antes de que alcancen el muro.
+- Despliegue en entornos con presupuesto de memoria ≤ 350 MB: `v4_electra_mix_int8.onnx` (12,8 MB) o `v4_roberta_L4_mix_int8.onnx` (45,3 MB) caben en contenedores pequeños y máquinas sin GPU.
+- Auditoría y etiquetado retrospectivo de archivos históricos: procesar lotes de textos con `light_infer.py` para generar métricas de incidentes por categoría y alimentar informes de cumplimiento.
+- Servicio de clasificación en una pasarela de contenido con variante W8 del profesor cuando se necesita mayor calidad (F1 50,33 en CHILLGuardTest con 166 MB de RSS).
 
 ## Benchmarks y rendimiento
 
-Macro-F1 por suite (calibrado):
+Macro-F1 calibrado por suite (datos de la model card):
 
-| Modelo | Parametros | val | cold_test_v3 | o0o_test | hard_negative | adversarial | cold_test_old | distill_test | CHILLGuardTest F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| v4_teacher | 102,27 M | 0,7113 | 0,438 | 0,4707 | 0,9262 | 0,6441 | 0,6518 | 0,7556 | 50,30 |
-| v4_roberta_L4_mix | 45,57 M | 0,5804 | 0,3272 | 0,3452 | 0,9086 | 0,6593 | 0,6668 | 0,724 | 33,04 |
-| v4_roberta_L4_real | 45,57 M | 0,5217 | 0,3344 | 0,3982 | 0,8842 | 0,6538 | 0,6442 | 0,3053 | 32,21 |
-| v4_electra_mix | 12,28 M | 0,4945 | 0,2698 | 0,3615 | 0,8981 | 0,6373 | 0,6306 | 0,6169 | 38,97 |
-| v4_electra_real | 12,28 M | 0,428 | 0,2767 | 0,236 | 0,9026 | 0,6313 | 0,6112 | 0,2002 | 24,87 |
+| Modelo | Parametros | val | cold_test_v3 | o0o_test | hard_negative | adversarial | cold_test_old | distill_test |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| v4_teacher | 102,27M | 0,7113 | 0,438 | 0,4707 | 0,9262 | 0,6441 | 0,6518 | 0,7556 |
+| v4_roberta_L4_mix | 45,57M | 0,5804 | 0,3272 | 0,3452 | 0,9086 | 0,6593 | 0,6668 | 0,724 |
+| v4_roberta_L4_real | 45,57M | 0,5217 | 0,3344 | 0,3982 | 0,8842 | 0,6538 | 0,6442 | 0,3053 |
+| v4_electra_mix | 12,28M | 0,4945 | 0,2698 | 0,3615 | 0,8981 | 0,6373 | 0,6306 | 0,6169 |
+| v4_electra_real | 12,28M | 0,428 | 0,2767 | 0,236 | 0,9026 | 0,6313 | 0,6112 | 0,2002 |
 
-Notas del autor: CHILLGuardTest es un benchmark de 51.745 muestras chinas de revisión de seguridad 0/1; `v4_roberta_L4_mix` en INT8 obtiene 32,91. El profesor se sitúa en el puesto 12 de una tabla pública de 18 modelos.
+CHILLGuardTest (51.745 textos en chino, 0/1):
+
+| Modelo | F1 | Notas |
+|---|---:|---|
+| v4_teacher | 50,30 | INT8 ONNX: 32,91; W8: 50,33 (val 0,7145) |
+| v4_roberta_L4_mix | 33,04 | INT8 ONNX: 32,91; recomendado para despliegue |
+| v4_roberta_L4_real | 32,21 | |
+| v4_electra_mix | 38,97 | |
+| v4_electra_real | 24,87 | |
+
+El profesor ocupa el puesto 12 de un ranking público de 18 modelos. Las preguntas calibradas y los umbrales provienen de 1.912 muestras de validación real; no hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- Modelo profesor (102,27 M): inferencia en FP32 en torno a 0,4 GB de VRAM; cabe en cualquier GPU consumer (RTX 3060 o superior) y también en CPU.
-- Estudiantes de 45,57 M: aproximadamente 0,2 GB en FP32 y 45,3 MB en ONNX INT8; ejecutables en CPU con ONNX Runtime y en GPU consumer de gama baja.
-- Estudiantes de 12,28 M: aproximadamente 0,05 GB en FP32 y 12,8 MB en ONNX INT8; aptos para CPU y dispositivos con memoria muy limitada.
-- Despliegue: los checkpoints `.pt` se cargan con `kindy_loader.load_kindy()`; las variantes INT8 se sirven con ONNX Runtime (CPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al tratarse de un clasificador y no de un modelo generativo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en CPU: opción principal. ONNX INT8 de electra-small (12,8 MB) y roberta L4 (45,3 MB) para contenedores pequeños.
+- Profesor W8: 166 MB de RSS con textos cortos en batch 1; 257 MB con 512 tokens.
+- GPU: no se documentan requisitos ni recomendaciones de GPU; el despliegue está orientado a ORT CPU.
+- Cabe en cualquier GPU consumer por su tamaño (≤ 102 M de parámetros), aunque la model card no lo cuantifica.
+- Opciones de despliegue: onnxruntime + tokenizers (`light_infer.py`), PyTorch con `kindy_loader.py`; compatible con vLLM/llama.cpp/Ollama no está documentado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | CHILLGuardTest F1 | Licencia | Disponibilidad |
 |---|---:|---:|---:|---|---|
-| Kindy v4 teacher | 102,27 M | 512 tokens | 50,30 | CC BY 4.0 | Hugging Face |
-| Kindy v4 roberta_L4_mix | 45,57 M | 512 tokens | 33,04 | CC BY 4.0 | Hugging Face |
-| CHILLGuard-1.7B | 1.700 M | no disponible | 82,72 | no disponible | no disponible |
-| Qwen3Guard-0.6B-Strict | 600 M | no disponible | 73,97 | no disponible | no disponible |
+| Kindy v4 teacher | 102,27 M | 512 > | 50,30 | CC BY 4.0 | Hugging Face |
+| Kindy v4 roberta_L4_mix | 45,57 M | 512 | 33,04 | CC BY 4.0 | Hugging Face |
+| CHILLGuard-1.7B | no disponible | no disponible | 82,72 | no disponible | ranking público citado en la model card |
+| Qwen3Guard-0.6B-Strict | no disponible | no disponible | 73,97 | no disponible | ranking público citado en la model card |
+| Kindy v5 | no disponible | no disponible | 50,44 (Max W8) / 57,38 (Ultra INT4) | no disponible en esta ficha | Hugging Face |
 
-El autor reconoce que la familia v4 queda por detrás de guardrails basados en LLM dedicados en el benchmark público CHILLGuardTest; su ventaja es el tamaño reducido (12,8 MB en INT8 para la variante ligera) y la ejecución en CPU.
+Los modelos guard LLM superan en precisión a Kindy v4, mientras que Kindy v4 ofrece un consumo de memoria notablemente menor.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido al chino: en textos en inglés el modelo tiende a clasificar como `safe`, por lo que no sirve como guardrail genérico multilingüe.
-- Solo 8 categorías fijas: las infracciones no cubiertas se enrutan a zona gris y requieren revisión humana.
-- `self_harm` y `political_sensitive` no se rechazan automáticamente por diseño; cualquier pipeline que las use debe implementar el flujo de revisión manual asociado.
-- Riesgo de alucinación no aplica como tal (es un clasificador), pero sí de falsos positivos y falsos negativos; las métricas en `cold_test_v3` y `o0o_test` son bajas (0,27-0,47 de macro-F1), lo que indica degradación en dominios fríos.
-- La licencia CC BY 4.0 exige atribución (Kindy / LouisonH, enlace al repositorio y mención de modificaciones) para uso comercial.
-- No se documentan sesgos específicos más allá de la limitación de idioma y dominio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
+- Diseñado exclusivamente para chino; fuera del dominio en inglés clasifica casi todo como seguro y no sirve como guardrail general.
+- Ocho categorías fijas: las infracciones no contempladas caen en una zona gris que se deriva a revisión humana.
+- `self_harm` y `political_sensitive` no se rechazan automáticamente en producción: requieren revisión humana.
+- Calidad inferior a los guard LLM especializados (CHILLGuard-1.7B 82,72; Qwen3Guard-0.6B-Strict 73,97 en CHILLGuardTest).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí de falsos positivos y falsos negativos en las categorías; un umbral mal calibrado degrada la precisión.
+- La cuantización W8 exige recalibrar los umbrales sobre la validación; usar los umbrales de FP32 con W8 introduce error.
+- Licencia CC BY 4.0: permite uso comercial con atribución obligatoria (Kindy / LouisonH, enlace y mención de modificaciones).
+- Repositorio recién creado (20 de diciembre de 2026) con 0 descargas y 0 likes: poca validación comunitaria y riesgo de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LouisonH/kindy-v4
-- Versión v5 (DAPT): https://huggingface.co/LouisonH/kindy-v5
-- Bases preentrenadas: https://huggingface.co/hfl/chinese-electra-180g-small-discriminator y https://huggingface.co/hfl/chinese-roberta-wwm-ext
+- Kindy v5: https://huggingface.co/LouisonH/kindy-v5

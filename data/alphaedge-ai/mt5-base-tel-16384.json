@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": 223395072,
   "parameters_human": "223.4M",
-  "storage_bytes": 1788221396,
-  "storage_human": "1.8 GB",
+  "storage_bytes": 894112071,
+  "storage_human": "894 MB",
   "context_length": null,
   "base_model": "google/mt5-base",
   "formats": [

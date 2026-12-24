@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "duckpage/qwen4-35b-a3b-malleus",
+  "renamed_at": "2026-12-24T08:23:02.312Z",
   "benchmarks": [],
   "sources": []
 }

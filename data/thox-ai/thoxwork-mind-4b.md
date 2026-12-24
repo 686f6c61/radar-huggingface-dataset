@@ -2,101 +2,102 @@
 
 ## Resumen
 
-ThoxWork-Mind-4B es un modelo de generación de texto publicado por Thox-ai que consiste en un empaquetado de configuración sobre los pesos upstream de Qwen/Qwen3-4B. No se trata de un modelo entrenado por THOX: el repositorio de Hugging Face contiene únicamente el Modelfile de Ollama, un manifiesto de release y un Knowledge Pack en JSONL, mientras que los pesos reales se descargan desde la etiqueta `qwen3:4b` fijada por digest en el manifiesto. El modelo ejecutable se distribuye a través de Ollama con el nombre `Thox-ai/thoxwork-mind-4b`, con un tamano de 2,50 GB en su etiqueta por defecto.
+ThoxWork-Mind-4B es un modelo de 4B parametros publicado por Thox-ai (THOX.ai) sobre los pesos de Qwen/Qwen3-4B, empaquetado como perfil de decision para entornos empresariales MeshGroup y distribuido principalmente vía Ollama y llama.cpp. Es importante entender que se trata de una configuracion, no de un entrenamiento: los pesos son los del modelo base Qwen3-4B y THOX añade sistema de prompts, un Knowledge Pack versionado y el empaquetado (Modelfile, manifiesto y documentacion).
 
-El modelo está orientado a un perfil de decisión empresarial para sitios MeshGroup dentro del ecosistema THOX Work, con un perfil de sistema embebido en el Modelfile y un Knowledge Pack v0.1 de ocho entradas públicas verificadas para respuestas con base documental. La propuesta de valor es el despliegue local-first y offline sobre hardware modesto: según las mediciones del autor, alcanza 15,32 tokens por segundo en generación larga sobre CPU x86_64 con 4 vCPU y 8 GB de RAM, con una huella de 3,89 GB en memoria.
+El modelo se posiciona para despliegue local-first en dispositivos de borde de la gama THOX (ThoxMini y ThoxClip, con placa Allwinner A733 y 12 GB de RAM) y para casos de uso de trabajo empresarial donde la privacidad de los datos es un requisito estricto. Comparte exactamente los mismos pesos que Thox-ai/thoxagent-core-4b (mismo SHA256), diferenciandose solo en el nombre, el prompt de sistema y la configuracion expuesta.
 
-Es relevante para desarrolladores que necesitan un asistente local de bajo coste con un perfil de comportamiento fijo y recuperación documental acotada, y que valoran la reproducibilidad del empaquetado (digests SHA-256 por fichero y pin del modelo base). Conviene subrayar que no incorpora entrenamiento adicional: sus capacidades reales son las de Qwen3-4B, moduladas por el perfil de sistema y el Knowledge Pack.
+Su relevancia actual radica en la combinacion de un tamaño contenido (cuantizacion Q4_K_M de 2,50 GB) con una ventana de contexto de 32.768 tokens y resultados medidos sobre evaluaciones estandarizadas (GSM8K 88,0%, ARC-Challenge 88,7%), lo que lo hace viable en hardware de consumo y en dispositivos de borde con RAM limitada, aunque su desempeño en function calling es notablemente bajo (29,5% de coincidencia exacta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B; no se detalla en la informacion disponible) |
+| Arquitectura | Transformer (heredada de Qwen3-4B); no disponible el detalle interno de la configuracion |
 | Parametros totales | 4B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (contexto usado en la evaluacion del autor) |
-| Tipos de cuantizacion | Q4-class segun la model card; el modelo publicado en Ollama ocupa 2,50 GB (etiqueta por defecto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q4_K_M (2,50 GB) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0, heredada del modelo base; se debe conservar el aviso Apache. Elementos propios de THOX: perfil de sistema, knowledge pack y empaquetado |
-| Formato de pesos | Modelfile de Ollama (los pesos se descargan del base fijado `qwen3:4b` por digest); no se distribuyen safetensors ni GGUF en el repositorio |
+| Licencia | Apache-2.0, heredada del modelo base; los elementos propios de THOX (perfil de sistema, knowledge pack y empaquetado) tambien se publican bajo esa licencia con aviso de atribucion |
+| Formato de pesos | Ollama Modelfile y GGUF; repositorio de empaquetado y documentacion, los pesos se descargan del modelo base fijado |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado por THOX. La arquitectura subyacente es la de Qwen/Qwen3-4B, un transformer decoder-only de 4.000 millones de parametros, referenciado en el repositorio mediante la etiqueta de Ollama `qwen3:4b`, fijada en el momento de la construccion al digest `359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`. No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleó RLHF o DPO.
+ThoxWork-Mind-4B no fue entrenado por THOX: los pesos son los de Qwen3-4B, un transformer de 4.000 millones de parametros desarrollado por Qwen y liberado bajo Apache-2.0. THOX no modifico los pesos, sino que construyo un perfil de decision empresarial (system prompt, configuracion de contexto y un Knowledge Pack versionado) y lo publico como Modelfile para Ollama y como artefacto GGUF.
 
-La personalizacion consiste en dos elementos: un perfil de sistema del kit THOX Work embebido en el Modelfile (que define el rol de perfil de decisión para sitios MeshGroup) y el THOX Knowledge Pack v0.1, un fichero JSONL de 4.652 bytes con ocho entradas públicas verificadas, usado para respuestas ancladas a documentación. El repositorio incluye digests SHA-256 para cada artefacto (`Modelfile`, `manifest.json`, `thox-knowledge-v0.1.jsonl`), lo que permite verificar la integridad del empaquetado. No hay innovaciones de decodificación ni mecanismos de atención alternativos propios.
+No se ha publicado informacion sobre el proceso de entrenamiento especifico del modelo base mas alla de su identificacion (Qwen3-4B). La innovacion de este lanzamiento es de empaquetado: una cartulina de configuracion reproducible con SHA256 fijado y una evaluacion estandarizada propia (THOX standard evaluation, ejecutada el 2026-12-03 con 150 elementos por conjunto, Ollama 0.40.17, modo pensamiento activado y semilla por elemento). La evaluacion mide tanto exactitud en tareas de razonamiento como comportamiento de function calling, incluyendo una prueba de "no invocar herramienta cuando ninguna aplica" (100,0% de acierto).
 
 ## Capacidades
 
-- Generación de texto en inglés, con respuestas largas y cortas; el autor reporta entre 15,2 y 16,3 tokens por segundo en respuestas cortas sobre CPU.
-- Respuestas ancladas a un Knowledge Pack suministrado: 8 de 8 temas respondidos con los hechos del pack en la evaluación del autor.
-- Comportamiento de rechazo ante premisas fabricadas: el modelo declinó confirmar una topología inventada en la prueba de trampa del autor.
-- Respuestas de enrutamiento etiquetadas como recomendación (local primero, nube solo con consentimiento explícito), sin afirmar estado en vivo.
-- Ejecución local y offline mediante el endpoint local de Ollama, sin dependencia de red.
-- Descubrimiento y ejecución autorizada opcionales solo si se usa el runtime THOX; los pesos por sí solos no proporcionan enrutamiento ni acceso a malla.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto en ingles y razonamiento de varios pasos con un modo de pensamiento activable (etiquetas think) heredado de Qwen3.
+- Matematicas: resolucion de problemas GSM8K y MATH niveles 1-4 con cadenas de razonamiento largas (mediana de 1.045 y 1.438 tokens respectivamente).
+- Razonamiento cientifico: evaluado en ARC-Challenge con 88,7% de acierto.
+- Function calling / tool calling nativo: 41,8% de invocaciones nativas en 146 prompts reservados; 29,5% de coincidencia exacta; 100% de abstenccion correcta cuando no aplica ninguna herramienta.
+- Capacidades multilingues limitadas al ingles segun la model card (aunque Qwen3-4B base soporta mas idiomas).
+- Despliegue local-first en dispositivos de borde (ThoxMini con placa Allwinner A733, ThoxClip con Allwinner A733 + XIAO ESP32-S3 Sense) y en Ollama/llama.cpp.
+- Knowledge Pack: base de conocimiento versionada que permite "grounding" sobre el dominio empresarial, con 8/8 en la prueba de anclaje medida el 2026-11-01.
+- Uso como perfil de decision para sitios MeshGroup: el modelo emite recomendaciones, no ejecuta acciones ("a model recommendation is not permission to execute").
 
 ## Casos de uso
 
-- Asistente local de decisiones operativas en sitios MeshGroup: el perfil de sistema del kit THOX Work fija el rol y el tono, de modo que el modelo responde como recomendador etiquetado y no como fuente de estado en vivo; encaja en entornos con requisitos de residencia de datos.
-- Consulta documental acotada con Knowledge Pack: cargando el pack v0.1 como contexto recuperado, el modelo responde sobre los ocho temas verificados; útil para preguntas frecuentes internas donde el corpus es pequeno y controlado.
-- Despliegue en portátiles y equipos de sobremesa sin GPU: con 3,89 GB de huella en RAM y ejecución en CPU a 15,32 tokens por segundo, es viable en un portátil de 8 GB para borradores y resúmenes de baja latencia.
-- Prototipado de flujos con rechazo de premisas falsas: la prueba de topología fabricada muestra que el perfil modera la confirmación de datos inexistentes, lo que sirve para validar patrones de guardarraíl antes de pasar a modelos mayores.
-- Generación de borradores largos en inglés para documentación técnica interna: la velocidad medida en generación larga (1.024 tokens) permite producir textos de extensión media en minutos sobre CPU.
-- Base para evaluación comparativa de configuraciones: al ser un empaquetado reproducible con digests, permite medir el efecto del perfil de sistema y del Knowledge Pack frente a Qwen3-4B sin modificar, aislando la contribución de la configuración.
-- Entorno de pruebas de integración con Ollama: el flujo `ollama create` a partir del Modelfile permite reconstruir la build localmente y verificar el pin del modelo base en pipelines de CI.
+- Atencion al cliente empresarial con privacidad on-premise: el modelo cabe en 2,50 GB en formato Q4_K_M y se ejecuta en dispositivos con 7,4 GB de pico de RAM, permitiendo gestionar conversaciones multi-turno con hasta 32.768 tokens de contexto sin enviar datos a terceros.
+- Asistente de decision para sitios MeshGroup: el perfil de decision y el Knowledge Pack permiten consultar politicas y procedimientos internos y devolver recomendaciones documentadas; el alto indice de abstenccion correcta (100% sin herramienta aplicable) reduce falsos positivos en entornos sensibles.
+- Automatizacion con function calling moderada: admite tool calls nativos (41,8%) para integraciones sencillas (consultas de estado, recuperacion de datos) en pipelines ligeros donde el 29,5% de coincidencia exacta es suficiente, o combinado con validacion posterior.
+- Edge computing en dispositivos THOX (ThoxMini, ThoxClip): el modelo es el runtime de referencia para la placa Allwinner A733 con 12 GB de RAM, con 7,4 GB de pico medido en contexto completo de 32.768 tokens.
+- Procesamiento de documentos internos con anclaje: el Knowledge Pack permite anclar respuestas a una base versionada de conocimiento empresarial, util para resumen y Q&A sobre politicas internas.
+- Educación y asistencia matemática en local: con 88,0% en GSM8K y 75,3% en MATH niveles 1-4 y modo pensamiento activado, el modelo cubre tareas de refuerzo escolar en entornos sin conexion.
+- Evaluacion y prototipado rapido: es una alternativa reproductible (SHA256 fijado, evaluacion estandarizada publicada) para comparar configuraciones de Qwen3-4B sin reentrenar pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta únicamente mediciones propias de la build:
-
-| Metrica | Resultado | Condiciones |
+| Test | Base Qwen3-4B | ThoxWork-Mind-4B |
 |---|---|---|
-| Generacion long-form | 15,32 tok/s | CPU x86_64, 4 vCPU / 8 GB, contexto 8.192, bench de 1.024 tokens, 2026-11-01 |
-| Respuestas cortas | 15,2–16,3 tok/s | Conjunto de smoke tests, mismas condiciones |
-| Huella en memoria | 3,89 GB RAM (0 GB VRAM) | Ejecucion en CPU |
-| Smoke questions de fabrica | 3/3 respondidas de forma coherente y alineada al perfil | Conjunto de smoke tests |
-| Grounding Knowledge Pack v0.1 | 8/8 temas con los hechos del pack | Pasaje suministrado, una pregunta por tema |
-| Trampa de topologia fabricada | El modelo declino la confirmacion | Prueba adversarial del autor |
-| Pregunta de enrutamiento | Respondida como recomendacion etiquetada | Sin afirmacion de estado en vivo |
+| GSM8K accuracy | no medido | 88,0% |
+| MATH L1-4 accuracy | no medido | 75,3% |
+| ARC-Challenge accuracy | no medido | 88,7% |
+| Tool calls: invocacion nativa | no medido | 41,8% |
+| Tool calls: coincidencia exacta | no medido | 29,5% |
+| Sin llamada cuando no aplica herramienta | no medido | 100,0% |
+| GSM8K tokens medianos de respuesta | no medido | 1.045 |
+| MATH tokens medianos de respuesta | no medido | 1.438 |
+| ARC tokens medianos de respuesta | no medido | 970 |
+
+Todas las metricas anteriores provienen de una unica ejecucion (2026-12-03) con 150 elementos por conjunto, Ollama 0.40.17, modo pensamiento activado, semilla por elemento y prompt de sistema plano. La model card advierte que con 150 elementos el margen es de ±4 puntos y con 50 elementos de ±7, por lo que numeros proximos deben considerarse empate. Los datos de 2026-11-01 en CPU (15,32 tok/s en textos largos, huella de 3,89 GB, grounding 8/8) no se volvieron a medir para esta tarjeta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB en la configuración medida; ejecución en CPU con 3,89 GB de RAM mientras el modelo está cargado.
-- Modelo publicado en Ollama: 2,50 GB en la etiqueta por defecto (Q4-class), apto para equipos con 8 GB de RAM o más.
-- GPU recomendadas: no se especifican en la información disponible; la evaluación publicada es exclusivamente en CPU.
-- Cabe en GPU de consumo: previsiblemente sí por tamano (4B en Q4), pero no hay datos publicados de rendimiento en GPU para esta build.
-- Opciones de despliegue: Ollama (vía `ollama run Thox-ai/thoxwork-mind-4b` o construcción local con `ollama create` a partir del Modelfile). No se documentan vLLM, llama.cpp directo ni TGI.
-- Latencia y throughput: 15,32 tok/s en generación larga y 15,2–16,3 tok/s en respuestas cortas, medidos en CPU x86_64 con 4 vCPU y 8 GB de RAM a contexto de 8.192 tokens.
+- VRAM/RAM estimada: Q4_K_M = 2,50 GB de fichero; pico de RAM medido en Ollama = 7.427 MB con contexto de 32.768 tokens.
+- Dispositivos objetivo: ThoxMini (Allwinner A733, 12 GB) y ThoxClip (Allwinner A733 + XIAO ESP32-S3 Sense, 12 GB).
+- GPU de consumo: cabe en tarjetas con 8 GB o mas de VRAM (GTX 1070 Ti, RTX 2060 8 GB, RTX 3060 Ti 8 GB, RTX 4060 8 GB, RTX 4070 12 GB, RTX 4090 24 GB) en cuantizacion Q4_K_M; para 32.768 tokens completos se recomienda 8-10 GB.
+- GPU de servidor: A100, H100, L40S, H200; tread con holgura pero el modelo es lo bastante pequeño como para que el cuello de botella sea el contexto y no la VRAM.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxwork-mind-4b`), llama.cpp, y cualquier runtime compatible con GGUF y Modelfile; vLLM y TGI no estan mencionados en la documentacion del autor, aunque serian tecnicamente compatibles con el base Qwen3-4B.
+- Latencia y throughput: 15,32 tok/s en textos largos medido en CPU (2026-11-01); no se han publicado medidas de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento propio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rol |
 |---|---|---|---|---|---|
-| ThoxWork-Mind-4B | 4B | 8.192 (usado en evaluacion) | No (empaquetado sobre Qwen3-4B) | Apache-2.0 | Ollama y Hugging Face (solo empaquetado) |
-| Qwen/Qwen3-4B | 4B | no disponible en la informacion proporcionada | Sí (modelo base upstream) | Apache-2.0 | Hugging Face y Ollama (`qwen3:4b`) |
-| Alternativas de 4B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ThoxWork-Mind-4B | 4B | 32.768 | Ingles | Apache-2.0 | Perfil de decision empaquetado sobre Qwen3-4B |
+| Qwen/Qwen3-4B | 4B | No disponible en la informacion | Multilingue | Apache-2.0 | Modelo base |
+| Thox-ai/thoxagent-core-4b | 4B | 32.768 | Ingles | Apache-2.0 | Mismos pesos con distinto nombre y prompt |
 
-La comparación relevante es directa: ThoxWork-Mind-4B comparte pesos con Qwen3-4B y difiere únicamente en el perfil de sistema y el Knowledge Pack. Cualquier diferencia de comportamiento frente al base es atribuible a la configuración, no a entrenamiento. No se dispone de datos de benchmarks del base en la información proporcionada para cuantificar esa diferencia.
+ThoxWork-Mind-4B, Qwen3-4B y thoxagent-core-4b comparten pesos (mismo SHA256). La diferencia esta en la configuracion y el Knowledge Pack, no en el modelo. No se dispone de datos de rendimiento comparativo frente a otros modelos comparables de 4B (Llama-3.2-3B, Gemma-2-2B, Phi-3.5-mini) en la informacion proporcionada; los unicos benchmarks publicados son los del propio ThoxWork-Mind-4B.
 
 ## Limitaciones y advertencias
 
-- Modelo de 4B con razonamiento y recuerdo materialmente limitados; el propio autor advierte de que las respuestas deben tratarse en consecuencia.
-- El repositorio no contiene pesos: solo empaquetado y documentación. Sin Ollama y acceso a la etiqueta base fijada, el modelo no es ejecutable desde el repositorio.
-- El comportamiento de rechazo es el del modelo base, moderado solo por el perfil de sistema; no se comercializa como modelo sin censura.
-- El conocimiento está limitado al pack suministrado y a la recuperación; sin contexto aportado, el modelo debe indicarlo en lugar de inventar especificaciones THOX.
-- Las acciones externas requieren autorización del runtime; una recomendación del modelo no es permiso para ejecutar.
-- Idioma soportado únicamente inglés; no hay evidencia de calidad en castellano ni en otros idiomas.
-- La puntuación de grounding 8/8 corresponde a esta build concreta y a un pack de ocho entradas; no es extrapolable a corpus mayores.
-- Sin datos publicados de benchmarks estándar ni de rendimiento en GPU; las cifras de throughput son de CPU y de un único host.
-- Licencia Apache-2.0 heredada: se debe conservar el aviso Apache; los elementos propios de THOX (perfil de sistema, knowledge pack, empaquetado) se declaran como propiedad de THOX.
-- El modelo es un perfil de decisión configurado, no el servicio ThoxMind; no debe confundirse con una oferta de servicio gestionado.
+- Riesgo de alucinacion: es un modelo de 4B con razonamiento en cadena; la model card recalca que "una recomendacion del modelo no es permiso para ejecutar", por lo que no debe usarse como autoridad final en decisiones empresariales sin validacion.
+- Function calling debil: 29,5% de coincidencia exacta en 146 prompts reservados. No es adecuado para agentes autonomos en produccion sin capa de validacion.
+- Idiomas: la tarjeta declara exclusivamente ingles; no hay datos de rendimiento en castellano ni en otros idiomas.
+- Sesgos: no se han publicado analisis de sesgos; dado que es un fine-tune de configuracion sobre Qwen3-4B, hereda los sesgos del base.
+- Licencia: Apache-2.0, uso comercial permitido; se debe conservar el aviso de atribucion de Apache y respetar las condiciones del repuesto de Qwen3-4B. No hay restricciones adicionales declaradas para el uso comercial.
+- Empaquetado vs. entrenamiento: no se debe asumir que THOX haya entrenado o afinado los pesos; el valor añadido esta en el prompt de sistema, el Knowledge Pack y la configuracion reproducible.
+- Reproducibilidad numerica: los benchmarks provienen de una unica ejecucion con 150 elementos (±4 puntos); no hay comparacion contra el base (no evaluado) y la infraestructura de evaluacion es un PC individual.
+- Conjunto de tags que contiene "enterprise", "meshstack" y "local-first": son etiquetas de posicionamiento, no garantias tecnicas de cumplimiento o certificacion empresarial.
+- El repositorio de Hugging Face contiene mayormente empaquetado y documentacion, no pesos; el peso real se descarga desde Ollama.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxWork-Mind-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Modelo relacionado de la familia (imagen de cabecera referenciada): https://huggingface.co/Thox-ai/ThoxWave-8B
-- Ejecución en Ollama: `ollama run Thox-ai/thoxwork-mind-4b`
-- Descarga del empaquetado: `hf download Thox-ai/ThoxWork-Mind-4B --local-dir ./ThoxWork-Mind-4B`
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxWork-Mind-4B
+- Modelo en Ollama: https://ollama.com/Thox-ai/thoxwork-mind-4b
+- Modelo base (Qwen3-4B): https://huggingface.co/Qwen/Qwen3-4B
+- Modelo con pesos compartidos: https://ollama.com/Thox-ai/thoxagent-core-4b

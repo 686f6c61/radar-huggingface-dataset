@@ -5,7 +5,7 @@
   "author": "mlboydaisuke",
   "url": "https://huggingface.co/mlboydaisuke/Kanaria-v1.0-LiteRT",
   "created_at": "2026-12-22T19:59:35.000Z",
-  "updated_at": "2026-12-22T23:56:40.000Z",
+  "updated_at": "2026-12-24T09:31:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 84,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

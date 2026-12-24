@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "CrimsonMartin/unfiglet",
+  "slug": "crimsonmartin-unfiglet",
+  "author": "CrimsonMartin",
+  "url": "https://huggingface.co/CrimsonMartin/unfiglet",
+  "created_at": "2026-12-24T06:03:52.000Z",
+  "updated_at": "2026-12-24T06:13:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "ascii-art",
+    "figlet",
+    "ocr",
+    "text-recognition",
+    "ctc",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 764156,
+  "parameters_human": "764156",
+  "storage_bytes": 3061816,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

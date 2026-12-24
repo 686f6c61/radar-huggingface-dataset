@@ -5,7 +5,7 @@
   "author": "firelzrd",
   "url": "https://huggingface.co/firelzrd/Nanbeige4.3-3B-Chiseled-HIA-GGUF",
   "created_at": "2026-12-20T03:37:20.000Z",
-  "updated_at": "2026-12-20T08:45:27.000Z",
+  "updated_at": "2026-12-24T08:18:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 427,
+  "downloads_30d": 431,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",

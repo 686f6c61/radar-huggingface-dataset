@@ -2,81 +2,92 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-192-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de recursos asociados al episodio 192 de un tutorial de ComfyUI publicado por el canal AI-KSK. El repositorio se presenta como material complementario de un vídeo de YouTube y Bilibili sobre flujos de trabajo de generación de vídeo, con menciones a Wan 2.2, LoRA de refuerzo (UnifiedReward y VBVR) y a una imagen de GPU en la nube de Compshare. No contiene pesos, tokenizador, configuración de arquitectura ni pipeline de inferencia.
+`AI-KSK/ksk-video-192-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentación publicado por el usuario AI-KSK como acompañamiento escrito del episodio 192 de su serie de tutoriales sobre ComfyUI. El repositorio recoge las notas del episodio, el título original en chino del vídeo (que menciona una actualización de doble LoRA sobre Wan 2.2 con UnifiedReward y VBVR) y tres imágenes fijas extraídas del propio registro de la ejecución.
 
-El tamaño del repositorio es de 0.0 GB y la model card indica explícitamente que el workflow JSON redistribuible de ComfyUI no está disponible actualmente. Por tanto, el artefacto no es ejecutable como modelo y no ofrece capacidades de generación, razonamiento ni ninguna otra función propia de un modelo de lenguaje o multimodal.
+El problema que aborda no es el de entrenar o distribuir un modelo, sino el de documentar un flujo de trabajo de generación de vídeo con IA sobre modelos de terceros. El autor indica de forma explícita que no ha entrenado los modelos, que no redistribuye sus pesos y que no incluye ningún grafo de ComfyUI ejecutable: la configuración real se muestra en el vídeo enlazado (Bilibili y YouTube).
 
-Su relevancia es, por tanto, documental o divulgativa: sirve como punto de entrada a un tutorial de vídeo y a un entorno de GPU en la nube, pero no como componente técnico reutilizable. Cualquier evaluación de rendimiento, arquitectura o licencia debe remitirse al modelo base que el tutorial utiliza (Wan 2.2), no a este repositorio.
+Su relevancia es, por tanto, limitada y de carácter didáctico: sirve como material de referencia para reproducir a mano un montaje con nodos personalizados de ComfyUI, pero no debe confundirse con un modelo evaluable ni con un paquete de pesos. El repositorio tiene un tamaño de 0,0 GB y su contenido se reduce a metadatos, licencia, README y tres carátulas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; la model card menciona Wan 2.2 como modelo tratado en el tutorial) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio no incluye pesos; la model card indica que el workflow JSON de ComfyUI no esta disponible) |
+| Arquitectura | No disponible (no es un modelo; es un repositorio de documentación de un tutorial de ComfyUI) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés y chino (etiquetas `en`, `zh` del repositorio; no se refieren a capacidades de un modelo) |
+| Licencia | Apache-2.0 (sobre las notas y las imágenes del repositorio) |
+| Formato de pesos | No disponible: no se distribuyen pesos |
+
+Contenido declarado del repositorio:
+
+| Activo | Función |
+|---|---|
+| `.gitattributes` | Metadatos del repositorio |
+| `LICENSE` | Licencia Apache-2.0 |
+| `README.md` | Notas del episodio |
+| `covers/cover_01.jpg` | Fotograma de portada del episodio |
+| `covers/cover_02.jpg` | Fotograma de portada del episodio |
+| `covers/cover_03.jpg` | Fotograma de portada del episodio |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre arquitectura ni entrenamiento en el repositorio. La model card se limita a describir el contenido del episodio 192 del tutorial: una actualización de doble LoRA sobre Wan 2.2, con UnifiedReward orientado a mejorar la estética de la imagen y VBVR orientado a reforzar la regularidad espacial y la lógica espacio-temporal. También se menciona la posibilidad de "puntuar la iluminación de la lluvia y la continuidad del cuerpo de la bailarina por separado", lo que sugiere una evaluación desacoplada de atributos visuales, pero no se aportan detalles técnicos sobre cómo se implementa.
+No hay arquitectura de red neuronal que describir. El repositorio documenta un episodio de tutorial sobre ComfyUI en el que se trabaja con modelos de terceros: el título original en chino menciona Wan 2.2 con doble LoRA, UnifiedReward para mejorar la estética de la imagen y VBVR para reforzar la coherencia espacial y la lógica espacio-temporal. Estos componentes no son autoría de AI-KSK, no se redistribuyen sus pesos y no se hace ninguna reclamación de autoría sobre ellos.
 
-No se documentan datos de entrenamiento, número de tokens, composición del dataset, ni procesos de RLHF o DPO. Tampoco se describe ninguna innovación de arquitectura propia, ya que el repositorio no contiene un modelo entrenado.
+Tampoco se documenta ningún proceso de entrenamiento propio: no hay datos de preentrenamiento, ajuste fino supervisado, RLHF ni DPO atribuibles al autor del repositorio. Las versiones exactas de checkpoints, nodos personalizados y dependencias son las que aparecen en pantalla en el vídeo, y el propio README advierte de que no se puede comparar con una configuración local porque no se incluye ningún grafo.
 
 ## Capacidades
 
-- No es un modelo ejecutable: el repositorio no incluye pesos ni pipeline de inferencia.
-- No ofrece generación de texto, razonamiento, código ni matemáticas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües declaradas.
-- No incluye modo thinking, visión, audio ni ninguna capacidad especial propia.
-- Su función es la de material complementario de un tutorial de vídeo sobre ComfyUI y Wan 2.2.
+- El repositorio no implementa ninguna capacidad de inferencia: no genera texto, código, imágenes ni vídeo por sí mismo.
+- Documenta en texto el montaje de un flujo de ComfyUI con doble LoRA sobre Wan 2.2, con los puntos de fallo encontrados durante la ejecución.
+- Publica tres fotogramas estáticos extraídos de la ejecución grabada, no imágenes de archivo.
+- Incluye referencias a dos recorridos en vídeo (Bilibili en chino y YouTube) donde se muestra el montaje nodo a nodo.
+- Menciona de forma promocional la plataforma 88API como pasarela de acceso a múltiples API de modelos, con enlace de afiliado.
+- No ofrece tool calling, soporte de agentes, modo de razonamiento ni capacidades multimodales propias.
+- Etiquetas declaradas en el repositorio: `comfyui`, `ai-video`, `en`, `zh`, `region:us`, `license:apache-2.0`.
 
 ## Casos de uso
 
-- Consulta divulgativa: seguir el tutorial del episodio 192 para entender cómo se combinan dos LoRA (UnifiedReward y VBVR) sobre Wan 2.2 en un flujo de ComfyUI.
-- Punto de entrada a la imagen de GPU en la nube: la model card enlaza a Compshare para reproducir el entorno del tutorial, útil para quien quiera experimentar con el flujo sin montar hardware local.
-- Referencia para evaluación desacoplada de atributos visuales: la idea de puntuar por separado la iluminación de la lluvia y la continuidad corporal puede servir de inspiración para diseñar métricas de evaluación en proyectos de generación de vídeo.
-- Documentación de un caso de doble LoRA sobre Wan 2.2: útil para comparar estrategias de refuerzo estético frente a refuerzo espaciotemporal en generación de vídeo.
-- Localización de recursos audiovisuales: los enlaces a YouTube y Bilibili permiten acceder al contenido original en dos plataformas.
-- Exploración de plataformas de API afiliadas: la model card incluye un enlace a 88API, útil solo como referencia de ecosistema, no como caso de uso técnico del repositorio.
+- Reproducción manual del episodio: seguir el vídeo de Bilibili o YouTube y reconstruir el montaje de ComfyUI con los nodos y checkpoints que aparecen en pantalla, usando el README como guion escrito de los pasos y de los puntos de fallo.
+- Referencia de depuración de doble LoRA: consultar las notas del episodio para identificar los puntos donde la ejecución falló antes de invertir tiempo en montar el propio flujo.
+- Material didáctico sobre ComfyUI: utilizar el repositorio como ejemplo de cómo documentar una ejecución de generación de vídeo con IA, separando notas, enlaces y fotogramas del grafo ejecutable.
+- Evaluación de la cadena Wan 2.2 + UnifiedReward + VBVR: las notas sirven como punto de partida para entender qué técnicas de recompensa y refuerzo espacio-temporal se están probando en la comunidad, antes de acudir a las fuentes originales de cada componente.
+- Comparación de fotogramas de referencia: las tres carátulas permiten contrastar visualmente el resultado del episodio con una ejecución propia, aunque el autor advierte de que cualquier resultado depende del hardware y de las versiones.
+- Catalogación de series de tutoriales: para quien mantenga un índice de recursos de vídeo generativo, el repositorio aporta metadatos, fechas (creado el 2026-11-15, actualizado el 2026-12-14) y enlaces a los recorridos en vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El README indica explícitamente que no se publica ninguna medición de tiempo de ejecución porque el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload, y que cualquier cifra sin esos parámetros sería engañosa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene un modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible para este repositorio; el tutorial sugiere usar ComfyUI y una imagen de GPU en Compshare.
+- VRAM estimada: no disponible. El repositorio no ejecuta nada y no declara requisitos; la VRAM necesaria corresponde a la del montaje de ComfyUI con Wan 2.2 y doble LoRA que se muestra en el vídeo, cuyos parámetros concretos no se detallan en el texto.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del checkpoints y de la resolución que se elija al reconstruir el flujo.
+- Opciones de despliegue: el único entorno mencionado es ComfyUI con nodos personalizados, en la versión y con los paquetes que aparecen en el recorrido en vídeo. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ya que no se distribuyen pesos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es comparable con modelos de IA, ya que no contiene pesos ni pipeline. Si se quisiera comparar, habría que hacerlo con el modelo base tratado en el tutorial (Wan 2.2) y con sus LoRA asociadas, para los cuales no se aportan datos en la información disponible.
+No disponible: no hay modelos comparables porque el repositorio no es un modelo. Como referencia de contexto, el material trata sobre Wan 2.2 y LoRA de terceros, pero no se aportan parámetros, contexto, rendimiento ni condiciones de licencia de esos componentes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no se puede cargar, ejecutar ni evaluar como tal.
-- La model card indica que el workflow JSON redistribuible de ComfyUI no está disponible actualmente, lo que limita su reproducibilidad.
-- No se declara licencia, lo que impide determinar si su uso comercial es posible.
-- No se declaran idiomas soportados.
-- No se aportan datos de sesgos, alucinación ni limitaciones de contexto porque no aplica a un modelo.
-- La model card incluye enlaces de afiliado (Compshare y 88API) y declara posibles comisiones; conviene tratarlos como contenido promocional.
-- El autor declara que la publicación es independiente y no está afiliada a los autores del modelo ni a RunningHub.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario.
+- No es un modelo: no se puede cargar, ejecutar ni evaluar con herramientas de inferencia.
+- No se incluye ningún grafo de ComfyUI, por lo que la página no puede ejecutarse ni compararse con una configuración local.
+- No se redistribuyen pesos de terceros; los modelos y nodos mencionados se rigen por sus propias licencias, que el usuario debe verificar antes de cualquier uso comercial.
+- Todo lo mostrado en el vídeo depende del hardware y de las versiones; una reconstrucción sobre otra build puede comportarse de forma distinta.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y un tamaño de 0,0 GB, coherente con que solo contiene notas e imágenes.
+- Riesgo de confusión en catálogos automáticos: al estar alojado en Hugging Face con etiquetas de tipo modelo, puede indexarse erróneamente como si fuera un modelo o un paquete de flujos ejecutables.
+- El enlace a la plataforma 88API es de afiliado y el autor declara que puede recibir comisión; no es una recomendación técnica imparcial.
+- Los enlaces al vídeo, al paquete de disco y al espejo se mantienen de forma dinámica y pueden cambiar entre episodios.
+- No se documentan sesgos ni tasas de alucinación porque no hay modelo subyacente que evaluar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-192-comfyui-workflows
-- Tutorial en YouTube: https://youtu.be/b84ydwPVf8s
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV1hbAazeEQL/
-- Imagen de GPU en Compshare (enlace de afiliado): https://www.compshare.cn/images/EqJx1Dz6ylNE?referral_code=A7fTQUYY9lCDFJwA6MMvoq
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-192-comfyui-workflows
+- Recorrido en Bilibili (en chino): https://www.bilibili.com/video/BV1hbAazeEQL/
+- Recorrido en YouTube: https://www.youtube.com/watch?v=b84ydwPVf8s
+- Plataforma 88API (enlace de afiliado declarado): https://88api.ai/sign-up?aff=usx3

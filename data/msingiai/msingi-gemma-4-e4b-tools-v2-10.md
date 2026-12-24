@@ -2,80 +2,80 @@
 
 ## Resumen
 
-Msingi-Gemma-4-E4B-Tools-v2.10 es un adaptador LoRA publicado por msingiai sobre el modelo base google/gemma-4-E4B-it, orientado al soporte de tool calling (function calling) en suajili (sw) e ingles. El prefijo "Msingi" y las etiquetas "sheng", "kiswahili" y "kenya" indican que el proyecto se centra en el ecosistema linguistico de Kenia, buscando que un modelo pequeno de la familia Gemma 4 pueda invocar herramientas de forma fiable en contextos de habla suajili y en ingles.
+Msingi-Gemma-4-E4B-Tools-v2.10 es un adaptador LoRA (librería PEFT) publicado por msingiai sobre el modelo base google/gemma-4-E4B-it. Es un ajuste fino orientado específicamente a tool calling en kiswahili (sw) e inglés (en), pensado para el ecosistema de herramientas y agentes en lengua swahili, con foco en Kenia.
 
-El adaptador se distribuye en formato PEFT/safetensors y se aplica sobre el modelo base, por lo que su huella en disco es minima (el repositorio aparece con 0.0 GB, coherente con un LoRA de rango bajo). Al heredar la arquitectura y el tokenizador de Gemma 4 E4B, el modelo conserva la ventana de contexto y las capacidades multilingues del base, mientras que el ajuste se concentra en el comportamiento de llamada a funciones.
+El modelo no redistribuye pesos completos, sino deltas LoRA en formato safetensors que se aplican sobre el Gemma 4 E4B instruct. Resuelve un problema concreto: la falta de modelos capaces de invocar funciones de forma fiable en swahili, una lengua con recursos limitados en el ámbito del function calling y los agentes.
 
-Su relevancia actual radica en la escasez de adaptadores de tool calling bien ajustados para lenguas africanas de bajos recursos como el suajili, y en que permite desplegar agentes ligeros en entornos con recursos limitados usando un modelo de ~4B parametros efectivos en lugar de modelos mucho mayores.
+Es relevante porque la arquitectura Gemma 4 "E4B" apunta a un modelo compacto y eficiente (tamaño efectivo de 4B parámetros), lo que permite desplegar capacidades de agentes y tool calling en hardware modesto, con licencia Apache 2.0 para el adaptador. La ficha técnica completa del modelo base debe consultarse en la model card de Google, ya que en la información proporcionada no se detallan todos los datos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4) con adaptador LoRA (PEFT) |
-| Parametros totales | No disponible (modelo base google/gemma-4-E4B-it; tamano exacto no especificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base Gemma 4 E4B) |
-| Tipos de cuantizacion | No disponible (el adaptador es safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | Suajili (sw), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer (modelo base Gemma 4 E4B); adaptador LoRA sobre pesos congelados |
+| Parámetros totales | No disponible en la información proporcionada (se infiere E4B del nombre del base; ver model card del base) |
+| Parámetros activos | No disponible (no se indica si el base es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | No disponible para el adaptador; depende del modelo base (no especificado) |
+| Idiomas soportados | sw (kiswahili), en (inglés) |
+| Licencia | Apache 2.0 (adaptador); el modelo base google/gemma-4-E4B-it tiene su propia licencia, consultar en su model card |
+| Formato de pesos | Safetensors (PEFT/LoRA), repositorio de 0.0 GB (solo deltas LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado mediante la libreria PEFT sobre google/gemma-4-E4B-it. No se modifica la arquitectura del transformer subyacente: el adaptador anade matrices de bajo rango en las capas seleccionadas para especializar el comportamiento hacia la generacion de llamadas a herramientas (tool calling) en suajili e ingles. Al tratarse de un adaptador, el entrenamiento se realiza con el modelo base congelado, lo que reduce drasticamente los requisitos de computo y el tamano del artefacto publicado.
+El artefacto es un adaptador LoRA entrenado con PEFT sobre google/gemma-4-E4B-it. No se modifican los pesos originales de Gemma 4; el adaptador añade matrices de bajo rango sobre capas del transformer para especializar al modelo en generación de texto con tool calling en keniano y swahili.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o SFT supervisado. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La version "v2.10" sugiere una iteracion madura del adaptador, pero no se detalla el historial de versiones en la informacion disponible.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO o SFT adicionales. Tampoco se documentan innovaciones técnicas propias del adaptador más allá de las inherentes al estilo LoRA (eficiencia de memoria y entrenamiento ligero). El foco declarado es el ajuste para llamadas a herramientas (tool-calling), usando los tags "tool-calling" y "kiswahili/kenya" del repositorio.
 
 ## Capacidades
 
-- Generacion de texto en suajili e ingles sobre el modelo base Gemma 4 E4B.
-- Tool calling / function calling: capacidad principal del adaptador, entrenado para emitir llamadas a funciones estructuradas.
-- Soporte de agentes y razonamiento multi-paso: presumiblemente habilitado por el tool calling, aunque no se documenta explicitamente.
-- Capacidades multilingues limitadas a los idiomas declarados (sw, en); el modelo base puede tener mas, pero el adaptador solo se declara para estos dos.
-- Capacidades heredadas del base Gemma 4 E4B (razonamiento, codigo, matematicas) no verificadas especificamente para este adaptador.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés y kiswahili.
+- Tool calling / function calling: el ajuste LoRA está específicamente orientado a invocación de funciones.
+- Capacidad de agentes y razonamiento multi-paso (dependiente de las capacidades del base Gemma 4 E4B-it).
+- Soporte multilingüe limitado a los dos idiomas indicados (sw, en).
+- Base instruct (it), por lo que se asume capacidad de seguir instrucciones; detalles exactos en la model card del base.
+- Capacidades adicionales del base (visión, audio, ventana de contexto extendida) no una lista en la información disponible; consultar la documentación de Gemma 4.
 
 ## Casos de uso
 
-- Asistentes conversacionales en suajili para atencion al cliente: el adaptador permite que un chatbot en suajili invoque funciones como consulta de saldo, seguimiento de pedidos o reserva de citas, emitiendo llamadas estructuradas en lugar de texto libre.
-- Agentes de automatizacion para pymes kenianas: integracion con APIs de pagos moviles (por ejemplo, M-Pesa) mediante function calling, donde el modelo decide que funcion invocar y con que parametros a partir de una peticion en suajili.
-- Automatizacion de tareas administrativas bilingues: clasificacion y enrutado de solicitudes en suajili e ingles hacia herramientas internas (tickets, CRM, calendarios) en un unico flujo.
-- Despliegue en entornos con recursos limitados: al ser un LoRA sobre un modelo de ~4B, puede ejecutarse en GPU de consumo o incluso en CPU con cuantizacion del base, adecuado para oficinas o edge en Kenia.
-- Investigacion en NLP para lenguas africanas: punto de partida para estudiar tool calling en suajili y comparar con adaptadores en otras lenguas de bajos recursos.
-- Prototipado rapido de agentes: cargar el base Gemma 4 E4B y aplicar el adaptador con PEFT para experimentar con pipelines de agentes sin entrenar desde cero.
-- Educacion y formacion tecnica: ejemplo practico de fine-tuning con LoRA para ensenar tecnicas de adaptacion eficiente en comunidades de desarrolladores locales.
+- Atención al cliente en kiswahili: el modelo puede mantener diálogos multi-turno e invocar funciones de consulta (pedidos, saldos, soporte) en swahili sin recurrir a inglés.
+- Integración de agentes en aplicaciones locales kenianas: con tool calling fiable en sw, permite construir asistentes para banca móvil, pagos, agricultura o sanidad con llamadas a APIs.
+- Generación y ejecución de código en pipelines de desarrollo: si el base E4B lo soporta, puede asistir en tareas de programación con function calling integrado en herramientas tipo CLI o CI/CD.
+- Automatización de flujos de negocio: por su tamaño compacto (4B efectivo), es apto para ejecutar agentes ligeros en entornos con GPU modesta o CPU con cuantización del base.
+- Educación y acceso lingüístico: asistentes educativos en swahili que consultan bases de conocimiento mediante herramientas estructuradas.
+- Sistemas de clasificación y extracción de datos con llamadas a funciones deterministas: extraer entidades de mensajes en sw y en, pasando la salida a APIs que requieran esquemas estrictos.
+- Investigación en NLP low-resource: evaluación de adaptadores LoRA para tool calling en swahili y publicación de resultados en lengua keniana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al ser un LoRA sobre Gemma 4 E4B, los requisitos son los del modelo base (~4B parametros), tipicamente 8-10 GB en fp16 y 4-6 GB en cuantizacion de 4 bits, aunque estos valores son estimaciones generales no confirmadas en la ficha.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del base, cabria esperar GPUs de consumo como RTX 3060/4060/4090 con cuantizacion, y GPUs de datacenter (A100, H100) para mayor throughput.
-- Cabe en GPU de consumo: probablemente si, con cuantizacion del modelo base, pero no confirmado.
-- Opciones de despliegue: el adaptador es PEFT/safetensors, por lo que se carga con la libreria PEFT sobre el base; el despliegue del base puede hacerse con vLLM, TGI, llama.cpp u Ollama si se fusiona o convierte el adaptador, aunque no se documenta soporte especifico.
-- Latencia y throughput estimados: no disponible.
+- El adaptador LoRA es de tamaño ínfimo (repo de 0.0 GB); el requisito real depende del modelo base google/gemma-4-E4B-it.
+- VRAM estimada: no disponible en la información proporcionada; para un modelo de 4B parámetros efectivos se esperan cifras en el orden de 8–10 GB en fp16/bf16 y menos con cuantización 4/8 bits, pero no está confirmado por la model card.
+- GPU recomendadas: no especificadas; un base de 4B suele ejecutarse en RTX 3060/4060/4090; para producción, A100/H100/L40S según carga.
+- Despliegue: PEFT (merge del adaptador sobre el base) con Transformers; con base cuantizado, opciones como vLLM, TGI o llama.cpp/Ollama según el formato del base (no confirmado).
+- Latencia y throughput: no disponibles.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables en la informacion recibida.
+No disponible: no se han encontrado modelos comparables directos (adaptadores LoRA para tool calling en kiswahili) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
-- El adaptador solo se declara para suajili e ingles; el rendimiento en otros idiomas no esta garantizado.
-- Al ser un LoRA, requiere cargar el modelo base google/gemma-4-E4B-it, lo que anade complejidad de despliegue frente a un modelo unico.
-- No hay benchmarks publicados que permitan verificar la calidad del tool calling ni compararlo con alternativas.
-- Riesgo de alucinacion inherente a los modelos de ~4B, especialmente en llamadas a funciones con parametros complejos.
-- Sesgos conocidos: no disponible; se heredarian los del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 tiene sus propias condiciones que deben respetarse.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto reciente o poco validado por la comunidad; conviene evaluar antes de usar en produccion.
-- Tamano del repo 0.0 GB: el adaptador es muy pequeno, pero esto tambien implica que no incluye pesos del base ni configuraciones de cuantizacion listas para usar.
+- Acceso restringido (gated): no es descargable sin aceptar condiciones en Hugging Face.
+- Cobertura lingüística limitada a sw y en; el rendimiento fuera de esos idiomas no está garantizado.
+- Dependencia total del modelo base: cualquier limitación de contexto, cuantización o licencia de google/gemma-4-E4B-it aplica.
+- Licencia del base: aunque el adaptador es Apache 2.0, el uso comercial debe cumplir la licencia de Gemma 4 (consultar términos).
+- Riesgo de alucinación en function calling: el adaptador no elimina la tendencia del modelo base a generar llamadas incorrectas o inventar argumentos; se recomienda validación de esquemas y reintentos.
+- Sin datos de benchmarks publicados: no hay evidencia cuantitativa de mejora frente al base.
+- Repositorio recién creado (2026-12-20), sin descargas ni likes: madurez y mantenimiento no verificados.
+- Formatos de despliegue no documentados: no se indica si el adaptador se distribuye fusionado o solo como LoRA; se debe fusionar antes de usar con motores de inferencia estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/msingiai/Msingi-Gemma-4-E4B-Tools-v2.10
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio de msingiai en Hugging Face: https://huggingface.co/msingiai

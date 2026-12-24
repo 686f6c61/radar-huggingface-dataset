@@ -2,61 +2,63 @@
 
 ## Resumen
 
-Dexter-1-0.8B-QC es una cuantizacion para NPU Qualcomm Hexagon del modelo Dexter-1-0.8B de Steelman Labs, un Vision-Language-Action (VLA) de 0,8B parametros disenado para computer use: recibe una instruccion corta y controla directamente el cursor del raton (clics, arrastres, scroll, doble clic). No es un modelo de proposito general, sino un "manipulador" pensado para que un LLM planificador le delegue la ejecucion fisica de acciones sobre la pantalla.
+Dexter-1-0.8B-QC es una compilación para NPU Qualcomm Hexagon del modelo Dexter-1 0.8B, un modelo Vision-Language-Action (VLA) orientado al uso de ordenador ("computer use"). El original lo desarrolla Steelman Labs, y esta variante la publica Xylolabs como binarios de contexto QNN en precisión W8A16, ejecutables con `onnxruntime-qnn`. El modelo recibe como entrada una instrucción breve en inglés, capturas de pantalla, un recorte ampliado centrado en el cursor y el historial reciente de estados del ratón, y produce la siguiente acción: posición objetivo del cursor y tipo de gesto.
 
-El checkpoint de Xylolabs empaqueta el modelo como binarios de contexto QNN (Qualcomm AI Engine Direct) ejecutables sobre el Hexagon NPU via `onnxruntime-qnn`, con un encoder de vision compartido en pesos (`W8A16`, frame 896x512 y fovea de 222,5 MB) y un backbone hibrido de 24 capas (18 Gated DeltaNet + 6 Partial-RoPE GQA) particionado en dos binarios `AR=8`/`AR=1` con estado recurrente en `UINT16` y cache KV en `UINT8`, con `ctx_len=1280`.
+El problema que resuelve es la ejecución fiable de acciones de ratón de bajo nivel dentro de flujos de automatización de interfaz gráfica, pensado para actuar como "manipulador" de un planificador LLM (o de forma autónoma). Su relevancia ahora radica en que demuestra inferencia VLA completa —encoder visual, backbone de 24 capas y cabezas de acción— sobre hardware embebido Qualcomm (QCS6490 / Hexagon HTP v68), con un paso de acción completo de 1.068 tokens en 23,24 s usando decodificación especulativa AR=8.
 
-Su relevancia es de nicho pero clara: demuestra que un VLA de computer use puede ejecutarse en hardware de borde (QCS6490 DragonWing) sin GPU, con un paso completo de accion de 23,24 s en modo `AR=8` y 424 MB de RSS. La licencia Apache 2.0 del modelo base facilita su uso comercial.
+La arquitectura del backbone es de tipo DeltaNet según las etiquetas del repositorio, con 0,8B parámetros y una ventana de contexto de 1.280 tokens en los binarios QNN. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 24 capas (18 Gated DeltaNet + 6 Partial-RoPE GQA), backbone VLM con encoder de vision y cabezas de prediccion (posicion, tipo de gesto, estado de tarea) |
-| Parametros totales | 0,8B (modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1280 tokens (`ctx_len=1280`) |
-| Tipos de cuantizacion | W8A16 (pesos int8, activaciones int16) en binarios QNN |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Vision-Language-Action sobre backbone DeltaNet (etiqueta `deltanet`); 24 capas en el backbone, encoder visual y cabezas de puntero, estado de tarea y gesto |
+| Parametros totales | 0,8B |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.280 tokens (en los binarios QNN); paso de acción de referencia de 1.068 tokens |
+| Tipos de cuantizacion | W8A16 (enteros de 8 bits en pesos, activaciones de 16 bits) para QNN |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto QNN (ONNX Runtime QNN / Hexagon NPU); repo de 2,7 GB |
+| Formato de pesos | Binarios de contexto QNN para ONNX Runtime (`onnxruntime-qnn`), empaquetados en repo de 2,7 GB; vision encoder 222,5 MB, backbone 517,7 MB en dos binarios compartidos AR=8/AR=1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Dexter-1-0.8B se construye sobre Hcompany/Holo-3.1-0.8B, a su vez derivado de Qwen 3.5 0.8B. El backbone combina 18 capas de Gated DeltaNet (atencion lineal con estado recurrente) y 6 capas de GQA con Partial-RoPE, una mezcla que reduce el coste de la atencion en secuencias de video de pantalla. Sobre el backbone se anaden un encoder de vision con dos vistas (frame completo 896x512 y recorte foveal alrededor del cursor), cuatro tokens aprendidos y cabezas especificas: un clasificador de estado de tarea (en progreso, hecho, imposible) y dos cabezas de accion (posicion objetivo y tipo de gesto entre move, hold, click, double click, right click, scroll up y scroll down).
+Dexter-1 0.8B es un modelo VLA construido sobre Hcompany/Holo-3.1-0.8B, a su vez derivado de Qwen 3.5 0.8B. En cada paso, el modelo consume una secuencia única compuesta por: la instrucción textual, el fotograma más reciente de pantalla y otro de 200 ms antes, un recorte ampliado alrededor del cursor, los últimos 2 segundos de estados del ratón y 4 tokens aprendidos. Un backbone VLM procesa toda la secuencia en un único forward pass. Después, un clasificador determina el estado de la tarea (en progreso, terminada o imposible) y dos cabezas predicen la siguiente acción: una la posición objetivo y otra el tipo de gesto (mover, mantener, clic, doble clic, clic derecho, desplazar arriba y desplazar abajo). El servidor convierte cada predicción en 4 estados de ratón separados 33 ms, con una nueva predicción aproximadamente cada 133 ms o según lo permitan la red y la GPU.
 
-En cada paso el modelo lee una secuencia unica compuesta por la instruccion, el frame mas reciente y otro de 200 ms antes, el recorte foveal, los ultimos 2 segundos de estados de raton y los tokens aprendidos; todo se procesa en un unico forward pass. El servidor convierte cada prediccion en 4 estados de raton separados 33 ms, con una nueva prediccion aproximadamente cada 133 ms segun lo permitan red y GPU. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Los datos concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La innovación destacable de esta publicación es la compilación W8A16 para NPU Hexagon con dos binarios de backbone compartidos en pesos para decodificación especulativa con AR=8 y AR=1, lo que permite ejecutar el encoder visual, el backbone y todas las cabezas íntegramente en la NPU.
 
 ## Capacidades
 
-- Percepcion visual de pantalla como video (frame actual + frame de 200 ms antes + recorte foveal).
-- Prediccion de acciones de raton: mover, mantener pulsado, clic, doble clic, clic derecho, scroll arriba y scroll abajo.
-- Clasificacion de estado de tarea: en progreso, completada o imposible.
-- Ejecucion de instrucciones cortas en lenguaje natural en ingles (por ejemplo, `Click the "Apply" button`).
-- Integracion como manipulador subordinado a un LLM planificador, o uso autonomo.
-- Soporte de servidor, cliente y MCP en el repositorio de Steelman Labs.
-- Capacidad multilingue: limitada al ingles segun la model card.
-- No se documentan capacidades de generacion de texto libre, codigo, matematicas, tool calling generico ni modo de razonamiento extendido.
+- Percepción visual de pantalla como vídeo: consume el fotograma actual y uno de 200 ms antes, más un recorte ampliado alrededor del cursor.
+- Control directo del cursor: predicción de posición objetivo y del gesto (mover, mantener, clic, doble clic, clic derecho, scroll arriba y scroll abajo).
+- Clasificación de estado de tarea: en progreso, terminada o imposible.
+- Ejecución de instrucciones cortas en inglés, como `Click the "Apply" button`.
+- Funciona como manipulador de bajo nivel para un planificador LLM, aunque también puede usarse de forma autónoma.
+- Integración mediante servidor WebSocket (`ws://<host>:8765/ws`) y MCP en el repositorio de Steelman Labs.
+- Decodificación especulativa AR=8 para acelerar la generación del backbone en NPU.
+- No dispone de capacidades de generación de texto libre, código, matemáticas ni visión genérica fuera del dominio de control de interfaz.
 
 ## Casos de uso
 
-- Automatizacion de tareas de escritorio repetitivas: el modelo recibe instrucciones como "rellena el formulario y pulsa Enviar" y ejecuta los clics y scrolls sobre la interfaz real, sin necesidad de selectores DOM ni APIs.
-- Agente de navegador guiado por un LLM planificador: un modelo grande decide el plan y Dexter-1 ejecuta las acciones de raton, reduciendo el coste por tarea frente a usar un unico modelo grande para todo (el harness de Steelman Labs logra 92,1 % en HardBench con 0,80 USD por tarea).
-- Testing end-to-end de aplicaciones GUI: el modelo puede recorrer flujos de interfaz como un usuario humano, util en pipelines de QA donde no existe automatizacion por API.
-- Asistentes de accesibilidad: traduccion de instrucciones verbales o escritas en acciones concretas de raton para usuarios con movilidad reducida, con la latencia de 133 ms por prediccion del servidor.
-- Ejecucion en dispositivos de borde sin GPU: con los binarios QNN sobre Hexagon NPU (QCS6490), el modelo cabe en 424 MB de RSS y 740,3 MB de binarios, habilitando computer use en portatiles o dispositivos embebidos con NPU Qualcomm.
-- Automatizacion de flujos en aplicaciones de escritorio legacy sin API: el modelo opera sobre la representacion visual, por lo que funciona con software que no expone interfaces programaticas.
-- Orquestacion via MCP: al exponerse como servidor MCP, puede integrarse en un ecosistema de herramientas donde un agente LLM lo invoca para ejecutar acciones fisicas sobre la pantalla.
+- Automatización de tareas de escritorio repetitivas: el modelo traduce instrucciones breves en clics, arrastres y desplazamientos directos sobre la interfaz, sin necesidad de selectores DOM ni scripts frágiles.
+- Agente de navegador guiado por un planificador LLM: se usa como capa de ejecución de ratón mientras un LLM de mayor tamaño decide los pasos; en HardBench alcanzó 92,1 % de precisión combinado con gpt-6.2-sol.
+- Asistentes de accesibilidad por voz o texto: una instrucción como "haz clic en Aplicar" se convierte en movimientos de cursor, útil para usuarios con movilidad reducida.
+- Pruebas de regresión de interfaz gráfica: el modelo puede ejecutar flujos de componentes de UI; en ComponentBench logró 98,9 % de tasa de aprobación con 9,1 s por tarea.
+- Automatización de formularios y back-offices: cubre secuencias de clics, dobles clics y scroll en aplicaciones de escritorio sin API programática.
+- Ejecución en dispositivo embebido o industrial: los binarios QNN corren íntegramente en NPU Qualcomm (QCS6490) con 424 MB de RSS, adecuado para quioscos o terminales con recursos limitados.
+- Sustituto de automatizaciones RPA tradicionales: elimina la dependencia de coordenadas fijas al predecir la posición a partir de la imagen y del contexto del cursor.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, paso completo de 1.068 tokens: frame 896x512 + fovea + backbone 24 capas + cabezas, 2-PD con pesos compartidos `AR=8`/`AR=1`):
+Rendimiento medido en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`) para un paso completo de 1.068 tokens (fotograma 896x512 + recorte de fovea + backbone de 24 capas + cabezas de acción, 2-PD con AR=8/AR=1):
 
-| Hardware | Precision | Binarios (vision+shards) | Vision (frame+fovea) | Backbone (1.068 tok) | Total paso | RSS / Temp |
+| Hardware | Precision | Binarios (vision+shards) | Vision (frame+fovea) | Backbone (1.068 tok) | Total Step | RSS / Temp |
 |---|---|---|---|---|---|---|
-| QCS6490 DragonWing | W8A16 | 740,3 MB | 1.326,8 ms | 21,87 s (`AR=8`, 48,8 tok/s) / 98,68 s (`AR=1`) | 23,24 s (`AR=8`) | 424 MB / 50,0 °C |
+| QCS6490 DragonWing | W8A16 | 740,3 MB | 1.326,8 ms | 21,87 s (AR=8, 48,8 tok/s) / 98,68 s (AR=1) | 23,24 s (AR=8) | 424 MB / 50,0 °C |
 
-Resultados del modelo base Dexter-1 0.8B en HardBench (leaderboard de Stagehand del 18-11-2026), con gpt-6.2-sol high como planificador:
+Resultados del modelo base Dexter-1 0.8B en tareas de agente:
+
+HardBench (frente al leaderboard de Stagehand de 2026-11-18):
 
 | Rank | Harness | Modelo | Precision | Coste por tarea | Tiempo medio por tarea |
 |---|---|---|---|---|---|
@@ -67,57 +69,57 @@ Resultados del modelo base Dexter-1 0.8B en HardBench (leaderboard de Stagehand 
 
 ComponentBench:
 
-| Rank | Harness | Modelo | Tasa de exito | Tiempo medio por tarea |
+| Rank | Harness | Modelo | Pass rate | Tiempo medio por tarea |
 |---|---|---|---|---|
-| - | Baseline humano | - | 100 % | 4,8 s |
+| - | Human baseline | - | 100 % | 4,8 s |
 | 1 | Steelman Labs | gpt-6.2-sol + Dexter-1 0.8B | 98,9 % | 9,1 s |
 | 2 | Browser-Use | gemini-3-flash | 95,2 % | 46,2 s |
 
-El coste indicado corresponde a tokens de modelo a precio de lista y excluye el tiempo de GPU de Dexter-1. No se han publicado resultados de benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) para este modelo.
+Nota: los resultados de HardBench y ComponentBench se obtuvieron con el harness de Steelman Labs, donde gpt-6.2-sol high actúa como planificador y Dexter-1 realiza el trabajo de ratón. El coste excluye el tiempo de GPU de Dexter-1. Los benchmarks anteriores corresponden al modelo base, no a la compilación QNN, cuya única métrica publicada es la de latencia en QCS6490.
 
 ## Requisitos de hardware
 
-- Inferencia en NPU Qualcomm Hexagon: binarios QNN de 740,3 MB (vision + shards), 424 MB de RSS y 50,0 °C en QCS6490 DragonWing con modo `burst`.
-- Inferencia en GPU: el servidor de Steelman Labs soporta `--device cuda:0`; en una GPU de clase RTX 4090 se recomienda ejecucion local, aunque no se publican cifras de latencia para ese hardware.
-- Apple silicon: ejecucion local posible, con 700 ms o mas por paso, lo que degrada la calidad y provoca fallos en algunos gestos.
-- No cabe en consumer GPU de gama baja con garantias de latencia interactiva; el modelo base de 0,8B es pequeno, pero el pipeline incluye encoder de vision y cabezas adicionales.
-- Opciones de despliegue: `onnxruntime` + `onnxruntime-qnn` para NPU Qualcomm; servidor `dexter-server` (repositorio Steelman-Labs/dexter) con `uv` para GPU; cliente WebSocket en `ws://<host>:8765/ws`.
-- Throughput medido en NPU: 48,8 tok/s con `AR=8` frente a una ejecucion de 98,68 s con `AR=1` para 1.068 tokens.
+- Hardware objetivo de esta publicación: NPU Qualcomm Hexagon HTP v68 sobre QCS6490 DragonWing, con 740,3 MB de binarios y 424 MB de RSS.
+- Consumo térmico medido: 50,0 °C en QCS6490.
+- Para el modelo base Dexter-1 0.8B: se recomienda GPU clase RTX 4090 para servidor (`--device cuda:0`), con pasos de predicción en torno a 133 ms según red y GPU.
+- En Mac con Apple silicon es posible la inferencia local, pero cada paso tarda 700 ms o más, degradando la calidad y provocando fallos en algunos gestos.
+- Drivers/entornos de despliegue: `onnxruntime` + `onnxruntime-qnn`, `numpy`, `pillow`, `tokenizers<1`, `huggingface-hub`.
+- Despliegue del modelo base: repositorio `Steelman-Labs/dexter` con servidor `dexter-server serve` y cliente vía WebSocket (`ws://<host>:8765/ws`).
+- No se dispone de datos de VRAM para inferencia del modelo base en formatos estándar (safetensors/GGUF) ni de instrucciones de despliegue con vLLM, llama.cpp, Ollama o TGI en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en HardBench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dexter-1-0.8B-QC (este) | 0,8B | 1280 tokens | VLA computer use, cuantizado QNN para Hexagon NPU | Apache 2.0 | Hugging Face (Xylolabs) |
-| SteelmanLabs/Dexter-1-0.8B | 0,8B | 1280 tokens | VLA computer use, pesos originales | Apache 2.0 | Hugging Face |
-| Hcompany/Holo-3.1-0.8B | 0,8B | No disponible | VLM base sobre Qwen 3.5 0.8B | No disponible | Hugging Face |
-| gemini-3-flash (via Browser-Use) | No disponible | No disponible | Agente de navegador propietario | Propietaria | API |
-| claude-fable-5-2 (via Claude Code) | No disponible | No disponible | Agente de computer use propietario | Propietaria | API |
-
-La comparativa relevante es frente a agentes propietarios de computer use: en HardBench y ComponentBench, el combo gpt-6.2-sol + Dexter-1 0.8B supera en precision a claude-fable-5-2 y gemini-3-flash con menor tiempo medio por tarea, aunque a un coste por tarea superior al de gpt-6.2-sol solo. No hay modelos abiertos de la misma categoria y tamano con datos publicados comparables en la informacion disponible.
+| Dexter-1-0.8B-QC (esta publicacion) | 0,8B | 1.280 tokens (QNN) | No medido en QNN; base con gpt-6.2-sol 92,1 % | Apache 2.0 | Hugging Face + Model Zoo de Xylolabs |
+| SteelmanLabs/Dexter-1-0.8B | 0,8B | no disponible | 92,1 % (con gpt-6.2-sol) | Apache 2.0 | Hugging Face y GitHub |
+| claude-fable-5-2 (harness Claude Code) | no disponible | no disponible | 92,0 % | propietaria | servicio en la nube |
+| gpt-6.2-sol (harness Codex) | no disponible | no disponible | 87,0 % | propietaria | servicio en la nube |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; instrucciones en otros idiomas no estan garantizadas.
-- Ventana de contexto de 1280 tokens, suficiente para el formato de paso disenado (instruccion + dos frames + fovea + estados de raton) pero no para dialogos largos ni documentos extensos.
-- El modelo no genera texto libre ni codigo: su salida son acciones de raton y un estado de tarea. No debe evaluarse como LLM generalista.
-- En Apple silicon la latencia de 700 ms o mas por paso degrada la calidad y provoca fallos en algunos gestos.
-- El checkpoint QC esta acoplado a hardware Qualcomm Hexagon (QNN); no es portable a GPU sin recurrir al modelo base original.
-- Los binarios QNN usan W8A16, con la perdida de precision asociada frente a los pesos originales; no se documenta una evaluacion de degradacion de accuracy tras la cuantizacion.
-- Riesgo de alucinacion de acciones: el modelo puede predecir clics en posiciones incorrectas o marcar una tarea como completada sin estarlo; en produccion conviene validacion externa del estado.
-- El coste por tarea reportado en HardBench excluye el tiempo de GPU de Dexter-1, por lo que la comparativa de coste no es completa.
-- Proyecto comunitario independiente: no esta afiliado ni respaldado por Qualcomm Incorporated; Qualcomm, Dragonwing y Hexagon son marcas de Qualcomm.
-- La licencia Apache 2.0 permite uso comercial, pero se deben conservar LICENSE y NOTICE del modelo base.
+- Solo soporta inglés (`en`) en la instrucción; no se declaran otros idiomas.
+- La compilación está específicamente orientada a NPU Qualcomm Hexagon HTP v68 y binarios QNN; no es portable a GPU sin volver al modelo base.
+- El contexto de 1.280 tokens limita la longitud de instrucción y el historial incluido por paso.
+- En Mac con Apple silicon la latencia por paso (≥700 ms) provoca fallos en algunos gestos, según la model card.
+- Existe riesgo de predicciones erróneas de posición o tipo de gesto; la cabeza de estado admite la categoría "impossible", pero no hay garantía de recuperación sin supervisión.
+- Los benchmarks publicados (HardBench, ComponentBench) corresponden al modelo base dentro del harness de Steelman Labs con un planificador LLM; no son cifras de esta compilación QNN, de la que solo hay latencias en QCS6490.
+- El coste por tarea reportado en HardBench excluye el tiempo de GPU de Dexter-1, por lo que la comparativa económica está parcializada.
+- Proyecto comunitario independiente no afiliado, patrocinado ni respaldado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
+- La licencia Apache 2.0 la hereda del modelo base SteelmanLabs/Dexter-1-0.8B; conviene revisar `LICENSE` y `NOTICE` del repositorio antes de uso comercial en producción.
+- El repo no registra descargas ni "likes" hasta la fecha, y las métricas de validación detalladas dependen de `BENCHMARKS.md`, no incluidas en esta información.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Dexter-1-0.8B-QC
+- Hugging Face (esta compilación): https://huggingface.co/Xylolabs/Dexter-1-0.8B-QC
 - Modelo base: https://huggingface.co/SteelmanLabs/Dexter-1-0.8B
-- Modelo base de Holo: https://huggingface.co/Hcompany/Holo-3.1-0.8B
-- Repositorio de codigo (servidor, cliente, MCP): https://github.com/Steelman-Labs/dexter
+- Modelo base (revisión concreta): https://huggingface.co/SteelmanLabs/Dexter-1-0.8B/tree/af3ca1d275c6
+- Base del backbone: https://huggingface.co/Hcompany/Holo-3.1-0.8B
+- Codigo (servidor, cliente y MCP): https://github.com/Steelman-Labs/dexter
 - Blog de lanzamiento: https://steelmanlabs.com/blog/dexter-1-08b
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/dexter-1-0-8b-qc/
-- Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Leaderboard HardBench (Stagehand): https://www.stagehand.dev/evals
-- Resultados ComponentBench: https://componentbench.com/results
+- Web de Steelman Labs: https://steelmanlabs.com
+- Model Zoo run guide (Xylolabs): https://modelzoo.xylolabs.com/m/dexter-1-0-8b-qc/
+- Benchmarks de NPU (Xylolabs): https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de assets Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- HardBench / leaderboard Stagehand: https://www.stagehand.dev/evals
+- ComponentBench: https://componentbench.com/results

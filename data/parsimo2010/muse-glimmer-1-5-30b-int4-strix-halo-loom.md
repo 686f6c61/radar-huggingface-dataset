@@ -2,89 +2,115 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-INT4-Strix-Halo-loom es un paquete comunitario de inferencia publicado por el usuario parsimo2010 que permite ejecutar el modelo oficial Meta Muse-Glimmer 1.5 30B (cuantizado en INT4, formato QAT) sobre hardware AMD Strix Halo (gfx1151) en Windows, usando el runtime HRX Loom. No es un modelo nuevo ni un fine-tuning: es un empaquetado de despliegue que incluye el código fuente de Loom, el tokenizador, la configuración y un archivo de bloqueo con revisiones, tamaños y hashes SHA-256 de los tres GGUF originales de Meta, que se resuelven directamente desde el repositorio oficial sin conversión de pesos.
+Muse Glimmer 1.5 30B INT4 Strix Halo loom es un paquete de despliegue (recipe) para ejecutar el modelo multimodal de razonamiento Muse Glimmer 1.5 30B de Meta en equipos con GPU integrada AMD Strix Halo (arquitectura gfx1151), bajo Windows 11, mediante el runtime Loom y un servidor local compatible con la API de OpenAI. Lo publica el usuario `parsimo2010` y se apoya en los pesos oficiales INT4 QAT de Meta, sin cuantización adicional ni escalado de RoPE.
 
-El modelo base es un transformer de 30.000 millones de parámetros con capacidades de visión (proyector de visión 1.5), contexto nativo de 1.048.576 posiciones y decodificación especulativa DFlash-2 de profundidad siete. El paquete expone nueve presets (draft, text, batch, full, vision, long, long-draft, window, window-draft) que combinan ventana de contexto, profundidad de borrador y tamaño de lote de prefill según el caso de uso.
+El paquete integra visión (proyector Glimmer 1.5), cuatro niveles de razonamiento, uso de herramientas y decodificación especulativa con drafter DFlash-2 (profundidad de borrador 7). Incluye una presa (`preset`) de 128K de contexto y otra de 1M (`full`), esta última con una ventana nativa de 1.048.576 tokens que el autor validó recuperando información en una prueba de siete turnos hasta 1.047.788 tokens.
 
-Su relevancia radica en que ofrece una vía reproducible para correr un modelo de 30B con visión y contexto de un millón de tokens en una APU con memoria unificada (Ryzen AI Max+ 395, 128 GB) bajo Windows, algo poco habitual en el ecosistema open source, con licencia MIT y sin necesidad de runtime personalizado.
+La relevancia es práctica: permite ejecutar un modelo de 30B con contexto extremo y visión en un único equipo consumer con memoria unificada, sin servidor de imágenes aparte ni conversión manual, con un rendimiento medido de 49,3 tokens/s en decodificación mixta y 650 tokens/s de lectura de documentos de 8K. La licencia declarada en el repositorio es MIT y el modelo base es `meta-models/Muse-Glimmer-1.5-30B-GGUF`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con proyector de visión y decodificación especulativa DFlash-2 (no se detalla más en la información disponible) |
-| Parametros totales | 30B (según el nombre del modelo; no se desglosa en la información disponible) |
+| Arquitectura | Transformer multimodal (lenguaje + visión) con atención local en capas seleccionadas; el tipo exacto de capas globales no está detallado; incluye drafter DFlash-2 para decodificación especulativa |
+| Parametros totales | 30B (según el nombre del modelo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 posiciones nativas (presets full, window, window-draft); 262.144 en presets long/long-draft; 65.536 en el resto |
-| Tipos de cuantizacion | INT4 (QAT, cuantización consciente de cuantización) en formato GGUF |
+| Longitud de contexto | 1.048.576 tokens en el preset `full`; 128K en el preset `full-128k` (limite nativo ampliado respecto a los 262.144 del port original) |
+| Tipos de cuantizacion | INT4 QAT oficial de Meta (checkpoint único; no se añade cuantización adicional) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF (tres archivos sin modificar del repositorio oficial de Meta) |
+| Licencia | MIT (según el repositorio y la model card) |
+| Formato de pesos | GGUF (pesos INT4 QAT) + asset lock con SHA-256 de revisiones exactas |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de lo indicado en la model card del paquete: se trata de un modelo de 30B parámetros en formato GGUF cuantizado en INT4 mediante QAT (quantization-aware training), con un proyector de visión versión 1.5 que acepta imágenes fijas de hasta 4.096 tokens proyectados cada una. El paquete añade decodificación especulativa DFlash-2 de profundidad configurable (0 a 7), caché KV local acotada en FP16 para los presets de ventana, proyecciones agrupadas y atención acelerada.
+Se trata de un transformer multimodal con capas de atención local que mantienen una caché rodante en FP16; según la model card, eso reduce el almacenamiento estimado de KV del objetivo para un millón de tokens de 52 GiB a unos 13,15 GiB, antes del drafter y de otras asignaciones. El modelo combina un proyector de visión que procesa 4.096 tokens por imagen, permite múltiples imágenes por petición y expone cuatro niveles de razonamiento configurables.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones de entrenamiento específicas. La innovación relevante del paquete es de despliegue: el runtime Loom resuelve los GGUF directamente desde el repositorio de Meta mediante un archivo de bloqueo con hashes SHA-256, evitando conversiones y garantizando reproducibilidad.
+La decodificación especulativa usa un drafter DFlash-2 con profundidad de borrador 7 (el port de referencia usaba 3); el autor añadió kernels GPU para acelerar el preprocesamiento del prompt y la verificación de borradores contra historiales largos. Todos los presets emplean un batch de prefill de 1.024 tokens. No se proporcionan detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación (RLHF/DPO) del modelo base: no disponibles. El paquete no modifica los pesos oficiales INT4 QAT de Meta ni aplica RoPE scaling; las revisiones y digests SHA-256 están fijados en `model.json.lock`.
 
 ## Capacidades
 
-- Generación de texto con razonamiento configurable (parámetro `reasoning_effort`, por ejemplo `low`).
-- Soporte de visión: procesamiento de imágenes fijas (PNG locales, múltiples imágenes por petición) con hasta 4.096 tokens proyectados por imagen en los presets `full` y `vision`.
-- Contexto largo nativo de hasta 1.048.576 posiciones en los presets `full`, `window` y `window-draft`.
-- Decodificación especulativa DFlash-2 con profundidad de 0 a 7 para acelerar la generación en presets con borrador (`draft`, `batch`, `full`, `long-draft`, `window-draft`).
-- Compatibilidad con la API OpenAI de chat completions (`/v1/chat/completions`) y endpoint de estado (`/v1/status`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y agentes: no documentado explícitamente en la model card; el preset `draft` se describe para "texto, herramientas y razonamiento" cotidianos, lo que sugiere uso con herramientas, pero sin detalle técnico.
+- Generación de texto en prosa, matemáticas, Python y JSON (evaluados en el benchmark mixto del autor).
+- Razonamiento explícito con cuatro niveles de profundidad (control de razonamiento).
+- Visión: comparación de capturas de pantalla, búsqueda de detalles en documentos con imágenes y preguntas sobre imágenes, con 4.096 tokens por imagen y soporte multimagen.
+- Uso de herramientas (`tool calling`) para integrarse en aplicaciones.
+- Recuperación de información en contextos muy largos (probado hasta 1.047.788 tokens con siete turnos y drafting activo).
+- Servidor local compatible con la API de OpenAI en `http://127.0.0.1:18085/v1` con el ID `meta-models/Muse-Glimmer-1.5-30B`.
+- Ejecución íntegramente local de prompts e imágenes (la model card indica que los datos pueden quedarse en la máquina).
+- Decodificación especulativa integrada (DFlash-2) activable o desactivable.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de texto local en Windows sobre Strix Halo: con el preset `draft` (65.536 posiciones, profundidad de borrador 7) se puede servir un chatbot con API compatible OpenAI en `127.0.0.1:18085`, adecuado para uso personal o de desarrollo sin depender de la nube.
-- Análisis de documentos muy largos: el preset `window-draft` ofrece 1.048.576 posiciones con caché KV local acotada y decodificación especulativa, pensado para una conversación muy larga a la vez sobre libros, expedientes o repositorios de texto.
-- Procesamiento de imágenes con preguntas en lenguaje natural: los presets `full` y `vision` aceptan imágenes PNG locales (por ejemplo, 1.792 × 1.792) y permiten comparar varias imágenes en una misma petición añadiendo varias partes `image_url`.
-- Razonamiento matemático y consultas puntuales: el ejemplo de la model card (17 × 23 con `reasoning_effort: low`, temperatura 0 y 512 tokens máximos) ilustra el uso para preguntas deterministas y de baja latencia.
-- Servicio de inferencia por lotes con filas especulativas simultáneas: el preset `batch` (profundidad 3, lote de prefill 1.024) está orientado a varias filas de decodificación especulativa concurrentes, útil para evaluaciones o generación por lotes.
-- Despliegue reproducible en entornos de investigación: el archivo `model.json.lock` con revisiones, tamaños y SHA-256 permite auditar exactamente qué pesos se ejecutan, lo que encaja en pipelines de validación o entornos con requisitos de trazabilidad.
-- Prototipado de agentes con contexto largo sin GPU dedicada: al caber en memoria unificada de 128 GB con reserva de 64 GB para gráficos, permite experimentar con ventanas de 262.144 o 1.048.576 posiciones en una estación de trabajo Windows.
+- Asistencia sobre documentación técnica extensa: cargar informes de decenas o cientos de miles de tokens usando el preset `full` (1.048.576 tokens) y formular preguntas con recuperación verificada en ventanas largas; el modelo demostró recuperación de texto en siete turnos hasta 1.047.788 tokens.
+- Análisis de capturas de pantalla y soporte de escritorio: el proyector de visión permite comparar imágenes (por ejemplo, antes y después de un cambio de interfaz) directamente en local, sin enviar datos a servicios externos.
+- Desarrollo de código y generación de JSON: el rendimiento medido en Python (66,85 tokens/s en `full-128k`) y la salida JSON estructurada lo hacen apto para pipelines de transformación de datos, siempre que se valide el esquema de salida.
+- Integración como API compatible con OpenAI: desplegar el servidor local y sustituir la URL base en aplicaciones existentes que ya usan el cliente de OpenAI, con uso de herramientas para consultar APIs internas.
+- Procesamiento de documentación con imágenes en entornos regulados: lectura de informes con gráficos o diagramas en una máquina local con Ryzen AI Max+ 395, evitando el envío de información sensible a terceros.
+- Evaluación y desarrollo de prototipos multimodales sin GPU dedicada: usar el paquete como banco de pruebas con herramientas de razonamiento configurable (cuatro niveles) para medir calidad frente a latencia antes de decidir un despliegue mayor.
+- Recuperación de información en repositorios o bases documentales: con 620-650 tokens/s de prefill para ventanas de 2K-8K, es viable alimentar documentos completos y hacer preguntas encadenadas en aplicaciones de búsqueda asistida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son mediciones de rendimiento de inferencia en Windows nativo sobre un Ryzen AI Max+ 395 (modo rendimiento, mismo checkpoint oficial INT4 de Meta):
+
+| Configuración | Profundidad de borrador | Decodificación mixta (t/s) | Prosa (t/s) | Python (t/s) | Entrada 2K (t/s) | Entrada 8K (t/s) |
+|---|---:|---:|---:|---:|---:|---:|
+| Este recipe, full-128k | 7 | 49,34 | 32,61 | 66,85 | 620,3 | 650,0 |
+| Este recipe, draft | 7 | 49,39 | 32,64 | 67,03 | 595,5 | 620,7 |
+| Este recipe, full (1M) | 7 | 49,30 | 32,51 | 66,92 | 618,0 | 644,2 |
+| rubixhacker, chat estándar | 3 | 38,74 | 30,94 | 43,00 | 597,6 | 621,5 |
+| rubixhacker, solo override de profundidad | 7 | 46,10 | 30,51 | 62,37 | 571,4 | 598,2 |
+| llama.cpp ROCm | 7 | 37,75 | 24,91 | 51,44 | 431,2 | 435,3 |
+| llama.cpp Vulkan | 7 | 27,14 | 17,95 | 36,00 | 270,0 | 271,6 |
+| Este recipe, texto (sin drafting) | 0 | 14,86 | 14,99 | 14,97 | 586,7 | 620,0 |
+| llama.cpp ROCm | 0 | 13,78 | 13,83 | 13,79 | 441,7 | 444,5 |
+| llama.cpp Vulkan | 0 | 14,24 | 14,25 | 14,24 | 286,9 | 293,7 |
+
+Resumen comparativo del autor: frente al port original de Windows, `full-128k` genera un 27% más de tokens por segundo en el mix mixto (+5% en prosa, +55% en Python); frente a llama.cpp b13549 con ROCm, es un 31% más rápido en el mix corto y un 49% más rápido en entrada de 8K, aunque ROCm generó la continuación tras el documento de 8K algo más rápido (29,64 frente a 28,24 t/s). Nota de la model card: las columnas de Linux (Rubix, Bazzite) no son directamente comparables por diferencias de driver, potencia, refrigeración y revisión del benchmark.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el paquete está probado en Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), 128 GB de memoria unificada y una reserva de gráficos de 64 GB. El parámetro `-Memory` de `serve.ps1` permite fijar un límite de pool de Loom en bytes.
-- GPU recomendadas: específicamente AMD Strix Halo (gfx1151) bajo Windows 11 build 26300; no se documenta soporte para A100, H100 ni RTX 4090 en esta información.
-- Cabe en GPU de consumo: sí, en APUs Strix Halo con memoria unificada; no hay datos para GPUs de consumo discretas.
-- Almacenamiento: al menos 20 GB libres para los pesos, más espacio para compilación y cachés de descarga.
-- Opciones de despliegue: HRX Loom 0.3.0 (`loom-fetch` y `loom-serve`), con descarga vía `loom-fetch huggingface:...` o vía CLI de Hugging Face (`hf download`). Se menciona un lanzador opcional `serve.ps1` en PowerShell. No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: no disponibles; la model card advierte de que la primera petición puede incluir compilación y carga, y que el sondeo activo de finalización consume tiempo de CPU.
+- VRAM/memoria unificada estimada: alrededor de 20 GB para los pesos, más espacio para cachés; el KV estimado del objetivo para un millón de tokens es de aproximadamente 13,15 GiB en FP16 (caché rodante en capas de atención local), antes del drafter y otras asignaciones.
+- Hardware validado: Ryzen AI Max+ 395 (AMD Strix Halo, gfx1151, Windows 11 nativo), con el dispositivo especificado como `amdgpu://`.
+- GPU recomendadas: Strix Halo (Ryzen AI Max+ 395) es el objetivo principal del paquete; no hay datos publicados de rendimiento en A100, H100 ni RTX 4090. No disponible para otras GPU.
+- ¿Cabe en GPU consumer? Sí en memoria unificada de un equipo Strix Halo con al menos ~20 GB disponibles para pesos; no hay datos sobre adaptadores discretos con menos de 24 GB.
+- Opciones de despliegue: Loom (`hrx-loom[hf]==0.3.0` con pipx, `loom-fetch` y `loom-serve`), con alternativas comparadas por el autor en llama.cpp (ROCm y Vulkan, build b13549). No hay instrucciones para vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: decodificación mixta de 49,3 t/s; prosa 32,6 t/s; Python 66,9 t/s; preprocesamiento de 2K a 620,3 t/s y de 8K a 650,0 t/s; sin drafting, la decodificación cae a ~14,9 t/s.
+- Sistema operativo: Windows 11 nativo (la model card describe tres comandos en PowerShell); hay datos de otras portas en Linux pero no de este paquete.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La única referencia es el modelo base oficial `meta-models/Muse-Glimmer-1.5-30B-GGUF`, del que este paquete reutiliza los tres GGUF sin modificar; la diferencia es el runtime y los presets de despliegue para Strix Halo en Windows.
+| Modelo / paquete | Parámetros | Contexto | Rendimiento (mix mixto, Ryzen AI Max+ 395) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este paquete (parsimo2010, Loom) | 30B | 1.048.576 (full) / 128K | 49,34 t/s | MIT | Windows 11 + Loom |
+| rubixhacker/muse-glimmer-1.5-30b-loom | 30B | 262.144 | 38,74 t/s (borrador 3) / 46,10 (borrador 7) | no disponible | Loom (Linux validado en Bazzite) |
+| AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom | 30B | no disponible | no disponible | no disponible | Loom |
+| llama.cpp (ROCm, b13549) con el mismo checkpoint | 30B | no disponible | 37,75 t/s (borrador 7) | MIT (licencia del software) | multiplataforma |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| parsimo2010/Muse-Glimmer-1.5-30B-INT4-Strix-Halo-loom | 30B | hasta 1.048.576 | MIT | Hugging Face (paquete comunitario) |
-| meta-models/Muse-Glimmer-1.5-30B-GGUF | 30B | no disponible | no disponible | Hugging Face (modelo base oficial) |
+Otras alternativas de la misma categoría (otros modelos de 30B) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no documentado; se recomienda temperatura 0 y `reasoning_effort: low` para consultas deterministas, según el ejemplo de la model card.
-- La capacidad de contexto incluye entrada, encuadre, imágenes, razonamiento y contenido generado; cuatro filas de planificación comparten el presupuesto, por lo que se recomienda una sola conversación muy larga a la vez y dejar margen para la salida y turnos posteriores. El límite de salida configurado por defecto es de 4.096 tokens.
-- El preset `full` usa un lote de prefill de 256; la model card advierte de que solo se han probado combinaciones seleccionadas de contexto, lote y profundidad de borrador.
-- El servidor debe mantenerse en un endpoint privado (`127.0.0.1`) y ejecutarse un solo servidor a la vez en el puerto de ejemplo.
-- Los archivos de pesos enlazados deben mantenerse en solo lectura y con los nombres exactos de `model.json.lock`.
-- Licencia MIT del paquete; no se especifica la licencia de los pesos originales de Meta en la información disponible, por lo que conviene verificar el repositorio base antes de uso comercial.
-- Soporte de hardware restringido a Strix Halo (gfx1151) en Windows 11 con driver 32.0.31021.5001 y hrx-loom 0.3.0; no hay garantía de funcionamiento en otras plataformas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un paquete recién publicado y sin validación comunitaria amplia.
+- Datos de calidad del modelo ausentes en la información disponible: faltan benchmarks académicos (MMLU, HumanEval, GSM8K) y resultados de evaluación de visión; la evidencia de rendimiento es solo de inferencia.
+- Riesgo de alucinación: no se documentan tasas de alucinación ni evaluaciones de fidelidad; cualquier uso en producción con documentos sensibles requiere verificación humana o sistemas de citación.
+- Idiomas: no se especifican los idiomas soportados; no se garantiza un rendimiento adecuado fuera de los idiomas no documentados.
+- Requisitos y plataforma: las instrucciones y mediciones son específicas de Windows 11 con AMD Strix Halo (gfx1151); no hay garantía de funcionamiento en otras GPU u otros sistemas.
+- Espacio en disco: se deben reservar unos 20 GB para los pesos más espacio para cachés.
+- Contexto extremo: las mediciones de 1M tokens se basan en una prueba de recuperación de siete turnos; no hay evaluación exhaustiva de calidad a esa longitud ni de estabilidad en sesiones largas.
+- Licencia: el repositorio declara MIT, compatible con uso comercial, pero las licencias del modelo base y de la imagen/proyector de Meta no se detallan en la información disponible; verificar antes de distribuir o comercializar.
+- Reproducibilidad: los resultados dependen de la revisión exacta fijada en `model.json.lock`; cambiar a versiones distintas de `hrx-loom` o de los pesos puede alterar el rendimiento y los resultados.
+- Repositorio con 0,0 GB y 0 likes: el paquete no contiene los pesos en el propio repositorio, sino que los descarga con `loom-fetch`; es necesario disponer de red y de las revisiones fijadas.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/parsimo2010/Muse-Glimmer-1.5-30B-INT4-Strix-Halo-loom
-- Modelo base oficial: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
-- Revisión fijada de los pesos: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/tree/916bf4e6737f6e99751310a7d4c569f21da516aa
-- Runtime HRX Loom: https://github.com/ROCm/hrx-system
-- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Repositorio Hugging Face: https://huggingface.co/parsimo2010/Muse-Glimmer-1.5-30B-INT4-Strix-Halo-loom
+- Modelo base GGUF: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+- Página del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Pesos INT4 QAT oficiales (revisión fijada): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/tree/916bf4e6737f6e99751310a7d4c569f21da516aa
+- Port de referencia (rubixhacker): https://huggingface.co/rubixhacker/muse-glimmer-1.5-30b-loom
+- Port con visión y controles de razonamiento (AdamAlgaert): https://huggingface.co/AdamAlgaert/Muse-Glimmer-1.5-30B-GGUF-loom
+- Runtime Loom: https://github.com/ROCm/hrx-system
+- pipx: https://pipx.pypa.io/stable/installation/
+- llama.cpp b13549: https://github.com/ggml-org/llama.cpp/releases/tag/b13549
+- Versión anterior del paquete: https://huggingface.co/parsimo2010/Muse-Glimmer-1.5-30B-INT4-Strix-Halo-loom/tree/424de2a562d5716629323171d405cf1b61e52557
+- Tabla publicada por rubixhacker: https://huggingface.co/rubixhacker/muse-glimmer-1.5-30b-loom/blob/e450c60253d55757d4491634718041879caf4670/README.md

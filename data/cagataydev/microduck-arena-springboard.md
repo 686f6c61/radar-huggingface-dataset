@@ -2,53 +2,66 @@
 
 ## Resumen
 
-Springboard es una política de control (policy) para robótica simulada, publicada por el usuario cagataydev dentro del ecosistema MicroDuck Arena. No es un modelo de lenguaje: es un controlador entrenado para una prueba concreta de locomoción de un robot tipo pato en un circuito de 6 metros con paradas y arranques ("6 m Sock Heist"), con una fase de frenado cuando un "gigante" gira. El artefacto distribuido es un fichero ONNX que almacena pares estado-acción exitosos y los recupera por vecindad, con respaldo en un controlador PPO.
+Springboard es una política de control (controller) entrenada para la competición de simulación "MicroDuck Arena · 6 m Sock Heist", un sprint de 6 m con arranques y paradas sobre un patrón de luces. Lo desarrolla el usuario cagataydev y se publica como fichero ONNX de tamaño despreciable (el repositorio ocupa 0,0 GB), pensado para ejecutarse dentro del simulador de la Arena.
 
-Su relevancia es acotada pero clara: sirve como referencia reproducible de una política de locomoción entrenada con PPO en MuJoCo (mjlab) y optimizada en Hugging Face Jobs, con resultados medidos y verificables (4,958 s de media en las cinco salidas estándar en Linux, 5/5 llegadas). El repositorio ocupa 0,0 GB y no declara licencia ni idiomas, lo que condiciona su reutilización.
+No es un modelo de lenguaje: es una política de robótica (pipeline `robotics`, librería `microduck`) que mapea el estado observado —orientación, articulaciones, objetivos previos y comando actual— a una acción de control. La model card reporta un resultado oficial de 4,958 s con 5/5 llegadas a meta sobre los cinco arranques estándar, y una validación separada de 64/64 llegadas con una media de 7,586 s.
+
+Su relevancia es acotada pero clara dentro del ecosistema de simulación open source: sirve como referencia reproducible de una política entrenada con PPO en MuJoCo/mjlab, con artefactos de verificación (replays, JSON de evaluación y checksums) que permiten auditar el resultado. La model card advierte explícitamente de que solo está validada en simulación y de que no generaliza a arranques desconocidos: sobre 1.024 arranques adicionales, la tasa de llegada es de 1.023/1.024 pero con una media de 7,5467 s, idéntica a la del controlador Aftershock.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No es una red neuronal de lenguaje: política de control con recuperación por vecindad sobre pares estado-acción almacenados en ONNX, con respaldo en un controlador PPO ("Dash Force PPO", el mismo de Aftershock) |
-| Parámetros totales | No disponible (el artefacto es un fichero ONNX de recuperación, no se publica recuento de parámetros) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de texto) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica / no disponible |
-| Licencia | No disponible |
-| Formato de pesos | ONNX (`policy.onnx`), acompañado de `manifest.json`, `evaluation.json` y `SHA256SUMS` |
+| Arquitectura | Política de control por recuperación de estados y acciones (state-action retrieval) sobre traza de PPO; inferencia en ONNX |
+| Parámetros totales | no disponible (el artefacto es un ONNX de tabla de pares estado-acción; el repositorio ocupa 0,0 GB) |
+| Parámetros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (no es un modelo de secuencia; entrada = orientación, articulaciones, objetivos previos y comando actual) |
+| Tipos de cuantización | no disponible (el artefacto es ONNX; no se documenta cuantización) |
+| Idiomas soportados | no aplica (política de robótica; no procesa texto) |
+| Licencia | no disponible |
+| Formato de pesos | ONNX (`policy.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La política se entrenó partiendo de controladores PPO propios de mjlab y optimizando trayectorias en MuJoCo sobre Hugging Face Jobs. Las búsquedas cubrieron aceleración del primer paso, contactos de frenado, movimiento alterno de patas en el rearranque y objetivos articulares en las últimas zancadas. Cada movimiento debía funcionar dentro de una carrera completa para incorporarse al controlador final. Ambos modelos (Springboard y su predecesor Aftershock) ensayaron las cinco salidas estándar con el circuito, la dinámica de actuadores y el calendario de luces de la Arena.
+La política se construye sobre controladores PPO propios del autor, entrenados con mjlab y optimizados en MuJoCo sobre Hugging Face Jobs. Las búsquedas cubrieron la aceleración del primer paso, los contactos de frenado, los movimientos alternos de piernas en el reinicio y los objetivos articulares de las últimas zancadas. Cada movimiento candidato debía funcionar dentro de una carrera completa para ser admitido en el controlador final. Ambos modelos ensayaron los cinco arranques estándar usando el circuito de la Arena, la dinámica de los actuadores y el calendario de luces.
 
-El ONNX resultante no ejecuta una inferencia neuronal convencional: almacena pares estado-acción exitosos y compara la orientación, articulaciones, objetivos previos y comando actual en vivo contra esos estados. Dentro de una distancia ponderada de 0,003 recupera la acción asociada; con peso unitario en la pose durante la postura inicial, y con peso 0,005 en pose y 0,75 en la acción previa cuando la norma del vector de acción anterior supera 1 (lo que permite más variación postural en secuencias ya establecidas). Fuera de ese radio recurre al controlador PPO de Dash Force. No recibe semilla ni calendario futuro de luces. Todos los comandos hacia delante positivos piden esprintar; el cero indica frenar. Los 21 ajustes de comando empataron en la primera salida.
+La inferencia no es una red neuronal densa: el ONNX almacena pares estado-acción exitosos y, en tiempo de ejecución, compara la orientación, las articulaciones, los objetivos previos y el comando actual con esos estados; dentro de una distancia ponderada de 0,003 recupera la acción asociada. La model card no detalla más allá la formulación de la distancia ni los pesos por componente. La métrica clave de entrenamiento es el tiempo de carrera: frente a Aftershock, Springboard ahorra 17 ms de media en los cinco arranques estándar y mejora en 4 de los 5 (por ejemplo, de 5,350 s a 5,310 s en el arranque 2, con 43,1 cm recorridos en los primeros 0,4 s tras el verde frente a 31,8 cm de Aftershock).
 
 ## Capacidades
 
-- Control de locomoción bípeda simulada para un robot tipo pato en un circuito de 6 m con paradas y arranques.
-- Frenado controlado durante la fase de giro del "gigante": el giro dura 0,4 s y después se marca la posición del tronco; alejarse más de 30 mm durante la vigilancia termina la carrera.
-- Rearranque tras la luz verde: en los primeros 0,4 s de la salida 2 cubrió 43,1 cm, frente a 31,8 cm de Aftershock.
-- Gestión de comandos de velocidad: el comando hacia delante seleccionado es 0,20 m/s (entrada de control, independiente de la velocidad real); comando cero activa el frenado.
-- Generalización limitada fuera de las cinco salidas estándar: 64/64 llegadas en ejecuciones adicionales en Linux, con media de 7,586 s.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
+- Control de locomoción en simulación: ejecuta un sprint de 6 m con arranques, frenado y reinicio ante secuencias de luces.
+- Generalización limitada a los cinco arranques estándar de la Arena, usados durante el entrenamiento.
+- Comando de avance seleccionado de 0,20 m/s como entrada de control.
+- Mantenimiento dentro del radio de vigilancia del "giant": deriva horizontal máxima de 28,5 mm frente a un límite de 30 mm.
+- Ejecución determinista en ONNX, con artefactos de verificación reproducibles (replay, manifest, evaluation y checksums).
+- No dispone de capacidades de texto, visión, audio, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Evaluación reproducible de políticas de locomoción: el repositorio incluye `evaluation.json`, `official.json`, `manifest.json` y `SHA256SUMS`, lo que permite reproducir la puntuación de 4,958 s en Linux y comparar contra Aftershock con las mismas salidas.
-- Investigación en control con PPO y MuJoCo: sirve como punto de partida para estudiar cómo las fases de frenado y los contactos alternos de pata afectan al tiempo total de carrera en un circuito con paradas.
-- Benchmark de transferencia entre máquinas: el autor documenta que en Apple silicon las cinco carreras usaron 1.367 acciones recuperadas y 0 del controlador PPO, y que Springboard cayó 10/10 veces en extensiones de un segundo; es un caso útil para medir sensibilidad al entorno de ejecución.
-- Desarrollo de controladores híbridos recuperación-PPO: el mecanismo de radio de recuperación (0,003) con respaldo PPO es un patrón replicable para combinar trayectorias memorizadas con un controlador general.
-- Validación de robustez ante perturbaciones de horario: el modelo no recibe el calendario futuro de luces, por lo que puede emplearse para probar políticas que reaccionan solo a la señal presente.
-- Competición en MicroDuck Arena: la política está registrada en el Space de la Arena con una revisión de competición concreta, y puede compararse directamente con otras entradas del ranking.
-- Docencia en robótica simulada: el vídeo de repetición, las tablas de deriva y los márgenes de 1,5 mm en la salida 1 ilustran de forma medible los compromisos entre velocidad y precisión de posicionamiento.
+- Validación de políticas de referencia en competiciones de simulación: servir como línea base de 4,958 s para comparar nuevos controladores en el mismo circuito y calendario de luces.
+- Investigación en control de locomoción PPO: reproducir el pipeline mjlab + MuJoCo y comparar curvas de recompensa frente a Aftershock, que obtuvo 4,975 s.
+- Auditoría de resultados: el repositorio incluye replay, evaluación y checksums, lo que permite verificar de forma independiente los tiempos reportados antes de aceptar una reclamación.
+- Estudio de robustez ante perturbaciones: las pruebas de 1.024 arranques adicionales muestran que la mejora en los cinco arranques conocidos no se traslada a arranques desconocidos (media 7,5467 s).
+- Experimentos de latencia y portabilidad: comparar la ejecución en Linux (5/5 llegadas) frente a Apple silicon, donde la model card reporta 10/10 caídas en extensiones de un segundo.
+- Referencia docente sobre "simulation only": ilustra el riesgo de sobreajustar al calendario de entrenamiento y la necesidad de evaluar con arranques fuera de distribución.
+- Prototipado de reemplazo de política: al ser un ONNX de tamaño despreciable, se puede integrar en un bucle de simulación para probar sustitutos sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (tiempos en segundos por salida; menor es mejor):
+Los únicos datos publicados son los resultados de la competición y de la validación, no benchmarks de ML.
 
-| Salida | Aftershock (s) | Springboard (s) | Springboard en Apple (s) | Primera marca (m) | Deriva (mm) |
+| Métrica | Springboard | Aftershock | Líder en tiempo de test |
+|---|---:|---:|---:|
+| Resultado oficial (5 arranques estándar) | 4,9580 s | 4,9750 s | 4,7520 s |
+| Llegadas oficiales | 5 / 5 | no disponible | no disponible |
+| Media en 1.024 arranques extra | 7,5467 s | 7,5467 s | 40,0000 s |
+| Mediana en 1.024 arranques extra | 7,6650 s | 7,6650 s | 40,0000 s |
+| Llegadas en 1.024 arranques extra | 1.023 / 1.024 | 1.023 / 1.024 | 0 / 1.024 |
+| Validación separada | 64/64 llegadas, media 7,586 s | no disponible | no disponible |
+
+Tiempos por arranque estándar en simulación Linux (Springboard frente a Aftershock, y Springboard en Apple):
+
+| Arranque | Aftershock (s) | Springboard (s) | Springboard en Apple (s) | Primera marca (m) | Deriva (mm) |
 |---|---:|---:|---:|---:|---:|
 | 1 | 4,780 | 4,770 | 4,770 | 1,848 | 28,5 |
 | 2 | 5,350 | 5,310 | 5,310 | 1,811 | 28,4 |
@@ -56,63 +69,52 @@ Resultados publicados por el autor en la model card (tiempos en segundos por sal
 | 4 | 4,885 | 4,865 | 4,875 | 2,242 | 28,5 |
 | 5 | 5,005 | 4,990 | 4,990 | 1,839 | 28,4 |
 
-Resumen de métricas declaradas:
-
-| Métrica | Valor |
-|---|---|
-| Resultado oficial | 4,958 s, 5/5 llegadas |
-| Mejora media frente a Aftershock (Linux, 5 salidas) | 17 ms (mejora en 4 de 5) |
-| Mayor mejora (salida 2) | 5,350 s a 5,310 s |
-| Distancia en los primeros 0,4 s tras verde (salida 2) | 43,1 cm frente a 31,8 cm |
-| Validación adicional en Linux | 64/64 llegadas, media 7,586 s |
-| Comparación con Aftershock en esas 64 salidas | 64/64 pares con estado y tiempo idénticos |
-| Margen mínimo dentro del radio de vigilancia | 1,5 mm (salida 1) |
-| Resolución de medición del cruce en Linux | 5 ms (repetición muestreada cada 20 ms) |
-| Diferencia mínima al segundo reloj | 130 ms |
-| Extensiones de un segundo en Apple silicon | 10/10 caídas |
+No se han publicado resultados de benchmarks de ML en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El artefacto es un ONNX de recuperación de pares estado-acción y el repositorio ocupa 0,0 GB, por lo que no se requiere GPU para la recuperación en sí.
-- GPU recomendadas: no se especifican. El entrenamiento se realizó con PPO en MuJoCo sobre Hugging Face Jobs; la inferencia documentada se ejecuta en Linux y en Apple silicon.
-- Cabe en GPU de consumo: no hay datos de VRAM; el cuello de botella es la simulación física (MuJoCo) y la fidelidad del entorno, no la memoria de la GPU.
-- Opciones de despliegue: ejecución del fichero `policy.onnx` con la librería `microduck` (etiqueta de librería del repositorio) dentro del entorno de simulación MicroDuck Arena; el Space `pollen-robotics/microduck-arena` aloja la evaluación oficial.
-- Latencia y throughput: no disponibles como métricas de inferencia. Sí se documenta la resolución temporal del entorno: cruce medido en incrementos de 5 ms en Linux y poses muestreadas cada 20 ms en la repetición.
-- Advertencia de portabilidad: en Apple silicon, pequeñas diferencias entre máquinas pueden sacar al pato del radio de recuperación y cambiar el resto de la carrera (1.367 acciones recuperadas y 0 del PPO en las cinco carreras medidas).
+- VRAM: no disponible; el repositorio ocupa 0,0 GB y el artefacto es un ONNX de recuperación de estados, sin red neuronal densa documentada.
+- GPU recomendada: no disponible; no se documenta requisito de aceleración.
+- Cabe en GPU de consumo: sí, sin requisitos documentados; el requisito real es ejecutar el simulador y el runtime microduck.
+- Opciones de despliegue: runtime `microduck` con `policy.onnx`; ejecución verificada en Linux (5/5 llegadas) y en Apple silicon con fallos reportados en extensiones de un segundo.
+- Latencia y throughput: el runner en Linux mide el cruce en incrementos de 5 ms y el replay muestrea poses cada 20 ms; la model card no publica latencia de inferencia ni throughput.
+- Nota de precisión: el margen de deriva más estrecho es de 1,5 mm en el arranque 1 frente al límite de 30 mm, por lo que pequeñas diferencias en la simulación pueden alterar el resultado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Springboard | Política de control (ONNX + respaldo PPO) | No disponible | No aplica | 4,958 s oficiales, 5/5; 64/64 en validación (7,586 s) | No disponible | Hugging Face, repo de 0,0 GB |
-| Aftershock (`cagataydev/microduck-arena-aftershock`) | Política de control predecesora | No disponible | No aplica | 17 ms más lento de media en las 5 salidas; 64/64 idénticos en la validación adicional | No disponible | Hugging Face |
-| Otras entradas de MicroDuck Arena | Políticas de control de la competición | No disponible | No aplica | Ranking en el Space de la Arena | Variable, no disponible | Space `pollen-robotics/microduck-arena` |
+| Modelo | Resultado oficial | Media en 1.024 arranques extra | Llegadas extra | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| Springboard (este) | 4,9580 s | 7,5467 s | 1.023 / 1.024 | no disponible | Hugging Face, ONNX |
+| Aftershock (cagataydev) | 4,9750 s | 7,5467 s | 1.023 / 1.024 | no disponible | Hugging Face |
+| Líder en tiempo de test | 4,7520 s | 40,0000 s | 0 / 1.024 | no disponible | Arena |
 
-No se dispone de comparativas con modelos de lenguaje ni con políticas de locomoción ajenas al ecosistema MicroDuck Arena en la información proporcionada.
+Springboard y Aftershock obtienen puntuaciones idénticas en los 1.024 arranques adicionales; la ventaja de Springboard (17 ms de media) se concentra en los cinco arranques usados en optimización. El líder en tiempo de test es más rápido en los arranques conocidos pero no completa ninguno de los 1.024 arranques extra.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: la política está ajustada a un circuito de 6 m, a la dinámica de actuadores y al calendario de luces de la Arena; no es un controlador general de locomoción.
-- Generalización fuera de las cinco salidas estándar: el rendimiento cae de 4,958 s a una media de 7,586 s en las 64 ejecuciones adicionales, y el modelo no recibe semilla ni calendario futuro de luces.
-- Sensibilidad al entorno de ejecución: en Apple silicon las cinco carreras dependieron por completo de la recuperación (0 acciones del PPO) y el modelo cayó 10/10 veces en extensiones de un segundo; diferencias entre máquinas pueden alterar el radio de recuperación.
-- Restricción física dura: alejarse más de 30 mm de la marca durante la vigilancia de 0,4 s termina la carrera; el margen mínimo medido fue de 1,5 mm en la salida 1.
-- Licencia no disponible: no se declara licencia, por lo que no puede asumirse uso comercial ni redistribución.
-- Sin datos de parámetros, cuantización, idiomas ni benchmarks fuera del circuito: cualquier afirmación sobre eficiencia computacional o capacidades generales sería especulativa.
-- Solo simulación: la model card indica explícitamente "Simulation only"; no hay evidencia de transferencia a hardware físico.
-- El comando de 0,20 m/s es una entrada de control, no una velocidad real medida; no debe interpretarse como velocidad de desplazamiento.
+- Solo simulación: la model card indica explícitamente "Simulation only"; no hay evidencia de transferencia a hardware real.
+- Sobreajuste a los cinco arranques estándar: la mejora frente a Aftershock no se traslada a arranques desconocidos, donde ambos empatan (7,5467 s de media).
+- Portabilidad problemática: en extensiones de un segundo sobre Apple silicon, Springboard cae 10/10 veces.
+- Margen físico muy estrecho: deriva máxima de 28,5 mm frente a un límite de 30 mm; el margen mínimo es de 1,5 mm.
+- Licencia no disponible: no se puede asumir uso comercial ni redistribución sin consultar al autor.
+- Idiomas y sesgos: no aplica al no ser un modelo de texto; no se documentan sesgos.
+- Riesgo de alucinación: no aplica; el riesgo equivalente es un fallo de control o una colisión con el límite de vigilancia.
+- Los tests de 1.024 arranques no otorgan puntos de Arena; solo la Arena fija la puntuación oficial.
+- Tracción mínima: 39 descargas y 0 likes en el momento de la consulta, con una única revisión de competición publicada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-springboard
+- Modelo en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-springboard
 - Política ONNX: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/policy.onnx
 - Manifest: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/manifest.json
-- Datos de evaluación: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/evaluation.json
-- Resultados oficiales de las cinco salidas: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/official.json
+- Datos de test: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/evaluation.json
 - Checksums: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/SHA256SUMS
+- Replay: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/replay.mp4
+- Detalles del film: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/film.json
+- Resultados oficiales: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/official.json
+- Resumen de la prueba de campo: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/field-check.json
+- Replicación en arranques 37130951–37131974: https://huggingface.co/cagataydev/microduck-arena-springboard/blob/main/replication.json
 - Revisión de competición: https://huggingface.co/cagataydev/microduck-arena-springboard/tree/ded36606c0bbc50c93cb9e865694ad101bc9fee3
-- Arena oficial: https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABSN6XXY4G8GZW49PEE
-- Modelo predecesor (Aftershock): https://huggingface.co/cagataydev/microduck-arena-aftershock
-- Vídeo de repetición: https://huggingface.co/cagataydev/microduck-arena-springboard/resolve/main/replay.mp4
-- Vídeo de vista previa: https://huggingface.co/cagataydev/microduck-arena-springboard/resolve/main/media/preview.mp4
-- Simulación local: https://huggingface.co/cagataydev/microduck-arena-springboard/resolve/main/race.mp4
-- Detalles del film: https://huggingface.co/cagataydev/microduck-arena-springboard/resolve/main/film.json
+- Arena (pollen-robotics): https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABSN6XXY4G8GZW49PEE
+- Replay de Springboard en la Arena: https://pollen-robotics-microduck-arena.hf.space/#/r/01MABSN6XXY4G8GZW49PEE
+- Modelo comparable Aftershock: https://huggingface.co/cagataydev/microduck-arena-aftershock

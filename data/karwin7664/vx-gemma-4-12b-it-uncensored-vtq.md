@@ -2,106 +2,108 @@
 
 ## Resumen
 
-VX-Gemma-4-12B-it-Uncensored-VTQ es un repositorio de pesos cuantizados en formato GGUF del modelo Gemma 4 12B IT en su variante "abliterated" (sin censura), publicado por el usuario karwin7664 bajo el ecosistema VoltaXceed-Dense (`vxd`). No es un modelo entrenado desde cero, sino una conversión cuantizada directamente desde `huihui-ai/Huihui-gemma-4-12B-it-abliterated`, un derivado de Gemma 4 12B Instruct al que se le ha aplicado la técnica de abliteration para eliminar los mecanismos de rechazo del modelo original.
+VX-Gemma-4-12B-it-Uncensored-VTQ es una distribucion de pesos cuantizados en formato GGUF del modelo huihui-ai/Huihui-gemma-4-12B-it-abliterated, una variante "uncensored" (abliterated) de Gemma 4 12B Instruct. Lo publica el usuario karwin7664 el 21 de diciembre de 2026 y esta empaquetado especificamente para el runtime VoltaXceed-Dense (`vxd`), con soporte nativo de decodificacion especulativa mediante un drafter DFlash de 5 capas y bloque 16 incluido en el repositorio.
 
-El repositorio incluye dos cuantizaciones del modelo principal (VTQ_T4 de ~4,13 bpw y VTQ_T5 de ~5,13 bpw) y un drafter de decodificación especulativa DFlash de 5 capas con bloque 16, empaquetado junto al modelo. La propuesta técnica se centra en maximizar el throughput en GPUs de gama media como la V100 de 16 GB mediante decodificación especulativa sin pérdida, alcanzando hasta 490,60 tok/s en tareas estructuradas según los benchmarks del autor.
+El modelo cuenta con 11.907.350.320 parametros (unos 11,9 mil millones), arquitectura densa y un repositorio de 14,2 GB que contiene dos variantes de cuantizacion (VTQ_T4 a ~4,13 bits por peso y VTQ_T5 a ~5,13 bits por peso) mas el drafter. Su relevancia practica reside en que permite ejecutar un modelo de ~12B con contexto de 32K en GPU de 12-16 GB de VRAM, con velocidades verificadas de hasta 490 tok/s en una V100 16GB combinando el drafter especulativo con verificacion sin perdida.
 
-El modelo base tiene 11.907.350.320 parámetros (~11,9B) y el repositorio ocupa 14,2 GB. Su relevancia radica en combinar tres elementos poco habituales: una variante sin censura de un modelo Gemma, cuantización nativa orientada a GPU (VTQ) y decodificación especulativa integrada con un drafter dedicado.
+La ficha se limita a los datos publicados en el repositorio y la model card; no hay informacion sobre composicion del dataset, benchmarks academicos estandar ni idiomas oficialmente declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4 12B, derivado abliterated) |
+| Arquitectura | Transformer denso (Gemma 4 12B IT, base abliterated); runtime VoltaXceed-Dense |
 | Parametros totales | 11.907.350.320 (~11,9B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de `vxd serve --ctx 32768`) |
-| Tipos de cuantizacion | VTQ_T4 (~4,13 bpw, SQNR 22,31 dB) y VTQ_T5 (~5,13 bpw, SQNR 28,37 dB); drafter DFlash en VTQ_T4 |
-| Idiomas soportados | Ingles y coreano verificados en los benchmarks del autor; el resto no disponible |
-| Licencia | Gemma (licencia de Google para modelos Gemma) |
-| Formato de pesos | GGUF (cuantizacion nativa VoltaXceed-Dense) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion verificada con `--ctx 32768`) |
+| Tipos de cuantizacion | VTQ_T4 (~4,13 bpw, SQNR 22,31 dB) y VTQ_T5 (~5,13 bpw, SQNR 28,37 dB); drafter DFlash en VTQ_T4 (SQNR 22,32 dB) |
+| Idiomas soportados | no disponibles oficialmente; la model card reporta generacion verificada en ingles (EN) y coreano (KO) |
+| Licencia | gemma |
+| Formato de pesos | GGUF (cuantizacion nativa, no derivada de un paso de conversion posterior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 12B Instruct, un transformer denso de ~11,9B parámetros. Sobre él, `huihui-ai` aplicó abliteration, una técnica de edición de pesos que identifica y proyecta fuera la dirección de rechazo en las capas del modelo para reducir los comportamientos de negativa ante peticiones sensibles. No se dispone de información sobre el dataset de entrenamiento original de Gemma 4, el número de tokens, ni si hubo RLHF o DPO; estos datos no están disponibles en la información proporcionada.
+El modelo base es una variante abliterated de Gemma 4 12B Instruct: se parte del modelo instruct de Google y se aplica una tecnica de "abliteration" (eliminacion de direcciones de rechazo en los pesos) que suaviza los mecanismos de negativa del modelo. Sobre esa base, el repositorio distribuye pesos convertidos directamente a cuantizacion nativa VTQ para el runtime VoltaXceed-Dense, con dos niveles de precision (T4 y T5) que equilibran tamano de archivo y fidelidad reconstruida (SQNR medida de 22,31 y 28,37 dB respectivamente).
 
-La innovación técnica del repositorio es la integración de un drafter de decodificación especulativa DFlash (5 capas, bloque de 16 tokens) cuantizado en VTQ_T4, que acompaña al modelo principal. La decodificación especulativa permite generar varios tokens por paso del modelo grande verificándolos de forma sin pérdida, lo que multiplica el throughput en GPUs con ancho de banda limitado como la V100. El autor reporta verificación end-to-end en hardware físico (GPU real) con checksums en `SHA256SUMS.txt`.
+La innovacion tecnica principal es el empaquetado con decodificacion especulativa: se incluye un drafter DFlash (`z-lab/gemma4-12B-it-DFlash`) de 5 capas con bloque 16, que ocupa 358 MiB y unos 597 MiB de VRAM en total. La verificacion especulativa se describe como "lossless" (sin perdida de calidad respecto a la generacion autorregresiva pura), con factores de aceleracion E[τ] de entre 2,02 y 11,59 segun el tipo de tarea. No se dispone de informacion sobre volumen de datos de entrenamiento, composicion del dataset ni procesos de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés y coreano (verificado por el autor); otros idiomas no confirmados.
-- Modo "uncensored" (abliterated): menor probabilidad de rechazo ante peticiones que el modelo original rechazaría.
-- Decodificación especulativa sin pérdida mediante el drafter DFlash incluido.
-- Generación de código (verificado en benchmarks con tareas como `binary_search`).
-- Generación de JSON estructurado y salidas estructuradas (verificado en benchmarks "Free JSON" y "Structured").
-- Generación de prosa (verificado en benchmarks "Prose").
-- Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
-- No se dispone de información sobre tool calling, function calling, agentes, visión, audio ni modo thinking.
+- Generacion de texto autoregresiva en ingles y coreano (verificado en hardware real; otros idiomas no documentados).
+- Decodificacion especulativa integrada mediante drafter DFlash de 5 capas con verificacion lossless.
+- Respuestas "sin censura" (capa de rechazo atenuada por abliteration), pensada para casos de uso donde el modelo instruct original bloquea peticiones.
+- Generacion de codigo y estructuras JSON: las pruebas del autor cubren suites de codigo (`binary_search`), JSON libre y tareas estructuradas.
+- Razonamiento multi-paso operativo: los E[τ] mas altos (10,20 en structured EN, 11,59 en structured KO) indican alta predecibilidad del drafter en tareas estructuradas.
+- Serving compatible con API HTTP local (`vxd serve --port 8080`).
+- No se documenta soporte de vision, audio, tool calling ni function calling.
 
 ## Casos de uso
 
-- Generación de código en producción con alta concurrencia: el modelo soporta decodificación especulativa con DFlash, alcanzando 326,27 tok/s en tareas de código en una V100 16 GB, lo que lo hace adecuado para servicios de autocompletado o generación de código donde la latencia importa.
-- Generación de JSON estructurado a gran velocidad: con 278,45 tok/s en modo "Free JSON" en V100 16 GB, es útil para pipelines de extracción de datos, clasificación y transformación de documentos donde se necesita salida estructurada rápida.
-- Despliegue en GPUs de gama media: la cuantización VTQ_T4 (5,73 GiB) cabe en GPUs de 12 GB o más, permitiendo servir el modelo en hardware como la V100 16 GB o RTX 3060 12 GB sin necesidad de GPUs de datacenter de gama alta.
-- Aplicaciones que requieren menor censura: la variante abliterated es adecuada para investigación en seguridad, red teaming, generación de contenido creativo sin restricciones o evaluación de sesgos, donde el modelo original rechazaría peticiones.
-- Procesamiento de conversaciones multi-turno con contexto largo: con 32K tokens de contexto, puede gestionar conversaciones extensas o documentos largos en una sola pasada.
-- Servicio de inferencia compatible con API de endpoints: el tag `endpoints_compatible` indica que puede desplegarse como servicio HTTP mediante `vxd serve` en el puerto 8080, integrándose en aplicaciones existentes.
-- Benchmarking y evaluación de decodificación especulativa: el repositorio incluye el drafter DFlash y benchmarks verificados, siendo útil como referencia para investigar técnicas de aceleración de inferencia.
+- Inferencia en hardware legacy: el archivo VTQ_T4 (5,73 GiB) permite ejecutar un modelo 12B en V100 16GB o GPU de 12 GB con contexto completo de 32K y drafter especulativo, escenario donde otros formatos de 12B no caben o requieren offloading.
+- Generacion de codigo acelerada en servidores V100: con `sparkDash EN Code` el throughput pasa de 73,18 tok/s (autoregresivo) a 326,27 tok/s en temp 0,0 y 192,79 tok/s con VTQ_T5, lo que lo hace viable para completado de codigo o generacion de tests en entornos sin GPU modernas.
+- Produccion de JSON estructurado y salidas deterministas: los 436,39 tok/s en structured EN y 278,45 tok/s en JSON libre a temperatura 0 lo hacen adecuado para pipelines ETL o generacion de respuestas con esquema fijo.
+- Despliegue self-hosted con API compatible: el modo `vxd serve` expone HTTP en puerto 8080, integrable en aplicaciones locales sin dependencias de servicios en la nube.
+- Casos de uso con menos restricciones de contenido: tareas de redaccion creativa, investigacion sobre alineacion o evaluaciones donde la censura del instruct base resulta un obstaculo, asumiendo la licencia gemma.
+- Evaluacion de decodificacion especulativa: el repositorio publica curvas E[τ] por tipo de tarea y precision (T4/T5) en EN y KO, util para investigadores que comparan estrategias de speculative decoding en GPU antiguas.
+- Generacion bilingue EN/KO: documentado como coherente en ambas lenguas en pruebas end-to-end; apto para aplicaciones localizadas que cubran ingles y coreano.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks proporcionados por el autor se ejecutaron en una V100 16 GB con el conjunto `sparkDash` (inglés) y `sparkDash-KO` (coreano), best-of-3, temperatura 0,0 salvo indicación:
+No hay resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica mediciones propias de throughput en V100 16GB con sus suites `sparkDash` EN y `sparkDash-KO` (best-of-3):
 
-| Configuracion | Suite | Temp | Throughput (tok/s) | E[tau] / Notas |
-|---|---|---:|---:|---|
-| VTQ_T4 (Pure AR) | sparkDash EN Code | 0,0 | 73,18 | 1,00 (baseline) |
-| VTQ_T4 + DFlash | sparkDash EN Structured (1→200) | 0,0 | 436,39 | E[τ]=10,20, sin pérdida |
-| VTQ_T4 + DFlash | sparkDash EN Code (binary_search) | 0,0 | 326,27 | E[τ]=7,73, sin pérdida |
-| VTQ_T4 + DFlash | sparkDash EN Prose (hash-map) | 0,0 | 130,61 | E[τ]=3,07, sin pérdida |
-| VTQ_T4 + DFlash | sparkDash EN Free JSON | 0,0 | 278,45 | E[τ]=6,54, sin pérdida |
-| VTQ_T4 + DFlash | sparkDash-KO Structured | 0,0 | 490,60 | E[τ]=11,59, sin pérdida |
-| VTQ_T4 + DFlash | sparkDash-KO Code | 0,0 | 311,25 | E[τ]=7,50, sin pérdida |
-| VTQ_T4 + DFlash | sparkDash-KO Prose (hash-map) | 0,0 | 85,72 | E[τ]=2,02, sin pérdida |
-| VTQ_T4 + DFlash | sparkDash EN Code | 0,7 | 131,52 | E[τ]=7,73, sin pérdida |
-| VTQ_T4 + DFlash | sparkDash EN Prose | 0,7 | 56,29 | E[τ]=2,83, sin pérdida |
-| VTQ_T5 + DFlash | sparkDash EN Code | 0,0 | 192,79 | E[τ]=6,38, sin pérdida |
+| Configuracion | Suite | Temp | Tok/s | E[tau] / notas |
+|---|---|---|---|---|
+| V100 16GB · VTQ_T4 (AR puro) | sparkDash EN Code | 0,0 | 73,18 | 1,00 (baseline) |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash EN Structured | 0,0 | 436,39 | E[t]=10,20 lossless |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash EN Code | 0,0 | 326,27 | E[t]=7,73 lossless |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash EN Prose | 0,0 | 130,61 | E[t]=3,07 lossless |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash EN Free JSON | 0,0 | 278,45 | E[t]=6,54 lossless |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash-KO Structured | 0,0 | 490,60 | E[t]=11,59 lossless |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash-KO Code | 0,0 | 311,25 | E[t]=7,50 lossless |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash-KO Prose | 0,0 | 85,72 | E[t]=2,02 lossless |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash EN Code | 0,7 | 131,52 | E[t]=7,73 lossless |
+| V100 16GB · VTQ_T4 + DFlash | sparkDash EN Prose | 0,7 | 56,29 | E[t]=2,83 lossless |
+| V100 16GB · VTQ_T5 + DFlash | sparkDash EN Code | 0,0 | 192,79 | E[t]=6,38 lossless |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se aporta informacion sobre calidad de tarea (exactitud en benchmark) ni sobre SQNR comparada con un modelo original en fp16 mas alla de las cifras indicadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: VTQ_T4 ocupa 5,73 GiB de pesos; con el drafter DFlash (~358 MiB, ~597 MiB totales de VRAM) y KV cache de 32K, el autor indica que cabe en una V100 16 GB o GPU de 12 GB o más con 100% en VRAM.
-- VTQ_T5 ocupa 7,12 GiB de pesos; recomendado para V100 16 GB con DFlash en modo "near-lossless".
-- GPUs recomendadas: V100 16 GB (verificado por el autor), GPUs de 12 GB o más (RTX 3060 12 GB, RTX 4070, etc. por capacidad, no verificadas explícitamente).
-- Cabe en GPU consumer: sí, en GPUs de 12 GB o más con VTQ_T4.
-- Opciones de despliegue: `vxd serve` (VoltaXceed-Dense, librería propietaria del autor) con soporte de drafter DFlash y contexto configurable; no se indica compatibilidad con llama.cpp, vLLM, Ollama o TGI.
-- Latencia y throughput estimados: según los benchmarks del autor, de 73,18 tok/s (Pure AR) a 490,60 tok/s (Structured con DFlash) en V100 16 GB.
+- VRAM para VTQ_T4 (5,73 GiB): 12 GB o mas recomendado por el autor; 100% en VRAM incluyendo drafter DFlash y KV de 32K.
+- VRAM para VTQ_T5 (7,12 GiB): 12 GB o mas; variante near-lossless.
+- Drafter DFlash adicional: 358 MiB de archivo, ~597 MiB de VRAM total.
+- Tamano completo del repositorio: 14,2 GB (incluye todos los archivos).
+- GPU recomendadas por el autor: V100 16GB (verificada en placas reales). No son validas para este runtime otras opciones como A100/H100 o consumer sin runtime `vxd`, ya que solo se documentan resultados en V100.
+- Cabe en GPU consumer de 12GB+ (por tamano de checkpoint) segun el propio texto, aunque no se aportan mediciones concretas en consumer.
+- Opciones de despliegue: exclusivamente el runtime VoltaXceed-Dense (`vxd`). No se documenta soporte en vLLM, llama.cpp, Ollama o TGI, aunque al ser GGUF la interoperabilidad no se garantiza por el autor.
+- Throughput verificado en V100 16GB: entre 56,29 y 490,60 tok/s segun la tarea y configuracion; baseline autoregresiva de 73,18 tok/s en codigo EN.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VX-Gemma-4-12B-it-Uncensored-VTQ | ~11,9B | 32.768 | Hasta 490,60 tok/s en V100 16 GB con DFlash | Gemma | Hugging Face (0 descargas, 0 likes) |
-| huihui-ai/Huihui-gemma-4-12B-it-abliterated | ~11,9B | No disponible | No disponible | Gemma | Hugging Face (modelo base) |
-| Gemma 4 12B IT (original) | ~11,9B | No disponible | No disponible | Gemma | Hugging Face / Google |
+| VX-Gemma-4-12B-it-Uncensored-VTQ | ~11,9B | 32.768 | Hasta 490,60 tok/s en V100 16GB (speculative, EN/KO) | gemma | Hugging Face |
+| huihui-ai/Huihui-gemma-4-12B-it-abliterated | ~12B | no disponible | no disponible | gemma (hereda) | Hugging Face |
+| z-lab/gemma4-12B-it-DFlash (drafter) | 5 capas | no aplica | no aplica | no disponible | Hugging Face |
+| Gemma 4 12B IT (original) | ~12B | no disponible en esta ficha | no disponible | gemma | Google |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+Nota: no se dispone de resultados de calidad ni de benchmarks academicos para ninguno de los comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante abliterated reduce los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino, sesgado o inapropiado; no es apta para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo de alucinación inherente a los modelos de lenguaje de ~12B; no se han publicado evaluaciones de fidelidad factual.
-- Idiomas verificados: solo inglés y coreano; el comportamiento en castellano u otros idiomas no está confirmado.
-- La licencia Gemma impone restricciones de uso comercial y requiere cumplir con los términos de Google; es necesario revisar la licencia antes de un despliegue en producción.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de adopción comunitaria ni de mantenimiento continuado.
-- El despliegue depende de la librería `voltaxceed-dense` (`vxd`), una herramienta del autor; no se indica compatibilidad con ecosistemas estándar como llama.cpp, vLLM u Ollama, lo que limita la portabilidad.
-- Los benchmarks son del propio autor y no han sido replicados de forma independiente; las cifras de throughput deben tomarse con cautela.
-- El drafter DFlash está acoplado al modelo base concreto; no es intercambiable con otros modelos.
-- No se dispone de información sobre tool calling, agentes, visión ni modo thinking, por lo que no deben asumirse estas capacidades.
+- Es una variante abliterated: el comportamiento de rechazo esta atenuado, lo que incrementa el riesgo de generar contenido que el instruct base bloquearia. No apto tal cual para productos expuestos a usuarios finales sin moderacion adicional.
+- Riesgo de alucinacion propio de modelos de ~12B y agravado por la cuantizacion: TT4 tiene SQNR 22,31 dB, lo que implica degradacion perceptible en tareas sensibles a fidelidad; para produccion se recomienda TT5 (SQNR 28,37 dB).
+- La licencia gemma impone condiciones adicionales de uso (aceptacion de terminos, restricciones detalladas en el texto oficial). Uso comercial sujeto a dicha licencia.
+- Solo se verifican EN y KO en la model card. Cualquier otro idioma no debe asumirse.
+- Contexto 32.768 solo en la configuracion demostrada con `vxd`; otros runtimes pueden no respetar ese limite.
+- Dependencia del runtime VoltaXceed-Dense: el repositorio no documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI. Si `vxd` no esta disponible, los archivos pueden no cargar, pese a ser GGUF.
+- Las mediciones son del propio autor, con sus suites `sparkDash`, best-of-3, en una sola GPU (V100 16GB). No hay validacion independiente.
+- 0 likes en el repositorio y autor individual; proyecto con comunidad muy reducida, lo que incrementa el riesgo de mantencion o de errores no detectados.
+- No se documenta soporte de tool calling ni function calling, util en aplicaciones agenticas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/karwin7664/VX-Gemma-4-12B-it-Uncensored-VTQ
-- Modelo base: https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-abliterated
-- Drafter DFlash: https://huggingface.co/z-lab/gemma4-12B-it-DFlash
-- Repositorio VoltaXceed-Dense: https://github.com/karwin7664/VoltaXceed-Dense
+- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-abliterated
+- Drafter speculative: https://huggingface.co/z-lab/gemma4-12B-it-DFlash
+- Runtime VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense

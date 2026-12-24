@@ -2,90 +2,92 @@
 
 ## Resumen
 
-EXAONE-3.5-7.8B-Instruct-aries-rb es una versión del modelo EXAONE-3.5-7.8B-Instruct de LG AI Research, compilada y optimizada por Mobilint para su propio hardware NPU (unidad de procesamiento neuronal). No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue: el modelo base se ha convertido al stack de aceleración de Mobilint bajo la etiqueta "aries-rb" y está pensado para ejecutarse exclusivamente dentro de ese entorno.
+EXAONE-3.5-7.8B-Instruct-aries-rb es una compilación y cuantización del modelo EXAONE-3.5-7.8B-Instruct de LG AI Research, empaquetada por Mobilint para su acelerador NPU aries-rb. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue que incluye los pesos compilados en formato propio (decoder.mxq) junto con un checkpoint en safetensors y el código de runtime necesario (transformers-mblt 0.8.0 y vllm-mblt 0.11.0) para ejecutar la inferencia sobre el hardware de Mobilint.
 
-El modelo base EXAONE-3.5-7.8B-Instruct es un transformer decoder-only de aproximadamente 7.800 millones de parámetros, entrenado por LG AI Research con soporte para inglés y coreano, y ajustado para instrucciones y conversación. La versión de Mobilint hereda esas capacidades lingüísticas y de razonamiento, pero las empaqueta en un formato propietario que depende del runtime de Mobilint.
-
-La relevancia de este repositorio es acotada: resulta útil para equipos que ya operan infraestructura NPU de Mobilint y quieren desplegar un modelo instructivo bilingüe inglés-coreano sin pasar por el proceso de compilación. Para el resto de la comunidad, el modelo de referencia directo es el EXAONE-3.5-7.8B-Instruct original de LGAI-EXAONE. El repositorio acumula 983 descargas y no tiene likes en el momento de la consulta.
+El modelo subyacente es un transformer decoder-only de 7.800 millones de parámetros con instrucciones afinadas, orientado a generación de texto conversacional en inglés y coreano. Esta versión de despliegue fija la longitud máxima de secuencia en 1024 tokens, con una caché máxima de 16384 tokens, y aplica cuantización de bajo bit-width (4 y 8 bits según la proyección) calibrada con un dataset específico. Su relevancia radica en que permite ejecutar un LLM de este tamaño en un NPU especializado con precisión cuantizada verificada: la retención de MMLU frente al modelo en coma flotante es del 95,48 %.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base EXAONE-3.5-7.8B-Instruct), compilado para NPU de Mobilint |
-| Parametros totales | 7.800 millones (modelo base); el checkpoint safetensors del repo declara 419.430.400 parametros en el artefacto empaquetado |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible; el artefacto es un binario compilado para NPU, no un checkpoint estándar cuantizable por el usuario |
-| Idiomas soportados | inglés (en) y coreano (ko) |
-| Licencia | EXAONE license (other, license_name: exaone), con enlace a la licencia del modelo base |
-| Formato de pesos | safetensors (repo de 49,0 GB) con código personalizado (custom_code) para el runtime de Mobilint |
+| Arquitectura | Transformer decoder-only (checkpoint base EXAONE-3.5-7.8B-Instruct), compilado para NPU aries-rb |
+| Parametros totales | 7.800 millones (modelo base); 419.430.400 según metadatos de pesos del Hub |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens de secuencia máxima (`maxSequenceLength`); caché máxima de 16384 tokens (`maxCacheLength`) |
+| Tipos de cuantizacion | Peso 4 bits en ffn.down, ffn.gate, ffn.up, head, key, output, query; 8 bits en router y value. Activaciones de 16 bits en proyecciones ffn y output, y de 8 bits en head, key, query, router y value |
+| Idiomas soportados | Ingles y coreano |
+| Licencia | EXAONE AI Model License Agreement 1.1 - NC (identificador `other`) |
+| Formato de pesos | `model.safetensors` (1.677.721.728 bytes), `decoder.mxq` (4.027.091.604 bytes) y `HF_RUNTIME_MANIFEST.json` para el runtime |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo EXAONE-3.5-7.8B-Instruct de LG AI Research: un transformer decoder-only denso de unos 7.800 millones de parámetros, entrenado con datos multilingües (inglés y coreano) y sometido a ajuste por instrucciones y preferencias. La model card de este repositorio no aporta detalles adicionales sobre el número de tokens de entrenamiento, la composición del dataset ni las técnicas de alineación empleadas.
+Esta variante se construye por cuantización y compilación del checkpoint LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct (commit 553ea250), no por un entrenamiento nuevo. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
-La contribución de Mobilint no es de entrenamiento, sino de compilación: el modelo se convierte al stack de aceleración "aries-rb" para ejecutarse sobre NPUs de Mobilint. Esto implica que el grafo computacional se optimiza para ese hardware concreto y que el artefacto resultante no es portable a GPUs convencionales sin volver al modelo base. El repositorio incluye código personalizado (custom_code) necesario para cargar el modelo con la librería transformers dentro del entorno de Mobilint.
+Las innovaciones técnicas propias de este artefacto son de despliegue: compilación para el NPU aries-rb con tres modos de núcleo (`single`, `global4`, `global8`, por defecto `global8`), tamaños de chunk de prefill por modo (128, 256 y 512), longitudes de caché de prefill de [4096, 8192, 12288], y un batch size de runtime igual a 1. La cuantización se aplica con anchos de bit distintos por proyección, sin overrides por capa, y se calibra con el dataset mobilint/EXAONE-3.5-7.8B-Instruct_CalibrationDataset. La celda de despliegue `llm-s1024-c16k-cut3-all` y la celda de evaluación con batch `llm-b16-s1024-c4k-cut3-global8` se compilan desde el mismo NDE y producen salidas bit-exactas.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones en inglés y coreano, heredadas del modelo base EXAONE-3.5-7.8B-Instruct.
-- Razonamiento de propósito general y respuesta a preguntas.
-- Generación de código y resolución de problemas matemáticos, según las capacidades del modelo base.
-- Soporte de conversaciones multi-turno con formato de chat instructivo.
-- Capacidades de tool calling y agentes: no confirmadas en la información proporcionada para este artefacto.
-- Capacidades multimodales (visión, audio): no disponibles en este modelo.
-- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
+- Generación de texto conversacional en inglés y coreano.
+- Instrucciones afinadas (`-Instruct`): seguimiento de instrucciones y diálogo multi-turno dentro de la ventana efectiva de 1024 tokens de secuencia.
+- Razonamiento y conocimiento general, medido en MMLU validation (5-shot, accuracy@1) con 0,6212 en NPU.
+- Prefill de contexto largo en caché hasta 16384 tokens, con estadios de prefill en 4096, 8192 y 12288 tokens.
+- Ejecución en NPU aries-rb mediante `transformers-mblt` (PyPI 0.8.0) y `vllm-mblt` (PyPI 0.11.0), con `trust_remote_code=True`.
+- Selección de modo de núcleo por configuración (`core_mode` en `config.json`): `single`, `global4` o `global8`.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio para esta compilación.
 
 ## Casos de uso
 
-- Despliegue en infraestructura NPU de Mobilint: el caso principal y prácticamente exclusivo. Equipos que ya operan aceleradores de Mobilint pueden cargar este artefacto directamente y servirlo como modelo de chat sin recompilar.
-- Asistencia conversacional en inglés y coreano: atención a usuarios en entornos empresariales donde se requiere un modelo instructivo bilingüe y el hardware disponible es NPU de Mobilint.
-- Procesamiento de documentos y resumen en coreano: el modelo base maneja coreano con soltura, lo que permite resumir informes o extraer información de textos en ese idioma dentro de un pipeline on-premise.
-- Generación de código en entornos con restricciones de hardware: para equipos que desarrollan sobre NPU y necesitan autocompletado o explicación de código sin depender de GPUs.
-- Chatbot interno de soporte técnico: con la ventana de contexto del modelo base (no confirmada aquí), puede gestionar conversaciones multi-turno en un despliegue cerrado.
-- Evaluación comparativa de rendimiento NPU frente a GPU: útil para medir latencia y throughput del stack de Mobilint con un modelo instructivo conocido.
-- Prototipado de asistentes bilingües en mercados coreano-angloparlantes: el modelo cubre ambos idiomas sin necesidad de modelos separados.
+- Asistente conversacional en coreano o inglés sobre hardware edge con NPU aries-rb: el modelo puede gestionar diálogos multi-turno con la caché de 16384 tokens y la ventana de secuencia de 1024 tokens, aprovechando la compilación específica para el acelerador.
+- Despliegue en dispositivos con restricciones de memoria: la cuantización a 4-8 bits y el contenedor `decoder.mxq` reducen la huella respecto al checkpoint en coma flotante, manteniendo el 95,48 % de la precisión de MMLU.
+- Evaluación de precisión tras cuantizar: con la medición de retención NPU/float documentada, es un punto de partida controlado para validar pipelines de cuantización en nuevos dominios antes de llevarlos a producción.
+- Servicio de generación de texto con vLLM sobre NPU: la integración `vllm-mblt==0.11.0` permite levantar un endpoint de text-generation con batch de runtime igual a 1, adecuado para solicitudes secuenciales de baja concurrencia.
+- Procesado de documentos con contexto medio (hasta 1024 tokens de entrada) en inglés o coreano: clasificación, resumen y respuestas a preguntas sobre fragmentos breves, con la caché de 16384 tokens disponible para estados intermedios.
+- Integración en pipelines de investigación y pruebas de hardware: el manifiesto `HF_RUNTIME_MANIFEST.json` y los hashes SHA-256 permiten verificar la integridad del despliegue y reproducir la evaluación en la celda no-batch `llm-s1024-c16k-cut3-all`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Protocolo | Conjunto de evaluación | Muestras | Métrica | NPU | Float | Retención |
+|---|---|---|---|---|---|---|---|
+| mmlu_validation | mmlu_validation/mmlu-validation-5shot-accuracy@1 | mmlu_validation/validation/all-1531 | 1531 | Acc | 0,6212 | 0,6506 | 95,48 % |
+
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de Mobilint con el stack de aceleración "aries-rb". El artefacto no está pensado para GPUs convencionales.
-- VRAM estimada para inferencia en GPU: no aplicable directamente; el modelo compilado no se ejecuta en GPU. Para el modelo base de 7.800 millones de parámetros en GPU, se requerirían aproximadamente 16 GB en FP16 o 6-8 GB en cuantización de 4 bits, pero eso corresponde al EXAONE-3.5-7.8B-Instruct original.
-- GPU recomendadas: no aplicable para este artefacto. Para el modelo base: A100, H100, L40S o RTX 4090 (esta última en cuantización).
-- ¿Cabe en GPU de consumo? El modelo base sí, en cuantización de 4 bits (RTX 3090/4090). El artefacto de Mobilint, no.
-- Opciones de despliegue: runtime de Mobilint con transformers y custom_code. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/almacenamiento de pesos: `decoder.mxq` ocupa 4.027.091.604 bytes (unos 4,03 GB) y `model.safetensors` 1.677.721.728 bytes (unos 1,68 GB); el repositorio completo ocupa 53,0 GB.
+- Hardware objetivo: NPU aries-rb de Mobilint, con modos de núcleo `single`, `global4` y `global8` compilados.
+- No cabe como inferencia nativa en GPU consumer: el runtime esperado es `transformers-mblt` o `vllm-mblt` sobre el NPU aries-rb, no llama.cpp, Ollama ni TGI.
+- Opciones de despliegue: `transformers` con `transformers-mblt==0.8.0` y `trust_remote_code=True`; `vLLM` con `transformers-mblt==0.8.0` y `vllm-mblt==0.11.0` (fue el runtime usado en la evaluación).
+- Batch de runtime: 1. Tamaño de chunk de prefill por modo: 128 (`single`), 256 (`global4`) y 512 (`global8`).
+- Latencia y throughput estimados: no disponible.
+- GPU recomendadas: no aplica; el artefacto está compilado para el NPU aries-rb.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| mobilint/EXAONE-3.5-7.8B-Instruct-aries-rb | 7.800 M (base) | no disponible | en, ko | EXAONE (other) | NPU Mobilint |
-| LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct | 7.800 M | no disponible | en, ko | EXAONE (other) | GPU, transformers, vLLM |
-| Qwen2.5-7B-Instruct | 7.600 M | 128 K | multilingüe | Apache 2.0 | GPU, vLLM, llama.cpp, Ollama |
-| Llama-3.1-8B-Instruct | 8.000 M | 128 K | multilingüe | Llama 3.1 Community | GPU, vLLM, llama.cpp, Ollama |
-
-La diferencia clave frente a las alternativas es la portabilidad: este artefacto solo funciona en NPU de Mobilint, mientras que el modelo base y los competidores se despliegan en GPU con runtimes estándar. La licencia EXAONE, además, es más restrictiva que Apache 2.0.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| EXAONE-3.5-7.8B-Instruct-aries-rb (este) | 7,8B (419.430.400 en metadatos de pesos) | 1024 de secuencia; 16384 de caché | EXAONE AI Model License Agreement 1.1 - NC | Hugging Face, runtime NPU aries-rb |
+| LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct | 7,8B | no disponible en la información proporcionada | EXAONE AI Model License Agreement 1.1 - NC | Hugging Face; modelo en coma flotante de referencia, MMLU 0,6506 |
+| Otros modelos de 7-8B con cuantización para NPU | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: el artefacto está compilado para NPU de Mobilint y no se ejecuta en GPU ni en runtimes estándar como vLLM o llama.cpp.
-- Licencia EXAONE: no es una licencia de código abierto permisiva; conviene revisar las condiciones de uso comercial antes de desplegar en producción.
-- Idiomas limitados a inglés y coreano; el rendimiento en castellano no está garantizado ni documentado.
-- Riesgo de alucinación inherente a los modelos instructivos de 7-8 mil millones de parámetros; requiere verificación en dominios factuales.
-- Sesgos: no documentados en la información proporcionada, pero el modelo base puede reflejar sesgos de sus datos de entrenamiento.
-- Longitud de contexto no confirmada en este repositorio; no asumir la del modelo base sin verificarla.
-- El checkpoint safetensors declara 419.430.400 parámetros, muy por debajo de los 7.800 millones del modelo base; esto sugiere un empaquetado parcial o un artefacto de compilación, no un checkpoint completo. Verificar antes de usarlo.
-- Sin likes y con 983 descargas: comunidad pequeña, soporte limitado y poca validación externa.
-- No hay benchmarks publicados para este artefacto; el rendimiento real en NPU de Mobilint no está cuantificado.
+- Licencia NC: EXAONE AI Model License Agreement 1.1 - NC restringe el uso comercial; este repositorio mantiene la licencia upstream y no concede derechos adicionales.
+- Ventana de secuencia efectiva de 1024 tokens: aunque la caché llega a 16384 tokens, `maxSequenceLength` limita la secuencia de entrada, lo que restringe tareas de contexto largo.
+- Batch de runtime igual a 1: no está diseñado para alta concurrencia; la celda de evaluación con batch usa una compilación distinta (`llm-b16-s1024-c4k-cut3-global8`).
+- Idiomas limitados a inglés y coreano; no se documenta soporte de castellano.
+- Pérdida de precisión por cuantización: retención del 95,48 % en MMLU (0,6212 frente a 0,6506 en float), con posibles degradaciones mayores en tareas fuera de la evaluación documentada.
+- Riesgo de alucinación propio de los modelos generativos; no se documentan mitigaciones específicas en esta compilación.
+- Dependencia de hardware propietario y de paquetes específicos (`transformers-mblt`, `vllm-mblt`) con `trust_remote_code=True`, lo que requiere revisar el código ejecutado.
+- La cuantización tiene anchos de bit distintos por proyección y sin override por capa, por lo que no es posible ajustar la precisión de capas concretas sin recompilar.
+- Sesgos conocidos: no disponible en la información proporcionada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mobilint/EXAONE-3.5-7.8B-Instruct-aries-rb
-- Modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct
-- Licencia EXAONE: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct/blob/main/LICENSE
-- Web de Mobilint: https://mobilint.com
+- Modelo base upstream: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct
+- Checkpoint fijado del modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct/tree/553ea250b9a5317231459279d5847d6cf955b9aa
+- Licencia upstream: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct/blob/553ea250b9a5317231459279d5847d6cf955b9aa/LICENSE
+- Dataset de calibración: https://huggingface.co/datasets/mobilint/EXAONE-3.5-7.8B-Instruct_CalibrationDataset/tree/8f27f137849651f71690e9b87c3c4fbbe7792034
+- Paquete `transformers-mblt` (PyPI): versión 0.8.0
+- Paquete `vllm-mblt` (PyPI): versión 0.11.0

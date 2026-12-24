@@ -1,99 +1,84 @@
 # Kaixiangshu/clb-gpt2-small
 
 ## Resumen
+`Kaixiangshu/clb-gpt2-small` no es un modelo generativo nuevo, sino un conjunto de artefactos de interpretabilidad mecanicista: las bases lexicales contrafactuales (Counterfactual Lexical Basis, CLB) descritas en el articulo "Words as Coordinates: Replacing Sparse Autoencoders with Counterfactual Lexical Bases" de Kaixiang Shu. El repositorio se construye sobre `openai-community/gpt2` (GPT-2 Small) y publica, para distintas capas del transformer, dos tablas de direcciones indexadas por palabra y un backbone lineal ajustado que actuan como diccionario de conceptos lexicales.
 
-Kaixiangshu/clb-gpt2-small no es un modelo generativo al uso, sino un artefacto de interpretabilidad mecanística construido sobre GPT-2 Small de OpenAI. El repositorio contiene tablas de direcciones léxicas indexadas por palabra y una "columna vertebral" lineal ajustada (linear backbone), empaquetadas bajo la librería `counterfactual-lexical-basis` (CLB). El objetivo es proporcionar bases contrafactuales por capa que permitan analizar cómo GPT-2 Small representa y transforma tokens léxicos a lo largo de sus 12 bloques transformer.
+Cada bundle corresponde a una combinacion de preset, capa y referencia: `figure1` (capa 1 con 24.576 ventanas y donantes 16/16) y `paper-8x` con referencia `adjacent` en las capas 1 a 12 (196.608 ventanas, donantes 16/1), ademas de un bundle `input` en la capa 11. La propuesta sustituye a los autoencoders dispersos (SAE) como metodo para obtener direcciones interpretables en el espacio de activaciones, usando mediciones contrafactuales sobre ventanas de texto en lugar de reconstruccion dispersa.
 
-El autor, Kaixiang Shu, publica varios presets: `figure1` (24.576 ventanas, donantes 16/16) y `paper-8x` con referencia `adjacent` para las 12 capas (196.608 ventanas, donantes 16/1), además de un bundle `input` en la capa 11. Las mediciones se realizaron sobre GPT-2 Small, un transformer decoder de 124 millones de parámetros con contexto de 1.024 tokens y vocabulario BPE de 50.257 entradas.
-
-Su relevancia es acotada pero específica: sirve a investigadores que reproducen experimentos de interpretabilidad sobre GPT-2 y necesitan las direcciones y el backbone ya ajustados, sin reentrenar. No está pensado para inferencia generativa, clasificación ni despliegue en producción; es material de análisis reproducible.
+Es relevante para investigadores de interpretabilidad que quieran reproducir o auditar el metodo sin reentrenar los diccionarios: el repositorio incluye los pesos archivados en precision original (FP32 para las direcciones, FP64 para el backbone) y shards opcionales de reproduccion con las extracciones congeladas de entrenamiento. No es un checkpoint para generar texto ni para desplegar en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 Small (transformer decoder) como modelo base; el artefacto añade tablas de direcciones y backbone lineal |
-| Parametros totales | No disponible para el artefacto CLB; el modelo base GPT-2 Small tiene 124 M |
+| Arquitectura | GPT-2 Small (transformer decoder-only) como modelo base; artefactos CLB con backbone lineal ajustado |
+| Parametros totales | No disponible para los artefactos CLB; GPT-2 Small tiene 124 M de parametros en el modelo base |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el artefacto; GPT-2 Small usa 1.024 tokens |
-| Tipos de cuantizacion | No disponible (tablas en FP32 y backbone en FP64 según model card) |
-| Idiomas soportados | No disponible (las mediciones usan WikiText en inglés) |
-| Licencia | Apache 2.0 (direcciones y backbone); GPT-2 subyacente bajo licencia OpenAI GPT-2 |
-| Formato de pesos | safetensors; shards de reproducción adicionales |
-| Libreria | counterfactual-lexical-basis |
-| Tamano del repo | 1,9 GB |
-| Dataset de medicion | Salesforce/wikitext (WikiText-2 y WikiText-103, raw-v1) |
-| Capas cubiertas | 1 a 12 (numeracion uno-based, tras el bloque y antes de la normalizacion final) |
-| Presets | figure1, paper-8x (adjacent en L1-L12, input en L11) |
+| Longitud de contexto | No disponible (heredada del base, GPT-2 Small usa 1024 tokens) |
+| Tipos de cuantizacion | No disponible (los artefactos se distribuyen en FP32 y FP64 sin cuantizar) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 para las direcciones y el backbone CLB; el modelo base se rige por la licencia de OpenAI GPT-2; el texto de WikiText queda bajo CC BY-SA y GFDL |
+| Formato de pesos | safetensors (tamano del repo: 1,9 GB) |
 
 ## Arquitectura y entrenamiento
+Los artefactos CLB se definen sobre las activaciones internas de GPT-2 Small, con numeracion de capas uno-based, tomadas despues del bloque y antes de la normalizacion final. Para cada capa se calculan dos tablas de direcciones indexadas por palabra (una para donantes propios y otra para donantes de contexto) junto a un backbone lineal ajustado que restringe la combinacion de direcciones. Los bundles disponibles son `figure1` (capa 1, 24.576 ventanas, 16/16 donantes), `paper-8x` con referencia `adjacent` para las capas 1 a 12 (196.608 ventanas, 16/1 donantes) y un bundle `input` en la capa 11 (16/16 donantes) asociado al experimento de reconstruccion de 12 capas.
 
-El artefacto se apoya en GPT-2 Small, un transformer decoder de 12 bloques con atención multi-cabeza, normalización previa y embeddings posicionales aprendidos. Sobre ese modelo, CLB ajusta un backbone lineal y construye tablas de direcciones por palabra para cada capa seleccionada. Las direcciones conservan los valores FP32 archivados y los parámetros del backbone los valores FP64, según indica la model card.
-
-Las mediciones se realizaron sobre pasajes muestreados y tokenizados de WikiText-2 y WikiText-103 (raw-v1), con ventanas contrafactuales: 24.576 para `figure1` (donantes 16/16) y 196.608 para `paper-8x` con referencia `adjacent` (donantes 16/1). Los shards opcionales en `reproduction/` contienen las extracciones de entrenamiento congeladas para reconstruir los diccionarios. No se documentan fases de RLHF, DPO ni ajuste supervisado generativo; el proceso es de ajuste de direcciones y backbone, no de entrenamiento de un modelo de lenguaje.
-
-La innovación técnica es el propio concepto de base léxica contrafactual: direcciones por palabra que permiten sustituir o contrastar representaciones en una capa concreta y medir el efecto en la salida. La carga es selectiva: al cargar una capa solo se descargan su catálogo, configuración, vocabulario y fichero de tensores.
+El entrenamiento se basa en mediciones contrafactuales sobre pasajes muestreados de WikiText-2 y WikiText-103 (raw-v1) de Salesforce, tokenizados para GPT-2. El metodo sustituye a los sparse autoencoders por un diccionario cuyas coordenadas son palabras y cuyas direcciones se derivan de intervenciones contrafactuales; los parametros del backbone y las direcciones se archivan en doble precision (FP64 y FP32 respectivamente) para evitar deriva numerica en la reproduccion. Los shards `reproduction/` contienen las extracciones congeladas de entrenamiento que permiten reconstruir los diccionarios.
 
 ## Capacidades
-
-- No es un modelo generativo desplegable: no produce texto, código ni respuestas.
-- Proporciona tablas de direcciones léxicas por palabra y capa para GPT-2 Small.
-- Incluye un backbone lineal ajustado para transformar o proyectar representaciones.
-- Permite análisis contrafactual por capa con presets `figure1` y `paper-8x`.
-- Soporta selección de capa (1-12) y referencia (`input` o `adjacent`).
-- Carga selectiva por capa para reducir descarga y memoria.
-- Shards de reproducción para reconstruir diccionarios desde las extracciones congeladas.
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; las mediciones usan corpus en inglés.
+- Extraccion de direcciones interpretables por palabra en las activaciones de GPT-2 Small para capas concretas.
+- Sustitucion de SAE como diccionario de conceptos: permite medir la contribucion de una direccion lexical a una activacion lineal sin entrenar un autoencoder.
+- Reconstruccion de activaciones capa a capa en el banco de 12 capas (`paper-8x`, 196.608 ventanas).
+- Analisis contrafactual: los presets distinguen referencia `input` y referencia `adjacent` para comparar el efecto del contexto.
+- Carga selectiva por capa: descarga solo el catalogo, config, vocabulario y tensores de la capa solicitada.
+- Reproduccion de experimentos con las extracciones congeladas disponibles en `reproduction/`.
+- No genera texto, no hace tool calling, no soporta agentes ni razonamiento multi-paso; no es un modelo desplegable como chatbot o API.
 
 ## Casos de uso
-
-- Reproducción de experimentos de interpretabilidad: cargar el preset `paper-8x` con referencia `adjacent` en una capa concreta y contrastar las direcciones con los resultados publicados, evitando reajustar el backbone.
-- Análisis de representaciones léxicas en GPT-2 Small: inspeccionar cómo una palabra como `pine` se codifica en la capa 1 con el preset `figure1` (la model card cita `pine [self]` en +1,083) y comparar con otras capas.
-- Auditoría de sesgos léxicos: usar las tablas por palabra para medir desplazamientos de representación entre contextos y cuantificar asimetrías en el vocabulario.
-- Docencia en mecanística: emplear los bundles como material didáctico para explicar intervenciones contrafactuales en transformers pequeños sin entrenar desde cero.
-- Validación de pipelines de interpretabilidad: integrar el backbone lineal en herramientas propias y comprobar que las proyecciones coinciden con las archivadas en FP64.
-- Reconstrucción de diccionarios: usar los shards de `reproduction/` para regenerar las tablas y verificar la reproducibilidad de las extracciones de WikiText.
-- Estudio de la estabilidad por capa: comparar los presets `adjacent` (16/1 donantes) frente a `input` (16/16) en la capa 11 para evaluar el efecto del tipo de referencia.
+- Auditoria de interpretabilidad en GPT-2 Small: cargar un bundle con `CLB.from_pretrained` y analizar que direcciones lexicales explican la activacion de una palabra concreta, como en el ejemplo de la model card (`pine [self]` a +1.083 en la oracion del bosque de la Figura 1).
+- Replicacion de resultados del articulo: seleccionar `figure1` o `paper-8x` segun el experimento y fijar `revision=` para documentar la run exacta en un paper o informe.
+- Comparacion de metodos: usar las tablas CLB como baseline frente a diccionarios de sparse autoencoders en tareas de descomposicion de activaciones sobre las mismas capas de GPT-2 Small.
+- Analisis de sensibilidad al contexto: comparar los bundles con referencia `input` y `adjacent` en la capa 11 para medir como cambia la contribucion de una direccion cuando se usan donantes de contexto frente a donantes propios.
+- Reproduccion de diccionarios en entornos aislados: reconstruir el diccionario desde `reproduction/` para verificar reproducibilidad numerica antes de publicar un resultado.
+- Investigacion educativa sobre mecanismos internos: usar GPT-2 Small por su bajo coste computacional para ensenar interpretabilidad con un diccionario indexado por palabras en lugar de latentes anonimos.
+- Analisis de sesgos lexicales en activaciones: inspeccionar que direcciones lexicales se activan con mayor o menor contexto para estudiar asociaciones sesgadas en un modelo base conocido.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma oficial; el repo completo ocupa 1,9 GB en disco. La carga selectiva por capa reduce el consumo, pero no se documenta la VRAM por bundle.
-- GPU recomendadas: no disponibles; al ser un artefacto de análisis sobre GPT-2 Small (124 M), cualquier GPU con suficiente memoria para el bundle seleccionado debería bastar.
-- GPU de consumo: probablemente viable en RTX 3060/4060 o superiores para bundles individuales, aunque no hay cifras publicadas.
-- Despliegue: no aplica vLLM, TGI ni llama.cpp; la carga se realiza con la librería `counterfactual-lexical-basis` mediante `CLB.from_pretrained`.
-- Latencia y throughput: no disponibles; el uso es analítico, no de inferencia interactiva.
-- Almacenamiento: 1,9 GB para el repo completo; conviene fijar `revision=` al citar resultados.
+- VRAM estimada para inferencia: el modelo base GPT-2 Small (124 M de parametros) cabe en aproximadamente 0,5 GB en FP32 y por debajo de 300 MB en FP16; los 1,9 GB del repositorio corresponden al conjunto completo de artefactos y shards, no a la memoria necesaria para cargar una sola capa.
+- Carga por capa: segun la model card, al cargar una capa se descargan solo el catalogo, la config, el vocabulario y el fichero de tensores de esa capa, lo que reduce el pico de memoria y de disco frente al repo completo.
+- GPU recomendadas: cualquier GPU consumer reciente (por ejemplo RTX 3060, RTX 4090) es suficiente para ejecutar GPT-2 Small y aplicar las direcciones; para lotes grandes de ventanas (196.608 en el preset `paper-8x`) es recomendable una GPU de 24 GB o superior.
+- Calcule en CPU: viable para analisis puntuales, aunque los experimentos de 196.608 ventanas requieren aceleracion por GPU.
+- Opciones de despliegue: no es un modelo servible via vLLM, llama.cpp, Ollama ni TGI; el uso previsto es con el paquete `clb` desde Python (`from clb import CLB`), cargando GPT-2 Small de forma independiente.
+- Latencia y throughput: no disponibles. El cuello de botella previsto es la extraccion de activaciones de GPT-2, no la aplicacion del backbone lineal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kaixiangshu/clb-gpt2-small | Artefacto de interpretabilidad sobre GPT-2 Small | No disponible (base 124 M) | No disponible (base 1.024) | Apache 2.0 | Hugging Face |
-| openai-community/gpt2 | Modelo generativo base | 124 M | 1.024 | OpenAI GPT-2 | Hugging Face |
-| Artefactos SAE sobre GPT-2 (p. ej. sparse autoencoders) | Interpretabilidad | Variable | No aplica | Variable | Variable |
-
-No se dispone de comparativas cuantitativas publicadas entre este artefacto y alternativas de interpretabilidad en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Uso previsto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Kaixiangshu/clb-gpt2-small | Artefactos CLB sobre GPT-2 Small | No disponible (base GPT-2 Small, 124 M) | No disponible (heredado, 1024) | Interpretabilidad mecanicista | Apache 2.0 (artefactos) / OpenAI GPT-2 (base) | Hugging Face |
+| Diccionarios de sparse autoencoders sobre GPT-2 | SAE (artefactos de interpretabilidad) | No disponible | No aplica | Interpretabilidad mecanicista | No disponible | No disponible |
+| openai-community/gpt2 | Transformer decoder-only generativo | 124 M | 1024 | Generacion de texto y fine-tuning | OpenAI GPT-2 | Hugging Face |
+| kaixiangshu (autor) otros presets | No disponible | No disponible | No disponible | Interpretabilidad | Apache 2.0 | No disponible |
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto ni responde a prompts; usarlo como tal no tiene sentido.
-- Las mediciones se limitan a GPT-2 Small y a WikiText en inglés; no hay evidencia de generalización a otros modelos o idiomas.
-- La licencia Apache 2.0 cubre solo los derechos licenciables por el autor; el GPT-2 subyacente mantiene la licencia de OpenAI y los datos de WikiText tienen condiciones propias (CC BY-SA y GFDL según la model card).
-- Riesgo de alucinación no aplica al artefacto, pero cualquier conclusión extraída de las direcciones debe validarse contra el modelo base.
-- Los valores archivados (FP32 en tablas, FP64 en backbone) deben respetarse para reproducibilidad; redondear o recuantizar puede alterar los resultados.
-- Sin descargas ni likes en el momento de la consulta; no hay validación comunitaria independiente.
-- La numeración de capas es uno-based y se sitúa tras el bloque y antes de la normalización final; un error de indexación invalida las comparaciones.
-- No se documentan sesgos del artefacto; los sesgos del GPT-2 subyacente pueden reflejarse en las direcciones léxicas.
+- No es un modelo para generar texto ni para usarse como servicio: la tarea declarada es `other` y el pipeline no es de generacion.
+- Los artefactos solo cubren GPT-2 Small de `openai-community/gpt2` en el commit `607a30d7`; no son transferibles directamente a otras versiones de GPT-2 ni a modelos de mayor tamano.
+- Las direcciones son especificas de capa y de preset: usar una capa o referencia distinta a la fijada en la config produce resultados sin validez documentada.
+- La model card no reporta benchmarks, evaluaciones ni numero de idiomas; no hay evidencia publicada de rendimiento en tareas aguas abajo.
+- Las mediciones contrafactuales dependen de los muestreos de WikiText-2 y WikiText-103 (raw-v1); cualquier conclusion sobre activaciones esta condicionada por esa distribucion de entrenamiento.
+- La licencia de los artefactos es Apache 2.0, pero el modelo base queda bajo la licencia de OpenAI GPT-2 y los pasajes de WikiText bajo CC BY-SA y GFDL: revisar obligaciones de atribucion antes de redistribuir los shards `reproduction/`.
+- La numeracion de capas uno-based y la evaluacion de activaciones despues del bloque y antes de la normalizacion final son detalles criticos; un error de una capa invalida el analisis.
+- Riesgo de interpretacion excesiva: una direccion lexical activada no implica que el modelo haya "entendido" el concepto; el metodo solo mide la contribucion lineal de la direccion en la activacion analizada.
+- El repositorio se actualizo por ultima vez el 18 de diciembre de 2026 y no tiene descargas ni likes registrados, por lo que no hay evidencia de uso comunitario ni de soporte.
+- No se ha publicado informacion sobre sesgos especificos del diccionario ni sobre robustez frente a dominios fuera de WikiText.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Kaixiangshu/clb-gpt2-small
-- Modelo base GPT-2: https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e
-- Dataset WikiText (Salesforce): https://huggingface.co/datasets/Salesforce/wikitext/blob/b08601e04326c79dfdd32d625aee71d232d685c3/README.md
-- Licencia Apache 2.0 del artefacto: https://huggingface.co/Kaixiangshu/clb-gpt2-small/blob/main/LICENSE
-- Licencia OpenAI GPT-2: https://huggingface.co/Kaixiangshu/clb-gpt2-small/blob/main/LICENSES/OpenAI-GPT-2.txt
+- Repositorio en Hugging Face: https://huggingface.co/Kaixiangshu/clb-gpt2-small
+- Articulo: https://huggingface.co/papers/2612.09835 ("Words as Coordinates: Replacing Sparse Autoencoders with Counterfactual Lexical Bases", Kaixiang Shu)
+- Codigo: https://github.com/k-Jayus/CLB
+- Modelo base: https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e
+- Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext
+- Data card de WikiText fijada: https://huggingface.co/datasets/Salesforce/wikitext/blob/b08601e04326c79dfdd32d625aee71d232d685c3/README.md

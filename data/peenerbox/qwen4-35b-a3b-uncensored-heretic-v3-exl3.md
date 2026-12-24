@@ -1,99 +1,95 @@
 # peenerbox/Qwen4-35B-A3B-Uncensored-Heretic-v3-exl3
 
 ## Resumen
+Qwen4-35B-A3B-Uncensored-Heretic-v3-exl3 es una cuantización EXL3 (`mul1`) creada por el usuario peenerbox a partir del modelo base OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3. Se distribuye en cuatro revisiones (ramas) pensadas para hardware Intel Arc de consumo y profesional, desde una B570 de 10 GB hasta dos Pro B70 en paralelo con 64 GB totales, con el objetivo de ejecutar un modelo MoE de 35.000 millones de parámetros totales y 3.000 millones activos con decodificación rápida y contexto muy largo.
 
-Qwen4-35B-A3B-Uncensored-Heretic-v3-exl3 es una cuantización EXL3 (formato propietario de ExLlamaV3) del modelo OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3, un modelo MoE multimodal de arquitectura Qwen4 con 35.000 millones de parámetros totales y 3.000 millones de parámetros activos por token. La cuantización la ha realizado el usuario peenerbox y está optimizada específicamente para GPUs Intel Arc Pro B70 (32 GB y 64 GB) mediante el servidor de inferencia xe-serve.
+El modelo es multimodal (pipeline image-text-to-text), incorpora una torre de visión en BF16 sin cuantizar y emplea attención dispersa de Qwen4 junto con una tabla PLE de n-gramas externa. La cuantización se ha calibrado con 512.000 tokens a 4K de contexto y Hessianos ponderados por afinidad de experto, buscando cumplir la ruta rápida de `xe-serve v0.19.0` (codebook `mul1`, bitrates uniformes por capa, spine en 8 bits).
 
-El modelo base es una variante "uncensored" (sin filtros de contenido) del Qwen4-35B-A3B, con capacidades de visión (pipeline image-text-to-text), atención dispersa (sparse attention) y soporte multilingüe en inglés, alemán y chino. La cuantización EXL3 reduce el peso en disco a 20,43 GiB en la revisión de 4,35 bits por peso (1× B70) o unos 27 GiB en la de 6,08 bits por peso (2× B70), manteniendo el tower de visión en BF16 y el backbone en 8 bits.
-
-Su relevancia radica en que permite ejecutar un modelo MoE de 35B con contexto de hasta 1 millón de tokens en hardware Intel Arc consumer/prosumer, un nicho con escaso soporte de cuantizaciones de alta calidad. La ficha debe leerse con cautela: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado benchmarks estándar (MMLU, HumanEval, etc.).
+Es relevante porque demuestra que un MoE de esta escala puede desplegarse íntegramente en GPU Intel Arc con cuantizaciones agresivas (3,17 a 6,08 bpw), manteniendo ventanas de contexto de hasta 1M de tokens y decodificación superior a 100 tok/s en una única Pro B70. Además, la variante "uncensored" del modelo base busca eliminar filtros de rechazo, lo que interesa a quienes necesitan contenido sin restricciones editoriales.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (qwen4_moe) con atención dispersa y tower de visión |
-| Parametros totales | 35B (según nombre del modelo; no se detalla desglose) |
-| Parametros activos | 3B (A3B, según nombre del modelo) |
-| Longitud de contexto | Hasta 524.288 tokens (1× B70) o 1.048.576 tokens (2× B70) con KV en INT8 |
-| Tipos de cuantizacion | EXL3 (codebook mul1), 4,35 bpw y 6,08 bpw; Spine y lm_head en 8 bits; visión en BF16 |
-| Idiomas soportados | Inglés, alemán, chino, multilingüe |
-| Licencia | Apache 2.0 |
-| Formato de pesos | EXL3 (exllamav3), safetensors; requiere tabla PLE externa (ngram_int8_row128.bin o ngram_bf16.bin) |
+| Arquitectura | qwen4_moe (transformer MoE con atención dispersa y torre de visión) |
+| Parametros totales | 35.000 millones (etiqueta A3B); pesos completos reportados en el Hub: 10.970.286.576 |
+| Parametros activos | 3.000 millones (A3B) |
+| Longitud de contexto | 524.288 tokens (1× B70) y 1.048.576 tokens (2× B70) con KV en INT8 |
+| Tipos de cuantizacion | EXL3 `mul1` en expertos (3,0–6,0 bpw según rama); spine 8 bits; `lm_head` 4–8 bits; embed_tokens BF16; visión BF16 |
+| Idiomas soportados | en, de, zh, multilingüe (según etiquetas del Hub) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (EXL3, exllamav3) |
 
 ## Arquitectura y entrenamiento
+El modelo es un MoE de tipo Qwen4 (`qwen4_moe`) con 40 capas y atención dispersa (`first_sparse_pos = 2051`), más una torre de visión en BF16 que puede residir en RAM. Cada capa combina expertos enrutados, un `shared_expert` y mecanismos de atención (`linear_attn` y `self_attn`) que en esta cuantización se almacenan en 8 bits y se desempaquetan en tiempo de carga a `int8_had128`. El modelo base tiene 35.000 millones de parámetros totales con 3.000 millones activos por token.
 
-El modelo base es un transformer MoE de la familia Qwen4 con atención dispersa (sparse attention, con `first_sparse_pos = 2051`), tower de visión para entrada image-text-to-text y un mecanismo PLE (ngram embedding) que se distribuye como tabla externa. La cuantización EXL3 se realizó con exllamav3 v1.7.4 sobre una NVIDIA RTX PRO 6000 de 96 GB, usando calibración de 512.000 tokens con `-cr 125 -cc 4096`, Hessians ponderados por afinidad de experto (`-mae 0.01`) y codebook `mul1`. La revisión de 4,35 bpw asigna 5,0 bpw a las capas de borde (0-2 y 37-39) y 4,0 bpw a las capas centrales (3-36); la de 6,08 bpw usa 6,0 bpw uniforme en las 40 capas. El Spine (`linear_attn`, `self_attn`, `shared_expert`) y el `lm_head` se mantienen en 8 bits, y el tower de visión en BF16 con residencia en RAM.
-
-No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens vistos, ni si se aplicaron técnicas de RLHF, DPO u otras. El sufijo "Uncensored-Heretic" indica que el modelo base ha sido modificado para eliminar o reducir los filtros de contenido, pero no se documenta el método empleado.
+No se dispone de información detallada sobre el dataset de entrenamiento del modelo base (número de tokens, composición, uso de RLHF o DPO). La cuantización EXL3 se calibró con 512.000 tokens a 4K de contexto y Hessianos ponderados por afinidad de experto (`-mae 0.01`). Como innovaciones destacables, la rama principal integra decodificación especulativa DFlash-2 con `K=7`, y todas las variantes usan bitrates uniformes por capa (`gate == up`) para preservar los kernels fusionados de `xe-serve`.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en inglés, alemán y chino.
-- Generación de código (verificado con Python en los benchmarks del autor).
-- Capacidades de visión: entrada image-text-to-text mediante tower de visión en BF16.
-- Contexto largo: hasta 524.288 tokens (1× B70) o 1.048.576 tokens (2× B70) con KV en INT8.
-- Decodificación especulativa DFlash-2 (con `--dflash-k 7`), con tasas de aceptación del 35,9 % al 46,8 % según el test.
-- Atención dispersa nativa de Qwen4.
-- Modo "uncensored": sin filtros de contenido del modelo base.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Generación de texto en inglés, alemán, chino y otros idiomas multilingües.
+- Comprensión de imágenes (pipeline image-text-to-text) gracias a la torre de visión BF16.
+- Razonamiento de múltiples pasos con contexto muy largo (hasta 1M de tokens).
+- Soporte de cuantización INT8 del KV cache para extender el contexto.
+- Decodificación especulativa DFlash-2 para acelerar la generación.
+- Variante "uncensored": el modelo base está ajustado para reducir rechazos.
+- Compatible con la ruta rápida de `xe-serve v0.19.0` en GPU Intel Arc.
+- No se documenta soporte explícito de tool calling o function calling en la información disponible.
 
 ## Casos de uso
-
-- Inferencia local en Intel Arc Pro B70: el modelo está diseñado y verificado para xe-serve en 1× B70 (32 GB) o 2× B70 (64 GB), permitiendo ejecutar un MoE de 35B en hardware Intel con decodificación de ~170-226 tok/s.
-- Procesamiento de documentos largos con visión: la combinación de contexto de hasta 1M tokens y tower de visión permite analizar documentos extensos con imágenes (informes, PDFs escaneados) en una sola pasada.
-- Generación de código en local: verificado con Python en los benchmarks del autor; adecuado para entornos sin conexión o con requisitos de privacidad.
-- Investigación sobre modelos sin censura: útil para estudiar comportamiento de modelos "uncensored" y comparar con versiones alineadas.
-- Traducción y generación multilingüe inglés-alemán-chino: el test de prosa alemana muestra ausencia de deriva de idioma.
-- Pruebas de recuperación en contexto largo (NIAH): el test passkey con 7.288 tokens de prompt supera la prueba (NIAH_PASS = True) en 0,9 s.
-- Evaluación de cuantizaciones EXL3: las dos revisiones (4,35 y 6,08 bpw) sirven para comparar calidad frente a tamaño en hardware Intel.
+- Asistentes conversacionales de contexto largo en estaciones de trabajo Intel Arc: con 524K–1M tokens de ventana, el modelo puede mantener historiales extensos de conversación o documentos completos sin truncar.
+- Análisis de documentos extensos con imágenes intercaladas: la torre de visión BF16 permite extraer información de capturas, gráficos o páginas escaneadas junto con el texto circundante.
+- Generación de texto en alemán y chino en entornos locales: el modelo soporta explícitamente ambos idiomas, útil para redacción técnica multilingüe sin depender de servicios en la nube.
+- Despliegue en clústeres pequeños de tarjetas Arc Pro B70 (2× 64 GB): la rama `6.08bpw_s8_h8_2xb70` ofrece la máxima calidad de cuantización y 1M de contexto para cargas de inferencia concurrentes.
+- Investigación sobre alineación y censura: la variante "uncensored" permite estudiar el comportamiento del modelo sin filtros editoriales, útil para evaluación de sesgos o estudios de seguridad.
+- Prototipado en GPU de consumo (B570 10 GB o B580 12 GB): la rama `3.17bpw_s8_h4_b570` mantiene 107 tok/s de decodificación con 9,2 GiB de VRAM, adecuada para pruebas de concepto y demos locales.
+- Procesamiento de passkeys y tareas NIAH: el modelo pasa pruebas de aguja en pajar con 5.241 tokens de prompt, útil para pipelines de recuperación sobre contextos largos.
 
 ## Benchmarks y rendimiento
+Datos medidos por el autor en `1× Intel Arc Pro B70 (32 GB, PCIe 4.0 x16)` con `xe-serve v0.19.0`, `--kv-quant int8`, `--max-seq 524288`, `--vision-residency ram`, `--dflash-k 7`, tabla PLE `ngram_int8_row128.bin`, muestreo `--temp 1.0 --top-p 0.95 --top-k 20`:
 
-Datos publicados por el autor en 1× Intel Arc Pro B70 (32 GB), xe-serve v0.18.0, KV INT8, `--max-seq 524288`, sampling `--temp 1.0 --top-p 0.95 --top-k 20`:
+| Revision | Prueba | Tokens de prompt | Prefill (tok/s) | Decode (tok/s) | Resultado |
+|---|---|---:|---:|---:|---|
+| `4.35bpw_s8_h8_1xb70` | Prosa corta en alemán (DFlash-2 K=7) | 50 | 641,9 (TTFT 77,9 ms) | 132,73 | Prosa alemana limpia |
+| `4.35bpw_s8_h8_1xb70` | Prefill de contexto largo + NIAH | 5.241 | 10.047,1 (TTFT 521,6 ms) | 179,44 | NIAH_PASS = True |
+| `3.17bpw_s8_h4_b570` | Simulación B570 con límite de 9,2 GiB (`--moe-host-gb 14`, serial) | 57 | 271,1 | 107,38 | 90,1 % de aciertos en caché MoE (3,98 GiB VRAM MoE) |
 
-| Revision | Test | Prompt tokens | Prefill (tok/s) | Decode (tok/s) | DFlash-2 accept | Resultado |
-|---|---|---:|---:|---:|---:|---|
-| 4.35bpw_s8_h8_1xb70 | Prosa alemana + código Python (1024 tok) | 81 | 958,0 | 170,71 | 35,9 % | Alemán y código limpios, sin deriva |
-| 4.35bpw_s8_h8_1xb70 | Prefill contexto largo + passkey NIAH | 7.288 | 9.111,5 | 225,98 | 46,8 % | NIAH_PASS = True (0,9 s) |
+Salida de `xe-serve v0.19.0 inspect` para la rama `4.35bpw_s8_h8_1xb70`: arquitectura `qwen4_moe`, `quant_method: "exl3"`, `format_version: "1.7.4"`, tier `EXL3-4.31`, `had_block: 128`, 502 tensores BF16 (1,7810 GiB, visión), 31.759 tensores EXL3 (17,9037 GiB), 480 tensores FP16 (0,7492 GiB), total 20,4339 GiB y 4,8297 bits efectivos por peso.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 18,65 GiB en GPU para la revisión 4,35 bpw (con visión en RAM) sobre 1× B70 de 32 GB; ~13,5 GiB por GPU para la revisión 6,08 bpw en 2× B70 (64 GB total).
-- GPU recomendadas: Intel Arc Pro B70 (1× 32 GB o 2× 64 GB con `--tp 2`). La cuantización se generó en NVIDIA RTX PRO 6000 96 GB, pero el despliegue verificado es en Intel Arc.
-- No cabe en GPUs consumer NVIDIA típicas (RTX 4090 24 GB) sin reducir contexto o cuantización adicional; no se documenta soporte para ellas.
-- Opciones de despliegue: xe-serve v0.18.0+ (servidor específico para EXL3 en Intel Arc). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 958 tok/s (prompt corto) a 9.111 tok/s (contexto largo); decode de 170,71 a 225,98 tok/s en 1× B70 según el test.
-- Requiere tabla PLE externa (`ngram_int8_row128.bin` o `ngram_bf16.bin`) y, opcionalmente, modelo DFlash-2 para decodificación especulativa.
+- VRAM estimada por rama (disco excluyendo `ngram_embedding`):
+  - `4.35bpw_s8_h8_1xb70`: 20,43 GiB en disco, 18,65 GiB en GPU con visión en RAM.
+  - `6.08bpw_s8_h8_2xb70`: ~27 GiB en disco, ~13,5 GiB por GPU en configuración `--tp 2`.
+  - `3.65bpw_s8_h5_b580`: 18,09 GiB en disco, verificado con límite de 11,2 GiB de VRAM.
+  - `3.17bpw_s8_h4_b570`: 16,16 GiB en disco, verificado con límite de 9,2 GiB de VRAM.
+- GPU objetivo: Intel Arc Pro B70 (32 GB, una o dos unidades), Arc B580 (12 GB), Arc B570 (10 GB), Arc Pro B50 (16 GB). No se documenta soporte para NVIDIA ni AMD.
+- Cabe en GPU de consumo Intel (B570 y B580) mediante descarga de expertos a RAM del host (`--moe-host-gb 14`).
+- Opciones de despliegue: `xe-serve v0.19.0` (cliente compatible ExLlamaV3) con decodificación especulativa DFlash-2, tablas PLE externas y KV en INT8.
+- Latencia y throughput: TTFT de 77,9 ms con prompt de 50 tokens y 521,6 ms con 5.241 tokens en Pro B70; decodificación de 107 a 179 tok/s según rama y carga.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-Heretic-v3-exl3 (este) | 35B totales / 3B activos | 524K–1M | Apache 2.0 | Hugging Face, EXL3 para Intel Arc |
+| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face |
+| SergiioB/Qwen4-35B-A3B-PLE (tabla PLE compartida) | n/a (tabla auxiliar) | n/a | no disponible | Hugging Face, formato int8/bf16 |
+| Qwen4-35B-A3B-Dflash2 (borrador especulativo) | no disponible | n/a | no disponible | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Heretic-v3-exl3 (este) | 35B totales / 3B activos | Hasta 1M (2× B70) | Apache 2.0 | Hugging Face (0 descargas) | Cuantización EXL3 para Intel Arc |
-| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3 | 35B / 3B | No disponible | No disponible | Hugging Face | Modelo base en BF16 |
-| Qwen4-35B-A3B (versión estándar) | 35B / 3B | No disponible | No disponible | No disponible | Modelo original con alineación |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La comparativa se limita a parámetros, contexto y licencia; no hay benchmarks que permitan comparar calidad.
+No hay información sobre otros MoE comparables (por ejemplo, Mixtral, DeepSeek-MoE o Qwen3-MoE) en los datos proporcionados, por lo que no se incluyen cifras de rendimiento comparativas.
 
 ## Limitaciones y advertencias
-
-- Modelo "uncensored": no aplica filtros de contenido; puede generar material sensible, ofensivo o inseguro. No apto para producción sin capas de moderación externas.
-- Riesgo de alucinación no cuantificado: no hay benchmarks de fidelidad ni evaluaciones de seguridad publicadas.
-- 0 descargas y 0 likes en el momento de la consulta: proyecto sin validación comunitaria.
-- Requiere hardware Intel Arc Pro B70 y xe-serve; no es portable a otros backends sin reconversión.
-- Dependencia de tabla PLE externa y, opcionalmente, de DFlash-2; el despliegue no es autocontenido.
-- Idiomas limitados a inglés, alemán y chino; no se documenta español.
-- La cuantización a 4,35 bpw puede degradar calidad frente al BF16 original; no hay evaluación comparativa publicada.
-- Licencia Apache 2.0 permite uso comercial, pero la naturaleza "uncensored" traslada la responsabilidad de moderación al desplegador.
-- El modelo base no documenta dataset de entrenamiento ni método de eliminación de filtros.
+- Sesgos conocidos: al ser una variante "uncensored", el modelo puede generar contenido sin filtros editoriales; se debe revisar antes de exponerlo a usuarios finales.
+- Riesgo de alucinación: no se dispone de datos de evaluación sobre alucinación en el modelo base ni en esta cuantización.
+- Limitación de contexto: la ventana de 524K–1M depende de KV en INT8 y de que la tabla PLE externa esté disponible; sin ella, el contexto efectivo puede reducirse.
+- Restricción de licencia: Apache 2.0 permite uso comercial, pero el modelo base podría tener condiciones adicionales no documentadas aquí.
+- Dependencia de ecosistema: solo funciona con `xe-serve` compatible con ExLlamaV3; no hay pesos GGUF, y los formatos estándar de vLLM o llama.cpp no son compatibles.
+- La rama principal necesita descargar la tabla PLE `ngram_int8_row128.bin` o `ngram_bf16.bin` por separado (ahorra ~19 GB si se excluye `ngram_embedding.safetensors`).
+- Las cuantizaciones de 3,17 y 3,65 bpw degradan calidad frente a 6,08 bpw; hay que validar la salida en aplicaciones sensibles.
+- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en pipelines automatizados.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/peenerbox/Qwen4-35B-A3B-Uncensored-Heretic-v3-exl3
 - Modelo base: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3
-- Guía de conversión EXL3 de xe-serve: https://github.com/SergiioB/xe-serve/blob/main/docs/EXL3-CONVERSION-GUIDE.md
-- Repositorio xe-serve: https://github.com/SergiioB/xe-serve
-- Tabla PLE compartida: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE
+- Guía de conversión EXL3 de `xe-serve`: https://github.com/SergiioB/xe-serve/blob/main/docs/EXL3-CONVERSION-GUIDE.md
+- Repositorio `xe-serve`: https://github.com/SergiioB/xe-serve
+- Tabla PLE compartida (referenciada): https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE

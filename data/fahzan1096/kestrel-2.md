@@ -1,90 +1,82 @@
 # Fahzan1096/kestrel-2
 
 ## Resumen
+Kestrel 2 es el peso principal de una red neuronal de evaluación (value network) para el motor de ajedrez Kestrel, desarrollado por Fahzan1096. No es un modelo de lenguaje generativo, sino una red de valor específica del dominio del ajedrez que el motor Rust consulta durante su búsqueda para puntuar posiciones. La arquitectura se denomina K3SG v2 (TSG-SGM, Tri-Stream Cross-Gated) y combina dos flujos de características de entrada (uno relativo al rey y otro global) con una puerta condicionada por la fase de la partida antes de una cabeza MLP.
 
-Kestrel 2 es el peso de red neuronal de valor (value network) principal del motor de ajedrez Kestrel, un motor escrito en Rust 2024 con nucleo `no_std` (sin asignacion dinamica en la ruta de ajedrez) y host UCI. El modelo se publica bajo el identificador `Fahzan1096/kestrel-2` y el archivo de pesos se denomina `kestrel-2-tsg-sgm.k3sg`, con un tamano de 13.656.440 bytes (aproximadamente 13,6 MB) y un SHA-256 publicado para verificacion de integridad.
+El peso ocupa aproximadamente 13,7 MB (13.656.440 bytes) y viene en un formato binario propio, K3SG, pensado para integrarse en un núcleo de motor `no_std` sin asignaciones en el heap en la ruta de ajedrez y con interfaz UCI. Su relevancia práctica es limitada fuera del proyecto: es un artefacto de investigación y motor, con licencia CC BY 4.0 para los pesos y Apache-2.0 para el código fuente, sin resultados de fuerza (Elo, Elo de motor, SPRT) publicados en la ficha.
 
-A diferencia de un modelo de lenguaje, Kestrel 2 no genera texto ni movimiento: estima el valor de una posicion de ajedrez para alimentar la busqueda del motor. Su arquitectura, denominada K3SG v2 (TSG-SGM, Tri-Stream Cross-Gated), combina tres flujos de caracteristicas (rey-relativo, global y compuerta por fase) fusionados en una cabeza MLP. Es relevante ahora porque el autor prioriza la reproducibilidad (checksums, assets de release y puertas de fuente) frente a afirmaciones de Elo no verificadas, y porque publica ademas los datasets de posiciones de self-play asociados.
-
-El modelo esta orientado exclusivamente al analisis de ajedrez dentro del ecosistema Kestrel y no esta pensado para decisiones del mundo real ni para tareas de seguridad critica.
+La ficha refleja la información disponible en Hugging Face y la documentación del repositorio; la evaluación de fuerza o benchmarks no está publicada en la tarjeta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | K3SG v2 (TSG-SGM, Tri-Stream Cross-Gated): red de valor con tres flujos y cabeza MLP |
-| Parametros totales | no disponible (solo se publica el tamano del archivo: 13.656.440 bytes) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de valor sobre posiciones de ajedrez, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | CC BY 4.0 (pesos); Apache-2.0 (codigo fuente del motor) |
-| Formato de pesos | K3SG v2 (archivo `.k3sg`) |
+| Arquitectura | Red neuronal de valor específica de ajedrez K3SG v2 (TSG-SGM, Tri-Stream Cross-Gated). Stream A: características de piezas relativas al rey (KB=32, H_K=512); Stream B: características globales de pieza-casilla (FB=768, H_G=512); Stream C: puerta condicionada por fase (PHASES=8); cabeza MLP 1024 -> 32 -> 32 -> 1 con atajo directo y ruta king-PSQT; buckets de material MB=8 |
+| Parametros totales | No disponible explícitamente; tamaño del fichero de pesos 13.656.440 bytes |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo secuencial; opera sobre posiciones FEN) |
+| Tipos de cuantizacion | No disponible (formato propietario K3SG v2; no se mencionan variantes cuantizadas) |
+| Idiomas soportados | No aplica; etiqueta de idioma "en" en la ficha |
+| Licencia | CC BY 4.0 para los pesos; Apache-2.0 para el código fuente |
+| Formato de pesos | K3SG v2 (fichero `kestrel-2-tsg-sgm.k3sg`); binarios de motor para linux-x86_64 y linux-aarch64 |
 
 ## Arquitectura y entrenamiento
+K3SG v2 es una red de valor de tres flujos de entrada con compuerta cruzada: un flujo relativo al rey en 32 buckets por rey (KB=32, proyección H_K=512), un flujo global de pieza-casilla (FB=768, H_G=512) y un flujo de compuerta condicionada por la fase de la partida (8 fases). La fusión de los tres flujos alimenta una cabeza MLP de 1024 a 32, 32 y 1 salida, con un atajo directo y una ruta king-PSQT, y se usan 8 buckets de material (MB=8). La implementación reside en `src/core/model/k3sg.rs` y `src/core/model/k3sg_eval.rs` del repositorio.
 
-K3SG v2 es una red de valor con tres flujos de caracteristicas que se combinan mediante compuertas cruzadas. El flujo A es rey-relativo (caracteristicas de piezas agrupadas por rey, con `KB=32` y `H_K=512`); el flujo B es global (caracteristicas pieza-casilla globales, con `FB=768` y `H_G=512`); y el flujo C es una compuerta condicionada por fase (`PHASES=8`). La fusion desemboca en una cabeza MLP `1024 -> 32 -> 32 -> 1` con ruta directa de skip y una ruta king-PSQT. Se emplean ademas cubos de material (`MB=8`). La implementacion vive en `src/core/model/k3sg.rs` y `src/core/model/k3sg_eval.rs` del repositorio fuente.
-
-En cuanto al entrenamiento, la model card no detalla el numero de tokens ni la composicion exacta del dataset, pero indica que los datos de posiciones de self-play se publican en un repositorio de datasets de Hugging Face (`Fahzan1096/kestrel-positions-selfplay`). Existe un pipeline de bot de Lichess en el repositorio fuente que puede recolectar posiciones FEN "quiet" y subir shards compactos al dataset, configurable mediante variables de entorno. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa; el modelo no es un modelo de lenguaje y su objetivo es la evaluacion de posiciones.
+Sobre el entrenamiento no hay detalle en la tarjeta: no se especifican número de posiciones, composición del dataset, algoritmo de optimización ni si se usa destilación o entrenamiento retrospectivo. Se indica que los datasets de posiciones de auto-juego y cosechadas se publican en Hugging Face (`Fahzan1096/kestrel-positions-selfplay`) y que el pipeline del bot de Lichess puede cosechar posiciones FEN tranquilas y subir shards compactos al repositorio de datasets. No se mencionan RLHF/DPO (no aplica a este dominio).
 
 ## Capacidades
-
-- Evaluacion de posiciones de ajedrez: estima un valor escalar por posicion para guiar la busqueda del motor.
-- Integracion UCI: se carga como peso principal del motor Kestrel 2 mediante la variable `KESTREL_MODEL` o la ruta `models/kestrel-2-tsg-sgm.k3sg`.
-- Fallback legacy: el host resuelve modelos en orden `KESTREL_MODEL`, luego `models/kestrel-2-tsg-sgm.k3sg`, luego `models/kestrel-1.knn`.
-- Verificacion de integridad: SHA-256 publicado para validar el archivo descargado.
-- Compatibilidad con `no_std`: el nucleo del motor no usa heap en la ruta de ajedrez.
-- No es un modelo de generacion de movimiento (policy) por si mismo; depende del motor para la busqueda.
-- No dispone de tool calling, agentes, capacidades multilingues ni vision.
+- Evaluación de posiciones de ajedrez: devuelve un valor escalar que el motor usa en la búsqueda.
+- Características específicas de ajedrez: bucketing por rey, pieza-casilla global, fase y material.
+- Integración como motor UCI mediante un host en Rust 2024 (`no_std` en el núcleo del ajedrez, sin heap en la ruta de ajedrez).
+- Binarios precompilados para Linux x86_64 y aarch64.
+- Verificación de integridad mediante SHA-256.
+- No es un LLM: no genera texto, no tiene tool calling, ni capacidades multimodales, ni modo de razonamiento explícito.
 
 ## Casos de uso
-
-- Motor de ajedrez en produccion local: integrar el peso en el motor Kestrel compilado con `make engine` para analisis de partidas y posiciones en entornos de escritorio o servidor.
-- Analisis de partidas y estudio: usar el motor con Kestrel 2 como evaluador para revisar partidas propias o de terceros y detectar errores tacticos y de valoracion.
-- Investigacion en redes de valor compactas: el modelo sirve como referencia reproducible (checksum y fuente publicados) para experimentar con arquitecturas de tres flujos y compuertas por fase.
-- Benchmarking de motores: emplear el peso como baseline en pruebas SPRT o gauntlets frente a otras configuraciones del propio motor o motores rivales.
-- Generacion de datasets de self-play: combinado con el pipeline de bot de Lichess y el dataset publicado, permite recolectar posiciones FEN y entrenar o validar variantes del modelo.
-- Despliegue en entornos con restricciones de memoria: al ocupar unos 13,6 MB y no requerir heap en la ruta de ajedrez, es adecuado para sistemas embebidos o contenedores ligeros que ejecuten el motor UCI.
-- Integracion en pipelines de analisis automatizado: el protocolo UCI permite conectar el motor a scripts que procesen lotes de posiciones y registren evaluaciones.
+- Motor de ajedrez personalizado en local: ejecutar el binario UCI de Kestrel 2 con el peso `kestrel-2-tsg-sgm.k3sg` para análisis y juego sobre tableros UCI (Arena, CuteChess, navegadores de ajedrez), con la ventaja de ser un stack pequeño y portable.
+- Integración en pipelines de análisis por lotes: cargar posiciones FEN y evaluar valor con la red K3SG dentro del motor para clasificar posiciones o filtrar datasets.
+- Investigación sobre redes de valor compactas: usar la arquitectura de tres flujos (rey, global, fase) y los buckets de material como base para experimentos de ablación en evaluación de ajedrez.
+- Bot de ajedrez en Lichess: el repositorio incluye un pipeline de bot que cosecha posiciones FEN y las sube al dataset de Hugging Face, por lo que Kestrel 2 puede ser el evaluador de un bot de bajo consumo de recursos.
+- Despliegue embebido o sistemas sin asignación dinámica: el núcleo `no_std` sin heap en la ruta de ajedrez resulta adecuado para entornos con restricciones de memoria y de runtime.
+- Generación y curación de datasets de auto-juego: impulsar partidas entre motores o auto-juego y exportar posiciones a `Fahzan1096/kestrel-positions-selfplay` para entrenamiento posterior.
+- Comparación de generaciones Kestrel 1 frente a Kestrel 2: el host resuelve primero `KESTREL_MODEL`, luego `models/kestrel-2-tsg-sgm.k3sg` y por último el legado `models/kestrel-1.knn`, lo que permite pruebas A/B de evaluación.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las afirmaciones de fuerza deben respaldarse con partidas medidas (SPRT/gauntlet) antes de tratarse como definitivas, y que el release prioriza la reproducibilidad sobre afirmaciones de Elo no verificadas.
+La tarjeta indica explícitamente que Kestrel 2 es una generación de motor+modelo y no una afirmación de benchmark; el comportamiento de búsqueda y evaluación está en el repositorio, y la fuerza depende del stack completo del motor (búsqueda, tabla de transposición, control de tiempo, integración de la evaluación), no solo del fichero de pesos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; el archivo de pesos ocupa 13,6 MB, por lo que la huella de memoria es muy reducida y cabe en cualquier GPU consumer moderna e incluso en CPU.
-- GPU recomendadas: no se especifican; al ser una red de valor pequena, cualquier GPU (incluidas RTX 4090, A100 o H100) es sobredimensionada, y la ejecucion en CPU es viable.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual, y tambien en CPU.
-- Opciones de despliegue: el motor Kestrel compilado en Rust (`make engine`, binario `./build/engine`) con host UCI; el peso se carga via `KESTREL_MODEL`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el fichero de pesos es de 13,6 MB, por lo que cabe holgadamente en cualquier GPU consumer, CPU o incluso microcontrolador.
+- GPU recomendadas: no se requiere GPU; el motor es un binario UCI en Rust que corre en CPU.
+- Cabe en GPU consumer: sí, sin restricciones; cualquier sistema con unos pocos MB de memoria libre.
+- Opciones de despliegue: binario UCI de Kestrel (`kestrel-2-linux-x86_64` o `kestrel-2-linux-aarch64`), compilación desde fuente con `make engine`; no se documenta vLLM, llama.cpp, Ollama ni TGI (no son aplicables).
+- Latencia y throughput: no disponibles; no se publican mediciones de nodos por segundo ni tiempos por posición.
+- Verificación: `sha256sum` debe coincidir con `4b4eb5e0144b719a20fe94307adc64be8ff3716a85b12599d683ade8611c9b38`.
 
 ## Comparativa con modelos similares
+No se han proporcionado datos comparativos en la información disponible. No se documentan resultados de fuerza (Elo, SPRT) de Kestrel 2 ni de alternativas como Stockfish NNUE, Leela Chess Zero o Torch/PyTorch-chess, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño de pesos | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kestrel 2 (K3SG v2) | Red de valor para ajedrez | 13,6 MB (archivo) | no aplica | CC BY 4.0 (pesos) / Apache-2.0 (fuente) | Hugging Face + GitHub release |
-| Kestrel 1 (KNN1) | Red de valor legacy para ajedrez | no disponible | no aplica | no disponible | Hugging Face (`Fahzan1096/kestrel-1`) |
-| Otras redes de valor de motores de ajedrez | Red de valor | no disponible | no aplica | variable | no disponible en la informacion proporcionada |
-
-La comparativa se limita al linaje del propio proyecto (Kestrel 1 frente a Kestrel 2) porque no se han proporcionado datos de modelos comparables de terceros.
+| Kestrel 2 (K3SG v2) | Value network de ajedrez | 13.656.440 bytes | K3SG v2 (propietario) | CC BY 4.0 (pesos), Apache-2.0 (código) | Hugging Face + GitHub |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Es exclusivamente una red de valor de ajedrez; no genera movimientos (no es un modelo de policy) y no funciona sin el motor de busqueda.
-- El rendimiento depende de la configuracion de busqueda del motor, del hardware y de la build de integracion.
-- El archivo de pesos es grande (13,6 MB) en comparacion con el legacy KNN1, lo que puede ser relevante en entornos con restricciones de almacenamiento.
-- No se han publicado benchmarks ni resultados de fuerza verificados; cualquier afirmacion de Elo debe validarse con SPRT o gauntlets.
-- El modelo no esta destinado a decisiones del mundo real ni a sistemas de seguridad critica fuera del analisis de ajedrez.
-- La licencia de los pesos es CC BY 4.0, que exige atribucion; el codigo fuente del motor es Apache-2.0.
-- No dispone de capacidades multilingues, vision, audio, tool calling ni agentes; el campo de idioma (`en`) refleja la documentacion, no capacidades linguisticas del modelo.
-- Riesgo de alucinacion y sesgos: no aplica en el sentido habitual de un LLM, pero la evaluacion de posiciones puede ser imprecisa segun la fase y el material de la posicion.
+- Es una red neuronal de valor del dominio del ajedrez, no un modelo de lenguaje general; no admite prompts de texto ni generación.
+- La fuerza de juego real depende del stack completo del motor (búsqueda, TT, gestión de tiempo); el peso por sí solo no garantiza ningún nivel de juego.
+- No hay garantía de juego óptimo; son posibles errores tácticos y posicionales.
+- No se publican benchmarks ni Elo, por lo que es imposible valorar objetivamente la calidad de la evaluación sin ejecutar el motor uno mismo.
+- El formato de pesos es propietario (K3SG v2), lo que limita su uso fuera del motor Kestrel; no hay conversores documentados.
+- No se describe el proceso de entrenamiento ni los datos exactos usados; la procedencia se limita a auto-juego y cosecha de FEN por el bot de Lichess.
+- La licencia CC BY 4.0 de los pesos exige atribución; el código fuente está bajo Apache-2.0 y debe cumplir sus condiciones de aviso.
+- El repositorio de pesos marca 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción prácticamente nula y poca validación externa.
+- No está destinado a decisiones críticas ni a usos fuera del análisis de ajedrez.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Fahzan1096/kestrel-2
-- Repositorio fuente (GitHub): https://github.com/fahzan1296/kestrel
-- Release de Kestrel 2: https://github.com/fahzan1296/kestrel/releases/tag/kestrel-2
-- Dataset de posiciones de self-play: https://huggingface.co/datasets/Fahzan1096/kestrel-positions-selfplay
-- Modelo legacy Kestrel 1: https://huggingface.co/Fahzan1096/kestrel-1
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Hugging Face del modelo: https://huggingface.co/Fahzan1096/kestrel-2
+- Repositorio de código: https://github.com/fahzan1296/kestrel
+- Release Kestrel 2: https://github.com/fahzan1296/kestrel/releases/tag/kestrel-2
+- Dataset de posiciones: https://huggingface.co/datasets/Fahzan1096/kestrel-positions-selfplay
+- Peso directo: https://huggingface.co/Fahzan1096/kestrel-2/resolve/main/kestrel-2-tsg-sgm.k3sg

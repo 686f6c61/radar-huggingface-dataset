@@ -2,94 +2,100 @@
 
 ## Resumen
 
-`stein-robotics/prefix-assembly-languages` es un conjunto de dos vocabularios de prefix-tuning publicados por Stein Robotics como material complementario del trabajo *Prefix Assembly Languages* de Mike Fink. No se trata de un modelo entrenado de forma convencional: los ficheros liberados contienen exclusivamente parametros de prefijo (claves y valores por capa de atencion) que se inyectan sobre el modelo base `HuggingFaceTB/SmolLM2-135M-Instruct`, sin modificar ninguno de sus pesos.
+`stein-robotics/prefix-assembly-languages` es un repositorio de investigación de Stein Robotics (firmado por Mike Fink) que contiene dos vocabularios aprendidos de *prefix-tuning* para SmolLM2-135M-Instruct. No es un modelo entrenado al uso: los ficheros solo almacenan parámetros de prefijo (claves y valores por capa de atención) y no se ha ajustado ningún peso de SmolLM2. El objetivo es estudiar la representación y ejecución de programas directamente en el espacio latente de atención del modelo base.
 
-Los dos vocabularios implementan estructuras de programa distintas: `machine` describe una maquina de registros con acarreo y memoria indexada (32 instrucciones), y `controller` describe un controlador de reglas de retroalimentacion discreta (25 reglas). En ambos casos un ensamblador externo convierte el programa en claves y valores que se suman a una base compartida, de modo que el modelo base ejecuta la logica del programa a traves de sus prefijos.
+Las dos variantes implementan estructuras de programa distintas: "machine", una máquina de registros con acarreo y memoria indexada en la que el modelo escribe el contador de programa, y "controller", un conjunto de reglas de realimentación discreta en las que dos condiciones de entrada y una fuerza determinan la acción. Ambas se componen sumando vectores de campo a una base compartida mediante un ensamblador propio que convierte el programa en claves y valores en cada una de las 30 capas del transformer.
 
-Su relevancia es de investigacion: demuestra que es posible representar y ejecutar programas estructurados sobre un modelo de 135 millones de parametros mediante prefijos aprendidos, con resultados verificados en aritmetica de diez digitos y en simulacion de controladores. No es un modelo listo para produccion ni se carga con un pipeline estandar de generacion de texto.
+Es relevante ahora porque explora una vía alternativa al prompting y al fine-tuning para controlar modelos pequeños: inyectar programas estructurados en la atención con prefijos de unos pocos cientos de posiciones y 135 millones de parámetros congelados, con resultados verificables en tareas aritméticas (suma de diez dígitos y multiplicación de unidades).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Prefix-tuning sobre transformer decoder (SmolLM2-135M-Instruct); 30 capas, 192 coordenadas por canal y capa |
-| Parametros totales | No disponible (los ficheros contienen solo parametros de prefijo, no pesos del modelo) |
+| Arquitectura | Prefix-tuning sobre transformer decoder (SmolLM2-135M-Instruct), 30 capas, 192 coordenadas por canal y capa |
+| Parametros totales | No disponible (los ficheros contienen solo parámetros de prefijo; no se publica el recuento de tensores) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | No disponible |
-| Formato de pesos | `safetensors` (prefijos) + JSON con orden de vocabulario y etapa de entrenamiento |
+| Longitud de contexto | No disponible (prefijos de 8 + 25 posiciones en controller y 8 + 32 en machine) |
+| Tipos de cuantizacion | No disponible (tensores en safetensors; el modelo base admite las cuantizaciones habituales de SmolLM2) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 (prefijos y JSON); el modelo base se distribuye aparte |
+| Formato de pesos | `safetensors` (`controller.safetensors`, `machine.safetensors`) con configuración en `controller.json` y `machine.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es SmolLM2-135M-Instruct, un transformer decoder de 135 millones de parametros con 30 capas. Sobre el se aprenden tensores de prefijo organizados en cuatro bloques: `B` (base compartida, forma 1 x 2 x 30 x 192), `C` (posiciones de ejecucion compartidas, 2 x 30 x 8 x 192), `E` (filas de primitivas con nombre, 15 o 66 x 2 x 30 x 192) y `A` (direcciones de maquina, 32 x 2 x 30 x 192). Los tensores almacenan desplazamientos en unidades de las escalas iniciales de clave y valor; los dos canales son key y value.
+El repositorio no entrena el modelo base: entrena dos vocabularios de prefijo que se añaden a las claves y valores de las 30 capas de SmolLM2-135M-Instruct (192 coordenadas por canal y capa). Los tensores se organizan como una base compartida B (1 × 2 × 30 × 192), posiciones de ejecución compartidas C (2 × 30 × 8 × 192), filas de primitivas nombradas E (15 o 66 filas según el vocabulario) y, solo en la máquina, direcciones A (32 × 2 × 30 × 192). Los valores se almacenan como desplazamientos en unidades de las escalas iniciales de clave y valor. En el controller, las filas de condición se aplican al canal de claves y las de acción al de valores; en la máquina se usan ambos canales y se suma la fila de dirección.
 
-El entrenamiento es de tipo prefix-tuning: no se ajusta ningun peso de SmolLM2, sino que se optimizan los prefijos. El vocabulario `machine` se entreno en etapas: 1.600 actualizaciones de maquina de registros, 1.200 de memoria y una etapa final con 700 pasos. El vocabulario `controller` recibio 1.000 actualizaciones. Cada actualizacion utilizo 24 paginas generadas. Los prefijos son especificos del checkpoint del modelo base (revision `12fd25f77366fa6b3b4b768ec3050bf629380bac`), del tokenizador, del texto de inicializacion y del formato de ejecucion.
+El entrenamiento se realizó con actualizaciones iterativas: 1.600 actualizaciones de máquina de registros y 1.200 de memoria hasta una etapa final de 700 pasos, y 1.000 actualizaciones para el controller, usando 24 páginas generadas por actualización. La versión publicada de la máquina corresponde a 3.500 actualizaciones; el ejemplo 7 × 3 del artículo emplea un checkpoint separado con 500 actualizaciones adicionales, ejemplos de ejecución más largos y un filtro de entrenamiento revisado, que no forma parte de esta release. Los prefijos están ligados a la revisión concreta del checkpoint base (`12fd25f77366fa6b3b4b768ec3050bf629380bac`), al tokenizador, al texto de inicialización y al formato de ejecución.
 
 ## Capacidades
 
-- Ejecucion de programas de maquina de registros con acarreo y memoria indexada mediante el vocabulario `machine`.
-- Evaluacion de reglas de retroalimentacion discreta (dos condiciones de entrada y una fuerza) mediante el vocabulario `controller`.
-- Compilacion de programas a claves y valores por capa de atencion mediante un ensamblador personalizado.
-- Aritmetica de diez digitos en el dominio de la maquina de registros (29 de 30 ensayos correctos).
-- Simulacion de controladores sobre 29.622 acciones, incluyendo programas deliberadamente desestabilizadores.
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al ingles.
+- Ejecución de programas de máquina de registros con acarreo y memoria indexada: el modelo emite el contador de programa que determina la siguiente instrucción a buscar.
+- Ejecución de reglas de control de realimentación discreta: dos condiciones de entrada y una fuerza seleccionan la regla aplicada.
+- Aritmética estructurada: suma de diez dígitos con arrastre de estado generado cada ocho ciclos y multiplicación del dígito de las unidades en una única generación ininterrumpida.
+- Composición de programas por suma de vectores de campo sobre una base compartida (ensamblador propio que genera claves y valores por capa).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no evaluado; el modelo base es de 135M y los prefijos están orientados a tareas estructuradas.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo de razonamiento con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Investigacion en representacion de programas: usar los prefijos como banco de pruebas para estudiar como un transformer de 135M puede ejecutar logica simbolica sin reentrenar pesos.
-- Experimentos de ejecucion de codigo simbolico: el vocabulario `machine` permite compilar programas de registros a prefijos y medir la fidelidad de ejecucion frente a un interprete de referencia.
-- Simulacion de controladores discretos: el vocabulario `controller` sirve para validar reglas de retroalimentacion en entornos simulados antes de portarlas a hardware o a un controlador real.
-- Docencia y formacion: ilustra de forma reproducible la diferencia entre fine-tuning de pesos y prefix-tuning, con un modelo pequeno que cabe en CPU.
-- Estudio de escalado de prefijos: comparar el coste de representar una maquina de 32 instrucciones frente a un controlador de 25 reglas sobre la misma arquitectura base.
-- Reproduccion de resultados academicos: el repositorio de GitHub incluye instrucciones para cachear SmolLM2 y ejecutar los ejemplos en CPU, lo que facilita replicar las cifras del articulo.
+- Investigación en representación de programas: usar `machine.safetensors` como caso de estudio de cómo un transformer de 135M puede alojar un contador de programa en sus claves y valores de atención, sin modificar pesos.
+- Enseñanza de arquitecturas de control: el vocabulario `controller` permite reproducir en CPU reglas de realimentación (condición, condición, fuerza) y comparar la ejecución simulada con la del modelo.
+- Validación de pipelines de prefix-tuning: servir de referencia reproducible para medir el efecto de sumar desplazamientos de prefijo frente a fine-tuning completo en un modelo pequeño.
+- Prototipado de intérpretes de bajo coste: ejecutar trazas aritméticas cortas (sumas de diez dígitos) en CPU con un modelo de 135M, útil en entornos sin GPU.
+- Experimentos de robustez: la model card documenta pruebas del controller frente a programas deliberadamente desestabilizadores sobre 29.622 acciones simuladas, lo que permite reproducir análisis de fallos.
+- Línea base para comparativas de control latente: contrastar la ejecución por prefijos con prompting en lenguaje natural o con checkpoints de intérpretes para listados de texto, que el artículo evalúa por separado.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Contexto |
-|---|---|---|
-| Suma de diez digitos (prefijo `machine`) | 29 de 30 ensayos correctos | El arnes arrastra el estado generado cada ocho ciclos y usa presupuestos de longitud derivados de la referencia |
-| Simulacion de controlador (`controller`) | Coincidencia con la referencia en 29.622 acciones | Incluye programas deliberadamente desestabilizadores |
-| Interprete de texto de 40 posiciones | 310 trazas de suma correctas en una ejecucion | Experimento separado, no incluido en estos checkpoints |
+| Prefijo | Tarea | Ejecución | Resultado |
+|---|---|---|---|
+| Machine publicado (3.500 actualizaciones) | Suma de diez dígitos | El arnés arrastra el estado generado cada ocho ciclos | 29 de 30 sumas correctas |
+| Machine publicado | Multiplicación, dígito de las unidades | Una generación ininterrumpida | 10 de 20 trazas exactas |
+| Machine extendido (checkpoint separado, fuera de la release) | Multiplicación, dígito de las unidades | Una generación ininterrumpida | 20 de 20 trazas exactas |
+| Controller publicado | Reglas de realimentación discreta (simulación) | Simulación de referencia | Coincidencia en 29.622 acciones simuladas |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La prueba de multiplicación puntúa cada instrucción hasta la parada; el arnés fija los límites de generación con trazas de referencia. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de prefijos sobre un modelo de 135M de parametros, la huella es reducida y los ejemplos del autor se ejecutan con `--cpu`.
-- GPU recomendadas: no disponible; el modelo base de 135M cabe en cualquier GPU consumer y tambien en CPU.
-- Cabe en GPU consumer: si, al ser el modelo base de 135M de parametros.
-- Opciones de despliegue: no se puede usar un pipeline estandar de generacion de texto; requiere el ensamblador y el arnes del repositorio de GitHub. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo base tiene 135M parámetros; en fp16 ocupa del orden de 0,3 GB de pesos y en cuantización de 4 bits por debajo de 0,1 GB. Los prefijos añaden tensores de tamaño reducido (30 capas × 192 coordenadas × 2 canales, más filas de primitivas y direcciones).
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer reciente (RTX 3060, RTX 4090) es sobrada. Los ejemplos oficiales se ejecutan con `--cpu`.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre, y también en CPU.
+- Opciones de despliegue: los prefijos requieren el ensamblador y el código del repositorio de GitHub; no funcionan con un pipeline estándar de generación de texto de Hugging Face. El despliegue de los prefijos con vLLM, llama.cpp, Ollama o TGI no está soportado ni documentado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stein-robotics/prefix-assembly-languages | Prefijos sobre SmolLM2-135M | No disponible | Prefix-tuning para ejecucion de programas | No disponible | Hugging Face + GitHub |
-| HuggingFaceTB/SmolLM2-135M-Instruct | 135M | No disponible | Modelo base instruct | No disponible | Hugging Face |
-| Prefijos de texto de 40 posiciones (mismo articulo) | Prefijos sobre SmolLM2-135M | 40 posiciones | Interprete de listados de texto | No disponible | No liberado en este repo |
+| stein-robotics/prefix-assembly-languages | Base de 135M + prefijos | No disponible (8 + 25 / 8 + 32 posiciones de prefijo) | Prefix-tuning para ejecución de programas | Apache 2.0 | Hugging Face + GitHub |
+| HuggingFaceTB/SmolLM2-135M-Instruct | 135M | No disponible en la información proporcionada | Modelo instructivo generalista | No disponible en la información proporcionada | Hugging Face |
+| Prefijos de intérpretes para listados de texto (artículo) | Base de 135M + prefijos | No disponible | Intérpretes separados entrenados para listados de texto | No disponible | No incluidos en esta release |
 
-No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de otros modelos comparables de la misma categoría (prefix-tuning para ejecución de programas) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los ficheros contienen solo parametros de prefijo; cargar el modelo base con un pipeline estandar de generacion de texto no aplica estos prefijos.
-- Los prefijos son especificos del checkpoint, tokenizador, texto de inicializacion y formato de ejecucion; cambiar cualquiera de ellos invalida el resultado.
-- `machine` y `controller` se usan por separado y no son intercambiables.
-- Combinaciones de primitivas no vistas y trazas mas largas pueden fallar.
-- Las instrucciones de categoria de palabra, los scripts dependientes de estado y los experimentos de vision del articulo usan vocabularios separados no incluidos aqui.
-- Ninguno de los prefijos liberados se ha evaluado como controlador de razonamiento abstracto.
-- Los controladores se evaluaron unicamente en simulacion.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- Idioma limitado al ingles.
-- Uso previsto: investigacion sobre representacion y ejecucion de programas.
+- Los ficheros contienen solo parámetros de prefijo: cargar el modelo base con un pipeline estándar de generación de texto no aplica los prefijos y produce resultados sin sentido para estas tareas.
+- Los prefijos están ligados a la revisión exacta del checkpoint base (`12fd25f77366fa6b3b4b768ec3050bf629380bac`), al tokenizador, al texto de inicialización y al formato de ejecución; cambios en cualquiera de ellos invalidan el comportamiento.
+- Controller y machine se usan por separado; no son intercambiables.
+- Los resultados son de desarrollo para tareas estructuradas: combinaciones de primitivas no vistas y trazas más largas pueden fallar.
+- Las instrucciones de categorías de palabras, los scripts dependientes de estado y los experimentos de visión del artículo usan vocabularios separados que no están en esta release.
+- Ninguno de los prefijos publicados se ha evaluado como controller para razonamiento abstracto; los controllers se evaluaron únicamente en simulación.
+- El Controller solo se ha validado en simulación, no en ejecución sobre el modelo en producción.
+- El checkpoint "extended machine" que logra 20 de 20 en multiplicación no está incluido en esta release.
+- El riesgo de alucinación en trazas largas es inherente al modelo base de 135M; no hay datos publicados de tasas de error fuera de las tareas descritas.
+- Ámbito idiomático limitado al inglés.
+- Licencia Apache 2.0 para prefijos y JSON; el modelo base se distribuye por separado y sus términos deben verificarse aparte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stein-robotics/prefix-assembly-languages
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Repositorio GitHub: https://github.com/Stein-Robotics/prefix-assembly-languages
-- Instrucciones de ejecucion: https://github.com/Stein-Robotics/prefix-assembly-languages#run-the-examples
+- Repositorio GitHub (instrucciones de ejecución y ejemplos): https://github.com/Stein-Robotics/prefix-assembly-languages
+- Evidencia del machine publicado: https://github.com/Stein-Robotics/prefix-assembly-languages/blob/main/evidence/one_page_m2.json
+- Evidencia del machine extendido: https://github.com/Stein-Robotics/prefix-assembly-languages/blob/main/evidence/prog_op_1.json
+- Licencia: https://huggingface.co/stein-robotics/prefix-assembly-languages/blob/main/LICENSE
+- Artículo *Prefix Assembly Languages* (Mike Fink, Stein Robotics): no disponible como enlace directo en la información proporcionada

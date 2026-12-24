@@ -2,115 +2,108 @@
 
 ## Resumen
 
-`qsh-telecom-5g-nidd-federated-ckks` es un clasificador tabular de intrusiones para redes 5G, publicado por el autor Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid. No es un modelo de lenguaje: es una regresion logistica multinomial de 333 parametros (matriz 9x36 mas vector de sesgo de 9) que clasifica flujos de red en 9 clases (Benign, UDPFlood, HTTPFlood, SlowrateDoS, TCPConnectScan, SYNScan, UDPScan, SYNFlood, ICMPFlood) a partir de 36 caracteristicas de flujo estandarizadas y recortadas.
+`qsh-telecom-5g-nidd-federated-ckks` es un clasificador tabular de intrusiones para redes 5G, publicado por el usuario Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demo de orquestación quantum-safe. El modelo distingue entre tráfico benigno y ocho clases de ataque de red sobre flujos agregados del dataset público 5G-NIDD (BTS1_BTS2_fields_preserved.csv), trabajando con 36 características estandarizadas y recortadas (clipped).
 
-Su interes no reside en el tamano, sino en el procedimiento: se entrena de forma federada con FedAvg entre las dos estaciones base del corpus 5G-NIDD, sin agregar los flujos en un unico sitio, usando mascaras por pares acordadas mediante X25519 como esquema de agregacion segura. El modelo se distribuye en formato ONNX y esta pensado para ejecutarse bajo cifrado homomorfico CKKS y en el navegador con onnxruntime-web, dentro de una demostracion de orquestacion quantum-safe.
+Técnicamente es una regresión logística multinomial (9 clases x 36 características más 9 sesgos, 333 parámetros en total) exportada en ONNX para ejecutarse en onnxruntime-web. Se entrenó de forma federada con FedAvg entre las dos estaciones base del corpus, bajo máscaras por pares acordadas con X25519 (agregación segura), sin compartir los flujos entre estaciones. La relevancia es doble: por un lado demuestra que un modelo lineal federado y de 333 parámetros alcanza un macro F1 de 0,9708 en FLamby, y por otro permite evaluación bajo cifrado CKKS en el navegador con 2.048 flujos reservados.
 
-El modelo alcanza un macro F1 de 0,9708 en el conjunto de evaluacion y una exactitud de 0,9861, pero el propio autor documenta que no supera a los modelos entrenados por separado en cada estacion (0,9847 y 0,9587) ni al entrenamiento con todos los flujos agregados (0,9739). Su valor es, por tanto, de demostracion de privacidad y de integracion con cifrado post-cuantico, no de rendimiento maximo.
+El paquete incluye notas de pre-registro comparando el modelo federado con cada estación por separado y con el entrenamiento centralizado, comparación que el modelo federado no gana.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica multinomial (modelo lineal) |
-| Parametros totales | 333 (matriz 9x36 mas sesgo de 9) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificacion tabular; 36 caracteristicas de entrada) |
-| Tipos de cuantizacion | No disponible (formato ONNX; se evalua bajo CKKS) |
-| Idiomas soportados | No disponible (modelo tabular, no textual) |
+| Arquitectura | Regresión logística multinomial (modelo lineal tabular) |
+| Parametros totales | 333 (9 x 36 pesos + 9 sesgos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo tabular sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (modelo lineal de 333 parámetros; el fichero se distribuye en ONNX) |
+| Idiomas soportados | no disponible (etiquetas de clase numéricas, sin procesamiento de lenguaje) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX |
-| Pipeline | tabular-classification |
-| Tamano del repositorio | 0,0 GB |
-| Entrada | 36 caracteristicas de flujo estandarizadas y recortadas |
-| Salida | 9 clases de trafico de red |
+| Formato de pesos | ONNX (ejecutable con onnxruntime-web) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresion logistica multinomial con 36 entradas, 9 salidas y 333 parametros en total. No hay capas ocultas ni mecanismos de atencion: la prediccion es una transformacion lineal seguida de softmax sobre las 36 caracteristicas de flujo. Las caracteristicas se estandarizan y se recortan antes de la inferencia, y el modelo se exporta a ONNX para su ejecucion en onnxruntime-web y bajo CKKS.
+El modelo es un clasificador lineal de 9 clases sobre 36 características numéricas derivadas de los flujos del dataset 5G-NIDD. Cada flujo se estandariza y se recorta (clip) antes de la inferencia. El entrenamiento se hizo por agregación federal (FedAvg) entre las dos estaciones base del corpus, sin centralizar los datos: cada estación ejecuta 20 iteraciones locales por ronda, 40 rondas en total, y cada ronda agrega sumas enmascaradas (270 mensajes enmascarados). Las máscaras por pares se acuerdan mediante X25519 antes de la agregación, de modo que el servidor nunca ve las actualizaciones individuales.
 
-El entrenamiento se realizo con FedAvg sobre el corpus 5G-NIDD, repartido entre las dos estaciones base que lo componen, sin centralizar los flujos. La agregacion de los mensajes de cada ronda se protege con mascaras por pares acordadas mediante X25519. Segun la model card, se ejecutaron 40 rondas con 20 iteraciones locales por ronda, 270 mensajes enmascarados, un valor de L2 de 1e-06 y una temperatura de 0,9313. El entrenamiento se hizo con las etiquetas del dataset y sin destilacion de un profesor.
-
-El dataset 5G-NIDD contiene 1.215.890 flujos reales de red con 113 columnas y 9 clases. El cargador elimina filas duplicadas con etiquetas contradictorias (281.529 filas del mismo flujo etiquetadas de forma distinta en cada estacion base), dejando 934.361 filas, de las cuales 196.208 son Benign. Tambien descarta 67 de las 113 columnas por motivos documentados: etiquetas, identificadores de fila, huellas de host (direcciones, MAC, puertos), columnas redundantes respecto a `Dur`, la columna `IdleTime` (que aporta 22 puntos de exactitud porque identifica la sesion de captura) y 39 columnas constantes. Las 36 caracteristicas finales proceden de las columnas restantes. El dataset se distribuye bajo CC-BY-4.0.
+Del preprocesado destacan dos decisiones documentadas. Primero, el dataset original tiene 1.215.890 flujos y 9 clases (Benign, UDPFlood, HTTPFlood, SlowrateDoS, TCPConnectScan, SYNScan, UDPScan, SYNFlood, ICMPFlood); 281.529 filas aparecen duplicadas con etiqueta contradictoria (un UDP flood del mismo atacante está etiquetado Benign en una estación y UDPFlood en la otra), y el cargador elimina la copia Benign, dejando 934.361 filas. Segundo, de las 113 columnas originales se descartan 67: 3 de etiqueta, 9 identificadores de fila, 10 huellas de host (direcciones, MACs, puertos, IP ids), 5 columnas idénticas bit a bit a `Dur`, la etiqueta de fichero `IdleTime` (que por sí sola valdría 22 puntos de exactitud: 0,9829 con ella frente a 0,7616 sin ella, porque nombra el fichero de sesión del ataque) y 39 columnas constantes. También se descarta `StartTime`. Cinco columnas que faltaban en la versión reducida Combined.csv (`Dir`, `Flgs`, `TcpOpt`, `sVlan`, `dVlan`) aportan entre todas solo 0,0006 de exactitud.
 
 ## Capacidades
 
-- Clasificacion de trafico de red en 9 clases: Benign, UDPFlood, HTTPFlood, SlowrateDoS, TCPConnectScan, SYNScan, UDPScan, SYNFlood e ICMPFlood.
-- Inferencia sobre vectores tabulares de 36 caracteristicas estandarizadas y recortadas.
-- Ejecucion en navegador mediante onnxruntime-web.
-- Evaluacion bajo cifrado homomorfico CKKS, con reproduccion de la suma enmascarada de la ultima ronda.
-- Entrenamiento federado con agregacion segura (FedAvg con mascaras por pares acordadas por X25519).
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, soporte de agentes ni capacidades multilingues.
+- Clasificación de flujos de red en 9 clases (Benign más 8 tipos de ataque 5G): UDPFlood, HTTPFlood, SlowrateDoS, TCPConnectScan, SYNScan, UDPScan, SYNFlood e ICMPFlood.
+- Inferencia en navegador mediante onnxruntime-web, lo que permite ejecutar la detección en el cliente sin enviar los flujos a un servidor.
+- Evaluación compatible con cifrado CKKS: el modelo se puntúa sobre 2.048 flujos reservados, y la demo reproduce la suma enmascarada de la última ronda.
+- Flujo de trabajo federado reproducible: entrenamiento por FedAvg con agregación segura basada en X25519.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso, capacidades de agente ni procesamiento multilingüe; todas esas filas serían "no disponible" o no aplicaría.
 
 ## Casos de uso
 
-- Deteccion de intrusiones en redes 5G en el borde: el modelo clasifica flujos de red en tiempo real con 36 caracteristicas y un coste computacional minimo (333 parametros), adecuado para ejecutarse en equipos de estacion base o gateways con recursos limitados.
-- Evaluacion de privacidad federada entre operadores: dos estaciones base pueden entrenar conjuntamente un detector sin compartir sus flujos, usando FedAvg con mascaras por pares; es el escenario para el que se diseno el modelo.
-- Clasificacion bajo cifrado homomorfico: el modelo puede evaluarse sobre datos cifrados con CKKS, de modo que el operador que realiza la inferencia no ve los flujos en claro; util en entornos con requisitos regulatorios de confidencialidad.
-- Inferencia en el navegador para analisis de trafico en cliente: al distribuirse en ONNX y ejecutarse con onnxruntime-web, permite clasificar flujos capturados en el propio navegador sin enviar los datos a un servidor.
-- Demostracion de orquestacion quantum-safe: forma parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, que combina MPC, QKD y cifrado homomorfico; sirve como pieza de referencia en pruebas de concepto de seguridad post-cuantica.
-- Filtrado previo en pipelines de seguridad: por su bajo coste, puede actuar como primera capa de cribado que descarta trafico benigno antes de pasar los flujos sospechosos a modelos mas costosos.
-- Analisis de conjuntos de datos 5G-NIDD: permite reproducir la comparativa pre-registrada entre federacion, entrenamiento por estacion y agregacion centralizada sobre el mismo conjunto de filas y la misma metrica.
+- Detección de intrusiones en tiempo real en el borde de la red: cada flujo 5G se estandariza y recorta en 36 características y se pasa al modelo lineal, que devuelve una de las 9 clases en microsegundos; el coste computacional es ínfimo (333 parámetros), adecuado para despliegue por paquete o por flujo en gateways.
+- Aprendizaje federado entre estaciones base sin compartir datos: dos o más estaciones pueden entrenar el clasificador con FedAvg y agregación enmascarada X25519, cumpliendo requisitos de soberanía de datos entre operadores.
+- Evaluación privada bajo CKKS: el modelo sirve para demostrar inferencia y evaluación de métricas sobre 2.048 flujos reservados sin descifrar los datos intermedios, útil en auditorías de privacidad.
+- Prototipado educativo de privacidad y criptografía post-cuántica: la demo QSMPC-QKD-QHE-AI-Hybrid usa este modelo como pieza concreta para ilustrar una tubería quantum-safe extremo a extremo.
+- Detección en páginas web o paneles de operador: al ejecutarse en ONNX Runtime Web, el modelo puede integrarse en un panel de monitorización que clasifique flujos en el propio navegador del analista.
+- Verificación de benchmarks de privacidad diferencial y agregación segura: sirve como caso de estudio reproducible con métricas pre-registradas (macro F1 FLamby, ECE por estación, L2 de 1e-6) frente a alternativas centralizadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+El autor publica métricas medidas, no benchmarks estándar de NLP. La comparación se hace con la propia pre-registración sobre las mismas filas:
+
+| Métrica | Valor |
 |---|---|
+| flamby_macro_f1 (objetivo, media de las dos estaciones) | 0,970821 |
 | union_accuracy | 0,986078 |
 | union_macro_f1 | 0,971630 |
-| flamby_macro_f1 | 0,970821 |
-| pooled_flamby_macro_f1 | 0,973941 |
-| station_1_alone_flamby_macro_f1 | 0,984722 |
-| station_2_alone_flamby_macro_f1 | 0,958705 |
 | station_1_macro_f1 | 0,959339 |
 | station_2_macro_f1 | 0,982303 |
+| station_1_alone_flamby_macro_f1 | 0,984722 |
+| station_2_alone_flamby_macro_f1 | 0,958705 |
+| pooled_flamby_macro_f1 (centralizado) | 0,973941 |
 | ece_station_1 | 0,004095 |
 | ece_station_2 | 0,004994 |
 | n_eval | 233.591 |
-| rounds | 40 |
-| local_iterations | 20 |
+| student_params | 333 |
+| temperature | 0,9312519672407261 |
+| rounds / local_iterations | 40 / 20 |
 | masked_messages | 270 |
 | l2 | 1e-06 |
-| temperature | 0,931252 |
-| student_params | 333 |
 
-La metrica objetivo es el macro F1 medio de las dos estaciones base sobre 9 clases de ataque (metrica de FLamby). Segun la model card, no existe una cifra publicada en la literatura para esta particion: no se encontro ninguna federacion revisada por pares de 5G-NIDD por estacion base a fecha de 2026-11-26. La comparativa es la pre-registrada por el autor sobre las mismas filas y con la misma metrica: el modelo propio de la estacion 1 obtiene 0,985, la agregacion de todos los flujos en un solo sitio obtiene 0,974 y el modelo propio de la estacion 2 obtiene 0,959. El modelo federado (0,971) queda por debajo de la estacion 1 y del entrenamiento agregado, y por encima de la estacion 2.
+Baseline publicado frente al que se compara: no existe una cifra publicada en este split (no se encontró una federación de 5G-NIDD por estación base revisada por pares a fecha de 2026-11-26). La comparación pre-registrada es contra el modelo propio de cada estación (0,985 y 0,959) y contra el entrenamiento centralizado (pooled, 0,974). El autor indica explícitamente que el federado no gana a esos baselines.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; con 333 parametros el modelo ocupa unos pocos kilobytes.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU, en un navegador con onnxruntime-web o en un entorno con CKKS.
-- Cabe en cualquier GPU de consumo, y tambien en microcontroladores o dispositivos de borde.
-- Opciones de despliegue: ONNX Runtime, onnxruntime-web, y evaluacion bajo CKKS en el marco del proyecto QSMPC-QKD-QHE-AI-Hybrid.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: insignificante. El modelo tiene 333 parámetros y se distribuye en ONNX; el tamaño del repositorio figura como 0,0 GB.
+- GPU recomendadas: ninguna imprescindible. Puede ejecutarse en CPU y en el navegador con onnxruntime-web.
+- Cabe en cualquier GPU consumer (incluso integradas) y en dispositivos móviles.
+- Opciones de despliegue: ONNX Runtime (Python, C++, Web); el resto de motores (vLLM, llama.cpp, Ollama, TGI) no aplican a un modelo lineal tabular.
+- Latencia y throughput: no disponible en la información proporcionada, más allá de la magnitud esperada por el tamaño del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro F1 (FLamby) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| qsh-telecom-5g-nidd-federated-ckks | 333 | No aplica (36 caracteristicas) | 0,9708 | CC-BY-4.0 | ONNX, Hugging Face |
-| Modelo de la estacion 1 (referencia del autor) | No disponible | No aplica | 0,9847 | No disponible | No disponible |
-| Modelo de la estacion 2 (referencia del autor) | No disponible | No aplica | 0,9587 | No disponible | No disponible |
-| Estudiante lineal con agregacion centralizada | No disponible | No aplica | 0,9739 | No disponible | No disponible |
+No se han publicado resultados de benchmark ni modelos comparables en la información proporcionada. Los únicos puntos de referencia son los tres baselines pre-registrados en el propio autor:
 
-No se han encontrado en la informacion proporcionada otros modelos federados de deteccion de intrusiones 5G-NIDD comparables.
+| Modelo | Parámetros | Macro F1 (FLamby) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este modelo (federado) | 333 | 0,9708 | CC-BY-4.0 | Hugging Face (ONNX) |
+| Estación 1 sola | no disponible | 0,9847 | no disponible | interno del proyecto |
+| Estación 2 sola | no disponible | 0,9587 | no disponible | interno del proyecto |
+| Estudiante lineal centralizado (pooled) | no disponible | 0,9739 | no disponible | interno del proyecto |
 
 ## Limitaciones y advertencias
 
-- El modelo federado no supera al modelo entrenado solo en la estacion 1 (0,9847) ni al entrenamiento con todos los flujos agregados (0,9739); su ventaja es de privacidad, no de rendimiento.
-- Es un modelo lineal: no captura interacciones no lineales entre caracteristicas, lo que limita su techo de rendimiento frente a modelos mas complejos.
-- Depende de un preprocesado especifico (36 caracteristicas estandarizadas y recortadas, con 67 columnas del dataset descartadas); usar el modelo con caracteristicas distintas invalida los resultados.
-- El dataset original contiene 281.529 filas duplicadas con etiquetas contradictorias entre estaciones base; el modelo no las lee, pero cualquier reentrenamiento debe aplicar el mismo filtro.
-- La columna `IdleTime` aporta 22 puntos de exactitud porque identifica la sesion de captura; se descarta deliberadamente para evitar fuga de informacion. Un uso que la incluya daria resultados no comparables.
-- El modelo no procesa texto ni imagenes; no dispone de capacidades de razonamiento, generacion ni tool calling.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion; es necesario citar el dataset 5G-NIDD (Siriwardhana et al., IEEE Data Descriptions, doi:10.1109/IEEEDATA.2025.3592888) y el repositorio del proyecto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el modelo no ha sido validado por terceros.
-- La evaluacion bajo CKKS y la reproduccion de la suma enmascarada dependen de la copia de pesos del sitio del proyecto, no del repositorio de Hugging Face.
+- Nodeado por el propio autor: el modelo federado (0,9708) no supera a la estación 1 entrenada por separado (0,9847) ni al entrenamiento centralizado (0,9739). Es un resultado de demostración de privacidad, no de rendimiento máximo.
+- El modelo no lee las 281.529 filas con etiqueta contradictoria; se eliminan las copias Benign. Cualquier sistema que use el dataset completo debe replicar esa decisión o asumir el riesgo de etiquetas inconsistentes.
+- La columna `IdleTime` valía 22 puntos de exactitud, pero se descarta porque filtra la identidad de la sesión de ataque; descartarla es correcto metodológicamente, pero implica que las cifras no son comparables con baselines que la usen.
+- La evaluación se hace sobre flujos agregados (36 características estandarizadas y recortadas); no se documenta el uso fuera de esa distribución, ni el comportamiento ante tráfico 5G real con deriva de concepto.
+- Sesgos: no se documentan análisis de sesgo por clase ni evaluación por subgrupos (por ejemplo, clases minoritarias como ICMPFlood, con 1.155 flujos).
+- Riesgo de sobreajuste al dataset: el clasificador lineal separa bien las clases del corpus, pero no hay evidencia de generalización a otros operadores ni a capturas con otras condiciones de tráfico.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución a los autores del dataset 5G-NIDD (Siriwardhana et al.) y a los del proyecto; no hay obligación de compartir derivados.
+- No dispone de capacidades de texto, agentes ni tool calling; no debe emplearse como sustituto de un LLM.
+- La falta de publicaciones revisadas por pares en este split significa que las cifras de rendimiento son reproducibles solo frente al paquete y a la pre-registración del propio autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Daemons-Q/qsh-telecom-5g-nidd-federated-ckks
+- Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-telecom-5g-nidd-federated-ckks
 - Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
-- Dataset 5G-NIDD (Fairdata): https://doi.org/10.23729/e80ac9df-d9fb-47e7-8d0d-01384a415361
-- Articulo del dataset: https://doi.org/10.1109/IEEEDATA.2025.3592888
-- Referencia arXiv citada en las etiquetas: arxiv:2212.01298
+- Dataset 5G-NIDD (registro Fairdata): https://doi.org/10.23729/e80ac9df-d9fb-47e7-8d0d-01384a415361
+- Descriptor del dataset, IEEE Data Descriptions: https://doi.org/10.1109/IEEEDATA.2025.3592888
+- Referencia en el tag del modelo: https://arxiv.org/abs/2212.01298

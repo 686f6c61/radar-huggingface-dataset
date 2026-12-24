@@ -9,10 +9,9 @@
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
-  "library": "trellis",
+  "library": "radiance",
   "languages": [],
   "tags": [
-    "trellis",
     "radiance",
     "rocm",
     "amd",
@@ -20,6 +19,7 @@
     "moe",
     "3-bit",
     "gptq",
+    "trellis",
     "speculative-decoding",
     "mtp",
     "base_model:Qwen/Qwen3.8-Flash-Next",
@@ -27,7 +27,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

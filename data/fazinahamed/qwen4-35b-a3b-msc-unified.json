@@ -5,7 +5,7 @@
   "author": "fazinahamed",
   "url": "https://huggingface.co/fazinahamed/Qwen4-35B-A3B-MSC-Unified",
   "created_at": "2026-12-15T12:26:30.000Z",
-  "updated_at": "2026-12-20T20:56:46.000Z",
+  "updated_at": "2026-12-24T08:11:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

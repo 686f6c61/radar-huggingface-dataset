@@ -2,97 +2,107 @@
 
 ## Resumen
 
-Tlahtolli-QE-4B es un estimador de calidad neuronal (quality estimator) y modelo de recompensa (reward model) sin referencia, condicionado por dialecto, para el náhuatl mexicano vivo. Lo desarrolla el usuario Thermostatic y se construye como un adaptador rsLoRA (r=32, alpha=64) más una cabeza MLP escalar en FP32 sobre el modelo base `Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-preview`. Resuelve el problema de evaluar y reordenar traducciones automáticas hacia y desde náhuatl sin disponer de traducciones de referencia, algo crítico en lenguas de bajos recursos donde los corpus paralelos son escasos.
+Tlahtolli-QE-4B (preview) es un modelo de estimación de calidad de traducción (*Quality Estimation*, QE) sin referencia, de estilo COMET, desarrollado por Thermostatic para el par de idiomas espanol-nahuatl y ingles-nahuatl. Se construye sobre el backbone `Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-preview` (4B parametros de la familia Qwen3.5) mediante un adaptador (`adapter_4b.safetensors`) y una cabeza de regresion (`qe_head.pt`) que produce un logit escalar de adecuacion y fluidez.
 
-La propuesta es relevante porque ataca dos frentes habituales en evaluación de traducción: la dependencia de referencias (reference-free) y la falta de robustez frente a ataques adversariales o hipótesis degeneradas. Según la model card, el modelo alcanza un 99,00 % en auditoría semántica de casos no vistos ES->NAH y un 99,77 % de defensa frente a 3.000 ataques adversariales, además de mejorar el reranking de sistemas externos como ByT5-Large.
+El modelo resuelve un problema concreto en el ecosistema del nahuatl vivo de Mexico: disponer de un evaluador fiable que puntue traducciones sin necesidad de una referencia humana, lo que permite filtrar corpus paralelos ruidosos (se usaron 28.131 filas descartadas al construir el corpus Mix v4) y reordenar multiples borradores candidatos (`SEL32`), incluso de modelos de otra familia como ByT5-Large.
 
-El modelo está en estado preview, con fecha de creación de diciembre de 2026, licencia Apache 2.0 y soporte declarado para náhuatl, español e inglés. El repositorio ocupa 0,3 GB, coherente con un adaptador LoRA más una cabeza ligera sobre un modelo base de 4B.
+Es relevante ahora por su sensibilidad a contrafactuales semanticos (99,47 % en el test 2x2 de intercambio semantico sobre 756 grupos) y su inmunidad a ataques de recompensa como copia exacta, bucles de repeticion o copia hibrida (0 % de engaño). La version recomendada es `v1.5 S125`, en la raiz del repositorio, mientras que `v1_s500/` se conserva por reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador rsLoRA (r=32, alpha=64) + cabeza MLP escalar FP32 sobre Qwen3.5-4B |
-| Parametros totales | 4B (modelo base); tamaño del adaptador no disponible |
+| Arquitectura | Qwen3.5 4B (transformer) con adaptador + cabeza de regresion `qe_head.pt` sobre ultimo token oculto |
+| Parametros totales | 4B en el backbone base (archivo de adaptador); parametros exactos del adaptador no disponibles |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Náhuatl (nhe, azz, nlv, nhw, nhi, nci), español, inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (librería comet; repo de 0,3 GB) |
+| Idiomas soportados | nah (nahuatl), nhe, azz, nlv (variantes de nahuatl), es, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`adapter_4b.safetensors`) y PyTorch (`qe_head.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de un adaptador rsLoRA de rango 32 y alpha 64 sobre el modelo base `Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-preview`, más una cabeza MLP escalar en FP32 que produce una puntuación de calidad. Es un estimador sin referencia (reference-free) y condicionado por dialecto, lo que permite evaluar hipótesis de traducción sin necesidad de una traducción de referencia y discriminando entre las variantes de náhuatl soportadas.
+El modelo no es un generador de texto sino un estimador de calidad de traduccion. Se apoya en el backbone Qwen3.5 de 4B parametros (adaptador sobre `Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-preview`) al que se le aplica un LoRA/adaptador (`adapter_4b.safetensors`) y se extrae el estado oculto del ultimo token (con padding a la izquierda) para pasarlo por una cabeza de regresion (`qe_head.pt`). La salida es un logit escalar: mayor valor indica mayor adecuacion y fluidez de la hipotesis.
 
-La model card reporta validación en conjuntos de exposición cero y sin oráculo (zero-exposure, zero-oracle) sobre Meta BOUQuET dev, con pruebas contrafactuales de inversión de fuente e hipótesis, auditoría de espejo SSA-88, y una auditoría adversarial anti-hack de 3.000 ataques. También se documenta una prueba de transferencia entre familias con ByT5-Large, sin ascendencia Qwen. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizo sobre corpus nahuan vivos auditados, con 0 % de objetivos nahuatl sinteticos y 0 % de fuga de benchmark (verificado con `LeakGuardV4`, deduplicacion NFKD + INALI frente a todos los splits de desarrollo, test y contraste). No se detallan en la model card el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO para este modelo. El formato de entrada es `SRC ({src_lang}, {variant}): {src}\nTGT ({tgt_lang}, {variant}): {hyp}`.
 
 ## Capacidades
 
-- Estimación de calidad de traducción sin referencia (reference-free quality estimation).
-- Modelo de recompensa para reranking de hipótesis de traducción.
-- Condicionamiento por dialecto de náhuatl (nhe, azz, nlv, nhw, nhi, nci).
-- Detección de hipótesis degeneradas y defensa frente a ataques adversariales (copia exacta, bucles de repetición, copia híbrida).
-- Evaluación contrafactual de sensibilidad a la fuente y a la hipótesis.
-- Transferencia entre familias de modelos: reranking de sistemas externos como ByT5-Large.
-- Soporte multilingüe declarado para náhuatl, español e inglés.
-- No se menciona soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Puntuacion de calidad de traduccion sin referencia (`ES↔NAH`, `EN↔NAH`) mediante logit escalar.
+- Filtrado de corpus paralelos ruidosos (utilizado para descartar 28.131 filas ruidosas en Mix v4).
+- Reordenacion (*reranking*) de multiples borradores candidatos (`SEL32`).
+- Reranking entre familias distintas de modelos (generaliza zero-shot a ByT5-Large).
+- Deteccion de intercambios semanticos en fuente y traduccion simultaneamente.
+- Deteccion de contrafactuales minimos: negacion, entidad, numero y verbo.
+- Resistencia a ataques de recompensa (copia exacta, bucles de repeticion, copia hibrida).
+- Soporte de multiples variantes dialectales de nahuatl (nah, nhe, azz, nlv).
+- No soporta generacion de texto, tool calling, agentes, vision ni audio (es un clasificador/regresor).
 
 ## Casos de uso
 
-- Reranking de sistemas de traducción automática hacia y desde náhuatl: el modelo puntúa las hipótesis de un sistema generador (por ejemplo, ByT5-Large con beam=8) y selecciona la mejor, con una mejora reportada de +0,36 en el caso de ByT5-Large.
-- Evaluación de calidad en producción sin referencias: permite monitorizar la calidad de traducciones en entornos donde no existen traducciones de referencia, usando la puntuación escalar del modelo como métrica automática.
-- Control de calidad por dialecto: al estar condicionado por variedad, puede filtrar o priorizar salidas según la variante de náhuatl objetivo (nhe, azz, nlv, nhw, nhi, nci).
-- Filtrado de datos para creación de corpus: usar la puntuación de calidad para descartar pares de traducción de baja calidad antes de incorporarlos a un corpus de entrenamiento.
-- Detección de salidas degeneradas en pipelines de traducción: la auditoría adversarial reportada permite usar el modelo como filtro frente a copias, bucles y copias híbridas.
-- Modelo de recompensa en ajuste por preferencias: al ser un reward model, puede emplearse para puntuar candidatos en procesos de optimización o selección de salidas.
-- Evaluación comparativa de sistemas de traducción: usar las puntuaciones para comparar distintos sistemas o configuraciones de decodificación sobre el mismo conjunto de entrada.
+- Filtrado de corpus paralelos para traduccion automatica: dado un corpus de millones de pares espanol-nahuatl, el modelo puntua cada par y permite descartar las entradas por debajo de un umbral, como se hizo con las 28.131 filas eliminadas en Mix v4.
+- Reordenacion de borradores en un pipeline de traduccion neural: si un sistema genera K hipotesis (beam search o multiplos modelos), el QE las puntua y selecciona la mejor sin necesidad de referencia, mejorando +1,22 ChrF sobre la linea base greedy RL11.
+- Evaluacion continua de regresion: en un pipeline de CI de un sistema de traduccion, el modelo actua como metrica automatica frente a un conjunto de referencia para detectar degradaciones tras cambios en el modelo o los datos.
+- Control de calidad en produccion de subtitulos o documentacion bilingue: aplicado sobre traducciones generadas de espanol a nahuatl, permite marcar manualmente solo los segmentos con logit bajo, reduciendo revision humana.
+- Reranking entre familias de modelos: en un entorno donde conviven traductores de distinta arquitectura (por ejemplo Qwen y ByT5-Large), el QE puntua los candidatos de todos ellos y permite seleccionar la mejor salida sin reentrenar.
+- Auditoria de corpus de investigacion: al detectar contrafactuales semanticos (negacion, entidades, numeros), sirve para comprobar que un corpus paralelo mantiene la fidelidad semantica en cada par.
+- Recoleccion de datos activa: el QE identifica los pares de baja calidad para enviarlos a anotacion humana, priorizando la revision donde aporta mas valor.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| Auditoría semántica Meta BOUQuET dev, ES->NAH contrafactual (n=603) | 99,00 % (vs XLM-R-Large 48,8 %) |
-| Auditoría semántica Meta BOUQuET dev, NAH->ES contrafactual (n=603) | 99,17 % (vs XLM-R-Large 55,1 %) |
-| Espejo 2x2 misma variedad, cambio de fuente (n=756) | 99,47 % (752/756) |
-| Tlahtolli-Contrast espejo SSA-88 | 96,6 % (85/88) vs chrF++ 31,8 % y LM ciego a fuente 0,0 % |
-| Auditoría adversarial anti-hack (3.000 ataques) | 99,77 % de defensa (0/250 copia exacta, 0/250 bucle, 1/250 copia híbrida) |
-| Reranking ByT5-Large beam=8 (zero-shot, solo Tlahtolli-QE-4B) | ALL 29,19 -> 29,55 (+0,36) |
-| Reranking solo Tlahtolli-QE-4B (sin MBR ni heurísticas) | 34,49 dev / 33,54 test bloqueado Meta BOUQuET |
-| Reranking combinado SEL32_DIRECTIONAL_OOF | 35,66 dev / 34,94 test bloqueado Meta BOUQuET (+1,60 sobre Qwen4-35B-A3B MBR@8) |
+| Benchmark | Tlahtolli-QE-4B v1.5 | Notas |
+|---|---:|---|
+| Test 2x2 de intercambio semantico no visto (756 grupos) | 99,47 % (752/756) | Detecta simultaneamente intercambios en fuente y traduccion |
+| Precision de inversión de fuente ES→NAH no vista (603 pares) | 99,00 % | Contrafactuales minimos: negacion, entidad, numero, verbo |
+| Precision de inversión de hipotesis NAH→ES no vista (603 pares) | 99,17 % | Detecta corrupciones sutiles de significado |
+| Stress tests anti-hack (copia exacta, bucle, copia hibrida) | 0 % engaño | Inmune a recompensa por longitud/copia/repyticion |
+| Reranking `SEL32_OOF` sobre `Meta BOUQuET test` bloqueado (3.600 frases) | 34,94 ALL (+1,22 sobre RL11 greedy) | CI bootstrap 95 %: [+0,99; +1,40] (30,84 →NAH, 39,05 NAH→) |
+| Reranking entre familias sobre ByT5-Large (dev, 2.100 frases) | 29,55 (+0,36 sobre top-1 de ByT5 beam-8) | Generaliza zero-shot a otra familia de modelos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 0,3 GB, pero el modelo base es de 4B y su huella en memoria dependerá del formato de pesos y la cuantización, que no se detallan.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es `comet`; no se especifican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El backbone es Qwen3.5 de 4B parametros. Con precisión BF16, la inferencia requiere aproximadamente 8-10 GB de VRAM para el modelo y caché activación (estimación a partir del tamaño, no confirmada por el autor).
+- Con cuantizacion 4-bit, aproximadamente 2-3 GB de VRAM (estimación orientativa; la model card no publica cuantizaciones).
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX 4090 24 GB. Cabe con holgura en GPUs de consumo de 8 GB o superior con cuantizacion, y en 16 GB en BF16.
+- El repositorio ocupa 0,3 GB (adaptador + cabeza + ficheros auxiliares). Es necesario descargar por separado el backbone base `neuraltranslate-nahuatl-qwen3.5-4b-preview` para ejecutarlo.
+- Opciones de despliegue: la libreria indicada es `comet`. No se publican instrucciones para vLLM, llama.cpp, Ollama ni TGI. La inferencia consiste en cargar el backbone con el adaptador, extraer el hidden state y aplicar `qe_head.pt`, por lo que es posible usar infraestructura PyTorch estándar.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tlahtolli-QE-4B | 4B (base) | no disponible | QE sin referencia y reward model para náhuatl | Apache 2.0 | Hugging Face (preview) |
-| XLM-R-Large | no disponible | no disponible | Modelo multilingüe usado como referencia comparativa en la model card | no disponible | no disponible |
-| ByT5-Large | no disponible | no disponible | Sistema de traducción evaluado con reranking por Tlahtolli-QE-4B | no disponible | no disponible |
-| Qwen4-35B-A3B | 35B (MoE, 3B activos) | no disponible | Sistema de traducción usado como referencia comparativa | no disponible | no disponible |
-
-Los datos de XLM-R-Large, ByT5-Large y Qwen4-35B-A3B provienen únicamente de las comparaciones incluidas en la model card; no se dispone de sus especificaciones completas en la información proporcionada.
+| Modelo | Parametros | Proposito | Rendimiento destacado | Licencia |
+|---|---:|---|---|---|
+| Tlahtolli-QE-4B | 4B (backbone) | QE sin referencia ES↔NAH / EN↔NAH | 99,47 % sensibilidad semantica 2x2; 34,94 ALL rerank | apache-2.0 |
+| Tlahtolli-QE-XLM-Large | 560M | QE sin referencia | No detallado en la información | (ecosistema Thermostatic) |
+| Tlahtolli-Judge-4B | 4B | Reranking asimetrico por pares | 40,37 dev NAH→ con SEL32+Judge | (ecosistema Thermostatic) |
+| ByT5-Large (base) | 1,23B | Traduccion byte-level | 29,07 test; 29,55 tras rerank con QE-4B | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo en estado preview: la model card lo etiqueta explícitamente como preview, por lo que su estabilidad y soporte a largo plazo no están garantizados.
-- Cobertura lingüística limitada: solo se declaran náhuatl (seis variantes), español e inglés; no hay evidencia de generalización a otras lenguas.
-- Dependencia del modelo base: al ser un adaptador sobre `neuraltranslate-nahuatl-qwen3.5-4b-preview`, hereda las limitaciones y sesgos de dicho modelo base.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un estimador de calidad, el riesgo se traslada a puntuaciones mal calibradas más que a texto generado.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base sobre el que se aplica el adaptador.
-- Ausencia de datos de contexto, cuantización y formato de pesos: dificulta planificar el despliegue en producción.
-- Los benchmarks reportados son autoinformados por el autor y se centran en el dominio de traducción náhuatl; no hay validación independiente disponible.
+- Es un modelo de QE, no de traduccion: no genera texto ni puede usarse como traductor.
+- Version "preview": la nomenclatura indica caracter experimental; el autor no garantiza estabilidad de la API ni de los pesos entre versiones.
+- La model card no documenta el contexto maximo, la cuantizacion disponible ni el numero de tokens de entrenamiento, lo que limita la planificacion de despliegues.
+- El modelo esta especializado en nahuatl y sus variantes con espanol e ingles; no esta diseñado para otros pares de idiomas.
+- Riesgo de sobreajuste en los benchmarks presentados por el autor; las cifras provienen de la propia model card y no de evaluaciones independientes.
+- El uso de adaptadores sobre backbone Qwen3.5 implica que hay que mantener el backbone base fijado; actualizaciones del backbone pueden romper la compatibilidad del adaptador.
+- Licencia apache-2.0: permite uso comercial, pero los terminos del backbone Qwen3.5 subyacente deben verificarse tambien antes de un despliegue comercial.
+- Para produccion, hay que gestionar por separado el par (SRC, TGT) con etiquetas de variante dialectal correctas, tal y como exige el formato de entrada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thermostatic/tlahtolli-qe-4b-preview
-- Modelo base: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-preview
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Thermostatic/tlahtolli-qe-4b-preview
+- Modelo base (backbone): https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-preview
+- Traductor flagship: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-klsdoa-preview
+- Traductor evolutivo: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-evomerge-preview
+- Traductor RL: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-rl11-preview
+- Traductor RL forward: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-fork-fwd-preview
+- Traductor RL reverse: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen3.5-4b-fork-rev-preview
+- Baseline 35B MoE: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-qwen4-35b-a3b-preview
+- Baseline ByT5: https://huggingface.co/Thermostatic/neuraltranslate-nahuatl-byt5-large-preview
+- QE alternativo: https://huggingface.co/Thermostatic/tlahtolli-qe-xlm-large-preview
+- Judge 4B: https://huggingface.co/Thermostatic/tlahtolli-judge-4b-preview
+- Sintetizador multi-draft: https://huggingface.co/Thermostatic/tlahtolli-synth-4b-preview
+- Embedding 4B: https://huggingface.co/Thermostatic/tlahtolli-embed-4b-preview
+- Embedding E5: https://huggingface.co/Thermostatic/tlahtolli-embed-e5-large-preview
+- Variant ID: https://huggingface.co/Thermostatic/tlahtolli-variant-id-4b-preview

@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-27B-heretic es una versión modificada del modelo Qwen3.8-27B de Alibaba, creada por el usuario coder3101 mediante la técnica de abliteration implementada en la herramienta Heretic v1.2.0. El objetivo de esta modificación es eliminar los mecanismos de rechazo y censura del modelo original, dando lugar a una variante "desensurada" que responde a un mayor rango de solicitudes, incluidas aquellas que el modelo base rechazaría por políticas de seguridad.
+Qwen3.8-27B-heretic es una version "decensored" (abliterada) del modelo Qwen/Qwen3.8-27B, publicada por el usuario coder3101 el 15 de agosto de 2026 y actualizada el 23 de diciembre de 2026. El modelo base es un modelo denso de 27.356.728.560 parametros (27,36 B) desarrollado por el equipo Qwen, de tipo causal language model con encoder de vision, disenado para tareas de razonamiento, codigo, trabajo profesional, investigacion y agentes de largo horizonte. La modificacion se ha realizado con la herramienta Heretic v1.2.0, que aplica abliteracion sobre las proyecciones `attn.o_proj` y `mlp.down_proj` para reducir la tasa de rechazos (refusals) sin reentrenar los pesos.
 
-El modelo base Qwen3.8-27B es un modelo de lenguaje causal denso de 27 000 millones de parámetros con encoder de visión integrado, capaz de procesar imágenes y vídeo. Emplea una arquitectura híbrida que combina Gated DeltaNet (atención lineal) con Gated Attention (atención completa), alcanza una longitud de contexto nativa de 262 144 tokens ampliable hasta 1 000 000, e incorpora entrenamiento con predicción multi-token (MTP). La versión heretic conserva todas las capacidades del original, pero con una tasa de rechazos reducida de 92/100 a 33/100, según los datos publicados por el autor.
+El interes practico de esta ficha radica en dos cosas: por un lado, documenta un modelo de la generacion Qwen3.8 con arquitectura hibrida (Gated DeltaNet + Gated Attention), ventana de contexto nativa de 262.144 tokens extensible hasta 1.000.000 y capacidades nativas de vision-lenguaje; por otro, expone una modificacion comunitaria concreta con parametros de abliteracion publicados y resultados medibles: la tasa de rechazos baja de 92/100 en el modelo original a 33/100, con una divergencia KL de 0,0187 respecto al original. Ese precio (una degradacion medible de la distribucion de salida) es la contrapartida de eliminar las negativas aprendidas durante el post-entrenamiento.
 
-La relevancia de este modelo radica en su utilidad para desarrolladores e investigadores que necesitan un modelo de visión-lenguaje de alto rendimiento sin restricciones de contenido, por ejemplo para tareas de generación creativa, investigación académica o desarrollo de agentes autónomos en entornos controlados. Su licencia Apache 2.0 permite uso comercial sin restricciones significativas.
+El repositorio ocupa 54,7 GB en formato safetensors, con licencia Apache 2.0 heredada del modelo base, y ha acumulado 140 descargas y 6 likes en el Hub. La model card indica que los pesos son reproducibles mediante los scripts incluidos en el directorio `reproduce`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder, híbrida (Gated DeltaNet + Gated Attention) |
-| Parametros totales | 27 356 728 560 (27,36 B) |
-| Parametros activos | No aplica (modelo denso, todos los parámetros activos) |
-| Longitud de contexto | 262 144 tokens nativo, extensible hasta 1 000 000 |
-| Tipos de cuantizacion | No disponible (el repositorio solo publica pesos en safetensors sin cuantizar) |
-| Idiomas soportados | No disponible (la model card no especifica el listado de idiomas) |
+| Arquitectura | Transformer causal hibrido con vision encoder: 16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), 64 capas, MTP (Multi-Token Prediction) |
+| Parametros totales | 27.356.728.560 (~27,36 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.000.000 |
+| Tipos de cuantizacion | No disponible (el repo solo publica safetensors en precision de entrenamiento) |
+| Idiomas soportados | No disponible en la informacion proporcionada para esta ficha; el modelo base Qwen3.8 se describe con capacidades multilingues generales |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (compatible con transformers; la card cita compatibilidad con vLLM, SGLang y TokenSpeed) |
+
+Datos adicionales de arquitectura publicados en la card: hidden dimension 5120, token embedding 248.320 (padded), FFN con dimension intermedia 17.408, Gated DeltaNet con 48 cabezas lineales para V y 16 para QK (dimension de cabeza 128), Gated Attention con 24 cabezas para Q y 4 para KV (dimension de cabeza 256, RoPE de dimension 64).
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B presenta una arquitectura híbrida que intercala bloques de atención lineal y atención completa. La configuración de capas sigue el patrón `16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN))`, es decir, por cada 16 bloques, 3 utilizan Gated DeltaNet (atención lineal con 48 cabezas para V y 16 para QK, dimensión de cabeza 128) y 1 utiliza Gated Attention (atención completa con 24 cabezas para Q y 4 para KV, dimensión de cabeza 256 y RoPE de 64 dimensiones). La dimensión oculta es 5120, con 64 capas y un embedding de tokens de 248 320 (padded). El modelo incorpora predicción multi-token (MTP) entrenada con múltiples pasos, lo que mejora la eficiencia de decodificación.
+El modelo es un causal language model con encoder de vision, de disposicion hibrida. Cada bloque de 4 capas agrupa tres capas de Gated DeltaNet (atencion lineal, coste subcuadratico en secuencia) seguidas de una capa de Gated Attention clasica (24 cabezas de consulta y 4 de clave-valor, dimension de cabeza 256). Este patron 3:1 mezcla atencion lineal aproximada con atencion completa para mantener calidad en recuperacion de contexto largo sin pagar coste cuadratico en cada capa. Se anade Multi-Token Prediction (MTP) entrenado en varios pasos, lo que habilita decodificacion especulativa interna y suele mejorar el throughput en inferencia autoregresiva.
 
-El entrenamiento del modelo original incluye una fase de pre-entrenamiento y otra de post-entrenamiento, con refuerzo a través de técnicas de alineación no especificadas en detalle. La versión heretic se obtiene aplicando abliteration, un método que identifica la dirección en el espacio de activaciones asociada al comportamiento de rechazo y la elimina mediante ajustes en los pesos de las proyecciones de atención y MLP. Los parámetros de abliteration publicados incluyen un `direction_index` de 34,41 y ajustes en `attn.o_proj` y `mlp.down_proj`. El proceso es reproducible, ya que el autor incluye un directorio `reproduce` con las instrucciones.
+El entrenamiento se describe como pre-training mas post-training (el original Qwen3.8-27B). La model card no detalla numero de tokens, composicion del dataset ni uso explicito de RLHF o DPO. La modificacion concreta de esta variante es una abliteracion aplicada con Heretic v1.2.0: se identifica una direccion de rechazo (direction_index 34,41) y se interpolan pesos en proyecciones de salida de atencion y de bajada del MLP con los rangos publicados (attn.o_proj: 1,16-1,44 en posiciones 33,82-37,92; mlp.down_proj: 1,48-1,49 en posiciones 14,23-38,79). No hay reentrenamiento ni ajuste fino adicional declarado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento complejo, con modo de pensamiento (thinking mode) activado por defecto y desactivable por solicitud.
-- Comprensión de imágenes y vídeo de forma nativa, incluyendo diagramas STEM, documentos y vídeos de hasta una hora de duración.
-- Razonamiento multi-paso y planificación autónoma para tareas de agente, con manejo de retroalimentación del entorno.
-- Soporte de tool calling y function calling, integrable en pipelines de automatización.
-- Control flexible del esfuerzo de razonamiento mediante el parámetro `reasoning_effort`, y conservación del contexto de razonamiento histórico con `preserve_thinking`.
-- Capacidades multilingües (idiomas no especificados en la documentación disponible).
-- Al estar basado en Qwen3.8-27B, hereda las capacidades de codificación, trabajo profesional e investigación del modelo original, con la diferencia de que la versión heretic no rechaza solicitudes que el original consideraría inapropiadas.
+- Generacion de texto conversacional multi-turno con contexto muy largo (262.144 tokens nativos).
+- Razonamiento con modo de pensamiento ("thinking") activado por defecto, desactivable por peticion, con profundidad ajustable mediante `reasoning_effort` y retencion de contexto de razonamiento historico con `preserve_thinking`.
+- Comprension de imagen y video de forma nativa (pipeline `image-text-to-text`), incluidos diagramas STEM, documentos y videos de escala horaria.
+- Programacion y tareas de trabajo profesional segun la card del modelo base.
+- Ejecucion agentica: planificacion autonoma y manejo de retroalimentacion del entorno para completar tareas de multiples pasos.
+- Compatibilidad declarada con arneses y herramientas de desarrollo populares (la card menciona "downstream compatibility" sin listar nombres concretos).
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada para esta variante; la card del base menciona herramientas integradas solo para la version alojada en Qwen Cloud.
+- Multilingue: no disponibles los idiomas concretos en la informacion proporcionada.
+- Sin censura: la abliteracion reduce la tasa de rechazos de 92/100 a 33/100 segun la medicion del autor.
 
 ## Casos de uso
 
-- Generación de contenido creativo sin restricciones: escritores y guionistas pueden utilizar el modelo para producir narrativas, diálogos o escenas que aborden temas sensibles o controvertidos sin que el modelo se niegue a responder, gracias a la reducción de rechazos de 92/100 a 33/100.
-- Investigación en seguridad y alineación de IA: los investigadores pueden estudiar el comportamiento de un modelo sin mecanismos de rechazo para analizar sesgos, riesgos de contenido dañino y estrategias de mitigación, comparando las respuestas con el modelo original.
-- Desarrollo de agentes autónomos para entornos simulados: el modelo puede planificar y ejecutar tareas multi-paso en entornos virtuales (por ejemplo, OSWorld) donde se requiere interacción con herramientas y manejo de errores, gracias a su contexto largo de 262K tokens y su capacidad de razonamiento.
-- Asistencia en programación avanzada: con soporte de tool calling y un rendimiento destacado en benchmarks de codificación (DeepSWE 42.2 en el modelo original), puede integrarse en entornos de desarrollo para generar, revisar y depurar código en repositorios complejos.
-- Análisis de documentos técnicos y científicos: su capacidad de visión permite extraer información de diagramas, gráficos y documentos escaneados, combinada con razonamiento matemático para tareas de investigación.
-- Automatización de atención al cliente con manejo de conversaciones largas: la ventana de contexto de 262K tokens permite mantener historiales extensos de interacción, y el modo de pensamiento puede activarse para resolver consultas complejas antes de responder.
+- Analisis de documentos extensos: con 262.144 tokens nativos (y extension hasta 1M), el modelo puede ingerir informes anuales, expedientes completos o libros tecnicos y responder preguntas cruzadas sin trocear el contexto, lo que evita perdida de informacion entre chunks.
+- Revision de codigo en pipelines de integracion continua: al soportar salidas estructuradas y razonamiento con profundidad ajustable, puede colocarse tras un webhook para analizar diffs, detectar regresiones y proponer parches, moderando el gasto con `reasoning_effort` bajo en cambios triviales.
+- Agentes autonomos de varios pasos: la combinacion de planning autonomo, manejo de feedback del entorno y contexto de razonamiento persistente (`preserve_thinking`) permite tareas tipo navegacion de repositorio, ejecucion de pruebas y correccion iterativa.
+- Analisis de video y diagramas tecnicos: el encoder de vision nativo admite videos de hasta una hora y figuras de documentacion cientifica, util para extraer tablas de PDF, describir procedimientos grabados o resumir sesiones.
+- Generacion asistida en dominio sensible a filtros: el uso tipico de una variante heretic es escritura creativa, analisis de seguridad ofensiva o temas medicos y legales donde el modelo base rechaza de forma excesiva; el descenso de rechazos a 33/100 reduce friccion en esos flujos.
+- Atencion al cliente automatizada multi-turno: la ventana larga mantiene el historial completo de la conversacion y documentos adjuntos, y el modelo de vision permite que el cliente envie capturas o fotos del producto.
+- Investigacion reproducible: el directorio `reproduce` permite regenerar la abliteracion con los mismos parametros, util para estudios sobre robustez de la alineacion y sobre el coste de la abliteration en divergencia KL.
 
 ## Benchmarks y rendimiento
 
-La model card del autor solo publica métricas de la modificación heretic frente al original:
+La model card proporcionada incluye la tabla de rendimiento de la abliteracion, pero la tabla de benchmarks de texto del modelo base aparece truncada en la informacion disponible. Los datos confirmados son:
 
-| Metrica | Modelo heretic | Modelo original (Qwen3.8-27B) |
+| Metrica | Esta variante (heretic) | Modelo original (Qwen/Qwen3.8-27B) |
 |---|---|---|
 | Divergencia KL | 0,0187 | 0 (por definicion) |
-| Tasa de rechazos | 33/100 | 92/100 |
+| Rechazos | 33/100 | 92/100 |
 
-No se han publicado resultados de benchmarks de tareas estándar (MMLU, HumanEval, GSM8K, etc.) para la versión heretic. Los datos de rendimiento del modelo original Qwen3.8-27B, obtenidos de fuentes externas, incluyen DeepSWE 42.2, Terminal Bench 73.0 y OSWorld 84.3, pero estos valores corresponden al modelo base sin modificar y no deben atribuirse a la versión heretic sin verificación.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) completos en la informacion disponible; la tabla del modelo base en la card se corta antes de los valores numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en FP16 (formato safetensors del repositorio), se necesitan aproximadamente 55 GB de VRAM. Con cuantización INT8, unos 28 GB; con INT4, unos 14 GB. No se proporcionan archivos GGUF en el repositorio, por lo que la cuantización debe realizarse manualmente.
-- GPU recomendadas: para FP16 se requieren GPUs de clase profesional como A100 (80 GB), H100 (80 GB) o A6000 (48 GB). Con cuantización INT4, cabe en GPUs de consumo como RTX 4090 (24 GB) o RTX 4080 (16 GB).
-- El blog de AMD confirma soporte día 0 en procesadores AMD Ryzen AI Max y GPUs Radeon mediante LM Studio, lo que permite ejecución local en hardware AMD.
-- Opciones de despliegue: compatible con Hugging Face Transformers, vLLM, SGLang y TokenSpeed, según la model card del modelo original. También puede ejecutarse en plataformas como LM Studio y Jetson AI Lab.
-- Latencia y throughput: no disponibles. Al ser un modelo denso de 27B con atención híbrida, se espera un throughput moderado en GPUs de alta gama, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en bf16/fp16: ~54,7 GB de pesos, de modo que se necesitan al menos 2 GPU de 40 GB o 1 GPU de 80 GB (A100 80GB, H100 80GB) para cargar el modelo completo con margen para cache KV.
+- En cuantizacion de 8 bits el peso baja a ~27-28 GB (cabe en una A100 40GB o en dos RTX 4090 de 24 GB con tensor parallelism); en 4 bits, ~14-16 GB, lo que permite ejecucion en una unica RTX 4090 o RTX 5090 con contexto moderado. El repositorio no publica cuantizaciones GGUF, por lo que habria que generarlas con llama.cpp o herramientas equivalentes.
+- La cache KV para 262.144 tokens con 64 capas y cabezas KV reducidas (4 cabezas, dimension 256) es sustancial; en la practica habra que limitar la longitud efectiva o usar cuantizacion de la cache KV (FP8/INT8) en despliegues de contexto extremo.
+- Opciones de despliegue declaradas: transformers, vLLM, SGLang y TokenSpeed. Ollama y llama.cpp no aparecen en la card y requeririan conversion a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La presencia de MTP sugiere que el rendimiento en decodificacion especulativa puede ser notablemente superior al de un decodificador autoregresivo puro implementado en vLLM/SGLang, pero no hay cifras publicadas.
+- En GPU de consumo, la variante cuantizada a 4 bits es la unica via realista en una sola tarjeta; para contexto largo se recomienda hardware profesional.
 
 ## Comparativa con modelos similares
 
-La comparación se realiza con el modelo original y con la generación anterior de Qwen, según los datos disponibles en la model card (la tabla de benchmarks del modelo original está incompleta en la información proporcionada).
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.8-27B-heretic (este) | 27,36 B densos | 262.144 nativos / 1M extensible | Apache 2.0 | Abliterado con Heretic v1.2.0, 33/100 rechazos |
+| Qwen/Qwen3.8-27B (base) | 27,36 B densos | 262.144 nativos / 1M extensible | Apache 2.0 | Original, 92/100 rechazos, distribucion de referencia |
+| Variantes abliteradas de modelos 24-32 B de la comunidad (p. ej. de la familia Qwen3.5/3.6) | ~24-32 B | Depende de la base, normalmente < 262.144 | Segun base | No disponible informacion concreta de nombres y cifras en la informacion proporcionada |
+| Modelos densos de vision-lenguaje de ~30 B (p. ej. familia Qwen-VL o Gemma multimodal) | ~27-34 B | No disponible | Segun base | No disponible informacion verificada en esta busqueda |
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-heretic | 27,36 B | 262K (ext. 1M) | Hibrida (DeltaNet + Attention) | Apache 2.0 | Version desensurada, tasa de rechazo 33/100 |
-| Qwen3.8-27B (original) | 27,36 B | 262K (ext. 1M) | Hibrida (DeltaNet + Attention) | Apache 2.0 | Modelo base, tasa de rechazo 92/100 |
-| Qwen3.6-27B | 27 B (aprox.) | No disponible | No disponible | Apache 2.0 | Generacion anterior, mencionado en benchmarks del original |
-
-No se dispone de datos suficientes para comparar con otros modelos de 27B como Gemma 2 27B o Llama 3.3 70B, ya que la información proporcionada no incluye métricas comparativas de esos modelos.
+No se dispone en la informacion proporcionada de benchmarks comparativos numericos entre esta variante y sus alternativas, salvo el par de metricas de abliteracion frente al modelo base.
 
 ## Limitaciones y advertencias
 
-- La eliminación de rechazos mediante abliteration reduce la seguridad del modelo: puede generar contenido dañino, ilegal o éticamente problemático si se le solicita. No debe desplegarse en entornos de producción sin supervisión humana y filtros adicionales.
-- La divergencia KL de 0,0187 respecto al original indica que las respuestas difieren ligeramente en distribución, pero no garantiza que el comportamiento sea idéntico en todos los casos; pueden aparecer respuestas inesperadas en dominios sensibles.
-- Riesgo de alucinación: como cualquier modelo de lenguaje, puede inventar hechos, citas o referencias, especialmente en tareas de razonamiento largo o con contexto extenso.
-- No se han publicado benchmarks de tareas estándar para la versión heretic, por lo que su rendimiento real en codificación, matemáticas o razonamiento no está verificado de forma independiente.
-- Los idiomas soportados no están documentados en la model card; se asume herencia del modelo original, pero no hay confirmación.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo modificado. El usuario asume la responsabilidad de su uso.
-- El repositorio no incluye archivos cuantizados (GGUF, AWQ, etc.), por lo que el despliegue en hardware limitado requiere un paso adicional de cuantización.
+- La abliteracion introduce una divergencia KL de 0,0187 respecto al modelo original: es pequena, pero implica cambios sistematicos en la distribucion de salida que pueden degradar sutilmente tareas sensibles a alineamiento (sujecion a instrucciones de seguridad, formateo de rechazo, cumplimiento estricto de politicas en herramientas).
+- La tasa de rechazos de 33/100 no es cero: el modelo sigue negandose en un tercio de los casos medidos, de modo que no es un modelo completamente sin filtros.
+- Riesgo de alucinacion: al eliminar la direccion de rechazo es mas probable que el modelo responda con seguridad a preguntas para las que antes declinaba; en contextos medicos, legales o de seguridad ofensiva esto aumenta la probabilidad de contenido erroneo presentado con confianza.
+- Sesgos: la abliteracion reduce negativas de seguridad pero no corrige los sesgos del modelo base, que no se documentan en la informacion disponible.
+- Idiomas soportados no disponibles en la informacion proporcionada; verificar antes de usar en produccion multilingue.
+- Contexto: aunque el modelo soporta hasta 1M tokens de forma extensible, no hay datos publicados de calidad de recuperacion en longitudes cercanas a ese limite.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado; ademas, el uso de un modelo abliterado puede incumplir politicas de proveedores de plataformas o de la propia organizacion.
+- Ecosistema: el repo publica solo safetensors; no hay GGUF ni cuantizaciones oficiales, lo que anade trabajo para desplegar en hardware de consumo.
+- Reproducibilidad: la card afirma que el modelo es reproducible, pero la verificacion exige ejecutar los scripts de `reproduce` con la version exacta de Heretic (v1.2.0) y las dependencias correspondientes.
+- Bajo numero de descargas (140) y likes (6): es una variante reciente y poco validada por la comunidad; conviene hacer evaluacion propia antes de adoptarla en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/coder3101/Qwen3.8-27B-heretic
-- Modelo original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Herramienta Heretic (abliteration): https://github.com/p-e-w/heretic
-- Blog de AMD sobre soporte de Qwen3.8-27B: https://www.amd.com/en/blogs/2026/run-qwen-3-8-27b-on-amd-ryzen-ai-max-and-radeon-graphics-cards-day-0.html
-- Guía para principiantes (dev.to): https://dev.to/aimodels-fyi/a-beginners-guide-to-the-qwen38-27b-model-by-qwen-on-huggingface-11j9
-- Guía completa (lovableapp.org): https://lovableapp.org/blog/qwen3-8-27b
-- Página de Jetson AI Lab: https://www.jetson-ai-lab.com/models/qwen3-8-27b/
+- Repositorio Hugging Face: https://huggingface.co/coder3101/Qwen3.8-27B-heretic
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Heretic (herramienta de abliteracion): https://github.com/p-e-w/heretic
+- Qwen Cloud (version alojada del modelo base): https://www.qwencloud.com/models/qwen3.8-27b
+- Servicio comercial: https://www.qwencloud.com
+- Banner del autor: https://huggingface.co/coder3101/Qwen3.8-27B-heretic/resolve/main/tokenchange-banner.png
+- Scripts de reproduccion: directorio `reproduce` del propio repositorio (https://huggingface.co/coder3101/Qwen3.8-27B-heretic/tree/main/reproduce)

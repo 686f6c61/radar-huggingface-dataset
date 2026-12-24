@@ -2,95 +2,106 @@
 
 ## Resumen
 
-Prov-GigaPath-NCT-CRC es un modelo de clasificación multiclase de tejidos histopatológicos publicado por TysirAI en el Hub de Hugging Face bajo el identificador `tysirai/Prov-GigaPath-NCT-CRC`. No es un modelo de lenguaje ni un modelo generativo: es un grafo de inferencia que combina el encoder de patología digital Prov-GigaPath (Xu et al., Nature 2024) con una cabeza lineal de clasificación ajustada sobre el conjunto NCT-CRC-HE-100K, que cubre nueve clases de tejido (tejido tumoral colorrectal, estroma, músculo liso, epitelio normal, tejido adiposo, mucina, linfocitos, necrosis y fondo). El modelo se distribuye como un paquete "hosted" que se carga mediante la librería `tysirai` y expone una interfaz de imagen a logits, probabilidades y etiqueta.
+Prov-GigaPath-NCT-CRC es un modelo de clasificacion multiclase de imagenes histopatologicas de cancer colorrectal publicado por Tysirai y alojado en Hugging Face bajo el identificador `tysirai/Prov-GigaPath-NCT-CRC`. No es un modelo entrenado desde cero: es un grafo de inferencia que reutiliza el encoder congelado de Prov-GigaPath (Xu et al., *Nature* 2024), un ViT-B/16 con arquitectura LongNet para patologia digital a nivel de whole-slide, y le anade una cabeza lineal de regresion logistica entrenada sobre los nueve tipos de tejido de NCT-CRC-HE.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, creado y actualizado el 21 de diciembre de 2026, y cuya utilidad práctica se limita a la clasificación de parches histológicos de 224×224 píxeles procedentes de cáncer colorrectal. El valor técnico reside en que reutiliza los pesos preentrenados de Prov-GigaPath (un foundation model de patología entrenado con 1.300 millones de tiles de 256×256 extraídos de 171.189 portaobjetos completos) y añade una cabeza logística ligera entrenada sobre 100.000 parches.
+El modelo resuelve la tarea de clasificacion de teselas (patches) de tejido de colon en nueve clases, con aplicaciones en investigacion de oncologia digestiva y control de calidad de pipelines de patologia digital. Su relevancia practica radica en que proporciona una cabeza ya ajustada y reproducible (receta `probe/1`, `gigapath-crc-v1.yaml`) sobre un encoder de referencia, lo que permite obtener ~96,75 % de accuracy en CRC-VAL-HE-7K sin reentrenar el encoder.
 
-El repositorio no aloja los pesos del encoder: el grafo los descarga en tiempo de carga desde `prov-gigapath/prov-gigapath` en el commit `64f9e26c` y verifica su SHA-256. El repositorio de Hugging Face solo contiene la cabeza lineal. La licencia declarada es Apache-2.0 para código y pesos, y CC-BY-4.0 para los datos de entrenamiento.
+No es un modelo de lenguaje: no genera texto ni soporta instrucciones. El repositorio no contiene los pesos del encoder (que se cargan desde `prov-gigapath/prov-gigapath`, repositorio con acceso restringido) sino unicamente la cabeza lineal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Prov-GigaPath congelado (vision transformer para patología digital) más cabeza lineal de regresión logística estandarizada |
-| Parametros totales | No disponible (el recuento del Hub no está verificado y la model card no lo declara) |
+| Arquitectura | Graph de inferencia sobre encoder ViT-B/16 (Prov-GigaPath, patch 16, LongNet) congelado + cabeza lineal de regresion logistica multinomial sklearn (9 clases) |
+| Parametros totales | No disponible (el tamano del repo es 0.0 GB; el recuento de parametros no esta verificado y no debe inferirse de el) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión por parche, no secuencial) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (tarea de clasificación de imagen, sin componente textual) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento CC-BY-4.0 |
-| Formato de pesos | safetensors para la cabeza lineal; el encoder se carga desde `pytorch_model.bin` del repositorio `prov-gigapath/prov-gigapath` en el commit `64f9e26c15019f2d4f6d9113c6822f88bb16b01b` |
+| Longitud de contexto | No disponible (entrada de tipo imagen, teselas histopatologicas) |
+| Tipos de cuantizacion | No disponible (no se documentan cuantizaciones; la receta indica autocast float16 solo en GPU y float32 en CPU) |
+| Idiomas soportados | No aplica / no disponibles |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: CC-BY-4.0 |
+| Formato de pesos | safetensors (segun tags del repositorio); el encoder externo se carga como `pytorch_model.bin` desde prov-gigapath/prov-gigapath en el commit `64f9e26c15019f2d4f6d9113c6822f88bb16b01b`, con verificacion SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de imágenes de dos etapas. La primera etapa es el encoder Prov-GigaPath, un vision transformer preentrenado de forma auto-supervisada sobre 1.300 millones de tiles de 256×256 píxeles procedentes de 171.189 portaobjetos completos de patología digital del mundo real, según el artículo de Xu et al. publicado en Nature en 2024. Este encoder se mantiene congelado durante el ajuste. La segunda etapa es una cabeza de clasificación lineal implementada como regresión logística de scikit-learn sobre características estandarizadas, con la estandarización plegada dentro de la cabeza y con el hiperparámetro de regularización C = 0,01.
+El encoder base es Prov-GigaPath (ViT-B/16 equipado con LongNet), un modelo fundacional de patologia digital entrenado por Kangyu Xu et al. sobre portales reales de whole-slide (pretraining con diapositivas no divulgadas publicamente de forma individual). En este repositorio el encoder se congela y no se modifica: sus pesos no residen en el repo, sino que el grafo los descarga de `prov-gigapath/prov-gigapath` en el commit `64f9e26c` y verifica su integridad.
 
-El ajuste se realizó sobre NCT-CRC-HE-100K (100.000 parches) y el valor de C se seleccionó maximizando la balanced accuracy sobre un 10 % de retención (holdout) de ese mismo conjunto. La receta de ajuste está documentada en el repositorio de TysirAI como `src/tysirai/packs/histo/recipes/gigapath-crc-v1.yaml` bajo el identificador `probe/1`. No se documenta en la información disponible ningún proceso de RLHF, DPO ni ajuste fino del encoder; tampoco se detalla la composición exacta de las nueve clases ni el número de parches por clase.
+Sobre las caracteristicas extraidas del encoder se entrena una cabeza lineal por regresion logistica multinomial de scikit-learn, con estandarizacion de caracteristicas integrada en la cabeza, regularizacion C = 0,01 y ajuste sobre NCT-CRC-HE-100K (100.000 patches, split de entrenamiento de `tysirai/NCT-CRC-HE-Cls@v1`). La eleccion de C se realizo por balanced accuracy sobre un holdout del 10 % de ese conjunto. No se emplea RLHF, DPO ni destilacion; la receta esta fijada en `src/tysirai/packs/histo/recipes/gigapath-crc-v1.yaml`.
+
+La interfaz es la de un grafo `tysirai`: entrada `images` (tipo imagen), salidas `cls:logits` (Tensor `(B, C)`), `cls:probs` y `cls:label`, con la correspondencia de 9 clases de NCT-CRC-HE. Los pesos de la cabeza se cargan con `tysirai.load("hf://tysirai/Prov-GigaPath-NCT-CRC@v1")`.
 
 ## Capacidades
 
-- Clasificación multiclase de parches histológicos en nueve clases de tejido del conjunto NCT-CRC-HE: tejido tumoral colorrectal, estroma, músculo liso, epitelio normal, tejido adiposo, mucina, linfocitos, necrosis y fondo.
-- Entrada de tipo imagen por lote (`images`, tensor de forma B×...), con salida de logits `cls:logits` de forma `Tensor(B, C)`.
-- Salidas opcionales de probabilidades (`cls:probs`, `Tensor(B, C)`) y etiqueta predicha (`cls:label`, `Tensor(B) int64`).
-- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes, capacidades multilingües ni modo de pensamiento. Es un clasificador puro.
-- No incorpora capacidades de visión generalista: está especializado en parches de patología colorrectal.
+- Clasificacion multiclase de teselas histopatologicas de colon en las 9 clases de NCT-CRC-HE (estromas, tejido adiposo, tejido linfatico, tejido mucoso, musculo, necrosis, mucosa normal, adenocarcinoma y tejido epitelial de colon).
+- Inferencia por lotes (`Tensor(B, C)`), devolviendo logits, probabilidades y etiqueta predicted.
+- Integracion con imagenes WSI ya troceadas en patches (la segmentacion en patches y la agregacion de nivel de slide son responsabilidad del usuario).
+- No soporta texto, razonamiento, codigo, tool calling, function calling, agentes, multimodalidad texto-imagen, audio ni modo thinking.
+- Capacidades multilingues: no aplica (modelo de vision pura).
+- Limitaciones de alcance: es un modelo de clasificacion (no de segmentacion, deteccion ni generacion).
 
 ## Casos de uso
 
-- Clasificación de parches en pipelines de investigación histopatológica: el modelo recibe lotes de parches de 224×224 extraídos de portaobjetos y devuelve la clase de tejido dominante, lo que permite construir mapas de tejido a escala de portaobjetos completo para estudiar la arquitectura del tumor colorrectal.
-- Cuantificación de la proporción de tejido tumoral frente a estroma en estudios de cohorte: al clasificar cada parche de forma independiente, se puede agregar la proporción de parches tumorales por portaobjetos como variable cuantitativa en análisis de supervivencia o de respuesta a tratamiento.
-- Filtrado previo de regiones de interés en pipelines de análisis de imagen: los parches clasificados como fondo, necrosis o mucina pueden descartarse antes de aplicar modelos de segmentación o de detección de núcleos, reduciendo el coste computacional.
-- Detección de infiltración linfocitaria en el microentorno tumoral: la clase de linfocitos permite estimar la densidad de células inmunitarias en el estroma adyacente al tumor, un biomarcador relevante en cáncer colorrectal.
-- Validación de calidad de datasets histológicos: el modelo puede usarse para auditar anotaciones existentes en conjuntos de parches y detectar etiquetas inconsistentes comparando la predicción del clasificador con la etiqueta original.
-- Prototipado de modelos de clasificación de tejido en entornos de investigación: al ser una cabeza lineal entrenada sobre características de un foundation model, sirve como línea base reproducible para comparar contra clasificadores entrenados desde cero o con otros encoders de patología.
-- Reproducción de resultados de investigación: el modelo documenta la receta exacta (C = 0,01, holdout del 10 %, encoder congelado) y la métrica de referencia sobre CRC-VAL-HE-7K, lo que permite verificar la reproducibilidad del protocolo `histo/crc@v1`.
+- **Clasificacion de patches en estudios de cribado de cancer colorrectal**: procesar lotes de teselas extraidas de WSI de biopsias colorrectales y obtener la distribucion de clases de tejido (tumor, estroma, necrosis, etc.) para caracterizar la composicion tumoral por muestra.
+- **Control de calidad de pipelines de patologia digital**: usar la salida `cls:probs` para detectar patches mal segmentados o artefactos (p. ej. alta probabilidad de necrosis en zonas supuestamente tumorales) antes de alimentar modelos aguas abajo.
+- **Generacion de etiquetas debiles para entrenamiento**: usar las etiquetas predichas sobre grandes repositorios de patches sin anotar como pseudoetiquetas para entrenar modelos de segmentacion o clasificacion de nivel de slide.
+- **Validacion y replica de la referencia NCT-CRC-HE**: reproducir la metrica del protocolo `histo/crc@v1` sobre CRC-VAL-HE-7K con la tolerancia de fidelidad declarada (`cls:logits` atol 0.05; `cls:probs` atol 0.01) para auditar resultados de terceros.
+- **Pre-seleccion de casos para revision humana**: en un flujo de investigacion, priorizar diapositivas con alta probabilidad media de adenocarcinoma para revision manual por patologo investigador, reduciendo el numero de slides a inspeccionar.
+- **Investigacion comparativa de encoders histopatologicos**: usar la cabeza como sonda lineal (linear probe) reproducible sobre un encoder de referencia, para evaluar la calidad de representaciones de otros encoders de patologia bajo un protocolo identico.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados sobre el conjunto CRC-VAL-HE-7K bajo el protocolo `histo/crc@v1`. No se han publicado resultados de benchmarks comparativos frente a otros modelos en la información disponible.
+Resultados declarados por el autor en la model card (`model-index`, verificacion automatica desactivada):
 
-| Metrica | Valor | Intervalo / notas |
-|---|---|---|
-| Balanced accuracy | 0,957 | IC 95 %: 0,952 a 0,963 |
-| Accuracy | 0,968 | No disponible intervalo |
-| Macro F1 | 0,954 | No disponible intervalo |
+| Tarea | Dataset | Revision | Split | metrica | Valor |
+|---|---|---|---|---|---|
+| medical/classification/multiclass | CRC-VAL-HE-7K | v1 | test | accuracy | 96,75 |
+| medical/classification/multiclass | CRC-VAL-HE-7K | v1 | test | balanced_accuracy | 95,75 |
+| medical/classification/multiclass | CRC-VAL-HE-7K | v1 | test | f1_macro | 95,44 |
+| medical/classification/multiclass | histo/crc@v1 average (`tysirai/Histopathology-CRC-Leaderboard-results`, rev. 2026.2) | 2026.2 | no disponible | accuracy | 96,75 |
+| medical/classification/multiclass | histo/crc@v1 average (`tysirai/Histopathology-CRC-Leaderboard-results`, rev. 2026.2) | 2026.2 | no disponible | balanced_accuracy | 95,75 |
+| medical/classification/multiclass | histo/crc@v1 average (`tysirai/Histopathology-CRC-Leaderboard-results`, rev. 2026.2) | 2026.2 | no disponible | f1_macro | 95,44 |
+
+La model card anade un intervalo del 95 % para balanced accuracy: 0,952 a 0,963. Fuente: *TysirAI histo-crc board 2026.2, run ac81e26e92c5143c*.
+
+No hay benchmarks comparativos publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La model card no declara el tamaño del encoder ni de la cabeza, y el recuento de parámetros del Hub no está verificado. El tamaño del repositorio es de 0,0 GB porque solo contiene la cabeza lineal; el encoder se descarga desde `prov-gigapath/prov-gigapath`.
-- GPU recomendadas: no disponible en la información proporcionada. Al tratarse de un vision transformer de patología de gran tamaño, es previsible que requiera GPU con memoria suficiente para el encoder completo, pero no se dispone de cifras verificadas.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: la única vía documentada es la librería `tysirai`, con carga mediante `tysirai.load("hf://tysirai/Prov-GigaPath-NCT-CRC@v1")`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que son motores orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible. El tamano del repo es 0.0 GB (solo cabeza lineal); el encoder externo ViT-B/16 es el que consume memoria y no se cifra en la informacion proporcionada.
+- GPU recomendadas: no disponibles en la model card. El encoder Prov-GigaPath es un ViT-B/16, por lo que cualquier GPU con memoria suficiente para un ViT-B/16 a float16 deberia bastar, pero no hay cifras oficiales de VRAM ni listado de GPU objetivo.
+- Cabe en consumer GPU: **no determinado**; no hay datos de VRAM para confirmarlo o descartarlo. La model card solo indica que "esta pensado para GPU" y advierte que autocast a float16 en CPU era unas 10 veces mas lento que float32 (timm ViT-B/16, torch 2.15), y que kernels CPU en precision reducida han provocado `illegal instruction` en algunas CPUs (issue #403).
+- Despliegue: el runtime `tysirai` con `tysirai.load("hf://tysirai/Prov-GigaPath-NCT-CRC@v1")`; requiere token de Hugging Face y aceptar las condiciones del repositorio `prov-gigapath/prov-gigapath`, que esta restringido. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplica: no es un modelo de lenguaje).
+- En CPU: fijar el `dtype` del nodo `enc` a float32.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La model card no incluye comparativas frente a otros clasificadores de tejido colorrectal ni frente a otros encoders de patología. Como referencia cualitativa, el propio encoder Prov-GigaPath está disponible de forma independiente en `prov-gigapath/prov-gigapath` bajo licencia Apache-2.0, pero no se han encontrado en la búsqueda métricas comparables publicadas para esta cabeza concreta frente a alternativas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Dominio | Clases | Accuracy en CRC-VAL-HE-7K | Licencia | Disponibilidad de pesos |
 |---|---|---|---|---|---|
-| tysirai/Prov-GigaPath-NCT-CRC | No disponible | No aplica | Balanced accuracy 0,957 en CRC-VAL-HE-7K | Apache-2.0 | Hub de Hugging Face (0 descargas) |
-| prov-gigapath/prov-gigapath | No disponible | No aplica | No disponible en la información | Apache-2.0 | Hub de Hugging Face, repositorio con acceso restringido (gated) |
-| Alternativas de clasificación de tejido colorrectal | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `tysirai/Prov-GigaPath-NCT-CRC` | Patologia colorrectal | 9 | 96,75 (autor, no verificado) | Apache-2.0 | Cabeza en el repo; encoder en repo gated |
+| Prov-GigaPath (encoder base) | Patologia general (WSI) | No aplica (fundacional) | No disponible | Apache-2.0 | Gated en Hugging Face |
+| NCT-CRC-HE (clasificadores de referencia, p. ej. ResNet/VGG sobre NCT-CRC-HE-100K) | Patologia colorrectal | 9 | No disponible en la informacion | Variable | No disponible |
+
+No se dispone en la documentacion consultada de cifras comparativas de otros clasificadores sobre CRC-VAL-HE-7K, por lo que la tabla no puede completarse con numeros. La unica comparativa defendible es refrente al propio encoder: este modelo anade una cabeza lineal de 9 clases al Prov-GigaPath congelado, con 100.000 patches de entrenamiento y sin reajuste del encoder.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: la model card indica explícitamente "Research use only; not for diagnosis". No debe emplearse en diagnóstico clínico ni en decisiones médicas.
-- El repositorio del encoder `prov-gigapath/prov-gigapath` está restringido (gated): es necesario aceptar sus términos en el Hub y configurar un token de Hugging Face para poder cargar el modelo. Sin ese token, la carga falla.
-- Los pesos del encoder no se alojan en el repositorio del modelo: se descargan en tiempo de ejecución desde otro repositorio y se verifica su SHA-256. Cualquier cambio en el repositorio externo o falta de conectividad impide la inferencia.
-- El modelo está especializado en parches de cáncer colorrectal del conjunto NCT-CRC-HE; su comportamiento fuera de esa distribución (otros órganos, otras tinciones, otras resoluciones) no está documentado y no puede asumirse.
-- No se documenta el número de parches por clase ni el equilibrio del conjunto de entrenamiento, por lo que no se puede evaluar el posible sesgo de clase a partir de la información disponible.
-- La cabeza lineal se ajustó con un único valor de C (0,01) seleccionado sobre un holdout del 10 %; no se reporta validación cruzada ni análisis de sensibilidad al hiperparámetro.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero sí existe riesgo de clasificación errónea en parches ambiguos (zonas de transición entre tejidos, artefactos de tinción, parches parcialmente vacíos).
-- La fidelidad del grafo está acotada con tolerancias declaradas: `cls:logits` con atol 0,05 y rtol 0, `cls:probs` con atol 0,01 y rtol 0. Diferencias dentro de esos márgenes respecto a la implementación de referencia son esperables.
-- El modelo tiene cero descargas y cero likes en el Hub en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se documentan restricciones adicionales de licencia para uso comercial más allá de Apache-2.0 para código y pesos y CC-BY-4.0 para los datos de entrenamiento, pero la advertencia de "research use only" prevalece para el uso clínico.
+- **Uso clinico**: la model card declara explicitamente "research use only; not for diagnosis". No debe emplearse para diagnostico ni para triage clinico.
+- **Sesgos**: no disponibles; no se documenta composicion demografica, de escaner, de tincion ni de centro de las diapositivas de pretraining de Prov-GigaPath ni del split de NCT-CRC-HE-100K.
+- **Riesgo de alucinacion**: no aplica literalmente, pero si existe riesgo de **sobreconfianza** en `cls:probs` sobre patches fuera de dominio (tejidos no colorrectales, artefactos, tinciones no H&E). No hay estimacion de calibracion publicada.
+- **Limitaciones de contexto**: la entrada es una imagen/patch; no hay informacion de resolucion de patch ni de magnificacion obligatoria en la model card (NCT-CRC-HE-100K se distribuye a 224x224 a 20x, pero no se confirma en la ficha). La agregacion a nivel de diagnostico de whole-slide no esta implementada.
+- **Restricciones de licencia**: codigo y pesos declarados Apache-2.0; datos de entrenamiento CC-BY-4.0. Los pesos del encoder externo `prov-gigapath/prov-gigapath` estan bajo Apache-2.0 pero el repositorio esta **gated**: hay que aceptar sus terminos y disponer de token de Hugging Face, lo que puede afectar al despliegue en entornos cerrados o a la redistribucion en un pipeline productivo.
+- **Fidelidad numerica**: las salidas del grafo se validan con tolerancias amplias (`cls:logits` atol 0.05, `cls:probs` atol 0.01), por lo que pequenas diferencias numericas entre entornos son esperadas y no indican fallo.
+- **Compatibilidad de CPU**: se han reportado fallos por instruccion ilegal con kernels float16 en CPU (issue #403) y una ralentizacion de ~10x con autocast float16 frente a float32; en CPU usar float32.
+- **Verificacion de benchmarks**: los resultados del `model-index` llevan `verified: false`; no estan auditados independientemente.
+- **Reproducibilidad**: el modelo depende de un commit concreto del encoder (`64f9e26c...`) y de una receta fijada (`probe/1`); cambios en el repositorio externo son un riesgo de suministro.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/Prov-GigaPath-NCT-CRC
-- Encoder original Prov-GigaPath: https://huggingface.co/prov-gigapath/prov-gigapath
-- Pesos del encoder (commit fijado): https://huggingface.co/prov-gigapath/prov-gigapath/resolve/64f9e26c15019f2d4f6d9113c6822f88bb16b01b/pytorch_model.bin
-- Código original de Prov-GigaPath: https://github.com/prov-gigapath/prov-gigapath
-- Artículo de referencia: Xu et al., A whole-slide foundation model for digital pathology from real-world data, Nature 2024
-- Ficha en Microsoft Foundry Model Catalog: http://go/v1/AWZQ8tQFRGUbayiyUAGsshgQR3YLYLklG3AKy6Meg1MiliZnRNUOsz5je9JDfBOfkG2PovqIH0y4Ec_0WWjgMFRHMOKmavHQ4ZJpCCFPa8EUKyVgiK5mC27vfgAUmorO4BCaqGPZNJU4SyusaCqls4ALvwyQaz1xHLIiSvpAYmzyPKjFkkG-bQSvHeKcHsvX15y8aftgmzUIecynOwUNCwC3UgI
+- Modelo en Hugging Face: <https://huggingface.co/tysirai/Prov-GigaPath-NCT-CRC>
+- Encoder original en Hugging Face: <https://huggingface.co/prov-gigapath/prov-gigapath>
+- Pesos del encoder (referenciados): <https://huggingface.co/prov-gigapath/prov-gigapath/resolve/64f9e26c15019f2d4f6d9113c6822f88bb16b01b/pytorch_model.bin>
+- Codigo original Prov-GigaPath: <https://github.com/prov-gigapath/prov-gigapath>
+- Paper: Xu et al., "A whole-slide foundation model for digital pathology from real-world data", *Nature*, 2024
+- Conjunto de entrenamiento: `tysirai/NCT-CRC-HE-Cls@v1` (referenciado en la model card)
+- Resultados del leaderboard: <https://huggingface.co/datasets/tysirai/Histopathology-CRC-Leaderboard-results/tree/2026.2>
+- Dataset de evaluacion: <https://huggingface.co/datasets/tysirai/Histopathology-CRC-Leaderboard-results> (revision 2026.2)

@@ -2,91 +2,111 @@
 
 ## Resumen
 
-`apptrio/md-label-maker-models` no es un modelo de lenguaje, sino un repositorio de artefactos ONNX que empaqueta copias sin modificar de modelos de terceros utilizados por la aplicacion web MD Label Maker. El repositorio agrupa dos modelos de inpainting (LaMa y MI-GAN) y dos modelos de OCR de la familia PP-OCRv5 de PaddlePaddle (deteccion de texto y reconocimiento en coreano), todos ellos en formato ONNX para ejecutarse en el navegador del usuario mediante ONNX Runtime Web.
+`apptrio/md-label-maker-models` no es un modelo de lenguaje ni un modelo entrenado por su autor, sino un repositorio de empaquetado con copias sin modificar de cinco modelos ONNX de terceros que utiliza la aplicacion web MD Label Maker. El objetivo es que la aplicacion pueda ejecutar modelos de vision por computador directamente en el navegador del usuario mediante ONNX Runtime Web, sin enviar imagenes a ningun servidor.
 
-El objetivo es garantizar la disponibilidad de las dependencias de la aplicacion sin depender de los repositorios originales: los ficheros solo se han renombrado con el prefijo del hash SHA-256 para trazabilidad, y el credito corresponde integramente a los autores originales. El repositorio ocupa aproximadamente 0,3 GB y se distribuye bajo una licencia compuesta MIT y Apache-2.0 segun el modelo de origen.
+El paquete cubre tres tareas concretas: inpainting de imagenes (LaMa y MI-GAN), deteccion y reconocimiento de texto en imagenes (dos modulos de PP-OCRv5 mobile, con reconocedor especifico para coreano) y deteccion de rostros (YuNet de OpenCV). Los archivos se renombran con prefijo y los primeros ocho caracteres de su hash SHA-256, pero no se altera su contenido; el repositorio declara explicitamente que el merito corresponde a los autores originales y que no existe afiliacion con ellos.
 
-Es relevante para desarrolladores que necesiten ejecutar tareas de inpainting y OCR localmente en el navegador, sin enviar imagenes a servidores externos, y que quieran reproducir exactamente las mismas dependencias con verificacion criptografica.
+Es relevante en el contexto de aplicaciones de privacidad por diseno y procesamiento en el dispositivo: demuestra un patron de distribucion de modelos ligeros (el repositorio completo ocupa 0,3 GB) para inferencia en cliente con ONNX, sin GPU ni backend propio. No incluye pesos de modelos generativos de texto, y las licencias son mixtas (Apache-2.0, MIT y una licencia personalizada que agrupa ambas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (mezcla de modelos: inpainting tipo LaMa y MI-GAN; OCR PP-OCRv5 mobile det/rec) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | FP32 (LaMa); el resto no disponible |
-| Idiomas soportados | Reconocimiento OCR en coreano (diccionario `korean_ppocrv5_mobile_rec.f757fa1c.yml`); deteccion independiente del idioma |
-| Licencia | MIT y Apache-2.0 (compuesta; ver README del repositorio) |
-| Formato de pesos | ONNX (con un fichero YAML de diccionario de caracteres) |
+| Arquitectura | No es un unico modelo: incluye una red de inpainting (LaMa, tipo FFC) y una red generativa de inpainting (MI-GAN), dos modulos CNN de OCR (deteccion y reconocimiento PP-OCRv5 mobile), una red de deteccion de rostros (YuNet) y un diccionario YAML de caracteres |
+| Parametros totales | No disponible (los repositorios originales no publican cifras; se puede acotar por tamano de los pesos: LaMa 208 MB en fp32, MI-GAN 28 MB, reconocedor coreano 13,4 MB, detector OCR 4,8 MB, YuNet 0,23 MB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | Los archivos distribuidos son ONNX: `lama_fp32.onnx` en float32 (208.044.816 bytes); el resto se distribuye como ONNX en el formato del repositorio original, sin cuantizaciones adicionales publicadas |
+| Idiomas soportados | El reconocedor de texto incluido es especifico para coreano (diccionario de caracteres en el `.yml`); no se declaran idiomas soportados mas alla de ese modulo |
+| Licencia | Mixta, declarada como `other` con nombre `mit-and-apache-2.0`: Apache-2.0 (LaMa, PP-OCRv5), MIT (MI-GAN, YuNet) |
+| Formato de pesos | ONNX (`.onnx`) mas un fichero de configuracion/diccionario `.yml` para el reconocedor coreano |
+
+Listado de archivos y licencia por archivo:
+
+| Archivo | Tamano (bytes) | Modelo origen | Licencia |
+|---|---:|---|---|
+| `lama_fp32.1faef530.onnx` | 208.044.816 | Carve/LaMa-ONNX (port de big-lama) | Apache-2.0 |
+| `migan_pipeline_v2.6f1f3530.onnx` | 28.079.181 | andraniksargsyan/migan (Picsart MI-GAN) | MIT |
+| `ppocrv5_mobile_det.a4319856.onnx` | 4.826.518 | PaddlePaddle PP-OCRv5 mobile det | Apache-2.0 |
+| `korean_ppocrv5_mobile_rec.92f0b778.onnx` | 13.418.787 | PaddlePaddle korean PP-OCRv5 mobile rec | Apache-2.0 |
+| `korean_ppocrv5_mobile_rec.f757fa1c.yml` | 96.039 | Diccionario de caracteres de PP-OCRv5 coreano | Apache-2.0 |
+| `face_detection_yunet_2023mar.8f2383e4.onnx` | 232.589 | OpenCV YuNet (OpenCV Zoo) | MIT |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo: redistribuye artefactos ONNX de terceros. LaMa (`lama_fp32.1faef530.onnx`, 208 MB) es un modelo de inpainting de imagenes basado en una red fully convolutional con percepcion de Fourier, portado a ONNX desde el repositorio `advimman/lama` (variante big-lama). MI-GAN (`migan_pipeline_v2.6f1f3530.onnx`, 28 MB) es un generador de inpainting ligero orientado a dispositivos de baja capacidad, desarrollado por Picsart AI Research.
+El repositorio no entrena ningun modelo ni documenta datos de entrenamiento. Agrupa artefactos de inferencia ya entrenados por terceros:
 
-Los dos modelos de OCR proceden de PaddleOCR: `ppocrv5_mobile_det.a4319856.onnx` (4,8 MB) es el detector de regiones de texto de PP-OCRv5 en su variante mobile, y `korean_ppocrv5_mobile_rec.92f0b778.onnx` (13,4 MB) es el reconocedor mobile especializado en coreano, acompanado del diccionario de caracteres en YAML. Todos los ficheros se renombran con los primeros 8 caracteres de su SHA-256, y el README incluye la tabla completa de hashes y tamanos en bytes para verificacion de integridad. No se dispone de informacion sobre datasets de entrenamiento, numero de tokens ni tecnicas de ajuste, ya que corresponden a los proyectos originales.
+- **LaMa (big-lama)**: red de inpainting basada en *fast Fourier convolutions*, capaz de rellenar regiones ocultas de una imagen usando el contexto circundante. El archivo incluido es el port a ONNX en precision float32 (`lama_fp32.onnx`), derivado del port de Carve y del repositorio original `advimman/lama`.
+- **MI-GAN**: generador de inpainting basado en GAN, orientado a imagenes de alta resolucion y pensado para despliegue en dispositivos. El archivo `migan_pipeline_v2.onnx` procede de Picsart AI Research y se usa como pipeline completo.
+- **PP-OCRv5 mobile (det + rec coreano)**: dos modulos CNN ligeros, uno de deteccion de lineas de texto y otro de reconocimiento secuencial con diccionario de caracteres. La variante mobile esta disenada para recursos limitados, lo que encaja con inferencia en navegador.
+- **YuNet (`face_detection_yunet_2023mar`)**: detector de rostros ligeros del OpenCV Zoo, con salida de cajas y puntos clave faciales.
+
+No se documentan tokens de entrenamiento, composicion de dataset, tecnicas de alineacion (RLHF/DPO) ni innovaciones propias del autor del repositorio. Los ficheros se renombran como `<nombre>.<primeros 8 caracteres de sha256>.<extension>` y se acompanan de una tabla de hashes para verificar integridad.
 
 ## Capacidades
 
-- Inpainting de imagenes: relleno de regiones enmascaradas mediante LaMa (alta calidad, FP32) o MI-GAN (variante ligera).
-- Deteccion de texto en imagenes mediante PP-OCRv5 mobile det.
-- Reconocimiento optico de caracteres en coreano mediante PP-OCRv5 mobile rec.
-- Ejecucion en el navegador con ONNX Runtime Web, sin salida de datos del dispositivo del usuario.
-- Verificacion de integridad de los artefactos mediante los hashes SHA-256 documentados.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
+- Inpainting de imagenes para eliminar texto, etiquetas u objetos y reconstruir la zona afectada (LaMa y MI-GAN).
+- Deteccion de lineas de texto en imagenes (PP-OCRv5 mobile det).
+- Reconocimiento de texto coreano (PP-OCRv5 mobile rec + diccionario `.yml`).
+- Deteccion de rostros con puntos clave (YuNet 2023mar).
+- Ejecucion 100 % en el navegador del cliente mediante ONNX Runtime Web, segun declara la model card: ninguna imagen sale del dispositivo.
+- Empaquetado reproducible: hashes SHA-256 publicados por archivo y referencia exacta al commit de cada repositorio original.
+- No incluye generacion de texto, razonamiento, tool calling, agentes, capacidades multilingues generales ni modos de pensamiento.
 
 ## Casos de uso
 
-- Etiquetado de imagenes en el navegador: la aplicacion MD Label Maker usa LaMa o MI-GAN para eliminar o rellenar regiones marcadas por el usuario antes de anadir etiquetas, manteniendo la imagen en local.
-- Edicion de capturas y fotos con privacidad: al ejecutarse con ONNX Runtime Web, ninguna imagen abandona el dispositivo, lo que resulta adecuado para documentos sensibles o entornos con requisitos de RGPD.
-- Digitalizacion de texto coreano en el cliente: la combinacion det + rec de PP-OCRv5 permite extraer texto de imagenes en coreano directamente en el navegador, sin backend.
-- Preprocesado OCR en pipelines de etiquetado: detectar regiones de texto para generar cajas o anotaciones automaticas antes de la revision humana.
-- Aplicaciones web offline o PWA: al estar los modelos empaquetados en el repositorio, la aplicacion puede precargarlos y funcionar sin conexion una vez descargados.
-- Reproducibilidad de builds: los hashes SHA-256 permiten fijar versiones exactas de los modelos y auditar que el binario desplegado coincide con el esperado.
-- Prototipado de inpainting ligero: MI-GAN (28 MB) es adecuado para pruebas en dispositivos de gama baja o moviles donde LaMa (208 MB) resulta demasiado pesado.
+- **Edicion de etiquetas o marcas en imagenes desde el navegador**: aplicar LaMa o MI-GAN sobre la region seleccionada por el usuario para eliminar texto o logotipos, sin subir la imagen a un servidor; es adecuado porque el paquete incluye inpainting en ONNX ejecutable con ONNX Runtime Web y no requiere backend.
+- **Digitalizacion de documentos coreanos en cliente**: encadenar el detector PP-OCRv5 mobile y el reconocedor coreano para extraer texto de capturas o fotos directamente en la pestana del navegador, manteniendo la privacidad del documento.
+- **Aplicaciones de privacidad por diseno**: como la propia MD Label Maker, permite procesar documentos sensibles (etiquetas de producto, formularios) donde no esta permitido enviar imagenes a servidores externos por cumplimiento normativo.
+- **Anonimizacion previa de imagenes**: detectar rostros con YuNet y aplicar inpainting con MI-GAN o LaMa sobre las caras detectadas antes de compartir una captura, todo en un unico cliente.
+- **Herramientas de anotacion en el navegador**: usar la deteccion de texto y de rostros para proponer cajas y puntos clave iniciales en un editor de etiquetado web sin infraestructura de GPU.
+- **Arquitectura de distribucion reproducible de modelos front-end**: el patron de copias con hash renombrado y licencias separadas sirve a equipos que quieren fijar versiones de modelos ONNX de terceros para evitar depender de la disponibilidad de los repositorios originales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo proporciona tamanos de archivo y hashes SHA-256, sin metricas de calidad, latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por tamano de ficheros, LaMa FP32 ronda los 208 MB de pesos y MI-GAN los 28 MB, por lo que la inferencia cabe holgadamente en memoria de GPU consumer e incluso en CPU.
-- GPU recomendadas: no disponible; al ejecutarse con ONNX Runtime Web, el respaldo habitual es WebGPU o WebAssembly en el navegador del usuario.
-- Cabe en GPU consumer: si, cualquier GPU con unos pocos cientos de MB libres; en la practica depende del backend de ONNX Runtime Web disponible en el navegador.
-- Opciones de despliegue: ONNX Runtime Web (navegador); tambien es posible usar ONNX Runtime en servidor o escritorio, aunque el repositorio esta pensado para el cliente.
+- Inferencia pensada para CPU del cliente via ONNX Runtime Web; no se requiere GPU para el caso de uso previsto, aunque no se publican mediciones de latencia.
+- El peso mas grande es `lama_fp32.onnx` (208 MB en float32); MI-GAN ocupa 28 MB, el reconocedor coreano 13,4 MB, el detector OCR 4,8 MB y YuNet 0,23 MB. El repositorio completo suma 0,3 GB.
+- No cabe planteamiento de VRAM en servidor: los modelos se ejecutan en el navegador; un dispositivo con varios GB de RAM puede cargarlos, aunque el consumo concreto no esta documentado.
+- Opciones de despliegue: el mencionado ONNX Runtime Web en navegador; al ser ONNX estandar podrian ejecutarse tambien con ONNX Runtime en servidor o con conversores a otros runtimes, pero el autor solo documenta el uso web.
+- La ficha de Hugging Face marca `inference: false`, por lo que no hay inferencia gestionada disponible en la plataforma.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `apptrio/md-label-maker-models` | Paquete ONNX (inpainting + OCR) | ~0,3 GB | MIT + Apache-2.0 | Hugging Face |
-| `Carve/LaMa-ONNX` | Inpainting ONNX | ~208 MB (lama_fp32) | Apache-2.0 | Hugging Face |
-| `andraniksargsyan/migan` | Inpainting ONNX | ~28 MB | MIT | Hugging Face |
-| `PaddlePaddle/PP-OCRv5_mobile_det_onnx` | Deteccion de texto ONNX | ~4,8 MB | Apache-2.0 | Hugging Face |
-| `PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx` | Reconocimiento OCR coreano ONNX | ~13,4 MB | Apache-2.0 | Hugging Face |
+| Modelo | Tipo | Tamano de pesos | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `apptrio/md-label-maker-models` (este repo) | Paquete de 5 modelos ONNX (inpainting, OCR, deteccion facial) | 0,3 GB en total | MIT + Apache-2.0 | Hugging Face, 0 descargas | Copias sin modificar de terceros con hashes publicados |
+| `Carve/LaMa-ONNX` | Inpainting ONNX | 208 MB (fp32) | Apache-2.0 | Hugging Face | Fuente original del archivo LaMa |
+| `andraniksargsyan/migan` | Inpainting ONNX | 28 MB | MIT | Hugging Face | Fuente original de MI-GAN pipeline v2 |
+| `PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx` | Reconocimiento de texto coreano ONNX | 13,4 MB | Apache-2.0 | Hugging Face | Fuente original del reconocedor y su `.yml` |
+| `opencv/face_detection_yunet` | Deteccion facial ONNX | 0,23 MB | MIT | Hugging Face / OpenCV Zoo | Fuente original del detector YuNet |
 
-La diferencia principal frente a los repositorios originales es que este paquete agrupa todas las dependencias en un unico lugar con nombres versionados por hash, a costa de no incluir documentacion tecnica propia ni resultados de evaluacion.
+Los modelos comparables de la misma categoria son, en la practica, los repositorios originales de los que se copian los archivos; la unica diferencia relevante es el agrupamiento, el renombrado con hash y la inclusion del diccionario coreano en un mismo repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por `apptrio`: es un espejo de artefactos de terceros; cualquier problema de calidad o sesgo proviene de los modelos originales.
-- El reconocedor OCR incluido esta especializado en coreano; no se incluye reconocimiento para otros idiomas en este repositorio.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de calidad en la model card.
-- La licencia es compuesta (MIT y Apache-2.0): es necesario respetar las condiciones de cada modelo de origen, documentadas en los ficheros LICENSE-LaMa, LICENSE-MI-GAN y LICENSE-PaddleOCR.
-- El campo `inference: false` en la model card indica que el repositorio no esta pensado para su uso directo mediante la Inference API de Hugging Face.
-- Al ejecutarse en el navegador, el rendimiento dependera del soporte de WebGPU/WASM del cliente y de la memoria disponible en el dispositivo.
-- La fecha de creacion indicada (2026-12-21) y el contador de descargas (0) sugieren un repositorio reciente o de uso interno; conviene verificar su mantenimiento antes de depender de el en produccion.
+- No es un modelo propio: cualquier bug, sesgo o limitacion de calidad de los componentes corresponde a los autores originales (Carve, Picsart AI Research, PaddlePaddle, OpenCV), y el repositorio no ofrece soporte ni afiliacion.
+- El reconocimiento de texto solo cubre coreano con los archivos incluidos; no hay reconocedor para castellano u otros idiomas en el paquete.
+- La deteccion facial con YuNet puede fallar en rostros muy pequenos, ocluidos o con angulos extremos; no se documentan umbrales recomendados ni evaluaciones.
+- El inpainting produce rellenos plausibles, no recuperacion real de la informacion oculta; puede generar artefactos o texto inventado en zonas reconstruidas.
+- Licencia mixta: el campo `license: other` debe revisarse archivo a archivo (`LICENSE-LaMa`, `LICENSE-MI-GAN`, `LICENSE-PaddleOCR`, `LICENSE-YuNet`). El uso comercial esta permitido por Apache-2.0 y MIT, pero obliga a conservar avisos de copyright y atribucion.
+- El ejecutable de LaMa en float32 pesa 208 MB, lo que puede penalizar la carga inicial en navegadores y redes lentas; no se ofrecen variantes cuantizadas en este repositorio.
+- No hay versionado semantico ni releases; la referencia es el commit de cada repositorio original, por lo que conviene fijar los archivos por su hash SHA-256.
+- Repositorio con 0 descargas y 0 likes, creado y actualizado en diciembre de 2026: no existe evidencia publica de uso en produccion ni de incidencias reportadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/apptrio/md-label-maker-models
-- LaMa-ONNX (origen): https://huggingface.co/Carve/LaMa-ONNX
-- LaMa (repositorio original): https://github.com/advimman/lama
-- MI-GAN ONNX (origen): https://huggingface.co/andraniksargsyan/migan
-- MI-GAN (repositorio original): https://github.com/Picsart-AI-Research/MI-GAN
-- PP-OCRv5 mobile det ONNX: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx
-- PP-OCRv5 mobile rec coreano ONNX: https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx
-- Licencias en el repositorio: https://huggingface.co/apptrio/md-label-maker-models/blob/main/README.md
+- Licencia y avisos del repositorio: https://huggingface.co/apptrio/md-label-maker-models/blob/main/README.md
+- Carve/LaMa-ONNX: https://huggingface.co/Carve/LaMa-ONNX
+- advimman/lama (repositorio original de LaMa): https://github.com/advimman/lama
+- andraniksargsyan/migan: https://huggingface.co/andraniksargsyan/migan
+- Picsart-AI-Research/MI-GAN: https://github.com/Picsart-AI-Research/MI-GAN
+- PaddlePaddle/PP-OCRv5_mobile_det_onnx: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx
+- PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx: https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx
+- opencv/face_detection_yunet: https://huggingface.co/opencv/face_detection_yunet
+- OpenCV Zoo (YuNet): https://github.com/opencv/opencv_zoo

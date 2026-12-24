@@ -2,80 +2,84 @@
 
 ## Resumen
 
-NVC-Pretrained es un repositorio de pesos alojado en Hugging Face por el usuario kanoyo bajo licencia GPL-3.0. El repositorio tiene un tamano aproximado de 0,2 GB y no dispone de model card descriptiva: el README se limita a declarar la licencia, sin informacion sobre arquitectura, proposito, datos de entrenamiento o uso previsto. Por el nombre ("NVC-Pretrained") y el patron de publicacion, podria tratarse de un modelo preentrenado de investigacion, pero esto es una inferencia y no un dato confirmado.
+NVC-Pretrained es un repositorio de checkpoints preentrenados y activos de vocoder para NVC v2 (NVC Studio), un sistema de conversion de voz desarrollado por el usuario kanoyo y asociado al proyecto rvc-rs en GitHub. El repositorio no contiene un modelo de lenguaje, sino pesos base para una tarea de voice conversion: transformar una grabacion de voz de un hablante en la voz de otro manteniendo el contenido linguistico. La version por defecto, `nvc_v2.pt`, se describe como un modelo CFM (flow matching) de 44.1 kHz entrenado sobre 440 horas de audio con una variante "zero-discriminator"; existe ademas una alternativa, `nvc_v2_5.pt`, descrita como una "440h polish" (refinamiento sobre las mismas 440 horas).
 
-No hay evidencia publica de que este modelo haya sido evaluado, desplegado o citado en ningun contexto. Las descargas y likes en el momento de redactar esta ficha son cero, y el repositorio no declara pipeline, idiomas ni etiquetas de tarea. Cualquier uso en produccion exigiria inspeccion manual de los ficheros de pesos y de la configuracion antes de asumir capacidades concretas.
-
-Dada la ausencia total de documentacion tecnica, esta ficha se limita a reportar lo verificable (metadatos del repositorio y licencia) y marca explicitamente como "no disponible" todo lo que no puede confirmarse. Se recomienda tratar el modelo como experimental y no apto para uso comercial sin revision legal de la GPL-3.0.
+El paquete ocupa 0,8 GB en el repositorio de Hugging Face e incluye el vocoder NSF-HiFiGAN de 44.1 kHz de DiffSinger Community (OpenVPI Team), con `hop=512` y `n_mels=128`, bajo licencia CC BY-NC-SA 4.0. La relevancia actual es limitada pero concreta: ofrece pesos base y hashes SHA-256 verificables para quien quiera ejecutar o afinar el pipeline NVC v2 en local sin partir de cero, y documenta de forma explicita la procedencia y licencia de cada activo. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 21 de noviembre de 2026 con ultima actualizacion el 18 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (repo de 0,2 GB; el recuento real exige inspeccion de los ficheros) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | CFM (flow matching) para voice conversion; vocoder NSF-HiFiGAN 44.1 kHz (`hop=512`, `n_mels=128`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a un modelo de voice conversion) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | GPL-3.0 |
-| Formato de pesos | no disponible |
+| Licencia | MIT para los checkpoints NVC v2; CC BY-NC-SA 4.0 para el vocoder NSF-HiFiGAN 2024 |
+| Formato de pesos | PyTorch (`.pt`) para los checkpoints; `.ckpt` y `config.json` para el vocoder |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer, un modelo MoE, una SSM o una arquitectura hibrida, ni detalla el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO. El sufijo "Pretrained" sugiere, sin confirmacion, que los pesos corresponden a una fase de preentrenamiento y no a un ajuste supervisado final.
+La model card describe `nvc_v2.pt` como un modelo "440h zero-discriminator CFM 44.1 kHz", lo que indica un esquema de flow matching condicionado entrenado sobre 440 horas de audio a 44,1 kHz sin discriminador adversarial. `nvc_v2_5.pt` se presenta como una variante "440h polish", es decir, un refinamiento sobre el mismo corpus de 440 horas, ofrecida como base alternativa. No se detallan la composicion del dataset, el numero de tokens o frames procesados, ni si hubo etapas de ajuste fino posteriores.
 
-Tampoco hay informacion sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, tokenizador, etc.) ni sobre el proceso de publicacion. El unico dato estructural verificable es el tamano del repositorio (0,2 GB), que acota el orden de magnitud de los pesos pero no permite deducir parametros sin conocer la precision de almacenamiento.
+El vocoder asociado es el NSF-HiFiGAN 44.1 kHz de DiffSinger Community, mantenido por el OpenVPI Team, con configuracion `hop=512` y `n_mels=128`. El repositorio proporciona hashes SHA-256 para todos los ficheros, lo que permite verificar integridad en despliegues automatizados. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal ni tecnicas de RLHF/DPO, que en cualquier caso no aplican a esta categoria de modelo.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; no hay model card que la declare.
-- Razonamiento, matematicas y codigo: no confirmados.
-- Vision, audio o modalidades adicionales: no confirmadas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Modo "thinking" u otras capacidades especiales: no disponible.
+- Conversion de voz (voice conversion) entre hablantes: transformacion del timbre manteniendo el contenido linguistico de la entrada.
+- Generacion de audio a 44,1 kHz mediante el vocoder NSF-HiFiGAN incluido.
+- Dos variantes de checkpoint base: `nvc_v2.pt` (por defecto) y `nvc_v2_5.pt` (alternativa "polish").
+- Integracion con el pipeline NVC Studio del proyecto rvc-rs.
+- Verificacion de integridad mediante SHA-256 documentado para cada fichero.
+- No disponible: soporte de tool calling, agentes, razonamiento multi-paso, vision, audio de entrada adicional, modo thinking ni capacidades multilingues explicitas.
 
 ## Casos de uso
 
-- Inspeccion y auditoria de pesos: descargar el repositorio y revisar `config.json`, tokenizador y cabeceras de los tensores para determinar arquitectura, parametros y formato real antes de cualquier uso.
-- Experimentacion en investigacion: emplear los pesos como punto de partida para fine-tuning controlado, siempre que la licencia GPL-3.0 sea compatible con el proyecto.
-- Reproducibilidad de artefactos: conservar una copia local con hash verificado para experimentos que requieran un checkpoint concreto y trazable.
-- Analisis de licencias en cadenas de suministro de modelos: usar el repositorio como caso de estudio de publicaciones sin model card y evaluar el impacto de la GPL-3.0 en derivados.
-- Pruebas de infraestructura de inferencia: cargar los pesos en un entorno aislado (por ejemplo, un contenedor con `transformers` o `llama.cpp` si el formato lo permite) para validar pipelines de despliegue antes de adoptar modelos documentados.
-- Formacion interna: utilizar el repositorio como ejemplo practico de por que una model card minima (licencia, arquitectura, datos) es imprescindible para evaluar un modelo.
-
-En ningun caso se recomienda desplegar este modelo en atencion al cliente, generacion de codigo en produccion ni pipelines criticos: no hay evidencia de calidad, seguridad o comportamiento.
+- Prototipado de pipelines de conversion de voz en local: el repositorio entrega checkpoints base listos para cargar en NVC Studio, de modo que un desarrollador puede evaluar la calidad del modelo sin entrenar desde cero.
+- Fine-tuning sobre voces objetivo concretas: los checkpoints preentrenados sobre 440 horas sirven como inicializacion para ajustar un modelo a un hablante especifico con un dataset reducido.
+- Investigacion sobre flow matching y zero-discriminator en audio: la variante `nvc_v2.pt` permite reproducir y comparar el efecto de prescindir de discriminador adversarial frente a esquemas GAN tradicionales.
+- Doblaje y postproduccion de audio: la salida a 44,1 kHz con vocoder NSF-HiFiGAN es adecuada para material destinado a video y musica, donde las tasas de 16 kHz quedan cortas.
+- Anonimizacion de voz en conjuntos de datos de habla: la conversion de voz permite sustituir el timbre de hablantes reales antes de publicar datasets de investigacion.
+- Integracion en herramientas de creacion de contenido: NVC Studio expone el modelo como base para aplicaciones de modificacion de voz en tiempo de proceso por lotes.
+- Verificacion de cadena de suministro de modelos: los hashes SHA-256 permiten a un equipo de infraestructura validar que los pesos descargados coinciden con los publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, similitud de hablante, error de pitch) ni comparaciones cuantitativas con otros sistemas de conversion de voz.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de parametros y precision, ambos desconocidos. Con 0,2 GB de pesos, el orden de magnitud apunta a un modelo pequeno (posiblemente por debajo de 1.000 millones de parametros en fp16/fp32, aunque no confirmado).
-- GPU recomendadas: no disponible; cualquier GPU consumer moderna deberia poder alojar un checkpoint de este tamano, pero la idoneidad depende de la arquitectura real.
-- Compatibilidad con GPU consumer: probable por tamano de repositorio, sin confirmacion.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; requiere conocer el formato de pesos y la arquitectura.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,8 GB, lo que sugiere un modelo pequeno que previsiblemente cabe en GPUs de consumo, pero no se confirma el pico de memoria en ejecucion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion; el tamano del repositorio (0,8 GB) es compatible con tarjetas de 8 GB o superiores, pero es una estimacion no verificada.
+- Opciones de despliegue: NVC Studio (rvc-rs) es el runtime de referencia; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de voice conversion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre arquitectura, parametros o tarea para identificar alternativas comparables de forma rigurosa.
+| Modelo | Tipo | Tamano del repo | Licencia | Runtime | Disponibilidad |
+|---|---|---|---|---|---|
+| NVC-Pretrained (NVC v2) | Voice conversion, CFM + NSF-HiFiGAN 44,1 kHz | 0,8 GB | MIT (checkpoints) / CC BY-NC-SA 4.0 (vocoder) | NVC Studio (rvc-rs) | Hugging Face: kanoyo/NVC-Pretrained |
+| RVC (Retrieval-based Voice Conversion) | Voice conversion, VITS/HuBERT | no disponible | MIT en implementaciones de referencia | Varios (RVC WebUI, rvc-rs) | Repositorios publicos |
+| DiffSinger (OpenVPI) | Sintesis de canto | no disponible | CC BY-NC-SA 4.0 en vocoders | OpenVPI / DiffSinger | GitHub OpenVPI |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada. La comparativa se limita a categoria, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no hay documentacion sobre datos de entrenamiento, sesgos, evaluaciones o uso previsto.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni descripcion de capacidades.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia GPL-3.0: licencia copyleft fuerte; su uso en productos propietarios o en servicios SaaS puede obligar a liberar codigo derivado. Requiere revision legal antes de cualquier explotacion comercial.
-- Procedencia y confianza: autor sin historial verificable en el repositorio, cero descargas y cero likes; no hay evidencia de calidad ni de mantenimiento.
-- Seguridad: pesos sin auditoria; no cargar en entornos con acceso a datos sensibles sin sandboxing.
+- Ausencia total de metricas: no hay benchmarks, evaluaciones subjetivas ni comparaciones publicadas; la calidad real del modelo no esta cuantificada.
+- Licencia del vocoder: NSF-HiFiGAN 2024 se distribuye bajo CC BY-NC-SA 4.0, lo que prohibe el uso comercial y exige compartir bajo la misma licencia las obras derivadas. Aunque los checkpoints NVC v2 son MIT, el pipeline completo con este vocoder queda restringido para uso comercial salvo sustitucion del vocoder.
+- Compatibilidad de licencias: la combinacion de pesos MIT con un vocoder no comercial debe revisarse antes de cualquier despliegue en produccion.
+- Repositorio sin traccion: 0 descargas y 0 likes en la fecha de consulta; no hay evidencia de comunidad, issues resueltos ni soporte.
+- Documentacion escasa: no se especifican parametros, dataset de entrenamiento, idiomas, requisitos de hardware ni limites de calidad.
+- Riesgo de uso indebido: como toda tecnologia de clonacion y conversion de voz, puede emplearse para suplantacion; no se documentan salvaguardas ni mecanismos de consentimiento en la model card.
+- Idiomas no declarados: no hay informacion sobre el idioma o idiomas del corpus de 440 horas, por lo que el rendimiento fuera de ese ambito es desconocido.
+- Alucinacion: no aplica en el sentido de un LLM, pero si existe riesgo de artefactos y perdida de inteligibilidad en la conversion, no evaluado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kanoyo/NVC-Pretrained
-- Licencia GPL-3.0: https://www.gnu.org/licenses/gpl-3.0.html
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/kanoyo/NVC-Pretrained
+- Proyecto NVC Studio (rvc-rs): https://github.com/kanoyo-git/rvc-rs
+- Vocoders OpenVPI: https://openvpi.github.io/vocoders/
+- Aviso de licencia del vocoder: `vocoders/nsf_hifigan_2024/NOTICE.txt` dentro del repositorio

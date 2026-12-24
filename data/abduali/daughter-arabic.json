@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Abduali/daughter-arabic",
+  "slug": "abduali-daughter-arabic",
+  "author": "Abduali",
+  "url": "https://huggingface.co/Abduali/daughter-arabic",
+  "created_at": "2026-12-24T07:27:59.000Z",
+  "updated_at": "2026-12-24T07:28:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "poetry",
+    "character-level",
+    "text-generation",
+    "arabic",
+    "ar",
+    "dataset:drelhaj/Tarab",
+    "arxiv:2603.16601",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 638976,
+  "parameters_human": "638976",
+  "storage_bytes": 2558648,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

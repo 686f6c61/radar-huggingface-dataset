@@ -2,101 +2,105 @@
 
 ## Resumen
 
-MOSS-Image es un modelo de difusion text-to-image basado en flow matching, portado para ejecutarse en una unica tarjeta Tenstorrent Blackhole p150 mediante `ttnn` puro (sin el arbol de fuentes de tt-metal ni vLLM). El port lo mantiene el usuario comunitario mando2222 y se distribuye como un bundle "thin" v6 de `tt-dit-server`: `tt-model pull` construye un entorno virtual aislado por modelo y `tt-model serve` levanta una API HTTP de imagenes con endpoints asincronos y compatibles con OpenAI. El modelo base es `OpenMOSS-Team/MOSS-Image-Base`.
+MOSS-Image es un modelo de difusion de texto a imagen basado en flow-matching desarrollado originalmente por OpenMOSS-Team. Esta ficha corresponde al port comunitario de `mando2222`, que adapta el modelo base `OpenMOSS-Team/MOSS-Image-Base` para ejecutarse en hardware Tenstorrent Blackhole p150 mediante la libreria `ttnn` (TT-Metalium), sin depender de tt-metal fuente ni de vLLM.
 
-La arquitectura combina un DiT de flow matching de aproximadamente 5.000 millones de parametros (single-stream in-context, 42 capas), un codificador de texto hibrido Qwen3.5-9B Gated-DeltaNet y el decodificador VAE de FLUX.2 small. El bundle pesa unos 26 GB en bf16 y no incluye version cuantizada. El estado del proyecto es experimental y no verificado por Tenstorrent, orientado a investigacion y evaluacion sobre hardware Blackhole.
+El modelo combina un DiT (Diffusion Transformer) de aproximadamente 5.000 millones de parametros con arquitectura single-stream in-context de 42 capas, un codificador de texto hibrido Qwen3.5-9B Gated-DeltaNet y un decodificador VAE FLUX.2 small. Se empaqueta como un bundle "thin" de `tt-dit-server` (formato v6) que expone una API HTTP compatible con el endpoint `/v1/images/generations` de OpenAI.
 
-Es relevante ahora porque demuestra la viabilidad de ejecutar un modelo de difusion de gran tamano en aceleradores Tenstorrent con un stack puro de `ttnn`, incluyendo decodificacion VAE en dispositivo con precision numerica cercana al decodificador fp32 de referencia, y soporte opcional de tensor parallelism en mallas de 1, 2 o 4 chips.
+Su relevancia radica en que demuestra la viabilidad de ejecutar modelos de difusion de gran tamano en aceleradores Tenstorrent mediante tensor-parallel entre 2 chips Blackhole, logrando aproximadamente 52 s para una imagen 1024x1024 con 50 pasos de denoising, unas 3,8 veces mas rapido que la ruta single-chip en bf16. Es un bring-up experimental de la comunidad, no verificado por Tenstorrent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow-matching DiT single-stream in-context (42 capas, ~5B) + codificador de texto Qwen3.5-9B Gated-DeltaNet hibrido + VAE decoder FLUX.2 small |
-| Parametros totales | ~5.000 millones en el DiT (el codificador de texto Qwen3.5-9B y el VAE se suman aparte; total exacto no disponible) |
+| Arquitectura | Flow-matching DiT (single-stream in-context, 42 capas) + codificador de texto Qwen3.5-9B Gated-DeltaNet hibrido + VAE FLUX.2 small |
+| Parametros totales | ~5B (DiT) segun la model card; total del pipeline no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, sin ventana de tokens) |
-| Tipos de cuantizacion | solo bf16 (no hay build cuantizado) |
+| Longitud de contexto | no disponible (modelo de difusion, sin ventana de contexto de tokens) |
+| Tipos de cuantizacion | Solo bf16; no hay build cuantizado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors bf16 (~26 GB), bundle `tt-model` thin v6 |
+| Formato de pesos | bf16; bundle thin de tt-model (pesos ~26 GB); no disponible el formato exacto de fichero |
 
 ## Arquitectura y entrenamiento
 
-El componente generativo es un Diffusion Transformer (DiT) de flow matching con atencion single-stream in-context de 42 capas y aproximadamente 5.000 millones de parametros. La condicion de texto se inyecta mediante un codificador Qwen3.5-9B con arquitectura hibrida Gated-DeltaNet, y la imagen latente se decodifica con el VAE de FLUX.2 small. El paquete `mando2222/moss-image` es un port de inferencia, no un reentrenamiento: los pesos provienen de `OpenMOSS-Team/MOSS-Image-Base` y se descargan a una cache HF hermeticamente aislada en el primer arranque del servidor.
+El modelo sigue un pipeline de difusion por flow-matching con un backbone DiT de 42 capas y arquitectura single-stream in-context, de aproximadamente 5.000 millones de parametros. El texto se codifica con un encoder hibrido Qwen3.5-9B Gated-DeltaNet, y las imagenes latentes se decodifican con el VAE de FLUX.2 small. El port a Tenstorrent implementa tensor-parallel del DiT sobre una malla `1×2` FABRIC_1D de dos chips Blackhole p150, con una ruta de atencion fusionada qkv-head y una configuracion de programa flash-SDPA.
 
-El port se ejecuta con `ttnn==0.80.0` (el runtime TT-Metalium va dentro del wheel de ttnn) sobre una Blackhole p150, sin instalacion de tt-metal en el host. El VAE se decodifica por defecto en dispositivo en `ttnn` puro, con PCC frente al decodificador fp32 de diffusers de 0,99994 en 256² y 512² y 1,0000 en 1024² y 1344×768 no cuadrado (MAD ~1,3e-3), y con latencia de ~1,4 s frente a ~6,6 s en host a 1024². El DiT admite tensor parallelism opcional en mallas `1×N` mediante la variable `MOSS_MESH`. No se dispone de datos sobre el dataset de entrenamiento, el numero de tokens vistos ni sobre si hubo RLHF, DPO u otras etapas de ajuste.
+No se han publicado en la informacion disponible detalles sobre el dataset de entrenamiento, numero de tokens, composicion de datos ni si hubo etapas de RLHF o DPO. El port comunitario mantiene los pesos en bf16 y ejecuta en `ttnn==0.80.0`; el VAE se decodifica en dispositivo por defecto (PCC 0.99994 frente al decodificador fp32 de diffusers a 256² y 512², y 1.0000 a 1024² y 1344×768 no cuadrada).
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image a partir de prompts en lenguaje natural.
-- Generacion con control de layout mediante prompts en JSON estructurado (capacidad nativa de MOSS-Image).
-- Resoluciones configurables, incluyendo 256², 512², 1024² y 1344×768 no cuadrada.
-- Control de pasos de inferencia (`num_inference_steps`) y semilla (`seed`) para reproducibilidad.
-- API HTTP asincrona con jobs (`/generate`, `/jobs/{id}`, `/images/{id}.png`) y endpoint compatible con OpenAI (`/v1/images/generations`).
-- Ejecucion en una o varias tarjetas Blackhole p150 mediante tensor parallelism del DiT (`MOSS_MESH=1x1`, `1x2`, `1x4`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video.
+- Generacion de imagenes a partir de texto (text-to-image) con resoluciones configurables (256², 512², 1024², 1344×768 no cuadrada).
+- Control de layout mediante prompts estructurados en JSON propios de MOSS-Image.
+- Control reproducible con `seed`, `height`, `width` y `num_inference_steps`.
+- API HTTP asincrona con jobs (`/generate`, `/jobs/{id}`, `/images/{id}.png`) y endpoint bloqueante OpenAI-compatible (`/v1/images/generations`).
+- Decodificacion VAE en dispositivo (opcionalmente forzable a host fp32 con `MOSS_VAE_DEVICE=0`).
+- Ejecucion configurable en 1, 2 o 4 chips Blackhole mediante la variable de entorno `MOSS_MESH`.
+- Endpoint `/health` que reporta `mesh_shape` activo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni vision de entrada (es un modelo generativo de imagen, no multimodal de entrada).
 
 ## Casos de uso
 
-- Investigacion en accelerators Tenstorrent: validar el rendimiento de un DiT de ~5B en Blackhole p150 y comparar la precision numerica del port frente a la referencia en CPU o GPU, gracias a las metricas de PCC publicadas (0,99735 end-to-end a 256² y 4 pasos).
-- Generacion de imagenes en entornos air-gapped: el bundle se puede pre-cargar con `tt-model pull --with-weights` y pre-staging de SFPI para servir un endpoint de imagenes sin acceso a red.
-- Prototipado de pipelines de diseno con control de layout: usar los prompts JSON estructurados de MOSS-Image para fijar la composicion de la escena en flujos de generacion de mockups o material grafico.
-- Evaluacion de despliegue con API compatible con OpenAI: integrar el endpoint `/v1/images/generations` en herramientas cliente existentes sin cambiar el codigo de integracion.
-- Escalado horizontal en mallas multi-chip: desplegar en 1×2 o 1×4 Blackhole p150 para reducir la latencia de generacion a 1024² y 50 pasos (referencia de ~235 s en un solo chip).
-- Benchmarking de decodificacion VAE en dispositivo: comparar la ruta `ttnn` (por defecto) frente a la ruta host fp32 (`MOSS_VAE_DEVICE=0`) para medir precision y throughput en distintas resoluciones.
+- Generacion de ilustraciones bajo demanda: el modelo produce imagenes 1024x1024 en ~52 s en configuracion 2-chips, adecuado para pipelines de generacion por lotes en entornos de investigacion.
+- Prototipado de assets graficos en entornos con hardware Tenstorrent: permite validar flujos de difusion en Blackhole sin depender de GPU convencionales.
+- Investigacion sobre portabilidad de modelos de difusion: sirve como referencia para estudiar el rendimiento de tensor-parallel y flash-SDPA en mallas FABRIC_1D.
+- Generacion controlada por layout: usando prompts JSON estructurados de MOSS-Image se pueden encajar elementos en posiciones determinadas, util para maquetacion automatizada.
+- Evaluacion comparativa de calidad numérica: la PCC frente a referencia (0.99735 end-to-end a 256²/4 pasos) permite verificar fidelidad de port en pipelines de CI.
+- Servicio interno de generacion de imagenes via API HTTP compatible con OpenAI: integrable con clientes existentes que apuntan a `/v1/images/generations`.
+- Reproduccion determinista de imagenes fijando `seed`, util para auditoria y comparacion de configuraciones (1x1, 1x2, 1x4).
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| PCC end-to-end de imagen frente a referencia CPU (256², 4 pasos) | 0,99735 |
-| PCC de `last_hidden_state` del codificador de texto frente a referencia HF | 0,9997 |
-| PCC del forward completo del DiT (42 capas) frente a referencia | 0,99986 |
-| Latencia, 256² / 4 pasos | ~25 s |
-| Latencia, 1024² / 50 pasos | ~235 s |
-| Arranque en caliente del bundle, 256² / 4 pasos | ~12,5 s |
-| PCC VAE en dispositivo frente a host fp32 (256² y 512²) | 0,99994 |
-| PCC VAE en dispositivo frente a host fp32 (1024² y 1344×768) | 1,0000 |
-| Latencia de decodificacion VAE en dispositivo a 1024² | ~1,4 s (frente a ~6,6 s en host) |
+| PCC end-to-end vs referencia CPU (256², 4 pasos) | 0,99735 |
+| PCC `last_hidden_state` del text encoder vs HF | 0,9997 |
+| PCC forward completo 42 capas del DiT vs referencia | 0,99986 |
+| PCC VAE dispositivo vs host fp32 (256² y 512²) | 0,99994 |
+| PCC VAE dispositivo vs host fp32 (1024² y 1344×768) | 1,0000 |
+| Latencia 256² / 4 pasos (single chip) | ~25 s |
+| Latencia 1024² / 50 pasos (single chip) | ~235 s |
+| Latencia warm serve, 256² / 4 pasos | ~12,5 s |
+| Decode VAE 1024² (dispositivo vs host) | ~1,4 s vs ~6,6 s |
+| Aceleracion 2-chip vs single-chip bf16 | ~3,8x |
+| Aceleracion vs port de referencia original | ~4,5x |
 
-Medido en una unica Blackhole p150 (node4), `ttnn==0.80.0`, pesos bf16. No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, FID, CLIP score) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible en el sentido de VRAM de GPU; el modelo se ejecuta sobre memoria de dispositivo de Tenstorrent. Los pesos bf16 ocupan ~26 GB.
-- GPU recomendadas: no aplica; requiere una tarjeta Tenstorrent Blackhole p150 con firmware y driver, o una malla de 2 o 4 chips para tensor parallelism.
-- No cabe en GPU consumer (no es compatible con CUDA en este formato de bundle).
-- Opciones de despliegue: `tt-model pull mando2222/moss-image` y `tt-model serve mando2222/moss-image` (servidor ASGI con uvicorn en el puerto 8000 por defecto). No soporta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~25 s por imagen a 256² y 4 pasos; ~235 s por imagen a 1024² y 50 pasos; ~12,5 s en arranque en caliente del bundle a 256² y 4 pasos.
-- El primer arranque aprovisiona SFPI por red y hace JIT-warming de kernels; en hosts air-gapped hay que pre-staging `<ttnn>/runtime/sfpi`.
-- Para mallas multi-chip es necesario resetear los dies antes de servir (`tt-smi -r <dies>`) y fijar `TT_METAL_VISIBLE_DEVICES` al conjunto correcto de chips enlazados.
+- Hardware objetivo: 2 tarjetas Tenstorrent Blackhole p150 en malla `1×2` FABRIC_1D; configurable a 1 chip o 4 chips (`MOSS_MESH=1x1`, `1x2`, `1x4`).
+- Firmware y driver de Blackhole requeridos; SFPI se autoaprovisiona en el primer serve (requiere red una vez). En hosts aireados hay que preinstalar `<ttnn>/runtime/sfpi`.
+- VRAM: no aplica (no es GPU); los pesos en bf16 ocupan ~26 GB y se almacenan en la cache hermética del bundle.
+- No cabe en GPU consumer (A100, H100, RTX 4090): el despliegue es exclusivamente sobre Tenstorrent Blackhole.
+- Opciones de despliegue: `tt-model pull mando2222/moss-image` y `tt-model serve mando2222/moss-image` (ASGI/uvicorn en :8000). No soporta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: ~52 s para 1024²/50 pasos en 2 chips (configuracion por defecto); ~235 s para 1024²/50 pasos en 1 chip; ~25 s para 256²/4 pasos en 1 chip.
+- Requires `ttnn==0.80.0`; no hace falta instalar tt-metal en el host.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros (backbone) | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mando2222/moss-image | ~5B (DiT) + Qwen3.5-9B + VAE | no aplica | Apache 2.0 | Hugging Face, bundle tt-model | Port a Tenstorrent Blackhole p150, experimental |
-| OpenMOSS-Team/MOSS-Image-Base | ~5B (DiT) + Qwen3.5-9B + VAE | no aplica | no disponible en la informacion | Hugging Face | Modelo base original; requisitos de hardware no disponibles |
-| FLUX.2 small | no disponible | no aplica | no disponible | no disponible | Solo se referencia su VAE decoder dentro de este port |
+| MOSS-Image (port TTNN) | ~5B DiT + Qwen3.5-9B encoder | Resoluciones hasta 1344×768 | PCC 0,99735 vs ref; ~52 s/1024² en 2 chips | Apache 2.0 | Hugging Face (`mando2222/moss-image`) |
+| OpenMOSS-Team/MOSS-Image-Base | ~5B DiT + Qwen3.5-9B encoder | igual | no disponible en la informacion | no disponible | Hugging Face (modelo base) |
+| FLUX.2 small (VAE reutilizado) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar rendimiento de calidad de imagen con alternativas como FLUX.1, SDXL o SD3.
+La informacion disponible no incluye benchmarks ni especificaciones detalladas de los modelos alternativos para una comparacion numerica rigurosa.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: no es un modelo verificado por Tenstorrent y el empaquetado `tt-model package-thin` (v6 thin) esta en fase BETA.
-- Solo bf16: no existe build cuantizado, lo que limita el despliegue en hardware con menos memoria.
-- Requiere hardware especifico Tenstorrent Blackhole p150; no es portable a GPU CUDA en este formato.
-- El primer arranque necesita acceso a red para descargar SFPI; en entornos aislados hay que pre-staging manualmente.
-- En mallas multi-chip es obligatorio resetear los dies (`tt-smi -r`) antes de servir y tras reinicios; un emparejamiento incorrecto de dies provoca fallos de handshake de fabric.
-- El paquete no incluye datos sobre sesgos del modelo base ni sobre idiomas soportados en los prompts.
-- Riesgo de alucinacion visual y de fidelidad al prompt inherente a los modelos de difusion; no se han publicado evaluaciones de calidad en la informacion disponible.
-- La licencia Apache 2.0 del port permite uso comercial, pero conviene verificar la licencia del modelo base `OpenMOSS-Team/MOSS-Image-Base` antes de produccion (no disponible en la informacion).
-- El bundle es un puntero a los pesos: sin `--with-weights` la primera ejecucion descarga ~26 GB.
+- Estado experimental: bring-up comunitario, no verificado por Tenstorrent; el empaquetado `tt-model package-thin` (v6) es BETA aguas arriba.
+- Solo bf16; no existe build cuantizado, lo que incrementa el consumo de memoria del bundle (~26 GB) y limita el despliegue a entornos con capacidad suficiente.
+- La primera ejecucion requiere red para descargar SFPI y los pesos; en entornos aislados hay que preaprovisionar ambos.
+- El arranque de una malla requiere resetear los dies (`tt-smi -r <dies>`) para evitar fallos en el handshake ethernet; `run.sh` no realiza el reset automaticamente.
+- Los resultados de rendimiento publicados son para una configuracion concreta (Blackhole p150 node4, `ttnn==0.80.0`, bf16); pueden variar segun topologia y carga.
+- Riesgo de alucinacion visual: como modelo de difusion, no hay garantia de fidelidad literal al prompt mas alla de la evaluacion cualitativa.
+- No hay informacion sobre sesgos, cobertura idiomatica del prompt ni restricciones especificas de contenido.
+- Licencia Apache 2.0 declarada, pero la disponibilidad de uso comercial del port comunitario depende de la licencia y condiciones del modelo base `OpenMOSS-Team/MOSS-Image-Base`, no detalladas en la informacion disponible.
+- No es un modelo de lenguaje: no ofrece tool calling, agentes ni razonamiento textual.
 
 ## Enlaces
 
-- Hugging Face del port: https://huggingface.co/mando2222/moss-image
+- Modelo en Hugging Face: https://huggingface.co/mando2222/moss-image
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Repositorio de tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Documentacion de la API: `API_SPEC.md` en el repositorio companion y pestana Discussions del modelo
+- Repositorio del gestor de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
+- API_SPEC.md y detalles adicionales: pestana Discussions del repositorio del modelo en Hugging Face (referenciado en la model card).

@@ -1,98 +1,92 @@
 # raahemnabeel/ltx-2.5
 
 ## Resumen
+`raahemnabeel/ltx-2.5` es un port comunitario del modelo de generacion conjunta de video y audio Lightricks/LTX-2.5 (checkpoint destilado de 22 000 millones de parametros, pesos sin modificar) para hardware Tenstorrent p300x2 mediante la pila TTNN (`tt_dit`, pipeline LTX). No es un modelo nuevo: es un empaquetado de despliegue ("bring-up" comunitario) que permite ejecutar el pipeline completo de difusion audio-video —codificador de texto Gemma-4 12B, DiT AV de dos etapas, decodificador de video DiffVAE/convolucional, VAE mel + vocoder BWE y cabecera de duracion— enteramente en silicio Tenstorrent.
 
-LTX-2.5 es un modelo de difusion transformer (DiT) conjunto de audio y video desarrollado por Lightricks, capaz de generar un clip de video y su banda sonora estereo sincronizada a partir de un prompt de texto, opcionalmente condicionado por un primer fotograma, un ultimo fotograma o keyframes intermedios. La version empaquetada aqui es el checkpoint destilado de 22B de parametros, con los pesos sin modificar respecto al modelo original, portado a hardware Tenstorrent mediante el stack TTNN (pipeline `tt_dit`).
+El modelo resuelve la generacion de clips de video cortos (hasta 5 s de 720p a 1080p, o 10 s a 540p) con banda sonora estereo sincronizada a partir de un prompt de texto o de texto mas imagenes de condicionamiento (primer fotograma, ultimo fotograma o keyframes interiores), una peticion concurrente cada vez. El perfil por defecto replica la receta `ltx_pipelines.distilled` de Lightricks (ltx-pipelines 1.4 o posterior): salida de 1536x1024, planificador destilado de 8+3 pasos con muestreador Euler ancestral, seed 10 y 24 fps.
 
-El paquete que nos ocupa, publicado por el usuario `raahemnabeel`, es un port comunitario que ejecuta el modelo completo sobre dos aceleradores Tenstorrent p300x2: el codificador de texto Gemma-4 12B, el DiT de dos etapas (denoise a media resolucion, upsample 2x del latente y refine a resolucion completa), el decodificador de video DiffVAE o convolucional causal, y el VAE de audio con vocoder. Todo el pipeline corre en dispositivo, sin depender de GPU convencionales.
-
-Es relevante porque demuestra la viabilidad de modelos generativos de video con audio de gran tamano sobre aceleradores no-NVIDIA, y porque el modelo base LTX-2.5 destilado ofrece una receta de inferencia muy eficiente (8+3 pasos) con salida hasta 1080p y duraciones de hasta 5 segundos (10 segundos a 540p). La licencia es la LTX-2.x Community License Agreement, no estandar OSI.
+Su relevancia es acotada pero concreta: habilita la inferencia de un DiT de 22B con acompanamiento de audio sobre aceleradores Tenstorrent (no CUDA) con un despliegue declarativo (`tt serve raahemnabeel/ltx-2.5`) y una API HTTP compatible con rutas de generacion de video. El repo pesa 4,3 GB (manifiesto y artefactos de despliegue), pero los pesos se descargan aparte desde `Lightricks/LTX-2.5` (unos 75 GB, repo con acceso restringido).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT conjunto audio-video de 48 bloques (4096 ocultas, 32 cabezas) + codificador de texto Gemma-4 12B + decodificador de video DiffVAE / conv causal + VAE mel + vocoder BWE + duration head |
-| Parametros totales | 22B (checkpoint destilado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | LTX-2.x Community License Agreement (no OSI) |
-| Formato de pesos | safetensors (repo de 4,3 GB en el Hub; pesos completos del modelo base ~75 GB en `Lightricks/LTX-2.5`) |
+| Arquitectura | DiT audio-video de 48 bloques (hidden 4096, 32 cabezas) con codificador de texto Gemma-4 12B, decodificador de video DiffVAE / convolucional causal, VAE mel + vocoder BWE y cabecera de duracion (duracion automatica del clip) |
+| Parametros totales | 22 000 millones (checkpoint destilado de Lightricks/LTX-2.5) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de difusion; el contexto efectivo depende de la secuencia del codificador de texto) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos sin modificar; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponibles (el codificador de texto es Gemma-4 12B, multilingu: no se especifican idiomas de prompts) |
+| Licencia | LTX-2.x Community License Agreement (licencia "other", enlace: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x) |
+| Formato de pesos | No disponible en la informacion proporcionada (se sirven los ficheros del repo Lightricks/LTX-2.5; empaquetado con tt-model-manager 0.1.0, manifest schema 5.1) |
 
 ## Arquitectura y entrenamiento
+La arquitectura del modelo base es un DiT conjunction audio-video de 48 bloques con dimension oculta de 4096 y 32 cabezas de atencion; el checkpoint es la variante destilada de 22B de Lightricks/LTX-2.5. La inferencia se divide en dos etapas: una desruidizacion a media resolucion y un refinado a resolucion completa tras un upsampling de latentes x2. Acompanan al DiT un codificador de texto Gemma-4 de 12B, un decodificador de video (DiffVAE o convolucional causal), un VAE mel con vocoder BWE para el audio, y una cabecera de duracion que decide la longitud del clip.
 
-El modelo es un transformer de difusion (DiT) que procesa conjuntamente latentes de video y de audio. El backbone consta de 48 bloques con dimension oculta de 4096 y 32 cabezas de atencion. El codificador de texto es Gemma-4 de 12B de parametros. La generacion de video usa un esquema de dos etapas: una primera pasada de denoise a media resolucion, seguida de un upsample 2x del latente y una etapa de refine a resolucion completa. El decodificador de video es un DiffVAE o una convolucion causal, y el audio se genera mediante un VAE mel mas un vocoder BWE. Una duration head decide la longitud del clip de forma automatica.
-
-El perfil por defecto sigue la receta `ltx_pipelines.distilled` de upstream (ltx-pipelines 1.4 o posterior): salida a 1536x1024, horario destilado de 8+3 pasos con muestreador Euler ancestral en ambas etapas, semilla 10 y 24 fps. El modelo base es una destilacion del LTX-2.5 completo; no se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron RLHF o DPO. El port a Tenstorrent usa el pipeline `tt_dit` de LTX con la ruta de texto Gemma-4 de LTX-2.5 y se empaqueta con `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1).
+Esta ficha corresponde a un port para hardware Tenstorrent: el trabajo del autor es la integracion con la pila TTNN (`tt_dit`, pipeline `models/tt_dit/pipelines/ltx`) y la ruta de texto LTX-2.5 Gemma-4, junto con el empaquetado via tt-model-manager. No se describe entrenamiento adicional, dataset, numero de tokens ni procesos de RLHF/DPO; el checkpoint destilado procede del pipeline oficial de Lightricks y los pesos no se han modificado. La receta por defecto sigue el perfil `ltx_pipelines.distilled` con planificador destilado de 8+3 pasos y muestreador Euler ancestral en ambas etapas, seed 10 y 24 fps.
 
 ## Capacidades
-
-- Generacion de video a partir de texto (text-to-video) con audio estereo sincronizado.
-- Generacion condicionada por imagen: primer fotograma, ultimo fotograma o keyframes intermedios (image-text-to-video).
-- Generacion de audio integrada: banda sonora estereo alineada con el video, con vocoder y modelo de audio VAE.
-- Seleccion automatica de duracion mediante duration head (clips de hasta 5 s en 720p-1080p, hasta 10 s a 540p).
-- Resoluciones soportadas: 1536x1024 por defecto, 960x576 en el ejemplo de 540p, rango 720p-1080p.
-- Reproducibilidad determinista: misma peticion y misma semilla producen el mismo archivo.
-- Servidor HTTP propio con API REST (`/v1/health`, `/v1/videos/generations`, descarga de resultados).
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo generativo de medios, no un LLM conversacional.
+- Generacion de video corto a partir de prompt de texto (image-text-to-video), con salida por defecto de 1536x1024 y clips de hasta 5 s en el rango 720p-1080p, o hasta 10 s a 540p.
+- Generacion simultanea de audio estereo sincronizado (banda sonora) mediante VAE mel + vocoder BWE.
+- Condicionamiento por imagen: primer fotograma, ultimo fotograma o keyframes interiores, ademas del prompt de texto.
+- Duracion automatica del clip mediante la cabecera de duracion (los ejemplos muestran 2,7 s, 3,4 s y 4,4 s segun el prompt).
+- Reproducibilidad por semilla: la misma peticion con la misma semilla produce el mismo archivo.
+- Ejecucion integra en dispositivo Tenstorrent p300x2 (codificador de texto, DiT, decodificadores de video y audio).
+- API HTTP con rutas `/v1/health`, `/v1/videos/generations` y `/v1/videos/generations/{id}/download` para generacion asincrona con consulta de estado.
+- Concurrencia: una peticion cada vez ("one request at a time").
+- No se documentan capacidades de tool calling, agentes, razonamiento textual ni control del lenguaje natural: el modelo no es un LLM conversacional que se exponga como tal.
 
 ## Casos de uso
-
-- Generacion de clips cortos para redes sociales: el modelo produce videos de 2-5 segundos con audio en 1536x1024 a partir de un prompt, adecuado para contenido vertical u horizontal de formato corto con banda sonora ya incluida.
-- Prototipado de storyboards animados: a partir de keyframes intermedios y primer/ultimo fotograma se pueden generar transiciones coherentes para previsualizar secuencias antes de produccion.
-- Creacion de ambientes sonoros y video de stock sintetico: escenas como naturaleza, oficinas o paisajes con audio ambiental sincronizado (pajaros, oleaje, maquinaria) sin necesidad de grabacion.
-- Demostraciones de capacidades en hardware no-NVIDIA: el paquete sirve para evaluar el rendimiento de Tenstorrent p300x2 en cargas de difusion de video, comparando latencia y throughput frente a GPU.
-- Investigacion en generacion conjunta audio-video: el pipeline completo (Gemma-4, DiT de dos etapas, VAE de audio, vocoder) permite estudiar la alineacion audio-video y la influencia de la duration head.
-- Generacion de material para doblaje o localizacion: clips con audio sincronizado pueden servir como base para experimentos de sustitucion de voz o traduccion, aunque el modelo no soporta idiomas declarados.
-- Pruebas de integracion de servidores de inferencia: la API REST y el arranque via `tt serve` permiten validar pipelines de orquestacion con Docker y cache de kernels compilados.
+- Generacion de clips cortos de stock audiovisual: crear planos breves de 2,7 a 5 s con sonido sincronizado (confirmado en los ejemplos: zorro en la nieve, pajarillo, barista, faro) para bancos de video o piezas de redes sociales, evitando el proceso de doblaje o Foley.
+- Prototipado de guion grafico (storyboard) con audio: a partir de un prompt y un primer fotograma, obtener un plano de referencia con ambiente sonoro coherente (viento, surf, conversacion de fondo) para validar escenas antes de la produccion real.
+- Animacion de keyframes en publicidad y e-commerce: condicionar con un ultimo fotograma o keyframes interiores para interpolar movimiento entre imagenes fijas de producto y anadir efectos sonoros ambientales.
+- Generacion de video de 10 s a 540p para pruebas de concepto: usar la configuracion de 960x576/5 s (o 10 s a 540p segun la intencion de uso declarada) para evaluar ritmo y narrativa en piezas breves sin incurrir en el coste de 1080p.
+- Evaluacion y portabilidad de pipelines de difusion AV sobre aceleradores no CUDA: el paquete permite a ingenieros de infraestructura validar la fidelidad del port TTNN comparando las muestras reproducidas (misma seed, mismo archivo) frente a la implementacion de referencia.
+- Demostraciones de investigacion en evento o laboratorio: el despliegue de un solo comando (`tt serve raahemnabeel/ltx-2.5`) con API HTTP y generacion asincrona facilita entornos de demostracion donde el hardware disponible es Tenstorrent p300x2 y no hay GPUs NVIDIA.
+- Sintesis de ambiente sonoro para escenas generadas: usar los audios de los ejemplos (pasos en nieve, himno de olas, lluvia y truenos) como referencia para pipelines de doblaje y mezcla de audio en video generativo.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-## Requisitos de hardware
+Los unicos datos de rendimiento documentados son operativos: el primer arranque compila kernels para el dispositivo y tarda varios minutos; los arranques posteriores con cache de kernels en disco tardan aproximadamente 4,5 minutos; el proceso del servidor mide unos 105 GB de RAM de host en estado listo y se estabiliza en torno a 120 GB al servir varios lienzos.
 
-- Hardware objetivo: dos aceleradores Tenstorrent p300x2 (no es ejecutable en GPU convencional con este paquete).
-- VRAM/espacio en chip: no disponible como cifra de VRAM; el modelo se distribuye entre los dos p300x2 y pagina pesos a RAM del host entre etapas.
-- RAM del host: aproximadamente 125 GB para el perfil por defecto (unos 105 GB al estar listo, estabilizandose en ~120 GB al servir varios canvas).
-- Disco: unos 75 GB para los pesos del modelo base `Lightricks/LTX-2.5` (siete archivos, repo con gated access) mas unos 30 GB para la cache de kernels compilados en el primer arranque.
+## Requisitos de hardware
+- Hardware objetivo declarado: Tenstorrent p300x2. No se documenta ejecucion en GPU NVIDIA, CPU ni otros aceleradores.
+- VRAM/memoria: el peso de los pesos se descarga en host y se pagina a los chips durante las etapas; se recomiendan unos 125 GB de RAM de host para el perfil por defecto (medido: ~105 GB en reposo, ~120 GB sirviendo).
+- Disco: aproximadamente 75 GB para los pesos de `Lightricks/LTX-2.5` (siete ficheros de un repo con acceso restringido que requiere aceptar la licencia en el Hub y `hf auth login`) y unos 30 GB adicionales para la cache de kernels compilados.
 - Hugepages: 1 GB montado en `/dev/hugepages-1G`.
-- Software: Docker, Tenstorrent CLI (`tt`, instalable con `uv tool install tenstorrent`) o `tt-model` directamente; `tt-model-manager` 0.1.0.
-- Despliegue: `tt serve raahemnabeel/ltx-2.5` o `tt-model serve raahemnabeel/ltx-2.5`; servidor HTTP en el puerto 20000 (o el siguiente libre).
-- Arranque: el primer boot compila kernels (varios minutos); los arranques posteriores tardan unos 4,5 minutos gracias a la cache.
-- Latencia y throughput: no disponibles; el modelo procesa una peticion a la vez segun la model card.
+- Contenedor: Docker obligatorio; el despliegue se realiza con `tt serve raahemnabeel/ltx-2.5` o `tt-model serve`, que descarga la imagen y los pesos y arranca un servidor HTTP en el puerto 20000 (o el siguiente libre).
+- Herramientas: Tenstorrent CLI (`uv tool install tenstorrent`) para la via `tt serve`, o `tt-model` directamente.
+- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no disponibles para este paquete; solo se documenta el servidor HTTP propio del modelo empaquetado con tt-model-manager 0.1.0 (schema 5.1).
+- Latencia y throughput: no disponibles mas alla del tiempo de arranque indicado; no se publican tiempos por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perfil de salida | Licencia | Disponibilidad en este port |
 |---|---|---|---|---|---|
-| LTX-2.5 (este port, raahemnabeel) | 22B (destilado) | clips de hasta 5 s (10 s a 540p) | Tenstorrent p300x2 | LTX-2.x Community License | Hugging Face, repo de 4,3 GB |
-| Lightricks/LTX-2.5 (upstream) | 22B (destilado) | clips de hasta 5 s (10 s a 540p) | GPU (no especificado en la informacion) | LTX-2.x Community License | Hugging Face, gated |
-| Alternativas de video generativo con audio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| raahemnabeel/ltx-2.5 (este) | 22B (destilado) | No disponible | Video + audio sincronizado, hasta 5 s 720p-1080p / 10 s 540p | LTX-2.x Community License Agreement | Solo Tenstorrent p300x2 |
+| Lightricks/LTX-2.5 (referencia) | 22B (destilado) | No disponible | Mismo modelo base, pesos originales | LTX-2.x Community License Agreement | Repo gated en Hugging Face; no se detalla hardware |
+| No disponible | - | - | - | - | - |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos competidores en la informacion proporcionada para establecer una comparativa cuantitativa.
+La comparativa con otros modelos de difusion video+audio de tamano equivalente (por ejemplo, alternativas de la familia LTX u otros DiT audio-video) no puede completarse con los datos proporcionados; no se aportan metricas ni caracteristicas de terceros.
 
 ## Limitaciones y advertencias
-
-- El paquete esta atado a hardware Tenstorrent p300x2; no es portable a GPU NVIDIA/AMD sin un port distinto.
-- La licencia LTX-2.x Community License Agreement no es una licencia open source OSI; revisar los terminos antes de uso comercial.
-- El modelo base `Lightricks/LTX-2.5` esta gated en Hugging Face: es necesario aceptar la licencia y autenticarse con `hf auth login` antes de descargar los pesos.
-- Duracion maxima limitada: hasta 5 s en 720p-1080p y 10 s a 540p; no apto para videos largos.
-- Una peticion simultanea: el servidor procesa un trabajo a la vez, lo que limita el throughput en produccion.
-- Riesgo de alucinacion visual y sonora: como modelo generativo, puede producir artefactos, incoherencias temporales o audio mal sincronizado; los ejemplos de la model card son salidas no editadas pero seleccionadas.
-- Idiomas soportados no declarados; no hay garantia de comprension multilingue de prompts.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- No es un LLM: no soporta tool calling, agentes ni razonamiento multi-paso.
-- Requiere gran cantidad de RAM de host (~125 GB) y disco (~105 GB entre pesos y cache), lo que encarece el despliegue.
-- El primer arranque implica compilacion de kernels y puede tardar varios minutos.
+- Clips cortos: la intencion de uso declarada limita a 5 s en 720p-1080p y 10 s a 540p; no es un modelo de video largo.
+- Solo una peticion concurrente: no es adecuado para servidores de alta concurrencia sin escalado horizontal.
+- Hardware especifico: requiere Tenstorrent p300x2 con 1 GB hugepages, Docker y unos 125 GB de RAM de host; no hay soporte documentado para GPU NVIDIA, CPU u otros aceleradores.
+- Repositorio de pesos con acceso restringido: hay que aceptar la licencia de `Lightricks/LTX-2.5` en el Hub y autenticarse (`hf auth login`) antes de descargar; el repo de este port no contiene los pesos.
+- Licencia comunitaria: la LTX-2.x Community License Agreement no es una licencia OSI de codigo abierto; hay que revisar sus terminos (incluidas posibles restricciones de uso comercial y de redistribucion) en el enlace oficial antes de desplegar en produccion.
+- Port comunitario: el propio autor lo describe como "a community bring-up"; no hay garantia de soporte empresarial ni de fidelidad numerica frente a la implementacion de referencia mas alla de las muestras reproducidas.
+- Riesgo de alucinacion e inconsistencias visuales/audio: como todo modelo generativo de difusion, las salidas pueden contener artefactos, incoherencias fisicas o audio no sincronizado con la accion; los ejemplos publicados son salidas no editadas que conviene inspeccionar antes de uso publicitario.
+- Sesgos: no se documenta analisis de sesgos en la informacion disponible; el filtrado de prompts y la revision de contenido generado son responsabilidad del operador.
+- Idiomas: los idiomas de los prompts no estan especificados ("no disponibles"), aunque el codificador de texto es Gemma-4 12B.
+- No se publican benchmarks de calidad ni de latencia; la evaluacion comparativa con otras soluciones debera hacerse mediante pruebas propias sobre el mismo hardware.
+- Arranque lento en frio (compilacion de kernels) y cache de kernels de ~30 GB en disco: hay que prever espacio y tiempo en entornos efimeros.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/raahemnabeel/ltx-2.5
 - Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Licencia LTX-2.x: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x
-- Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Muestras de video: https://huggingface.co/raahemnabeel/ltx-2.5/resolve/main/samples/fox_snow.mp4 (y el resto de archivos en `samples/`)
+- Licencia LTX-2.x Community License Agreement: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x
+- Herramienta de empaquetado tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Requisitos previos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Muestras de video generadas: https://huggingface.co/raahemnabeel/ltx-2.5/resolve/main/samples/fox_snow.mp4, https://huggingface.co/raahemnabeel/ltx-2.5/resolve/main/samples/hummingbird.mp4, https://huggingface.co/raahemnabeel/ltx-2.5/resolve/main/samples/forest_valley.mp4, https://huggingface.co/raahemnabeel/ltx-2.5/resolve/main/samples/barista.mp4, https://huggingface.co/raahemnabeel/ltx-2.5/resolve/main/samples/lighthouse_storm.mp4, https://huggingface.co/raahemnabeel/ltx-2.5/resolve/main/samples/ocean_540p.mp4

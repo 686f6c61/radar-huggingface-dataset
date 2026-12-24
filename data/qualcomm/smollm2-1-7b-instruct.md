@@ -2,92 +2,94 @@
 
 ## Resumen
 
-SmolLM2-1.7B-Instruct es la variante instruction-tuned del modelo SmolLM2 desarrollado por Hugging Face, empaquetada y optimizada por Qualcomm para inferencia en dispositivo (on-device) sobre plataformas Snapdragon. El modelo original es un transformer decoder-only de 1.700 millones de parametros, entrenado para tareas conversacionales y de seguimiento de instrucciones, y esta publicado bajo licencia Apache 2.0.
+qualcomm/SmolLM2-1.7B-Instruct es una exportacion optimizada del modelo SmolLM2-1.7B-Instruct de Hugging Face TB, publicada por Qualcomm en su repositorio de Hugging Face. Se trata de un modelo de lenguaje de 1.700 millones de parametros ajustado para instrucciones y conversacion, orientado a inferencia en dispositivo (on-device) sobre plataformas Snapdragon y Dragonwing de Qualcomm. El repositorio incluye artefactos ya compilados (w4a16) para los runtimes Genie y GenieX de Qualcomm, lo que permite desplegarlo sin pasar por el proceso de conversion.
 
-Este repositorio concreto no contiene los pesos en formato PyTorch estandar, sino artefactos pre-exportados y compilados con Qualcomm AI Hub Workbench (QAIRT 2.50) para su despliegue mediante los runtimes Genie y GenieX en chipsets moviles y de PC. La cuantizacion aplicada es w4a16 (pesos a 4 bits, activaciones a 16 bits), orientada a reducir el consumo de memoria y energia en NPU/CPU de Qualcomm.
+El modelo resuelve el problema de ejecutar un LLM de tamanio mediano en movil, PC con Snapdragon X y placas embebidas de Qualcomm, donde el limite es la memoria y la eficiencia energetica mas que la capacidad de computo. Su relevancia actual radica en que Qualcomm mantiene exportaciones versionadas (v0.70.0, QAIRT 2.51) para una lista amplia de chipsets concretos, lo que facilita la integracion en aplicaciones Android y en dispositivos con NPU/Hexagon.
 
-Su relevancia actual radica en que permite ejecutar un LLM de 1,7B parametros de forma local en telefonos y portatiles con Snapdragon, sin depender de la nube, con las ventajas de privacidad y latencia que ello implica. Es, por tanto, una pieza de infraestructura de despliegue mas que un modelo nuevo: la innovacion esta en el proceso de exportacion y compilacion para hardware especifico.
+La ficha se refiere exclusivamente a esta exportacion de Qualcomm; los detalles de arquitectura y entrenamiento heredan de SmolLM2-1.7B-Instruct, aunque la model card de este repositorio no los documenta de forma explicita. La identificacion del paper asociado en las etiquetas es arxiv:2502.02737.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B-Instruct; no detallada en la model card) |
 | Parametros totales | 1.700 millones (1,7B) |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits) en los artefactos pre-exportados |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | w4a16 (exportaciones incluidas); el repositorio indica que se puede exportar con configuraciones personalizadas via ai-hub-models |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Artefactos compilados para Genie / GenieX (QAIRT 2.50); no safetensors ni GGUF en este repositorio |
+| Formato de pesos | artefactos pre-exportados para Genie y GenieX/QAIRT (.zip por chipset); libreria declarada: pytorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de SmolLM2-1.7B-Instruct de Hugging Face: un transformer decoder-only denso de 1,7B parametros, ajustado por instrucciones sobre el modelo base SmolLM2. La model card de este repositorio no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos corresponden a la model card original de Hugging Face, no incluida aqui.
+La model card de esta exportacion no describe la arquitectura interna ni el proceso de entrenamiento: se limita a indicar que el modelo es una variante ajustada para instrucciones de SmolLM2-1.7B-Instruct, basada en la implementacion publicada por Hugging Face TB en `HuggingFaceTB/SmolLM2-1.7B-Instruct`. El dato disponible es que se trata de un modelo denso de 1,7B parametros con ajuste para seguimiento de instrucciones y tareas conversacionales.
 
-La contribucion tecnica de este repositorio es el pipeline de exportacion: Qualcomm AI Hub Models compila el grafo del modelo, aplica cuantizacion w4a16 y genera binarios especificos por chipset y runtime (Genie y GenieX). Se ofrece tanto la descarga de artefactos precompilados para chipsets concretos como la posibilidad de reexportar con pesos personalizados, formas de entrada a medida y configuraciones de dispositivo y runtime propias mediante la libreria de Python de AI Hub Models.
+Lo especifico de este repositorio es la capa de compilacion y diseno de ejecucion para hardware Qualcomm. Qualcomm AI Hub Workbench se encarga de compilar, perfilar y evaluar el modelo, y Qualcomm AI Hub Models (version v0.70.0) proporciona la libreria para exportar con configuraciones propias. Las exportaciones entregadas usan precision w4a16 (pesos en 4 bits y activaciones en 16 bits) sobre QAIRT 2.51 y se ofrecen en dos variantes de runtime: Genie y GenieX/QAIRT.
 
 ## Capacidades
 
-- Generacion de texto conversacional y seguimiento de instrucciones (variante Instruct).
-- Razonamiento basico y respuesta a preguntas en formato multi-turno.
-- Generacion de codigo y tareas de transformacion de texto, dentro de las limitaciones de un modelo de 1,7B.
-- Inferencia local en dispositivo sobre chipsets Snapdragon, sin conexion a la nube.
-- Despliegue mediante los runtimes Genie y GenieX (este ultimo con soporte QAIRT).
-- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles; el pipeline declarado es text-generation.
+- Generacion de texto y conversacion multi-turno con ajuste para instrucciones.
+- Seguimiento de instrucciones en tareas de formato y transformacion de texto.
+- Generacion y explicacion de codigo basica (heredada del modelo base; no documentada en esta model card).
+- Razonamiento y resolucion de problemas de complejidad baja-media (heredado del modelo base; no documentado en esta model card).
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento de multiples pasos: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles (pipeline declarado: text-generation).
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales offline en aplicaciones moviles: el modelo se integra mediante GenieX en telefonos con Snapdragon 8 Elite, permitiendo respuestas locales sin enviar datos del usuario a servidores externos.
-- Autocompletado y redaccion asistida en teclados y apps de productividad: la cuantizacion w4a16 reduce el consumo de memoria lo suficiente para convivir con el resto de procesos del sistema en un dispositivo movil.
-- Clasificacion y resumen de texto en el borde (edge): suitable para procesar notas, correos o mensajes localmente en portatiles Snapdragon X Elite, preservando la privacidad del contenido.
-- Prototipado de funciones de IA generativa en PC con Windows on Snapdragon: el desarrollador puede descargar el artefacto GenieX precompilado y validar la experiencia de usuario antes de invertir en infraestructura cloud.
-- Filtrado y moderacion de contenido en dispositivo: un modelo pequeno y rapido puede preclasificar texto en el propio terminal y reducir el trafico hacia servicios centrales.
-- Demos y evaluaciones de hardware: Qualcomm AI Hub permite perfilar el modelo en dispositivos alojados para medir latencia y throughput antes de comprometerse con un chipset objetivo.
-- Fine-tuning y reexportacion: equipos con un checkpoint ajustado pueden usar la libreria de AI Hub Models para compilar su propia variante con formas de entrada y configuracion de dispositivo personalizadas.
+- Asistente conversacional en aplicaciones Android: el modelo se despliega con Genie/GenieX sobre el chipset del telefono y responde sin salida a red, lo que permite asistentes offline con coste marginal cero y latencia de red inexistente. La idoneidad viene de las exportaciones w4a16 ya listas para chipsets como Snapdragon 8 Elite y Snapdragon 8 Elite Gen 5 for Galaxy.
+- Resumen y reescritura de texto en movil: integrado en un flujo de notas o correo, el modelo reformula y condensa contenido sin enviar datos del usuario a la nube, lo que reduce la exposicion de datos personales y el consumo de red.
+- PCs con Snapdragon X: en portatiles con X Elite, X Plus 8-Core o X2 Elite se despliega como asistente local del sistema, con los paquetes GenieX/QAIRT proporcionados para QAIRT 2.51. Es adecuado porque el NPU de estos chipsets esta soportado de forma explicita en los listados de descarga.
+- Dispositivos industriales y embebidos: las placas Qualcomm SA8775P, Dragonwing IQ-8275 e IQ-9075 figuran entre los destinos soportados, lo que permite asistente de operador, generacion de informes y traduccion de instrucciones en entornos donde no hay conectividad fiable.
+- Clasificacion y extraccion de informacion estructurada en local: con prompts de plantilla se puede convertir texto libre en JSON o campos tabulados dentro de la app, sin depender de un servicio externo; adecuado porque el modelo de 1,7B cabe en memoria movil en w4a16.
+- Prototipado y evaluacion de modelos on-device: mediante ai-hub-models v0.70.0 se pueden exportar variantes con configuraciones personalizadas y perfilarlas en Qualcomm AI Hub Workbench, lo que sirve para medir latencia y memoria reales antes de un despliegue en produccion.
+- Generacion asistida de texto corto en interfaz de usuario: sugerencias de respuesta y autocompletado en teclados y mensajeria, donde el coste por invocacion debe ser minimo y la generacion debe operar dentro del presupuesto de energia del dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la pagina de Qualcomm AI Hub para consultar metricas de rendimiento por dispositivo, pero no incluye cifras concretas en el texto proporcionado.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K ni otros) en la informacion disponible de esta exportacion. La model card menciona una seccion "performance summary" con detalles de rendimiento por dispositivo, pero los valores concretos no aparecen en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: con cuantizacion w4a16, los pesos de un modelo de 1,7B ocupan del orden de 1 GB o menos; el consumo real depende del runtime y de la longitud de contexto, dato no disponible.
-- Chipsets soportados en los artefactos precompilados: Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X2 Elite, Snapdragon X Elite, Qualcomm Dragonwing IQ-8275, Qualcomm SA8775P y Qualcomm Dragonwing IQ-9075.
-- GPU de escritorio (A100, H100, RTX 4090): no aplica a estos artefactos; estan pensados para NPU/CPU de Qualcomm. Para ejecutar el modelo original en GPU convencional habria que usar el repositorio de Hugging Face con formatos estandar.
-- Despliegue: GenieX (recomendado), Genie (soporte previsto para deprecarse), Qualcomm AI Hub Workbench y la libreria ai-hub-models para exportacion personalizada.
-- Latencia y throughput: no disponibles en la informacion proporcionada; se remite a la pagina de AI Hub del modelo.
+- VRAM/memoria estimada para inferencia: en w4a16, los pesos de 1,7B parametros ocupan aproximadamente 0,85 GB a 4 bits, mas activaciones y cache KV; el pico real depende de la longitud de contexto y de la implementacion, ambos no disponibles.
+- GPU recomendadas: las GPU de escritorio no son el destino previsto. Los chipsets objetivo son Snapdragon 8 Elite, Snapdragon 8 Elite For Galaxy, Snapdragon 8 Elite Gen 5 For Galaxy, Snapdragon 8 Elite Gen 6 y Gen 6 Extreme, Snapdragon X Elite, X Plus 8-Core, X2 Elite, Qualcomm Dragonwing IQ-8275, IQ-9075 y Qualcomm SA8775P.
+- Cabe en GPU de consumo: la model card no menciona GPU de consumo; el soporte declarado es para NPU/Hexagon de Qualcomm. No disponible para RTX 4090 ni similares en esta exportacion.
+- Opciones de despliegue: Genie runtime (con aviso de que su soporte se declarara obsoleto proximamente), GenieX/QAIRT, Qualcomm AI Hub Workbench para compilacion y perfilado, y la libreria ai-hub-models v0.70.0 para exportacion personalizada. No se documentan vLLM, llama.cpp, Ollama ni TGI para estos artefactos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque de despliegue |
+| Modelo | Parametros | Contexto | Licencia | Destino principal |
 |---|---|---|---|---|
-| SmolLM2-1.7B-Instruct (Qualcomm) | 1,7B | no disponible | Apache 2.0 | On-device Snapdragon, w4a16, Genie/GenieX |
-| SmolLM2-1.7B-Instruct (Hugging Face) | 1,7B | no disponible | Apache 2.0 | Pesos PyTorch/safetensors, GPU y CPU genericas |
-| Otros modelos pequenos comparables | no disponible | no disponible | no disponible | no disponible |
+| qualcomm/SmolLM2-1.7B-Instruct | 1,7B | no disponible | Apache 2.0 | On-device en chipsets Qualcomm (Genie/GenieX) |
+| HuggingFaceTB/SmolLM2-1.7B-Instruct | 1,7B | no disponible en esta ficha | Apache 2.0 | Inferencia general en PyTorch/transformers |
+| Otros modelos de 1-2B para on-device | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion relevante es contra el checkpoint original de Hugging Face: mismos parametros y licencia, pero distinto formato y objetivo de hardware. No se dispone de datos de benchmarks para comparar rendimiento numerico entre ambos.
+La comparacion relevante es con el original de Hugging Face TB: misma familia, mismo numero de parametros y misma licencia, pero la exportacion de Qualcomm anade artefactos compilados por chipset y runtime de ejecucion en NPU. No se dispone de datos para comparar rendimiento numerico entre ambos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 1,7B parametros: capacidad de razonamiento y conocimiento factual limitada en comparacion con modelos de mayor tamano; riesgo de alucinacion en preguntas abiertas o especializadas.
-- Sesgos: no se documentan en la informacion proporcionada; cabe esperar los sesgos heredados de los datos de entrenamiento del modelo original.
-- Idiomas: no se especifican los idiomas soportados en este repositorio.
-- Contexto: la longitud de contexto no se indica en la model card de Qualcomm; debe consultarse la del modelo original antes de disenar aplicaciones con entradas largas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo original y de los runtimes de Qualcomm (Genie/GenieX) por separado.
-- Genie tiene soporte previsto para deprecarse; las integraciones nuevas deberian usar GenieX.
-- Los artefactos estan atados a chipsets y versiones de SDK concretos (QAIRT 2.50); cambios de firmware o de SDK pueden requerir reexportacion.
-- No hay datos publicados de benchmarks ni de latencia en este repositorio, lo que dificulta estimar el rendimiento antes de probar en dispositivo.
+- Sesgos conocidos: no documentados en la model card de esta exportacion.
+- Riesgo de alucinacion: inherente a un modelo de 1,7B con ajuste de instrucciones; no hay evaluaciones de fidelidad publicadas aqui.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados figuran como no disponibles; conviene verificarlos en la documentacion del modelo base antes de usarlo en produccion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; se deben mantener los avisos de licencia y de atribucion correspondientes. Las marcas Qualcomm, Snapdragon y Dragonwing estan sujetas a sus propias condiciones de uso.
+- Dependencia de version: los artefactos Genie se vinculan a QAIRT 2.51 y a ai-hub-models v0.70.0; versiones distintas pueden requerir reexportar.
+- Aviso de deprecacion: la model card indica que el soporte de Genie sera obsoleto proximamente, por lo que las nuevas integraciones deberian orientarse a GenieX/QAIRT.
+- Los artefactos estan empaquetados por chipset: usar el paquete correspondiente al hardware destino, ya que no son intercambiables entre plataformas.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion de la comunidad sobre estos artefactos concretos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/qualcomm/SmolLM2-1.7B-Instruct
-- Modelo original: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/smollm2_1_7b_it
-- Libreria AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.66.0/src/qai_hub_models/models/smollm2_1_7b_it
+- Hugging Face: https://huggingface.co/qualcomm/SmolLM2-1.7B-Instruct
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
+- Libreria Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/smollm2_1_7b_it
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
 - Quickstart de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
 - Tutorial LLM-on-Genie: https://github.com/qualcomm/ai-hub-apps/tree/main/tutorials/llm_on_genie
-- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Paper de referencia (arxiv:2502.02737): https://arxiv.org/abs/2502.02737
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
+- Paper referenciado (arxiv): https://arxiv.org/abs/2502.02737
+- Registro en Qualcomm: https://myaccount.qualcomm.com/signup
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

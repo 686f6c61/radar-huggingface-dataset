@@ -2,89 +2,95 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-195-comfyui-workflows no es un modelo de IA en el sentido estricto, sino un repositorio de flujos de trabajo de ComfyUI publicados por el creador de contenido AI-KSK como material complementario del episodio 195 de su serie de tutoriales en video. El repositorio contiene ficheros JSON de workflow que orquestan modelos de la familia Z-Image (Base y Turbo, en sus variantes 2602 y 2603) para generacion de imagenes, incluyendo tecnicas de aceleracion mediante LoRA y control mediante ControlNet con renderizado segmentado por niveles de ruido.
+AI-KSK/ksk-video-195-comfyui-workflows no es un modelo de IA, sino un repositorio de grafos de ComfyUI publicados por AI-KSK como material del episodio 195 de su serie de tutoriales sobre generacion de video e imagen con IA. El repositorio contiene tres ficheros JSON de workflow (151 nodos en total) y seis imagenes de portada, y su contenido encadena modelos de tercera persona de la familia Z-Image (Z-Image Turbo y Z-Image Base con LoRA de destilacion) para generacion y restauracion de imagenes a partir de prompts de texto y, opcionalmente, imagenes de entrada.
 
-El repositorio no incluye pesos de modelo, no define una arquitectura propia ni aporta datos de entrenamiento. Su valor es practico: reproduce configuraciones de inferencia concretas (2, 4 y 8 pasos con LoRA de aceleracion; ControlNet con dos etapas de ruido) que el autor compara en el tutorial asociado. Cualquier uso requiere disponer previamente de los modelos Z-Image referenciados en el entorno de ComfyUI.
+El interes practico esta en la configuracion: los grafos comparan LoRA de aceleracion destiladas de 2, 4 y 8 pasos de las versiones 2602 y 2603, y aplican ControlNet Union 2.1 con renderizado segmentado en franjas de alto y bajo ruido. El repositorio no redistribuye pesos ni entrena modelos: solo aporta el cableado, los ajustes y el registro de lo que fallo en los experimentos.
 
-Por tanto, esta ficha documenta un artefacto de configuracion reproducible, no un modelo entrenado. Los campos tecnicos propios de un modelo (parametros, contexto, licencia, benchmarks) no son aplicables y se marcan como no disponibles.
+Al ser un paquete de workflows y no un modelo, las filas de arquitectura, parametros y contexto de la tabla siguiente no son aplicables en sentido estricto y se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI, no contiene modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (ficheros JSON de workflow ComfyUI; sin safetensors ni GGUF) |
+| Arquitectura | No disponible (el repositorio contiene grafos de ComfyUI, no un modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian pesos en safetensors bf16 de terceros) |
+| Idiomas soportados | Ingles y chino (etiquetas `en`, `zh`) |
+| Licencia | Apache-2.0 para los grafos y notas; los modelos referenciados tienen sus propias condiciones |
+| Formato de pesos | El repositorio no contiene pesos; los grafos resuelven ficheros `.safetensors` de terceros junto al JSON de workflow |
+| Tamano del repositorio | 0,0 GB |
+| Numero de workflows | 3 |
+| Numero de nodos | 151 en total |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado ni pesos. Los ficheros incluidos son exportaciones de grafos de ComfyUI que referencian modelos externos de la familia Z-Image (Base y Turbo) junto con LoRA de aceleracion (variante 2603) y ControlNet (variante 2602). El contenido del repositorio se limita a tres workflows JSON y seis imagenes de portada del episodio.
+El repositorio no incluye ningun modelo entrenado. Lo que contiene son tres grafos de ComfyUI construidos sobre la familia Z-Image (Z-Image Turbo y Z-Image Base), modelos de imagen de terceros. La composicion de nodos de los grafos analizados es: `CLIPTextEncode` x20, `VAEDecode` x11, `ModelSamplingAuraFlow` x10, `String Literal` x8, `SaveImage` x8 y `LoraLoaderModelOnly` x8.
 
-Los workflows documentan dos tecnicas de inferencia: por un lado, la comparacion de LoRA de aceleracion a 2, 4 y 8 pasos frente al modelo base sin acelerar; por otro, el uso de ControlNet con renderizado en dos segmentos de ruido (alto y bajo) para mejorar el control estructural. No hay informacion sobre datos de entrenamiento, RLHF ni innovaciones de arquitectura propias, ya que el autor no entrena ningun modelo.
+Los grafos referencian estos ficheros de pesos por nombre exacto: LoRA de destilacion `Z-Image-Fun-Lora-Distill-2-Steps-2603`, `4-Steps-2602`, `4-Steps-2603`, `8-Steps-2602` y `8-Steps-2603`; el ControlNet `Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps`; y los pesos base `z_image_bf16.safetensors`, `z_image_turbo_bf16.safetensors`, `ae.safetensors` y `qwen_3_4b.safetensors` (uno de los encoders de texto). No hay datos de tokens de entrenamiento, dataset, RLHF ni DPO, porque el autor declara explicitamente que no ha entrenado los modelos.
+
+La estructura de los tres workflows es: un grafo de comparativa de LoRA de aceleracion de 2, 4 y 8 pasos (65 nodos), un grafo de ControlNet 2602 con renderizado en dos segmentos de alto y bajo ruido (45 nodos) y un grafo de ControlNet 2602 sin ese renderizado segmentado (41 nodos).
 
 ## Capacidades
 
-- Generacion de imagenes mediante los modelos Z-Image referenciados en los workflows (no incluidos en el repositorio).
-- Aceleracion de inferencia con LoRA a 2, 4 y 8 pasos (variante 2603), segun la descripcion del autor.
-- Control estructural mediante ControlNet (variante 2602) con renderizado segmentado por niveles de ruido alto y bajo.
-- Orquestacion de pipelines de difusion en ComfyUI mediante grafos JSON reproducibles.
-- No incluye capacidades de texto, codigo, vision por comprension, tool calling ni agentes.
+- Generacion de imagenes a partir de prompts de texto en ComfyUI, en flujo de una o varias pasadas.
+- Aceleracion por LoRA destilada con opciones de 2, 4 y 8 pasos, lo que permite intercambiar adaptadores sin recablear el grafo (8 nodos `LoraLoaderModelOnly`).
+- Control de estructura espacial mediante ControlNet Union 2.1 y renderizado segmentado en franjas de alto y bajo ruido.
+- Etapa dedicada de escalado y restauracion dentro del grafo.
+- Entrada opcional de una o mas imagenes fijas ademas del prompt de texto; salida en PNG.
+- No es un modelo de texto: no hay generacion de lenguaje, razonamiento, codigo, matematica, tool calling ni agentes mas alla de lo que puedan exponer los modelos Z-Image subyacentes.
+- No hay modo "thinking" ni capacidad de audio declarada. El titulo original menciona actualizaciones de modelos Z-Image, pero el repositorio solo distribuye los grafos, no los modelos.
 
 ## Casos de uso
 
-- Reproduccion de tutoriales: cargar los JSON en ComfyUI para replicar exactamente las configuraciones mostradas en el episodio 195 del canal AI-KSK.
-- Evaluacion de LoRA de aceleracion: comparar la calidad de salida a 2, 4 y 8 pasos frente al modelo base Z-Image para decidir el compromiso velocidad/calidad en un pipeline propio.
-- Control estructural con ControlNet: aplicar el flujo de dos segmentos de ruido para tareas donde la composicion geometrica debe respetarse estrictamente (por ejemplo, plantillas de producto o arquitectura).
-- Base para ajustes propios: partir de los grafos exportados y modificar nodos, samplers y pesos para adaptarlos a otros modelos de difusion compatibles con ComfyUI.
-- Formacion interna: usar los workflows como material didactico en equipos que se inician en ComfyUI y en tecnicas de aceleracion por LoRA.
-- Documentacion de referencia: conservar los JSON como registro reproducible de configuraciones que funcionan, evitando reconfigurar manualmente cada pipeline.
+- Generacion de imagenes estilizadas para b-roll de video: el grafo de comparativa permite elegir entre 2, 4 y 8 pasos de destilacion segun el presupuesto de tiempo por plano, reutilizando el mismo prompt y semilla.
+- Restauracion y escalado de material existente: la etapa dedicada de upscale/restore del grafo toma una imagen de baja resolucion y la recompone antes de la salida final.
+- Control de composicion para storyboards: con ControlNet Union 2.1 se puede fijar la estructura de un boceto o imagen de referencia y variar el estilo solo con el prompt.
+- Render por regiones con ruido diferencial: el grafo de dos segmentos de alto y bajo ruido permite estabilizar la zona de bajo ruido y dejar mas libertad creativa en la de alto ruido, util en tomas donde hay que conservar el sujeto y reinventar el fondo.
+- Prototipado de pipelines de imagen en estudios pequeños: los tres grafos exportados tal cual permiten reproducir una configuracion que se sabe que funciona y modificar solo los loaders de peso.
+- Docencia y tutoriales: el episodio 195 y sus copias ejecutables en RunningHub sirven para mostrar paso a paso como se compone el grafo, que cambia entre 2602 y 2603 y por que fallan los loaders cuando se renombran los ficheros.
+- Comparativa de LoRA de destilacion: el grafo de 65 nodos permite ejecutar una misma semilla con LoRA de 2, 4 y 8 pasos y comparar fidelidad frente a tiempo de inferencia sin repetir el cableado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona cualitativamente que la variante de 8 pasos "se aproxima al original" y que el ControlNet 2602 ofrece "mayor control", pero no se aportan metricas numericas (FID, CLIP score, SSIM ni tiempos medidos).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara que no publica medidas de tiempo de pared porque dependen de GPU, resolucion, numero de pasos y ajustes de offload, y que cualquier cifra sin esos parametros resultaria inutil.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (depende de los modelos Z-Image que se carguen en ComfyUI, no incluidos en el repositorio).
-- GPU recomendadas: no disponible; los requisitos vienen determinados por los modelos de difusion referenciados, no por los workflows.
-- Compatibilidad con GPU de consumo: no disponible por la misma razon.
-- Despliegue: ComfyUI es el unico entorno soportado por los ficheros; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a difusion de imagenes en este formato).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en el repositorio; los grafos usan pesos bf16 de Z-Image y Z-Image Turbo, ademas de LoRA y ControlNet, cuyo consumo concreto no se documenta.
+- GPU recomendadas: no disponibles; no se publica ningun modelo de tarjeta ni medicion de tiempos.
+- Encaje en GPU de consumo: no confirmado en la informacion disponible.
+- Software necesario: ComfyUI en una version reciente, los nodos `ComfyUI-Easy-Use` y `Detail Daemon`, y los pesos de terceros colocados donde los loaders los esperan.
+- Variables que afectan al rendimiento: modelo base elegido (Base o Turbo), LoRA destilada de 2, 4 u 8 pasos, resolucion de la imagen, longitud del render segmentado y ajustes de offload.
+- No se declara soporte de vLLM, Ollama ni TGI: el flujo es exclusivamente ComfyUI.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de artefacto | Contiene pesos | Licencia | Utilidad principal |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-195-comfyui-workflows | Workflows ComfyUI (JSON) | No | no disponible | Reproducir tutorial del episodio 195 |
-| Repositorios de workflows ComfyUI de otros creadores | Workflows ComfyUI (JSON) | No | variable | Configuraciones alternativas |
-| Repositorios de modelos Z-Image (Base/Turbo) | Pesos de difusion | Si | no disponible | Generacion de imagenes efectiva |
-
-No se dispone de datos para comparar rendimiento con alternativas, ya que este repositorio no ejecuta inferencia por si mismo.
+No disponible. El repositorio no es un modelo comparable con otros modelos, y la informacion proporcionada no permite contrastar estos grafos con otros paquetes de workflows.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos ni codigo de inferencia; sin los modelos Z-Image instalados en ComfyUI los workflows no funcionan.
-- Licencia no declarada: el repositorio no especifica terminos de uso, lo que impide confirmar si se permite uso comercial de los workflows o de las imagenes generadas.
-- Dependencia de versiones: los JSON estan exportados para versiones concretas de ComfyUI y nodos personalizados; cambios de version pueden romper la carga.
-- Contenido promocional: el README incluye enlaces de afiliado (RunningHub, 88API) y un codigo de invitacion; conviene revisarlos antes de usarlos en produccion.
-- Sin garantias de calidad: el autor declara explicitamente que son "workflows de tutorial, no productos empaquetados".
-- Ausencia de benchmarks: las afirmaciones de calidad (8 pasos proximo al original, mayor control) no estan cuantificadas.
-- Idiomas: la documentacion mezcla ingles y chino; no hay version en castellano.
+- Los grafos resuelven los pesos por nombre exacto de fichero. Si se renombran o se colocan en otra subcarpeta, los loaders fallan, de forma silenciosa o ruidosa segun el nodo. Es la causa mas habitual de ejecutacion fallida.
+- Apilar varios LoRA multiplica su efecto en vez de mezclarlo; conviene cargar un solo estilo o movimiento cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI: un grafo que funciona en un build puede fallar en otro sin cambiar el JSON.
+- El repositorio no redistribuye los pesos Z-Image, LoRA ni ControlNet. La licencia Apache-2.0 cubre solo los grafos y las notas del autor; el uso de los modelos referenciados se rige por sus condiciones propias.
+- No hay benchmark de rendimiento ni de calidad publicado: cualquier estimacion de latencia habria que medirla en local.
+- El titulo original de la serie es en chino y parte de la documentacion, incluido el tutorial en Bilibili, tambien lo esta; la model card en ingles resume el contenido pero no detalla los ajustes finos de cada nodo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no incluye informe de errores ni soporte del autor.
+- Los enlaces de la model card incluyen enlaces de afiliado y referidos (88API, RunningHub, Quark); no son dependencias tecnicas del workflow.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-195-comfyui-workflows
-- Tutorial en YouTube: https://youtu.be/TwKRML7UFtk
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV141Pkz4E95/
-- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-195-comfyui-workflows
-- Workflow en Civitai (ControlNet dos etapas): https://civitai.com/models/3066143
-- Workflow en Civitai (ControlNet simple): https://civitai.com/models/3066144
-- Recursos Z-Image en Quark: https://pan.quark.cn/s/7f51e959b863
-- RunningHub (post 1): https://www.runninghub.ai/post/2072999215489654784?inviteCode=rh-v1111
-- RunningHub (post 2): https://www.runninghub.ai/post/2072999215045058560?inviteCode=rh-v1111
-- RunningHub (post 3): https://www.runninghub.ai/post/2072999216232046592?inviteCode=rh-v1111
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV141Pkz4E95/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=TwKRML7UFtk
+- Copia ejecutable en RunningHub 1: https://www.runninghub.ai/post/2072999215045058560?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 2: https://www.runninghub.ai/post/2072999215489654784?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 3: https://www.runninghub.ai/post/2072999216232046592?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/7f51e959b863
+- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-195-comfyui-workflows
+- Civitai, flujo de dos segmentos de alto y bajo ruido: https://civitai.com/models/3066143
+- Civitai, ControlNet 2602: https://civitai.com/models/3066144
+- Plataforma de API enlazada en la model card (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

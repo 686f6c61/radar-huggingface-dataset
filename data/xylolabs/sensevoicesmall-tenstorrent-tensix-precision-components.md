@@ -2,81 +2,87 @@
 
 ## Resumen
 
-SenseVoiceSmall-Tenstorrent-Tensix-Precision-Components es una exportación de pesos derivada de FunAudioLLM/SenseVoiceSmall, un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por FunAudioLLM (Alibaba Group). La versión publicada por Xylolabs no contiene el modelo completo, sino componentes de precisión alternativa (proyecciones del encoder y cabeza CTC) preparados para su ejecución en aceleradores Tenstorrent Tensix (Wormhole y Blackhole).
+SenseVoiceSmall for Tenstorrent Tensix es una exportación de componentes de pesos del modelo de reconocimiento automático del habla FunAudioLLM/SenseVoiceSmall, preparada por Xylolabs para las NPU Tensix de Tenstorrent (Wormhole y Blackhole). No se trata de un modelo nuevo: es una redistribución cuantizada de las proyecciones del encoder y de la cabeza CTC en formatos de precisión reducida propietarios de la plataforma (BFP4, BFP8 y BF16), empaquetados como safetensors y organizados en carpetas por perfil de precisión.
 
-El objetivo de esta release es ofrecer operandos cuantizados en formatos propietarios BFP4, BFP8 y BF16 que permitan ejecutar la inferencia de SenseVoiceSmall sobre NPUs de Tenstorrent. El repositorio incluye dos carpetas: una con 280 proyecciones del encoder en BFP4, 281 operandos BFP8 de proyección/cabeza CTC y 281 alternativas BF16; otra con 70 capas SAN-M y la cabeza CTC en BFP8/BF16.
+El objetivo es permitir la ejecución de SenseVoiceSmall sobre aceleradores Tenstorrent, que trabajan con bloques de coma flotante de precisión configurable (block floating point). El repositorio ocupa 1,9 GB e incluye dos carpetas: una con 280 proyecciones de encoder en BFP4, 281 operandos BFP8 y 281 alternativas BF16, y otra con 70 capas SAN-M y la cabeza CTC en BFP8/BF16.
 
-Es relevante para desarrolladores que trabajen con despliegues de ASR sobre hardware Tenstorrent, ya que proporciona pesos pre-cuantizados en los formatos nativos del silicio Tensix, aunque requiere integrar la arquitectura, los operandos compartidos, el preprocesado y la decodificación de tokens por separado.
+Es relevante para desarrolladores que quieran desplegar ASR en hardware Tenstorrent sin partir del checkpoint original, aunque exige integrar la arquitectura, el preprocesado y la decodificación de tokens por separado: el repositorio solo aporta operandos de proyección y cabeza, no un pipeline ejecutable de extremo a extremo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle (modelo base SenseVoiceSmall, con capas SAN-M y cabeza CTC) |
-| Parametros totales | No disponible |
+| Arquitectura | Encoder SAN-M (SenseVoiceSmall) con cabeza CTC; exportación de componentes para NPU Tensix |
+| Parametros totales | No disponible (el repositorio solo contiene subconjuntos de pesos: 280 proyecciones BFP4, 281 operandos BFP8, 281 alternativas BF16, 70 capas SAN-M y cabeza CTC) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BFP4, BFP8, BF16 |
-| Idiomas soportados | Coreano (ko) según la model card; el modelo base SenseVoiceSmall soporta más idiomas, pero esta release declara solo ko |
-| Licencia | funasr-model-license-1.1 (código del loader de Xylolabs bajo Apache 2.0) |
+| Tipos de cuantizacion | BFP4, BFP8, BF16 (block floating point de Tenstorrent) |
+| Idiomas soportados | Coreano (ko) según metadatos del repositorio; el modelo base SenseVoiceSmall cubre más idiomas, no detallados aquí |
+| Licencia | FunASR Model Open Source License Agreement v1.1 (funasr-model-license-1.1); el loader de Xylolabs usa Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Esta release no entrena un modelo nuevo: redistribuye pesos del modelo base FunAudioLLM/SenseVoiceSmall en formatos de precisión adaptados a Tenstorrent Tensix. El modelo base es un sistema de reconocimiento automático del habla con arquitectura basada en capas SAN-M (Self-Attention with Non-autoregressive Modeling) y una cabeza CTC para decodificación no autorregresiva. La model card de esta release menciona 70 capas SAN-M en la carpeta `encoder-bfp8/`, junto con la cabeza CTC.
+El modelo base FunAudioLLM/SenseVoiceSmall es un sistema de reconocimiento de voz con encoder SAN-M (Self-Supervised Audio encoder con atención) y cabeza CTC, orientado a transcripción multilingüe. Esta exportación no reentrena el modelo: toma las proyecciones del encoder y la cabeza de clasificación y las convierte a los formatos nativos de Tenstorrent Tensix, donde las operaciones se ejecutan con bloques de coma flotante de precisión reducida (BFP4 y BFP8) y alternativas en BF16.
 
-La cuantización se ha realizado en formatos BFP (block floating point) específicos de Tensix: BFP4 y BFP8 para proyecciones y operandos del encoder, y BF16 como alternativa de mayor precisión. La model card indica que para mantener el perfil BFP4 guardado debe usarse la cabeza CTC BFP8 suministrada en el mismo paquete. No se proporcionan datos sobre el número de tokens de entrenamiento, composición del dataset ni si el modelo base utilizó RLHF o DPO.
+La carpeta `encoder-bfp4-bfp8-bf16/` agrupa 280 proyecciones de encoder en BFP4, 281 operandos BFP8 para proyecciones y cabeza CTC, y 281 alternativas BF16, con un total de 1,37 GB. La carpeta `encoder-bfp8/` contiene 70 capas SAN-M y la cabeza CTC en BFP8/BF16, con 0,52 GB. Según la model card, para conservar el perfil BFP4 guardado debe usarse la cabeza CTC en BFP8 incluida en el repositorio. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO, ya que el modelo base no se ha reentrenado en este release.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) no autorregresivo mediante cabeza CTC.
-- Inferencia sobre NPUs Tenstorrent Tensix (Wormhole, Blackhole) con operandos pre-cuantizados en BFP4, BFP8 y BF16.
-- Carga selectiva de componentes mediante el script `load_components.py` incluido en cada carpeta.
-- Soporte declarado para coreano (ko) en esta release.
-- No se documentan capacidades de traducción, emoción, detección de eventos de audio ni tool calling en esta release; el modelo base SenseVoiceSmall las ofrece, pero esta exportación no las declara explícitamente.
+- Reconocimiento automático del habla (ASR) mediante el encoder SAN-M y la cabeza CTC del modelo base SenseVoiceSmall.
+- Exportación optimizada para NPU Tenstorrent Tensix (Wormhole y Blackhole) con precisión configurable BFP4/BFP8/BF16.
+- Carga de componentes individuales mediante el script `load_components.py` incluido en cada carpeta.
+- Selección de perfil de precisión: BFP4 para máxima reducción de memoria, BFP8 como intermedio y BF16 como referencia.
+- Integración con el runner de Xylolabs (`XylolabsInc/tensix-runner`) y su Model Zoo.
+- No se documentan capacidades de tool calling, agentes, visión, audio más allá de ASR, ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción de audio en coreano sobre hardware Tenstorrent: la release proporciona pesos BFP8/BF16 listos para cargar en NPUs Wormhole o Blackhole, adecuados para despliegues de ASR en entornos con aceleradores Tensix.
-- Evaluación de precisión BFP4 frente a BFP8 y BF16: las tres variantes permiten medir el impacto de la cuantización en la tasa de error de palabras (WER) sobre el mismo modelo base.
-- Integración en pipelines de sherpa-onnx: la model card cita la exportación de sherpa-onnx como referencia, por lo que estos pesos pueden servir como entrada para despliegues edge con ese runtime.
-- Investigación en cuantización block floating point: el repositorio expone operandos individuales (280 proyecciones BFP4, 281 BFP8, 281 BF16) útiles para estudiar el efecto de la precisión por capa.
-- Prototipado de ASR en placas Tenstorrent: permite validar la integración de la arquitectura SenseVoiceSmall con el stack de Tensix antes de pasar a producción.
-- Benchmarking de hardware Tensix: al ser componentes aislados, facilitan medir throughput y latencia de operaciones de proyección y cabeza CTC en NPUs Tenstorrent.
+- Transcripción de audio en dispositivos con NPU Tenstorrent: ejecutar el encoder SAN-M y la cabeza CTC sobre Wormhole o Blackhole usando los operandos BFP8/BFP4, reduciendo el consumo de memoria frente a BF16.
+- Prototipado de ASR en hardware alternativo a GPU: validar el pipeline de reconocimiento de voz en aceleradores Tensix antes de llevarlo a producción.
+- Investigación en cuantización block floating point: usar las tres variantes (BFP4, BFP8, BF16) para medir el impacto de la precisión en la tasa de error de transcripción.
+- Integración en el Model Zoo de Xylolabs: desplegar el modelo siguiendo la guía de ejecución del Model Zoo para flujos de inferencia reproducibles.
+- Evaluación comparativa de precisión: cargar componentes con `load_components.py` y comparar la salida CTC entre perfiles BFP4, BFP8 y BF16 frente al checkpoint original.
+- Desarrollo de pipelines ASR personalizados: combinar los operandos de proyección y cabeza con una implementación propia del preprocesado y la decodificación de tokens para casos de uso específicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix (Wormhole, Blackhole).
-- VRAM/DRAM estimada: no disponible; el tamaño del repositorio es de 1,9 GB, repartido en dos carpetas (1,37 GB y 0,52 GB).
-- GPU consumer: no aplica; esta release está orientada a NPUs Tenstorrent, no a GPUs NVIDIA/AMD.
-- Opciones de despliegue: carga manual de componentes con PyTorch y safetensors mediante `load_components.py`; se requiere integrar arquitectura, operandos compartidos, preprocesado y decodificación de tokens.
+- Hardware objetivo: NPU Tenstorrent Tensix (Wormhole y Blackhole). No se documenta soporte para GPU convencional en este release.
+- VRAM estimada: no disponible. El tamaño del repositorio es de 1,9 GB (1,37 GB en `encoder-bfp4-bfp8-bf16/` y 0,52 GB en `encoder-bfp8/`), pero la memoria de trabajo en inferencia depende de la integración de la arquitectura.
+- GPU recomendadas: no aplica; el release está orientado a NPU Tensix.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: `XylolabsInc/tensix-runner`, el Model Zoo de Xylolabs (`modelzoo.xylolabs.com/m/sensevoicesmall-tenstorrent-tensix/`) y carga directa de safetensors con PyTorch mediante `load_components.py`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseVoiceSmall-Tenstorrent-Tensix-Precision-Components | No disponible | No disponible | ko (declarado) | funasr-model-license-1.1 | Tenstorrent Tensix |
-| FunAudioLLM/SenseVoiceSmall | No disponible | No disponible | zh, en, ja, ko, yue | funasr-model-license-1.1 | GPU/CPU genéricos |
-| csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17 | No disponible | No disponible | zh, en, ja, ko, yue | No disponible | CPU/edge (sherpa-onnx) |
+| Xylolabs SenseVoiceSmall-Tenstorrent-Tensix | No disponible (subconjunto de componentes) | No disponible | Sin benchmarks publicados | FunASR Model License 1.1 | Hugging Face |
+| FunAudioLLM/SenseVoiceSmall (base) | No disponible en esta ficha | No disponible | No disponible | FunASR Model License 1.1 | Hugging Face |
+| csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17 | No disponible en esta ficha | No disponible | No disponible | No disponible | Hugging Face |
+
+No se dispone de datos comparativos de rendimiento ni de parámetros para los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Esta release no es un modelo autónomo: contiene solo componentes de proyección y cabeza CTC; requiere la arquitectura SenseVoiceSmall, operandos compartidos, preprocesado y decodificación de tokens para funcionar.
-- El idioma declarado en esta release es únicamente coreano (ko), aunque el modelo base soporta más idiomas.
-- La licencia funasr-model-license-1.1 impone atribución de autoría y retención del nombre del modelo; incluye cláusulas de propósito de referencia/aprendizaje, conducta comunitaria, terminación y revisión que deben revisarse antes de uso comercial.
-- El código del loader de Xylolabs está bajo Apache 2.0, pero los pesos mantienen la licencia FunASR.
-- Proyecto comunitario independiente: no está afiliado ni respaldado por Tenstorrent Inc.
-- No se han publicado métricas de precisión (WER) para las variantes BFP4/BFP8/BF16, por lo que el impacto de la cuantización no está cuantificado.
-- Riesgo de alucinación en transcripción: no evaluado en la información disponible.
+- El repositorio contiene solo operandos de proyección y cabeza; no es un modelo ejecutable de extremo a extremo. Requiere integración de la arquitectura, preprocesado de audio y decodificación de tokens.
+- Los formatos BFP4 y BFP8 son específicos de Tenstorrent Tensix; no son directamente utilizables en GPU o CPU sin conversión.
+- Los metadatos declaran únicamente coreano (ko) como idioma, aunque el modelo base SenseVoiceSmall cubre más idiomas; verificar el soporte real para otros idiomas.
+- La licencia FunASR Model Open Source License Agreement v1.1 impone obligaciones de atribución de autoría y conservación del nombre del modelo; revisar los términos antes de uso comercial.
+- El proyecto es una iniciativa comunitaria independiente, no afiliada a Tenstorrent Inc.; las marcas Tensix, Wormhole y Blackhole pertenecen a Tenstorrent Inc.
+- No hay benchmarks publicados que permitan estimar la pérdida de precisión introducida por la cuantización BFP4/BFP8.
+- El número de descargas (19) y likes (0) indica una adopción muy baja; el soporte de la comunidad es limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/SenseVoiceSmall-Tenstorrent-Tensix-Precision-Components
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/SenseVoiceSmall-Tenstorrent-Tensix-Precision-Components
 - Modelo base: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
 - Exportación sherpa-onnx: https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
-- Repositorio del loader: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/sensevoicesmall-tenstorrent-tensix/
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

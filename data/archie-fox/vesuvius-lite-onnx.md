@@ -2,113 +2,113 @@
 
 ## Resumen
 
-`vesuvius-lite-onnx` es un repositorio de checkpoints ONNX pre-cuantizados en INT8 estático (formato QDQ) para los modelos públicos de detección de tinta del Vesuvius Challenge, orientados a la lectura virtual de papiros carbonizados de Herculano. El autor, `archie-fox`, empaqueta cinco variantes de la arquitectura `Local3DStem2DUNet` (la misma familia que `scrollprize/ink_9um`) exportadas con su herramienta `vesuvius-lite v0.3.0` y calibradas sobre parches CT públicos de `PHerc0814`.
+vesuvius-lite-onnx es una coleccion de checkpoints ONNX cuantizados en INT8 de ocho modelos publicos del Vesuvius Challenge, la competicion de vision por computador dedicada a la lectura de papiros carbonizados de Herculano mediante tomografia. El autor es archie-fox y los modelos originales en FP32 proceden de terceros con licencia MIT: `evilaliv3/rectina`, `ruiconte/argus-v3`, `domenicor046/reader-v3`, `domenicor046/reader-v4`, `domenicor046/scribble-pu` y `scrollprize/ink_9um`.
 
-El objetivo del paquete es permitir la inferencia sin PyTorch: los ficheros ONNX se ejecutan directamente con ONNX Runtime en CPU, lo que reduce la dependencia del stack de entrenamiento original. Cada variante ocupa entre 36 y 46 MB, de modo que el repositorio completo pesa unos 0,2 GB.
+Cada checkpoint es una red neuronal de tipo U-Net 2.5D (arquitectura `Local3DStem2DUNet`, la misma de `scrollprize/ink_9um`) que, a partir de un apilado de cortes de rayos X, predice la probabilidad de que cada voxel/superficie contenga tinta. Lo relevante ahora es la cuantizacion `DynConv` INT8 sin calibracion, que reduce cada modelo a unos 35,96 MB (45,70 MB en `reader-v4`) con perdidas de precision AP por debajo de 0,002 frente a FP32 y correlacion de probabilidades por encima de 0,998.
 
-Su relevancia radica en que convierte modelos de investigación (entrenados para segmentar tinta en volúmenes de tomografía de rayos X) en artefactos portables y ligeros, con métricas de degradación por cuantización documentadas y un manifiesto de checksums. No es un modelo de lenguaje: es una familia de modelos de visión 3D/2.5D especializada.
+El objetivo practico es ejecutar la inferencia sin PyTorch: los ONNX se cargan con `vesuvius-lite v0.8.0`, que ademas implementa streaming desde S3 sobre OME-Zarr, ensembles de varios modelos, normalizacion por modelo y mosaicos quiralizados forward/reverse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Local3DStem2DUNet` (UNet 2.5D con stem 3D local, familia `scrollprize/ink_9um`) |
-| Parametros totales | no disponible (el autor solo publica tamano de fichero: 36,34-46,05 MB por variante) |
+| Arquitectura | `Local3DStem2DUNet` (U-Net 2.5D con stem 3D local), 64 nodos `InstanceNormalization` |
+| Parametros totales | no disponible (tamano en disco de 35,96 MB en 7 de los 8 modelos; 45,70 MB en `reader-v4`) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada por tiles de 256x256) |
-| Tipos de cuantizacion | INT8 estatico QDQ; FP32 en las capas excluidas del ambito de cuantizacion |
-| Idiomas soportados | no aplica (deteccion de tinta en imagenes CT) |
-| Licencia | MIT (upstream y exportaciones) |
-| Formato de pesos | ONNX (INT8 QDQ), con `manifest.json` y `SHA256SUMS.txt` |
-
-Variantes incluidas:
-
-| Preset | Fichero | Checkpoint upstream | Tamano | Ambito de cuantizacion |
-|---|---|---|---|---|
-| `argus-v3` | `argus_v3_int8_qdq.onnx` | `ruiconte/argus-v3` | 36,34 MB | `all` |
-| `reader-v3` | `reader_v3_int8_qdq.onnx` | `domenicor046/reader-v3` | 36,34 MB | `all` |
-| `reader-v4` | `reader_v4_int8_qdq.onnx` | `domenicor046/reader-v4` | 46,05 MB | `encoder` (decoder en FP32 por guarda automatica) |
-| `scribble-pu` | `scribble_pu_int8_qdq.onnx` | `domenicor046/scribble-pu` | 36,34 MB | `all` |
-| `ink-9um` | `ink_9um_int8_qdq.onnx` | `scrollprize/ink_9um` (`step-075000.pth`) | 36,34 MB | `all` |
+| Longitud de contexto | no aplica; entrada de tiles espaciales de 128, 256 o 384 px (multiplos de 32) con 17 canales en el eje Z en los modelos Rectina con ejes dinamicos |
+| Tipos de cuantizacion | INT8 dinamico (`DynConv`, `--quant-scope auto`); `reader-v4` cuantiza solo encoder y deja decoder en FP32; tambien disponible FP32 sin cuantizar en los repos upstream |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
+| Licencia | MIT (checkpoints cuantizados y upstreams; atribucion `evilaliv3/rectina`, Copyright (c) 2026 Giovanni Pellerano) |
+| Formato de pesos | ONNX (INT8); upstreams en PyTorch `.pth` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de referencia es `Local3DStem2DUNet`: una UNet 2D cuyo stem procesa vecindad 3D local del volumen de tomografía, de forma que cada prediccion 2D incorpora informacion de las capas adyacentes del rollo. El modelo de origen es `scrollprize/ink_9um`, entrenado por el equipo del Vesuvius Challenge para detectar tinta a resolucion de 9 micrometros. Las variantes `argus-v3`, `reader-v3`, `reader-v4` y `scribble-pu` son checkpoints MIT de terceros de la misma familia, reempaquetados aqui.
+Todos los modelos son variantes de la familia `Local3DStem2DUNet`: una U-Net 2D cuyo primer bloque incorpora un stem convolucional 3D local, de modo que la red procesa un volumen de cortes de tomografia y produce un mapa de probabilidad de tinta sobre la superficie del papiro. Los ocho checkpoints son redistribuciones de modelos ya entrenados por sus autores originales: `rectina` (presets m4, m5 y m6), `argus-v3`, `reader-v3`, `reader-v4`, `scribble-pu` e `ink_9um` (Seed 42, paso 075000).
 
-El trabajo de este repositorio no es el entrenamiento, sino la exportacion y cuantizacion: `vesuvius-lite v0.3.0` con `--quant-scope auto` produce grafos ONNX con nodos QDQ (QuantizeLinear/DequantizeLinear) en INT8 estatico. La calibracion se realiza sobre parches CT publicos de `PHerc0814`, disjuntos de los parches de evaluacion (`PHerc0841`). En `reader-v4` el ambito automatico excluye el decoder y lo mantiene en FP32, lo que explica su mayor tamano (46,05 MB frente a 36,34 MB).
-
-No se documentan en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento original ni si hubo etapas de ajuste fino con supervision humana o preferencias; esos detalles corresponden a las model cards de los checkpoints upstream.
+La innovacion aportada por este repo no esta en el entrenamiento, sino en la exportacion y cuantizacion: `vesuvius-lite v0.8.0` aplica cuantizacion dinamica por capa (`DynConv`) sin conjunto de calibracion y exporta a ONNX. En `rectina-m5` y `rectina-m6` se han fijado ejes espaciales dinamicos (`['batch', 1, 17, 'height', 'width']`) que admiten tiles nativos de 128 y 384 px o cualquier multiplo de 32, con paridad declarada bit-exacta respecto a la version estatica de 256x256 y entradas FP32 exactas en los 64 nodos `InstanceNormalization`. Los metadatos de verificacion se publican en `SHA256SUMS.txt` y `manifest.json`.
 
 ## Capacidades
 
-- Deteccion de tinta en volumenes de tomografia de rayos X de papiros carbonizados (segmentacion binaria por tile).
-- Procesamiento de tiles de 256x256 con contexto 3D local; el pipeline de ejemplo compone mosaicos de `4x (17, 256, 256)`.
-- Ejecucion sin PyTorch mediante ONNX Runtime, con CLI `vesuvius-lite` para inferencia individual y para ensamblado.
-- Modo ensemble de cuatro modelos (`argus-v3`, `reader-v3`, `reader-v4`, `scribble-pu`) con mosaico quiral automatico directo/inverso (`--auto-polarity`).
-- Postprocesado `--antiflood` para suprimir falsos positivos de tinta.
-- Lectura de entrada desde pila CT local (`.npy`) o desde S3 en formato OME-Zarr combinado con superficie `.tifxyz`.
-- Herramientas de auditoria y Conv-LoRA incluidas en el repositorio de codigo.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente ni soporte multilingue.
+- Deteccion de tinta en superficies de papiros carbonizados a partir de apilados de tomografia (2.5D) procedentes de CT.
+- Inferencia sobre tiles de 128, 256 o 384 px, y sobre cualquier multiplo de 32 en los modelos Rectina con ejes espaciales dinamicos.
+- Ejecucion sin dependencias de PyTorch: los ONNX se consumen directamente.
+- Streaming de datos desde S3 sobre OME-Zarr junto a superficies `.tifxyz`, gestionado por la herramienta `vesuvius-lite`.
+- Ensembles de varios modelos (por ejemplo `rectina-m6,rectina-m5,argus-v3,reader-v4`) con normalizacion automatica por modelo.
+- Normalizacion configurable: `zscore` o `robust-mad` con percentiles `[p1, p99]`, siendo esta ultima la nativa de Rectina.
+- Mosaico quiralizado automatico forward/reverse (`--auto-polarity`) y filtro antiinundacion (`--antiflood`).
+- Salida de mapas de probabilidad de tinta aptos para umbralizado y generacion de mascaras.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Lectura virtual de papiros de Herculano: aplicar `ink-9um` o `argus-v3` sobre volumenes CT de rollos carbonizados para obtener mapas de probabilidad de tinta que despues se segmentan y se pasan a OCR. El modelo esta entrenado especificamente sobre este dominio y resolucion (9 um).
-- Ensamblado de alta fiabilidad en proyectos de investigacion: ejecutar el ensemble de cuatro modelos con `--auto-polarity` para reducir la varianza entre checkpoints y compensar la ambiguedad de polaridad de la superficie del rollo.
-- Despliegue en estaciones de trabajo sin GPU: los grafos INT8 corren en CPU a 140-153 ms por tile con 4 hilos (medido en Apple M5 Pro), lo que permite procesar volumenes en equipos de investigacion sin acelerador dedicado.
-- Integracion en pipelines de reconstruccion existentes: el CLI acepta OME-Zarr en S3 y superficies `.tifxyz`, de modo que puede encadenarse con las herramientas del Vesuvius Challenge sin reescribir la capa de datos.
-- Validacion y auditoria de checkpoints: el repositorio incluye `manifest.json`, `SHA256SUMS.txt` y herramientas de auditoria en el codigo, utiles para verificar integridad y trazabilidad de los pesos antes de publicar resultados.
-- Prototipado rapido de nuevos segmentadores: al estar todo en ONNX, se puede comparar el comportamiento de cinco variantes sobre el mismo subvolumen en minutos, sin instalar CUDA ni PyTorch.
-- Servicio de inferencia ligero en contenedor: los ficheros de 36-46 MB permiten empaquetar el modelo en imagenes pequenas y servir predicciones por tile en un microservicio.
+- **Lectura de papiros de Herculano en volumenes de tomografia completos**: aplicar `rectina-m6-int8.onnx` con tiles de 384 px y normalizacion `robust-mad` sobre OME-Zarr servido desde S3, obteniendo mapas de probabilidad de tinta con AUC de 0,9241-0,9262 en el benchmark `onesheet-bench-pairs` sin necesidad de instalar PyTorch.
+- **Ensembles de alta precision en produccion**: combinar `rectina-m6`, `rectina-m5`, `argus-v3` y `reader-v4` en un unico pipeline para reducir falsos positivos; el preset `rectina-m5` baja a 4.677 falsos positivos a 80 % de recall frente a 8.038 de `ink-9um`.
+- **Despliegue en infraestructura modesta**: cada modelo pesa menos de 46 MB en INT8, de modo que la inferencia cabe en CPUs o GPUs de gama baja, algo relevante para equipos de investigacion sin clústeres dedicados.
+- **Procesado por lotes de miles de fragmentos**: los scripts de `vesuvius-lite` permiten ejecutar `run` o `ensemble` sobre directorios de subvolumenes `.npy`, automatizando la generacion de mascaras de tinta para conjuntos grandes de chips.
+- **Reproducibilidad y auditoria de resultados cientificos**: `SHA256SUMS.txt` y `manifest.json` permiten verificar que un resultado publicado se obtuvo con exactamente el mismo checkpoint cuantizado y la misma normalizacion.
+- **Prototipado de nuevas variantes y Conv-LoRA**: el repositorio GitHub de `vesuvius-lite` incluye codigo, CLI y utilidades de verificacion que permiten comparar los ONNX frente a los `.pth` originales antes de entrenar adaptadores o ajustar hiperparametros.
+- **Integracion de inferencia en aplicaciones web o moviles**: al ser ONNX, los modelos se pueden cargar con el runtime ONNX de distintos lenguajes sin arrastrar el ecosistema Python/PyTorch completo.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por el autor, verificadas sobre 16 parches reales de `PHerc0841` ensamblados en mosaicos `4x (17, 256, 256)`, con CPU de 4 hilos (Apple M5 Pro):
+Resultados de `onesheet-bench-pairs` (4 rollos, 8 chips, protocolo `zscore`), tomados de la model card:
 
-| Preset | Pearson r (FP32 vs INT8) | ROC-AUC `PHerc0841` (FP32 -> INT8) | Latencia CPU 4T |
-|---|---|---|---|
-| `argus-v3` | 0,9974 | 0,8062 -> 0,8040 | 145,3 ms/tile |
-| `reader-v3` | 0,9949 | 0,8027 -> 0,8019 | 139,7 ms/tile |
-| `reader-v4` | 0,9979 | 0,7831 -> 0,7937 | 146,4 ms/tile |
-| `scribble-pu` | 0,9907 | 0,7791 -> 0,7828 | 152,8 ms/tile |
-| `ink-9um` | 0,9862 | 0,7800 -> 0,7821 | 147,9 ms/tile |
+| Preset | Fichero | Checkpoint upstream | Tamano | Ambito de cuantizacion | AUC 4 rollos (DynConv) | Delta AP medio vs FP32 | r medio prob. | SQNR medio logit | FP@80%rec en `20260220213127` |
+|---|---|---|---|---|---|---|---|---|---|
+| `rectina-m6` | `rectina-m6-int8.onnx` | `evilaliv3/rectina` (`m6/ckpt_020000.pth`) | 35,96 MB | `all` (din.) | 0,9241 (0,9262 con `robust_mad`) | -0,00070 (+0,00020 con `robust_mad`) | 0,9994 | 30,80 dB | 1.667 (+112) |
+| `rectina-m5` | `rectina-m5-int8.onnx` | `evilaliv3/rectina` (`m5/ckpt_040000.pth`) | 35,96 MB | `all` (din.) | 0,9164 (0,9193 con `robust_mad`) | +0,00047 (+0,00014 con `robust_mad`) | 0,9992 | 29,52 dB | 4.677 (-24) |
+| `rectina-m4` | `rectina-m4-int8.onnx` | `evilaliv3/rectina` (`m4/ckpt_020000.pth`) | 35,96 MB | `all` | 0,9129 | -0,00047 | 0,9993 | 30,67 dB | 1.891 (-107) |
+| `argus-v3` | `argus-v3-int8.onnx` | `ruiconte/argus-v3` (`argus-v3.pth`) | 35,96 MB | `all` | 0,9096 | -0,00139 | 0,9996 | 31,01 dB | 2.178 (-34) |
+| `reader-v4` | `reader-v4-int8.onnx` | `domenicor046/reader-v4` (`reader-v4.pth`) | 45,70 MB | `encoder` (decoder FP32) | 0,9007 | -0,00188 | 0,9997 | 34,23 dB | 2.594 (-16) |
+| `reader-v3` | `reader-v3-int8.onnx` | `domenicor046/reader-v3` (`reader-v3.pth`) | 35,96 MB | `all` | 0,8942 | +0,00094 | 0,9994 | 30,94 dB | 4.107 (+10) |
+| `scribble-pu` | `scribble-pu-int8.onnx` | `domenicor046/scribble-pu` (`reader-pu-bhand.pth`) | 35,96 MB | `all` | 0,8520 | -0,00081 | 0,9995 | 31,60 dB | 6.093 (-53) |
+| `ink-9um` | `ink-9um-int8.onnx` | `scrollprize/ink_9um` (`step-075000.pth`, seed 42) | 35,96 MB | `all` | 0,7190 | -0,00026 | 0,9982 | 28,78 dB | 8.038 (-59) |
 
-La correlacion de Pearson entre la salida FP32 y la INT8 se mantiene por encima de 0,986 en todos los presets, y la caida de ROC-AUC por cuantizacion es inferior a 0,003 en valor absoluto (en `reader-v4` incluso mejora ligeramente). No se han publicado resultados de benchmarks frente a modelos de otra categoria en la informacion disponible.
+Detalle adicional de los dos modelos con ejes dinamicos:
+
+| Metrica | `rectina-m6-int8.onnx` | `rectina-m5-int8.onnx` |
+|---|---|---|
+| Tile nativo | 384 px | 128 px |
+| Paridad vs estatico 256x256 | 0,0 max abs diff | 0,0 max abs diff |
+| SQNR logit / prob. (`robust_mad`) | 32,27 dB / 40,15 dB | 30,42 dB / 38,45 dB |
+| r (`robust_mad`) | 0,9996 | 0,9994 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el modo documentado; la inferencia de referencia se ejecuta en CPU. No se publican requisitos de VRAM para ejecucion en GPU.
-- GPU recomendadas: no disponible. El autor solo reporta mediciones en CPU (Apple M5 Pro, 4 hilos).
-- Cabe en GPU consumer: si, por tamano (36-46 MB por grafo), pero no hay datos de rendimiento en GPU en la informacion disponible.
-- Opciones de despliegue: ONNX Runtime (via CLI `vesuvius-lite`), ejecucion directa de los `.onnx` con cualquier runtime compatible con ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 139,7-152,8 ms por tile de 256x256 en CPU de 4 hilos; el throughput agregado depende del numero de hilos y del hardware, no publicado.
-- Almacenamiento: repositorio de 0,2 GB; cada variante entre 36,34 y 46,05 MB.
+- No se publican cifras de VRAM ni de latencia. Con pesos de 35,96-45,70 MB en INT8, la huella de memoria de los pesos es inferior a 50 MB; las activaciones de mayor tamano aparecen en los tiles de 384 px con 17 canales de profundidad.
+- La ejecucion no requiere GPU: al ser ONNX, puede correr en CPU con el runtime de ONNX o con ONNX Runtime, y en GPU mediante los ejecution providers CUDA o TensorRT.
+- No se especifican GPU recomendadas ni umbrales concretos para A100, H100 o RTX 4090.
+- Opciones de despliegue: ONNX Runtime (varios lenguajes), las utilidades `vesuvius-lite run` y `vesuvius-lite ensemble`, y cualquier pipeline que acepte ONNX. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- El despliegue con S3 streaming y mosaico quiralizado se gestiona mediante el repositorio `archie-fox/vesuvius-lite`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| `vesuvius-lite-onnx` (este repo) | Deteccion de tinta, UNet 2.5D | 36,34-46,05 MB por variante | ONNX INT8 QDQ | MIT | Cinco presets, ejecucion sin PyTorch, metricas de degradacion por cuantizacion |
-| `scrollprize/ink_9um` | Deteccion de tinta, UNet 2.5D | no disponible | PyTorch (`.pth`) | MIT | Checkpoint upstream incluido como preset `ink-9um` |
-| `ruiconte/argus-v3` | Deteccion de tinta, misma familia | no disponible | PyTorch (`.pth`) | MIT | Checkpoint upstream incluido como preset `argus-v3` |
-| `domenicor046/reader-v3`, `reader-v4`, `scribble-pu` | Deteccion de tinta, misma familia | no disponible | PyTorch (`.pth`) | MIT | Checkpoints upstream incluidos como presets |
+| Modelo | Tamano | Ambito cuantizacion | AUC 4 rollos | Delta AP vs FP32 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `rectina-m6-int8` | 35,96 MB | `all` | 0,9241 (0,9262 con `robust_mad`) | -0,00070 | MIT | Hub (este repo) |
+| `rectina-m5-int8` | 35,96 MB | `all` | 0,9164 | +0,00047 | MIT | Hub (este repo) |
+| `argus-v3-int8` | 35,96 MB | `all` | 0,9096 | -0,00139 | MIT | Hub (este repo) |
+| `reader-v4-int8` | 45,70 MB | `encoder` | 0,9007 | -0,00188 | MIT | Hub (este repo) |
+| `ink-9um-int8` | 35,96 MB | `all` | 0,7190 | -0,00026 | MIT | Hub (este repo) |
 
-No se dispone de datos de parametros, contexto ni benchmarks de los checkpoints upstream en la informacion proporcionada, por lo que la comparativa se limita a formato, licencia y disponibilidad.
+Los ocho presets comparten arquitectura y protocolo de evaluacion, por lo que la comparativa refleja el compromiso entre AUC y falsos positivos a recall fijo, no diferencias de tamano o licencia. No se dispone de comparacion con modelos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo detecta tinta en tomografias de papiros carbonizados; no es util para otras tareas de vision ni para texto.
-- Las metricas se han medido sobre un unico conjunto de 16 parches de `PHerc0841`; la generalizacion a otros rollos o a otras condiciones de escaneo no esta documentada.
-- La cuantizacion INT8 introduce una degradacion pequena pero medible (Pearson r de 0,9862 en `ink-9um`); para resultados de publicacion puede ser preferible validar contra la salida FP32.
-- `reader-v4` mantiene el decoder en FP32, por lo que su ganancia de tamano es menor y su comportamiento numerico difiere del resto de presets.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion independiente por terceros.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no aplican a un modelo de segmentacion; el riesgo principal es el de falsos positivos de tinta, mitigado parcialmente con `--antiflood`.
-- La licencia MIT de las exportaciones no elimina la obligacion de conservar las atribuciones de los checkpoints upstream (`ruiconte/argus-v3`, `domenicor046/reader-v3`, `domenicor046/reader-v4`, `domenicor046/scribble-pu`, `scrollprize/ink_9um`).
-- No se publican requisitos de VRAM, rendimiento en GPU ni pruebas de estres con volumenes grandes.
+- Modelo de vision especializado: no procesa texto, no tiene capacidades multilingues y no sirve para tareas fuera del dominio de deteccion de tinta en tomografia.
+- Las metricas dependen del protocolo de normalizacion: la AUC de `rectina-m6` pasa de 0,9241 a 0,9262 segun se use `zscore` o `robust_mad`; hay que fijar el protocolo al comparar resultados.
+- Requisitos de entrada estrictos: tiles multiplos de 32 (128, 256, 384 px en los modelos Rectina dinamicos) y 17 canales en el eje Z; una entrada mal alineada invalida el resultado.
+- `reader-v4` cuantiza solo el encoder y mantiene el decoder en FP32, por lo que su peso en disco (45,70 MB) y su comportamiento de memoria son distintos del resto.
+- El repo original tiene 0 descargas y 1 like, y fue creado el 20 de diciembre de 2026: la validacion externa por terceros es practicamente inexistente y conviene verificar los hashes antes de usarlo.
+- La licencia MIT permite uso comercial, pero obliga a conservar las atribuciones de los upstreams: `evilaliv3/rectina` (Copyright (c) 2026 Giovanni Pellerano), `ruiconte/argus-v3`, `domenicor046/reader-v3`, `domenicor046/reader-v4`, `domenicor046/scribble-pu` y `scrollprize/ink_9um`.
+- No hay informacion sobre sesgos, robustez fuera de distribucion ni rendimiento en rollos distintos de los evaluados; la AUC cae de 0,924 a 0,719 entre el mejor y el peor preset, por lo que nunca debe asumirse un comportamiento uniforme.
+- El benchmark de falsos positivos se refiere solo al fraccionamiento `20260220213127`, no a un conjunto amplio, lo que limita la generalizacion de esas cifras.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/archie-fox/vesuvius-lite-onnx
-- Codigo, CLI, streaming S3, Conv-LoRA y herramientas de auditoria: https://github.com/archie-fox/vesuvius-lite
+- Hugging Face: https://huggingface.co/archie-fox/vesuvius-lite-onnx
+- Repositorio GitHub de `vesuvius-lite`: https://github.com/archie-fox/vesuvius-lite
+- Checkpoint upstream `evilaliv3/rectina`: https://huggingface.co/evilaliv3/rectina
 - Checkpoint upstream `ruiconte/argus-v3`: https://huggingface.co/ruiconte/argus-v3
 - Checkpoint upstream `domenicor046/reader-v3`: https://huggingface.co/domenicor046/reader-v3
 - Checkpoint upstream `domenicor046/reader-v4`: https://huggingface.co/domenicor046/reader-v4

@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Valen-Preview-0923 es un modelo de decisión multimodal desarrollado por Valen-Team, construido sobre el modelo base Qwen3.5-2B mediante ajuste fino. A diferencia de los modelos generativos convencionales, Valen no produce tokens de respuesta: evalúa instrucciones de tarea junto con candidatos (texto, imágenes o vídeo) y devuelve una distribución de probabilidad sobre las opciones suministradas. Esta aproximación, inspirada en los modelos "System One" de Jev, prioriza la latencia de decisión sobre la generación autoregresiva.
+Valen-Preview-0923 es un checkpoint de investigación de la familia Valen, desarrollada por Valen-Team, orientada a la toma de decisiones multimodal de "System One". El modelo no genera tokens de respuesta: evalúa texto, imágenes y vídeo frente a una instrucción de tarea y devuelve probabilidades sobre un conjunto de candidatos proporcionados, mediante una interfaz de decisión propietaria (Choice, Noul y Score). Está afinado sobre el modelo base Qwen/Qwen3.5-2B, congelado, y entrenado con RLCD sobre 30.000 registros de Sokoban.
 
-La versión Preview-0923 es un checkpoint entrenado específicamente para Sokoban, un juego de empuje de cajas con planificación espacial. Se parte de una cabeza de decisión afinada con el dataset General 100k y se aplica RLCD (Reinforcement Learning with Contrastive Decoding) sobre 30.000 registros de Sokoban durante tres épocas. El resultado es un modelo de 2B parámetros que resuelve puzles en milisegundos por paso, con una latencia acumulada de 1,13 segundos en una partida de 9 decisiones.
+La relevancia del checkpoint reside en su coste de inferencia: en la demo de la model card resuelve un nivel de Sokoban en 9 decisiones con 1,13 s de latencia acumulada, frente a 198,05 s de un modelo generativo de 27B en modo razonamiento. Este repositorio aloja concretamente la variante de 2B entrenada en Sokoban, con el mismo checkpoint que Valen-Sokoban-RLCD-2B, y la propia tarjeta indica que ha sido sustituido por la familia Valen-Decision-1.5 (2B, 0.8B, 4B, 9B y 27B).
 
-El modelo es relevante porque demuestra que un modelo pequeño con una interfaz de decisión explícita puede superar en eficiencia a modelos generativos mucho mayores en tareas de control y razonamiento visual estructurado. La licencia Apache 2.0 y su tamaño contenido lo hacen adecuado para experimentación e integración en agentes.
+El tamaño del repositorio es de 1,2 GB y no incluye el backbone congelado, por lo que es necesario descargar Qwen3.5-2B en la revisión `15852e8c16360a2fea060d615a32b45270f8a8fc` para ejecutarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-2B) con cabeza de decisión, LoRA en el modelo de lenguaje, merger visual y cuatro bloques visuales finales entrenados |
-| Parametros totales | 2B (modelo base congelado) + adaptadores y cabeza de decisión |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Modelo base Qwen3.5-2B con cabeza de decisión (Choice, Noul, Score), LoRA en el modelo de lenguaje, merger visual y cuatro bloques visuales finales entrenables; backbone congelado |
+| Parametros totales | No disponible (backbone de 2B según la nomenclatura del modelo base; el checkpoint distribuido solo contiene cabeza de decisión, LoRA, merger visual y bloques visuales) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (checkpoint con estado de optimizador y entrenamiento) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (librería `pytorch`); safetensors/GGUF no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B como backbone congelado y añade una cabeza de decisión que transforma la representación interna en probabilidades sobre candidatos predefinidos. La interfaz de decisión soporta tres modos: Choice (selección entre opciones discretas), Noul (probabilidad de que ninguna opción sea válida) y Score (puntuación de candidatos). El checkpoint incluye la cabeza de decisión, un adaptador LoRA sobre el modelo de lenguaje, el merger visual y los cuatro bloques visuales finales, además del estado del optimizador; el backbone congelado debe descargarse por separado desde Qwen/Qwen3.5-2B en la revisión `15852e8c16360a2fea060d615a32b45270f8a8fc`.
+El modelo parte de Qwen3.5-2B congelado y añade un sistema de decisión superpuesto. El entrenamiento arranca desde la cabeza de decisión del SFT General 100k (dataset Valen-Training-General-100k) y continúa con una fase de RLCD sobre 30.000 registros de Sokoban durante tres épocas con el objetivo `vision_top`, lo que supone 90.000 exposiciones a registros. El checkpoint incluye la cabeza de decisión, el LoRA del modelo de lenguaje, el merger visual y los cuatro bloques visuales finales, así como el estado del optimizador y del entrenamiento.
 
-El entrenamiento se realiza en dos fases: primero un SFT sobre el dataset General 100k para la cabeza de decisión, y después RLCD sobre 30.000 registros de Sokoban durante tres épocas con `vision_top`, lo que supone 90.000 exposiciones a registros. La innovación principal es la eliminación de la generación de tokens en la inferencia: el modelo evalúa directamente los candidatos y devuelve probabilidades, lo que reduce la latencia a decenas de milisegundos por decisión. El nombre Valen proviene de la hipótesis de la Reina Roja de Leigh Van Valen, en referencia a la necesidad de evolución continua.
+En lugar de generar texto, el modelo puntúa candidatos: dado un estado visual y una instrucción, devuelve una distribución de probabilidad sobre las acciones propuestas, lo que reduce drásticamente la latencia respecto a la decodificación autoregresiva. La demo de robustez ante desenfoque gaussiano muestra que la probabilidad de la acción óptima (`DOWN`) baja del 93,7 % en imagen nítida al 39,4 % con un desenfoque de 72 px, y la confianza de decisión cae del 91,6 % al 19,2 %.
 
 ## Capacidades
 
-- Evaluación multimodal de instrucciones y candidatos: acepta texto, imágenes y vídeo como entrada y devuelve probabilidades sobre opciones suministradas.
-- Decisión estructurada mediante la interfaz Choice, Noul y Score.
-- Percepción visual aplicada a tareas de control y planificación espacial (entrenado específicamente en Sokoban).
-- Razonamiento de un solo paso con alta eficiencia: 122-128 ms por decisión en las demostraciones publicadas.
-- Calibración de confianza: la probabilidad de la acción óptima y la confianza de decisión varían de forma medible con el nivel de desenfoque de la imagen (93,7% y 91,6% en imagen clara; 39,4% y 19,2% con desenfoque gaussiano de 72 px).
-- No soporta generación de texto libre, tool calling ni razonamiento multi-paso generativo; su función es la evaluación de candidatos.
-- Capacidades multilingües no documentadas.
+- Decisión multimodal sobre imágenes y vídeo: evalúa entradas visuales frente a instrucciones de tarea y devuelve probabilidades sobre candidatos suministrados.
+- Interfaz de decisión Choice, Noul y Score, específica de la familia Valen.
+- Razonamiento de un solo paso orientado a entornos de juego y planificación tipo puzzle, como Sokoban.
+- Evaluación de confianza: produce una medida de confianza de decisión ligada a la distribución de probabilidad sobre acciones.
+- Integración con texto e imagen en el pipeline `image-text-to-text`.
+- No se documenta generación libre de texto, soporte de tool calling ni capacidades de agente multi-paso en la información disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Agentes de control en entornos de rejilla: el modelo evalúa el estado visual del tablero y las acciones candidatas, devolviendo la probabilidad de cada movimiento en menos de 130 ms, lo que permite bucles de control en tiempo real sin generación autoregresiva.
-- Investigación en aprendizaje por refuerzo: la interfaz Score y Noul facilita la integración como política de decisión en pipelines de RL, con la ventaja de que el modelo devuelve distribuciones calibradas en lugar de secuencias de tokens.
-- Evaluación de robustez visual: el modelo permite medir cómo varía la confianza de decisión ante perturbaciones controladas (desenfoque, ruido), útil para estudiar la calibración de modelos multimodales en condiciones degradadas.
-- Planificación en puzles y juegos: con 38/100 partidas de Sokoban resueltas en el conjunto de evaluación, puede emplearse como componente de planificación en entornos con estado visual y acciones discretas.
-- Prototipado rápido de agentes de decisión: al requerir solo 1,2 GB de checkpoint (más el backbone base) y licencia Apache 2.0, es adecuado para experimentos académicos y pruebas de concepto en entornos con recursos limitados.
-- Evaluación comparativa de arquitecturas de decisión: sirve como referencia para comparar modelos generativos grandes frente a modelos pequeños con interfaz de decisión en tareas de control, como muestra la comparación con Qwen3.8-27B-FP8 (9 decisiones y 1,13 s frente a 198,05 s en modo thinking).
-- Sistemas de verificación de acciones: en aplicaciones donde se generan candidatos externamente y se necesita puntuarlos, el modo Score permite ordenar opciones sin coste de generación.
+- Control de agentes en entornos de juego: el modelo decide acciones en Sokoban en aproximadamente 122-128 ms por paso, lo que permite bucles de control en tiempo real sin la latencia de un modelo generativo.
+- Sistemas de decisión de bajo coste sobre el borde: el checkpoint reside en 1,2 GB sin el backbone, y la fase de decisión evita la decodificación autoregresiva, lo que es adecuado para entornos con presupuesto de cómputo limitado.
+- Verificación automática de acciones en pipelines de simulación: al devolver probabilidades sobre candentes, se puede filtrar y ordenar acciones propuestas por un planificador previo según su probabilidad.
+- Investigación en métodos RLCD y aprendizaje por refuerzo sin ajuste fino clásico: el checkpoint es reproducible y la model card publica registros de experimentación y datasets de entrenamiento.
+- Detección de incertidumbre en visión de robótica o automatización: la confianza de decisión decrece de forma monótona con el desenfoque, lo que sirve como señal para solicitar una nueva captura o escalar a un modelo mayor.
+- Evaluación comparativa de modelos de decisión frente a modelos generativos: la interfaz de probabilidades permite medir acierto por paso y coste de latencia de forma directa.
+- Generación de trayectorias en entornos grid-world: la capa de decisión puede conectarse a un entorno de paso discreto para resolver laberintos o puzzles con límite de movimientos.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Resultado |
+Resultados publicados para este checkpoint concreto:
+
+| Evaluacion | Resultado |
 |---|---:|
-| 500 preguntas de acción de Sokoban de un solo paso | 87,60% de precisión |
+| 500 preguntas de acción de un paso en Sokoban | 87,60 % de exactitud |
 | 100 partidas completas de Sokoban (máximo 200 movimientos) | 38/100 resueltas |
 
-Los niveles de Sokoban empleados son simples: 35 fáciles y 65 medios. El conjunto retuvo todos los casos exitosos del modelo 2B con RLCD antes de completarse hasta 100, por lo que está condicionado por el resultado del modelo y no constituye un benchmark completo imparcial. La precisión de un solo paso y el éxito en partidas completas son métricas distintas.
+Además, la model card incluye una comparación de demostración: en un mismo nivel con límite de 10 pasos, Valen-Preview-0923 resuelve el puzzle en 9 decisiones con 1,13 s de latencia acumulada, frente a 198,05 s de Qwen3.8-27B-FP8 en modo razonamiento, que falla en modo sin razonamiento.
 
-En la demostración comparativa, Valen-Preview-0923 resuelve un nivel en 9 decisiones con 1,13 s de latencia acumulada, frente a Qwen3.8-27B-FP8, que tarda 198,05 s en modo thinking y falla en modo no-thinking. En la demostración de cuatro partidas en paralelo, cada partida requiere entre 7 y 10 decisiones, con una media de 122-128 ms por paso, y las cuatro finalizan en 1,24 s.
+Advertencia del propio autor: el conjunto de 100 partidas está condicionado por el resultado del modelo (se retuvieron todos los casos exitosos del RLCD de 2B antes de completar hasta 100) y mezcla 35 niveles fáciles y 65 medios, por lo que no es un benchmark completo sin sesgo. No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 1,2 GB; sumado al backbone Qwen3.5-2B congelado, la inferencia en precisión completa requiere aproximadamente 5-6 GB de VRAM (estimación basada en 2B parámetros en FP16 más overhead).
-- GPU recomendadas: no se especifican en la documentación; por tamaño, cabe en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM en FP16; con cuantización (no documentada) podría reducirse.
-- Opciones de despliegue: la librería indicada es PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. El script de inicio rápido del repositorio descarga y verifica la revisión del backbone.
-- Latencia y throughput: 122-128 ms por decisión en las demostraciones publicadas; 1,13 s acumulados en 9 decisiones; cuatro partidas en paralelo completadas en 1,24 s.
+- VRAM estimada: no disponible en la información proporcionada; el checkpoint de 1,2 GB más el backbone Qwen3.5-2B congelado permiten inferencia en GPUs de consumo si se cargan ambos componentes.
+- GPU recomendadas: no disponibles explícitamente. Por el tamaño de 2B, es ejecutable en RTX 4090, A100 y H100 sin problema de capacidad; no se detallan configuraciones.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de 2B, aunque no se indica VRAM concreta.
+- Opciones de despliegue: la model card solo documenta el script de "Quick start" del repositorio que descarga y verifica la revisión del backbone. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 122-128 ms por decisión en la demo de cuatro partidas en paralelo; 1,13 s de latencia acumulada para 9 decisiones en el ejemplo de comparación con un modelo de 27B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Valen-Preview-0923 | 2B | No disponible | Decisión multimodal (Choice/Noul/Score) | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-FP8 | 27B | No disponible | Generación autoregresiva con modo thinking | No disponible | No disponible en la información |
-| Valen-Decision-1.5-2B | 2B | No disponible | Decisión multimodal (versión posterior) | No disponible | Hugging Face |
+| Valen-Preview-0923 | Base 2B + cabeza de decisión | No disponible | Decisión multimodal con probabilidades sobre candidatos | Apache-2.0 | Hugging Face, 51 descargas, 10 likes |
+| Valen-Decision-1.5 (2B/0.8B/4B/9B/27B) | 0,8B-27B | No disponible | Familia sucesora de decisión multimodal | No disponible | Hugging Face |
+| Valen-Sokoban-RLCD-2B | 2B | No disponible | Mismo checkpoint que este preview | No disponible | Hugging Face |
+| Qwen3.5-2B | 2B | No disponible | Modelo base generativo | No disponible | Hugging Face |
 
-La comparación directa con Qwen3.8-27B-FP8 en la demostración de Sokoban muestra una diferencia de dos órdenes de magnitud en latencia (1,13 s frente a 198,05 s) y resolución del puzle por parte del modelo pequeño frente al fallo del grande en modo no-thinking. No se dispone de datos de benchmarks estandarizados (MMLU, HumanEval, GSM8K) para establecer comparaciones adicionales.
+La comparación de rendimiento con benchmarks estandar no está disponible. La única cifra comparable publicada es la latencia frente a Qwen3.8-27B-FP8: 1,13 s frente a 198,05 s en el mismo nivel de Sokoban.
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluación de Sokoban está condicionado por el resultado del modelo (retuvo los casos exitosos antes de completarse), por lo que las métricas de 87,60% y 38/100 no son representativas de un benchmark imparcial.
-- El modelo está entrenado específicamente para Sokoban; su generalización a otras tareas de decisión o dominios visuales no está documentada.
-- No genera texto libre ni soporta tool calling o razonamiento multi-paso generativo; su uso está restringido a la evaluación de candidatos predefinidos.
-- La confianza de decisión se degrada con el desenfoque de la imagen (del 91,6% al 19,2% con 72 px de desenfoque gaussiano), lo que indica sensibilidad a la calidad visual.
-- No se documentan sesgos conocidos, riesgos de alucinación en el sentido generativo, ni limitaciones idiomáticas; los idiomas soportados figuran como no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B debe verificarse en su propia licencia.
-- El checkpoint requiere descargar el backbone congelado por separado en una revisión específica; no es un modelo autónomo.
-- No se documentan opciones de cuantización ni formatos GGUF, lo que limita el despliegue en entornos con herramientas estándar de inferencia.
+- El propio autor advierte de que el conjunto de evaluación de partidas completas está condicionado por el resultado del modelo y no es un benchmark sin sesgo.
+- Las dos métricas publicadas (exactitud de un paso y tasa de solución de partidas) miden cosas distintas y no son intercambiables.
+- Se trata de un checkpoint de investigación centrado en Sokoban; su rendimiento en dominios generales no queda respaldado por los datos publicados.
+- El checkpoint no incluye el backbone: es obligatorio descargar Qwen3.5-2B en la revisión `15852e8c16360a2fea060d615a32b45270f8a8fc` y cargar ambos componentes.
+- Riesgo de degradación con visuales pobres: en la demo de desenfoque, la confianza de decisión cae hasta el 19,2 % con 72 px de desenfoque.
+- Idiomas soportados y sesgos conocidos no disponibles.
+- Licencia Apache-2.0: permisiva para uso comercial; los términos del modelo base Qwen3.5-2B deben verificarse en su propia tarjeta.
+- La versión actual está superada por Valen-Decision-1.5, por lo que en producción conviene evaluar esa familia en lugar de este preview.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Valen-Team/Valen-Preview-0923
-- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio GitHub: https://github.com/Liuziyu77/Valen
-- README en chino: https://github.com/Liuziyu77/Valen/blob/main/README_zh.md
-- Notas técnicas: https://github.com/Liuziyu77/Valen/blob/main/docs/technical.md
+- Hugging Face del modelo: https://huggingface.co/Valen-Team/Valen-Preview-0923
 - Organización en Hugging Face: https://huggingface.co/Valen-Team
-- Dataset General 100k: https://huggingface.co/datasets/Valen-Team/Valen-Training-General-100k
-- Dataset General 5k de evaluación: https://huggingface.co/datasets/Valen-Team/Valen-Eval-General-5k
-- Dataset Sokoban de entrenamiento y evaluación: https://huggingface.co/datasets/Valen-Team/Valen-Eval-Game
-- Valen-Decision-1.5-2B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B
-- Valen-Decision-1.5-0.8B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-0.8B
-- Valen-Decision-1.5-4B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B
-- Valen-Decision-1.5-9B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-9B
-- Valen-Decision-1.5-27B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-27B
-- Valen-Sokoban-RLCD-2B: https://huggingface.co/Valen-Team/Valen-Sokoban-RLCD-2B
-- Blog sobre modelos System One (Jev): https://typesafe.ai/blog/introducing-system-one-models-and-jev
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Checkpoint equivalente: https://huggingface.co/Valen-Team/Valen-Sokoban-RLCD-2B
+- Familia sucesora: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B
+- Repositorio GitHub: https://github.com/Valen-Team/Valen
+- README en chino: https://github.com/Valen-Team/Valen/blob/main/README_zh.md
+- Registros de experimentos (inglés): https://valen-team.github.io/cookbook/validation/archive/historical-experiments-en.md
+- Registros de experimentos (chino): https://valen-team.github.io/cookbook/validation/archive/historical-experiments-zh-Hans.md
+- Dataset de entrenamiento general: https://huggingface.co/datasets/Valen-Team/Valen-Training-General-100k
+- Dataset de evaluación general: https://huggingface.co/datasets/Valen-Team/Valen-Eval-General-5k
+- Dataset de Sokoban: https://huggingface.co/datasets/Valen-Team/Valen-Eval-Game
+- Artículo inspirador sobre modelos System One y Jev: https://typesafe.ai/blog/introducing-system-one-models-and-jev

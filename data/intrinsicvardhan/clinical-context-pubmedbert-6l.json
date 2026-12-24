@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "intrinsicvardhan/clinical-context-pubmedbert-6l",
+  "slug": "intrinsicvardhan-clinical-context-pubmedbert-6l",
+  "author": "intrinsicvardhan",
+  "url": "https://huggingface.co/intrinsicvardhan/clinical-context-pubmedbert-6l",
+  "created_at": "2026-12-23T09:09:47.000Z",
+  "updated_at": "2026-12-23T09:10:22.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "clinical-nlp",
+    "negation-detection",
+    "assertion-status",
+    "biomedical",
+    "knowledge-distillation",
+    "pytorch",
+    "text-classification",
+    "en",
+    "base_model:microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+    "base_model:finetune:microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66368259,
+  "parameters_human": "66.4M",
+  "storage_bytes": 265485340,
+  "storage_human": "265 MB",
+  "context_length": null,
+  "base_model": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,116 +2,125 @@
 
 ## Resumen
 
-DAVID-Net (Decoupled Audio-Visual Forensic Network) es una red neuronal multimodal disenada para la deteccion de deepfakes audiovisuales, es decir, para identificar videos manipulados mediante tecnicas de sintesis facial, clonacion de voz o sincronizacion labial artificial. El modelo lo desarrolla MIHMahmudEli y combina ramas independientes de video y audio con mecanismos de sincronizacion y desacoplamiento de subespacios latentes, lo que permite atribuir la deteccion a cada modalidad por separado.
+DAVID-Net es un sistema multimodal de deteccion de deepfakes de audio y video desarrollado por MIHMahmudEli. El repositorio `MIHMahmudEli/davidnet-experiments` no es un unico modelo, sino el archivo completo de experimentos del paper de DAVID-Net: 175 ejecuciones de entrenamiento (cinco semillas cada una) con sus configuraciones, entornos, registros, metricas, predicciones por clip y checkpoints, ademas de auditorias posteriores de GPU (`audit_runs/`).
 
-El repositorio `MIHMahmudEli/davidnet-experiments` no es un checkpoint unico, sino un archivo experimental persistente: contiene los pesos SafeTensors de 160 ejecuciones de entrenamiento multi-semilla (5 semillas: 7, 42, 123, 456 y 2024), configuraciones JSON y telemetria CSV. La campana cubre pretraining contrastivo, baselines in-domain, un estudio de ablacion de 11 variantes, un estudio leave-one-generator-out (LOGO) y barridos auxiliares de escalado.
+El problema que resuelve es la deteccion forense de manipulaciones audiovisuales en clips de video, distinguiendo entre video falso, audio falso, ambos o ninguno (clasificacion en cuadrantes). El modelo propuesto, `davidnet`, alcanza un AUC de clip de 0.976 ± 0.006 y un macro-F1 de cuadrante de 0.918 ± 0.017 sobre el split de test identidad-disjunto de FakeAVCeleb.
 
-Es relevante ahora porque documenta de forma reproducible el rendimiento de un sistema forense multimodal con particionado estricto por identidad (0,0 % de solapamiento entre sujetos de train y test) sobre FakeAVCeleb, e incluye evaluacion de generalizacion zero-shot frente a generadores no vistos (Wav2Lip, FSGAN, FaceSwap). El tamano del repositorio, 810,2 GB, refleja el caracter de archivo de checkpoints mas que de modelo distribuible.
+Es relevante ahora porque publica de forma reproducible no solo los resultados in-domain, sino tambien auditorias de robustez (H.264, reescalado, desenfoque, ruido, banda telefonica), controles de atajos (silencio, sonoridad, codec), evaluacion de generalizacion out-of-domain, few-shot, data fraction, missing modality y perfiles de coste. El repositorio ocupa 810.2 GB, con unos 3.4 GB de checkpoints repartidos en 7,525 ficheros. El manuscrito esta en revision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red multimodal audio-visual con ramas desacopladas, sincronizacion cross-modal, cabezas de localizacion y pretraining contrastivo por cuadrantes (QACP) |
+| Arquitectura | Red multimodal audio-visual para clasificacion de deepfakes; componentes `avff`, `cross-attn`, `late-fusion` y modulos de fusion temprana (`davidnet`) y composicion de cuadrantes (`compose_quad`, `e2e`); no disponible el detalle de capas |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada por clip de video; longitud de clip no especificada) |
-| Tipos de cuantizacion | no disponible (pesos en SafeTensors sin comprimir) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible (modelo de clasificacion de clips, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors) |
+| Idiomas soportados | no disponible (modalidad video/audio, no texto) |
 | Licencia | MIT |
-| Formato de pesos | SafeTensors (`best_model/model.safetensors` por ejecucion), configuraciones JSON y telemetria CSV |
+| Formato de pesos | safetensors (`best_model/model.safetensors` por experimento) |
 
 ## Arquitectura y entrenamiento
 
-DAVID-Net se articula en dos fases. La Fase A es un pretraining autosupervisado denominado Quadrant-Aware Contrastive Pretraining (QACP), que genera medios sinteticos proxy a partir de grabaciones pristinas usando self-blended video y sintesis de voz por copia con vocoder. La Fase B es el entrenamiento end-to-end supervisado, con ramas separadas de video y audio, un modulo de sincronizacion cross-modal, cabezas de localizacion y objetivos de desacoplamiento de subespacios. Las ablaciones confirman que cada componente (sincronizacion, desacoplamiento, localizacion, modality dropout, QACP) se aisla de forma independiente.
+La familia DAVID-Net combina extractores de caracteristicas de video y audio con distintas estrategias de fusion: `avff`, `avoid-df`, `cross-attn`, `late-fusion` y las variantes propias `davidnet`, `davidnet-compose_quad` y `davidnet-e2e`. Se evaluan tambien modelos de una sola modalidad: `video-probe`, `audio-probe`, `effnet-b4` (video) y `aasist` (audio, con dos tamanos de batch: 24 y 32). El paper reporta 175 ejecuciones con semillas fijas 7, 42, 123, 456 y 2024.
 
-La campana empirica comprende 160 ejecuciones: 30 de QACP (6 variantes x 5 semillas), 35 de baselines in-domain (7 arquitecturas x 5 semillas), 55 de ablacion (11 variantes x 5 semillas), 15 de LOGO (3 generadores retenidos x 5 semillas) y 25 auxiliares de baseline y escalado. El particionado de FakeAVCeleb es identity-disjoint estricto. No se especifican en la informacion disponible el numero de tokens ni la composicion detallada del dataset, ni si se empleo RLHF o DPO.
+El pipeline de entrenamiento incluye una fase de preentrenamiento Stage-0 denominada QACP (`qacp`, `qacp-v2`, `qacp-scaled`, y variantes sin `copysynth`, `mismatch`, `selfblend` o `sync`), que no produce metricas de test. Sobre FakeAVCeleb, el split de test es identidad-disjunto; tambien existen manifiestos legacy y leave-one-generator-out. Las abla ciones desactivan la perdida de sincronia (`no_sync`), el disentangle (`no_disentangle`), la localizacion (`no_loc`), el mod-drop (`no_moddrop`) y QACP (`no_qacp`), entre otros. El repositorio incluye auditorias post-hoc de revaluacion de checkpoints, robustez ante degradaciones, ataques de atajo y evaluacion out-of-domain. No se detalla en la informacion disponible la composicion del dataset de entrenamiento, el numero de tokens o muestras, ni si se uso RLHF/DPO (no aplicable a este tipo de modelo).
 
 ## Capacidades
 
-- Deteccion de deepfakes audiovisuales a nivel de clip, con puntuaciones AUC independientes para video, audio y clip completo.
-- Atribucion desacoplada por modalidad: permite saber si la manipulacion es visual, auditiva o ambas.
-- Localizacion de artefactos mediante cabezas dedicadas (`no_loc` como ablacion de control).
-- Robustez a modality dropout: el modelo mantiene rendimiento cuando falta una de las dos modalidades.
-- Generalizacion zero-shot a generadores no vistos, medida mediante el protocolo leave-one-generator-out.
-- Clasificacion de video (pipeline `video-classification`), no generacion de texto.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo discriminativo forense, no un LLM.
-- Capacidades multilingues: no aplica ni disponible.
+- Clasificacion binaria y por modalidad de clips de video: video falso, audio falso, ambos o ninguno.
+- Deteccion de deepfakes de cara y voz con fusion audio-visual (`davidnet`).
+- Clasificacion por cuadrantes con cabecera de macro-F1 (`quadrant macro-F1`).
+- Modelos especializados por modalidad: `effnet-b4` para video, `aasist` para audio.
+- Evaluacion de robustez ante codecs H.264, redimensionado, desenfoque, ruido y filtro de banda telefonica.
+- Controles de atajos: silencio, sonoridad y codec, para detectar dependencias espurias.
+- Analisis de generalizacion: out-of-domain, LAV-DF, few-shot y data-fraction.
+- Analisis de eficiencia: perfilado de latencia, ejecucion en CPU y coste.
+- No es un generador de texto ni soporta tool calling ni agentes; no tiene modo pensamiento ni capacidades linguisticas.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas de video: el modelo puntua clips completos con AUC de clip de 0,976 y permite filtrar automaticamente material sintetico antes de publicacion.
-- Verificacion periodistica de material audiovisual: la atribucion desacoplada indica si la manipulacion afecta a la cara, a la voz o a la sincronizacion labial, lo que orienta la investigacion forense.
-- Peritaje en entornos judiciales: el particionado identity-disjoint y la documentacion multi-semilla con desviaciones estandar permiten citar intervalos de confianza reproducibles.
-- Deteccion de fraude en videollamadas (KYC, banca): la rama de audio alcanza AUC 0,999, adecuada para detectar clonacion de voz en tiempo casi real si se despliega con latencia controlada.
-- Monitorizacion de campanas de desinformacion: el protocolo LOGO cuantifica la degradacion frente a generadores nuevos (por ejemplo, AUC de video 0,425 con Wav2Lip retenido), lo que informa la frecuencia de reentrenamiento.
-- Investigacion academica en forense digital: el archivo de 160 ejecuciones con telemetria CSV y 5 semillas sirve como referencia reproducible para comparar nuevas arquitecturas.
-- Auditoria de datasets de entrenamiento: la rama de video detecta material sintetico dentro de corpus audiovisuales antes de usarlos para entrenar otros modelos.
+- Moderacion de contenido en plataformas de video: clasificar clips sospechosos de manipulacion audiovisual usando la salida de cuadrante (`davidnet`, macro-F1 de cuadrante 0.918 ± 0.017) antes de una revision humana.
+- Verificacion forense en redaccion: procesar clips virales con el checkpoint `EXP_011` (el usado en la demo) para obtener puntuaciones de audio y video y priorizar investigaciones.
+- Monitorizacion de campanas de desinformacion: evaluar clips de un dominio nuevo mediante los scripts de evaluacion out-of-domain y few-shot del repositorio.
+- Auditoria de pipelines de deteccion: comprobar que un detector no depende de atajos como silencio, sonoridad o codec usando los conjuntos de control incluidos.
+- Investigacion reproducible en deteccion de deepfakes: reutilizar los manifiestos, hashes SHA-256 y registros de entorno para reproducir cada experimento del paper.
+- Evaluacion de robustez en produccion: simular degradaciones (H.264, bajo bitrate, reescalado, ruido) para estimar caida de rendimiento antes del despliegue.
+- Analisis de eficiencia y despliegue en CPU: usar los registros de latencia y ejecucion en CPU para dimensionar hardware en escenarios sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados in-domain sobre FakeAVCeleb, media de 5 semillas (desviacion estandar incluida):
+Resultados in-domain sobre el split de test identidad-disjunto de FakeAVCeleb, media ± desviacion tipica sobre cinco semillas (leidos de `metrics/summary.json`):
 
-| Modelo / configuracion | Video AUC | Audio AUC | Clip AUC |
-|---|---|---|---|
-| `davidnet` | 0,979 ± 0,003 | 0,999 ± 0,002 | 0,976 ± 0,006 |
-| `davidnet-legacy` | 0,985 ± 0,004 | 1,000 ± 0,000 | 0,985 ± 0,002 |
-| `davidnet-e2e` | 0,976 ± 0,005 | 1,000 ± 0,000 | 0,978 ± 0,005 |
-| `davidnet-compose_quad` | 0,979 ± 0,004 | 1,000 ± 0,000 | 0,978 ± 0,003 |
-| `avff` | 0,978 ± 0,003 | 1,000 ± 0,000 | 0,981 ± 0,003 |
-| `avoid-df` | 0,922 ± 0,003 | 1,000 ± 0,000 | 0,938 ± 0,004 |
-| `cross-attn` | 0,938 ± 0,007 | 0,999 ± 0,001 | 0,939 ± 0,008 |
-| `effnet-b4` | 0,996 ± 0,001 | no disponible | 0,926 ± 0,002 |
-| `aasist` | no disponible | 1,000 ± 0,000 | 0,748 ± 0,004 |
-| `late-fusion` | 0,914 ± 0,020 | 1,000 ± 0,000 | 0,918 ± 0,015 |
-| `video-probe` | 0,896 ± 0,008 | no disponible | 0,830 ± 0,007 |
-| `audio-probe` | no disponible | 0,999 ± 0,001 | 0,732 ± 0,001 |
+| Configuracion | Ejecuciones | AUC video | AUC audio | AUC clip | Macro-F1 cuadrante |
+|---|---|---|---|---|---|
+| `aasist` | 5 | – | 0.999 ± 0.000 | 0.747 ± 0.007 | – |
+| `aasist-b32` | 5 | – | 1.000 ± 0.000 | 0.748 ± 0.004 | – |
+| `audio-probe` | 5 | – | 0.999 ± 0.001 | 0.732 ± 0.001 | – |
+| `avff` | 5 | 0.978 ± 0.003 | 1.000 ± 0.000 | 0.981 ± 0.003 | – |
+| `avoid-df` | 5 | 0.922 ± 0.003 | 1.000 ± 0.000 | 0.938 ± 0.004 | – |
+| `cross-attn` | 5 | 0.938 ± 0.007 | 0.999 ± 0.001 | 0.939 ± 0.008 | – |
+| `davidnet` | 5 | 0.979 ± 0.003 | 0.999 ± 0.002 | 0.976 ± 0.006 | 0.918 ± 0.017 |
+| `davidnet-compose_quad` | 5 | 0.979 ± 0.004 | 1.000 ± 0.000 | 0.978 ± 0.003 | 0.915 ± 0.005 |
+| `davidnet-e2e` | 5 | 0.976 ± 0.005 | 1.000 ± 0.000 | 0.978 ± 0.005 | 0.913 ± 0.011 |
+| `davidnet-legacy` | 5 | 0.985 ± 0.004 | 1.000 ± 0.000 | 0.985 ± 0.002 | 0.885 ± 0.018 |
+| `davidnet-logo_faceswap` | 5 | 0.912 ± 0.006 | 1.000 ± 0.000 | 0.903 ± 0.003 | 0.625 ± 0.007 |
+| `davidnet-logo_fsgan` | 5 | 0.934 ± 0.004 | 1.000 ± 0.000 | 0.932 ± 0.007 | 0.664 ± 0.012 |
+| `davidnet-logo_wav2lip` | 5 | 0.425 ± 0.018 | 0.994 ± 0.010 | 0.919 ± 0.014 | 0.300 ± 0.031 |
+| `davidnet-no_disentangle` | 5 | 0.979 ± 0.002 | 1.000 ± 0.000 | 0.979 ± 0.001 | 0.916 ± 0.016 |
+| `davidnet-no_loc` | 5 | 0.980 ± 0.004 | 1.000 ± 0.000 | 0.981 ± 0.004 | 0.918 ± 0.011 |
+| `davidnet-no_moddrop` | 5 | 0.980 ± 0.003 | 1.000 ± 0.000 | 0.981 ± 0.004 | 0.916 ± 0.013 |
+| `davidnet-no_qacp` | 5 | 0.981 ± 0.002 | 1.000 ± 0.000 | 0.983 ± 0.003 | 0.921 ± 0.010 |
+| `davidnet-no_sync` | 5 | 0.973 ± 0.005 | 1.000 ± 0.000 | 0.975 ± 0.011 | 0.910 ± 0.014 |
+| `davidnet-qacp_no_copysynth` | 5 | 0.980 ± 0.003 | 0.999 ± 0.001 | 0.979 ± 0.006 | 0.913 ± 0.014 |
+| `davidnet-qacp_no_mismatch` | 5 | 0.976 ± 0.003 | 1.000 ± 0.000 | 0.977 ± 0.003 | 0.909 ± 0.010 |
+| `davidnet-qacp_no_selfblend` | 5 | 0.977 ± 0.006 | 1.000 ± 0.001 | 0.978 ± 0.006 | 0.918 ± 0.007 |
+| `davidnet-qacp_scaled` | 5 | 0.979 ± 0.002 | 1.000 ± 0.000 | 0.978 ± 0.006 | 0.903 ± 0.010 |
+| `davidnet-qacp_v2` | 5 | 0.976 ± 0.005 | 1.000 ± 0.000 | 0.978 ± 0.006 | 0.914 ± 0.016 |
+| `davidnet-single_task` | 5 | 0.978 ± 0.003 | 1.000 ± 0.000 | 0.978 ± 0.005 | 0.092 ± 0.099 (1) |
+| `effnet-b4` | 5 | 0.996 ± 0.001 | – | 0.926 ± 0.002 | – |
+| `late-fusion` | 5 | 0.914 ± 0.020 | 1.000 ± 0.000 | 0.918 ± 0.015 | 0.797 ± 0.032 |
+| `video-probe` | 5 | 0.896 ± 0.008 | – | 0.830 ± 0.007 | – |
 
-Generalizacion LOGO (generador retenido):
-
-| Generador retenido | Video AUC | Audio AUC | Clip AUC |
-|---|---|---|---|
-| `logo_faceswap` | 0,912 ± 0,006 | 1,000 ± 0,000 | 0,903 ± 0,003 |
-| `logo_fsgan` | 0,934 ± 0,004 | 1,000 ± 0,000 | 0,932 ± 0,007 |
-| `logo_wav2lip` | 0,425 ± 0,018 | 0,994 ± 0,010 | 0,919 ± 0,014 |
-
-Ablaciones destacadas: `no_qacp` (0,981 ± 0,002 de Video AUC), `no_sync` (0,973 ± 0,005) y `no_disentangle` (0,979 ± 0,002). El caso Wav2Lip muestra una caida severa de la rama visual (0,425) compensada parcialmente por audio y por la fusion a nivel de clip (0,919).
+(1) Solo se entrenan las perdidas de video y audio; la cabecera de cuadrantes nunca se optimiza, por lo que este valor no es un resultado valido. Las configuraciones `qacp*` no tienen metricas de test (fase de preentrenamiento Stage-0). No se detallan en la informacion disponible resultados de auditorias de robustez o out-of-domain numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio no publica el numero de parametros ni el tamano de un checkpoint individual; el total de 810,2 GB corresponde al archivo completo de 160 ejecuciones, no a un unico modelo desplegable.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Para un modelo audiovisual con backbone tipo EfficientNet-B4 y rama de audio, una GPU con 16-24 GB seria suficiente en principio, pero es una inferencia no confirmada por el autor.
-- Encaje en GPU de consumo: no confirmado. El checkpoint individual (`best_model/model.safetensors`) deberia ser sustancialmente menor que el repositorio completo, pero no se especifica su tamano.
-- Opciones de despliegue: los pesos estan en SafeTensors y la libreria es PyTorch; el codigo esta en el repositorio GitHub `david-net-av`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo discriminativo de video.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamano de los checkpoints es de aproximadamente 3.4 GB en total (7,525 ficheros) y no se indica por experimento.
+- GPU recomendadas: no disponible; el repositorio registra en cada experimento la GPU usada y versiones de librerias (`configs/environment`), pero no se detallan en la informacion disponible.
+- Despliegue en GPU de consumo: no disponible.
+- Opciones de despliegue: no se especifican; se proporciona un checkpoint de demo (`EXP_011`) y una demo web en Vercel (`https://david-net-av.vercel.app/`), ademas de ejecucion en CPU auditada (`audit_runs/cpu/`).
+- Latencia y throughput: no disponibles; existen auditorias de latencia (`audit_runs/latency/`) y perfilado de coste (`peer_review_audit/`) pero los valores no se incluyen en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modalidad | Video AUC | Audio AUC | Clip AUC | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DAVID-Net | Audio-visual | 0,979 | 0,999 | 0,976 | MIT | Pesos publicados (archivo experimental) |
-| AVFF | Audio-visual | 0,978 | 1,000 | 0,981 | no disponible | Baseline comparado en el mismo estudio |
-| AVoiD-DF | Audio-visual | 0,922 | 1,000 | 0,938 | no disponible | Baseline comparado en el mismo estudio |
-| AASIST | Solo audio | no aplica | 1,000 | 0,748 | no disponible | Baseline comparado en el mismo estudio |
-| EfficientNet-B4 | Solo video | 0,996 | no aplica | 0,926 | no disponible | Baseline comparado en el mismo estudio |
+| Modelo (configuracion) | AUC video | AUC audio | AUC clip | Macro-F1 cuadrante |
+|---|---|---|---|---|
+| `davidnet` | 0.979 ± 0.003 | 0.999 ± 0.002 | 0.976 ± 0.006 | 0.918 ± 0.017 |
+| `avff` | 0.978 ± 0.003 | 1.000 ± 0.000 | 0.981 ± 0.003 | – |
+| `effnet-b4` (solo video) | 0.996 ± 0.001 | – | 0.926 ± 0.002 | – |
+| `aasist` (solo audio) | – | 0.999 ± 0.000 | 0.747 ± 0.007 | – |
+| `late-fusion` | 0.914 ± 0.020 | 1.000 ± 0.000 | 0.918 ± 0.015 | 0.797 ± 0.032 |
 
-DAVID-Net no supera a AVFF en AUC de clip (0,976 frente a 0,981) ni a EfficientNet-B4 en AUC de video (0,979 frente a 0,996), pero ofrece atribucion desacoplada por modalidad y un protocolo de evaluacion multi-semilla con particionado identity-disjoint documentado.
+Todas las variantes comparten licencia MIT y estan en el mismo repositorio. No se dispone de comparativas con modelos externos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un archivo experimental de 810,2 GB con 160 ejecuciones; no es un paquete listo para produccion ni un unico modelo desplegable.
-- La generalizacion a generadores no vistos es fragil en la rama visual: con Wav2Lip retenido, el AUC de video cae a 0,425 ± 0,018, aunque el AUC de clip se mantiene en 0,919 gracias al audio.
-- Las ablaciones muestran diferencias pequenas y dentro del ruido en varios casos (`no_qacp` 0,981 frente a `davidnet` 0,979), lo que sugiere que algunos componentes aportan poco en el regimen in-domain.
-- No hay informacion sobre sesgos demograficos, etnicos o de genero en el dataset FakeAVCeleb ni sobre su impacto en la deteccion.
-- Riesgo de falsos positivos en contenido real con compresion agresiva, reencoding o sincronizacion imperfecta; no se documentan tasas de FPR a umbrales operativos.
-- El rendimiento se reporta exclusivamente en AUC; no se publican precision, recall, F1 ni EER, metricas mas utiles para decidir umbrales en produccion.
-- Licencia MIT permite uso comercial, pero la ausencia de una model card de uso responsable y de limitaciones documentadas traslada al integrador la evaluacion de riesgos.
-- No se especifican requisitos de hardware, latencia ni formato de entrada exacto (resolucion, duracion de clip, frecuencia de muestreo de audio).
+- Repositorio de 810.2 GB: la clonacion completa es inviable en muchos entornos; la descarga de resultados excluye checkpoints (unos 3.4 GB, 7,525 ficheros).
+- El manuscrito esta en revision: los resultados pueden no ser definitivos.
+- El rendimiento cae drasticamente cuando el generador de deepfake queda fuera del reparto de entrenamiento: `davidnet-logo_wav2lip` obtiene AUC de video 0.425 y macro-F1 de cuadrante 0.300.
+- La cabecera de cuadrantes requiere optimizacion especifica: en `davidnet-single_task` el macro-F1 es 0.092 porque nunca se entrena.
+- Riesgo de dependencia de atajos (silencio, sonoridad, codec), por lo que el propio repositorio incluye controles; no se publican aqui los resultados de dichos controles.
+- La evaluacion de generalizacion out-of-domain, few-shot y missing modality queda registrada en `audit_runs/`, pero no se detallan sus cifras en la informacion disponible.
+- Licencia MIT: permite uso comercial, pero no se especifican consideraciones eticas o restricciones adicionales para uso forense.
+- No es un modelo de lenguaje: no admite prompts de texto, ni tool calling, ni razonamiento multi-paso.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; la evaluacion incluye tablas de justicia (`fairness tables`) por generador, pero no se presentan valores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MIHMahmudEli/davidnet-experiments
-- Modelo principal: https://huggingface.co/MIHMahmudEli/david-net-av
-- Datasets preprocesados: https://huggingface.co/datasets/MIHMahmudEli/david-net-av
-- Codigo fuente: https://github.com/MIHMahmudEli/david-net-av
-- Demo interactiva: https://david-net-av.vercel.app/
+- Repositorio de experimentos en Hugging Face: https://huggingface.co/MIHMahmudEli/davidnet-experiments
+- Checkpoint usado por la demo (EXP_011): https://huggingface.co/MIHMahmudEli/david-net-av
+- Features y caches de clips (dataset): https://huggingface.co/datasets/MIHMahmudEli/david-net-av
+- Codigo y scripts de reconstruccion de tablas y figuras: https://github.com/MIHMahmudEli/david-net-av
+- Demo: https://david-net-av.vercel.app/

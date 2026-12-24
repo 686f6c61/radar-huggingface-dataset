@@ -2,93 +2,97 @@
 
 ## Resumen
 
-`wwt-whisper-turbo-sk-npu-mediatek` es un paquete de reconocimiento automático del habla (ASR) en eslovaco, empaquetado por BrnCorp.ie para su aplicación Android "What was that?", orientada a transcripción offline de llamadas y reuniones. No es un modelo entrenado desde cero: es una conversión del modelo base `kinit/whisper-large-v3-turbo-sk` (a su vez un fine-tuning de Whisper large-v3-turbo) para inferencia on-device mediante LiteRT y sherpa-onnx sobre la NPU de MediaTek.
+`wwt-whisper-turbo-sk-npu-mediatek` es un paquete de reconocimiento automático de voz (ASR) en eslovaco orientado a inferencia 100 % en dispositivo, publicado por BrnCorp.ie para su aplicación Android "What was that?". Deriva del modelo `kinit/whisper-large-v3-turbo-sk`, a su vez un fine-tuning en eslovaco de Whisper large-v3 turbo, y se distribuye convertido a LiteRT/sherpa-onnx para ejecutarse sobre la NPU de MediaTek (LiteRT) en chips Dimensity 9300, 9400 y 9500 con 8 GB de RAM o más.
 
-El paquete está diseñado para ejecutarse íntegramente en el teléfono, sin enviar audio a servidores externos, lo que lo hace relevante para casos de privacidad estricta (transcripción de llamadas y reuniones). El repositorio ocupa 1,8 GB y el artefacto distribuido es un ZIP de 1,76 GB con pesos en fp16 o int8.
+Su relevancia radica en que demuestra un flujo completo de despliegue de ASR de gran tamaño en móvil sin conexión: la aplicación descarga un paquete comprimido de 1,76 GB, verifica su sha256 y compila las partes del modelo en el propio teléfono en el primer uso. No hay reentrenamiento: los pesos son los del modelo base, almacenados en fp16 o int8.
 
-Los pesos son los del modelo base sin entrenamiento adicional; el trabajo del autor se limita a la conversión y al empaquetado para el runtime LiteRT en NPU MediaTek (Dimensity 9300/9400/9500 con 12 GB de RAM o más). El rendimiento medido por el autor es de 5,5 % WER en FLEURS eslovaco (20 clips, audio limpio) y 6,9 % WER en banda telefónica, a 4× tiempo real.
+Las mediciones publicadas por el autor sobre 20 clips de FLEURS en eslovaco indican un 5,5 % de WER en audio limpio y un 5,5 % en banda telefónica, con una velocidad aproximada de 4× tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper large-v3-turbo (transformer encoder-decoder) convertido a LiteRT |
-| Parametros totales | no disponible (el modelo base es Whisper large-v3-turbo; el autor no indica el recuento exacto) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la ficha) |
-| Tipos de cuantizacion | fp16 e int8 (almacenamiento de pesos) |
-| Idiomas soportados | eslovaco (sk) |
-| Licencia | MIT |
-| Formato de pesos | LiteRT / sherpa-onnx empaquetado en `wwt-whisper-turbo-sk-npu.zip` (1,76 GB) |
+| Arquitectura | Transformer encoder-decoder tipo Whisper (large-v3 turbo), convertida a LiteRT/sherpa-onnx para NPU MediaTek |
+| Parametros totales | no disponible (ropa del modelo base Whisper large-v3 turbo; el autor no publica la cifra) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (ventana de audio de Whisper large-v3 turbo; el autor no la explicita) |
+| Tipos de cuantizacion | fp16 o int8 en almacenamiento de pesos, segun indica el autor |
+| Idiomas soportados | Eslovaco (sk) |
+| Licencia | MIT (la misma que el modelo base) |
+| Formato de pesos | LiteRT / sherpa-onnx, empaquetado en `wwt-whisper-turbo-sk-npu.zip` (1,76 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper large-v3-turbo, un transformer encoder-decoder para ASR, en su variante fine-tuneada al eslovaco por `kinit/whisper-large-v3-turbo-sk`. No hay entrenamiento adicional en este paquete: el autor indica explícitamente que los pesos son los del modelo base y que el único cambio es la conversión para inferencia on-device con LiteRT y sherpa-onnx.
+El modelo conserva la arquitectura del base: un encoder-decoder Transformer de la familia Whisper en su variante large-v3 turbo, es decir, una versión reducida del decoder de Whisper large-v3 que mantiene el encoder completo. El autor indica explícitamente que **no hubo entrenamiento adicional**: el trabajo consistió en convertir los pesos del modelo `kinit/whisper-large-v3-turbo-sk` a formatos de inferencia en dispositivo (LiteRT y sherpa-onnx), con almacenamiento en fp16 o int8.
 
-La innovación técnica del paquete es el despliegue: compilación en el propio teléfono en el primer uso para ejecutar sobre la NPU de MediaTek, con verificación de integridad mediante sha256 (`2a70fde4d63b8649c3183fd1c10c73146b9d8f3aa5b3c5b0b7012395191f9add`). No se documentan datos de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO) en la información disponible.
+La innovación técnica relevante no está en el entrenamiento sino en el empaquetado para NPU: el paquete se compila parcialmente en el teléfono durante el primer uso, lo que permite ejecutar el modelo sobre la NPU de MediaTek (Dimensity 9300/9400/9500) en lugar de la CPU o GPU. El autor advierte que la salida puede aparecer en minúsculas y sin puntuación, porque el modelo base se entrenó sobre texto normalizado.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en eslovaco, con salida de texto plano.
-- Transcripción offline en dispositivo, sin envío de audio a servidores.
-- Ejecución sobre NPU MediaTek (Dimensity 9300/9400/9500) mediante LiteRT.
-- Integración con sherpa-onnx como runtime alternativo.
-- Procesamiento a 4× tiempo real según la medición del autor.
-- No se documentan capacidades de traducción, diarización de hablantes, timestamps, tool calling, agentes ni visión.
+- Reconocimiento automático de voz en eslovaco, en modo offline.
+- Transcripción de llamadas y reuniones (caso de uso declarado de la app).
+- Inferencia 100 % local: el audio no sale del dispositivo.
+- Ejecución acelerada por NPU de MediaTek mediante LiteRT.
+- Empaquetado verificado con sha256 para integridad en la descarga.
+- No se documentan capacidades de traducción, tool calling, agentes, visión ni audio más allá de ASR.
+- Sin modo "thinking" ni funciones especiales adicionales descritas por el autor.
 
 ## Casos de uso
 
-- Transcripción de llamadas telefónicas en el propio dispositivo: el paquete está pensado para la app "What was that?", que graba y transcribe llamadas sin salida de red; el WER de 6,9 % en banda telefónica lo hace adecuado para este escenario.
-- Actas de reuniones offline: con 4× tiempo real y ejecución en NPU, se puede transcribir una reunión de una hora en unos 15 minutos en el teléfono, manteniendo el audio local.
-- Notas de voz privadas en Android: integración mediante LiteRT en apps que requieren cumplimiento de privacidad (sin subida a la nube).
-- Subtitulado diferido de grabaciones en eslovaco: el modelo produce texto plano apto para post-procesado y alineación posterior.
-- Asistentes de accesibilidad para personas con discapacidad auditiva: transcripción local de conversaciones en tiempo casi real (4× tiempo real permite margen).
-- Pipelines de análisis de audio en dispositivos MediaTek sin conectividad: el paquete se distribuye como ZIP verificable por sha256, apto para despliegue en flotas de dispositivos gestionados.
-- Evaluación de ASR eslovaco en entornos con restricciones de privacidad: sirve como referencia reproducible con FLEURS sk (20 clips) para comparar con otros backends.
+- **Transcripción offline de llamadas en Android**: la app integra el paquete y transcribe conversaciones sin enviar audio a la nube; es adecuado porque el modelo está compilado para NPU MediaTek y funciona sin red.
+- **Actas de reuniones en eslovaco**: con 5,5 % de WER en FLEURS y ~4× tiempo real, permite generar transcripciones de actas de forma local en un teléfono de gama alta.
+- **Aplicaciones de privacidad estricta (sanidad, legal)**: al no salir el audio del dispositivo, encaja en escenarios con requisitos de confidencialidad donde el ASR en la nube no es aceptable.
+- **Dictado y notas de voz en eslovaco**: transcripción en tiempo casi real (4× tiempo real) para dictado y notas en aplicaciones Android de productividad.
+- **Subtitulado de grabaciones locales**: procesar audios almacenados en el teléfono sin costes de API ni latencia de red.
+- **Evaluación de ASR en eslovaco sobre dispositivos móviles**: útil como referencia reproducible para comparar WER y latencia en NPU frente a CPU/GPU usando FLEURS.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (no hay tabla comparativa con otros modelos):
+El autor publica una medición propia sobre 20 clips de FLEURS en eslovaco (paquete dividido, 20-12-2026):
 
-| Benchmark | Condicion | Resultado |
-|---|---|---|
-| FLEURS sk (20 clips) | Audio limpio | 5,5 % WER |
-| FLEURS sk (20 clips) | Banda telefónica | 6,9 % WER |
-| Velocidad | Inferencia en NPU MediaTek | 4× tiempo real |
+| Benchmark | Resultado |
+|---|---|
+| FLEURS sk (20 clips) - WER audio limpio | 5,5 % |
+| FLEURS sk (20 clips) - WER banda telefónica | 5,5 % |
+| Velocidad | ~4× tiempo real |
+| Comparación con modelos similares | no disponible en la información proporcionada |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU, HumanEval o GSM8K no aplican a un modelo ASR) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el autor indica 12 GB de RAM o más en el dispositivo; el paquete pesa 1,76 GB (fp16 o int8).
-- GPU/NPU recomendadas: NPU MediaTek de Dimensity 9300, 9400 o 9500. No se documenta soporte en GPU NVIDIA ni en otras NPU.
-- Cabe en consumer GPU: no aplica; el paquete está orientado a móvil con NPU MediaTek. No se documenta ejecución en RTX 4090 u otras GPU de escritorio.
-- Opciones de despliegue: LiteRT (compilación en el teléfono en el primer uso) y sherpa-onnx. No se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 4× tiempo real medido por el autor en NPU MediaTek; no se detallan latencias absolutas ni throughput en tokens/s.
+- **NPU MediaTek**: requerido para el modo acelerado; el autor indica Dimensity 9300, 9400 y 9500 sobre LiteRT.
+- **RAM**: mínimo 8 GB en el dispositivo.
+- **Almacenamiento**: 1,76 GB para el paquete `wwt-whisper-turbo-sk-npu.zip` una vez descargado.
+- **Compilación en dispositivo**: parte del modelo se compila en el teléfono en el primer uso, con latencia inicial añadida.
+- **Consumer GPU**: no aplicable; el paquete está destinado a NPU móvil, no a GPU de escritorio.
+- **Opciones de despliegue**: LiteRT y sherpa-onnx (según indica el autor); vLLM, llama.cpp, Ollama o TGI no se mencionan ni son el formato del paquete.
+- **Latencia/throughput**: ~4× tiempo real medido en el dispositivo del autor, sin más detalle sobre hardware exacto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wwt-whisper-turbo-sk-npu-mediatek | no disponible (base Whisper large-v3-turbo) | no disponible | 5,5 % WER FLEURS sk limpio; 6,9 % banda telefónica | MIT | Hugging Face (BrnCorp) |
-| kinit/whisper-large-v3-turbo-sk | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face (modelo base) |
-| Whisper large-v3-turbo (OpenAI) | no disponible | no disponible | no disponible en la informacion | MIT | Hugging Face / OpenAI |
+| wwt-whisper-turbo-sk-npu-mediatek | no disponible | no disponible | FLEURS sk 5,5 % WER (20 clips), ~4× RT | MIT | Hugging Face (BrnCorp) |
+| kinit/whisper-large-v3-turbo-sk | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Alternativas ASR en eslovaco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base y a Whisper large-v3-turbo; no se dispone de datos de benchmarks de los alternativos en la información proporcionada.
+No se dispone de datos cuantitativos de comparación con otros modelos eslovacos; el único punto de referencia proporcionado es el propio modelo base, del cual este paquete no modifica los pesos.
 
 ## Limitaciones y advertencias
 
-- Solo eslovaco (sk); no se documenta soporte multilingüe.
-- La salida puede aparecer en minúsculas y sin puntuación cuando el modelo base fue entrenado con texto normalizado.
-- El paquete está restringido a NPU MediaTek (Dimensity 9300/9400/9500, 12 GB de RAM o más); no se documenta funcionamiento en otros dispositivos.
-- La compilación en el teléfono en el primer uso añade latencia inicial no cuantificada.
-- El modelo base es Whisper large-v3-turbo, con el riesgo de alucinación propio de Whisper en audio ruidoso o silencioso; no se documentan mitigaciones específicas.
-- La medición de WER se basa en solo 20 clips de FLEURS sk, una muestra pequeña; la generalización a otros dominios (acentos, ruido, jerga) no está validada.
-- Licencia MIT: permite uso comercial, pero el autor pide atribución a `kinit/whisper-large-v3-turbo-sk` y a BrnCorp.ie.
-- No se documentan sesgos conocidos ni evaluación de sesgos en la información disponible.
+- Solo soporta **eslovaco**; no está pensado para multilingüe.
+- La salida puede ser **minúscula y sin puntuación** según el entrenamiento del base.
+- Requiere hardware MediaTek específico (Dimensity 9300/9400/9500); no funciona en otros chips con el mismo rendimiento.
+- Necesita 8 GB de RAM como mínimo y 1,76 GB de almacenamiento.
+- El primer uso implica compilación parcial en dispositivo, con latencia inicial que el autor no cuantifica.
+- La medición de WER se basa en solo **20 clips**, por lo que la robustez estadística es limitada.
+- No se han realizado entrenamientos adicionales: cambios de dominio no están cubiertos por este paquete.
+- Licencia MIT: permite uso comercial, siempre citando a los autores originales (kinit) y al convertidor (BrnCorp.ie).
+- Riesgo de alucinación inherente a los modelos tipo Whisper en audio ruidoso o de silencio; no se documenta mitigación específica.
+- El autor avisa de que el paquete se descarga y verifica por sha256 `cc0956623343389fbe38c5468c9ffe3935d872739a9a7e15df7e7008e2fe4491`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BrnCorp/wwt-whisper-turbo-sk-npu-mediatek
 - Modelo base: https://huggingface.co/kinit/whisper-large-v3-turbo-sk
-- Aplicación "What was that?" de BrnCorp.ie: no disponible (no se enlaza URL en la model card)

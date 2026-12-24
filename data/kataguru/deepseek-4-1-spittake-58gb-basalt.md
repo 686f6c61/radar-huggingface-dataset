@@ -2,101 +2,94 @@
 
 ## Resumen
 
-Deepseek-4.1-SpitTake-58Gb.basalt es una compresión derivada del modelo oficial deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario kataguru bajo el identificador kataguru/Deepseek-4.1-SpitTake-58Gb.basalt. No se trata de un ajuste fino: la model card describe el proceso como "0-SGD" (sin entrenamiento), obtenido únicamente a partir de los pesos oficiales mediante una técnica propia denominada Kide V2.1, que combina anchura variable por experto, enrutamiento dinámico con presupuesto de neuronas y cuantización mixta IQ3_XXS/IQ2_XXS sobre una arquitectura MoE.
+Deepseek-4.1-SpitTake-58Gb.basalt es una compresión variable-width del modelo oficial deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario kataguru (proyecto SpitTake / Kide v2.1). Su objetivo es ejecutar el modelo base, de arquitectura MoE multimodal con visión, en hardware de consumo (una RTX 50xx de 16 GB más 64–96 GB de RAM), reduciendo los expertos enrutados de 269,1 GiB a 57,99 GiB (-78,5 %) sin fine-tuning y sin eliminar expertos del modelo original.
 
-El objetivo declarado es ejecutar el modelo base en hardware de estación de trabajo con una GPU consumer de 16 GB (RTX 50xx) más 64-96 GB de RAM, reduciendo los expertos enrutados de 269,1 GiB a 57,99 GiB (-78,5 %) sin eliminar expertos (384/384 activos por capa) y sin cuantización de 1 bit. La model card reporta 86,87 % en GPQA Diamond, 96,0 % en MBPP y 93,25 % en GSM8K, además de soporte multimodal de visión, contexto elástico FP8 MLA de 256k-1M y un runtime propio (Basalt) con mecanismos anti-bucle.
+La técnica combina anchura variable por capa, precisión mixta y enrutamiento dinámico, con cuantizaciones IQ3/iq2 en lugar de 1-bit, manteniendo en FP8 el módulo Engram y el contexto MLA elástico de 256k–1M. El paquete incluye además un runtime propio (.basalt) con parches de bucle, control de creatividad y seguridad de llamadas a herramientas.
 
-La relevancia es acotada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo base referenciado no es verificable de forma independiente en la información disponible. Debe tratarse como una publicación experimental de un autor individual, no como un lanzamiento oficial de DeepSeek.
+Es relevante porque el modelo base completo requiere cientos de GiB de memoria, lo que obliga a usar APIs en la nube; esta variante permite inferencia local sin coste de API, con licencia MIT. El autor advierte de que el resultado está orientado a STEM, código, análisis técnico y finés, y que la ficción libre y la creatividad amplia se degradan frente a los pesos completos. El modelo se etiqueta como imagen-texto-a-texto, con idiomas inglés y finés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE de anchura variable por experto (variable-width), precisión mixta y enrutamiento dinámico; derivada de DeepSeek-V4.1-Flash-1214 |
-| Parametros totales | no disponible (el repo ocupa 283,3 GB; pesos activos combinados citados: 68,3 GiB) |
-| Parametros activos | no disponible (presupuesto de neuronas cum_n_ff = 13.824, theta = 0,40; k dinámico de 6 a 12 expertos por token) |
-| Longitud de contexto | 256k-1M elástico (contexto FP8 MLA); 64k-256k con ~70 GiB combinados de VRAM + RAM libre |
-| Tipos de cuantizacion | IQ3_XXS (3,06 bpw) e IQ2_XXS (2,06 bpw, mxfp4_zsign); 0 % IQ1_M; Engram en FP8 sin pérdida |
-| Idiomas soportados | en, fi |
+| Arquitectura | MoE transformer multimodal (visión) con enrutamiento dinámico, anchura variable y precisión mixta; módulo Engram FP8 y MLA de contexto elástico |
+| Parametros totales | No disponible (datos del modelo base no publicados en la información disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 256k–1M (MLA elástico FP8) |
+| Tipos de cuantizacion | IQ3-XXS, IQ2-XXS, FP8 (Engram); 0 % IQ1_M |
+| Idiomas soportados | Inglés (en), finés (fi) |
 | Licencia | MIT |
-| Formato de pesos | basalt (librería basalt); no se indica disponibilidad en GGUF ni safetensors |
+| Formato de pesos | .basalt (formato propio SpitTake, runtime `basalt`; SHA256SUMS y runtime para Linux x86_64 sm120) |
 
-Datos adicionales de la model card: 384 expertos por capa y 40 capas (15.360 expertos en total), anchura media avg_ff = 930,7 con rango w en [256..2.304], y 57,99 GiB en expertos enrutados.
+Tamano de expertos enrutados: 57,99 GiB (68,3 GiB de pesos activos totales); repositorio de 283,8 GB; modelo base con 269,1 GiB de expertos MXFP4 y ~189 GiB de Engram FP8.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE con mezcla de precisión. Sobre el modelo base se aplica la técnica Kide V2.1, descrita en cinco componentes: (1) anchura de neuronas variable por experto, asignando a cada uno de los 15.360 expertos una anchura propia entre 256 y 2.304 neuronas según saliencia de activación por Hessiano, con los 32 expertos más usados por capa (46,1 % del tráfico de enrutamiento) a anchura completa 2.304 en IQ3_XXS y el resto en IQ2_XXS con relleno de ceros exacto; (2) enrutamiento dinámico con presupuesto de anchura, reclutando entre 6 y 12 expertos por token hasta alcanzar el presupuesto cum_n_ff = 13.824; (3) correcciones sin entrenamiento (media cero mxfp4_zsign y calibración lm_head × gamma para evitar contaminación con caracteres CJK); (4) memoria Engram FP8 sin pérdida transmitida desde NVMe mediante O_DIRECT, sin ocupar RAM ni VRAM; y (5) un runtime Basalt con cuatro capas anti-bucle (StagnationRamp v2, cierre de etiquetas think en límites de frase, SafetyValve-12 y reinicio de historial de penalizaciones).
+El modelo base es un MoE multimodal no especificado en detalle en la información disponible; la ficha describe que la variante SpitTake aplica compresión variable-width por capa, precisión mixta por experto y enrutamiento dinámico. Se mantienen 384/384 expertos vivos por capa (0 % REAP) y 0 % IQ1_M, lo que evita los problemas de colapso comunes en cuantizaciones de un bit. El módulo Engram se conserva íntegro en FP8 con lectura O_DIRECT, y la atención MLA conserva contexto elástico de 256k–1M.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, ya que el autor declara explícitamente cero entrenamiento (0-SGD). La model card menciona decodificación especulativa DSpark y un binario de runtime específico para sm120 (Blackwell). Se citan dos artículos en Zenodo (Parte I y Parte II) como respaldo metodológico.
+No hay entrenamiento ni fine-tuning propio: el autor declara 0-SGD (derivación pura de pesos oficiales). Las mejoras proceden de parches de runtime, no del modelo: guardas anti-bucle post-thinking y de llamadas a herramientas mal formadas, control de creatividad con norma compensada (Kide v3), recarga en caliente del router en CUDA Graphs (c=1) y límite de presupuesto de pensamiento (6.144/4.096 tokens) con SafetyValve adaptativo. La compresión se calibró sobre un conjunto STEM/código, lo que penaliza la ficción y la creatividad original. El autor fija 57,99 GiB como inferior físico de la técnica; no habrá variantes menores de 58 GiB.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de pensamiento (etiquetas think) según la model card.
-- Generación de código: la model card reporta 96,0 % en MBPP y etiqueta el modelo con "coding".
-- Matemáticas: 93,25 % en GSM8K según la model card.
-- Visión y multimodalidad: pipeline image-text-to-text, con etiqueta "vision".
-- Contexto largo: ventana elástica de 256k-1M en FP8 MLA.
-- Multilingüe limitado a inglés y finés (en, fi).
-- Compatibilidad con GPU Blackwell (sm120) mediante el runtime incluido.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generación de texto, razonamiento técnico, matemáticas y codificación en inglés y finés.
+- Soporte multimodal imagen-texto-a-texto mediante módulo de visión.
+- Tool calling y function calling con resolución DSML; guardas para evitar bucles y llamadas repetidas.
+- Razonamiento multi-paso y modo pensamiento (etiquetas think), con presupuesto adaptativo de tokens.
+- Contexto largo elástico de 256k–1M para documentos y sesiones extensas.
+- Decodificación especulativa DSpark.
+- Control de creatividad 0–100 % que ajusta temperatura, presencia, anchura de enrutamiento y longitud de pensamiento (0 % = baseline puro).
+- Capacidad específica de análisis STEM y código; escritura técnica y edición.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede generar y revisar código en inglés o finés sobre una estación con GPU de 16 GB y 64-96 GB de RAM, evitando costes de API; es adecuado por su rendimiento declarado en MBPP y su etiqueta "coding".
-- Razonamiento matemático en local: para resolución de problemas de varios pasos con modo de pensamiento, aprovechando el 93,25 % declarado en GSM8K, aunque el runtime anti-bucle resulta relevante para evitar sobrepensamiento.
-- Procesamiento de documentos extensos: con contexto de 256k-1M, se pueden ingerir manuales, informes o bases de código completas en una sola pasada, siempre que se disponga de memoria suficiente para el contexto elegido.
-- Análisis de imágenes con texto asociado: el pipeline image-text-to-text permite describir, clasificar o extraer información de imágenes en flujos locales de documentación técnica.
-- Atención al cliente en finés e inglés: conversaciones multi-turno con contexto largo, aunque el soporte multilingüe se limita a esos dos idiomas y no hay datos de calidad conversacional.
-- Evaluación de técnicas de compresión MoE: investigadores pueden reproducir el protocolo descrito (comparativa emparejada n = 198 en GPQA Diamond) para validar anchura variable frente a cuantización uniforme.
-- Despliegue aislado sin red: al ejecutarse con pesos locales y runtime propio, encaja en entornos con requisitos de privacidad donde no se permite enviar datos a APIs externas.
+- Asistente de programación local: ejecutar generación y revisión de código en una workstation con una RTX 50xx de 16 GB, usando el tool calling y la guarda anti-bucle para evitar llamadas duplicadas en agentes tipo Strata o Unsloth.
+- CI/CD con explicación de errores: integrar el modelo vía runtime basalt para analizar fallos de compilación y proponer parches, con reasoning_effort bajo y contexto suficiente para logs.
+- Atención técnica multilingüe (inglés-finés): respuestas a documentación y soporte para equipos y productos finlandeses, aprovechando el ajuste de idioma del modelo base.
+- Análisis de documentos largos con imágenes: procesar informes PDF escaneados o capturas de gráficas con contexto de 256k–1M y visión, sin salir del equipo local.
+- RAG local con router ajustable: desplegar un asistente de base de conocimiento usando el slider de creatividad (0 % para máxima precisión factual y de código).
+- Evaluación de modelos STEM sin coste de API: usar el runtime y los benchmarks internos (GPQA Diamond 87,88 % a 0 %) para experimentos de cuantización en investigación.
+- Agentes de automatización de tareas de código: exploración de repositorios con list_dir y edición, con el guarda de seguridad que convierte bucles de 512–2.048 tokens en una única llamada (~74 tokens, 6,3 s).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (no verificados de forma independiente):
-
-| Benchmark | Resultado | Notas |
+| Benchmark | Resultado | Contexto |
 |---|---|---|
-| GPQA Diamond | 86,87 % | Comparativa emparejada n = 198 frente a IQ3_XXS uniforme a 58 GiB: 79,29 % (+7,58 pp, McNemar p = 0,00813) |
-| MBPP | 96,0 % | Declarado en la model card |
-| GSM8K | 93,25 % | Declarado en la model card |
-| Euro-120 (CJK bleed) | 0/120 | Calibración lm_head × gamma |
+| GPQA Diamond | 87,88 % | Verificado a 0 % de creatividad, baseline puro |
+| ΔNLL (EN/FI, 6/6 lanes) | -0,01082 | Mejora con ridge compensado, fuera del baseline |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible. No hay comparación con el modelo base oficial en las mismas condiciones.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas de runtime citadas provienen de trazas de depuración del autor (p. ej., 40 minutos de traza Strata cortados en token 98 / ~2 s; bucles de 15–16× reducidos a una llamada).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 68,3 GiB de pesos activos combinados; la model card indica ~70 GiB entre VRAM y RAM libre para contexto de 64k-256k, con 57,99 GiB de expertos repartidos entre VRAM y RAM del sistema y 7,94 GiB de tronco denso en la GPU principal.
-- GPU recomendadas: RTX 50xx de 16 GB (Blackwell, sm120) como GPU principal según el autor; no se mencionan A100 ni H100.
-- Cabe en GPU consumer: sí, según el autor, con 1× RTX 50xx de 16 GB más 64-96 GB de RAM del sistema; no cabe íntegramente en una GPU consumer.
-- Almacenamiento: el repo ocupa 283,3 GB; la memoria Engram FP8 (~189 GiB) se transmite desde NVMe mediante O_DIRECT, por lo que se requiere SSD NVMe con espacio libre suficiente.
-- Opciones de despliegue: runtime Basalt propio (./runtime/basalt-linux-x86_64-sm120); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM + RAM combinada estimada: ~70 GiB (57,99 GiB expertos + ~68,3 GiB pesos activos, con contexto de 64k–256k).
+- Hardware objetivo del autor: 1× RTX 50xx de 16 GB más 64–96 GB de RAM.
+- GPU recomendadas: Blackwell (sm120), RTX 50xx de 16 GB o superior; no se especifican A100/H100 en la información disponible.
+- Opciones de despliegue: runtime propio basalt (binario Linux x86_64 sm120 con WebUI, slider de creatividad y botón de descarga), más servicio `serve/service.py`; no se documentan vLLM, llama.cpp, Ollama ni TGI por el formato .basalt.
+- Latencia y throughput: no disponibles de forma general; ejemplos puntuales: tool call limpia en 6,3 s / 74 tokens y 6,4 s / 68 tokens con reasoning_effort bajo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Deepseek-4.1-SpitTake-58Gb.basalt | no disponible (68,3 GiB activos) | 256k-1M | GPQA 86,87 %, MBPP 96,0 %, GSM8K 93,25 % | MIT | Hugging Face, 0 descargas |
-| DeepSeek-V4.1-Flash-1214 (base oficial) | no disponible | no disponible | no disponible | no disponible | Referenciado como base_model |
-| Cuantización GGUF típica del base | no disponible | no disponible | no disponible | no disponible | La model card cifra estas cuantizaciones en ~135-145 GiB |
+| Modelo | Parametros/expertس | Contexto | Licencia | Ejecución local |
+|---|---|---|---|---|
+| Deepseek-4.1-SpitTake-58Gb.basalt | 57,99 GiB expertos (compresión de V4.1-Flash) | 256k–1M | MIT | Sí, ~70 GiB VRAM+RAM |
+| DeepSeek-V4.1-Flash-1214 (oficial) | 269,1 GiB expertos + ~189 GiB Engram | Base MLA, no especificado | No disponible | No en consumo |
+| Cuantizaciones GGUF estándar del base | ~135–145 GiB | no disponible | No disponible | Premisa del autor; datos no disponibles |
 
-La model card menciona además una comparativa interna frente a una variante IQ3_XXS uniforme a 58 GiB (79,29 % en GPQA Diamond). No se dispone de datos de otros modelos comparables en la información proporcionada.
+Los datos comparativos proceden del propio autor y no se han verificado de forma independiente.
 
 ## Limitaciones y advertencias
 
-- Publicación de autor individual con 0 descargas y 0 likes; no hay validación independiente de los resultados declarados.
-- El modelo base referenciado (deepseek-ai/DeepSeek-V4.1-Flash-1214) no es verificable en la información disponible; conviene confirmar su existencia y licencia antes de cualquier uso.
-- La model card advierte de que 58 GiB es el límite inferior físico de la técnica: por debajo (48 GiB) se cruza un "acantilado" de conocimiento factual, según experimentos controlados del autor.
-- Soporte lingüístico limitado a inglés y finés; no hay datos sobre otros idiomas.
-- Riesgo de alucinación no cuantificado; la propia model card reconoce que los modelos de razonamiento cuantizados tienden a entrar en bucles, motivo del runtime anti-bucle incluido.
-- Dependencia de un runtime propietario del autor (Basalt) y de un binario específico para sm120; no hay soporte documentado en ecosistemas estándar como llama.cpp o vLLM.
-- Requisito de NVMe con ~189 GiB de Engram FP8 y repo de 283,3 GB, lo que limita el despliegue en equipos con almacenamiento reducido.
-- Licencia MIT declarada, pero al derivar de un modelo base cuya licencia no se detalla, deben revisarse las condiciones del modelo original antes de uso comercial.
-- No hay información sobre tool calling, agentes ni evaluación de seguridad.
+- La compresión poda neuronas raramente usadas fuera del conjunto STEM/código, por lo que la ficción y la creatividad libre son más repetitivas y estrechas que en el modelo completo.
+- Riesgo de alucinación y de bucles en tool calling sin las guardas del runtime; se documentan casos de llamadas duplicadas con reasoning_effort = "none".
+- Cobertura lingüística limitada a inglés y finés; no hay benchmarks de otros idiomas.
+- 57,99 GiB es el límite inferior de la técnica; no habrá versiones menores, y las pruebas a 48 GiB cruzaron el límite de conocimiento factual.
+- Uso comercial permitido por la licencia MIT, pero las notas de calidad y las pruebas internas son responsabilidad del usuario; las métricas citadas son del autor.
+- El runtime es un binario específico para Linux x86_64 sm120 (Blackwell); no se documenta soporte para otras arquitecturas.
+- La model card incluye numerosos detalles de parches con fecha y correcciones de código; conviene verificar SHA256SUMS antes de usar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kataguru/Deepseek-4.1-SpitTake-58Gb.basalt
-- Artículo Zenodo Parte I: https://doi.org/10.5281/zenodo.25297127
-- Artículo Zenodo Parte II: https://doi.org/10.5281/zenodo.25440775
-- Modelo base referenciado: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214 (no verificado en la información disponible)
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Zenodo Parte I: https://doi.org/10.5281/zenodo.25297127
+- Zenodo Parte II: https://doi.org/10.5281/zenodo.25440775

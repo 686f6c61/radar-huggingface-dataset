@@ -24,7 +24,7 @@
     "dealignai",
     "text-generation",
     "base_model:baidu/ERNIE-5.5-Flash-Preview",
-    "base_model:finetune:baidu/ERNIE-5.5-Flash-Preview",
+    "base_model:drafter:baidu/ERNIE-5.5-Flash-Preview",
     "license:other",
     "region:us"
   ],

@@ -2,90 +2,87 @@
 
 ## Resumen
 
-`ehadziabdic/leafshift-models` es un repositorio publicado en Hugging Face por el usuario `ehadziabdic` bajo licencia MIT. El identificador y la ausencia de metadatos tecnicos en la model card sugieren que se trata de un contenedor de pesos o artefactos relacionados con un proyecto denominado "leafshift", pero la informacion disponible no permite confirmar que contiene exactamente: no se declara arquitectura, tamano de parametros, longitud de contexto ni tipo de tarea.
+LeafShift models es un repositorio de Hugging Face que contiene dos clasificadores de imágenes basados en ResNet18, desarrollados por el usuario ehadziabdic para la aplicación prototipo LeafShift. El objetivo es el reconocimiento de enfermedades en hojas de tomate y patata, resolviendo la clasificación automática de 10 clases (8 de tomate y 2 de patata) a partir de fotografías de laboratorio.
 
-La model card se limita a una linea de frontmatter con `license: mit` y no incluye descripcion, instrucciones de uso, datos de entrenamiento ni resultados de evaluacion. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no tiene pipeline asignado en Hugging Face, lo que es consistente con un proyecto en fase inicial, un experimento personal o un repositorio auxiliar sin publicacion formal.
+Ambos modelos comparten el mismo protocolo de entrenamiento con pesos preentrenados de ImageNet-1K y se diferencian únicamente en la variante de entrada: fotografías a color y fotografías segmentadas con el fondo eliminado (fondo negro). El repositorio tiene un tamaño de 0,1 GB y se distribuye bajo licencia MIT, lo que facilita su reutilización en proyectos de investigación y prototipado.
 
-Su relevancia actual es, por tanto, limitada para evaluaciones de produccion: sin especificaciones publicadas ni benchmarks, no es posible recomendarlo frente a alternativas consolidadas. Esta ficha documenta lo que se sabe y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico.
+La relevancia actual reside en la combinación de un modelo ligero (ResNet18) con métricas de validación en dominio muy altas (macro-F1 de 0,9884 y 0,9706) y una estrategia explícita de umbralización para cobertura incierta, útil para prototipos de diagnóstico agrícola asistido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | ResNet18 (CNN convolucional con conexiones residuales) |
+| Parametros totales | no disponible (ResNet18 estándar con cabeza lineal de 10 clases) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224x224 RGB) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no aplica (clasificación de imágenes; etiquetas en inglés) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | state-dict de PyTorch (.pth) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un sistema basado en modelos de estado recurrente (SSM). Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Se trata de una red ResNet18 estándar inicializada con pesos preentrenados de ImageNet-1K, a la que se sustituye la cabeza clasificadora por una capa lineal de 10 clases. El entrenamiento sigue un protocolo congelado en dos fases: 4 épocas de entrenamiento solo de la cabeza y después ajuste fino hasta un máximo de 12 épocas, con parada temprana de paciencia 3, tamaño de lote 32, semilla 42 y selección del checkpoint según macro-F1 de validación.
 
-El unico dato tecnico verificable es la licencia MIT declarada en el frontmatter de la model card y en los tags del repositorio. Cualquier afirmacion adicional sobre el proceso de entrenamiento o la arquitectura seria especulativa y no se incluye en esta ficha.
+Los datos provienen del conjunto PlantVillage (fotografías a color y sus contrapartidas segmentadas proporcionadas por el dataset), con una partición congelada por grupos de 13.734 imágenes de entrenamiento y 3.332 de validación. Para la variante segmentada, las máscaras de entrenamiento provienen del propio dataset, mientras que en la aplicación prototipo las máscaras se generan con un pipeline GrabCut congelado, con retroceso a la fotografía redimensionada si GrabCut falla. La preparación de entrada consiste en redimensionar el lado corto a 256 píxeles, recorte central de 224x224 y normalización con media (0,485, 0,456, 0,406) y desviación típica (0,229, 0,224, 0,225).
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes o razonamiento multi-paso.
-- No consta soporte multilingue ni idiomas declarados.
-- No consta ningun modo especial (thinking mode, vision, audio u otros).
+- Clasificación de imágenes de hojas de tomate y patata en 10 clases: tomate sano, mancha bacteriana, mildiu temprano, mildiu tardío, moho de la hoja, mancha de Septoria, virus del mosaico, virus del rizado amarillo, mildiu temprano de patata y mildiu tardío de patata.
+- Dos variantes de entrada: fotografías a color y fotografías segmentadas con fondo negro.
+- Generación de probabilidades por clase (softmax), con umbrales de incertidumbre congelados para objetivo de cobertura del 80 % (0,999750 en color y 0,998127 en segmentado).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión general fuera de hojas ni capacidades multilingües.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la arquitectura, el tamano, el contexto y las capacidades del modelo. A continuacion se indican unicamente escenarios genericos que podrian ser aplicables si el autor publicase la informacion necesaria, marcados como hipoteticos:
-
-- Evaluacion exploratoria en un entorno de desarrollo: el repositorio podria clonarse para inspeccionar los pesos y determinar su naturaleza, pero no hay garantia de que contenga un modelo utilizable.
-- Integracion en un pipeline experimental: solo si el autor documenta el formato de pesos y la interfaz de inferencia, algo que actualmente no consta.
-- Uso como base para fine-tuning: no recomendable sin conocer arquitectura, tamano y datos de entrenamiento.
-- Despliegue en produccion: no recomendable en el estado actual por ausencia de benchmarks, documentacion y soporte.
-- Comparativa con modelos establecidos: no viable sin especificaciones publicadas.
-- Publicacion academica o tecnica: no viable sin model card completa.
+- Clasificación de enfermedades en hojas de tomate en prototipos de investigación: el modelo a color permite etiquetar fotografías de laboratorio con alta fiabilidad (macro-F1 0,9884) y sirve como base para experimentos de diagnóstico asistido.
+- Evaluación comparativa de preprocesado: la variante segmentada permite estudiar el impacto de eliminar el fondo en la precisión del clasificador en un mismo protocolo de entrenamiento.
+- Filtrado con abstención controlada: los umbrales congelados de probabilidad máxima permiten derivar a revisión humana las imágenes dudosas para alcanzar una cobertura objetivo del 80 %.
+- Integración en aplicaciones móviles o de borde: ResNet18 es lo suficientemente ligero para ejecutarse en CPU o GPU de consumo en prototipos de campo, sin necesidad de infraestructura de servidor.
+- Análisis de pipelines de segmentación: el retroceso de GrabCut a la fotografía redimensionada permite medir la degradación cuando la segmentación falla en condiciones reales.
+- Docencia y experimentación con transferencia de aprendizaje: el repositorio documenta el protocolo completo (fases, semilla, partición) y los hashes SHA256 de los pesos, lo que facilita la reproducción de resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Macro-F1 (validación) | Errores de 3.332 |
+|---|---:|---:|
+| CNN color | 0,9884 | 30 |
+| CNN segmentado | 0,9706 | 79 |
+
+Los resultados corresponden a una validación de laboratorio en dominio con partición congelada por grupos, sobre 9 clases con estimación en validación (el virus del mosaico del tomate es solo de entrenamiento y no tiene estimación en dominio). El autor indica que otra ejecución distinta del 9 de diciembre obtuvo 0,9818 y 0,9779, y que los hashes SHA256 identifican la pareja de modelos descrita.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no consta).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el repositorio incluya pesos en formatos compatibles con estos motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible explícitamente; por el tamaño de ResNet18 (unos 11,7 millones de parámetros en configuración estándar) el requisito es muy bajo, del orden de cientos de MB a 1 GB en FP32.
+- GPU recomendadas: no especificadas; cualquier GPU modesta es suficiente, incluidas RTX 3060, RTX 4090, T4 o A100, aunque no es necesario hardware de centro de datos.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer actual e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: PyTorch nativo (carga de state-dict con reconstrucción manual de ResNet18 y cabeza lineal de 10 clases); no se documentan exportaciones a ONNX, TorchScript ni formatos GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa sin conocer la categoria, el tamano y la tarea del modelo. La tabla siguiente recoge la comparacion con alternativas genericas de codigo abierto bajo licencia permisiva, unicamente a efectos de contexto:
+| Modelo | Parámetros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LeafShift ResNet18 (color) | no disponible | Imagen 224x224 | Macro-F1 0,9884 en validación de laboratorio | MIT | Hugging Face |
+| LeafShift ResNet18 (segmentado) | no disponible | Imagen 224x224 | Macro-F1 0,9706 en validación de laboratorio | MIT | Hugging Face |
+| Otros clasificadores de PlantVillage | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ehadziabdic/leafshift-models | no disponible | no disponible | MIT | Repositorio HF sin documentacion |
-| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | Ampliamente disponible |
-| Mistral 7B | 7,3B | 32K | Apache 2.0 | Ampliamente disponible |
-| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 | Ampliamente disponible |
-
-La comparativa no es concluyente porque el modelo evaluado carece de especificaciones publicadas.
+No se dispone de datos de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se declara arquitectura, tamano, contexto ni tarea.
-- Sin benchmarks publicados: no es posible evaluar su calidad frente a alternativas.
-- Sin idiomas declarados: no se puede garantizar soporte multilingue.
-- Sin formato de pesos documentado: no se puede confirmar compatibilidad con motores de inferencia estandar.
-- Riesgo de alucinacion: no evaluable sin datos de entrenamiento ni pruebas.
-- Sesgos conocidos: no disponibles.
-- Licencia MIT: permisiva para uso comercial, pero la ausencia de documentacion tecnica limita su aplicabilidad en produccion.
-- 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso o validacion por parte de la comunidad.
-- Repositorio creado y actualizado en la misma fecha (2026-12-19): sugiere publicacion reciente o sin mantenimiento posterior.
-- No se recomienda su uso en produccion sin documentacion adicional del autor.
+- Uso previsto exclusivamente como prototipo de investigación; no constituye diagnóstico ni asesoramiento agrícola.
+- Las métricas son de validación en laboratorio y en dominio; el autor no reclama rendimiento en condiciones de campo.
+- Las máscaras de segmentación de entrenamiento provienen del dataset PlantVillage, mientras que las máscaras del prototipo provienen de GrabCut; esta discrepancia puede degradar el rendimiento fuera de laboratorio.
+- El virus del mosaico del tomate no tiene estimación de validación en dominio, por lo que su fiabilidad no está cuantificada.
+- Los umbrales de incertidumbre deben aplicarse sin recalibrar en fotografías nuevas; recalibrarlos invalida la cobertura objetivo del 80 %.
+- Los archivos son únicamente state-dicts: es obligatorio reconstruir ResNet18 sin pesos preentrenados, sustituir la cabeza por una capa lineal de 10 clases y cargar el state-dict; no se incluye código de carga ni configuración de arquitectura.
+- Existen al menos dos ejecuciones con resultados distintos (0,9818/0,9779 frente a 0,9884/0,9706); los hashes SHA256 son el único identificador fiable de la pareja publicada.
+- No se documentan sesgos, cuantizaciones ni rendimiento multilingüe, ya que el modelo no procesa texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ehadziabdic/leafshift-models
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la informacion disponible.
+- Dataset PlantVillage en Hugging Face: https://huggingface.co/datasets/mohanty/PlantVillage

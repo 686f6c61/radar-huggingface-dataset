@@ -2,48 +2,49 @@
 
 ## Resumen
 
-MOFh6 es un conjunto de tres adaptadores LoRA (shot50, shot99 y shot198) publicados por el usuario Willlzh sobre el modelo base Qwen/Qwen3.5-9B. Su tarea es concreta y especializada: extraer de articulos cientificos los parrafos que describen procedimientos de sintesis de estructuras metal-organicas (MOF, metal–organic frameworks). El repositorio no contiene pesos completos, sino adaptadores PEFT de bajo rango que se aplican sobre el modelo base de 9B de Qwen.
+mofh6 es un conjunto de tres adaptadores LoRA para el modelo base Qwen/Qwen3.5-9B, publicados por el usuario Willlzh. Su tarea es concreta y acotada: extraer de articulos cientificos sobre metal-organic frameworks (MOFs) los parrafos que describen procedimientos de sintesis. No es un modelo independiente, sino pesos de adaptacion (PEFT/LoRA) que deben cargarse sobre el modelo base.
 
-El interes practico del proyecto reside en su enfoque de datos: los tres adaptadores se diferencian unicamente en el numero de ejemplos de entrenamiento (39, 79 y 158), lo que permite evaluar como escala el rendimiento de un ajuste fino con LoRA en una tarea de extraccion de informacion cientifica con muy pocos datos. El repo ocupa 0,5 GB y se distribuye en formato safetensors compatible con la libreria peft.
+El repositorio incluye tres variantes diferenciadas por el numero de ejemplos de entrenamiento: shot50 (39 ejemplos), shot99 (79) y shot198 (158). Cada adaptador contiene 43.278.336 parametros LoRA almacenados en 496 tensores FP32 (173,2 MB por fichero), sumando un tamano de repositorio de aproximadamente 0,5 GB. El directorio raiz replica el adaptador shot198, que actua como predeterminado.
 
-No hay informacion publicada sobre licencia, idiomas declarados ni resultados de benchmarks, y el modelo registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto de investigacion reciente y poco difundido.
+Es relevante porque muestra el patron habitual de especializacion de bajo coste sobre un modelo ya desplegado: reutilizar Qwen3.5-9B con adaptadores pequenos para una tarea de extraccion de informacion cientifica, comparando ademas el efecto del tamano del conjunto de entrenamiento en el rendimiento (few-shot). El modelo tiene un uso muy limitado por ahora (6 descargas, 0 likes) y no incluye documentacion de licencia, idiomas ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-9B |
-| Parametros totales | No disponible (adaptadores LoRA; el modelo base tiene 9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-9B) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (la tarea es en ingles, segun los articulos de origen) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptadores LoRA compatibles con peft) |
+| Arquitectura | LoRA (PEFT) sobre transformer base Qwen/Qwen3.5-9B |
+| Parametros totales | 43.278.336 parametros LoRA por adaptador (solo pesos LoRA); parametros del modelo base no disponibles |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada de Qwen3.5-9B, no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no especificado; el contenido de entrenamiento es en ingles por dominio) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (FP32), configuracion PEFT en adapter_config.json |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena un modelo desde cero: publica tres adaptadores LoRA de bajo rango que se cargan sobre Qwen/Qwen3.5-9B mediante la libreria peft. Cada adaptador corresponde a un regimen distinto de datos: shot50 con 39 ejemplos de entrenamiento (5 de validacion, 5 de test), shot99 con 79 (10 y 10) y shot198 con 158 (20 y 20). Todos los adaptadores se entrenaron con el modo de razonamiento desactivado; la model card recomienda usar `enable_thinking=False` al aplicar la plantilla de chat, lo que implica que el modelo base dispone de etiquetas think que deben desactivarse en inferencia.
+mofh6 no define una arquitectura propia: son adaptadores LoRA de tipo PEFT que modifican pesos del modelo base Qwen3.5-9B. Cada adaptador se entrega como un fichero `adapter_model.safetensors` con 496 tensores en precision FP32 y su `adapter_config.json`, con 43.278.336 parametros entrenables. Se recomienda usar un unico adaptador a la vez junto al modelo base.
 
-No se especifican hiperparametros del ajuste (rango LoRA, alpha, tasa de aprendizaje, epochs), composicion exacta del dataset ni si se aplico algun tipo de regularizacion o destilacion. La unica innovacion tecnica documentada es el propio diseno experimental: comparar tres tamanos de conjunto de entrenamiento para medir el efecto del numero de ejemplos en una tarea de extraccion de parrafos de sintesis de MOF.
+Los datos de entrenamiento se limitan a tres configuraciones por volumen: shot50 con 39 ejemplos de entrenamiento, 5 de validacion y 5 de test; shot99 con 79/10/10; y shot198 con 158/20/20. La tarea comun es la extraccion, desde articulos de investigacion sobre MOFs, de parrafos que describen procedimientos de sintesis. La model card indica que los tres adaptadores se entrenaron con el modo de razonamiento desactivado y recomienda `enable_thinking=False` al aplicar el chat template durante la inferencia. No se documentan detalles de hiperparametros, datos adicionales, RLHF/DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Extraccion de informacion cientifica: identifica y devuelve los parrafos que describen procedimientos de sintesis de MOF dentro de articulos de investigacion.
-- Ajuste ligero sobre un LLM generalista de 9B: hereda las capacidades de generacion de texto y comprension lectora del modelo base Qwen3.5-9B.
-- Modo de razonamiento desactivado por defecto en el entrenamiento; la model card indica desactivar las etiquetas think en inferencia.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; el dominio de entrenamiento son articulos cientificos en ingles.
-- Seleccion entre tres adaptadores segun el presupuesto de datos o el regimen de evaluacion deseado (shot50, shot99, shot198).
+- Extraccion de parrafos que describen procedimientos de sintesis en articulos cientificos sobre MOFs.
+- Especializacion few-shot con tres niveles de datos: shot50, shot99 y shot198.
+- Instrucciones de formato de salida activables mediante chat template con el pensamiento desactivado (`enable_thinking=False`).
+- Soporte de adaptadores PEFT/LoRA (carga con la libreria `peft` sobre Qwen3.5-9B).
+- Capacidades generales de generacion y razonamiento: no documentadas especificamente; se descartan al estar especializados los adaptadores.
+- Tool calling, agentes, vision, audio o multilingue: no disponible.
+- Modo de razonamiento (etiquetas think): entrenado con el modo desactivado; no se recomienda su uso para esta tarea.
 
 ## Casos de uso
 
-- Construccion de bases de datos de sintesis de MOF: procesar lotes de articulos cientificos y extraer automaticamente los parrafos de procedimiento para alimentar un corpus estructurado de condiciones de sintesis (temperatura, disolventes, precursores).
-- Revision sistematica asistida: un investigador carga el adaptador shot198 y filtra la literatura de un tema concreto para localizar rapidamente las secciones experimentales relevantes, reduciendo el tiempo de lectura manual.
-- Extraccion de informacion para pipelines de quimica computacional: los parrafos extraidos pueden pasar a un segundo modulo de parsing para generar fichas estructuradas de cada MOF sintetizado.
-- Estudio de escalado con pocos datos: comparar los tres adaptadores (39, 79 y 158 ejemplos) para decidir cuantos datos anotados merece la pena etiquetar en una tarea nueva de extraccion cientifica.
-- Prototipado de asistentes de lectura de papers: integrar el adaptador en una interfaz que resalte los parrafos de sintesis al abrir un PDF, con el modelo base Qwen3.5-9B gestionando el resto de la conversacion.
-- Evaluacion de tecnicas PEFT en dominio cientifico: usar el repositorio como referencia reproducible para comparar LoRA de bajo rango en tareas de extraccion con conjuntos de entrenamiento muy reducidos.
+- Extraccion automatica de secciones de sintesis: procesar lotes de PDFs de articulos sobre MOFs y recuperar los parrafos que describen la sintesis para alimentar bases de datos estructuradas de materiales, aprovechando que el adaptador esta ajustado especificamente a este patron de texto.
+- Construccion de corpus cientifico para mineria de literatura: usar shot198 para pasadas de mayor calidad y shot50/shot99 para la seleccion exploratoria de conjuntos con menos ejemplos etiquetados.
+- Apoyo a revisiones sistematicas en quimica de materiales: identificar rapidamente los procedimientos experimentales relevantes en cientos de articulos y priorizar los candidatos a lectura manual.
+- Integracion en pipelines de curacion de datos: invocar el adaptador via libreria `peft` sobre Qwen3.5-9B y combinar con reglas o filtros posteriores para validar parrafos extraidos.
+- Fine-tuning iterativo en esquemas con pocos datos: usar shot50 como plantilla para crear adaptadores nuevos en dominios similares (p. ej. otros tipos de nanomateriales) con 36–40 ejemplos.
+- Aplicaciones en investigacion cientifica asistida: extraer automaticamente informacion experimental para formularios de registro de materiales dentro de una base interna, con verificacion humana posterior.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al ser un adaptador LoRA sobre un modelo base de 9B, los requisitos son los del modelo base Qwen3.5-9B (tipicamente en torno a 18-20 GB en fp16/bf16 y bastante menos con cuantizacion de 4 bits, aunque estos valores no estan confirmados en la informacion proporcionada).
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del modelo base, cabria esperar GPUs de gama alta (A100, H100) o consumer de gama alta con cuantizacion, sin datos confirmados.
-- Compatibilidad con GPU consumer: no disponible.
-- Opciones de despliegue: carga mediante la libreria peft sobre el modelo base Qwen/Qwen3.5-9B; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM para inferencia: no determinable a partir de mofh6; depende enteramente del modelo base Qwen/Qwen3.5-9B (no se han publicado cifras). Los adaptadores solo anaden 173,2 MB por fichero en FP32.
+- GPU recomendadas: no disponibles.
+- GPU consumer: no hay informacion para asegurarlo; el requisito efectivo lo fija Qwen3.5-9B, no el adaptador.
+- Opciones de despliegue: PEFT con transformadores sobre Qwen3.5-9B; no se documentan otras.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento frente a alternativas.
+| Modelo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|
+| mofh6 (adaptador LoRA) | 43,3M LoRA sobre Qwen3.5-9B | no disponible | no disponible | sin benchmarks publicados | Hugging Face, 6 descargas |
+| Qwen/Qwen3.5-9B (base) | no disponible en la informacion | no disponible | no disponible | no disponible | Hugging Face |
+| Otros adaptadores LoRA para extraccion cientifica | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de modelos comparables de la misma tarea documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial de los adaptadores esta permitido; habria que consultar la licencia del modelo base Qwen3.5-9B y contactar con el autor.
-- Conjuntos de evaluacion muy pequenos (5, 10 y 20 ejemplos de test), por lo que cualquier metrica que se obtenga tendra alta varianza y poca significacion estadistica.
-- Entrenado con el modo de razonamiento desactivado; usar las etiquetas think en inferencia puede degradar el comportamiento esperado.
-- Dominio muy restringido: solo extraccion de parrafos de sintesis de MOF en articulos cientificos; no es un modelo generalista.
-- Riesgo de alucinacion heredado del modelo base, especialmente al generar texto fuera del dominio de entrenamiento.
-- Sin informacion sobre sesgos, idiomas soportados ni composicion del dataset de entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion independiente.
+- Es un adaptador LoRA, no un modelo independiente: requiere descargar y ejecutar Qwen/Qwen3.5-9B como base.
+- Solo debe usarse un adaptador a la vez; no esta documentada la combinacion de variantes.
+- Uso muy limitado y sin validacion comunitaria: 6 descargas y 0 likes, sin benchmarks ni metricas de evaluacion publicadas.
+- Licencia no especificada: no se puede confirmar si se permite uso comercial.
+- Idiomas no declarados: previsiblemente centrado en ingles cientifico, pero no verificado.
+- Entrenamiento con pensamiento desactivado: activar el modo de razonamiento puede degradar el formato de salida esperado.
+- Conjuntos de entrenamiento muy pequenos (39–158 ejemplos): riesgo de sobreajuste y de que el rendimiento fuera de dominio de MOFs caiga drasticamente.
+- Extraccion de fragmentos de texto: no valida la fidelidad del contenido extraido; se recomienda revision humana en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Willlzh/mofh6
-- Adaptador shot50: https://huggingface.co/Willlzh/mofh6/tree/main/shot50
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Adaptador shot50: https://huggingface.co/Willlzh/mofh6/tree/main/shot50
+- Adaptador shot99: https://huggingface.co/Willlzh/mofh6/tree/main/shot99
+- Adaptador shot198: https://huggingface.co/Willlzh/mofh6/tree/main/shot198

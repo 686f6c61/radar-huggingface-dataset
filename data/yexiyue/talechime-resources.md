@@ -2,93 +2,110 @@
 
 ## Resumen
 
-TaleChime Resources es un repositorio de recursos de ejecución (runtime resources) publicado por el usuario yexiyue en Hugging Face, no un modelo de pesos autocontenido al uso. Contiene datos auxiliares, tablas de pronunciación, diccionarios, componentes nativos convertidos y manifiestos de procedencia necesarios para ejecutar el stack de síntesis de voz TaleChime y CastGlean, que integra motores acústicos como Kokoro, CosyVoice3 e IndexTTS sobre el framework Candle en Rust. El repositorio está etiquetado como pipeline `text-to-speech` y su idioma declarado es únicamente el chino mandarín (zh).
+`yexiyue/talechime-resources` no es un modelo único, sino el repositorio de recursos de ejecución (runtime) que las aplicaciones TaleChime y CastGlean descargan por revisiones inmutables. Reúne los ficheros necesarios para ejecutar tres backends de síntesis de voz en chino (Kokoro 1.1 Chinese, CosyVoice3 e IndexTTS 2.5), junto con componentes compartidos de normalización de texto (WeText) y modelos de pronunciación (g2pW).
 
-El paquete principal, `kokoro/misaki-zh-v1/`, exporta diccionarios, datos de segmentación y POS-HMM, y reglas de pronunciación desde Misaki 0.9.4 fijado, para ser consumidos por un frontend nativo en Rust mientras la inferencia acústica queda en Candle. Incluye además tablas opcionales de contexto g2pW y componentes nativos verificados (pesos Kokoro en F32 para Candle, HiFT de CosyVoice3 con tensores F0 en F64, y tensores GPT, codec, s2mel, CAMPPlus y BigVGAN de IndexTTS en F32).
+El repositorio está orientado a un despliegue reproducible: cada aplicación descarga ficheros concretos indicando commit, nombre de fichero, tamaño y SHA-256, sin necesidad de autenticación. Los pesos se distribuyen en formatos ONNX y safetensors, y el runtime de Kokoro reparte la carga entre ONNX Runtime (modelo de pronunciación en CPU) y Candle (modelo acústico).
 
-Es relevante ahora porque documenta un enfoque de empaquetado reproducible con hashes SHA-256, manifiestos de procedencia y licencias por componente, algo poco habitual en repositorios de TTS. No obstante, conviene subrayar que el repositorio no publica pesos acústicos completos ni un SDK, y que su licencia es mixta y específica por componente, con restricciones comerciales en algunas partes.
+Su relevancia es acotada pero práctica: es la fuente de verdad de pesos y grafos para pipelines TTS en mandarín que quieran fijar versiones exactas. El repositorio ocupa 5,8 GB, no tiene descargas ni likes registrados y la licencia es específica por componente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Colección de recursos de runtime (frontend de pronunciación, tablas G2P, pesos convertidos para Candle); no es un modelo único |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | Pesos Kokoro en F32; tensores F0 de CosyVoice3 en F64; tensores IndexTTS en F32; ONNX opcional g2pW (sin cuantización declarada) |
-| Idiomas soportados | Chino mandarín (zh); un caso mixto inglés declarado explícitamente no soportado |
-| Licencia | Mixta y específica por componente (`component-specific-licenses`); incluye Apache-2.0, MIT y bilibili Model Use License Agreement para IndexTTS |
-| Formato de pesos | safetensors, ONNX (g2pW opcional), datos de diccionario/tablas, manifiestos JSON |
-| Tamano del repositorio | 5,8 GB |
-| Pipeline declarado | text-to-speech |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | No es un modelo único: incluye modelo acústico Kokoro (runtime Candle, pesos F32), CosyVoice3 (HiFT con tensores F0 en F64), IndexTTS 2.5 (pesos F32) y grafos ONNX de normalización de texto |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es un MoE) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Tipos de cuantización | No se documenta cuantización; se publican pesos en F32, F64 (tensores F0 de CosyVoice3) y grafos ONNX |
+| Idiomas soportados | Chino (zh); IndexTTS incluye diccionario japonés en el frontend de texto y WeText cubre normalización de texto en chino e inglés |
+| Licencia | Específica por componente (`component-specific-licenses`): licencia de uso de modelo de bilibili para IndexTTS, avisos de runtime para Kokoro, avisos de CosyVoice3 con textos Apache y PyTorch, y licencia propia de WeText |
+| Formato de pesos | safetensors, ONNX y ficheros de configuración/grafos |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe el entrenamiento de un modelo, sino la preparación y verificación de recursos de inferencia. La arquitectura subyacente es un pipeline TTS híbrido: un frontend de texto a fonemas en Rust nativo que consume diccionarios y reglas exportadas de Misaki 0.9.4 (segmentación y POS-HMM), y un backend acústico ejecutado sobre Candle. Opcionalmente se integra un frontend contextual basado en g2pW, cuyo modelo ONNX oficial se descarga por separado desde su repositorio upstream fijado y se ejecuta con ORT en CPU.
+El repositorio no entrena modelos: empaqueta artefactos de inferencia de terceros. Para Kokoro 1.1 Chinese se incluyen el modelo acústico en Candle (F32), el modelo de pronunciación g2pW en ONNX, el frontend de mandarín Misaki-zh-v1 y tablas de contexto g2pW; el modelo de pronunciación se ejecuta en CPU con ONNX Runtime y el acústico con Candle. Para CosyVoice3 se publica el vocoder HiFT con tensores F0 en F64, tokenizer y configuración. Para IndexTTS 2.5 se publican pesos y tensores de características en F32 junto con grafos ONNX de normalización de texto y un diccionario japonés. Los grafos compartidos de WeText normalizan texto en chino e inglés para CosyVoice3 e IndexTTS.
 
-Los componentes nativos verificados incluyen pesos Kokoro plegados en F32 para Candle, HiFT de CosyVoice3 con tensores F0 en F64, y GPT, codec, s2mel, CAMPPlus, BigVGAN y tensores de características de IndexTTS en layouts F32 verificados. La innovación destacable no es algorítmica sino de ingeniería de reproducibilidad: cada subdirectorio incluye registro de procedencia, hashes exactos, avisos de licencia y recetas de build reproducibles. La validación del frontend cubre 28 casos de mandarín que coinciden con la salida de Misaki fijada, y 24 casos oficiales de entrada/salida para g2pW, con un objetivo manual de 23/24 tanto en ejecución oficial como nativa. La aceptación acústica, de dispositivo y de escucha se declara como validación separada y no incluida en esta publicación.
+Cada backend resuelve sus propias entradas sin descargar el repositorio completo, y el manifiesto de la aplicación indica también ficheros alojados en otros repositorios (por ejemplo, los presets de locutor originales de Kokoro). No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF/DPO: esos detalles pertenecen a los proyectos upstream y no se documentan aquí.
 
 ## Capacidades
 
-- Proporciona datos de pronunciación y segmentación para chino mandarín (diccionarios, POS-HMM, reglas) consumibles por un frontend nativo en Rust.
-- Suministra tablas de contexto opcionales para desambiguación de pronunciación mediante g2pW.
-- Incluye pesos convertidos y verificados para motores acústicos Kokoro, CosyVoice3 e IndexTTS en formatos adecuados para Candle.
-- Ofrece manifiestos de procedencia y checksums SHA-256 para verificación de integridad en pipelines de despliegue.
-- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
-- No incorpora modelo acústico ONNX propio; la inferencia acústica se delega en Candle y en los pesos upstream fijados.
-- Soporte multilingüe limitado al chino mandarín; el inglés mixto no está soportado en el frontend validado.
+- Síntesis de voz (text-to-speech) en mandarín mediante tres backends: Kokoro 1.1 Chinese, CosyVoice3 e IndexTTS 2.5.
+- Normalización de texto en chino e inglés con grafos ONNX compartidos (WeText), empleada por CosyVoice3 e IndexTTS.
+- Modelo de pronunciación g2pW para resolver polifonía y contexto en mandarín, ejecutado en CPU con ONNX Runtime.
+- Conversión de grafema a fonema con diccionario japonés en el frontend de texto de IndexTTS 2.5.
+- Tensores F0 en F64 en el vocoder HiFT de CosyVoice3 para el modelado de prosodia grave.
+- Gestión de voces: las voces existentes, proyectos y grabaciones de referencia personalizadas se administran localmente en la aplicación, no en el repositorio.
+- Inclusión de corpus de pruebas en mandarín y casos de referencia de g2pW para validar el frontend; no miden calidad percibida por escucha.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Despliegue de TTS en mandarín con frontend nativo: integrar `kokoro/misaki-zh-v1/` en una aplicación Rust que use Candle para la inferencia acústica, aprovechando que el paquete no requiere Python en tiempo de ejecución.
-- Verificación de integridad en CI/CD: fijar un commit del repositorio y comprobar tamaños y SHA-256 contra la receta aprobada antes de empaquetar los recursos en una imagen de contenedor.
-- Desambiguación de pronunciación contextual: usar las tablas de `kokoro/g2pw-context-v1/` junto con el modelo ONNX oficial de g2pW descargado aparte para resolver polifonías en textos chinos.
-- Reproducción de builds nativos: emplear los registros de procedencia y las recetas de `native/` para reconstruir los pesos convertidos de Kokoro, CosyVoice3 e IndexTTS con layouts F32/F64 verificados.
-- Auditoría de licencias en producto: revisar los avisos por componente antes de distribuir, dado que IndexTTS queda bajo el bilibili Model Use License Agreement y no bajo Apache-2.0.
-- Evaluación comparativa de frontends G2P: usar el corpus de prueba independiente y los 24 casos oficiales para contrastar la ejecución nativa frente a la oficial de g2pW.
+- Integración reproducible de TTS en una aplicación de escritorio: fijar commit, nombre de fichero, tamaño y SHA-256 del manifiesto de TaleChime permite una instalación determinista y verificable en cada release.
+- Validación de frontend de pronunciación en mandarín: ejecutar los casos de referencia de g2pW y el corpus de prueba de Misaki-zh-v1 para detectar regresiones en grafema a fonema antes de desplegar.
+- Servicio TTS multibackend: usar Kokoro para síntesis rápida en CPU/GPU ligera, CosyVoice3 para prosodia más elaborada e IndexTTS 2.5 cuando se necesite el frontend con normalización compartida.
+- Normalización de texto previa a la síntesis: reutilizar los grafos ONNX de WeText en cualquier pipeline que necesite normalizar números, fechas o abreviaturas en chino e inglés.
+- Clonación de voz con grabaciones de referencia: las muestras personalizadas se gestionan en la aplicación y se alimentan a los backends que las admitan, sin salir del equipo del usuario.
+- Auditoría de licencias en producto comercial: el desglose por componente permite revisar la licencia de bilibili para IndexTTS y los términos de Kokoro, CosyVoice3 y WeText antes de distribuir la aplicación.
+- Reproducción de entornos de I+D: un investigador puede descargar únicamente las ramas de Kokoro, CosyVoice3 o IndexTTS que necesite sin el repositorio completo, lo que reduce el consumo de disco frente a los 5,8 GB totales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta validaciones funcionales: 28 casos de mandarín que coinciden con la salida de Misaki fijada (un caso mixto inglés no soportado) y 24 casos oficiales de g2pW coincidentes con el runtime nativo, con objetivo manual de 23/24.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un corpus de prueba en mandarín y casos de referencia de g2pW que documentan comprobaciones del frontend, pero el propio autor indica que no miden la calidad percibida de audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio no publica requisitos de memoria para inferencia acústica.
+- VRAM estimada: no disponible en la información proporcionada. El repositorio pesa 5,8 GB y contiene pesos F32 y F64, pero no se indica el tamaño por backend ni requisitos de memoria.
+- El modelo de pronunciación g2pW de Kokoro está diseñado para ejecutarse en CPU mediante ONNX Runtime; el modelo acústico se ejecuta con Candle.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: runtime nativo en Rust con Candle para la inferencia acústica; ORT en CPU exclusivamente para el modelo g2pW opcional.
+- Compatibilidad con GPU de consumo: no disponible; al existir ruta CPU para el modelo de pronunciación, la viabilidad en GPU de consumo depende del backend y de la cuantización, dato no publicado.
+- Opciones de despliegue: el repositorio está pensado para las aplicaciones TaleChime y CastGlean, que descargan ficheros por revisión fijada. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
-- Almacenamiento: el repositorio ocupa 5,8 GB, por lo que se requiere espacio suficiente para los recursos y para los pesos upstream descargados por separado.
 
 ## Comparativa con modelos similares
 
-| Aspecto | TaleChime Resources | Kokoro (upstream) | IndexTTS (upstream) | CosyVoice3 (upstream) |
-|---|---|---|---|---|
-| Tipo de artefacto | Recursos de runtime y componentes convertidos | Modelo TTS con pesos | Modelo TTS con pesos | Modelo TTS con pesos |
-| Parámetros | no disponible | no disponible | no disponible | no disponible |
-| Contexto | no aplica | no aplica | no aplica | no aplica |
-| Idiomas | zh | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
-| Licencia | Mixta por componente | según upstream | bilibili Model Use License Agreement | según upstream |
-| Disponibilidad | Pública, sin gate | según upstream | según upstream | según upstream |
+| Aspecto | yexiyue/talechime-resources | Repositorios upstream de Kokoro | Repositorios upstream de IndexTTS / CosyVoice3 |
+|---|---|---|---|
+| Naturaleza | Paquete de recursos de runtime para tres backends | Modelo TTS completo con presets de locutor | Modelos TTS con sus propios pesos y frontend |
+| Idiomas | zh (con normalización compartida zh/en) | no disponible en esta ficha | no disponible en esta ficha |
+| Formato | safetensors, ONNX, configuraciones | no disponible | no disponible |
+| Licencia | Específica por componente | Términos upstream | Licencia de bilibili para IndexTTS; avisos Apache y PyTorch en CosyVoice3 |
+| Disponibilidad | Pública, descarga por fichero y revisión fijada | Referenciados en el manifiesto de la aplicación | Referenciados en el manifiesto de la aplicación |
 
-La comparación se limita a los datos aportados; no se dispone de cifras de rendimiento comparables para estos motores en la información proporcionada.
+No se dispone de datos de parámetros, contexto ni rendimiento de los proyectos comparados en la información proporcionada, por lo que la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para usar: no contiene pesos acústicos completos ni SDK, y la publicación no implica síntesis correcta ni aceptación de escucha.
-- Licencia mixta: IndexTTS retiene el bilibili Model Use License Agreement y no está bajo Apache-2.0; es obligatorio revisar los términos por componente antes de uso comercial.
-- Idioma restringido al chino mandarín; el caso mixto inglés está declarado no soportado.
-- Riesgo de procedencia: los pesos originales y packs de voz deben obtenerse de repositorios upstream fijados, con sus propios términos.
-- Validación parcial: la aceptación acústica, de dispositivo y de escucha queda fuera del alcance de esta publicación.
-- Sin datos públicos de benchmarks, latencia, throughput ni requisitos de VRAM.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez de adopción no demostrada.
-- El modelo g2pW opcional requiere descarga separada del ONNX oficial y su vocabulario BERT desde upstream.
+- No es un modelo entrenado por el autor: el mantenimiento real depende de los proyectos upstream y de sus términos de licencia.
+- Las licencias son específicas por componente y deben conservarse junto con los avisos; la licencia de uso de modelo de bilibili afecta a los pesos de IndexTTS y restringe su uso comercial según sus términos.
+- Los ficheros del frontend de IndexTTS incluyen licencias separadas del resto de pesos.
+- El soporte de idiomas es limitado: chino como idioma principal; la normalización cubre chino e inglés y hay un diccionario japonés, pero no se documenta síntesis en otros idiomas.
+- El corpus de prueba y los casos de referencia de g2pW validan el frontend, no la calidad de audio: no sirven como métrica de calidad en producción.
+- No hay métricas de rendimiento, latencia ni requisitos de memoria publicados, lo que dificulta dimensionar despliegues.
+- El repositorio no registra descargas ni likes, y no hay evidencia de uso en producción fuera de las aplicaciones TaleChime y CastGlean.
+- Los enlaces a directorios son para navegación; para instalación reproducible hay que usar commit, fichero, tamaño y SHA-256 del manifiesto de la release.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/yexiyue/talechime-resources
-- Licencias por componente: https://huggingface.co/yexiyue/talechime-resources/blob/main/README.md#verified-runtime-components-v3
-- NOTICE del frontend Kokoro: https://huggingface.co/yexiyue/talechime-resources/blob/main/kokoro/misaki-zh-v1/NOTICE.md
-- Manifiesto del frontend Kokoro: https://huggingface.co/yexiyue/talechime-resources/blob/main/kokoro/misaki-zh-v1/manifest.json
+- Repositorio en Hugging Face: https://huggingface.co/yexiyue/talechime-resources
+- Licencias por componente: https://huggingface.co/yexiyue/talechime-resources/blob/main/README.md#component-licenses
+- Kokoro 1.1 Chinese: https://huggingface.co/yexiyue/talechime-resources/tree/main/kokoro
+- Kokoro, modelo acústico Candle y g2pW: https://huggingface.co/yexiyue/talechime-resources/tree/main/kokoro/runtime-v3
+- Kokoro, procedencia del runtime: https://huggingface.co/yexiyue/talechime-resources/blob/main/kokoro/runtime-v3/PROVENANCE.json
+- Kokoro, frontend de mandarín Misaki-zh-v1: https://huggingface.co/yexiyue/talechime-resources/tree/main/kokoro/misaki-zh-v1
+- Kokoro, corpus de prueba en mandarín: https://huggingface.co/yexiyue/talechime-resources/blob/main/kokoro/misaki-zh-v1/fixtures.json
+- Kokoro, avisos de Misaki y diccionarios: https://huggingface.co/yexiyue/talechime-resources/blob/main/kokoro/misaki-zh-v1/NOTICE.md
+- Kokoro, tablas de contexto g2pW: https://huggingface.co/yexiyue/talechime-resources/tree/main/kokoro/g2pw-context-v1
+- Kokoro, casos de referencia g2pW: https://huggingface.co/yexiyue/talechime-resources/blob/main/kokoro/g2pw-context-v1/reference.json
+- Kokoro, aviso de g2pW: https://huggingface.co/yexiyue/talechime-resources/blob/main/kokoro/g2pw-context-v1/NOTICE.md
+- Kokoro, avisos del runtime: https://huggingface.co/yexiyue/talechime-resources/blob/main/kokoro/runtime-v3/README.md
+- CosyVoice3: https://huggingface.co/yexiyue/talechime-resources/tree/main/cosyvoice3/runtime-v3
+- CosyVoice3, procedencia del runtime: https://huggingface.co/yexiyue/talechime-resources/blob/main/cosyvoice3/runtime-v3/PROVENANCE.json
+- CosyVoice3, avisos del runtime: https://huggingface.co/yexiyue/talechime-resources/blob/main/cosyvoice3/runtime-v3/README.md
+- IndexTTS 2.5: https://huggingface.co/yexiyue/talechime-resources/tree/main/indextts
+- IndexTTS, pesos y tensores F32: https://huggingface.co/yexiyue/talechime-resources/tree/main/indextts/runtime-v3
+- IndexTTS, procedencia del runtime: https://huggingface.co/yexiyue/talechime-resources/blob/main/indextts/runtime-v3/PROVENANCE.json
+- IndexTTS, licencia de uso de modelo de bilibili: https://huggingface.co/yexiyue/talechime-resources/blob/main/indextts/runtime-v3/LICENSE-INDEXTTS
+- IndexTTS, avisos de obra derivada, CAMPPlus y BigVGAN: https://huggingface.co/yexiyue/talechime-resources/blob/main/indextts/runtime-v3/README.md
+- IndexTTS, frontend de texto con grafos y diccionario japonés: https://huggingface.co/yexiyue/talechime-resources/tree/main/indextts/frontend-v6
+- WeText compartido: https://huggingface.co/yexiyue/talechime-resources/tree/main/shared/wetext-0.1.0
+- Licencia de WeText: https://huggingface.co/yexiyue/talechime-resources/blob/main/shared/wetext-0.1.0/LICENSE

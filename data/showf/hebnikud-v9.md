@@ -1,98 +1,93 @@
 # showf/hebnikud-v9
 
 ## Resumen
+HebNikud v9 es un modelo de transcripción grafema-fonema (G2P) para hebreo, con salida de vocalización (nikud) y acento léxico, distribuido en formato ONNX y licencia Apache-2.0. Lo publica el usuario de Hugging Face `showf` y se trata de un fine-tuning de `notmax123/RenikudPlus` (creado por Maxim Melichov), con el que mantiene una interfaz exacta de cuatro entradas (`input_ids`, `attention_mask`, `speaker`, `target_speaker`), lo que permite sustituirlo sin cambios en código.
 
-HebNikud v9 es un modelo de grafema a fonema (G2P) para hebreo, desarrollado por el usuario showf, que genera la vocalización completa (nikud) y el acento léxico de texto hebreo sin vocalizar. Se distribuye en formato ONNX con dos cuantizaciones (FP16 e INT8) y mantiene exactamente la misma firma de cuatro entradas que RenikudPlus (`input_ids`, `attention_mask`, `speaker`, `target_speaker`), lo que permite sustituirlo sin cambios de código en un pipeline existente.
+Su utilidad está en la cadena de texto a voz (TTS) en hebreo: el texto hebreo se escribe sin vocales y contiene homógrafos cuya pronunciación solo se resuelve por contexto. El modelo reconstruye el nikud y el acento para que un sintetizador produzca una lectura correcta. Según la model card, alcanza el 73,08 % de coincidencia exacta con el evaluador oficial de `MILIM-Bench` (1.653 casos), el mejor resultado entre modelos de pesos abiertos citados, y se ejecuta en torno a 9 ms por frase en una sola GPU.
 
-El modelo está pensado como pieza intermedia de una cadena de síntesis de voz (TTS): convierte texto hebreo plano en una representación fonética vocalizada que después consume un motor TTS. Según la model card, entrena exclusivamente con corpus públicos (Sefaria, Wikipedia, hebreo hablado y frases propias de homógrafos e IVR), sin datos privados ni solapamiento con los conjuntos de evaluación.
-
-Su relevancia radica en el rendimiento declarado: 73,08 % de exactitud en el scorer oficial de MILIM-Bench, por delante de RenikudPlus (70,72 %) y de varios modelos propietarios citados en la model card, con una latencia de aproximadamente 9 ms por frase en una única GPU. El repositorio ocupa 0,9 GB y la licencia es Apache-2.0.
+El repositorio ocupa 0,9 GB e incluye dos exportaciones (FP16 de ~619 MB e INT8 de ~312 MB). El autor indica que el modelo ha sido sustituido por `kolai-he/KolAI-Nikud` (versión v10c) y que este repositorio se conserva solo como referencia y sin actualizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para G2P en formato ONNX (grafo de 4 entradas: `input_ids`, `attention_mask`, `speaker`, `target_speaker`); topología interna no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (weight-only) e INT8 dinámica |
-| Idiomas soportados | hebreo (`he`) |
+| Arquitectura | No disponible (exportación ONNX de un modelo de secuencia derivado de RenikudPlus; grafo de 4 entradas) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP16 (solo pesos) e INT8 dinámica |
+| Idiomas soportados | Hebreo (`he`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`hebnikud-v9-fp16.onnx` ~619 MB; `hebnikud-v9-int8.onnx` ~312 MB) |
+| Formato de pesos | ONNX (`hebnikud-v9-fp16.onnx`, `hebnikud-v9-int8.onnx`) |
 
 ## Arquitectura y entrenamiento
+La información disponible no detalla la arquitectura interna del modelo base `RenikudPlus`; lo que sí se documenta es la interfaz de inferencia: un grafo ONNX de cuatro entradas (`input_ids`, `attention_mask`, `speaker`, `target_speaker`), acompañado del wrapper de referencia `renikud_onnx.py`, con la clase `G2P` y un método `phonemize()`. El autor reporta paridad de 0/9 diferencias frente a la exportación FP32 en PyTorch tanto en FP16 como en INT8.
 
-La model card no detalla la arquitectura interna (número de capas, dimensión oculta, tipo de encoder o decoder). Lo que sí se especifica es la interfaz: un grafo ONNX de cuatro entradas compatible con el wrapper `renikud_onnx.py` y con el modelo base `notmax123/RenikudPlus`, del que hereda el formato. Las entradas `speaker` y `target_speaker` sugieren un condicionamiento por hablante o variante de pronunciación, aunque su semántica exacta no está documentada en la información disponible.
-
-El entrenamiento se realizó, según el autor, únicamente con corpus públicos de hebreo: textos abiertos de Torá y Halajá de Sefaria, Wikipedia y hebreo hablado, además de frases originales de homógrafos e IVR. El autor declara deduplicación estricta y cero solapamiento con los benchmarks. No se indica el número de tokens de entrenamiento, la composición porcentual del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. La cuantización FP16 es weight-only y la INT8 es dinámica; ambas se verificaron con una paridad de 0/9 diferencias frente a PyTorch FP32 en el conjunto de pruebas crítico.
+El entrenamiento se realizó, según la model card, exclusivamente sobre datos públicos: corpus abiertos de hebreo, textos abiertos de Torá y Halajá de Sefaria, Wikipedia y habla en hebreo, y frases propias de homógrafos y de IVR, con deduplicación estricta y sin solapamiento declarado con los bancos de evaluación, incluido `MILIM-Bench`. No se indica el número de tokens, la composición porcentual de los datos ni si hubo etapas de ajuste por preferencias.
 
 ## Capacidades
-
-- Vocalización (nikud) de texto hebreo sin puntos diacríticos, incluyendo asignación de acento léxico.
-- Conversión grafema a fonema (G2P) orientada a alimentar motores TTS.
-- Resolución de homógrafos y trampas auditivas ("ear traps"), con 7/7 en frases críticas según la model card.
-- Manejo de registro rabínico y halájico (Halajá, Shas) además de hebreo general.
-- Inferencia local en GPU (CUDAExecutionProvider) o CPU (variante INT8).
-- Interfaz drop-in compatible con RenikudPlus mediante `renikud_onnx.py`.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento; es un modelo especializado de una sola tarea.
+- Vocalización de texto y transcripción a fonemas para TTS.
+- Resolución de homógrafos hebreos y clasificación de acento léxico.
+- Evaluación de frases léxicas críticas, homógrafos y dominios específicos (Halajá, Shas, IVR según la model card).
+- Sustitución directa de `RenikudPlus` en la misma tubería, sin cambios en el llamador.
+- Inferencia en CPU (INT8) y en GPU (FP16 con `CUDAExecutionProvider`).
+- No dispone de tool calling, ni capacidades de agente, ni visión, ni audio; el modelo no es conversacional.
 
 ## Casos de uso
-
-- Síntesis de voz en hebreo (TTS): el modelo genera la vocalización y el acento léxico que necesita el motor TTS para producir una pronunciación correcta de texto plano; su latencia de ~9 ms por frase lo hace apto para pipelines en tiempo real.
-- Lectura asistida de textos rabínicos: al estar entrenado con textos de Sefaria (Torá, Halajá, Shas), puede vocalizar pasajes con terminología y estructuras halájicas que los modelos generalistas suelen fallar.
-- Sistemas de IVR y atención telefónica en hebreo: la model card menciona frases IVR en el entrenamiento, y la resolución de homógrafos reduce errores de pronunciación en nombres y cifras dictados por voz.
-- Accesibilidad para personas con dificultades de lectura: añadir nikud automático a documentos hebreos para mejorar la legibilidad antes de pasarlos a un lector de pantalla o a un sintetizador.
-- Preprocesado en pipelines de ASR/TTS: integrar el modelo como paso intermedio entre la normalización de texto y la síntesis, sustituyendo directamente a RenikudPlus sin reescribir el código gracias a la paridad de interfaz.
-- Evaluación y benchmarking de G2P en hebreo: usar el modelo como línea base reproducible (Apache-2.0, pesos abiertos, scorer oficial MILIM-Bench) para comparar nuevas aproximaciones.
-- Despliegue en entornos sin GPU: la variante INT8 de ~312 MB permite ejecutar la vocalización en CPU con un coste de memoria reducido, adecuado para servicios embebidos o contenedores pequeños.
+- Nivelación de texto para TTS en hebreo: antes de enviar texto a un sintetizador, el modelo reconstruye nikud y acento para que la prosodia y la lectura de homógrafos sean correctas.
+- Sistemas de IVR en hebreo: las respuestas generadas por plantilla o por texto libre suelen contener nombres y palabras ambiguas; el G2P asegura una pronuncia coherente en la locución.
+- Lectura automatizada de textos religiosos: los corpus de Torá, Halajá y Shas contienen terminología con reglas de lectura propias; el modelo se entrenó con datos abiertos de Sefaria y se evalúa en esos dominios (12,68 % WER en Halakha/Shas/IVR según la model card).
+- Accesibilidad y lectores de pantalla en hebreo: el texto sin vocales se vocaliza antes de pasar al motor de voz para mejorar la inteligibilidad.
+- Análisis lingüístico y curación de corpus: investigación sobre normalización, acento y ambigüedad léxica en hebreo con un modelo de pesos abiertos y licencia permisiva.
+- Postprocesado de transcripciones o subtítulos: textos sin nikud generados por otros sistemas se anotan para su reutilización en doblaje o locución.
+- Módulo de bajo coste en servidores modestos: la exportación INT8 (~312 MB) permite desplegar el componente G2P en CPU dentro de un contenedor pequeño.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card (scorer oficial de MILIM-Bench, sin fuga de datos según el autor):
-
-| Modelo | MILIM-Bench Exact (1.653) ↑ | gt.tsv PER ↓ | gt.tsv WER ↓ | Halakha/Shas/IVR (200) WER ↓ | Ear Traps & Homographs (48) WER ↓ | Critical Phrases ↑ |
+| Modelo | MILIM-Bench Exact (1.653) | gt.tsv PER | gt.tsv WER | Halakha/Shas/IVR WER (200) | Ear Traps y homógrafos WER (48) | Frases críticas |
 |---|---:|---:|---:|---:|---:|---:|
-| phonikud (abierto) | 43,3 % | — | — | — | — | — |
-| thewh1teagle/renikud (abierto) | 54,5 % | 2,93 % | 13,67 % | 22,49 % | 17,70 % | — |
-| notmax123/RenikudPlus (abierto) | 70,72 % | 2,21 % | 10,44 % | 18,24 % | 13,10 % | 2/7 |
-| showf/hebnikud-v8 (abierto) | 72,41 % | 2,14 % | 10,05 % | 15,44 % | 8,85 % | 6/7 |
-| showf/hebnikud-v9 (abierto) | 73,08 % | 2,12 % | 10,09 % | 12,68 % | 7,43 % | 7/7 |
+| `phonikud` (abierto) | 43,3 % | — | — | — | — | — |
+| `thewh1teagle/renikud` (abierto) | 54,5 % | 2,93 % | 13,67 % | 22,49 % | 17,70 % | — |
+| `notmax123/RenikudPlus` (abierto) | 70,72 % | 2,21 % | 10,44 % | 18,24 % | 13,10 % | 2 / 7 |
+| `showf/hebnikud-v8` (abierto) | 72,41 % | 2,14 % | 10,05 % | 15,44 % | 8,85 % | 6 / 7 |
+| **`showf/hebnikud-v9` (abierto)** | **73,08 %** | **2,12 %** | **10,09 %** | **12,68 %** | **7,43 %** | **7 / 7** |
 
-La model card cita además comparaciones con modelos propietarios: Gemini 3.1 Pro (72,1 %), GPT-6 Astra (71,2 %) y Claude Fable 5 (68,2 %) en el mismo scorer. Estos datos proceden exclusivamente del autor y no se han verificado de forma independiente en la información disponible.
+La model card cita además comparaciones frente a modelos cerrados: `Gemini 3.1 Pro` (72,1 %), `GPT-6 Astra` (71,2 %) y `Claude Fable 5` (68,2 %) en el mismo evaluador. Esos datos proceden únicamente del autor y no se han podido verificar de forma independiente. La throughput declarada es de aproximadamente 9 ms por frase en una sola GPU.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; los pesos ocupan ~619 MB en FP16 y ~312 MB en INT8, por lo que el consumo de memoria es bajo en relación con modelos de lenguaje.
-- GPU recomendadas: cualquier GPU con soporte CUDA (CUDAExecutionProvider de ONNX Runtime); el autor no especifica modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño de los pesos; también es viable en CPU con la variante INT8.
-- Opciones de despliegue: ONNX Runtime (GPU o CPU) mediante el wrapper `renikud_onnx.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: ~9 ms por frase en una única GPU según el autor. El throughput no está disponible.
+- GPU: la exportación FP16 (~619 MB) está pensada para `CUDAExecutionProvider`; cabe holgadamente en cualquier GPU con 1-2 GB de VRAM libres, incluidas GTX/RTX de gama media y entrada, y en aceleradores de datacenter (A100, H100, L4) donde ocupa una fracción mínima.
+- CPU: la exportación INT8 (~312 MB) permite inferencia en CPU, adecuada para portátiles y contenedores sin GPU.
+- Frameworks de despliegue: ONNX Runtime (Python) mediante el wrapper `renikud_onnx.py`; no se documentan conversiones a GGUF, Ollama o vLLM, ni un servidor HTTP de referencia.
+- Latencia y throughput: ~9 ms por frase en GPU según el autor; no hay medidas publicadas para CPU ni cifras de peticiones por segundo.
+- Memoria y latencia específicas por cuantización no están desglosadas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Licencia | Formato | MILIM-Bench Exact ↑ | Tamaño de pesos | Notas |
-|---|---|---|---:|---|---|
-| showf/hebnikud-v9 | Apache-2.0 | ONNX (FP16/INT8) | 73,08 % | ~619 MB / ~312 MB | Drop-in con RenikudPlus |
-| notmax123/RenikudPlus | abierta (no detallada) | ONNX | 70,72 % | no disponible | Modelo base de HebNikud v9 |
-| showf/hebnikud-v8 | abierta (no detallada) | ONNX | 72,41 % | no disponible | Versión anterior del mismo autor |
-| thewh1teagle/renikud | abierta (no detallada) | no disponible | 54,5 % | no disponible | Alternativa abierta previa |
-| phonikud | abierta (no detallada) | no disponible | 43,3 % | no disponible | Alternativa abierta previa |
+| Modelo | Licencia | Formato | MILIM-Bench Exact | Estado |
+|---|---|---|---|---|
+| `showf/hebnikud-v9` | Apache-2.0 | ONNX (FP16/INT8) | 73,08 % | Sustituido por `KolAI-Nikud` |
+| `kolai-he/KolAI-Nikud` (v10c) | Apache-2.0 | ONNX, mismo formato de 4 entradas | No disponible | Sucesor recomendado |
+| `notmax123/RenikudPlus` | No disponible en esta ficha | No disponible | 70,72 % | Modelo base |
+| `showf/hebnikud-v8` | No disponible en esta ficha | No disponible | 72,41 % | Versión anterior |
+| `thewh1teagle/renikud` | No disponible en esta ficha | No disponible | 54,5 % | Alternativa abierta |
+| `phonikud` | No disponible en esta ficha | No disponible | 43,3 % | Alternativa abierta |
 
 ## Limitaciones y advertencias
-
-- Es un modelo de una sola tarea (G2P/nikud en hebreo); no sirve para generación de texto, código, razonamiento ni otras lenguas.
-- Los benchmarks son autoinformados por el autor y no se ha encontrado validación independiente en la información disponible; conviene reproducirlos antes de tomar decisiones de producción.
-- El WER en `gt.tsv` es ligeramente superior al de la versión v8 (10,09 % frente a 10,05 %), aunque la exactitud global y el WER en dominios difíciles mejoran.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de dominio; al tratarse de un modelo determinista de transcripción fonética, el riesgo principal es la vocalización incorrecta de palabras ambiguas o poco frecuentes.
-- La arquitectura interna y el número de parámetros no están disponibles, lo que dificulta estimar costes de entrenamiento o ajuste fino.
-- La licencia Apache-2.0 permite uso comercial y modificación, pero conviene revisar las condiciones del modelo base `notmax123/RenikudPlus` si se redistribuye.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay evidencia pública de uso en producción.
-- La fecha de creación indicada (2026-12-18) es posterior a la fecha habitual de consulta; verificar la vigencia del repositorio.
+- Obsoleto: el autor declara el repositorio sustituido por `kolai-he/KolAI-Nikud` (v10c) y sin mantenimiento futuro; para nuevos desarrollos conviene revisar el sucesor.
+- Dominio limitado: solo hebreo y solo tarea G2P/vocalización; no es un modelo de lenguaje general ni admite instrucciones.
+- Riesgo de error en homógrafos y nombres propios fuera de los dominios entrenados; el propio benchmark muestra un 7,43 % de WER en la batería de homógrafos.
+- Los resultados de COVID paridad (0/9) y de benchmark son afirmaciones del autor en la model card, no verificadas de forma independiente; la comparación con modelos cerrados también proviene del autor.
+- No se documenta el número de parámetros, la ventana de contexto ni los detalles arquitectónicos, lo que dificulta estimar comportamiento con entradas largas.
+- La tarjeta indica ausencia de datos privados de clientes, pero no se describe el proceso de auditoría de no solapamiento con los bancos de evaluación.
+- Requiere integrar el wrapper `renikud_onnx.py` o replicar el contrato de 4 entradas del grafo ONNX; no es un modelo de uso directo con `transformers`.
+- La licencia Apache-2.0 permite uso comercial, siempre que se conserven avisos y se cumpla la atribución a `RenikudPlus` y a su autor original.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/showf/hebnikud-v9
+- Modelo en Hugging Face: https://huggingface.co/showf/hebnikud-v9
+- Sucesor: https://huggingface.co/kolai-he/KolAI-Nikud
 - Modelo base: https://huggingface.co/notmax123/RenikudPlus
-- Portal del autor (HebNikud + HebVoice TTS + HebSTT): https://showf68.github.io/
-- Repositorio de referencia del wrapper: no disponible como enlace directo en la información proporcionada (`renikud_onnx.py` se distribuye dentro del repositorio del modelo).
+- Versión anterior: https://huggingface.co/showf/hebnikud-v8
+- Autor de RenikudPlus y BlueTTS: https://github.com/maxmelichov
+- Proyecto BlueTTS: https://github.com/maxmelichov/BlueTTS
+- Portal y pila de IA en hebreo (HebNikud + HebVoice TTS + HebSTT): https://showf68.github.io/
+- Alternativa open-weights citada: https://huggingface.co/thewh1teagle/renikud

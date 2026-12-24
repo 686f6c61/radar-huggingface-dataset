@@ -2,108 +2,114 @@
 
 ## Resumen
 
-Pixel Canary es el nombre en clave con el que se distribuyó inicialmente un modelo de lenguaje orientado a programación y razonamiento, identificado posteriormente como Callstack Apex. El desarrollo corresponde a Callstack (Polonia), aunque la model card procede de Stealth Models, un tercero que documenta el modelo a partir de estudios de tokenizador y de razonamiento. La relevancia de esta ficha es doble: por un lado describe un modelo especializado en React Native; por otro, ilustra un caso de atribución técnica, ya que el análisis del vocabulario y de las capacidades de razonamiento apuntó a una base Qwen antes de que el desarrollador lo confirmara públicamente el 1 de octubre de 2026.
+Pixel Canary es el nombre en clave utilizado por Stealth Models para referirse a Callstack Apex, un modelo de codigo orientado a React Native desarrollado por la empresa polaca Callstack sobre una base Qwen. El modelo se proyecto como un misterio en la comunidad durante finales de septiembre de 2026 y fue revelado oficialmente el 1 de octubre de 2026, dos dias despues de que el estudio de razonamiento de Stealth Models identificase a Qwen3.8-Flash como el modelo mas proximo a su comportamiento.
 
-Según la información disponible, el modelo parte de una base de la familia Qwen (el estudio de razonamiento de Stealth Models sitúa a Qwen3.8-Flash como el más cercano) sobre la que se aplicó un post-entrenamiento específico para React Native. La ventana de contexto declarada es de 262.144 tokens, la entrada es únicamente texto y la velocidad medida en las pruebas de Stealth Models ronda los 255 tokens por segundo.
+No existe un repositorio de pesos descargables: el modelo se ofrece unicamente como API alojada por Callstack, con una ventana de contexto de 262.144 tokens y una velocidad medida de aproximadamente 255 tok/s en las pruebas de Stealth Models. Por su enfoque en React Native y su contexto extenso, resulta relevante para equipos que necesitan asistencia de codigo en aplicaciones moviles con bases de codigo grandes, aunque la ausencia de pesos limita su uso en entornos locales o air-gapped.
 
-Un dato crítico para cualquier evaluación: no hay pesos publicados. Callstack sirve Apex como API alojada, de modo que el repositorio de Hugging Face no contiene artefactos descargables (tamaño de 0,0 GB) y las capacidades reales solo pueden comprobarse a través de ese servicio. Todo lo que sigue debe leerse con esa cautela.
+La informacion publica sobre arquitectura, numero de parametros y datos de entrenamiento procede de estudios externos (analisis de tokenizador y comparativas de razonamiento con la familia Qwen) y de la documentacion divulgada por Stealth Models tras la revelacion de Callstack.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (base de la familia Qwen según análisis de tokenizador y razonamiento; post-entrenamiento para React Native) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer con base Qwen (post-entrenamiento especifico para React Native); detalles no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | No disponible (sin pesos publicados; inferencia solo vía API alojada) |
-| Idiomas soportados | No disponible |
-| Licencia | CC BY 4.0 (según metadatos del repositorio) |
-| Formato de pesos | No disponible (no se distribuyen pesos) |
-| Modalidad de entrada | Texto |
-| Tool calling | Desconocido ("unknown" en la model card) |
-| Velocidad medida | Aproximadamente 255 tok/s (pruebas de Stealth Models) |
-| Acceso | API alojada por Callstack |
+| Tipos de cuantizacion | no disponible (solo API alojada, sin pesos publicados) |
+| Idiomas soportados | no disponibles |
+| Licencia | CC BY 4.0 (senalada en la model card del repositorio) |
+| Formato de pesos | no disponible (no se distribuyen pesos; acceso exclusivo via API) |
 
 ## Arquitectura y entrenamiento
 
-La información pública no detalla la arquitectura interna: no se especifican número de parámetros, tipo de transformer, uso de mezcla de expertos ni composición del dataset. Lo que sí está documentado es el linaje: un estudio de tokenizador de AI時短ラボ (26 de septiembre de 2026) vinculó el vocabulario del modelo con Qwen, y un estudio de razonamiento de Stealth Models (29 de septiembre de 2026) situó a Qwen3.8-Flash como el modelo más próximo en comportamiento, dos días antes de que Callstack confirmara que Apex es una base Qwen con post-entrenamiento para React Native.
+Pixel Canary corresponde a Callstack Apex, un modelo construido sobre una base de la familia Qwen a la que Callstack aplico un post-entrenamiento especifico para desarrollo en React Native. El analisis de tokenizador realizado el 26 de septiembre de 2026 por AI時短ラボ vinculo su vocabulario con Qwen, y el estudio de razonamiento de Stealth Models situo a Qwen3.8-Flash como el modelo cuyo patron de razonamiento guardaba mayor similitud, dos dias antes de la revelacion oficial.
 
-No se han publicado cifras de tokens de entrenamiento, composición del corpus ni detalles sobre RLHF, DPO u otras técnicas de alineación. Tampoco hay información sobre innovaciones de inferencia (decodificación especulativa, atención lineal, etc.). La velocidad de unos 255 tok/s corresponde a la API alojada, no a una implementación local reproducible.
+No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, tecnicas de alineacion como RLHF o DPO ni innovaciones de atencion. Tampoco se detalla si el modelo emplea decodificacion especulativa, ya que el acceso se limita a una API alojada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: la model card lo etiqueta explícitamente como modelo de razonamiento y los benchmarks de StealthMark incluyen pruebas de razonamiento visual y de personajes.
-- Programación: especializado en React Native mediante post-entrenamiento, según la revelación de Callstack.
-- Capacidades visuales: los resultados de StealthMark incluyen pruebas de "inteligencia visual" (por ejemplo, Selfie 74,1 y Beach 61,4), aunque la entrada declarada es solo texto; la naturaleza exacta de estas pruebas no está detallada.
-- Tool calling: desconocido; la model card lo marca como "unknown".
-- Agentes y razonamiento multi-paso: no documentado de forma explícita.
-- Multilingüismo: no disponible; no se declaran idiomas soportados.
-- Modo de pensamiento explícito: no disponible.
+- Generacion de texto y codigo, con especializacion en React Native.
+- Razonamiento de multiples pasos, segun las pruebas de StealthMark en las que obtiene un score general de 46.6 y un subscore de razonamiento visual elevado (56.4).
+- Contexto largo de hasta 262.144 tokens, util para repositorios y bases de codigo extensas.
+- Capacidad de interaccion con personajes (subindice de interaccion de 74.8 en Raccoon y 74.1 en Selfie), que sugiere comportamiento multirrol a pesar de su enfoque en codigo.
+- Entrada de texto exclusivamente; entrada multimodal no disponible.
+- Soporte de tool calling / function calling: desconocido (figura como "unknown" en los datos de Stealth Models).
+- Idiomas: no disponibles.
 
 ## Casos de uso
 
-- Desarrollo de aplicaciones React Native: generación y refactorización de componentes, hooks y navegación, aprovechando el post-entrenamiento específico del modelo en este framework.
-- Migración de código entre plataformas: traducción de patrones de React web a React Native y adaptación de APIs de UI, un escenario donde el ajuste específico aporta ventaja frente a modelos generalistas.
-- Revisión de código en pipelines de CI: integración vía API para detectar errores comunes en componentes móviles antes de fusionar cambios; la ventana de 262.144 tokens permite analizar módulos completos en una sola pasada.
-- Asistentes de documentación técnica: generación de guías y ejemplos de integración para librerías móviles a partir de código fuente extenso.
-- Análisis de repositorios grandes: con 262.144 tokens de contexto puede procesar árboles de ficheros y múltiples módulos para responder preguntas sobre arquitectura de una app.
-- Prototipado rápido de pantallas: generación de código de UI a partir de descripciones en lenguaje natural para equipos que trabajan con React Native.
-- Evaluación comparativa de modelos: útil como referencia en estudios de atribución y de rendimiento frente a la familia Qwen, dado el interés documental que ha generado.
+- Asistencia en desarrollo de aplicaciones React Native: el modelo puede analizar componentes, sugerir refactorizaciones y generar codigo especifico para navegacion, gestion de estado o renderizado nativo trabajando sobre una ventana de 262.144 tokens, suficiente para cargar modulos completos o el proyecto entero.
+- Revision de codigo en pull requests: con tool calling si estuviera habilitado (no confirmado) o mediante integracion en pipelines, el modelo puede auditar cambios en archivos TypeScript/JSX, detectar patrones problematicos y proponer parches.
+- Migracion de versiones de React Native: Callstack es conocida por su trabajo en el ecosistema React Native, de modo que el modelo puede guiar actualizaciones de version, resolver cambios de API deprecadas y explicar los ajustes necesarios.
+- Generacion de tests para componentes: apoyandose en su contexto largo, puede leer el componente, sus dependencias y su documentacion para proponer pruebas unitarias y de integracion con Jest o Testing Library.
+- Documentacion tecnica y chatbots de soporte: la fuerza observada en interaccion con personajes (74.8 en Raccoon) sugiere utilidad en interfaces conversacionales y en la generacion de documentacion adaptada a distintos perfiles.
+- Analisis de bases de codigo mixtas: con casi 262k tokens de contexto puede resumir modulos, explicar la relacion entre archivos y responder preguntas de arquitectura de proyecto.
+- Prototipado de funcionalidades en aplicaciones moviles: la velocidad reportada de aproximadamente 255 tok/s permite iteraciones de codigo rapidas dentro de una API alojada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por Stealth Models con StealthMark 1.8.10 (puntuación global 49,5; inteligencia general 40,4; inteligencia visual 59,6):
+Los datos disponibles provienen exclusivamente de StealthMark 1.10.3 aplicado por Stealth Models a Pixel Canary (Callstack Apex). No hay resultados publicados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
-| Prueba | Puntuación |
+| Benchmark (StealthMark 1.10.3) | Resultado |
 |---|---|
-| Raccoon | 76,8 |
-| Selfie | 74,1 |
-| Beach | 61,4 |
-| Mona Lisa | 45,9 |
-| Ground Truth | 44,1 |
-| Newton's Mirror | 32,7 |
-| Latch | 100,0 (ejecución parcial: 1 de 5 niveles) |
-| Foresight | No probado |
+| Score global | 46.6 |
+| Inteligencia general | 39.6 |
+| Inteligencia visual | 56.4 |
+| Raccoon | 74.8 |
+| Selfie | 74.1 |
+| Beach | 61.4 |
+| Last Hour | 46.0 |
+| Mona Lisa | 45.9 |
+| Ground Truth | 44.1 |
+| Newton's Mirror | 32.7 |
+| Latch (ejecucion parcial, 1 de 5 niveles) | 100.0 |
+| Stitchlight | no completado |
+| Foresight | no probado |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras de Latch corresponden a una ejecución parcial y no deben interpretarse como rendimiento completo.
+No se dispone de comparativa numerica publicada con modelos similares en esta misma fuente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al no publicarse pesos ni parámetros, no es posible estimar requisitos de inferencia local.
-- GPU recomendadas: no disponible por la misma razón.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: únicamente API alojada por Callstack; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: aproximadamente 255 tok/s medidos por Stealth Models sobre el servicio alojado.
+- Inferencia local: no disponible. El modelo no publica pesos, por lo que no puede desplegarse en GPU propias.
+- Despliegue: exclusivamente como API alojada por Callstack.
+- VRAM estimada: no disponible.
+- GPU recomendadas: no disponibles (no aplica en esta configuracion).
+- Opciones de despliegue como vLLM, llama.cpp, Ollama o TGI: no disponibles.
+- Latencia y throughput: Stealth Models reporta aproximadamente 255 tok/s en sus pruebas a traves de la API; no se publica latencia p95 ni throughput por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Pixel Canary (Callstack Apex) | No disponible | 262.144 | CC BY 4.0 (metadatos) | Solo API alojada | Base Qwen con post-entrenamiento React Native |
-| Qwen3.8-Flash | No disponible | No disponible | No disponible | No disponible | Señalado como el más cercano en el estudio de razonamiento |
-| Qwen3.8-27b | 27B (según denominación) | No disponible | No disponible | No disponible | Referencia de la familia Qwen 3.8 |
-| Qwen3.6-27b | 27B (según denominación) | No disponible | No disponible | No disponible | Generación anterior de la familia |
+| Pixel Canary (Callstack Apex) | no disponible | 262.144 tokens | StealthMark global 46.6; razonamiento visual 56.4 | CC BY 4.0 en la ficha | API alojada |
+| Qwen3.8-Flash | no disponible | no disponible | No comparable en StealthMark segun la informacion | no disponible | no disponible |
+| Qwen3.8-27b | ~27B (segun nombre) | no disponible | no disponible | no disponible | no disponible |
+| Qwen 3.8 Max (0902) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.6-27b | ~27B (segun nombre) | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de los modelos Qwen no se detallan en la información proporcionada; la comparación se limita a lo que la model card menciona.
+La comparacion cualitativa publicada por Stealth Models situa a Qwen3.8-Flash como el modelo mas proximo en comportamiento de razonamiento a Pixel Canary, y ambos comparten una base de la familia Qwen segun los estudios de tokenizador y razonamiento.
 
 ## Limitaciones y advertencias
 
-- No hay pesos descargables: la evaluación independiente, el ajuste fino y el despliegue propio no son posibles; todo pasa por la API de Callstack.
-- La licencia CC BY 4.0 figura en los metadatos del repositorio, pero al no distribuirse pesos su aplicabilidad al uso del modelo es ambigua; conviene verificar las condiciones del servicio alojado antes de un uso comercial.
-- Idiomas soportados no declarados: riesgo de rendimiento irregular fuera del inglés y del polaco, idioma del desarrollador.
-- Tool calling desconocido: no debe asumirse soporte de function calling en producción sin validación previa.
-- Riesgo de alucinación: no cuantificado; no hay estudios de fidelidad publicados.
-- La puntuación Latch (100,0) proviene de una ejecución parcial (1 de 5 niveles) y no es representativa.
-- La prueba Foresight no se ha ejecutado, por lo que la cobertura de evaluación es incompleta.
-- Los benchmarks proceden de un tercero (Stealth Models) y no de Callstack; no se han replicado de forma independiente.
-- El origen del modelo se estableció por inferencia (tokenizador y razonamiento) antes de la confirmación del desarrollador; los detalles de la base Qwen no han sido publicados por Callstack.
+- Ausencia total de pesos publicados: no es posible ejecutar el modelo en local, auditarlo ni integrarlo en entornos con requisitos de privacidad estrictos.
+- Propiedad y mantenimiento dependen de una API de terceros (Callstack); cualquier caida o retirada del servicio corta el acceso al modelo.
+- Soporte de tool calling y function calling sin confirmar, lo que limita la planificacion de arquitecturas basadas en agentes.
+- Idiomas soportados no verificados; no hay garantia de calidad multilingue fuera del ingles o de los idiomas implicados en el post-entrenamiento.
+- La licencia CC BY 4.0 aplicada en la ficha del repositorio de Hugging Face no aclara los terminos de uso comercial de la API; deben consultarse con Callstack.
+- El enfoque declarado es React Native; su rendimiento fuera de ese dominio es una extrapolacion basada en resultados de StealthMark y no en benchmarks publicos amplios.
+- No hay datos de sesgos, alucinacion ni evaluaciones de seguridad publicados.
+- La documentacion del modelo proviene en gran parte de un tercero (Stealth Models), con lo que existe un sesgo de fuente y no hay verificacion independiente de sus cifras.
+- Cualquier referencia a un lanzamiento "arial" o de disponibilidad en China (region: us en la ficha) debe confirmarse con el proveedor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stealth-model/pixel-canary
-- Stealth Models: https://stealthmodels.com/
+- Guia de Pixel Canary en Stealth Models: https://stealthmodels.com/pixel-canary
 - Estudio de razonamiento: https://stealthmodels.com/pixel-canary#reasoning-comparison
-- Comparativa con la familia Qwen 3.8: https://stealthmodels.com/benchmarks?models=qwen3.8-max-0902,qwen3.8-27b,pixel-canary,qwen3.8-flash,qwen3.6-27b
-- Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
-- Imagen social del modelo: https://stealthmodels.com/pixel-canary/assets/social-card-v3.png
+- Benchmarks completos: https://stealthmodels.com/benchmarks/models/pixel-canary
+- Comparativa con familia Qwen 3.8: https://stealthmodels.com/benchmarks?models=qwen3.8-max-0902,qwen3.8-27b,pixel-canary,qwen3.8-flash,qwen3.6-27b
+- Pixel Canary en StealthMark: https://stealthmark.ai/models/pixel-canary
+- Leaderboard de StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
+- Callstack (desarrollador): https://callstack.com/
+- Sitio de Stealth Models: https://stealthmodels.com/

@@ -2,92 +2,83 @@
 
 ## Resumen
 
-anazurie-hy-motion es un espejo no modificado del checkpoint `HY-Motion-1.0/latest.ckpt` del modelo HY-Motion 1.0 de Tencent, publicado por el usuario AEmotionStudio para garantizar la continuidad del proyecto Anazurie si el repositorio original deja de estar disponible. No se trata de un modelo de lenguaje, sino de un modelo de generacion de movimiento humano (motion generation), orientado a producir animaciones esqueleticas a partir de entradas de texto o condiciones de control.
+HY-Motion 1.0 (copia espejo distribuida por AEmotionStudio bajo el nombre `anazurie-hy-motion`) es un paquete de pesos que reproduce sin modificaciones el punto de control `HY-Motion-1.0/latest.ckpt` publicado por Tencent, junto con el cuerpo estandar de `assets/dump_wooden` del repositorio `Aero-Ex/Hy-Motion1.0`. El autor del espejo (AEmotionStudio) no ha entrenado ni desarrollado el modelo: el repositorio existe para que la herramienta Anazurie siga funcionando si la fuente original deja de estar disponible.
 
-El repositorio ocupa 4,2 GB y contiene los pesos originales sin alteraciones. El autor declara explicitamente que no ha desarrollado el modelo y que Tencent no respalda esta copia. La licencia aplicada es `tencent-hunyuan-community` (etiquetada como `other`), con restricciones geograficas y de uso relevantes.
+El contenido es un artefacto de animacion: un modelo de generacion de movimiento (motion) orientado a personajes, empaquetado en formato `.ckpt`, no en `safetensors` ni GGUF. El repositorio ocupa 4,2 GB y no declara pipeline, idiomas ni pesos cuantizados; la model card es minima y se limita a describir el origen de los ficheros y las restricciones de licencia.
 
-Su relevancia actual es limitada: se trata de un espejo de terceros con 0 descargas y 0 likes en el momento de la consulta, cuyo interes practico reside en servir de respaldo de un artefacto concreto para una aplicacion downstream (Anazurie).
+Su relevancia practica es acotada: es un espejo de disponibilidad para proyectos que ya dependen de HY-Motion 1.0, pero su licencia Tencent Hunyuan Community impide expresamente el uso en la Union Europea, el Reino Unido y Corea del Sur, lo que lo descalifica para la mayoria de despliegues de produccion en Espana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de generacion de movimiento, no de lenguaje) |
+| Arquitectura | no disponible (artefacto de generacion de movimiento; sin detalle arquitectonico en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | tencent-hunyuan-community (etiquetada como `other`) |
-| Formato de pesos | checkpoint `.ckpt` (`latest.ckpt`) |
-| Tamano del repositorio | 4,2 GB |
-| Tipo de artefacto | espejo sin modificaciones de `tencent/HY-Motion-1.0` |
-| Fecha de creacion | 2026-12-19 |
-| Fecha de actualizacion | 2026-12-19 |
+| Tipos de cuantizacion | no disponible (solo pesos originales en `.ckpt`) |
+| Idiomas soportados | no disponibles (no es un modelo de lenguaje) |
+| Licencia | `other` / tencent-hunyuan-community (texto en `LICENSE.txt`) |
+| Formato de pesos | `.ckpt` (checkpoint PyTorch); tamano del repo 4,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo. La model card indica unicamente que el archivo `latest.ckpt` es una copia identica del checkpoint publicado en `tencent/HY-Motion-1.0`, sin cambios por parte de AEmotionStudio. No se proporcionan datos sobre el tipo de red (transformer, difusion, modelo autorregresivo de movimiento u otra), el numero de parametros, el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
+No se dispone de informacion detallada en la model card proporcionada. El repositorio contiene una copia sin cambios de `HY-Motion-1.0/latest.ckpt` procedente de `tencent/HY-Motion-1.0` y una copia del cuerpo estandar de `assets/dump_wooden` procedente de `Aero-Ex/Hy-Motion1.0`. El nombre del modelo y la naturaleza de los activos (`dump_wooden`, checkpoint de motion) indican que se trata de un modelo de captura o generacion de movimiento para personajes de animacion o motores como Unity, pero la arquitectura concreta (transformer, difusion, modelo de control por rig, etc.), el volumen de datos de entrenamiento y si hubo fases de ajuste con datos humanos no figuran en la informacion disponible.
 
-Tampoco se documentan innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, control de trayectorias, etc.). Cualquier detalle arquitectonico debe consultarse en el repositorio original de Tencent, que no forma parte de la informacion proporcionada.
+Como espejo, no se ha realizado ningun entrenamiento adicional ni cuantizacion: los pesos son identicos a los originales. La model card aclara explicitamente que Tencent no respalda esta copia y que el trabajo no es de AEmotionStudio.
 
 ## Capacidades
 
-- Generacion de movimiento humano a partir de entradas condicionadas, segun la naturaleza del modelo HY-Motion 1.0 del que deriva el checkpoint.
-- Integracion como dependencia de la aplicacion Anazurie, cuyo proposito es consumir este checkpoint.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, audio, vision): no disponibles.
+- Reproduccion de las funciones de HY-Motion 1.0 en el contexto de la herramienta Anazurie (copia espejo del checkpoint original y del cuerpo estandar de `dump_wooden`).
+- Suministro de pesos estables para animacion o control de cuerpo ("dump_wooden" apunta a un rig o maniqui de madera estandar para retargeting de motion).
+- No es un modelo de lenguaje: no se le atribuyen capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingues.
+- Cualquier capacidad de generacion de animaciones, retargeting o edicion de movimiento dependeria de la integracion con Anazurie o con el codigo de HY-Motion 1.0, no documentada en este repositorio.
 
 ## Casos de uso
 
-- Respaldo de dependencia en produccion: Anazurie puede apuntar a este espejo si el repositorio `tencent/HY-Motion-1.0` se retira o cambia de ubicacion, evitando roturas en la cadena de dependencias del proyecto.
-- Reproducibilidad de pipelines de investigacion: fijar el checkpoint por hash o ruta en un entorno controlado para repetir experimentos de generacion de movimiento sin depender de la disponibilidad del repositorio original.
-- Archivado interno de artefactos: organizaciones que necesitan conservar una copia verificable de un checkpoint concreto para auditoria o cumplimiento, siempre que la licencia lo permita en su jurisdiccion.
-- Integracion en herramientas de animacion: uso del checkpoint como motor de generacion de movimiento dentro de un pipeline de animacion esqueletica, tal como lo hace Anazurie.
-- Pruebas de integracion en CI: descargar el espejo en entornos de integracion continua para validar que la aplicacion carga y ejecuta el checkpoint correctamente.
-- Demostraciones locales: ejecucion del modelo en un entorno de desarrollo para evaluar la calidad de las animaciones generadas antes de adoptar el repositorio original.
+- Integracion en Anazurie: el espejo garantiza que la herramienta pueda seguir descargando `latest.ckpt` y `dump_wooden` aunque el repositorio original de Tencent cambie de ubicacion, evitando roturas en pipelines de animacion existentes.
+- Archivado y reproducibilidad de investigacion: permite congelar una copia byte a byte de HY-Motion 1.0 para replicar resultados ya publicados, siempre que el uso se realice fuera de la UE, el Reino Unido y Corea del Sur.
+- Prototipos de animacion de personajes en entornos academicos o internos: se emplearia el checkpoint para generar o retargetizar movimientos sobre un cuerpo estandar de referencia, sin servicio web expuesto.
+- Pruebas de integracion en motores 3D: el cuerpo `dump_wooden` sirve como sujeto de pruebas para validar pipelines de importacion de animacion en herramientas de escritorio.
+- Evaluacion comparativa de modelos de motion: al ser copia sin cambios, es un punto de referencia que permite contrastar el rendimiento de otros generadores frente al original de Tencent.
+- Base para desarrollos de terceros fuera de las regiones excluidas: equipos que ya tienen un acuerdo de licencia Hunyuan Community pueden usar este espejo como fuente de los pesos en sus pipelines de produccion de contenido animado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de animacion, error de reconstruccion, ni comparaciones con otros modelos de generacion de movimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 4,2 GB en disco, lo que da una cota inferior orientativa del espacio necesario para cargar los pesos, pero no se especifica el tipo de precision ni los requisitos de memoria en ejecucion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan (no hay referencias a vLLM, llama.cpp, Ollama, TGI ni a un runtime especifico de generacion de movimiento). El formato `.ckpt` sugiere carga mediante un framework de aprendizaje profundo, pero no se indica cual.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible (el repositorio pesa 4,2 GB en pesos, pero la model card no documenta la memoria necesaria para cargar y ejecutar el modelo).
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU consumer: no disponible.
+- Opciones de despliegue: no documentadas en el repositorio; los pesos en `.ckpt` requieren cargarse con el codigo de HY-Motion 1.0 o Anazurie, no con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La unica referencia directa es el modelo original del que deriva este espejo:
+No se identifican en la informacion disponible modelos comparables de generacion de movimiento con los que contrastar parametros, contexto, rendimiento y licencia. La unica referencia conocida es el propio `tencent/HY-Motion-1.0`, del que este repositorio es una copia sin cambios (mismos pesos y licencia, distinto mantenedor y sin respaldo de Tencent).
 
-| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| anazurie-hy-motion | Espejo sin cambios de HY-Motion 1.0 | no disponible | no disponible | tencent-hunyuan-community | Hugging Face (AEmotionStudio), 0 descargas |
-| HY-Motion 1.0 (tencent/HY-Motion-1.0) | Modelo original | no disponible | no disponible | tencent-hunyuan-community | Hugging Face (Tencent) |
-
-No se identifican alternativas comparables con datos verificables en la informacion disponible.
+| Modelo | Origen | Formato | Licencia | Region permitida |
+|---|---|---|---|---|
+| `AEmotionStudio/anazurie-hy-motion` | Espejo de Tencent HY-Motion 1.0 | `.ckpt` | tencent-hunyuan-community | Excluye UE, Reino Unido y Corea del Sur |
+| `tencent/HY-Motion-1.0` | Original | `.ckpt` | tencent-hunyuan-community | Excluye UE, Reino Unido y Corea del Sur |
+| `Aero-Ex/Hy-Motion1.0` | Origen de `dump_wooden` | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Restriccion geografica de licencia: la model card indica que el modelo no puede usarse en la Union Europea, el Reino Unido ni Corea del Sur, ya que la licencia de Tencent no se aplica en esas jurisdicciones. En esos territorios nadie tiene permiso para usar el modelo ni las animaciones que genere.
-- Licencia para productos de gran escala: la licencia contempla una licencia separada para productos de muy gran tamano, segun la model card.
-- Prohibicion de destilacion: la licencia prohibe usar el modelo para mejorar otros modelos de IA.
-- Espejo no oficial: Tencent no respalda esta copia. El autor recomienda usar el repositorio original siempre que sea posible.
-- Sin mantenimiento garantizado: el repositorio se creo y actualizo el mismo dia (2026-12-19) y no hay indicios de seguimiento posterior.
-- Ausencia total de documentacion tecnica: no hay datos de arquitectura, parametros, contexto, cuantizacion, idiomas ni benchmarks, lo que dificulta evaluar su idoneidad en produccion.
-- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible; al tratarse de un modelo de movimiento, los riesgos se referirian a artefactos de animacion, colisiones o poses no realistas, pero no hay datos al respecto.
-- Formato `.ckpt`: requiere un runtime compatible con checkpoints de framework de aprendizaje profundo; no se ofrece version en safetensors ni GGUF.
-- Uso comercial: sujeto a los terminos de la licencia `tencent-hunyuan-community`, que deben revisarse integramente antes de cualquier despliegue.
+- Restriccion geografica: la licencia Tencent Hunyuan Community prohibe el uso en la Union Europea, el Reino Unido y Corea del Sur. En Espana no existe permiso para usar el modelo ni las animaciones generadas con el.
+- Licencia adicional para productos muy grandes: el texto remite a una licencia separada para productos a gran escala.
+- Prohibicion de mejora de otros modelos: los terminos impiden usar el modelo para mejorar otros sistemas de IA.
+- No respaldado por Tencent: el autor del modelo original no avala esta copia; cualquier problema de procedencia o cambios en la licencia original puede afectar al espejo.
+- Sin documentacion tecnica: no hay informacion sobre sesgos, riesgo de alucinacion en generacion de movimiento ni limites de calidad; tampoco datos de parametros, contexto o cuantizaciones.
+- Artefacto sin pipeline declarado: no es un modelo de lenguaje y no debe tratarse como tal en evaluaciones de NLP.
+- Riesgo de obsolescencia: al ser una copia de un checkpoint concreto, no incorpora mejoras posteriores de Tencent.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AEmotionStudio/anazurie-hy-motion
-- Modelo original: https://huggingface.co/tencent/HY-Motion-1.0
+- Repositorio del espejo: https://huggingface.co/AEmotionStudio/anazurie-hy-motion
 - Licencia: https://huggingface.co/AEmotionStudio/anazurie-hy-motion/blob/main/LICENSE.txt
+- Modelo original: https://huggingface.co/tencent/HY-Motion-1.0
+- Origen de `assets/dump_wooden`: https://huggingface.co/Aero-Ex/Hy-Motion1.0
 - Proyecto Anazurie: https://github.com/AEmotionStudio/Anazurie

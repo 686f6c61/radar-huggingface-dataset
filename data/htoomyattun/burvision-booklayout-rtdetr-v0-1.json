@@ -5,7 +5,7 @@
   "author": "htoomyattun",
   "url": "https://huggingface.co/htoomyattun/BurVision-BookLayout-RTDETR-v0.1",
   "created_at": "2026-12-22T10:06:38.000Z",
-  "updated_at": "2026-12-23T03:38:43.000Z",
+  "updated_at": "2026-12-24T00:52:49.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",

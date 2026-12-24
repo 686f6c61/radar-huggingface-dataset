@@ -2,108 +2,139 @@
 
 ## Resumen
 
-Tashkeel Nano 1.1M es un modelo de diacritización del árabe (tashkeel o tashkil) desarrollado por el usuario ahmadsy. Su función es reconstruir las marcas vocálicas del árabe escrito (fatha, damma, kasra, sukun, shadda y tanwin) sobre cada letra árabe, partiendo de texto sin vocalizar o parcialmente vocalizado. Se trata de un modelo de clasificación de tokens a nivel de carácter con tan solo 1.083.328 parámetros, lo que permite ejecutarlo en CPU convencional o incluso dentro de una pestaña de navegador mediante ONNX Runtime Web.
+Tashkeel Nano 1.1M es un modelo de diacritización (tashkeel) del árabe desarrollado por el usuario ahmadsy. Se trata de un modelo de etiquetado por carácter (token-classification) de 1.083.328 parámetros que recibe texto árabe sin vocalizar o parcialmente vocalizado y devuelve el mismo texto con fatha, damma, kasra, sukun, shadda y tanwin sobre cada letra. Su interés radica en que alcanza 3,78 % DER con terminaciones de caso en el benchmark público SadeedDiac-25, una puntuación que, según la model card, supera a Sadeed (Kuwain 1,5B) y a los modelos abiertos de 7B–13B de ese leaderboard.
 
-El modelo resuelve un problema clásico de la NLP árabe: la escritura cotidiana omite las vocales cortas, lo que genera ambigüedad en la pronunciación y en la desambiguación léxica. Tashkeel Nano ofrece una alternativa de huella mínima (4,15 MiB) para tareas de vocalización offline o en el dispositivo. Según el autor, es el modelo de pesos abiertos con mejor puntuación en el benchmark público SadeedDiac-25 por debajo de 1.500 millones de parámetros, con un 3,78 % de DER con casos (CE) y un 2,25 % sin casos, superando al modelo dedicado Sadeed de 1,5B (7,29) y a modelos abiertos de 7B–13B.
+Con un tamaño de repositorio de 4,15 MiB y una variante ONNX de 4,8 MB (fp32) o 1,9 MB (int8 dinámico), el modelo puede ejecutarse en CPU o en una pestaña de navegador mediante ONNX Runtime Web, con latencias de unos 10–20 ms por frase corta en la demo. Está etiquetado con los idiomas árabe e inglés (el texto no árabe atraviesa sin cambios) y su licencia es `other` con nombre `research-only`.
 
-La relevancia actual del modelo radica en su relación calidad/tamaño: demuestra que una arquitectura minúscula, entrenada sobre corpus diacritizados públicos y evaluada con el evaluador oficial del benchmark, puede competir en eficiencia con LLM alojados mucho mayores para una tarea acotada. Su licencia es research-only, lo que limita el uso comercial.
+El modelo se publica con pesos en safetensors y ONNX, e incluye un paquete propio (`tashkeel_nano`) dentro del repositorio, además de scripts de línea de comandos (`diacritize.py`).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de clasificación de tokens a nivel de carácter (transformer minúsculo, detalles no disponibles) |
-| Parámetros totales | 1.083.328 (1,08 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens de entrada (input_ids `[batch, ≤256]` en ONNX) |
-| Tipos de cuantización | FP32 (ONNX 4,8 MB) e INT8 dinámico (ONNX 1,9 MB) |
-| Idiomas soportados | Árabe (ar) e inglés (en); el texto no árabe pasa sin cambios |
-| Licencia | Research-only (other, license_name: research-only) |
-| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Arquitectura | Token-classification a nivel de caracter (transformer; detalles internos no disponibles) |
+| Parametros totales | 1.083.328 |
+| Parametros activos | No aplicable (no es MoE) |
+| Longitud de contexto | Hasta 256 caracteres por entrada (`[batch, ≤256]` en ONNX) |
+| Tipos de cuantizacion | fp32 y int8 dinámico (ONNX); no se detallan cuantizaciones GGUF/4-bit |
+| Idiomas soportados | Árabe (ar) e inglés (en); el texto no árabe pasa sin modificar |
+| Licencia | `other` — `research-only` (ver fichero LICENSE en el repo) |
+| Formato de pesos | safetensors, ONNX (`onnx/model.onnx`, `onnx/model_int8.onnx`) |
+| Clases de salida | 15 clases por carácter (signos diacríticos) |
+| Entrada/salida | Texto árabe sin vocalizar o parcialmente vocalizado → mismo texto con diacríticos |
+| Repositorio HF | ahmadsy/tashkeel-nano-1p1m (tamaño ~0,0 GB; 4,15 MiB de modelo) |
+| Descargas / likes | 98 descargas, 0 likes (a fecha de actualización 2026-12-24) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de tokens a nivel de carácter que emite, para cada carácter de entrada, logits sobre 15 clases correspondientes a las combinaciones de marcas diacríticas árabes. El tokenizador es propio del repositorio y opera sobre caracteres; la entrada máxima es de 256 tokens. El modelo se distribuye en safetensors para PyTorch y en ONNX (fp32 e int8) para ejecución sin PyTorch en navegador, móvil y dispositivos edge. No se detalla en la información disponible el número de capas, dimensión oculta ni mecanismo de atención exacto.
+La model card describe el modelo como un token classifier a nivel de carácter: el tokenizador mapea caracteres a identificadores y el modelo devuelve logits sobre 15 clases para cada carácter. No se detalla en la información disponible si se trata de un transformer estándar, un encoder compacto o una arquitectura híbrida, ni el número de capas, dimensiones o cabezas. El paquete incluye el tokenizador de caracteres del propio repositorio, necesario para las entradas ONNX `input_ids [batch, ≤256]`.
 
-El entrenamiento utilizó las particiones de train de cuatro corpus públicos diacritizados: Sadeed Tashkeela (Misraj/Sadeed_Tashkeela, la fuente más grande), Abdou Arabic Tashkeel (Abdou/arabic-tashkeel-dataset, train + valid), Fadel en su split Tashkeela (AliOsm/arabic-text-diacritization, train + val) y QCRI WikiNews 2024 (qcri/advancing-arabic-diacritization, train). SadeedDiac-25 y WikiNews 2014 se reservaron exclusivamente para evaluación. No se especifica en la información disponible el número total de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO; al tratarse de una tarea de etiquetado secuencial, es probable que el entrenamiento sea supervisado, pero este dato no se confirma.
+El entrenamiento se realizó sobre las particiones de entrenamiento de cuatro corpus públicos de árabe diacritizado: Sadeed Tashkeela (Misraj/Sadeed_Tashkeela), Abdou Arabic Tashkeel (Abdou/arabic-tashkeel-dataset), Fadel en su split de Tashkeela (AliOsm/arabic-text-diacritization) y QCRI WikiNews 2024 (qcri/advancing-arabic-diacritization). Los splits de test empleados para evaluar se mantuvieron fuera del entrenamiento según el autor. SadeedDiac-25 y WikiNews 2014 son de evaluación exclusiva. No se mencionan RLHF, DPO ni técnicas de alineación. Tampoco se detalla el número total de tokens de entrenamiento ni la proporción exacta de cada corpus, salvo que Sadeed Tashkeela es la fuente más grande. Existe un solapamiento declarado entre Sadeed_Tashkeela y SadeedDiac-25, marcado como superposición (overlap) en las limitaciones del modelo.
 
 ## Capacidades
 
-- Diacritización completa de texto árabe: inserta fatha, damma, kasra, sukun, shadda y tanwin sobre cada letra árabe.
-- Acepta entrada desnuda o parcialmente diacritizada y devuelve el texto con vocalización completa.
-- Preserva el texto no árabe (dígitos, latín, emoji) sin modificarlo.
-- Clasificación por carácter con 15 clases de salida, lo que permite un control fino de las marcas.
-- Ejecución en CPU y en navegador mediante ONNX Runtime Web, sin subir datos a servidores.
-- Interfaz de línea de comandos (`diacritize.py`) con opciones `--text`, `--file` o entrada por stdin.
-- Paquete Python `tashkeel_nano` con método `diacritize()`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio; el modelo está especializado exclusivamente en diacritización.
+- Diacritización completa de texto árabe: coloca fatha, damma, kasra, sukun, shadda y tanwin sobre cada letra árabe.
+- Acepta texto sin vocalizar o parcialmente vocalizado y devuelve el mismo texto con los diacríticos añadidos.
+- Salida normalizada en Unicode NFC; la model card indica que la normalización del orden de marcas afecta a la puntuación (ver benchmarks).
+- Deja intacto el texto no árabe: dígitos, latino y emoji pasan sin modificar.
+- Clasificación por carácter con 15 clases, apta para procesamiento secuencial de líneas cortas de hasta 256 caracteres.
+- Ejecución en CPU y en navegador mediante ONNX Runtime Web (demo interactiva).
+- Ejecución sin PyTorch vía ONNX; también con PyTorch y safetensors vía el paquete `tashkeel_nano`.
+- Herramientas de línea de comandos: `diacritize.py` con `--text`, `--file` y entrada por stdin.
+- No dispone de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento; es un modelo de etiquetado especializado.
 
 ## Casos de uso
 
-- Vocalización de textos religiosos y literarios: el modelo puede diacritizar pasajes coránicos, poesía o hadices para facilitar la lectura correcta a lectores no nativos, aprovechando su entrenamiento sobre corpus clásicos como Tashkeela.
-- Preprocesamiento para TTS en árabe: insertar las vocales cortas antes de la síntesis permite a un motor de texto a voz pronunciar correctamente palabras ambiguas sin vocalizar, con latencia de 10–20 ms por frase corta en el navegador.
-- Aplicaciones móviles y de escritorio offline: al pesar 4,15 MiB y ejecutarse en CPU, puede integrarse en apps de aprendizaje del árabe o de lectura asistida sin conexión ni servidores externos.
-- Educación y materiales didácticos: generación automática de textos vocalizados para libros de texto o ejercicios de lectura, reduciendo el trabajo manual de anotación.
-- Búsqueda y recuperación de información en árabe: la diacritización puede normalizar y desambiguar términos homógrafos antes de indexar, mejorando la coincidencia léxica en motores de búsqueda.
-- Procesamiento por lotes de corpus: mediante la CLI (`--file`), puede diacritizar documentos completos de forma local y a bajo coste computacional, útil para investigadores que preparan datasets.
-- Demos interactivas en navegador: el espacio tashkeel-compare permite probar el modelo sin instalar nada ni subir texto, adecuado para validación rápida por parte de lingüistas.
+- Normalización de textos para TTS en árabe: antes de sintetizar voz, el modelo añade los diacríticos necesarios para que el motor de voz pronuncie correctamente palabras ambiguas; funciona en CPU y en edge con ONNX.
+- Mejora de lectores y accesibilidad: en aplicaciones de lectura de árabe para aprendices o personas con dificultades de lectura, el modelo puede vocalizar pasajes completos sin depender de servicios en la nube.
+- Preprocesado para pipelines de NLP: textos legales, coránicos, literales o de prensa que llegan sin tashkeel pueden enriquecerse antes de análisis morfológico, búsqueda o indexación semántica.
+- Aplicaciones educativas de árabe: mostrar textos escolares con la vocalización correcta, o comparar la salida del modelo con la vocalización del estudiante, siempre en un contexto de investigación (licencia research-only).
+- Ejecución completamente offline en dispositivos: la variante int8 de 1,9 MB cabe en móviles, navegadores y dispositivos con poca memoria, permitiendo diacritización local sin subir datos.
+- Herramientas de escritura y edición: extensiones o editores que añaden diacríticos a medida que el usuario escribe en árabe, con latencias de decenas de milisegundos.
+- Procesamiento por lotes de bajo coste: al ser de ~1M de parámetros, se puede desplegar en hardware modesto para corpus masivos donde no sea viable usar un LLM grande.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente), sobre SadeedDiac-25 (1.200 párrafos, mitad árabe estándar moderno y mitad árabe clásico), con el evaluador oficial del benchmark y normalización del orden de las marcas. Menor es mejor.
+Resultados declarados por el autor en SadeedDiac-25 (1.200 párrafos: mitad árabe estándar moderno, mitad árabe clásico), split de test, con el evaluador del propio benchmark. Menor es mejor.
 
-| Sistema | Parámetros | Pesos abiertos | DER (CE) | WER (CE) |
+| Sistema | Parametros | Pesos abiertos | DER (CE) | WER (CE) |
 |---|---|---|---|---|
-| Claude-3.7-Sonnet | no disponible | no | 1,39 | 4,67 |
-| Gemini-Flash-2.0 | no disponible | no | 3,19 | 7,99 |
+| Claude-3.7-Sonnet | — | no | 1,39 | 4,67 |
+| Gemini-Flash-2.0 | — | no | 3,19 | 7,99 |
 | tashkeel-nano-1p1m (este) | 1,08 M | sí | 3,78 | 12,73 |
-| GPT-4 | no disponible | no | 3,86 | 5,27 |
+| GPT-4 | — | no | 3,86 | 5,27 |
 | Sadeed (Kuwain 1,5B) | ~1,5 B | sí | 7,29 | 13,74 |
 | Aya-23-8B | 8 B | sí | 25,63 | 47,49 |
 
-El modelo reporta además un DER sin casos (w/o CE) del 2,25 % y, con la puntuación literal sin normalización del orden de marcas, un DER de 8,78. El autor señala que los LLM alojados grandes siguen siendo más precisos a nivel de palabra completa.
+Métricas declaradas en el `model-index` del repositorio, evaluadas con el evaluador del benchmark y con normalización del orden de marcas:
+
+| Metrica | Valor |
+|---|---|
+| DER (CE, %), benchmark evaluator, mark order normalized | 3,78 |
+| WER (CE, %), benchmark evaluator, mark order normalized | 12,73 |
+| DER (w/o CE, %), benchmark evaluator, mark order normalized | 2,25 |
+
+Notas declaradas por el autor:
+
+- La puntuación usa normalización del orden de marcas porque el gold del benchmark escribe la shadda antes de la vocal, mientras que este modelo emite Unicode NFC.
+- La puntuación literal sin normalizar es 8,78 DER; ambas se explican en la sección de resultados completos de la model card.
+- El autor reconoce que no es el modelo pequeño más exacto: CATT EO (abjadai/catt, ~18,9 M de parámetros, fuera del leaderboard) comete menos errores de palabra con el scorer propio del autor.
+- SadeedDiac-25 está marcado como overlap-flagged por compartir texto upstream con Sadeed_Tashkeela (datos de entrenamiento).
+- Las métricas están marcadas como `verified: false` en el `model-index`.
+- En la variante ONNX `model_int8.onnx` (1,9 MB, int8 dinámico), el autor indica concordancia con fp32 en el 99,2 % de etiquetas sobre 300 líneas de `fadel_test`.
+- Latencia declarada: unos 10–20 ms por frase corta en la demo de navegador, una vez cargado el modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 100 MB en FP32; el modelo en safetensors ocupa unos pocos MiB y el ONNX fp32 pesa 4,8 MB.
-- GPU recomendadas: no requiere GPU; funciona en CPU convencional. Cualquier GPU consumer (RTX 4090, RTX 3060, etc.) es sobredimensionada para esta carga.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU, incluidos móviles y navegadores.
-- Opciones de despliegue: PyTorch con el paquete `tashkeel_nano`, ONNX Runtime (incluido ONNX Runtime Web para navegador), línea de comandos `diacritize.py`, y el espacio de Hugging Face tashkeel-compare.
-- Latencia y throughput: aproximadamente 10–20 ms por frase corta en la demo de navegador una vez cargado el modelo (dato del autor). No se dispone de cifras de throughput por lote.
+- Inferencia con PyTorch/safetensors: peso de ~4,15 MiB más el framework; cabe en CPU y, con PyTorch, en cualquier GPU con al menos ~1 GB de memoria libre (estimación por tamaño del modelo, no declarada por el autor).
+- Inferencia ONNX fp32: `onnx/model.onnx` de 4,8 MB; funciona en CPU, navegador y dispositivos móviles con ONNX Runtime o ONNX Runtime Web.
+- Inferencia ONNX int8: `onnx/model_int8.onnx` de 1,9 MB, int8 dinámico; usar solo cuando el tamaño importe más que la última fracción de precisión (concordancia del 99,2 % de etiquetas con fp32 en 300 líneas de `fadel_test`).
+- GPU recomendadas: no aplica en sentido estricto; el autor apunta a CPU y navegador. Las GPU consumer (por ejemplo, RTX de gama media o superior) son innecesarias. No se especifican A100, H100 ni VRAM recomendada.
+- Despliegue: ONNX Runtime (nativo y Web), PyTorch, y el paquete propio `tashkeel_nano`. No se mencionan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo estándar.
+- Latencia: ~10–20 ms por frase corta en la demo de navegador con ONNX Runtime Web, una vez cargado el modelo.
+- Throughput: no disponible en la información proporcionada.
+- Dependencias declaradas: `torch`, `huggingface_hub` y `safetensors` para PyTorch; el paquete `tashkeel_nano` también se instala con `pip install "tashkeel-nano[hub] @ git+https://github.com/ahmadmhmdsy/tashkeel-nano"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | DER (CE) en SadeedDiac-25 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tashkeel-nano-1p1m | 1,08 M | 256 caracteres | 3,78 | Research-only | Pesos abiertos en HF |
-| Sadeed (Kuwain 1,5B) | ~1,5 B | no disponible | 7,29 | no disponible | Pesos abiertos |
-| Aya-23-8B | 8 B | no disponible | 25,63 | no disponible | Pesos abiertos |
-| GPT-4 | no disponible | no disponible | 3,86 | Propietaria | API |
-| Claude-3.7-Sonnet | no disponible | no disponible | 1,39 | Propietaria | API |
+| Modelo | Parametros | Contexto | DER (CE) en SadeedDiac-25 | WER (CE) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tashkeel-nano-1p1m | 1,08 M | ≤256 caracteres | 3,78 | 12,73 | research-only | HF + ONNX, ejecución en CPU/navegador |
+| Sadeed (Kuwain 1,5B) | ~1,5 B | no disponible | 7,29 | 13,74 | no disponible | Pesos abiertos en HF |
+| Aya-23-8B | 8 B | no disponible | 25,63 | 47,49 | no disponible | Pesos abiertos en HF |
+| CATT EO (abjadai/catt) | ~18,9 M | no disponible | No evaluado en el leaderboard; menos errores de palabra según el scorer del autor | no disponible | no disponible | GitHub abjadai/catt |
+| Claude-3.7-Sonnet | — | no disponible | 1,39 | 4,67 | propietaria | API |
+| Gemini-Flash-2.0 | — | no disponible | 3,19 | 7,99 | propietaria | API |
+| GPT-4 | — | no disponible | 3,86 | 5,27 | propietaria | API |
 
-Frente a los LLM propietarios, el modelo pierde en precisión a nivel de palabra (WER 12,73 frente a 4,67 de Claude-3.7-Sonnet), pero ofrece inferencia local, offline y de coste casi nulo. Frente a modelos abiertos de mayor tamaño como Sadeed 1,5B o Aya-23-8B, obtiene mejor DER con tres órdenes de magnitud menos parámetros.
+La principal diferencia frente a los modelos hosted es la latencia y el coste: los LLM grandes mantienen mejor precisión a nivel de palabra, mientras que tashkeel-nano-1p1m ofrece diacritización offline, en dispositivo y a coste prácticamente nulo.
 
 ## Limitaciones y advertencias
 
-- Licencia research-only: no permite uso comercial sin autorización expresa; los pesos derivan en gran parte de datos Tashkeela con nota GPL-2.
-- Solapamiento con el benchmark: Sadeed_Tashkeela comparte texto con SadeedDiac-25, por lo que la puntuación de ese benchmark está marcada como posiblemente contaminada por solapamiento, según admite el propio autor.
-- Precisión a nivel de palabra inferior a los LLM alojados grandes (WER 12,73 frente a 4,67 de Claude-3.7-Sonnet).
-- La puntuación reportada depende de la normalización del orden de las marcas; sin normalizar, el DER sube a 8,78, lo que dificulta comparaciones directas con otros sistemas.
-- Contexto limitado a 256 caracteres de entrada, insuficiente para documentos largos sin fragmentación.
-- Especializado exclusivamente en diacritización: no genera texto, no razona, no soporta tool calling ni agentes.
-- Riesgo de errores en palabras raras, nombres propios o variantes dialectales no representadas en los corpus de entrenamiento.
-- No se han publicado análisis de sesgos ni evaluaciones independientes de los resultados; las métricas son declaradas por el autor y figuran como no verificadas.
-- El texto no árabe pasa sin cambios, pero la mezcla de árabe y latín dentro de una misma palabra puede degradar la salida.
+- Licencia `other` con nombre `research-only`: el uso comercial no está permitido según la información del repo; conviene revisar el fichero LICENSE antes de cualquier uso en producción.
+- Solapamiento de datos: SadeedDiac-25 comparte texto upstream con Sadeed_Tashkeela, que se usó en entrenamiento; el propio autor marca el benchmark como overlap-flagged, por lo que la puntuación de 3,78 DER puede estar optimista.
+- Las métricas del `model-index` figuran como `verified: false`; son resultados declarados por el autor.
+- La puntuación literal sin normalización del orden de marcas es 8,78 DER frente a los 3,78 DER normalizados; los evaluadores que no normalicen verán una cifra peor.
+- No es el modelo pequeño más exacto: CATT EO (~18,9 M) comete menos errores de palabra con el scorer del autor.
+- Los LLM grandes (Claude-3.7-Sonnet, Gemini-Flash-2.0, GPT-4) logran mejor DER y, en algún caso, mejor WER en el mismo benchmark.
+- Riesgo de alucinación de diacríticos en palabras ambiguas o poco frecuentes: al tratarse de un clasificador por carácter, no dispone de contexto más allá de 256 caracteres, lo que limita la desambiguación en frases largas.
+- Entradas de más de 256 caracteres deben dividirse en fragmentos, con el riesgo de errores en las fronteras de fragmento; no se documenta una estrategia de segmentación.
+- Cobertura limitada a árabe; el texto no árabe atraviesa sin modificar, pero no se garantiza el comportamiento en texto mixto con cambios frecuentes de escritura.
+- Gran parte de los datos de entrenamiento procede de Tashkeela, con notas GPL-2; esto puede afectar a la reutilización comercial de los datos y, por extensión, al uso del modelo entrenado con ellos.
+- No se especifican sesgos concretos más allá de los derivados del corpus; el texto de evaluación cubre tanto árabe estándar moderno como clásico al 50 %, por lo que al menos hay constancia de ambos dominios.
+- No se documenta cuantización GGUF, ni casos de despliegue vía vLLM/llama.cpp/TGI/Ollama; quien necesite esos formatos deberá convertirlos por su cuenta.
+- La ausencia de datos sobre arquitectura interna y tokens de entrenamiento complica auditar el modelo con criterios independientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahmadsy/tashkeel-nano-1p1m
-- README en árabe: https://huggingface.co/ahmadsy/tashkeel-nano-1p1m/blob/main/README.ar.md
-- Demo en navegador: https://huggingface.co/spaces/ahmadsy/tashkeel-compare
-- Código fuente: https://github.com/ahmadmhmdsy/tashkeel-nano
-- Benchmark Sadeed (repositorio): https://github.com/misraj-ai/Sadeed
+- Model card en árabe: https://huggingface.co/ahmadsy/tashkeel-nano-1p1m/blob/main/README.ar.md
+- Demo de comparación en el navegador: https://huggingface.co/spaces/ahmadsy/tashkeel-compare
+- Código: https://github.com/ahmadmhmdsy/tashkeel-nano
 - Dataset SadeedDiac-25: https://huggingface.co/datasets/Misraj/SadeedDiac-25
 - Dataset Sadeed Tashkeela: https://huggingface.co/datasets/Misraj/Sadeed_Tashkeela
 - Dataset Abdou Arabic Tashkeel: https://huggingface.co/datasets/Abdou/arabic-tashkeel-dataset
-- Fadel / arabic-text-diacritization: https://github.com/AliOsm/arabic-text-diacritization
-- QCRI advancing-arabic-diacritization: https://github.com/qcri/advancing-arabic-diacritization
+- Dataset Fadel (AliOsm): https://github.com/AliOsm/arabic-text-diacritization
+- Dataset QCRI WikiNews 2024: https://github.com/qcri/advancing-arabic-diacritization
+- Leaderboard Sadeed: https://github.com/misraj-ai/Sadeed
+- CATT EO (modelo comparable): https://github.com/abjadai/catt

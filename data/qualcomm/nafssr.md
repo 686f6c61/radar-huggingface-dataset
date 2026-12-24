@@ -2,88 +2,90 @@
 
 ## Resumen
 
-NAFSSR es un modelo de vision por computador para la mejora de imagenes (image-to-image), concretamente para la sintesis de estereo y la mejora de imagenes de baja calidad. Lo desarrolla Qualcomm dentro de su ecosistema Qualcomm AI Hub Models, y esta pensado para desplegarse en dispositivos con chipset Snapdragon y aceleradores neuronales Hexagon. La implementacion original proviene del repositorio de investigacion NAFNet/NAFSSR de Megvii Research, publicado en el paper arXiv:2204.08714.
+NAFSSR es un modelo de visión por computador para superresolución de imágenes en estéreo (image-to-image), implementado en PyTorch y empaquetado por Qualcomm para su despliegue optimizado en dispositivos con aceleradores Qualcomm (Snapdragon y Dragonwing). La model card describe la familia como NAFNet, "diseñada para upscaling ligero y en tiempo real de imágenes", y esta ficha corresponde concretamente a la variante NAFSSR, basada en la implementación de referencia del repositorio `megvii-research/NAFNet`.
 
-El modelo se distribuye como pesos pre-exportados y precompilados para el runtime QNN de Qualcomm (PRECOMPILED_QNN_ONNX), con variantes en precision float y w8a16, y compilados para una lista cerrada de chipsets: Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, X Plus 8-Core, Dragonwing IQ-8275, IQ-9075 y QCS8550. No es un modelo de lenguaje: no genera texto ni razona, sino que transforma imagenes.
+El repositorio no distribuye pesos en formato estándar de Hugging Face, sino artefactos precompilados y precompilados para el motor QNN de Qualcomm (formato `PRECOMPILED_QNN_ONNX`), generados con Qualcomm AI Hub Workbench y destinados a chipsets concretos como Snapdragon 8 Elite Gen 5, Snapdragon X Elite o Dragonwing IQ-8275. Es relevante ahora porque permite ejecutar una tarea de restauración y superresolución de imagen en el dispositivo (on-device) sin GPU de servidor, con variantes en precisión `float` y `w8a16`.
 
-Es relevante ahora porque ejemplifica el flujo de trabajo de Qualcomm AI Hub para llevar modelos de vision a produccion en movil y PC con ARM, con artefactos listos para ejecutar en NPU. La licencia MIT facilita su integracion comercial.
+La información pública disponible es escasa: el repositorio no detalla número de parámetros, longitud de contexto ni rendimiento numérico en benchmarks. Esta ficha recoge únicamente lo verificado en la model card y los enlaces de la búsqueda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFSSR (red neuronal convolucional basada en bloques NAFNet, sin atencion) |
+| Arquitectura | Red convolucional tipo NAFNet (variante estéreo NAFSSR), no disponible el detalle de capas |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | float y w8a16 (pesos 8 bits, activaciones 16 bits) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Tipos de cuantizacion | `float` y `w8a16` (QNN) |
+| Idiomas soportados | no disponible (modelo de imagen) |
 | Licencia | MIT |
-| Formato de pesos | PRECOMPILED_QNN_ONNX (ONNX precompilado para QNN), exportable via ai-hub-models |
+| Formato de pesos | Precompilado QNN ONNX; exportación mediante Qualcomm AI Hub Models; PyTorch en origen |
 
 ## Arquitectura y entrenamiento
 
-NAFSSR es una red convolucional para restauracion de imagenes construida sobre los bloques NAFNet (Nonlinear Activation Free Network), que eliminan las funciones de activacion no lineales tradicionales (como ReLU o GELU) para reducir coste computacional manteniendo calidad. La variante SSR esta orientada a la sintesis estereo, es decir, a combinar pares de imagenes para producir una salida de mayor calidad o resolucion.
+NAFSSR se basa en la arquitectura NAFNet, una red convolucional sin funciones de activación no lineales complejas (diseño "no activation function" con bloques NAF-Block y atención simplificada), orientada a tareas de restauración de imagen. En conformidad con el nombre del modelo, la variante NAFSSR extiende el esquema para superresolución estéreo, es decir, procesa un par de imágenes (izquierda y derecha) para generar una imagen de mayor resolución. La model card la presenta como una solución "ligera y de tiempo real" para upscaling.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino. El modelo original se entrena con datos de restauracion de imagen del benchmark correspondiente al paper arXiv:2204.08714. La innovacion tecnica destacable es la ausencia de activaciones no lineales en los bloques NAFNet, que reduce operaciones y facilita la compilacion eficiente en hardware movil.
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento (no aplica), composición del dataset, uso de RLHF o DPO ni innovaciones de decodificación. Tampoco se detalla el tamaño de entrada/salida esperado ni el factor de escala exacto. El entrenamiento y la implementación de referencia proceden del proyecto NAFNet de Megvii Research, y Qualcomm ha realizado la compilación, perfilado y exportación para el runtime QNN.
 
 ## Capacidades
 
-- Mejora de imagen image-to-image: restauracion y sintesis de imagenes a partir de entradas de baja calidad.
-- Procesamiento estereo: combina pares de imagenes para producir una salida mejorada.
-- Inferencia en dispositivo: ejecucion en NPU Hexagon de chipsets Snapdragon mediante QNN.
-- Exportacion personalizada: la libreria ai-hub-models permite reexportar con otras configuraciones.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking, vision semantica ni audio.
+- Superresolución de imágenes a partir de entrada estéreo (image-to-image).
+- Restauración y mejora de nitidez en imágenes de baja resolución.
+- Procesamiento de imagen on-device en chipsets Qualcomm mediante QNN y ONNX Runtime.
+- Exportación con configuraciones personalizadas a través de la librería Qualcomm AI Hub Models.
+- No es un modelo de texto: no genera lenguaje, ni soporta tool calling, ni razonamiento multi-step, ni capacidades multilingües.
+- No se documentan capacidades de visión superior (detección, segmentación) fuera de la tarea de superresolución.
 
 ## Casos de uso
 
-- Mejora de fotografia en movil: integrar el modelo en la pipeline de camara de un telefono Snapdragon para restaurar imagenes capturadas con poca luz o ruido, aprovechando la NPU para inferencia en tiempo real.
-- Procesamiento de imagen estereo en gafas o visores: combinar pares de imagenes de dos sensores para obtener una salida de mayor calidad en aplicaciones de realidad aumentada.
-- Restauracion de imagenes medicas o de inspeccion: mejorar capturas de baja resolucion en dispositivos de campo con chipset Dragonwing, sin necesidad de enviar datos a la nube.
-- Vision por computador en vehiculos y robots: preprocesar imagenes de camaras antes de tareas de deteccion o segmentacion, reduciendo ruido en el pipeline embebido.
-- Aplicaciones de escaneo de documentos: mejorar la calidad de fotos de documentos tomadas con movil antes de aplicar OCR.
-- Prototipado con Qualcomm AI Hub Workbench: compilar y perfilar el modelo en dispositivos alojados para validar latencia antes de integrarlo en produccion.
-- Investigacion en restauracion de imagen: usar los pesos pre-exportados como linea base reproducible en entornos Snapdragon.
+- Upscaling en cámara de smartphone: el modelo procesa el par estéreo capturado por dos sensores para generar una imagen de mayor resolución directamente en el dispositivo, aprovechando la NPU del Snapdragon.
+- Mejora de imágenes en apps de edición móvil: se usa como etapa previa al guardado o la compresión para recuperar detalle en fotos de baja resolución sin enviar datos a servidor.
+- Preprocesado para pipelines de visión en dispositivos de borde: en cámaras de vigilancia o robótica con chipset Qualcomm, aplicar superresolución antes de la inferencia de un detector mejora la resolución efectiva sin cambiar el sensor.
+- Restauración en dispositivos portátiles con Dragonwing (por ejemplo, equipos industriales o IoT) donde no existe GPU de servidor y la latencia debe mantenerse baja.
+- Procesamiento offline en móvil: al ser un modelo precompilado que corre en NPU, permite la mejora de galerías o reconversión de capturas sin conexión.
+- Integración en herramientas OCR o análisis de documentos en móvil: la superresolución previa al OCR aumenta la legibilidad de texto capturado con poca luz o baja resolución.
+- Prototipado y benchmarking en Qualcomm AI Hub Workbench: sirve para perfilar el modelo en dispositivos hospedados y validar la viabilidad antes de integrarlo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una seccion de "performance summary" con metricas por dispositivo, pero los datos concretos no se incluyen en el extracto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una sección de "performance summary" con métricas por dispositivo, pero los valores numéricos no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo se ejecuta en NPU de dispositivos moviles y PC ARM, no en GPU de escritorio como caso principal.
-- GPU recomendadas: no aplica; el despliegue objetivo es la NPU Hexagon de los chipsets Snapdragon y Dragonwing listados.
-- Cabe en consumer GPU: no disponible; el foco es hardware movil y PC ARM (Snapdragon X Elite, X2 Elite, X Plus 8-Core).
-- Opciones de despliegue: runtime QNN de Qualcomm con ONNX Runtime 1.30.0 y QAIRT 2.50/2.51; exportacion mediante la libreria ai-hub-models.
-- Latencia y throughput: no disponibles en la informacion proporcionada; se consultan en Qualcomm AI Hub Workbench.
+- Entrada: artefactos precompilados para chipsets Qualcomm concretos (Snapdragon 8 Elite Gen 5/Gen 6, Snapdragon X2 Elite, X Elite, X Plus 8-Core, 8 Gen 1, Dragonwing IQ-8275, IQ-9075, QCS8550 proxy).
+- Runtimes: QAIRT 2.51 y ONNX Runtime 1.30.0 según las tablas de la model card.
+- Precisión: versiones `float` y `w8a16`.
+- No está documentado el requisito de VRAM ni el tamaño en disco de los ficheros de pesos.
+- No se indica si el modelo puede ejecutarse en GPUs de consumidor como RTX 4090: los artefactos disponibles están orientados a QNN, aunque el código PyTorch de origen podría ejecutarse en GPU, sin datos de latencia.
+- Opciones de despliegue documentadas: Android con QNN, exportación mediante Qualcomm AI Hub Models v0.70.0 y compilación con Qualcomm AI Hub Workbench.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tarea | Parámetros | Contexto | Licencia | Estado en la información |
 |---|---|---|---|---|---|
-| NAFSSR (este) | CNN image-to-image | no disponible | no aplica | MIT | Pesos QNN precompilados en HF |
-| NAFNet original (Megvii) | CNN image restoration | no disponible | no aplica | no disponible | GitHub megvii-research |
-| Otros modelos de superresolucion | no disponible | no disponible | no aplica | no disponible | no disponible |
+| NAFSSR (este) | Superresolución estéreo imagen | no disponible | no aplica | MIT | Precompilados QNN disponibles |
+| NAFNet (referencia Megvii) | Restauración de imagen | no disponible | no aplica | no disponible | Repositorio de implementación citado |
+| NAFSSR (repositorio Megvii) | Superresolución estéreo | no disponible | no aplica | no disponible | Implementación de referencia |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de vision: no genera texto, no razona y no soporta conversacion ni agentes.
-- Los artefactos estan precompilados para chipsets concretos; no son portables a otras GPUs o NPUs sin reexportacion.
-- La cuantizacion w8a16 puede degradar la calidad de imagen frente a float; conviene validar en el caso de uso concreto.
-- No se dispone de informacion sobre sesgos del dataset de entrenamiento ni sobre el riesgo de artefactos o alucinaciones visuales.
-- La licencia MIT permite uso comercial, pero conviene revisar las condiciones de los pesos originales de Megvii y del runtime QNN.
-- La fecha de creacion del repositorio (2026-07-01) y la de actualizacion (2026-12-02) son posteriores a la informacion disponible; verificar la version de QAIRT y ONNX Runtime antes de desplegar.
-- No hay garantia de soporte para resoluciones o formatos de imagen distintos a los del benchmark original.
+- La model card no documenta sesgos ni cobertura de dominios de imagen; se desconoce su comportamiento fuera de las condiciones de entrenamiento.
+- Riesgo de artefactos de alucinación de detalle en regiones de baja información tras la superresolución.
+- Los artefactos distribuidos están restringidos a hardware Qualcomm concreto y a versiones de SDK concretas (QAIRT 2.51, ONNX Runtime 1.30.0); la portabilidad a otros aceleradores no está documentada.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones de licencia de los pesos originales de NAFNet y de los artefactos precompilados.
+- El tamaño de entrada y de salida no está especificado en la información disponible, lo que obliga a consultar la librería Qualcomm AI Hub Models para la configuración exacta.
+- No hay datos de rendimiento ni de precisión (PSNR/SSIM) en el material disponible; se recuerda no usar el modelo en producción sin una evaluación local.
+- El modelo requiere pares de imágenes estéreo; no está documentado su desempeño con entrada monocula.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qualcomm/NAFSSR
-- Repositorio original NAFNet/NAFSSR: https://github.com/megvii-research/NAFNet
-- Paper: https://arxiv.org/abs/2204.08714
-- Libreria Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models
+- Repositorio en Hugging Face: https://huggingface.co/qualcomm/NAFSSR
+- Implementación de referencia NAFNet (Megvii): https://github.com/megvii-research/NAFNet
+- Librería Qualcomm AI Hub Models (v0.70.0): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/nafssr
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Qualcomm: https://www.qualcomm.com/
+- Paper citado en los tags (arXiv:2204.08714): https://arxiv.org/abs/2204.08714
+- Qualcomm (web corporativa): https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

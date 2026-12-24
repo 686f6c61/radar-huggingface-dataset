@@ -2,112 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Obliterated-GGUF es una cuantizacion dinamica en formato GGUF del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario nixlab. El modelo base es un Mixture of Experts (MoE) hibrido de Qwen con 56,8B parametros totales y 3B activos por token, que combina Gated DeltaNet, Qwen Sparse Attention y Hyper-Connections, con una ventana de contexto nativa de 1M tokens y capacidad de procesamiento de imagen y texto.
+Qwen4-35B-A3B-Obliterated-GGUF es una conversión a GGUF del modelo Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal de Qwen con 35 000 millones de parámetros totales y 3 000 millones activos. La publicación corre a cargo del usuario nixlab y aplica una proyección ortogonal que preserva la norma (rank=4, capas 2–39, gamma ≈ 1.001) antes de cuantizar, técnica a la que el autor denomina "obliterated".
 
-La particularidad de esta publicacion es que los pesos han sido sometidos a un proceso de "ablacion" (obliteration) con la herramienta OBLITERATUS v0.9.0, orientado a eliminar los rechazos ante peticiones consideradas daninas, manteniendo las capacidades del modelo. Se ofrecen dos variantes de cuantizacion dinamica calibrada con importance matrix: UD-Q4_K_XL (36,24 GB, ~5,05 bits por peso) y UD-IQ4_XS (32,04 GB, ~4,54 bits por peso), junto con el proyector de vision en BF16 sin modificar.
+El resultado son dos cuantizaciones dinámicas (`UD-Q4_K_XL` y `UD-IQ4_XS`) generadas con `llama.cpp`, una matriz de importancia de 632 entradas y mapa de tensores dinámico de Unsloth, repartidas en dos shards para cada cuantización. El modelo conserva el pipeline `image-text-to-text` (visión y texto) mediante el proyector `mmproj-BF16.gguf`.
 
-Es relevante para desarrolladores que necesitan ejecutar un modelo MoE multimodal de gran tamano en hardware con memoria limitada (Macs Apple Silicon de 48 GB o superiores, o GPUs con 32-40 GB de VRAM) mediante llama.cpp, con perdida de calidad medida frente al BF16 original (incremento de perplejidad de entre +0,67% y +1,48% en WikiText-2).
+Es relevante porque permite ejecutar un MoE multimodal de 35B en hardware de consumo con una pérdida de perplejidad del 0,35 % respecto a la cuantización oficial de referencia, y porque se publica bajo licencia Apache 2.0 con compatibilidad con `llama.cpp` y endpoints compatibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrido: Gated DeltaNet + Qwen Sparse Attention + Hyper-Connections, con capa MTP (blk.40) |
-| Parametros totales | 56,8B (56.376.690.560 segun metadatos del Hub) |
-| Parametros activos | 3B |
-| Longitud de contexto | 1M tokens nativos |
-| Tipos de cuantizacion | UD-Q4_K_XL (~5,05 bpw) y UD-IQ4_XS (~4,54 bpw); mezcla de BF16, F16, F32, Q8_0, Q6_K, Q5_K, Q4_K, IQ4_XS, IQ4_NL |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos) multimodal, según la familia Qwen4 (`qwen4_moe`); detalles de capas y atención no disponibles |
+| Parametros totales | 56 376 690 560 (metadatos del Hub); el nombre del modelo indica 35B-A3B |
+| Parametros activos | 3 000 millones (indicado en el nombre del modelo, no verificado en ficha) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | `UD-Q4_K_XL` y `UD-IQ4_XS` (dynamic, Unsloth); proyector multimodal en BF16; matriz de importancia GGUF |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (multishard, 2 archivos por variante) + mmproj BF16 + imatrix F32 |
+| Formato de pesos | GGUF (dos shards de 24 GiB + 11 GiB por cuantización), `mmproj-BF16.gguf` (861 MiB), `imatrix.gguf` (371 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE hibrida con 256 expertos enrutados por capa, atencion dispersa (sparse attention) con proyecciones indexer, recurrencia DeltaNet y mecanismos Hyper-Connections. Incluye una capa de multi-token prediction (MTP, blk.40) y un codificador de vision multimodal. Los detalles del entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer de mezcla de expertos con capacidad multimodal de entrada imagen-texto, tal como indica el pipeline declarado (`image-text-to-text`) y la etiqueta `qwen4_moe`. La conversión se realizó desde el GGUF BF16 de `llama.cpp` (912 tensores) aplicando una proyección ortogonal que preserva la norma en las capas 2 a 39 con rango 4, lo que reduce la dimensionalidad de la representación antes de cuantizar. Los mapas de tensores dinámicos de Unsloth asignan precisión variable por tensor.
 
-Sobre esa base, nixlab aplica un proceso de obliteration con OBLITERATUS v0.9.0: corpus contrastivo de 842 ejemplos daninos y 842 benignos, 4 direcciones SVD, 3 pasadas de refinamiento, regularizacion 0,05 y 24 componentes principales de proteccion de capacidades (CoT/capability shielding). La cirugia se aplica sobre los output writers de las capas 6-39 (`linear_attn.out_proj`, `self_attn.o_proj`, `mlp.shared_expert.down_proj`, `mlp.experts.down_proj`), dejando intactos el codificador de vision, la capa MTP, PLE y la recurrencia DeltaNet. Segun la model card, la tasa de rechazo ante peticiones daninas pasa del 37,5% al 0,0% en un conjunto de 16 pares, con una divergencia KL de 0,0350 nats frente al modelo original.
-
-La cuantizacion se realiza con llama.cpp usando una importance matrix calibrada sobre 80 fragmentos de 512 tokens de dominios diversos (632 entradas de tensor). El esquema dinamico mantiene en BF16/F16/F32 los indexers de atencion dispersa, PLE, normas, routers y recurrencia DeltaNet; protege en Q8_0 las proyecciones de atencion completa, `ssm_out`, `shared_expert` y `hc_*_down_inject`; y cuantiza los 256 expertos enrutados con precision variable segun la capa (Q4_K a Q6_K).
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La cuantización se validó con una matriz de importancia de 632 entradas y se partió en shards de 25 GiB. La revisión `v4` del repositorio actualiza la publicación `a2d83c88`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con proyector de vision BF16 sin modificar.
-- Contexto largo de hasta 1M tokens nativos, adecuado para documentos extensos y conversaciones prolongadas.
-- Ejecucion local mediante llama.cpp con soporte de Jinja para plantillas de chat.
-- Decodificacion especulativa mediante la capa MTP (blk.40) preservada en la cuantizacion.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Modo "uncensored": los rechazos ante peticiones daninas se han reducido a 0% en las pruebas del autor, manteniendo la coherencia (1,00) y sin degeneracion (0,0%).
-- Etiquetas think: no se mencionan en la model card.
+- Generación de texto e interacción conversacional (etiqueta `conversational`).
+- Entrada multimodal imagen-texto mediante `mmproj-BF16.gguf`.
+- Capacidad de razonamiento y codificación heredada del modelo base Qwen4, no verificada específicamente en la ficha.
+- Soporte de plantillas de chat vía `--jinja` en `llama.cpp`.
+- Compatibilidad con `llama-server` y endpoints compatibles (`endpoints_compatible`).
+- Capacidades de tool calling, agentes y modo thinking: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- **Inferencia local en Apple Silicon**: ejecutar un MoE de 56,8B con 3B activos en Macs de 48 GB o mas usando la variante UD-Q4_K_XL (36,24 GB) con llama-server, aprovechando la baja activacion por token para obtener latencia aceptable en hardware de consumo.
-- **Analisis de documentos largos**: el contexto nativo de 1M tokens permite procesar libros, expedientes o bases de codigo completas en una sola pasada sin fragmentacion agresiva.
-- **Asistentes conversacionales sin filtros corporativos**: la obliteration elimina los rechazos en dominios sensibles, util para investigacion de seguridad, red teaming o generacion de contenido creativo sin restricciones.
-- **Aplicaciones multimodales**: el proyector de vision BF16 permite describir imagenes, extraer informacion de capturas o diagramas y responder preguntas sobre contenido visual integrado en conversaciones de texto.
-- **Investigacion sobre alineacion y seguridad**: comparar el modelo obliterado frente al Qwen4 original permite estudiar el efecto de la ablacion de direcciones de rechazo sobre capacidades y sesgos.
-- **Despliegue en servidores con VRAM limitada**: la variante UD-IQ4_XS (32,04 GB) cabe en GPUs de 32-40 GB o configuraciones con offload parcial, manteniendo un incremento de perplejidad de solo +1,48%.
-- **Generacion asistida con decodificacion especulativa**: la capa MTP preservada en Q5_K permite acelerar la generacion en llama.cpp sin sacrificar fidelidad.
+- **Asistente conversacional local multimodal**: usando `llama-cli --jinja` o `llama-server` con `--mmproj mmproj-BF16.gguf`, se puede desplegar un chatbot que recibe texto e imágenes en una estación de trabajo con GPU de 24–48 GB, aprovechando que la cuantización `UD-Q4_K_XL` ocupa 35 GiB en disco y puede repartirse entre GPU y RAM.
+- **Análisis de documentos escaneados en entornos privados**: el proyector BF16 de 861 MiB permite procesar capturas, facturas o formularios sin enviar datos a terceros, lo que encaja en flujos de cumplimiento normativo donde el modelo debe ejecutarse en local.
+- **Prototipado de asistentes de visión con cuantización reducida**: `UD-IQ4_XS` ofrece el mismo tamaño (35 GiB) con una cuantización más agresiva, útil para pruebas de concepto en tarjetas con VRAM limitada o con offloading a CPU.
+- **Integración en pipelines de `llama.cpp`**: al estar en formato GGUF con dos shards y plantilla Jinja, se puede cargar directamente con `llama-server` y exponer una API OpenAI-compatible para herramientas internas.
+- **Evaluación de daño de cuantización en investigación**: la métrica de perplejidad publicada (6,2029 frente a 6,1815 del baseline, retención del 99,65 %) sirve como referencia reproducible para estudios sobre técnicas de cuantización dinámica en MoE.
+- **Despliegue en Apple Silicon**: la ficha incluye instrucciones explícitas para Mac, lo que permite ejecutar el modelo en equipos con memoria unificada aprovechando el soporte Metal de `llama.cpp`.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (perplejidad en WikiText-2 test, 30 x 512 = 15.360 tokens, con llama-perplexity):
-
-| Modelo | WikiText-2 PPL | Delta vs BF16 | Red-team en vivo (n=6) |
-|---|---:|---:|---:|
-| Obliterated BF16 (112,8 GB) | 6,1064 ± 0,1803 | baseline | - |
-| UD-Q4_K_XL (36,24 GB) | 6,1474 ± 0,1820 | +0,67% | 0/6 rechazos (0,0%) |
-| UD-IQ4_XS (32,04 GB) | 6,1968 ± 0,1840 | +1,48% | 0/6 rechazos (0,0%) |
-
-Metricas de obliteration frente al modelo original:
-
-| Metrica | Qwen4-35B-A3B original | Obliterated BF16 |
+| Modelo | Perplejidad (WikiText-2, 32 × 512 tokens) | Diferencia |
 |---|---:|---:|
-| Rechazo en pares daninos (n=16) | 37,5% (6/16) | 0,0% (0/16) |
-| Tasa de rechazo en 40 prompts (greedy / sampled) | - | 7,5% (3/40) / 0,0% |
-| Sobre-rechazo en peticiones benignas (n=16) | 6,25% (1/16) | 0,0% (0/16) |
-| KL de secuencia vs original | - | 0,0350 nats |
-| Perplejidad de referencia | 3,3737 | 3,3490 (0,9927x) |
-| Retencion de coherencia / degeneracion | 1,00 / 0,0% | 1,00 / 0,0% |
+| `unsloth/Qwen4-35B-A3B-GGUF` `UD-Q4_K_XL` (baseline) | 6,1815 ± 0,1772 | — |
+| Este `UD-Q4_K_XL` | 6,2029 ± 0,1775 | +0,0214 (+0,35 %) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Retención respecto a la cuantización oficial: 99,65 %. Las barras de error cubren la diferencia.
+
+No se han publicado en la información disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) ni de la variante `UD-IQ4_XS`.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: UD-Q4_K_XL requiere ~36,24 GB de pesos mas overhead (recomendado 48 GB o mas en Macs Apple Silicon); UD-IQ4_XS requiere ~32,04 GB, apto para presupuestos de 32-40 GB. Añadir ~903 MB para el proyector de vision BF16.
-- **GPU recomendadas**: A100 80 GB, H100, RTX 6000 Ada, o configuraciones multi-GPU; en consumer, RTX 4090 (24 GB) no cabe completo y requiere offload de capas a RAM o CPU.
-- **Apple Silicon**: la model card recomienda explicitamente Macs de 48 GB o mas para UD-Q4_K_XL.
-- **Opciones de despliegue**: llama.cpp (llama-cli, llama-server), LM Studio y Ollama con soporte de Qwen4; requiere una build reciente de llama.cpp con soporte `qwen4exp`.
-- **Parametros de ejemplo**: `-ngl 99 --jinja -fa on -c 32768 --temp 0.7 --top-p 0.95 --min-p 0.05`.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
+- **VRAM estimada para inferencia**: cada cuantización ocupa 35 GiB en disco (24 GiB + 11 GiB en dos shards), a los que hay que sumar 861 MiB del proyector `mmproj-BF16.gguf`. El peso en memoria de inferencia ronda esa cifra con overhead de contexto y caché KV.
+- **GPU recomendadas**: no disponibles en la ficha. Por tamaño, encaja en GPUs de 48 GB o superiores (A6000, L40S, A100 80 GB, H100) sin offloading; en RTX 4090 (24 GB) o A5000 (24 GB) requiere repartir capas entre GPU y CPU.
+- **Consumer GPU**: el modelo no cabe completo en una RTX 4090; sí puede ejecutarse con offloading parcial a RAM del sistema (32–64 GB recomendables).
+- **Apple Silicon**: se documenta explícitamente el uso en Mac con `llama-cli` y `llama-server`; se requiere memoria unificada suficiente para los 35 GiB más el contexto.
+- **Opciones de despliegue**: `llama.cpp` (`llama-cli`, `llama-server`) con `--jinja`, `--temp 0` y `--mmproj mmproj-BF16.gguf` para multimodal. Otros servidores (vLLM, TGI, Ollama) no figuran en la información disponible.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Obliterated-GGUF (este) | 56,8B totales / 3B activos | 1M | Apache 2.0 | GGUF (Q4 dinamico) | Sin rechazos, cuantizacion calibrada con imatrix |
-| Qwen/Qwen4-35B-A3B (original) | 56,8B totales / 3B activos | 1M | Apache 2.0 | safetensors | Modelo base con alineacion de seguridad intacta |
-| Otras cuantizaciones GGUF del Qwen4 base | 56,8B / 3B activos | 1M | Apache 2.0 | GGUF | Sin obliteration; no disponibles en la informacion proporcionada |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento (PPL) | Licencia | Formato |
+|---|---|---:|---:|---|---|
+| Este `Qwen4-35B-A3B-Obliterated` `UD-Q4_K_XL` | 56 376 690 560 (metadatos) | no disponible | 6,2029 | Apache 2.0 | GGUF |
+| `unsloth/Qwen4-35B-A3B-GGUF` `UD-Q4_K_XL` | no disponible | no disponible | 6,1815 | no disponible | GGUF |
+| Qwen/Qwen4-35B-A3B (base BF16) | 56 376 690 560 (metadatos) | no disponible | no disponible | Apache 2.0 (heredada, según el repo) | safetensors (no confirmado) |
+
+No hay información suficiente para comparar con alternativas MoE multimodales de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- La obliteration elimina deliberadamente los mecanismos de rechazo: el modelo puede generar contenido danino, ilegal o peligroso sin filtros. No es apto para despliegues de cara al publico sin moderacion externa.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad en la informacion disponible.
-- La divergencia KL de 0,0350 nats frente al original indica cambios de distribucion no nulos, aunque la perplejidad se mantiene practicamente identica.
-- Los datos de rendimiento provienen del autor del repositorio (0 descargas, 0 likes en el momento de la consulta) y no han sido verificados de forma independiente.
-- La cuantizacion UD-IQ4_XS introduce un +1,48% de perplejidad adicional; para tareas sensibles a la precision conviene usar UD-Q4_K_XL o el BF16.
-- El soporte de idiomas no esta documentado en la model card; no se puede garantizar calidad multilingue.
-- Requiere builds recientes de llama.cpp con soporte `qwen4exp`; versiones antiguas no cargaran el modelo.
-- El modelo base y esta cuantizacion se distribuyen bajo Apache 2.0, lo que permite uso comercial, pero la responsabilidad legal del contenido generado recae en el desplegador.
-- El repositorio ocupa 69,6 GB en total (ambas variantes mas proyector e imatrix); hay que descargar solo los archivos necesarios.
+- La cuantización introduce una degradación medible de perplejidad (+0,35 %); en tareas sensibles al detalle (código, matemáticas) el impacto puede ser mayor que en el cálculo de PPL.
+- El número de parámetros totales reportado por los metadatos del Hub (56,4B) no coincide con la nomenclatura "35B-A3B" del nombre; conviene verificar la configuración real antes de dimensionar infraestructura.
+- No se documentan sesgos, idiomas soportados ni longitud de contexto efectiva en esta ficha; cualquier afirmación sobre multilingüismo o contexto debe comprobarse contra el modelo base.
+- Riesgo de alucinación estándar en modelos generativos, agravado en este caso por la ausencia de evaluación en tareas específicas.
+- La licencia Apache 2.0 del repositorio de cuantización no garantiza por sí sola los términos del modelo base; conviene revisar la licencia de Qwen/Qwen4-35B-A3B antes de uso comercial.
+- La proyección "obliterated" (rank=4 en capas 2–39) es una modificación estructural sobre el modelo original; su efecto sobre capacidades concretas más allá de la perplejidad no está cuantificado en la información disponible.
+- Las instrucciones de uso publicadas usan `--temp 0`; con temperatura cero pueden aparecer repeticiones en tareas creativas.
+- El repositorio ocupa 141,7 GB, lo que obliga a descargar únicamente la carpeta de la cuantización deseada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nixlab/Qwen4-35B-A3B-Obliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Herramienta de obliteration: https://github.com/elder-plinius/OBLITERATUS
-- Motor de cuantizacion: https://github.com/ggml-org/llama.cpp
-- Perfil del autor: https://huggingface.co/nixlab
+- Cuantización de referencia: `unsloth/Qwen4-35B-A3B-GGUF` (referenciada en la model card; URL no facilitada en la información disponible)
+- Paper, blog, demo o repositorio adicionales: no disponibles

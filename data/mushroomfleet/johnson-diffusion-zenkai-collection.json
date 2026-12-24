@@ -5,7 +5,7 @@
   "author": "mushroomfleet",
   "url": "https://huggingface.co/mushroomfleet/Johnson-Diffusion-Zenkai-Collection",
   "created_at": "2026-12-03T13:20:58.000Z",
-  "updated_at": "2026-12-19T18:40:43.000Z",
+  "updated_at": "2026-12-19T18:52:07.000Z",
   "license": "openrail++",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 837,
   "trending_score": 0,
   "parameters": 1303609307,
   "parameters_human": "1.30B",
@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mercedes-Benz Lifestyle Collection",
-      "url": "https://lifestylecollection.mbusa.com/",
-      "snippet": "Welcome to the Mercedes-Benz Lifestyle Collection. We have a wide variety of Mercedes Benz merchandise available for every type …"
-    }
-  ]
+  "sources": []
 }

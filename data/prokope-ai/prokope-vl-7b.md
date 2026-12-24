@@ -2,83 +2,92 @@
 
 ## Resumen
 
-ProKope-VL-7B es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por ProKope-AI, construido sobre la arquitectura Qwen2.5-VL y publicado bajo licencia Apache 2.0. Con 8.292.166.656 parámetros totales (aproximadamente 8,3 mil millones), el modelo está orientado a tareas de visión-lenguaje con un enfoque explícito en agentes de interfaz gráfica (GUI agents), tal como indican sus etiquetas y los benchmarks que reporta (MMMU-Pro y ScreenSpot-Pro).
+ProKope-VL-7B es un modelo multimodal de vision y lenguaje desarrollado por ProKope-AI, orientado a tareas de agente sobre interfaz grafica (GUI agent) y comprension de imagenes y texto. Se construye sobre la arquitectura Qwen2.5-VL and cuenta con 8.292.166.656 parametros totales (aproximadamente 8,3 mil millones), lo que lo situa en la categoria de 7B-8B. El repositorio ocupa 16,6 GB y se distribuye en formato safetensors bajo la libreria transformers, con pipeline image-text-to-text.
 
-El modelo se distribuye en formato safetensors para su uso con la librería transformers y es compatible con Text Generation Inference y endpoints compatibles, lo que facilita su despliegue en infraestructuras de inferencia estándar. Su naturaleza gated implica que el acceso requiere aceptar condiciones en Hugging Face antes de la descarga.
+El modelo esta pensado para escenarios en los que un agente debe interpretar capturas de pantalla, localizar elementos de interfaz y ejecutar acciones multi-paso, ademas de tareas conversacionales de vision-lenguaje. La model card incluye etiquetas de evaluacion en MMMU-Pro y ScreenSpot-Pro, dos benchmarks especificos de razonamiento multimodal y grounding de elementos de UI, lo que indica que su entrenamiento se ha orientado explicitamente a ese nicho.
 
-Resulta relevante por su especialización en la comprensión de pantallas e interfaces, un nicho donde los modelos generalistas suelen rendir peor, y por ofrecer esa capacidad bajo una licencia permisiva que permite uso comercial sin restricciones adicionales.
+Su relevancia actual radica en la aparicion de modelos abiertos de ~7B especializados en control de escritorio y navegador, un area donde los modelos generalistas suelen fallar en la localizacion precisa de coordenadas. La licencia es propietaria (prokope-proprietary) y el acceso esta restringido en Hugging Face, por lo que su uso requiere aceptar condiciones previas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5-VL (transformer multimodal vision-language) |
-| Parametros totales | 8.292.166.656 (aprox. 8,3B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen2.5-VL (transformer multimodal vision-lenguaje) |
+| Parametros totales | 8.292.166.656 (~8,3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
+| Licencia | prokope-proprietary (licencia propietaria de ProKope-AI) |
 | Formato de pesos | safetensors |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| Tamano del repositorio | 16,6 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Descargas / likes | 4 descargas / 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen2.5-VL, un transformer multimodal que combina un codificador visual con un decodificador de lenguaje para procesar entradas de imagen y texto y generar texto. Esta familia arquitectónica incorpora mecanismos de atención sobre representaciones visuales de resolución variable, lo que resulta adecuado para tareas de comprensión de documentos e interfaces.
+La arquitectura corresponde a Qwen2.5-VL, un transformer multimodal que procesa imagenes y texto de forma conjunta y genera respuestas textuales. El modelo integra un codificador visual con un backbone de lenguaje; la nomenclatura de los tags (qwen2_5_vl, vision-language, multimodal, image-text-to-text) confirma esta base. Al tratarse de una variante afinada por ProKope-AI sobre dicha familia, se espera que herede el mecanismo de atencion y el esquema de procesamiento de imagenes del modelo base.
 
-No se dispone en la informacion proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales más allá de las propias de la arquitectura base Qwen2.5-VL.
+No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de etapas de RLHF o DPO, ni de innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). La presencia de tags como gui-agent, mmmu-pro y screenspot-pro sugiere que el ajuste se ha centrado en datos de interaccion con interfaz grafica y en tareas de grounding visual, pero los detalles concretos del proceso de entrenamiento no estan publicados en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text) con razonamiento sobre contenido visual.
-- Comprensión de interfaces gráficas y elementos de pantalla, orientada a tareas de GUI agent.
-- Evaluación en benchmarks específicos de razonamiento multimodal (MMMU-Pro) y localización de elementos en pantalla (ScreenSpot-Pro).
-- Conversación multi-turno en inglés.
-- Uso con transformers y despliegue mediante Text Generation Inference y endpoints compatibles.
-- Capacidades de tool calling y agentes: no disponibles de forma explícita en la informacion proporcionada.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Generacion de texto condicionada por imagen (image-text-to-text) y conversacion multimodal multi-turno.
+- Comprension de escenas, figuras, diagramas, capturas de pantalla y documentos visuales, con salida en lenguaje natural.
+- Localizacion y grounding de elementos de interfaz grafica, orientado a tareas de agente de GUI (tag gui-agent y evaluacion en ScreenSpot-Pro).
+- Razonamiento multimodal de nivel avanzado, evidenciado por la evaluacion en MMMU-Pro.
+- Capacidades conversacionales de tipo asistente (tag conversational).
+- Compatible con endpoints y con Text Generation Inference (tags endpoints_compatible y text-generation-inference), lo que facilita su despliegue como servicio.
+- Funcionamiento en ingles como idioma soportado; no se documentan otros idiomas.
+- Soporte de tool calling y funcion calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatización de pruebas de interfaz: el modelo puede interpretar capturas de pantalla y localizar elementos (botones, campos, menús) para guiar scripts de test end-to-end, aprovechando su entrenamiento orientado a ScreenSpot-Pro.
-- Agentes de navegación web: integrado en un bucle de agente, puede analizar el estado visual de una página y decidir la siguiente acción sobre la interfaz.
-- Asistencia en soporte técnico con capturas: el usuario envía una imagen de su pantalla y el modelo describe el problema o indica qué elemento debe pulsar.
-- Extracción de información de documentos escaneados: al ser multimodal, puede transcribir y razonar sobre formularios, facturas o capturas de aplicaciones.
-- Automatización de tareas de escritorio (RPA): combinado con herramientas de control de ratón y teclado, permite construir flujos que interpretan la pantalla y actúan en consecuencia.
-- Moderación y análisis de contenido visual con texto asociado: clasificación y descripción de imágenes acompañadas de instrucciones en inglés en pipelines de revisión.
+- Automatizacion de escritorio y navegador: un agente puede recibir una captura de pantalla, localizar el boton o campo correcto y proponer la siguiente accion. El tag gui-agent y la evaluacion en ScreenSpot-Pro indican que el modelo esta afinado para este tipo de tareas de grounding.
+- Razonamiento sobre capturas de pantalla en soporte tecnico: el modelo interpreta una imagen de error o una ventana de aplicacion y genera una explicacion con pasos de resolucion en ingles.
+- Extraccion de informacion de documentos visuales: facturas, formularios o tablas escaneadas, devolviendo texto estructurado mediante generacion condicionada por imagen.
+- Evaluacion de calidad de interfaz y accesibilidad: analizar capturas de UI y describir elementos, estados y posibles problemas de usabilidad.
+- Asistente multimodal conversacional: conversaciones multi-turno en las que el usuario alterna texto e imagenes, aprovechando la naturaleza conversacional del pipeline image-text-to-text.
+- Investigacion en agentes multimodales: punto de partida para experimentos de razonamiento multi-paso sobre interfaz grafica, comparando resultados con MMMU-Pro y ScreenSpot-Pro como referencias de evaluacion.
+- Generacion de descripciones alternativas para imagenes en ingles: uso directo del modelo como captioner descriptivo en pipelines de contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Las etiquetas del repositorio mencionan eval-results, mmmu-pro y screenspot-pro, pero no se proporcionan cifras concretas.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card incluye los tags eval-results, mmmu-pro y screenspot-pro, lo que indica que existen referencias de evaluacion en esos benchmarks, pero los valores concretos no estan accesibles en los datos proporcionados. No se inventan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (BF16): aproximadamente 16,6 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 9-10 GB; en 4 bits: en torno a 5-6 GB (estimaciones a partir del número de parámetros, no confirmadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para producción; RTX 4090 (24 GB) para inferencia en BF16 ajustada.
-- Cabe en GPU de consumo: sí, en RTX 4090 en BF16 y en tarjetas de 12-16 GB con cuantización.
-- Opciones de despliegue: transformers, Text Generation Inference (TGI), endpoints compatibles; llama.cpp, Ollama o vLLM no están confirmados en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 8,3B parametros en pesos safetensors bf16/fp16, la huella aproximada ronda los 16-17 GB de VRAM solo para pesos; con cuantizacion a 8 bits se reduce a ~8-9 GB y a 4 bits a ~4-5 GB, aunque los formatos cuantizados no se distribuyen oficialmente en el repositorio.
+- GPU recomendadas para bf16: NVIDIA A100 40/80 GB, H100 80 GB, L40S 48 GB o RTX 6000 Ada; para cuantizacion 8 bits, A10G 24 GB o RTX 4090 24 GB.
+- Consumer GPU: cabe en tarjetas de 24 GB (RTX 3090/4090) usando cuantizacion de 8 bits o inferior; en bf16 completo requiere tarjetas de gama profesional por el peso del codificador visual adicional.
+- Opciones de despliegue: transformers, Text Generation Inference (tag text-generation-inference), y despliegue compatible con endpoints (tag endpoints_compatible). Soporte de vLLM, llama.cpp u Ollama: no disponible en la informacion proporcionada.
+- Latencia y throughput: no disponible; depende del hardware y de la resolucion de imagen de entrada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProKope-VL-7B | 8,3B | no disponible | GUI agent / vision-language | Apache 2.0 | gated en Hugging Face |
-| Qwen2.5-VL-7B | aprox. 8B | no disponible en la informacion proporcionada | Vision-language generalista | Apache 2.0 | publico en Hugging Face |
-| Modelos GUI-agent especializados de 7B | no disponible | no disponible | GUI agent | variable | no disponible |
+| ProKope-VL-7B | ~8,3B | no disponible | Vision-lenguaje y greente de GUI | Proprietaria (prokope-proprietary) | Gated en Hugging Face |
+| Qwen2.5-VL-7B | no disponible en la informacion | no disponible | Vision-lenguaje generalista | No disponible en la informacion | Publico en Hugging Face |
+| No disponible | — | — | — | — | — |
 
-La comparativa con alternativas concretas no puede completarse con la informacion proporcionada; los datos de rendimiento comparativo no están disponibles.
+Nota: la comparativa se limita al modelo base reconocido en la informacion (Qwen2.5-VL); no se dispone de datos de otros modelos especializados en GUI agents para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- No se han publicado cifras de benchmarks en la informacion disponible, por lo que el rendimiento real debe validarse antes de usarlo en producción.
-- Al ser un modelo multimodal, existe riesgo de alucinación en la descripción de imágenes y en la localización de elementos de interfaz.
-- La longitud de contexto no está especificada, lo que impide planificar tareas con entradas largas.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene revisar las condiciones de acceso del repositorio gated.
-- Los sesgos conocidos no se detallan en la informacion proporcionada.
+- Licencia propietaria (prokope-proprietary): el uso comercial y la redistribucion estan sujetos a las condiciones de ProKope-AI y deben revisarse antes de cualquier despliegue en produccion.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar los pesos.
+- Idioma: solo se declara soporte de ingles (en), por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- Longitud de contexto no documentada: no se puede asumir una ventana concreta para conversaciones largas o imagenes en alta resolucion.
+- Riesgo de alucinacion: como todo modelo generativo multimodal, puede describir elementos inexistentes en la imagen o inventar texto en capturas de pantalla; en tareas de agente de GUI es critico validar coordenadas y acciones propuestas.
+- Datos de entrenamiento no publicados: no se conocen la composicion del dataset ni los sesgos potenciales derivados de el.
+- Carencia de benchmarks publicados en la informacion disponible: no hay cifras verificables de MMLU, HumanEval, GSM8K ni de MMMU-Pro/ScreenSpot-Pro en los datos proporcionados, lo que dificulta la comparacion objetiva.
+- Poca adopcion observable: 4 descargas y 0 likes en el repositorio, con ultima actualizacion el 22 de diciembre de 2026, lo que sugiere un modelo reciente y poco validado por la comunidad.
+- Evaluar la licencia: al ser propietaria, no debe tratarse como modelo de pesos abiertos para fines de investigacion sin revisar bolsas de condiciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ProKope-AI/ProKope-VL-7B
+- No se han encontrado otros enlaces (paper, blog, repositorio, demo) en la informacion proporcionada.

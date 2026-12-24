@@ -44,5 +44,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "projectlosangeles/music-perceiver-v2 · Hugging Face",
+      "url": "https://huggingface.co/projectlosangeles/music-perceiver-v2",
+      "snippet": "Machine learning model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Music Perceiver - a Hugging Face Space by projectlosangeles",
+      "url": "https://huggingface.co/spaces/projectlosangeles/Music-Perceiver",
+      "snippet": "This app lets you create a new MIDI composition or continue an existing one. Upload an optional prompt MIDI, pick a style (by artist, …Read more"
+    },
+    {
+      "title": "PerceiverS: A Multi-Scale Perceiver with Effective Segmentation for ...",
+      "url": "https://arxiv.org/html/2411.08307",
+      "snippet": "AI-based music generation has made significant progress in recent years. However, generating symbolic music that is both long …Read more"
+    },
+    {
+      "title": "Perceiver_Music_Transformer.ipynb - Colab",
+      "url": "https://colab.research.google.com/github/asigalov61/Perceiver-Music-Transformer/blob/main/Perceiver_Music_Transformer.ipynb",
+      "snippet": "PLEASE NOTE: Custom MIDI must have at least 1024 notes to fill-in Perceiver prefix requirements. Congrats! You did it! :)"
+    }
+  ]
 }

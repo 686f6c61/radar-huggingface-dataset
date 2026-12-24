@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "quantum-suite/TRELLIS.2-4B-Quantum-MLX",
+  "slug": "quantum-suite-trellis-2-4b-quantum-mlx",
+  "author": "quantum-suite",
+  "url": "https://huggingface.co/quantum-suite/TRELLIS.2-4B-Quantum-MLX",
+  "created_at": "2026-12-24T12:11:25.000Z",
+  "updated_at": "2026-12-24T12:28:01.000Z",
+  "license": "mit-and-dinov3",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-3d",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "apple-silicon",
+    "image-to-3d",
+    "3d",
+    "trellis",
+    "quantized",
+    "quantum-suite",
+    "base_model:microsoft/TRELLIS.2-4B",
+    "base_model:quantized:microsoft/TRELLIS.2-4B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10917515938,
+  "storage_human": "10.9 GB",
+  "context_length": null,
+  "base_model": "microsoft/TRELLIS.2-4B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Quantum - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Quantum",
+      "snippet": "In physics, a quantum (pl.: quanta) is the minimum amount of any physical entity (physical property) involved in an interaction. The …"
+    },
+    {
+      "title": "Quantum",
+      "url": "https://www.quantum.com/",
+      "snippet": "Quantum helps organizations manage, protect and preserve unstructured data across its entire lifecycle, ensuring it's always in the …"
+    },
+    {
+      "title": "Quantum — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Quantum",
+      "snippet": "En physique, quantum (mot latin signifiant « combien » et dont le pluriel est quanta1 ») représente la plus petite mesure indivisible, …"
+    },
+    {
+      "title": "Quantum mechanics - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Quantum_mechanics",
+      "snippet": "Quantum mechanics can describe many systems that classical physics cannot. Classical physics can describe many aspects of …"
+    },
+    {
+      "title": "Définitions : quantum - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/quantum/65499",
+      "snippet": "quantum - Définitions Français : Retrouvez la définition de quantum, ainsi que les expressions, difficultés... - synonymes, …"
+    }
+  ]
+}

@@ -2,102 +2,117 @@
 
 ## Resumen
 
-ThoxImage-Key es un paquete de inferencia para generación de imágenes texto-a-imagen publicado por Thox-ai dentro de su ecosistema THOX Media (categoría Graphics & Images). No es un modelo entrenado desde cero, sino una selección y empaquetado de pesos upstream en formato GGUF para un perfil de dispositivo concreto (ThoxKey, host pack ThoxBeam), acompañado de un perfil de ejecución legible por máquina (`thox-profile.json`) y de esta model card. El pipeline completo se ejecuta localmente con `stable-diffusion.cpp` (`sd-cli`) sobre el schedule Turbo: 8 pasos, CFG 1.0, sampler Euler y lista de sigmas fija.
+ThoxImage-Key es un paquete de variante optimizada por dispositivo del pipeline de generacion de imagenes texto-a-imagen Qwen-Image-2.1-Turbo, distribuido por Thox-ai dentro de su categoria THOX Media (Graphics & Images) y orientado al tier de dispositivo ThoxKey (ThoxBeam host pack). Integra los tres componentes del pipeline original en formato GGUF y safetensors: un denoiser DiT destilado por pasos de aproximadamente 7B de parametros, un codificador de texto basado en Qwen3-VL-8B-Instruct (con edicion de abliteracion realizada por AtomicChat) y un VAE en bf16. El total del repositorio ocupa 17,0 GB y el conjunto de pesos declarado en metadatos del Hub suma 7.115.124.736 parametros para el denoiser.
 
-La arquitectura combina tres componentes: un denoiser DiT de 7B destilado por pasos (Qwen-Image-2.1-Turbo, cuantizado Q8_0), un text encoder basado en Qwen3-VL-8B-Instruct con la dirección de rechazo ablacionada (Q8_0, Apache-2.0) y un VAE en bf16. El total de parámetros declarado en safetensors es de 7.115.124.736 y la huella local completa asciende a 16.976.607.096 bytes (16,98 GB). Los pesos son byte-idénticos a los upstream, con hashes sha256 verificados; el trabajo de Thox-ai se limita a selección por dispositivo, empaquetado, perfil de runtime y documentación.
+El modelo resuelve la generacion de imagenes local en el host sin asistencia de malla, ejecutandose con el motor stable-diffusion.cpp (SD-CLI) sobre un calendario Turbo de 8 pasos, CFG 1.0, muestreador Euler y una lista fija de sigmas del checkpoint. THOX no entrena ni re-cuantiza pesos: su aportacion consiste en la seleccion de cuantizacion por componente (Q8_0 para denoiser y encoder, bf16 para el VAE), el empaquetado con un perfil de ejecucion legible por maquina (thox-profile.json), los limites de resolucion y pasos, y la documentacion.
 
-La relevancia actual es doble: por un lado, demuestra un perfil de servicio de difusión en dispositivo pequeño con cuantización Q8_0 y pesos empaquetados; por otro, arrastra una restricción de licencia crítica, ya que denoiser y VAE están bajo Qwen Research License Agreement (solo uso no comercial), mientras que el encoder es Apache-2.0. El autor declara explícitamente que estas variantes son artefactos internos de I+D y no están autorizadas para envío comercial en dispositivos THOX hasta obtener licencia comercial de Qwen.
+Su relevancia actual reside en que permite desplegar un pipeline completo de difusion de 7B con resolucion hasta 2048x2048 en entornos con aproximadamente 17 GB de huella local, y en que expone con transparencia las restricciones de licencia: denoiser y VAE estan bajo Qwen Research License (solo uso no comercial) y el encoder bajo Apache-2.0, por lo que no esta autorizado su envio comercial en dispositivos THOX sin una licencia comercial independiente de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de difusión: denoiser DiT destilado por pasos (Turbo) + text encoder tipo transformer (Qwen3-VL-8B) + VAE |
-| Parametros totales | 7.115.124.736 (dato safetensors); denoiser ~7B, encoder ~8B |
+| Arquitectura | Pipeline difusion texto-a-imagen: denoiser DiT destilado por pasos (Turbo, 8 pasos) + codificador de texto Qwen3-VL-8B-Instruct + VAE |
+| Parametros totales | 7.115.124.736 (pesos completos del denoiser segun metadatos del Hub); el pipeline incluye ademas el encoder Qwen3-VL-8B y el VAE |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (denoiser y encoder), bf16 (VAE); pesos en GGUF y safetensors |
-| Idiomas soportados | no disponible (el encoder deriva de Qwen3-VL-8B-Instruct, multilingüe, pero no se declara lista) |
-| Licencia | qwen-research (denoiser y VAE, solo no comercial); Apache-2.0 (text encoder) |
-| Formato de pesos | GGUF (denoiser y encoder), safetensors (VAE) |
+| Tipos de cuantizacion | Q8_0 (denoiser y encoder GGUF); VAE en bf16 (safetensors) |
+| Idiomas soportados | no disponible (pipeline texto-a-imagen; el encoder esta basado en Qwen3-VL-8B-Instruct, sin lista de idiomas publicada en la model card) |
+| Licencia | qwen-research (denoiser y VAE: Qwen Research License Agreement, 2026-09-20, solo no comercial); encoder: Apache-2.0 |
+| Formato de pesos | GGUF (denoiser y encoder) y safetensors bf16 (VAE) |
+
+Datos adicionales de composicion:
+
+| Componente | Archivo | Tamano (bytes) | Licencia |
+|---|---|---|---|
+| Denoiser Turbo (DiT destilado, 8 pasos) | v1/Qwen-Image-2.1-Turbo-Q8_0.gguf | 7.591.577.312 | Qwen Research License |
+| Encoder de texto (Qwen3-VL-8B con direccion de rechazo ablacionada) | v1/Qwen-Image-2.1-Turbo-Uncensored-Q8_0.gguf | 8.709.520.096 | Apache-2.0 |
+| VAE | v1/qwen_image_2.1_vae_bf16.safetensors | 675.509.688 | Qwen Research License |
 
 ## Arquitectura y entrenamiento
 
-El pipeline sigue la composición upstream verificada: un denoiser DiT de 7B destilado por pasos (Turbo, 8 pasos) que actúa como modelo de difusión, un text encoder Qwen3-VL-8B-Instruct que codifica el prompt y un VAE bf16 para decodificar latentes a píxeles. La ejecución se realiza con `stable-diffusion.cpp` (`sd-cli`) usando `--diffusion-fa`, resolución por defecto 1024x1024 (hasta 2048x2048), CFG 1.0, sampler Euler y una lista de sigmas fija de 9 valores que va de 1.0 a 0.0. La build del motor debe ser de 2026-10-06 o posterior (las listas de sigmas personalizadas requieren el commit c150a6b o superior); el upstream se validó en 36f1b1a.
+El artefacto es un pipeline de difusion compuesto: un denoiser DiT destilado por pasos (Turbo, 8 pasos) procedente de Qwen-Image-2.1-Turbo, un codificador de texto Qwen3-VL-8B-Instruct y un VAE bf16. Los pesos del denoiser son conversions GGUF Q8_0 de AtomicChat a partir del checkpoint Diffusers de Qwen; los del encoder son una edicion de abliteracion de Qwen3-VL-8B-Instruct realizada por AtomicChat y cuantizada por AtomicChat. THOX no ha entrenado, afinado, editado ni re-cuantizado los pesos: su trabajo es la seleccion de tier de cuantizacion por componente, el empaquetado, el perfil de ejecucion y la documentacion. Los hashes sha256 de los tres archivos fueron verificados contra los repositorios upstream en el momento del empaquetado.
 
-Thox-ai no entrenó, afinó, editó ni recuantizó los pesos. Los GGUF del denoiser son conversiones de AtomicChat del checkpoint Diffusers de Qwen; los del encoder son una edición por abliteración de AtomicChat sobre Qwen3-VL-8B-Instruct, cuantizada por AtomicChat. La edición de la dirección de rechazo está incorporada por proyección en los pesos del encoder, sin LoRA en la cadena y sin necesidad de runtime Diffusers. Los ficheros mmproj del proyector (edición y entrada visual) no se incluyen en este repo y permanecen disponibles upstream. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO en la información proporcionada.
+La generacion se ejecuta con el motor stable-diffusion.cpp sobre el calendario Turbo: 8 pasos, CFG 1.0, muestreador Euler, lista de sigmas fija del checkpoint y atencion FlashAttention para difusion (--diffusion-fa). La version minima recomendada del motor es el build del 2026-10-06 o posterior (las listas personalizadas de sigmas requieren el commit c150a6b o posterior; upstream fue validado en 36f1b1a). La edicion del encoder se aplica por proyeccion de la direccion de rechazo (abliteration) directamente en los pesos, sin LoRA y sin necesidad de runtime de Diffusers. No se detalla el numero de tokens de entrenamiento ni la composicion del dataset del modelo base en la informacion disponible.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con resolución por defecto de 1024x1024 y soporte hasta 2048x2048.
-- Inferencia en 8 pasos con CFG 1.0 y sampler Euler mediante el schedule Turbo del checkpoint.
-- Ejecución local completa en el host, sin asistencia de malla en el tier ThoxKey.
-- Codificación de prompts con un encoder Qwen3-VL-8B-Instruct, que aporta comprensión multilingüe y de instrucciones complejas.
-- Soporte de edición de imagen y entrada visual a través de los ficheros mmproj, disponibles upstream en el repo del encoder (no empaquetados aquí).
-- Perfil de runtime legible por máquina (`thox-profile.json`) para selección de componentes y endpoints de malla en tiers asistidos.
-- Propiedad "uncensored" declarada con precisión: la ablación del encoder no elimina categorías de contenido del pipeline de imagen; en la sonda de 45 prompts de AtomicChat ningún prompt cambió de resultado respecto al encoder stock.
+- Generacion de imagenes texto-a-imagen con resolucion por defecto de 1024x1024 y hasta 2048x2048.
+- Sintesis en 8 pasos con CFG 1.0 (calendario Turbo), lo que reduce el coste de inferencia frente a modelos de difusion no destilados.
+- Ejecucion completamente local en el host, sin asistencia de malla, para el tier ThoxKey.
+- Codificador de texto basado en Qwen3-VL-8B-Instruct con direccion de rechazo ablacionada por AtomicChat; segun la model card, el efecto medible de la edicion aparece cuando el encoder se usa como modelo de chat (rechazos ante prompts dañinos del 88,9% al 1,2%, MMLU sin cambios), pero en la sonda de imagenes de AtomicChat con 45 prompts, cero prompts cambiaron de resultado.
+- Soporte documentado de archivos mmproj para edicion y entrada de vision: no incluidos en este repositorio, disponibles upstream en el repo del encoder.
+- Compatibilidad con stable-diffusion.cpp (sd-cli) mediante perfil de ejecucion legible por maquina (thox-profile.json).
+- Edicion de imagen y entrada de vision: disponibles solo si se incorporan los mmproj upstream; no en este paquete.
+- Tool calling / function calling: no disponible (el modelo no es un LLM de chat en esta configuracion).
+- Soporte de agentes: no disponible.
+- Capacidades multilingues: no disponibles como dato explicitado para el pipeline.
 
 ## Casos de uso
 
-- Ilustración interna y borradores creativos: el pipeline genera imágenes a 1024x1024 en 8 pasos con CFG 1.0, adecuado para iteración rápida de conceptos dentro del ecosistema THOX sin salir del dispositivo.
-- Gráficos de producto y material de marketing interno: la resolución configurable hasta 2048x2048 y el VAE bf16 permiten obtener imágenes de calidad suficiente para maquetas y presentaciones internas.
-- Imágenes de interfaz de usuario: generación de ilustraciones y assets para prototipos de UI en el host ThoxKey, con pesos locales y sin dependencia de servicios externos.
-- Evaluación de perfiles de servicio de difusión en dispositivo pequeño: el paquete sirve como banco de pruebas para medir cuantización Q8_0, pesos empaquetados y enrutado de solicitudes completas sobre MeshStack.
-- Edición de imagen asistida: usando los ficheros mmproj upstream del encoder, se puede condicionar la generación con una imagen de entrada para tareas de edición dentro del mismo runtime `sd-cli`.
-- Investigación de ablación de rechazo en encoders: el encoder abliterado permite estudiar el efecto de la proyección de la dirección de rechazo en tareas de chat (rechazos ante prompts dañinos de 88,9% a 1,2%, MMLU sin cambios) y verificar que en imagen el efecto medido es nulo.
-- Despliegue en dispositivos THOX con memoria acotada: la selección por tier y el perfil de runtime permiten fijar resolución, pasos y componentes según el suelo de memoria del dispositivo.
+- Ilustraciones internas para producto y documentacion: generacion de imagenes descriptivas a 1024x1024 en 8 pasos, ejecutada localmente con Q8_0 y sin dependencia de servidores externos, adecuada para necesidades de prototipado dentro del ecosistema THOX.
+- Graficos de producto y visuales de interfaz: sintesis de imagenes a 2048x2048 para mockups de UI y material promocional interno, aprovechando el limite de resolucion configurado en el perfil de dispositivo.
+- Borradores creativos en R&D: iteracion rapida sobre ideas visuales con el calendario Turbo de 8 pasos, reduciendo el coste por imagen frente a checkpoint no destilados.
+- Evaluacion interna de profiling de difusion en dispositivo pequeno: el paquete sirve como banco de pruebas para medir cuantizacion Q8_0, carga transmitida de pesos y enrutado de peticiones sobre MeshStack en tiers asistidos.
+- Demostraciones de inferencia completamente local: uso de SD-CLI con los tres componentes incluidos en el repositorio para validar funcionamiento offline en el host sin endpoints de malla.
+- Generacion de imagenes en pipelines con cuantizacion fija: integracion en herramientas internas que requieren un artefacto reproducible con hashes sha256 verificados y perfil de ejecucion estandarizado.
+- Exploracion de efectos de abliteracion del encoder: el encoder editado por AtomicChat puede reutilizarse como modelo de chat para comparar tasas de rechazo sin reentrenar, aunque la model card advierte de que en imagenes no se mido efecto de "desbloqueo".
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia |
-|---|---|---|
-| LPIPS del denoiser Q8_0 | 0,037 | frente a su referencia BF16 (medido upstream) |
-| Desplazamiento de imagen del encoder Q8_0 | 0,031 | frente al encoder BF16 (medido upstream) |
-| Rechazos ante prompts dañinos (encoder como chat) | 88,9% → 1,2% | tras ablación, medido por AtomicChat |
-| MMLU (encoder como chat) | sin cambios | tras ablación, medido por AtomicChat |
-| Prompts con cambio de resultado en imagen | 0 de 45 | sonda de imagen de AtomicChat |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID o similares) en la informacion disponible.
 
-No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score u otros) en la información disponible.
+Datos de calidad declarados en la model card procedentes del upstream:
+
+| Metrica | Valor | Nota |
+|---|---|---|
+| Denoiser Q8_0 frente a referencia BF16 (LPIPS) | 0,037 | Medido por upstream |
+| Encoder Q8_0 frente a encoder BF16 (desplazamiento de imagen) | 0,031 | Medido por upstream |
+| Encoder editado como chat: rechazos ante prompts dañinos | 88,9% -> 1,2% | Medido por AtomicChat |
+| Encoder editado como chat: MMLU | sin cambios | Medido por AtomicChat |
+| Sonda de imagenes de AtomicChat (45 prompts) | 0 prompts cambiaron de resultado | Medido por AtomicChat |
+| Huella local total del repositorio | 16.976.607.096 B (16,98 GB) | THOX |
 
 ## Requisitos de hardware
 
-- Huella local total del pipeline: 16.976.607.096 bytes (16,98 GB), sumando denoiser Q8_0 (7,59 GB), encoder Q8_0 (8,71 GB) y VAE bf16 (0,68 GB).
-- VRAM estimada: no disponible de forma explícita; el perfil está diseñado para el suelo de memoria del tier ThoxKey y el pipeline se ejecuta íntegramente en el host.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no confirmado; el tamaño del encoder Q8_0 (8,71 GB) más el denoiser (7,59 GB) sugiere que se necesita una GPU con al menos 17 GB de memoria o estrategias de carga por etapas.
-- Opciones de despliegue: `stable-diffusion.cpp` (`sd-cli`) con build de 2026-10-06 o posterior (commit c150a6b mínimo para sigmas personalizadas); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este pipeline.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card. El paquete declara una huella local total de 16,98 GB para los tres componentes Q8_0/bf16, lo que orienta una cota inferior del espacio de pesos en memoria.
+- GPU recomendadas: no disponibles de forma especifica en la model card. El objetivo declarado es el tier ThoxKey (ThoxBeam host pack), con ejecucion local en el host y sin asistencia de malla.
+- Encaje en GPU de consumo: no confirmado por el autor con cifras de VRAM. En funcion de la huella de 16,98 GB, cualquier GPU con al menos ese espacio disponible seria candidata, pero no se publica lista de GPUs validadas.
+- Opciones de despliegue: stable-diffusion.cpp (sd-cli), version del 2026-10-06 o posterior; las listas de sigmas personalizadas requieren el commit c150a6b o posterior (validacion upstream en 36f1b1a). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La card no publica tiempos por imagen ni rendimiento en imagenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxImage-Key | 7.115.124.736 (denoiser ~7B + encoder ~8B) | no disponible | GGUF + safetensors | qwen-research (no comercial) + Apache-2.0 | Paquete per-dispositivo con perfil de runtime y pesos upstream byte-idénticos |
-| Qwen-Image-2.1-Turbo (upstream) | ~7B denoiser | no disponible | Diffusers | Qwen Research License | Checkpoint original del que derivan los GGUF; requiere runtime Diffusers |
-| AtomicChat/Qwen-Image-2.1-Turbo-GGUF | ~7B denoiser | no disponible | GGUF | Qwen Research License | Conversión GGUF upstream usada por ThoxImage-Key |
-| AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF | ~8B encoder | no disponible | GGUF | Apache-2.0 | Encoder abliterado upstream usado por ThoxImage-Key |
+| ThoxImage-Key (este paquete) | 7.115.124.736 en denoiser (mas encoder Qwen3-VL-8B y VAE) | no disponible | LPIPS 0,037 frente a BF16 del denoiser; sin benchmarks publicos | qwen-research (denoiser/VAE) + Apache-2.0 (encoder) | Publico en Hugging Face |
+| Qwen/Qwen-Image-2.1-Turbo (upstream) | aproximadamente 7B (denoiser Turbo) | no disponible | Referencia BF16; sin tabla de benchmarks en la informacion disponible | Qwen Research License | Publico en Hugging Face |
+| AtomicChat/Qwen-Image-2.1-Turbo-GGUF (upstream de denoiser) | aproximadamente 7B | no disponible | Conversiones GGUF Q8_0; misma referencia LPIPS 0,037 | Qwen Research License | Publico en Hugging Face |
+| AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF (upstream de encoder) | Qwen3-VL-8B | no disponible | Sonda de 45 prompts sin cambios de salida en imagenes | Apache-2.0 | Publico en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo (benchmarks de calidad de imagen) para establecer una comparación cuantitativa con alternativas.
+Los tres modelos comparables son las fuentes upstream a partir de las cuales THOX empaqueta este paquete; no se dispone de comparativa con modelos texto-a-imagen de otros proveedores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: denoiser y VAE están bajo Qwen Research License Agreement (2026-09-20), solo para fines no comerciales; el uso comercial requiere licencia separada de Qwen (model-business@notice.qwencloud.com).
-- El autor declara que estas variantes son artefactos internos de I+D y no están autorizadas para envío comercial en dispositivos THOX hasta que exista dicha licencia.
-- La propiedad "uncensored" no amplía las categorías de contenido que el pipeline stock puede generar; en la sonda de 45 prompts de AtomicChat ningún prompt cambió de resultado en imagen.
-- Riesgo de alucinación visual y de artefactos propios de la difusión: no se han publicado métricas de calidad de imagen (FID, CLIP) en la información disponible.
-- Dependencia de una build concreta del motor: se requiere `stable-diffusion.cpp` de 2026-10-06 o posterior (commit c150a6b mínimo) para las listas de sigmas personalizadas.
-- Los ficheros mmproj (edición y entrada visual) no están incluidos en el repo; deben obtenerse upstream del repo del encoder.
-- Idiomas soportados no declarados explícitamente; el encoder deriva de Qwen3-VL-8B-Instruct, pero no se documenta la cobertura lingüística del pipeline.
-- Contexto máximo del encoder no disponible; prompts muy largos pueden truncarse sin aviso documentado.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni reportes de uso en producción.
+- Licencia: el denoiser y el VAE estan bajo Qwen Research License Agreement (2026-09-20), que restringe el uso a fines no comerciales. El uso comercial exige una licencia comercial independiente de Qwen. El encoder es Apache-2.0.
+- Uso comercial en dispositivos THOX: los autores declaran que estas variantes son artefactos internos de I+D y no estan autorizadas para envio comercial en dispositivos THOX hasta que exista la licencia comercial correspondiente.
+- Propiedad de los pesos: THOX no reclama propiedad sobre los pesos; son conversiones y ediciones de terceros (AtomicChat, Qwen, Comfy-Org).
+- Propiedad "uncensored": la card precisa que el pipeline stock de Qwen-Image no incluye filtro de contenido y que la edicion de abliteracion no modifica categorias de imagen; en la sonda de 45 prompts de AtomicChat, cero prompts cambiaron de resultado. No debe interpretarse como una capacidad de generacion ampliada en imagenes.
+- Riesgo de alucinacion visual y artefactos: no se publican evaluaciones de fidelidad al prompt ni tasas de fallo en imagenes; la unica metrica de degradacion por cuantizacion es LPIPS 0,037 (Q8_0 frente a BF16) y desplazamiento de imagen 0,031.
+- Contexto e idiomas: no hay datos de longitud de contexto ni de idiomas soportados para el pipeline o el encoder editado.
+- Dependencia de version del motor: el uso de listas de sigmas personalizadas exige stable-diffusion.cpp en el commit c150a6b o posterior (build del 2026-10-06 o posterior); versiones anteriores no ejecutaran el calendario Turbo correctamente.
+- Funciones ausentes en el paquete: los archivos mmproj para edicion y entrada de vision no estan incluidos; deben obtenerse upstream si se necesitan.
+- Cambio de visibilidad: la model card indica que el repositorio es publico desde el 2026-12-23, aunque el texto original lo describia como privado o interno; las condiciones de uso y licencia siguen siendo las indicadas.
+- Rendimiento en produccion: no se publican latencias, throughput ni pruebas de carga; cualquier despliegue en produccion requerira medicion propia.
+- No es un modelo de chat en esta configuracion: aunque el encoder sea Qwen3-VL-8B-Instruct, el artefacto esta configurado para texto-a-imagen mediante SD-CLI; no hay garantia de soporte de tool calling ni de agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxImage-Key
-- Modelo base denoiser: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- Modelo base encoder: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Licencia Qwen Research: https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE
-- Conversión GGUF del denoiser: https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-GGUF
-- Conversión GGUF del encoder: https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF
-- VAE upstream: https://huggingface.co/Comfy-Org/Qwen-Image-2.1
-- Motor de inferencia: `stable-diffusion.cpp` (`sd-cli`), build de 2026-10-06 o posterior
+- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxImage-Key
+- Licencia Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE
+- Modelo base (denoiser): https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+- Modelo base (encoder): https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Upstream denoiser GGUF: https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-GGUF
+- Upstream encoder editado GGUF: https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF
+- Upstream VAE: https://huggingface.co/Comfy-Org/Qwen-Image-2.1
+- Motor stable-diffusion.cpp: no se proporciona URL en la informacion disponible (requiere build del 2026-10-06 o posterior, commit c150a6b o posterior; validacion upstream en 36f1b1a)

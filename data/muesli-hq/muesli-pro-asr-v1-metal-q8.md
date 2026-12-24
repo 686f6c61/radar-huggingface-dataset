@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Muesli Pro ASR v1 (Metal 4 q8) es un paquete de pesos en formato nativo para Metal 4 del modelo Muesli Pro ASR v1, un sistema de reconocimiento automatico del habla (ASR) en ingles derivado de LFM3-Audio-2B mediante ajuste fino, orientado a dictado y limpieza de transcripciones. Lo publica el usuario Muesli-HQ en Hugging Face y esta pensado especificamente para ejecutarse en macOS 26 o superior sobre Apple Silicon, aprovechando las APIs de Metal 4.
+Muesli Pro ASR v1 (Metal 4 q8) es un paquete de pesos cuantizados en formato nativo Metal 4 para macOS 26 o superior sobre Apple Silicon. Se trata de un ajuste fino (fine-tuning) del modelo LFM3-Audio-2B, de unos 2.000 millones de parametros, orientado al reconocimiento automatico del habla (ASR) en ingles para dictado y limpieza de transcripciones ("dictation and cleanup"). Lo publica la organizacion Muesli-HQ en Hugging Face con pipeline `automatic-speech-recognition`.
 
-El repositorio no distribuye un modelo en el sentido tradicional, sino un bundle de pesos cuantizados en `int8` simetrico por fila (`q8`) con alineacion de pagina en un fichero `weights.bin`, disenado para ejecucion GPU con `mmap` de copia cero. Segun la model card, el pico de RAM fisica es de aproximadamente 505 MB, frente a los aproximadamente 2,5 GB que requeriria una version en MLX, lo que lo hace atractivo para equipos con memoria unificada limitada.
+El paquete destaca por su cuantizacion simetrica `int8` por fila (`q8`) con un archivo `weights.bin` alineado por paginas que permite ejecucion GPU con `mmap` sin copia, reduciendo el pico de memoria fisica a unos 505 MB frente a unos 2,5 GB en la version MLX. El codificador de audio se distribuye aparte en forma de Core ML (`AudioEncoder-fp16.mlmodelc`, `n96`) desde el repositorio `FluidInference/lfm3-audio-2b-coreml`.
 
-La relevancia de esta publicacion es acotada: se trata de un artefacto de despliegue ligado a un runtime concreto (Metal 4), a una plataforma concreta (Apple Silicon con macOS 26+) y a un encoder de audio externo publicado por separado. No hay informacion publica sobre el proceso de entrenamiento, los datos utilizados ni resultados de benchmarks en la informacion disponible.
+Es relevante porque demuestra un despliegue de un modelo de audio de 2B parametros con huella de memoria muy reducida y rutas de inferencia exclusivamente nativas en Apple Silicon, lo que facilita aplicaciones de dictado local en Mac sin dependencias de CUDA ni de entornos Python pesados. El repositorio ocupa 1,8 GB, esta licenciado bajo LFM Open License v1.0 y se actualizo por ultima vez el 20 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: LFM3-Audio-2B, ajustado para ASR en ingles) |
-| Parametros totales | No disponible (el modelo base se denomina "2B" en la model card, sin confirmacion de recuento exacto) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `int8` simetrico por fila (`q8`), fichero `weights.bin` alineado a pagina para `mmap` de copia cero |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | LFM Open License v1.0 (`license: other`, `license_name: lfm1.0`) |
-| Formato de pesos | Bundle nativo Metal 4 (`weights.bin`); encoder de audio separado en Core ML (`AudioEncoder-fp16.mlmodelc`) |
+| Arquitectura | basada en LFM3-Audio-2B (familia de transformers de audio de Liquid AI); detalles internos de la arquitectura no disponibles |
+| Parametros totales | aproximadamente 2.000 millones (segun la nomenclatura LFM3-Audio-2B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 simetrico por fila (`q8`) en `weights.bin`; codificador de audio en fp16 (Core ML) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | LFM Open License v1.0 (`lfm1.0`, etiqueta `license:other`) |
+| Formato de pesos | bundle nativo Metal 4 (`weights.bin` con mmap); codificador de audio en Core ML (`AudioEncoder-fp16.mlmodelc`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. La model card indica que Muesli Pro ASR v1 es un ajuste fino de LFM3-Audio-2B para dictado en ingles y limpieza de texto, lo que implica un modelo multimodal audio-texto con un encoder de audio y un decodificador de lenguaje. El paquete distribuido en este repositorio contiene unicamente los pesos cuantizados del decodificador o del modelo principal en formato Metal 4; el encoder de audio se obtiene por separado del repositorio `FluidInference/lfm3-audio-2b-coreml`, con el artefacto `AudioEncoder-fp16.mlmodelc` y configuracion `n96`.
+Muesli Pro ASR v1 toma como base el modelo LFM3-Audio-2B de aproximadamente 2.000 millones de parametros y lo ajusta con datos orientados a dictado en ingles. La model card menciona dos piezas: un backbone en pesos Metal `q8` y un codificador de audio separado en Core ML (`AudioEncoder-fp16.mlmodelc`, configuracion `n96`), que se ejecuta en paralelo en Apple Silicon. El QQ8 se implementa como cuantizacion simetrica por fila, con el archivo `weights.bin` alineado por paginas para que el driver Metal pueda mapear las paginas en GPU sin copiarlas a memoria intermedia.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas mas alla de la cuantizacion `int8` por fila y la alineacion de pagina para ejecucion GPU sin copias. Tampoco se documenta el proceso de ajuste fino que convierte el modelo base en un sistema de dictado con limpieza de transcripciones.
+El objetivo del ajuste fino es el reconocimiento de voz de pasada ("one-pass dictation"), es decir, transcripcion directa con limpieza de disfluencias y puntuacion, segun la entrada de blog enlazada. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se especifica la arquitectura interna del backbone (transformer, hibrida o MoE); no disponible.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles (`automatic-speech-recognition`), orientado a dictado.
-- Limpieza de transcripciones: la model card menciona explicitamente "English dictation and cleanup", es decir, normalizacion y correccion del texto transcrito.
-- Ejecucion nativa en GPU mediante Metal 4 sobre Apple Silicon, con pesos `int8` y `mmap` de copia cero.
-- Integracion con encoder de audio Core ML separado (`AudioEncoder-fp16.mlmodelc`, `n96`).
-- Soporte multilingue: limitado a ingles segun los metadatos.
-- Tool calling, function calling, agentes, vision, audio generativo, modo de razonamiento: no disponible en la informacion proporcionada.
+- Reconocimiento automatico del habla (ASR) en ingles con un unico paso de transcripcion a texto.
+- Limpieza de transcripciones: correccion de muletillas, puntuacion y normalizacion de dictado, segun la descripcion de "dictation and cleanup".
+- Funcionamiento en modo "one-pass": el texto se produce sin un paso separado de refinado.
+- Ejecucion local en Apple Silicon mediante Metal 4 con pesos `q8` optimizados para GPU.
+- Uso con codificador de audio externo en Core ML (`AudioEncoder-fp16.mlmodelc`, `n96`).
+- Multi-idioma: solo ingles.
+- Tool calling, soporte de agentes, vision u otras modalidades: no disponibles en la documentacion.
 
 ## Casos de uso
 
-- Dictado en macOS: integracion en aplicaciones nativas de macOS 26+ que necesiten transcripcion en tiempo real con un consumo de memoria de aproximadamente 505 MB, adecuado para MacBook Air y equipos con memoria unificada de 8 GB.
-- Transcripcion de reuniones y notas de voz: el modelo esta ajustado para dictado y limpieza, por lo que puede producir texto con puntuacion y formato normalizados sin postprocesado adicional.
-- Subtitulado de contenido en ingles: uso en pipelines locales de generacion de subtitulos donde la privacidad impide enviar audio a servicios en la nube.
-- Asistentes de voz en aplicaciones de escritorio: al ejecutarse en GPU local con Metal 4 y pesos `q8`, permite mantener la transcripcion dentro del dispositivo.
-- Herramientas de accesibilidad: dictado por voz para usuarios con movilidad reducida en entornos macOS, con baja latencia al evitar llamadas de red.
-- Procesamiento por lotes de archivos de audio en ingles: el bajo pico de RAM permite procesar colas de ficheros en paralelo en un solo equipo Apple Silicon sin agotar la memoria unificada.
-- Prototipado de pipelines ASR en investigacion: util para comparar la variante Metal 4 `q8` frente a la version MLX en terminos de memoria y velocidad en el mismo hardware.
+- **Dictado de texto en macOS**: integrar el bundle en una aplicacion nativa para convertir voz en texto con limpieza y puntuacion en un unico paso, aprovechando que el pico de memoria ronda los 505 MB.
+- **Notas y actas de reuniones en local**: transcribir grabaciones de reuniones en ingles sin enviar audio a servicios externos, reduciendo el consumo de memoria en Mac con Apple Silicon.
+- **Accesibilidad y entrada por voz**: ofrecer un campo de dictado integrado en editores o terminales con latencia baja y sin dependencia de CUDA.
+- **Subtitulado rapido de videos en ingles**: procesar clips individuales con un codificador Core ML optimizado y generar archivos de subtitulos en un pipeline de edicion en Mac.
+- **Integracion en flujos de trabajo con macOS 26+**: incrustar el modelo en utilidades de linea de comandos o apps Swift que llamen al codificador Core ML y al bundle Metal directamente.
+- **Prototipado de agentes de voz**: emplear el ASR como primera etapa de un pipeline local de voz a accion (transcribir, limpiar, interpretar intencion) en entornos donde el hardware es Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta una comparacion de consumo de memoria: aproximadamente 505 MB de pico de RAM fisica para la variante Metal 4 `q8`, frente a aproximadamente 2,5 GB para la variante MLX. No se proporcionan cifras de WER, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo enlaza a entradas de blog sobre comparativas MLX y Metal 4, pero no proporciona tablas numericas en el repositorio.
 
 ## Requisitos de hardware
 
-- Plataforma: macOS 26 o superior sobre Apple Silicon (requisito explicito de Metal 4).
-- VRAM/RAM estimada: aproximadamente 505 MB de pico de RAM fisica para los pesos `q8` segun la model card; el encoder de audio Core ML anade consumo adicional no cuantificado en la informacion disponible.
-- GPU recomendadas: cualquier GPU integrada en chips Apple Silicon compatibles con Metal 4; no se especifican modelos concretos (M1, M2, M3, M4) en la documentacion.
-- Compatibilidad con GPU de consumo: si, en el ecosistema Apple Silicon; no aplica a GPU NVIDIA o AMD de escritorio, ya que el bundle es especifico de Metal.
-- Opciones de despliegue: runtime propio sobre Metal 4 con `mmap` de copia cero y encoder Core ML; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- **VRAM/RAM estimada**: aproximadamente 505 MB de memoria fisica pico en Metal 4, frente a aproximadamente 2,5 GB en la version MLX equivalente; el codificador de audio Core ML en fp16 anade una carga adicional no cuantificada en la documentacion.
+- **GPU compatibles**: Apple Silicon (familias M1 en adelante) con macOS 26+ y soporte de Metal 4.
+- **GPU consumer**: si, disenado para Apple Silicon; no hay versiones para GPUs NVIDIA, AMD, TPU u otros aceleradores.
+- **Opciones de despliegue**: ejecucion nativa Metal 4 mediante `mmap` sobre `weights.bin`; codificador de audio mediante Core ML (`AudioEncoder-fp16.mlmodelc`); no se documenta soporte para vLLM, llama.cpp, Ollama, TGI u otros servidores de inferencia.
+- **Latencia y throughput**: no disponibles numericamente; la informacion solo ofrece la comparativa de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muesli Pro ASR v1 (Metal 4 q8) | No disponible (base "2B") | No disponible | Ingles | LFM Open License v1.0 | macOS 26+ / Apple Silicon |
-| Whisper large-v3 | 1,55 mil millones | 30 s de audio por ventana | Multilingue | MIT | Multiplataforma (PyTorch, CTranslate2, etc.) |
-| Muesli Pro ASR v1 (variante MLX) | No disponible (base "2B") | No disponible | Ingles | LFM Open License v1.0 | Apple Silicon via MLX |
+| Muesli Pro ASR v1 Metal 4 q8 | ~2B (LFM3-Audio-2B) | no disponible | sin benchmarks publicados | LFM Open License v1.0 | Hugging Face, solo Apple Silicon |
+| LFM3-Audio-2B (base) | ~2B | no disponible | no disponible | no disponible en esta informacion | modelo base del que deriva |
+| Version MLX de Muesli Pro ASR v1 | ~2B | no disponible | no disponible | LFM Open License v1.0 | mencionada en la model card (pico de memoria ~2,5 GB) |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas. La comparativa se limita a parametros, licencia y plataforma segun la informacion disponible.
+No se dispone de datos de benchmarks ni de otras alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se debe esperar calidad en otros idiomas.
-- La licencia es LFM Open License v1.0, no una licencia permisiva estandar; es necesario revisar el fichero `LICENSE` antes de cualquier uso comercial.
-- El bundle esta atado a macOS 26+ y Metal 4, lo que excluye versiones anteriores de macOS y cualquier hardware que no sea Apple Silicon.
-- Requiere un encoder de audio externo (`FluidInference/lfm3-audio-2b-coreml`); el repositorio no es autosuficiente para inferencia.
-- No hay informacion publica sobre sesgos, tasas de alucinacion, robustez ante ruido o acentos, ni evaluacion de calidad de transcripcion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-12; no hay evidencia de uso o validacion por parte de la comunidad.
-- Al ser una cuantizacion `int8`, es esperable una degradacion de precision frente a los pesos originales, aunque no se cuantifica en la informacion disponible.
-- No se documentan limitaciones de longitud de audio ni de contexto.
+- Solo soporta ingles; no hay modelos multilingues ni traduccion.
+- Requiere macOS 26+ y Apple Silicon; no es utilizable en Linux, Windows ni con GPUs NVIDIA.
+- Depende de un codificador de audio Core ML externo (`FluidInference/lfm3-audio-2b-coreml`), lo que complica el despliegue en multiples plataformas.
+- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; conviene revisar el archivo `LICENSE` antes de desplegar.
+- No se publican benchmarks de WER ni evaluaciones de robustez acustica, por lo que el rendimiento real en entornos ruidosos o con acentos no es verificable.
+- No se documentan tasas de alucinacion ni comportamiento con audio de baja calidad.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no existe validacion comunitaria.
+- El codigo de version "v1" sugiere un estado inicial sin historial de mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Muesli-HQ/muesli-pro-asr-v1-metal-q8
-- Encoder de audio Core ML: https://huggingface.co/FluidInference/lfm3-audio-2b-coreml
-- Licencia LFM Open License v1.0: incluida en el fichero `LICENSE` del repositorio (no se proporciona URL externa en la informacion disponible)
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados obtenidos corresponden al alimento "muesli" y no guardan relacion con este sistema ASR.
+- Hugging Face: https://huggingface.co/Muesli-HQ/muesli-pro-asr-v1-metal-q8
+- Blog sobre benchmarks MLX y Metal 4: https://muesli.works/blog/metal-4-dictation-apple-silicon/
+- Blog sobre el ajuste fino para dictado en un paso: https://muesli.works/blog/one-pass-dictation-mac/
+- Codificador de audio Core ML: `FluidInference/lfm3-audio-2b-coreml` (referenciado en la model card)

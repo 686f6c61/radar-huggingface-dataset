@@ -2,71 +2,89 @@
 
 ## Resumen
 
-El modelo `cgisky/ai00-x` es un modelo de lenguaje alojado en Hugging Face por el desarrollador cgisky1980 (顾真牛), conocido por su trabajo en el ecosistema RWKV y por el desarrollo del runtime `ai00` y del cliente de escritorio Ai00-X. El nombre del modelo sugiere que está diseñado para integrarse con el runtime ai00, que ofrece inferencia local de modelos RWKV sin depender de PyTorch ni CUDA, con aceleración por GPU. Sin embargo, la página del modelo en Hugging Face no proporciona documentación técnica detallada, por lo que gran parte de las especificaciones no están disponibles públicamente.
+Ai00-X es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario `cgisky` en Hugging Face (ID `cgisky/ai00-x`), pensado como almacén oficial de activos para el motor denominado Ai00-X Engine (`ai00-engine`). No se trata de un modelo único entrenado desde cero, sino de un paquete que agrupa tres componentes diferenciados: un modelo de reconocimiento de voz (ASR) basado en Qwen3-ASR 0.6B, un modelo de síntesis de voz (TTS) basado en Qwen3-TTS 1.7B y un modelo de lenguaje de 27B etiquetado como Qwen3.8-27B. La model card original está redactada en chino e Identifica el repositorio alternativo `cgisky/ai00-x-gguf` como espejo de cuantizaciones con la marca de cuantización "Ai00-X".
 
-El modelo tiene 751.632.384 parámetros (aproximadamente 751 millones), lo que lo sitúa en la gama de modelos medianos, y el repositorio ocupa 24,4 GB, lo que sugiere que puede contener múltiples archivos de pesos o cuantizaciones. Dado el perfil del autor y su vinculación con RWKV, es probable que se trate de un modelo de arquitectura RWKV (tipo transformer recurrente con atención lineal), aunque no hay confirmación oficial. Su relevancia actual radica en la creciente popularidad de los modelos RWKV como alternativa eficiente a los transformers tradicionales para despliegue en hardware modesto.
+El problema que resuelve es la distribución empaquetada de un stack multimodal completo (reconocimiento de voz, síntesis de voz con 952 voces predefinidas y generación de texto) listo para consumirse desde un solo motor, con ficheros de manifiesto (`manifest.json`) que incluyen rutas, tamaños y hashes SHA-256. Es relevante ahora porque permite desplegar una cadena de voz a texto, razonamiento textual y texto a voz de forma autocontenida sobre hardware de consumo, sin depender de varios repositorios separados.
+
+El tamaño total del repositorio es de 92,3 GB, coherente con un paquete que incluye múltiples cuantizaciones y recursos compartidos (decodificador mtmd, tokenizador y banco de voces). La información disponible no especifica la arquitectura, el número de parámetros del componente de lenguaje ni la longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente RWKV, sin confirmar) |
-| Parametros totales | 751.632.384 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según el repositorio) |
+| Arquitectura | No disponible (se empaquetan tres modelos bajo GGUF: ASR basado en Qwen3-ASR 0.6B, TTS basado en Qwen3-TTS 1.7B y LLM etiquetado como Qwen3.8-27B) |
+| Parametros totales | No disponible de forma agregada; por componente: 0,6B (ASR), 1,7B (TTS) y 27B (LLM segun la etiqueta del paquete) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (ASR), Q4_K_M (TTS, con ficheros talker/predictor) y UD-Q4_K_M (LLM); marca de cuantizacion "Ai00-X" |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | GGUF, acompanado de mmproj, tokenizador, decodificador mtmd y `manifest.json` con SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información oficial sobre la arquitectura, los datos de entrenamiento o el proceso de alineación de este modelo. Por el contexto del autor y su ecosistema, es razonable inferir que podría tratarse de un modelo RWKV (Receptance Weighted Key Value), una arquitectura que combina la eficiencia de las redes recurrentes con la paralelización de los transformers, pero esta suposición no está confirmada en la documentación disponible. Tampoco se conocen detalles sobre el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas como RLHF o DPO.
+La información disponible no describe la arquitectura interna de los modelos empaquetados ni de un entrenamiento propio. El repositorio se presenta como una colección de cuantizaciones GGUF organizadas por componente: `asr/Qwen3-ASR-0.6B/` con un fichero Q8_0 y su `mmproj`; `tts/Qwen3-TTS-1.7B/` con ficheros Q4_K_M diferenciados por nombre (por ejemplo `qwen3_tts_talker.Q4_K_M.gguf`) y una carpeta `shared/` con decodificador mtmd, tokenizador y 952 voces seleccionadas en `preset_speakers.zip`; y `llm/Qwen3.8-27B/` con una cuantización UD-Q4_K_M.
+
+El único elemento técnico diferencial documentado es la trazabilidad del paquete: `manifest.json` registra la ruta de cada fichero, su tamaño, su SHA-256 y la componente a la que pertenece, con la marca de cuantización `Ai00-X`. No hay información sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades específicas de este modelo. Dado su tamaño (751M parámetros) y su probable naturaleza RWKV, podría ser capaz de generar texto, mantener conversaciones y realizar tareas básicas de razonamiento, pero no hay documentación que lo confirme. No se ha confirmado soporte para tool calling, agentes, visión o audio.
+- Generación de texto y conversación mediante el componente LLM etiquetado como Qwen3.8-27B (no se detallan capacidades específicas de razonamiento, código o matemáticas).
+- Reconocimiento automático de voz (ASR) con Qwen3-ASR 0.6B en cuantización Q8_0.
+- Síntesis de voz (TTS) con Qwen3-TTS 1.7B, con separación en componentes talker y predictor y assets adicionales.
+- Selección entre 952 voces predefinidas categorizadas por sexo, edad y dialecto, con índice en `preset_speakers.index.json`.
+- Endpoint declarado como compatible con API tipo OpenAI (`endpoints_compatible` en los metadatos) y uso conversacional (`conversational`).
+- Soporte de tool calling, function calling, modo de razonamiento extendido, visión, audio directo en el LLM o capacidades multilingües con detalle: no disponible.
 
 ## Casos de uso
 
-Al no existir documentación oficial sobre el modelo, los casos de uso son especulativos y deben tomarse con cautela. No obstante, por su tamaño y su integración con el runtime ai00, podría emplearse en:
-
-- Asistentes conversacionales locales: un modelo de 751M parámetros puede ejecutarse en hardware de gama media y servir como base para chatbots personales sin conexión.
-- Generación de texto creativo: redacción de borradores, cuentos o contenido breve en aplicaciones de escritorio.
-- Traducción automática básica: si el modelo es multilingüe, podría utilizarse para traducciones informales.
-- Clasificación de texto: tareas de análisis de sentimiento o categorización de documentos en entornos con recursos limitados.
-- Prototipado de aplicaciones de IA: como modelo de prueba para validar ideas antes de escalar a modelos más grandes.
-- Integración con el cliente Ai00-X: al ser el modelo homónimo del proyecto, podría usarse como asistente personal integrado en el escritorio, aprovechando el runtime ai00 para inferencia local.
+- Transcripción de audio a texto en local: el componente Qwen3-ASR 0.6B Q8_0 permite convertir grabaciones a texto con un requisito aproximado de 2 GB de VRAM, adecuado para entornos sin gran capacidad de cómputo.
+- Generación de respuestas habladas: el componente Qwen3-TTS 1.7B en Q4_K_M sintetiza voz a partir de texto, seleccionando una de las 952 voces por sexo, edad o dialecto según el público objetivo.
+- Despliegue de un asistente de voz completo sobre hardware de consumo: combinando ASR, LLM en UD-Q4_K_M (recomendación de 24 GB de VRAM) y TTS se obtiene una cadena voz-texto-voz sin servicios externos.
+- Verificación de integridad de pesos en pipelines de despliegue: `manifest.json` facilita comprobar SHA-256 y tamaños antes de cargar los ficheros en producción.
+- Prototipado de interfaces conversacionales: el metadato `endpoints_compatible` sugiere compatibilidad con APIs estilo OpenAI, lo que simplifica la integración con clientes existentes mediante el motor Ai00-X Engine.
+- Servicios de locución automatizada multicategoría: el índice `preset_speakers.index.json` permite construir catálogos de voces diferenciadas para atención al cliente, contenidos educativos o avisos, sin entrenar voces propias.
+- Archivado y distribución interna de modelos cuantizados: el repositorio agrupa recursos compartidos una sola vez (tokenizador, decodificador mtmd), lo que reduce el espacio ocupado en despliegues con múltiples instancias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos oficiales sobre requisitos de hardware. Sin embargo, basándose en el tamaño de 751M parámetros y el peso del repositorio (24,4 GB), se pueden hacer estimaciones orientativas:
-
-- VRAM estimada: un modelo de 751M en precisión fp16 ocupa aproximadamente 1,5 GB de VRAM, pero el tamaño del repositorio sugiere que podría haber cuantizaciones o archivos adicionales. Se recomienda al menos 4 GB de VRAM para inferencia cómoda.
-- GPU recomendadas: tarjetas consumer como RTX 3060, RTX 4060 o superiores serían suficientes. También podría ejecutarse en CPU con suficiente RAM.
-- Opciones de despliegue: el runtime ai00 (Rust) permite inferencia sin PyTorch ni CUDA, y es compatible con GPU y CPU. También podría usarse con llama.cpp si se convierte a GGUF, aunque no hay confirmación.
-- Latencia y throughput: no disponibles.
+- ASR (Qwen3-ASR 0.6B, Q8_0 + mmproj): recomendación del autor de 2 GB de VRAM y 4 GB de memoria RAM.
+- TTS (Qwen3-TTS 1.7B, Q4_K_M con talker, predictor, assets y recursos compartidos): recomendación del autor de 4 GB de VRAM y 8 GB de memoria.
+- LLM (etiquetado como Qwen3.8-27B, UD-Q4_K_M): recomendación del autor de 24 GB de VRAM y 32 GB de memoria. Esta cifra es la indicada en la model card y no se infiere del recuento de parámetros del repositorio.
+- GPU potencialmente compatibles según esas recomendaciones: el LLM encaja en tarjetas de 24 GB (por ejemplo, clase RTX 4090 o A5000/A6000); ASR y TTS caben en GPUs de gama media y baja con 2-4 GB de VRAM.
+- Opciones de despliegue: GGUF, por lo que son candidatos habituales llama.cpp y Ollama; vLLM y TGI no están confirmados en la información disponible, y el motor propio documentado es Ai00-X Engine (`ai00-engine`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa fiable. El modelo podría compararse con otros modelos RWKV de tamaño similar, como RWKV-6 de 1.5B o 3B, pero no hay datos de rendimiento de este modelo concreto. Se indica "no disponible".
+No se ha facilitado una comparativa con modelos de referencia y los metadatos de licencia e idiomas del paquete están sin declarar, por lo que no es posible establecer una comparación cuantitativa fiable con alternativas de la misma categoría.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| cgisky/ai00-x (paquete ASR + TTS + LLM) | No disponible de forma agregada; 0,6B + 1,7B + 27B por etiqueta | No disponible | No disponible | Hugging Face, GGUF, 12.327 descargas |
+| Alternativa A | No disponible | No disponible | No disponible | No disponible |
+| Alternativa B | No disponible | No disponible | No disponible | No disponible |
+| Alternativa C | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No hay documentación oficial sobre sesgos, alucinaciones o limitaciones de contexto.
-- La licencia es desconocida, por lo que no se puede garantizar su uso comercial sin verificar los términos.
-- El tamaño del repositorio (24,4 GB) es inusualmente grande para 751M parámetros, lo que podría indicar que contiene múltiples versiones o archivos redundantes; se recomienda revisar el contenido antes de descargarlo.
-- Al ser un modelo sin ficha técnica publicada, su comportamiento en producción es impredecible y no se recomienda para aplicaciones críticas sin pruebas exhaustivas.
-- La falta de información sobre el idioma y el contexto limita su uso en entornos multilingües o de contexto largo.
+- La licencia no está declarada en la información disponible; no puede asumirse permiso para uso comercial ni redistribución sin consultar el repositorio del autor.
+- Los idiomas soportados no están indicados; la model card está redactada en chino y no detalla cobertura por idioma.
+- No hay datos de arquitectura, contexto ni entrenamiento, de modo que no se puede evaluar riesgo de sesgo ni comportamiento esperado en tareas específicas.
+- El componente LLM aparece etiquetado como "Qwen3.8-27B", una nomenclatura atípica que no se corresponde con ninguna versión conocida de Qwen; conviene verificar la procedencia de los pesos antes de usarlos en producción.
+- El alcance del recuento de parámetros está sin verificar por parte de la plataforma, y el tamaño del repositorio (92,3 GB) incluye múltiples cuantizaciones y recursos compartidos, no un solo juego de pesos.
+- Riesgo de alucinación y precisión real: no evaluable con la información disponible (sin benchmarks ni evaluación).
+- Al distribuirse como GGUF cuantizado (Q4_K_M, UD-Q4_K_M, Q8_0), es previsible una pérdida de calidad frente a los pesos originales, aunque no cuantificada en la documentación.
+- La model card menciona `cgisky/ai00-x-gguf` como repositorio de cuantizaciones, mientras que el repositorio analizado es `cgisky/ai00-x`; conviene confirmar cuál es la fuente canónica y si los hashes de `manifest.json` coinciden.
+- No se indica soporte de tool calling ni comportamiento de agentes, pese a la etiqueta `endpoints_compatible`; no debe asumirse compatibilidad completa con la API de OpenAI.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cgisky/ai00-x
-- Cliente de escritorio Ai00-X (GitHub): https://github.com/cgisky1980/ai00-x-client
-- Perfil del autor en GitHub: https://github.com/cgisky1980/
-- Repositorio ai00_rwkv_x060 en Hugging Face: https://huggingface.co/cgisky/ai00_rwkv_x060
-- Documentación del servidor ai00 (MCP): https://hexmos.com/freedevtools/mcp/developer-tools/Ai00-X--ai00_server/
+- Repositorio Hugging Face: https://huggingface.co/cgisky/ai00-x
+- Repositorio de cuantizaciones mencionado en la model card: https://huggingface.co/cgisky/ai00-x-gguf
+- Motor Ai00-X Engine (GitHub): https://github.com/cgisky1980/ai00-x-engine
+- Manifiesto de ficheros con SHA-256: https://huggingface.co/cgisky/ai00-x/blob/main/manifest.json

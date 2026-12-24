@@ -2,103 +2,110 @@
 
 ## Resumen
 
-Skim 0.5.5 es un modelo de reconocimiento automatico del habla (ASR) en ingles desarrollado por milk-labs, obtenido mediante cuantizacion a 4 bits del modelo base CohereLabs/cohere-transcribe-2.0-nano. Con 456 millones de parametros y pesos en int4, el modelo ocupa 289 MB en formato SafeTensors (o 220 MB en formato compacto) y esta disenado para transcribir audio en CPU o CUDA devolviendo marcas de tiempo a nivel de palabra.
+Skim 0.5 es una version cuantizada del modelo de reconocimiento de voz Cohere Transcribe 2.0 Nano, publicada bajo el identificador milk-labs/skim-0.5_cohere-transcribe-2.0-nano. Lo distribuye el colectivo milk-labs y deriva del modelo original CohereLabs/cohere-transcribe-2.0-nano, sobre el que aplica un esquema de cuantizacion int4 para reducir el peso a unos 289 MB en un unico fichero SafeTensors (o 220 MB en formato compacto).
 
-El modelo resuelve un problema concreto: ofrecer transcripcion de voz en ingles totalmente offline, con una huella de memoria lo suficientemente pequena como para ejecutarse en portatiles o entornos sin GPU dedicada. Su relevancia actual radica en la combinacion de tamano reducido, licencia Apache 2.0 y soporte de word timestamps, lo que lo hace apto para pipelines de subtitulado, indexacion de audio y busqueda por palabra en ficheros de voz.
+El modelo transcribe voz en ingles y devuelve, ademas del texto, marcas temporales a nivel de palabra. El objetivo es permitir transcripcion en local, en CPU o CUDA, sin depender de servicios en la nube: la card subraya explicitamente que funciona offline y ofrece un wheel de Python (`milk_asr`) que verifica los pesos mediante hashes SHA-256 fijados.
 
-La version 0.5.5 introduce mejoras de decodificacion que eliminan elipses y frases repetidas descontroladas en las transcripciones finales, reduciendo el WER medio de siete conjuntos de evaluacion a 5,0364 %. Los pesos no cambiaron respecto a versiones anteriores.
+La relevancia practica esta en el tamano: con ~456 millones de parametros y cuantizacion de 4 bits, cabe en cualquier equipo de desarrollo y permite pipelines de subtitulado, seleccion y anotacion a bajo coste, con una licencia Apache 2.0 que facilita el uso comercial. La version 0.5.5 corrige repeticiones desbocadas y elimina puntos suspensivos en las transcripciones finales, lo que reduce el WER medio sobre siete splits a 5,0364 %.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Cohere Transcribe 2.0 Nano, cuantizado a 4 bits; capas empaquetadas con codigo personalizado `modeling_skim.py`) |
-| Parametros totales | 456 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventanas de audio de 0,1 a 11 segundos por clip en modo batch; el reproductor web gestiona grabaciones de hasta 30 minutos en ventanas cortas) |
-| Tipos de cuantizacion | int4 (4 bits) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | No disponible en detalle; se deriva de Cohere Transcribe 2.0 Nano y usa capas empaquetadas con codigo personalizado (`modeling_skim.py`) |
+| Parametros totales | ~456 millones (segun la model card) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion proporcionada) |
+| Longitud de contexto | no disponible (la card recomienda clips de 0,1 a 11 s por peticion en el modo batch; el reproductor web gestiona grabaciones de hasta 30 minutos en ventanas cortas) |
+| Tipos de cuantizacion | int4 (pesos cuantizados a 4 bits) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | SafeTensors (289 MB) y formato compacto (220 MB); wheel Python `milk_asr-0.5.5-py3-none-any.whl` |
+| Formato de pesos | safetensors (289 MB) y formato compacto (220 MB); el wheel `milk_asr` se distribuye como `.whl` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base Cohere Transcribe 2.0 Nano en la informacion proporcionada. Se sabe que Skim 0.5.5 es una cuantizacion int4 de ese modelo base, con capas empaquetadas que requieren codigo personalizado (`modeling_skim.py`) para ejecutarse mediante el pipeline de Transformers con `trust_remote_code=True`. El modelo se distribuye tambien como wheel Python (`milk_asr`) que incluye el cargador y verifica los ficheros contra hashes SHA-256 fijados.
+La informacion disponible no detalla la arquitectura interna ni los datos de entrenamiento originales de Cohere Transcribe 2.0 Nano. La model card indica que el modelo emplea capas empaquetadas que requieren codigo personalizado (archivo `modeling_skim.py`) para cargarse via Transformers, por lo que no es un checkpoint estandar de `AutoModel`.
 
-No hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de la version 0.5.5 es la mejora en la decodificacion: elimina elipses y frases repetidas descontroladas en las transcripciones finales, lo que reduce el WER medio de siete splits a 5,0364 %. La version 0.5.4 anadio una cola offline de CPU con cuatro workers y una ruta FP16 para Tesla T4, reutilizando los mismos pesos.
+Respecto al proceso de cuantizacion, la card informa de que se aplica una cuantizacion int4 sobre el modelo base y de que el proceso no altera los dos formatos de pesos ofrecidos (SafeTensors y compacto). La version 0.5.5 se centra en ajustes de decodificacion: elimina puntos suspensivos y frases repetidas de forma desbocada en la transcripcion final, con un WER medio de 5,0364 % sobre siete splits evaluados. No se mencionan detalles sobre RLHF, DPO ni datos de entrenamiento adicionales.
 
 ## Capacidades
 
-- Transcripcion de voz en ingles (speech-to-text) en CPU o CUDA.
-- Generacion de marcas de tiempo a nivel de palabra (word timestamps), con inicio y fin en segundos desde el comienzo de cada grabacion.
-- Procesamiento offline: el CLI procesa las grabaciones en la maquina local sin necesidad de cuenta de Hugging Face, proveedor de inferencia alojado ni GPU.
-- Inferencia por lotes: cola offline de CPU con cuatro workers y ruta FP16 para Tesla T4, con 1 a 256 clips de 0,1 a 11 segundos cada uno.
-- Acepta rutas locales, bytes WAV o FLAC codificados, arrays NumPy mono en punto flotante a 16 kHz, o diccionarios con `array` y `sampling_rate`; el cargador promedia canales a mono y remuestrea a 16 kHz.
-- Integracion con el pipeline `automatic-speech-recognition` de Transformers, devolviendo `text` y `chunks` con cada palabra y sus tiempos.
-- Demo en navegador (Hugging Face Spaces) con opcion "On device" para mantener el audio en el navegador o "Hugging Face" para enviar ventanas de audio a un servicio ZeroGPU compartido.
-- No se menciona soporte de tool calling, agentes, vision, audio de salida ni modo de razonamiento.
+- Transcripcion de voz a texto en ingles.
+- Devuelve marcas temporales a nivel de palabra (`word_timestamps`).
+- Generacion de subtitulos a partir de audio o video en la API hospedada.
+- Ejecucion offline en CPU o CUDA; el wheel incluye un loader que descarga solo los datos del modelo y verifica integridad con hashes SHA-256.
+- Inferencia por lotes: `SkimBatch` con cola en CPU (cuatro workers en fork) y ruta FP16 para Tesla T4.
+- Acepta rutas locales, bytes WAV o FLAC codificados, arrays NumPy mono a 16 kHz o diccionarios con `array` y `sampling_rate`.
+- Reproductor en navegador con opcion "On device" (descarga ~289 MB) y opcion alojada por ZeroGPU de Hugging Face.
+- No se documentan capacidades de vision, audio generativo, agentes ni tool calling; el pipeline declarado es `automatic-speech-recognition` y tambien aparece `feature-extraction` entre las etiquetas.
 
 ## Casos de uso
 
-- Subtitulado y generacion de borradores de caption: el modelo devuelve word timestamps en segundos, lo que permite construir ficheros SRT o VTT directamente a partir de las transcripciones; su tamano de 289 MB facilita ejecutarlo en la misma maquina donde se edita el video.
-- Busqueda por palabra en archivos de audio: al disponer de intervalos por palabra, se puede indexar un archivo de voz y localizar el instante exacto en que se pronuncia un termino concreto, util en archivos periodisticos o grabaciones de reuniones.
-- Transcripcion offline en portatiles sin GPU: el modelo corre en CPU con una huella de memoria reducida (int4), adecuado para entornos con requisitos de privacidad donde el audio no puede salir de la maquina.
-- Procesamiento por lotes de clips cortos: la cola offline de CPU con cuatro workers y la ruta T4 FP16 permiten transcribir entre 1 y 256 clips de 0,1 a 11 segundos, util para conjuntos de datos de voz o encuestas telefonicas.
-- Integracion en pipelines de Transformers: mediante `pipeline("automatic-speech-recognition", ...)` con `return_timestamps="word"` se puede incorporar la transcripcion en flujos existentes de Python que ya usan Transformers.
-- Demo interactiva en navegador: el Space de milk-labs permite probar la transcripcion de grabaciones de hasta 30 minutos en ventanas cortas, con opcion de ejecucion en dispositivo o en servicio ZeroGPU compartido.
-- Documentacion accesible de reuniones: la combinacion de transcripcion en ingles y marcas de tiempo por palabra facilita generar actas con referencias temporales a cada intervencion.
+- Subtitulado automatico de videos en ingles: el modelo genera marcas temporales por palabra, lo que permite producir ficheros SRT o VTT directamente a partir de la salida del transcriptor.
+- Busqueda de palabras en un archivo de audio: al devolver times tamp a nivel de palabra, es posible localizar en que segundo aparece un termino concreto y saltar a esa posicion en un reproductor.
+- Borradores de actas o transcripciones de reuniones en ingles: el modo batch con `SkimBatch` permite procesar lotes de 1 a 256 clips de 0,1 a 11 segundos por peticion en CPU, adecuado para grabar reunion segmentada o notas de voz.
+- Inferencia en local en un portatil sin GPU: al estar cuantizado a int4 y pesar ~220-289 MB, se ejecuta en CPU sin depende de servicios cloud y sin salida de datos.
+- Pipeline de anotacion o generacion de conjuntos de datos de habla: la salida con tiempos por palabra facilita la alineacion forzada y la revision manual en flujos de etiquetado.
+- Integracion en aplicaciones web de transcripcion en el navegador: la card ofrece una opcion "On device" que mantiene el audio en el cliente, lo que encaja en productos con requisitos de privacidad.
+- Uso via API hospedada para productos que no quieren gestionar infraestructura: la API de RapidAPI acepta audio o video y devuelve texto con marcas de tiempo o subtitulos listos, con plan gratuito de 60 minutos al mes.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| WER medio (siete splits, version 0.5.5) | 5,0364 % |
+La model card no publica una tabla de benchmarks comparativos con MMLU, HumanEval, GSM8K ni similares (no aplica al ser un modelo ASR). Lo unico publicado es una metrica de calidad de transcripcion:
 
-La model card menciona una evaluacion emparejada de siete conjuntos de datos (`REGRESSION.md`) y un benchmark original de decodificacion, pero no se proporcionan en la informacion disponible los resultados desglosados por dataset ni comparaciones numericas con otros modelos. No se han publicado en la informacion disponible resultados de benchmarks adicionales como MMLU, HumanEval o GSM8K (no aplicables a un modelo ASR).
+| Metrica | Resultado | Fuente |
+|---|---|---|
+| WER medio (media de 7 splits) | 5,0364 % | Model card, version 0.5.5 |
+| Evaluacion complementaria | "paired seven-dataset evaluation" en `./REGRESSION.md` del repo | Model card |
+
+No se ofrecen resultados detallados por dataset en la informacion disponible. La card tambien remite a un test de regresion de 256 clips en el repositorio de GitHub para throughput, WER y comparaciones exactas de marcas de tiempo frente a las lineas base de cada dispositivo, pero los numeros no aparecen transcritos en la ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo pesa 289 MB en SafeTensors (220 MB en formato compacto) y esta cuantizado a int4, por lo que la huella de memoria es muy reducida.
-- Ejecucion en CPU: soportada de forma nativa; la model card indica que transcribe en CPU o CUDA.
-- GPU recomendadas: Tesla T4 con ruta FP16 para inferencia por lotes (requiere g++ para timestamps); CUDA en general soportado.
-- Cabe en GPU consumer: si, dado el tamano de 289 MB en int4, aunque no se especifican modelos concretos de GPU consumer en la informacion disponible.
-- Opciones de despliegue: wheel Python `milk_asr` (CLI `milk-asr` y API `Skim`/`SkimBatch`), pipeline de Transformers con `trust_remote_code=True`, y demo en Hugging Face Spaces. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma numerica; se menciona una prueba de regresion de 256 clips en el repositorio de GitHub para throughput, WER y comparacion exacta de timestamps frente a las lineas base de cada dispositivo.
-- Primera ejecucion: descarga aproximadamente 293 MB de datos del modelo.
+- VRAM estimada: al ser un modelo int4 de ~289 MB (o 220 MB en formato compacto), el espacio de pesos es muy reducido; la card no da cifras de VRAM pico para la carga completa (por ejemplo, activaciones o buffers intermedios).
+- GPU recomendadas: cualquier GPU CUDA es suficiente por peso; la card menciona una ruta FP16 especifica para Tesla T4.
+- Compatibilidad con GPU de consumo: cabe en cualquier GPU consumer dado su tamano de pesos, aunque no se publican metricas de rendimiento en modelos concretos como RTX 4090.
+- Ejecucion en CPU: soportada de forma explicita; la card incluye un ejemplo de demostracion que corre en CPU y reporta marcas de tiempo concretas (por ejemplo, `The` de 0,19 a 0,28 s y `train` de 0,28 a 0,60 s).
+- Opciones de despliegue:
+  - Wheel `milk_asr` (Python 3.12) con CLI `milk-asr` y API Python `Skim` / `SkimBatch`.
+  - Pipeline de Transformers con `trust_remote_code=True` (requiere revisar `modeling_skim.py`).
+  - Ruta de batch offline en CPU y ruta FP16 en Tesla T4.
+- Latencia y throughput estimados: no disponibles de forma numerica; la card remite al test de regresion de 256 clips en GitHub para medir throughput y WER comparados con las lineas base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Skim 0.5.5 (milk-labs) | 456 M (int4) | no disponible (clips de 0,1-11 s en batch) | en | Apache 2.0 | Hugging Face, wheel Python, Space |
-| Cohere Transcribe 2.0 Nano (modelo base) | no disponible | no disponible | en | no disponible | Hugging Face (CohereLabs) |
-| Otras alternativas ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
+La informacion proporcionada no incluye tablas comparativas con otros modelos ASR del mismo tamano. Los unicos modelos mencionados son:
 
-La informacion proporcionada solo permite comparar con el modelo base Cohere Transcribe 2.0 Nano, del que Skim 0.5.5 es una cuantizacion int4. No se dispone de datos de otros modelos ASR comparables en la informacion disponible.
+| Modelo | Relacion | Parametros | Contexto | Licencia |
+|---|---|---|---|---|
+| CohereLabs/cohere-transcribe-2.0-nano | Modelo base | no disponible | no disponible | no disponible en la informacion |
+| milk-labs/one-percent_cohere-transcribe-2.0 | Modelo hermano del mismo autor, presentado como el mas preciso | no disponible | no disponible | no disponible en la informacion |
+| milk-labs/skim-0.5_cohere-transcribe-2.0-nano | Este modelo | ~456 M | no disponible | Apache 2.0 |
+
+No hay datos de benchmark comparativos para establecer una tercera alternativa. El resto de comparativas entre modelos ASR (Whisper, Parakeet, etc.) no esta respaldado por la informacion disponible y no se incluye.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se contemplan otros idiomas.
-- El modelo base es Cohere Transcribe 2.0 Nano y Skim 0.5.5 es una cuantizacion int4, por lo que puede haber perdida de precision respecto al modelo original (no cuantificada en la informacion disponible).
-- Riesgo de alucinacion y repeticiones: la version 0.5.5 corrige elipses y frases repetidas descontroladas, lo que sugiere que versiones anteriores presentaban ese problema; conviene validar transcripciones en produccion.
-- El modo batch esta limitado a clips de 0,1 a 11 segundos y requiere un proceso Linux nuevo; el reproductor web gestiona grabaciones de hasta 30 minutos pero en ventanas cortas.
-- El uso del pipeline de Transformers requiere `trust_remote_code=True` y ejecuta codigo Python del repositorio del Hub; la model card recomienda revisar `modeling_skim.py` antes de habilitarlo o usar el wheel para evitarlo.
-- La ruta T4 FP16 para timestamps requiere g++.
-- La opcion "Hugging Face" del Space envia ventanas de audio a un servicio ZeroGPU compartido, lo que puede no ser adecuado para audio sensible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones de atribucion y las condiciones del modelo base.
-- El recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
+- Solo soporta ingles; no se documenta el comportamiento en otros idiomas.
+- Sesgos conocidos: no se documentan sesgos demograficos, acentos o dominios concretos en la model card.
+- Riesgo de alucinacion: la propia version 0.5.5 corrige un problema de "frases repetidas desbocadas" ("runaway repeated phrases") y de puntos suspensivos en las transcripciones, lo que indica que en versiones previas existian artefactos de repeticion. Aun asi, no se dan cifras de la tasa de alucinacion.
+- Limitacion de duracion: en el modo batch se recomienda procesar clips de 0,1 a 11 segundos; el reproductor web divide grabaciones largas en ventanas cortas. Para audio largo conviene segmentar.
+- Requisitos de carga: la ruta de Transformers necesita `trust_remote_code=True`, lo que implica ejecutar codigo Python publicado en Hub; la card recomienda revisar `modeling_skim.py` antes de habilitarlo.
+- La ruta T4 de batch requiere `g++` para las marcas de tiempo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con las obligaciones de atribucion y avisos; no se han encontrado clausulas adicionales, pero el uso legal debe verificar los terminos del modelo base.
+- La API hospedada envia audio a los servidores del autor; la privacidad del audio depende del plan y del modo (on device vs. cloud).
+- La model card no reporta limites de longitud de contexto en tokens; no se debe asumir un maximo sin consultar el codigo o la documentacion del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/tree/5c711e69110b7a9759876fe2e1ad4d831ab7bdc8
-- Demo en navegador (Space): https://huggingface.co/spaces/milk-labs/skim
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/milk-labs/skim
 - Notebook de demostracion: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/resolve/v0.5.3/Try-Skim.ipynb
 - Evaluacion de regresion (REGRESSION.md): https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/blob/main/REGRESSION.md
-- Codigo de modelado: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/blob/v0.5.3/modeling_skim.py
-- Script de exportacion del pipeline: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/blob/v0.5.3/export_pipeline.py
-- Dependencias de prueba: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/resolve/v0.5.3/requirements.txt
-- Repositorio GitHub (prueba de regresion 256 clips): https://github.com/milk-labs-ai/skim/tree/v0.5.4/benchmarks/skim-054
+- Codigo de modelo personalizado: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/blob/v0.5.3/modeling_skim.py
 - Documentacion de batch: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/blob/main/docs/batch.md
-- Ejemplo de audio sintetico: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/resolve/v0.5.3/milk_asr/example.flac
-- Wheel Python: https://huggingface.co/milk-labs/skim-0.5_cohere-transcribe-2.0-nano/resolve/main/releases/milk_asr-0.5.5-py3-none-any.whl#sha256=4663ccd81019094b9f9c3795fb8b54111339b5d7243c0929039f94af4748ea14
+- Repositorio de benchmarks: https://github.com/milk-labs-ai/skim/tree/v0.5.4/benchmarks/skim-054
+- Modelo hermano One Percent: https://huggingface.co/milk-labs/one-percent_cohere-transcribe-2.0
+- Demo general: https://milklabs.dev/#try
+- Politica de privacidad: https://milklabs.dev/privacy
+- API hospedada (RapidAPI): https://rapidapi.com/milk-labs-milk-labs-default/api/skim-transcription

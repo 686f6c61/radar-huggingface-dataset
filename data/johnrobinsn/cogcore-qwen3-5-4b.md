@@ -1,122 +1,122 @@
 # johnrobinsn/CogCore-Qwen3.5-4B
 
 ## Resumen
+CogCore-Qwen3.5-4B (release v0.1) es un ajuste fino de investigación de Qwen/Qwen3.5-4B, desarrollado por el usuario johnrobinsn, orientado a lo que el autor denomina "cognición ejecutiva libre de trivia": lógica fluida, planificación multi-paso, memoria de trabajo, control inhibitorio, humildad epistémica y disciplina en el uso de etiquetas think. La propuesta es renunciar a parte del conocimiento enciclopédico memorizado para depender más de herramientas y memoria externas, ejecutando razonamiento de forma más concisa en tokens.
 
-CogCore-Qwen3.5-4B (etiqueta de versión `v0.1`) es un ajuste fino de investigación sobre Qwen/Qwen3.5-4B, publicado por el usuario johnrobinsn, orientado a lo que el autor denomina "cognición ejecutiva sin conocimiento": lógica fluida, planificación multi-paso, memoria de trabajo, control inhibitorio, humildad epistémica y disciplina en el uso de etiquetas think. El objetivo declarado es reforzar el razonamiento procedimental y la eficiencia de tokens, relegando deliberadamente el conocimiento enciclopédico.
+El modelo mantiene la arquitectura del Qwen3.5-4B base (4.539.265.536 parámetros) y se entrena con SFT sintético filtrado por concisión más RLVR on-policy con Dr. GRPO y guía de política mixta LUFFY, sobre entornos programáticos disjuntos. La relevancia actual radica en que es un modelo de 4B con licencia Apache 2.0, contexto muy largo (128K), despliegue viable en 11,4 GiB en BF16 y variantes cuantizadas (GGUF Q4_K_M de 2,54 GiB, FP8 de 5,14 GiB) verificadas con benchmarks, lo que lo hace apto para despliegues en un único GPU consumer.
 
-El modelo se entrenó con SFT sintético filtrado por concisión y RLVR con Dr. GRPO sobre entornos programáticos disjuntos, con guía de política mixta LUFFY y formas explícitas de penalización de bucles y truncamientos. Según la model card, mejora a Qwen/Qwen3.5-4B en +15,26 puntos en CognitiveBench v0.3.0-rfc (168 casos, 100 % no vistos en post-entrenamiento), reduce a la mitad las fallas por bucle o integridad (28,9 % a 13,7 %) y recorta un 38,7 % los tokens de pensamiento.
-
-Con 4.539.265.536 parámetros (aproximadamente 4,5 B) y licencia Apache 2.0, es relevante ahora porque demuestra que un ajuste fino selectivo sobre un modelo pequeño puede mejorar sustancialmente el razonamiento estructurado y la eficiencia de cómputo sin aumentar el tamaño, con variantes cuantizadas oficiales (GGUF y FP8) verificadas en benchmarks.
+Los resultados publicados muestran ganancias notables frente al modelo base en pruebas de razonamiento con "thinking mode": +15,26 puntos en CognitiveBench v0.3.0-rfc y +22,89 puntos en CognitiveBench v0.2.0-rfc, con reducciones de tokens del 38,7 % y 58,9 %, respectivamente. A cambio, el autor reconoce un trade-off medible en modo directo (sin thinking) y en tareas conversacionales/herramientas no thinking.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-4B); detalles internos no disponibles |
-| Parametros totales | 4.539.265.536 (aproximadamente 4,5 B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona despliegue a 128K) |
-| Tipos de cuantizacion | BF16 (pesos originales), GGUF Q8_0 y Q4_K_M, FP8 block-128 E4M3 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (repo principal); GGUF y FP8 en repos derivados |
+| Arquitectura | Transformer derivada de Qwen/Qwen3.5-4B (arquitectura qwen3_5 según el Hub) |
+| Parametros totales | 4.539.265.536 (~4,54 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la ficha; el autor evalua con ventana de 128K en BF16 (Deployment VRAM @128K) y runs de 8K/24K en MATH-500 |
+| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M (repo CogCore-Qwen3.5-4B-GGUF); FP8 E4M3 block-128 (repo CogCore-Qwen3.5-4B-FP8); BF16 nativo |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers); GGUF en el repo cuantizado |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal (la ficha del Hub declara pipeline image-text-to-text en sus tags) de 4,54 B de parámetros. El autor no reconstruye la arquitectura base; el trabajo se centra en post-entrenamiento. El proceso combina SFT sintético filtrado por concisión seguido de RLVR on-policy con Dr. GRPO, con guía de política mixta LUFFY y modelado explícito para penalizar bucles y truncamientos. El entrenamiento se realizó sobre entornos programáticos disjuntos y sin solapamiento con las tareas Tier-3 de CognitiveBench v0.3.0-rfc, cuyos pesos se congelaron antes de que se crearan esas pruebas (información relevante para evaluar contaminación).
 
-La arquitectura base es la de Qwen/Qwen3.5-4B, un transformer de aproximadamente 4,5 B de parámetros. La model card no detalla la configuración interna (número de capas, dimensiones, mecanismo de atención) ni el número de tokens de entrenamiento del modelo base. El pipeline declarado en los metadatos es image-text-to-text, aunque la model card describe el uso principal como generación de texto y razonamiento.
-
-El post-entrenamiento combina SFT sintético filtrado por concisión con RLVR on-policy mediante Dr. GRPO, con guía de política mixta LUFFY y formas explícitas anti-bucle y de truncamiento, sobre entornos programáticos disjuntos. El autor reporta que los pesos se congelaron antes de crear los paradigmas Tier-3 de CognitiveBench v0.3.0-rfc, lo que permite medir generalización sin contaminación. No se mencionan detalles sobre RLHF, DPO ni composición exacta del dataset de entrenamiento.
+El objetivo declarado del ajuste es reducir el exceso de verbosidad en la fase de thinking y mejorar el control ejecutivo: el autor reporta reducciones del 38,7 % y 58,9 % en tokens de thinking por caso en las dos versiones de CognitiveBench, además de un 52,6 % relativo de reducción en fallos de integridad/bucle (de 28,9 % a 13,7 %). No se han publicado detalles sobre el número total de tokens de entrenamiento, composición del dataset, ni sobre etapas adicionales de RLHF convencional.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso con modo pensamiento (etiquetas think) y modo directo sin pensamiento.
-- Lógica fluida, inducción y estrategia (planificación, juegos simbólicos, resolución de problemas).
-- Planificación de largo alcance y replanificación.
-- Control ejecutivo: memoria de trabajo, control inhibitorio y cambio de contexto.
-- Teoría de la mente y razonamiento sobre estados de creencia (según CognitiveBench P5).
-- Humildad epistémica, auditorías y detección de protocolos ejecutables.
-- Uso de herramientas (tool calling) y diagnóstico activo; el autor reporta mejoras en τ²-bench Thinking (+15,8 %, 0/238 errores) y en holdouts de tool calling de Sistema 1 (89,4 % a 98,6 %).
-- Matemáticas y razonamiento: mejora sobre el modelo base en MATH-500 (8K y 24K), ZebraLogic, IFEval Thinking y BBH-Reasoning.
-- Multilingüe: limitado a inglés según los metadatos.
-- No se declaran capacidades de visión, audio ni otras modalidades en la model card, pese a la etiqueta image-text-to-text de los metadatos.
+- Generación de texto y conversación multi-turno.
+- Razonamiento con "thinking mode" controlable (activación por el parámetro enable_thinking) y modo directo.
+- Disciplina en el uso de etiquetas think, con reducción de tokens de razonamiento respecto al base.
+- Razonamiento lógico, inducción, planificación multi-paso y re-planificación.
+- Uso de herramientas (tool-use) y diagnóstico activo en entornos estructurados; el autor subraya gains en τ²-bench Thinking (+15,8 %) y BFCL.
+- Memoria de trabajo y teoría de la mente (ToM) evaluados en CognitiveBench P5 (+41,7 puntos frente al base).
+- Control ejecutivo y "humildad epistémica" (auditorías y seguridad, sección P6 +16,1).
+- Razonamiento matemático (MATH-500 en 8K y 24K por encima del base).
+- Capacidad multimodal heredada del base (tags image-text-to-text en el Hub), aunque no se detalla en la ficha su estado tras el fine-tuning.
+- Multilingüe: no; el modelo declara únicamente inglés.
 
 ## Casos de uso
-
-- Agentes de planificación multi-paso: el modelo está entrenado específicamente para planificación de largo alcance y replanificación (P3: 64,3 frente a 55,4 del base), por lo que es adecuado para pipelines de agentes que descomponen tareas complejas en subtareas y corrigen el plan ante fallos.
-- Automatización de tool calling en modo pensamiento: con mejoras reportadas en τ²-bench Thinking y en eficiencia de herramientas (58,2 % frente a 47,9 %), encaja en orquestadores que seleccionan y encadenan herramientas con verificación intermedia.
-- Razonamiento simbólico y resolución de problemas estructurados: los resultados en ZebraLogic y en paradigmas de juegos simbólicos de CognitiveBench lo hacen apto para tareas de lógica combinatoria, satisfacción de restricciones y puzzles.
-- Evaluación de protocolos y auditoría de ejecución: la capacidad P6 (humildad epistémica y auditorías, 62,5 frente a 46,4) permite usarlo en verificación de trazas, detección de respuestas no sustentadas y auditoría de protocolos ejecutables.
-- Sistemas con presupuesto de cómputo ajustado: al requerir 11,4 GiB en BF16 con KV a 128K y reducir un 38,7 % los tokens de pensamiento, es adecuado para despliegues en una sola GPU de gama media-alta con latencia controlada.
-- Despliegue en local con cuantización GGUF: la variante Q4_K_M (2,54 GiB, 94,2 % de retención en modo pensamiento) permite ejecutar el modelo en llama.cpp, Ollama o LM Studio en equipos de consumo para prototipado y pruebas offline.
-- Investigación en RLVR y cognición sintética: como release de investigación con entornos programáticos y benchmarks de contaminación controlada, sirve de base para experimentos de post-entrenamiento reproducible.
+- Agentes de planificación multi-paso con presupuesto de tokens limitado: el modelo reduce tokens de thinking un 38,7 % frente al base, lo que abarata inferencias encadenadas con tool-calling en pipelines de automatización.
+- Sistemas de diagnóstico activo y fuzzing lógico: el ajuste se ha entrenado sobre entornos programáticos con recompensas verificables (RLVR), lo que lo hace adecuado para tareas que exigen elegir acciones para discriminar hipótesis (Active Diagnosis, P2 +7,1 puntos).
+- Evaluación de políticas y planificación bajo incertidumbre: casos como Sensorless Conformant Belief-State Planning, Domineering o 2-Thread Race Reachability están alineados con la especialización del modelo y podrían integrarse en simuladores o juegos de dos jugadores.
+- Auditorías de protocolos y razonamiento epistemológico: se puede usar para revisar trazas ejecutables, identificar contradicciones y emitir juicios de seguridad, apoyándose en la mejora de +16,1 en la dimensión P6.
+- Asistente de matemáticas con contexto largo: dispone de ventana de 128K y supera al base en MATH-500 en 8K y 24K, lo que permite resolver problemas extensos o series de ejercicios con el enunciado completo en el prompt.
+- Atención a cliente con perfil técnico en inglés: admite conversación multi-turno y tool calling; aunque el modo directo cae un 15 % en τ²-bench, en modo thinking es donde se obtiene la mayor ganancia (0 errores en 238 pruebas del suite), por lo que el escenario debe configurarse con thinking activado.
+- Generación de código asistida con verificación de herramientas: la combinación de RLVR y tool-use permite integrarlo en pipelines de CI/CD como evaluador que propone parches y comprueba resultados; no obstante, los benchmarks específicos de código de esta ficha no están publicados, así que debe validarse en el caso concreto.
+- Investigación académica sobre post-entrenamiento eficiente: es útil como referencia reproducible (Apache 2.0) de SFT + Dr. GRPO + LUFFY en un 4B.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (mediana de 2 semillas para CognitiveBench):
-
-| Benchmark | Qwen/Qwen3.5-4B | CogCore-Qwen3.5-4B v0.1 | Delta |
+| Metrica (CognitiveBench v0.3.0-rfc, 168 casos, thinking) | Qwen/Qwen3.5-4B | CogCore-Qwen3.5-4B v0.1 | Delta |
 |---|---|---|---|
-| CognitiveBench v0.3.0-rfc, Thinking | 42,73 | 57,99 | +15,26 |
-| CognitiveBench v0.3.0-rfc, Direct | 49,89 | 45,75 | -4,14 |
-| Precisión sin bucle (Thinking) | 56,2 % | 66,4 % | +10,2 % |
-| Tasa de fallo por bucle/integridad (Thinking) | 28,9 % | 13,7 % | -52,6 % relativo |
-| Eficiencia de herramientas y ruta (Thinking) | 47,9 % | 58,2 % | +10,3 % |
-| Tokens de pensamiento por caso | 6.007 | 3.684 | -38,7 % |
-| Cómputo total por caso (Eff-B × Tok/Case) | 24,03T | 14,74T | -38,7 % |
-| CognitiveBench v0.2.0-rfc, Thinking | 57,55 | 80,44 | +22,89 |
-| CognitiveBench v0.2.0-rfc, Direct | 60,58 | 57,25 | -3,33 |
-| Tokens de pensamiento v0.2.0-rfc | 5.358 | 2.202 | -58,9 % |
-| P1 Lógica fluida e inducción | 44,3 | 50,0 | +5,7 |
-| P2 Uso óptimo de herramientas | 49,7 | 56,8 | +7,1 |
-| P3 Planificación de largo alcance | 55,4 | 64,3 | +8,9 |
-| P4 Control ejecutivo | 38,7 | 50,8 | +12,1 |
-| P5 Memoria de trabajo y ToM | 21,9 | 63,6 | +41,7 |
-| P6 Humildad epistémica y auditorías | 46,4 | 62,5 | +16,1 |
+| Overall | 42,73 | 57,99 | +15,26 pts |
+| Non-Loop accuracy | 56,2 % | 66,4 % | +10,2 % |
+| Integridad / tasa de fallos por bucle | 28,9 % | 13,7 % | −52,6 % relativo |
+| Tool & path efficiency | 47,9 % | 58,2 % | +10,3 % |
+| Tokens de thinking / caso | 6.007 | 3.684 | −38,7 % |
+| Cómputo total / caso (Eff-B × Tok) | 24,03 T | 14,74 T | −38,7 % |
+| Memoria de despliegue (BF16 + KV @128K) | 11,4 GiB (4,0 GiB KV) | 11,4 GiB (4,0 GiB KV) | #1 Featherweight (Score/GiB 5,06) |
+| Overall Direct Mode (enable_thinking=false) | 49,89 | 45,75 | −4,14 pts |
+| P1 · Lógica fluida, inducción y estrategia | 44,3 | 50,0 | +5,7 |
+| P2 · Tool-use óptimo y diagnóstico activo | 49,7 | 56,8 | +7,1 |
+| P3 · Planificación de largo alcance | 55,4 | 64,3 | +8,9 |
+| P4 · Control ejecutivo | 38,7 | 50,8 | +12,1 |
+| P5 · Memoria de trabajo y Teoría de la Mente | 21,9 | 63,6 | +41,7 |
+| P6 · Humildad epistémica, auditorías y seguridad | 46,4 | 62,5 | +16,1 |
 
-Retención de las variantes cuantizadas oficiales (sobre v0.3.0-rfc):
-
-| Variante | Tamano | Retención Thinking | Retención Direct |
+| Metrica (CognitiveBench v0.2.0-rfc, 150 casos, thinking) | Qwen/Qwen3.5-4B | CogCore-Qwen3.5-4B v0.1 | Delta |
 |---|---|---|---|
-| GGUF Q8_0 | 4,16 GiB | 100,3 % | 100,6 % |
-| GGUF Q4_K_M | 2,54 GiB | 94,2 % | 95,0 % |
-| FP8 block-128 E4M3 | 5,14 GiB | 95,7 % | 96,4 % |
+| Overall (mediana 2 semillas) | 57,55 | 80,44 | +22,89 pts |
+| Semilla no vista s202699 | — | 80,05 (114/150) | Δ −0,39 |
+| Direct Mode (mediana 2 semillas) | 60,58 (1.174 tok) | 57,25 (350 tok) | −3,33 pts (3,4× menos tokens) |
 
-El autor reporta además mejoras sobre el modelo base en MATH-500 (8K y 24K), τ²-bench Thinking (+15,8 %, 0/238 errores), ZebraLogic, IFEval Thinking y BBH-Reasoning, sin cifras detalladas en la información disponible.
+| Retención declarada de variantes cuantizadas (v0.3.0-rfc) | Thinking | Direct |
+|---|---|---|
+| GGUF Q8_0 (4,16 GiB) | 100,3 % | 100,6 % |
+| GGUF Q4_K_M (2,54 GiB) | 94,2 % | 95,0 % |
+| FP8 block-128 E4M3 (5,14 GiB) | 95,7 % | 96,4 % (Non-Loop 100,5 %) |
+
+El autor afirma además mejoras frente al base en MATH-500 (8K y 24K), τ²-bench Thinking (+15,8 %, 0 errores en 238 pruebas), ZebraLogic, IFEval Thinking y BBH-Reasoning. No se han publicado en esta ficha los valores absolutos de esos benchmarks, solo los deltas y afirmaciones cualitativas; consúltese el repositorio del autor para las cifras completas. Los resultados comparados de código (HumanEval/MBPP) no aparecen en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM en BF16: 11,4 GiB con pesos BF16 más KV cache a 128K (4,0 GiB de KV), según la model card.
-- VRAM con cuantización: GGUF Q8_0 requiere 4,16 GiB; GGUF Q4_K_M, 2,54 GiB; FP8 block-128 E4M3, 5,14 GiB (más overhead de runtime y KV cache).
-- GPU recomendadas: no se especifican modelos concretos en la información disponible. Por tamaño, cabe en GPUs de consumo con 8-16 GiB de VRAM en cuantizaciones Q4/Q8, y en GPUs de datacenter (A100, H100) para BF16 con contexto largo.
-- Cabe en GPU de consumo: sí, en cuantizaciones GGUF Q4_K_M y Q8_0; en BF16 con contexto completo requiere más de 11 GiB.
-- Opciones de despliegue: transformers (repo principal), llama.cpp, Ollama y LM Studio (GGUF), vLLM y SGLang (FP8).
-- Latencia y throughput: no disponibles; la model card solo reporta reducción de tokens de pensamiento (-38,7 % en v0.3.0-rfc y -58,9 % en v0.2.0-rfc), lo que implica menor cómputo por caso (14,74T frente a 24,03T).
+- Inferencia en BF16: 11,4 GiB de VRAM en el escenario del autor (pesos BF16 + KV a 128K, 4,0 GiB de KV).
+- GGUF Q4_K_M: 2,54 GiB de pesos; apto para GPUs consumer de 6-8 GiB (RTX 3060, RTX 4060, RTX 4070).
+- GGUF Q8_0: 4,16 GiB; apto para GPUs de 8 GiB o superiores.
+- FP8 (block-128 E4M3): 5,14 GiB; recomendado en GPUs Hopper/Ada (H100, L40S, RTX 4090) con kernels vLLM/SGLang.
+- GPU de referencia: el autor clasifica el modelo como "Featherweight ≤ 16 GiB" y cita despliegue en una única GPU; no menciona A100/H100 específicamente.
+- Opciones de despliegue: transformers, vLLM, SGLang (para FP8), llama.cpp/Ollama/LM Studio (para GGUF). Se incluye un Space de demo en Hugging Face.
+- Latencia y throughput: no disponibles de forma directa; el autor reporta un cómputo total por caso de 14,74 T frente a 24,03 T del base (−38,7 %) en CognitiveBench, lo que da una idea de la eficiencia pero no del throughput absoluto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento relevante |
 |---|---|---|---|---|---|
-| CogCore-Qwen3.5-4B v0.1 | ~4,5 B | No disponible (despliegue a 128K) | CognitiveBench v0.3.0 Thinking: 57,99 | Apache 2.0 | Hugging Face (repo principal, GGUF, FP8) |
-| Qwen/Qwen3.5-4B (base) | ~4,5 B | No disponible | CognitiveBench v0.3.0 Thinking: 42,73 | Apache 2.0 (según el modelo derivado) | Hugging Face |
-| Alternativas de ~4 B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen/Qwen3.5-4B (base) | 4,54 B | no disponible | Apache 2.0 | Hugging Face | CognitiveBench v0.3.0 thinking 42,73; Direct 49,89 |
+| CogCore-Qwen3.5-4B v0.1 | 4,54 B | 128K (según autor) | Apache 2.0 | Hugging Face + GGUF + FP8 | CognitiveBench v0.3.0 thinking 57,99; Direct 45,75 |
+| CogCore-Qwen3.5-4B GGUF Q4_K_M | 4,54 B | 128K | Apache 2.0 | Hugging Face | Retención 94,2 % (thinking) / 95,0 % (direct) |
+| Otros modelos 4B de la misma familia (p. ej. variantes Qwen3.5) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación con datos es frente al modelo base Qwen/Qwen3.5-4B, del que CogCore mejora en modo pensamiento (+15,26 puntos) pero empeora en modo directo (-4,14 puntos). No se dispone de datos de otros modelos comparables en la información proporcionada.
+La comparativa principal es frente al modelo base Qwen3.5-4B, ya que no se han publicado en la ficha datos de otros modelos coexistentes de la misma categoría. El trade-off clave es: thinking mode gana +15,26 puntos de precisión con 1,6× menos tokens, pero Direct mode pierde 4,14 puntos en CognitiveBench y hasta un 15 % en τ²-bench Direct.
 
 ## Limitaciones y advertencias
-
-- Compromiso de especialización: el autor reconoce pérdidas frente al modelo base en modo directo y en suites conversacionales sin pensamiento: IFEval Direct -5,1 %, CognitiveBench v0.3.0 Direct -4,14, τ²-bench Direct -15,0 %, BFCL v4 -3,6 %, BFCL memory_kv -14,8 %, GDP.pdf -5,3 %.
-- Sesgo hacia razonamiento procedimental: el entrenamiento relega deliberadamente el conocimiento enciclopédico, por lo que el modelo puede rendir peor en preguntas factuales o de cultura general.
-- Riesgo de alucinación: no se reportan tasas específicas; las mejoras en "humildad epistémica" son autoinformadas en CognitiveBench y no garantizan ausencia de alucinaciones en producción.
-- Idioma: solo inglés según los metadatos; el rendimiento en castellano no está evaluado.
-- Contexto: la longitud máxima de contexto no se declara explícitamente; el despliegue a 128K se menciona en el contexto de memoria, pero no se confirma como ventana nativa.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo es un release de investigación v0.1 y el autor lo etiqueta como tal.
-- Tasa de fallo residual: aunque se reduce a 13,7 %, sigue habiendo fallos por bucle, truncamiento a 8K o contaminación de script en modo pensamiento; conviene monitorizar en producción.
-- Benchmarks autoinformados: los resultados provienen de la model card del autor y de un benchmark propio (CognitiveBench), sin verificación independiente.
+- Trade-off medible en modo directo: −4,14 puntos en CognitiveBench v0.3.0 Direct, −15,0 % en τ²-bench Direct, −3,6 % en BFCL v4, −14,8 % en BFCL memory_kv, −5,3 % en GDP.pdf y −5,1 % en IFEval Direct respecto al base. No es una mejora universal.
+- Documentado por el autor: en el escenario de mode directo, el modelo es más conciso pero menos preciso; los usos conversacionales y de documentos sin thinking pueden degradarse.
+- Riesgo de alucinación: el enfoque "trivia-free" reduce la retención de conocimiento enciclopédico e impulsa a depender de herramientas; si el usuario no aporta herramientas o memoria externas, el modelo puede dar respuestas incompletas o acudir a conocimiento residual del base.
+- Sesgos: no hay sección de sesgos en la documentación; el modelo base Qwen3.5-4B arrastra los suyos, no auditados en esta ficha.
+- Idioma: solo inglés; usos en castellano u otras lenguas no están evaluados y elevan el riesgo de errores.
+- Contexto: la ventana de 128K se cita para el cálculo de VRAM y la evaluación en 8K/24K; no hay validación pública de contexto efectivo extremo a extremo en otras tareas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se marca como "research release" (v0.1) y el autor recomienda fijar la revisión con --revision v0.1 para reproducibilidad.
+- Caveat de despliegue: las cifras de retención de las variantes cuantizadas son auto-reportadas; el FP8 requiere kernels específicos (vLLM/SGLang) y GPUs Hopper/Ada.
+- Multimodalidad: los tags del Hub indican image-text-to-text, pero el autor no documenta el estado de las capacidades de imagen tras el finetuning; no debe asumirse su funcionamiento en producción.
+- Evaluación propia: los benchmarks principales son CognitiveBench, creada por el mismo autor. Aunque se afirma que las tareas Tier-3 son post-training-unseen, no hay evaluación independiente externa publicada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/johnrobinsn/CogCore-Qwen3.5-4B
+- Repositorio principal: https://huggingface.co/johnrobinsn/CogCore-Qwen3.5-4B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Variante GGUF: https://huggingface.co/johnrobinsn/CogCore-Qwen3.5-4B-GGUF
 - Variante FP8: https://huggingface.co/johnrobinsn/CogCore-Qwen3.5-4B-FP8
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- CognitiveBench: https://johnrobinsn.github.io/cognitive-bench/
+- Demo (Space): https://huggingface.co/spaces/johnrobinsn/CogCore-Qwen3.5-4B-Demo
+- Benchmarks CognitiveBench: https://johnrobinsn.github.io/cognitive-bench/
+- No se han encontrado en la información proporcionada papers, blogs ni repositorios adicionales.

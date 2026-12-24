@@ -2,114 +2,126 @@
 
 ## Resumen
 
-ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ es una version cuantizada en NVFP4 (4 bits en pesos y activaciones) del modelo Qwen3-30B-A3B de Qwen, producida por ThakiCloud mediante llm-compressor con un oneshot GPTQ sobre 1.024 muestras de calibracion. El checkpoint ocupa 18,11 GB en disco frente a los 56,89 GB del original en bf16, una reduccion de 3,14x, y esta pensado para servir en GPUs Blackwell (SM100) con vLLM, donde existe ruta nativa de kernels FP4.
+ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ es una version cuantizada a NVFP4 (4 bits en pesos y activaciones) del modelo MoE Qwen/Qwen3-30B-A3B, desarrollado por Qwen (Alibaba) y cuantizado por ThakiCloud. El checkpoint reduce el tamano en disco de 56,89 GB (bf16) a 18,11 GB, una factor de 3,14x, manteniendo el rendimiento en MMLU practicamente identico al original.
 
-La relevancia de esta ficha no esta tanto en el modelo base, un MoE de Qwen3 ya conocido, como en la publicacion emparejada de dos recetas (GPTQ y RTN) con el mismo ancho de bits y el mismo tamano de fichero, lo que permite medir que aporta realmente la receta cara. El autor documenta resultados de MMLU y GSM8K medidos en H200 y en B200, advierte de que en Hopper no hay aceleracion real (vLLM cae a emulacion Marlin, aproximadamente 0,85x de bf16) y corrige explicitamente una etiqueta anterior de su propia model card sobre el hardware de evaluacion.
+La cuantizacion se realizo con llm-compressor mediante GPTQ oneshot sobre 1.024 muestras de calibracion. La relevancia de esta publicacion reside en que ThakiCloud publica en paralelo una variante RTN (round-to-nearest) con el mismo bit width, lo que permite comparar directamente que aporta la receta GPTQ: aproximadamente 1 punto porcentual de MMLU a cambio de 23.730 s frente a 5.271 s de tiempo de cuantizacion.
 
-La licencia es Apache 2.0, heredada del modelo base, y el formato de pesos es safetensors con compressed-tensors, compatible con endpoints y con el pipeline text-generation de transformers.
+El modelo esta disenado para servirse en GPUs Blackwell (B200, SM100) con el backend nativo FLASHINFER_TRTLLM de vLLM, donde sienta las bases de FP4 en hardware. Es importante senalar que en Hopper (H100/H200) no hay tensor cores FP4 y vLLM recurre a emulacion, lo que segun el autor reduce el rendimiento respecto a bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (qwen3_moe) |
-| Parametros totales | No disponible en la informacion proporcionada (el recuento de parametros del repo no esta verificado y no debe inferirse de el) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el ejemplo de despliegue usa --max-model-len 8192) |
-| Tipos de cuantizacion | NVFP4 (4 bits en pesos y activaciones), GPTQ oneshot con llm-compressor; existen variantes hermanas RTN |
-| Idiomas soportados | Ingles y coreano (segun la model card) |
+| Parametros totales | no disponible (30B segun el nombre del modelo base; no verificado) |
+| Parametros activos | no disponible (3B segun el nombre del modelo base; no verificado) |
+| Longitud de contexto | no disponible para este checkpoint (configuracion recomendada de servicio: 8192 tokens con `--max-model-len`) |
+| Tipos de cuantizacion | NVFP4 (4 bits en pesos y activaciones), GPTQ oneshot con llm-compressor, formato compressed-tensors |
+| Idiomas soportados | ingles y coreano (segun la model card); otros idiomas no evaluados |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors; tamano del repo 18,1 GB |
+| Formato de pesos | safetensors (compressed-tensors) |
+| Tamano en disco | 18,11 GB (frente a 56,89 GB en bf16) |
+| Motor de inferencia recomendado | vLLM 0.27.1 o superior |
+| Hardware objetivo | NVIDIA Blackwell (B200, SM100); en Hopper usa emulacion Marlin |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion del modelo base Qwen/Qwen3-30B-A3B, un transformer de mezcla de expertos (qwen3_moe). La cuantizacion se realizo con llm-compressor aplicando un oneshot GPTQ sobre 1.024 muestras de calibracion, con pesos y activaciones en NVFP4. El proceso de cuantizacion GPTQ requirio 23.730 segundos frente a los 5.271 segundos de la variante RTN, es decir, unas 5,1 horas adicionales de computo.
+El checkpoint hereda la arquitectura del modelo base Qwen3-30B-A3B, que es un transformer de tipo Mixture of Experts (etiqueta `qwen3_moe`). El autor no documenta en la model card detalles sobre tokens de entrenamiento, composicion del dataset ni si el modelo base empeleo RLHF o DPO, por lo que esos datos figuran como no disponibles en esta ficha.
 
-No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni innovaciones de arquitectura propias del checkpoint cuantizado. La innovacion tecnica destacable de esta publicacion es metodologica: el autor verifica explicitamente la ruta de kernels en lugar de asumirla, comprobando en el log de vLLM la linea de backend FLASHINFER_TRTLLM para el MoE NVFP4 en B200 y la ausencia del aviso de falta de soporte nativo de FP4. Tambien publica quantize_meta.json en el repositorio para que los tiempos de cuantizacion puedan comprobarse de forma independiente.
+La innovacion tecnica relevante de este checkpoint es el proceso de cuantizacion. Se aplico GPTQ oneshot mediante llm-compressor sobre 1.024 muestras de calibracion, produce pesos y activaciones a 4 bits en formato NVFP4 (que incluye una escala float de bloque ademas de los valores FP4). La cuantizacion GPTQ requiere 23.730 s de computo, frente a los 5.271 s de la variante RTN del mismo tamano. En hardware Blackwell, vLLM ejecuta este checkpoint mediante el backend FLASHINFER_TRTLLM NvFp4 MoE, sin aviso de fallback a emulacion. El autor advierte expresamente que en Hopper (H200/H100) no existe soporte nativo de FP4 y vLLM emplea emulacion Marlin (weight-only), con un rendimiento medido de aproximadamente 0,85x respecto a bf16 en un modelo distinto al de esta ficha.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline declarado (text-generation).
-- Razonamiento y matematicas: evaluado con GSM8K en modo chain-of-thought, 8-shot y generativo.
-- Conocimiento general: evaluado con MMLU en loglikelihood sobre el conjunto completo (n=14.042).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: la model card declara ingles y coreano; no se han evaluado comportamientos multilingues.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Inferencia acelerada en hardware Blackwell mediante kernels nativos NVFP4 en vLLM.
+- Generacion de texto conversacional en ingles y coreano, segun la model card.
+- Razonamiento y matematicas: evaluado con GSM8K-CoT en modo generativo 8-shot, con resultado de 0,8878 (estricto) en H200 y 0,8946/0,8961 en B200.
+- Conocimiento general: evaluado con MMLU (loglikelihood, n=14.042), con resultado de 0,7743 en H200 y 0,7643 en B200.
+- Soporte de tool calling / function calling y agentes: no evaluado ni declarado en la model card. Se indica como no disponible.
+- Capacidades multilingues: solo se declaran ingles y coreano; no se ha medido el rendimiento en otros idiomas.
+- Modo thinking: no declarado en la model card. No disponible.
+- Vision y audio: no disponible.
+- Ejecucion en vLLM: compatible con el pipeline `text-generation` y con endpoints compatibles, segun las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Despliegue de inferencia en GPUs Blackwell (B200): el checkpoint esta construido para SM100 y vLLM lo ejecuta con el backend FLASHINFER_TRTLLM, sin avisos de emulacion. Es el escenario para el que la publicacion tiene sentido, ya que ahi se obtiene la ruta nativa FP4.
-- Servicio de chat conversacional con requisitos de memoria ajustados: el checkpoint reduce la huella de 56,89 GB a 18,11 GB, lo que permite alojar el modelo en GPUs con menos memoria que las necesarias para bf16, siempre que el hardware sea Blackwell.
-- Evaluacion comparativa de recetas de cuantizacion: al publicarse junto a la variante RTN del mismo tamano, sirve para decidir si la diferencia de aproximadamente 1 punto de MMLU en H200 (o 0,24 puntos frente a RTN en B200) justifica el coste de cuantizacion adicional.
-- Investigacion sobre eficiencia energetica en decodificacion: el autor mide 46,8 tok/J para RTN NVFP4 frente a 27,4 tok/J para bf16 en B200 con carga dominada por decodificacion, lo que hace del modelo un punto de partida para estudios de consumo en serving.
-- Integracion en pipelines de transformers: al usar safetensors y compressed-tensors con library_name transformers, puede cargarse en flujos existentes de Hugging Face sin cambios de formato.
-- Despliegue mediante vLLM OpenAI-compatible: el ejemplo de la model card (vllm serve con --max-model-len 8192) permite exponer el modelo como endpoint compatible con la API de OpenAI.
-- Advertencia de uso: no es adecuado para despliegues en Hopper (H200/H100), donde vLLM cae a emulacion Marlin con un rendimiento de aproximadamente 0,85x de bf16; en SM90 el formato recomendado es FP8.
+- Servicio de generacion de texto en produccion sobre Blackwell: el checkpoint permite desplegar Qwen3-30B-A3B con vLLM (`vllm serve ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ --max-model-len 8192`) consumiendo 18,11 GB frente a 56,89 GB en bf16, lo que permite alojarlo en una unica B200 con menos presion de memoria y con backend nativo FLASHINFER_TRTLLM.
+- Evaluacion de cuantizacion GPTQ frente a RTN: al existir una variante RTN espejo publicada por el mismo autor con igual tamano y bit width, este checkpoint sirve como referencia para decidir si la diferencia de aproximadamente 1 punto en MMLU justifica 5,1 horas adicionales de cuantizacion.
+- Razonamiento aritmetico y problemas de palabras: el resultado de GSM8K-CoT estricto (0,8878 en H200, 0,8946-0,8961 en B200) permite usar el modelo en tareas de resolucion de problemas matematicos con cadena de pensamiento, con la cautela de que las diferencias frente a bf16 no son estadisticamente separables del ruido de muestreo.
+- Inferencia con restricciones de VRAM en centros de datos con B200: el formato NVFP4 con backend nativo busca optimizar el consumo energetico de decodificacion; el autor reporta 46,8 tok/J para la variante RTN frente a 27,4 tok/J para bf16 en una carga decode-dominant (con la advertencia de que la saturacion del GPU no era completa).
+- Prototipado de pipelines de IA generativa en ingles y coreano: el modelo declara soporte para ambos idiomas, por lo que es adecuado para asistentes conversacionales o generacion de contenido en estos idiomas, si bien el rendimiento especifico por idioma no ha sido medido.
+- Referencia para investigacion en cuantizacion FP4: la publicacion de dos recetas (GPTQ y RTN) con metricas medidas bajo el mismo GPU, motor y harness (H200, vLLM 0.27.1, lm-eval 0.4.12, conjuntos completos, sin `--limit`) facilita la reproducibilidad de estudios sobre cuantizacion a 4 bits en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor. La model card incluye una correccion fechada el 2026-12-14: las primeras cifras se obtuvieron en una H200 y no en una B200 como indicaba una version anterior de la tarjeta. En Hopper no hay tensor cores FP4, por lo que vLLM ejecuto el checkpoint por una ruta de dequantizacion.
+Los datos siguientes proceden de la model card. Todas las filas se ejecutaron sobre el mismo hardware, motor y harness, por lo que las columnas son comparables entre si.
 
-H200 (Hopper), vLLM 0.27.1, lm-eval 0.4.12, conjuntos completos, 1 ejecucion por build:
+Mediciones en H200 (Hopper, vLLM 0.27.1, lm-eval 0.4.12, conjuntos completos, 1 ejecucion por build):
 
-| Build | Receta | Tamano | MMLU | GSM8K (strict) |
+| Build | Receta | Tamano | MMLU | GSM8K (estricto) |
 |---|---|---|---|---|
 | Qwen/Qwen3-30B-A3B (bf16) | — | 56,89 GB | 0,7779 | 0,8741 |
-| Este modelo | llm-compressor, GPTQ | 18,11 GB | 0,7743 (−0,36 pp) | 0,8878 |
-| ThakiCloud/Qwen3-30B-A3B-NVFP4-RTN | llm-compressor, RTN | 18,11 GB | 0,7676 (−1,03 pp) | 0,8999 |
-| RedHatAI/Qwen3-30B-A3B-NVFP4 | RTN | 16,88 GB | 0,7675 (−1,04 pp) | 0,8939 |
+| ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ | llm-compressor, GPTQ | 18,11 GB | 0,7743 (-0,36 pp) | 0,8878 |
+| ThakiCloud/Qwen3-30B-A3B-NVFP4-RTN | llm-compressor, RTN | 18,11 GB | 0,7676 (-1,03 pp) | 0,8999 |
+| RedHatAI/Qwen3-30B-A3B-NVFP4 | RTN | 16,88 GB | 0,7675 (-1,04 pp) | 0,8939 |
 
-B200 (SM100, backend FLASHINFER_TRTLLM), vLLM 0.27.1, lm-eval 0.4.12, conjuntos completos, 2 ejecuciones por build (MMLU identico entre ejecuciones; error estandar del harness ±0,0034):
+Correccion publicada por el autor el 2026-12-14: las filas anteriores se etiquetaron en su momento como ejecutadas en B200, pero se realizaron en H200. Al remedir en una B200 (SM100, backend FLASHINFER_TRTLLM NVFP4 MoE, vllm-openai v0.27.1, lm-eval 0.4.12, 2 ejecuciones por build):
 
-| Build | MMLU | GSM8K-CoT (strict) |
+| Build | MMLU (B200) | GSM8K-CoT estricto (B200) |
 |---|---|---|
 | bf16 | 0,7779 | 0,8757 |
-| GPTQ (este modelo) | 0,7643 | 0,8946 / 0,8961 |
+| GPTQ (este checkpoint) | 0,7643 | 0,8946 / 0,8961 |
 | RTN | 0,7619 | 0,8438 |
 | RedHatAI/Qwen3-30B-A3B-NVFP4 | 0,7611 | 0,8954 |
 
-Lectura que hace el autor: en H200, MMLU es estadisticamente indistinguible de bf16 (−0,36 pp, z = −0,8), mientras que RTN pierde cerca de un punto (−1,03 pp, z = −2,2). En B200, GPTQ queda 1,36 pp por debajo de bf16 y 0,24 pp por encima de RTN. El autor advierte que no reclama mejora en matematicas por la cuantizacion: GSM8K es superior a bf16 en todos los builds de 4 bits, pero z oscila entre 1,1 y 2,1 sobre 1.319 muestras generativas, lo que no es separable del ruido de muestreo; la afirmacion defendible es ausencia de degradacion medible en GSM8K. Tambien indica que su build RTN reproduce RedHatAI dentro de 0,01 pp de MMLU en H200.
+El autor anota un error estandar del harness de +/-0,0034 en MMLU. En Blackwell, GPTQ queda 1,36 pp por debajo de bf16 y 0,24 pp por encima de RTN. Los valores z en H200 tratan las ejecuciones como independientes, lo que el autor considera conservador porque el conjunto de evaluacion es compartido.
 
-Eficiencia energetica en B200, carga dominada por decodificacion, solo potencia de GPU: bf16 27,4 tok/J; RTN NVFP4 46,8 tok/J. El autor retira cualquier afirmacion de throughput de esa ejecucion porque la GPU no estaba saturada (utilizacion del 54 al 85 por ciento, prompts de 29 tokens).
+Consumo energetico (single B200, carga decode-dominant, solo GPU, host y refrigeracion excluidos):
+
+| Build | tok/J |
+|---|---|
+| bf16 | 27,4 |
+| RTN NVFP4 | 46,8 |
+
+El autor advierte que en esa ejecucion el throughput no estaba saturado (utilizacion de GPU entre 54 % y 85 %, prompts de 29 tokens) y retira cualquier afirmacion de throughput basada en ella.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra explicita; el checkpoint ocupa 18,11 GB en disco, frente a 56,89 GB del bf16, lo que da una referencia de la reduccion de memoria.
-- GPU recomendadas: B200 (SM100) para la ruta nativa NVFP4 con backend FLASHINFER_TRTLLM en vLLM 0.27.1. H200/H100 (SM90) ejecutan el checkpoint mediante emulacion Marlin con aproximadamente 0,85x de bf16, es decir, mas lento; el autor no lo recomienda en Hopper y senala FP8 como formato ganador en SM90.
-- Cabe en GPU consumer: no disponible en la informacion proporcionada.
-- Opciones de despliegue: vLLM (comando de ejemplo: vllm serve ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ --max-model-len 8192) y transformers con compressed-tensors. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor retira explicitamente cualquier cifra de throughput de su ejecucion de energia por falta de saturacion.
+- VRAM estimada: el repositorio ocupa 18,1 GB; el autor no publica una cifra de VRAM de inferencia. Como referencia, el peso del checkpoint es de 18,11 GB y en bf16 ascendia a 56,89 GB.
+- GPU objetivo: NVIDIA Blackwell (B200, SM100) con backend FLASHINFER_TRTLLM NVFP4 MoE en vLLM 0.27.1. Verificado sin aviso de fallback a emulacion.
+- Hopper (H100/H200): vLLM recurre a emulacion Marlin (weight-only). El autor reporta que la emulacion rendia aproximadamente 0,85x respecto a bf16 en un modelo distinto (Qwen3.6-27B denso, H200 NVL), y no recomienda NVFP4 en SM90, donde la opcion que gana es FP8.
+- Guias de consumo y tarjetas de consumo (RTX 4090, etc.): no disponible en la informacion proporcionada. El checkpoint esta pensado para Blackwell y no se documenta soporte en otras arquitecturas.
+- Despliegue: vLLM (`vllm serve ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ --max-model-len 8192`). No se documenta despliegue en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible de forma fiable. El autor retira expresamente las afirmaciones de throughput de sus mediciones de consumo por no estar saturadas.
+- Comprobacion en el log de servicio: debe aparecer la linea `Using 'FLASHINFER_TRTLLM' NvFp4 MoE backend`. Si aparece MARLIN o un aviso de falta de soporte nativo, se esta midiendo emulacion, no FP4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Receta | Tamano | MMLU (H200) | MMLU (B200) | GSM8K strict (H200) | Licencia |
+| Modelo | Tamano en disco | MMLU (H200) | MMLU (B200) | GSM8K estricto (H200) | Receta | Licencia |
 |---|---|---|---|---|---|---|
-| Qwen/Qwen3-30B-A3B (bf16) | — | 56,89 GB | 0,7779 | 0,7779 | 0,8741 | Apache 2.0 |
-| Este modelo (NVFP4-GPTQ) | GPTQ | 18,11 GB | 0,7743 | 0,7643 | 0,8878 | Apache 2.0 |
-| ThakiCloud/Qwen3-30B-A3B-NVFP4-RTN | RTN | 18,11 GB | 0,7676 | 0,7619 | 0,8999 | Apache 2.0 |
-| RedHatAI/Qwen3-30B-A3B-NVFP4 | RTN | 16,88 GB | 0,7675 | 0,7611 | 0,8939 | no disponible en la informacion proporcionada |
+| Qwen/Qwen3-30B-A3B (bf16) | 56,89 GB | 0,7779 | 0,7779 | 0,8741 | — | Apache 2.0 (modelo base) |
+| ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ | 18,11 GB | 0,7743 | 0,7643 | 0,8878 | GPTQ | Apache 2.0 |
+| ThakiCloud/Qwen3-30B-A3B-NVFP4-RTN | 18,11 GB | 0,7676 | 0,7619 | 0,8999 | RTN | Apache 2.0 |
+| RedHatAI/Qwen3-30B-A3B-NVFP4 | 16,88 GB | 0,7675 | 0,7611 | 0,8939 | RTN | no disponible en la informacion proporcionada |
 
-Los cuatro builds comparten modelo base y, por tanto, arquitectura y contexto; la comparativa se centra en receta de cuantizacion, tamano y calidad medida. El checkpoint de RedHatAI es 1,23 GB mas pequeno que los de ThakiCloud, diferencia que el autor no explica en la informacion disponible.
+Notas: en H200, la brecha MMLU del checkpoint GPTQ frente a bf16 es de -0,36 pp (z = -0,8, considerada estadisticamente indistinguible por el autor) y frente a RTN de aproximadamente 1 pp. El autor reproduce el modelo de RedHatAI con su RTN propio hasta 0,01 pp de MMLU, lo que usaron para concluir que la receta de RedHatAI es RTN y no GPTQ.
 
 ## Limitaciones y advertencias
 
-- Solo es una ventaja en Blackwell: en Hopper (H200/H100) vLLM usa emulacion Marlin a aproximadamente 0,85x de bf16, mas lenta que el modelo sin cuantizar.
-- La evaluacion cubre unicamente MMLU y GSM8K; el autor declara explicitamente que no ha evaluado codigo, comportamiento multilingue ni contexto largo, y que no reclama nada sobre ellos.
-- Las cifras de MMLU en B200 muestran una caida de 1,36 pp respecto a bf16, mayor que la observada en H200; conviene no extrapolar los resultados de Hopper a Blackwell.
-- El autor corrigio una version anterior de la tarjeta que atribuia las mediciones a una B200 cuando se habian hecho en una H200; las afirmaciones de "estadisticamente indistinguible" y de coincidencia a 0,01 pp con RedHatAI aplican solo a las ejecuciones en H200.
-- No se reclama mejora en matematicas: las diferencias en GSM8K no son separables del ruido de muestreo.
-- La medicion de eficiencia energetica se hizo con la GPU sin saturar, por lo que no debe usarse para inferir throughput.
-- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
-- Idiomas: la model card declara ingles y coreano; no hay evaluacion de calidad por idioma.
-- Licencia Apache 2.0, permisiva para uso comercial, heredada del modelo base; conviene verificar las condiciones del modelo base Qwen/Qwen3-30B-A3B.
-- En produccion, comprobar en el log de vLLM la linea de backend FLASHINFER_TRTLLM; si aparece MARLIN o un aviso de falta de soporte nativo de FP4, se esta midiendo emulacion y no FP4.
+- Restriccion de hardware: el soporte nativo FP4 es solo para Blackwell (SM100). En Hopper el checkpoint se ejecuta mediante emulacion Marlin, mas lenta que bf16 (aproximadamente 0,85x en un modelo distinto). NVFP4 no es una ventaja de velocidad en SM90; el autor recomienda FP8 en esa generacion.
+- Diferencia de calidad en Blackwell: en B200, el MMLU de GPTQ es 1,36 pp inferior al de bf16 (0,7643 frente a 0,7779), y solo 0,24 pp por encima de RTN. Las afirmaciones de "estadisticamente indistinguible" aplican solo a las ejecuciones en H200.
+- GSM8K no debe interpretarse como mejora: el autor senala que el GSM8K superior al bf16 en todos los builds de 4 bits no es separable del ruido de muestreo (z entre 1,1 y 2,1 sobre 1.319 muestras generativas). La afirmacion defendible es ausencia de degradacion medible en GSM8K.
+- Evaluacion incompleta: no se han evaluado codigo, capacidades multilingues ni comportamiento en contexto largo. Cualquier uso en esos ambitos carece de validacion por parte del autor.
+- Idiomas: solo se declaran ingles y coreano. No hay datos de rendimiento por idioma.
+- Riesgo de alucinacion y sesgos: no hay informacion especifica en la model card. Se aplican los sesgos heredados del modelo base Qwen3-30B-A3B y el riesgo generico de alucinacion en modelos de lenguaje, que no se ha medido para este checkpoint.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-30B-A3B para confirmar la compatibilidad.
+- Naturaleza experimental del ecosistema FP4: el propio autor documenta una correccion de etiquetado de hardware (H200 frente a B200) en versiones anteriores de la model card, lo que sugiere que las cifras pueden cambiar conforme se validen nuevos backends y versiones de vLLM.
+- Reproducibilidad dependiente del motor: las metricas dependen de vLLM 0.27.1 y lm-eval 0.4.12. Versiones distintas del motor pueden resolver el kernel de forma distinta (emulacion frente a nativo) y cambiar tanto rendimiento como resultados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ
+- Hugging Face: https://huggingface.co/ThakiCloud/Qwen3-30B-A3B-NVFP4-GPTQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- Variante hermana RTN: https://huggingface.co/ThakiCloud/Qwen3-30B-A3B-NVFP4-RTN
-- Checkpoint NVFP4 de RedHatAI: https://huggingface.co/RedHatAI/Qwen3-30B-A3B-NVFP4
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Variante RTN del mismo autor: https://huggingface.co/ThakiCloud/Qwen3-30B-A3B-NVFP4-RTN
+- Modelo comparable de RedHatAI: https://huggingface.co/RedHatAI/Qwen3-30B-A3B-NVFP4
+- Repositorio llm-compressor (mencionado en la model card): no se proporciona URL en la informacion disponible
+- vLLM (motor de inferencia recomendado): no se proporciona URL en la informacion disponible
+- Articulos, blogs y demos: no disponible en la informacion proporcionada

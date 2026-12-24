@@ -2,91 +2,81 @@
 
 ## Resumen
 
-Neurobrix/Sana_1600M_4Kpx_BF16_diffusers-nbx es una conversión al formato NBX (Neurobrix) del modelo de generación de imágenes Sana 1600M en su variante de 4Kpx y precisión BF16, originalmente publicado por Efficient-Large-Model. El modelo base Sana es un transformer de difusión de tipo linear-attention diseñado para síntesis text-to-image de alta resolución con un coste computacional reducido frente a los modelos de difusión clásicos basados en U-Net. La variante NBX añade kernels Triton y un runtime de inferencia local propio, orientado a despliegue en hardware de consumo sin depender de los stacks estándar de PyTorch/diffusers.
+Sana_1600M_4Kpx_BF16_diffusers-nbx es una adaptación del modelo de difusión texto-a-imagen Sana 1600M 4Kpx (BF16) de Efficient-Large-Model, publicada por Neurobrix bajo su propia librería de inferencia local (`neurobrix`) en formato NBX. El modelo hereda la arquitectura Sana, diseñada para generar imágenes de alta resolución (hasta 4K de superficie en píxeles) con un coste computacional muy inferior al de los modelos de difusión convencionales de tamaño comparable.
 
-La relevancia del modelo radica en su relación calidad/tamaño: con aproximadamente 1600 millones de parámetros y soporte nativo para resoluciones de hasta 4K píxeles, permite generar imágenes de alta fidelidad en GPUs de gama media. La versión NBX se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) en Hugging Face, y un repositorio de 35,6 GB en precisión BF16.
+La relevancia de esta ficha está en que el artefacto empaqueta el modelo base en un runtime con kernels Triton específicos para inferencia local, lo que apunta a despliegue en GPU de consumo sin depender de la pila estándar de Diffusers. El repo ocupa 45,3 GB, está restringido (gated) y su licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+No se dispone de datos publicados en la información proporcionada sobre el número exacto de parámetros activos, los idiomas soportados ni resultados de benchmarks.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión con atención lineal (Sana) |
-| Parametros totales | Aproximadamente 1600 M (según nombre del modelo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | BF16 (única precisión publicada en este repo) |
-| Idiomas soportados | No disponible (prompts en inglés presumiblemente, no confirmado) |
+| Arquitectura | modelo de difusión texto-a-imagen (familia Sana), pesos en BF16 |
+| Parámetros totales | aproximadamente 1.600 M (según denominación del modelo base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto generativo) |
+| Tipos de cuantización | no disponible; el checkpoint nbx se publica en BF16 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NBX (formato propietario Neurobrix), derivado de diffusers BF16 |
-| Tamaño del repositorio | 35,6 GB |
-| Pipeline | text-to-image |
-| Librería | neurobrix |
-| Modelo base | Efficient-Large-Model/Sana_1600M_4Kpx_BF16_diffusers |
-| Acceso | Restringido (gated) |
+| Formato de pesos | formato propietario NBX de la librería `neurobrix` (repo de 45,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-Sana es una familia de modelos de difusión que sustituye la atención cuadrática estándar de los transformers de difusión por atención lineal (linear attention), reduciendo la complejidad computacional de O(N²) a O(N) respecto al número de tokens de la imagen. Esto permite entrenar e inferir a resoluciones muy altas (hasta 4K píxeles) con un coste de memoria y cómputo notablemente inferior al de modelos equivalentes basados en U-Net o DiT con atención completa. El modelo utiliza un VAE de espacio latente de alta compresión (deep compression autoencoder) que reduce el número de tokens latentes, lo que contribuye a la eficiencia en resoluciones grandes.
+El artefacto deriva de `Efficient-Large-Model/Sana_1600M_4Kpx_BF16_diffusers`, un modelo de difusión texto-a-imagen de la familia Sana de NVIDIA/Efficient-Large-Model. Sana emplea un transformer de difusión compacto con atención lineal y compresión de tokens latentes, lo que permite generar resoluciones altas (hasta 4096 px² por dimensión de área) con una huella de parámetros de aproximadamente 1.600 M.
 
-La variante NBX de Neurobrix es una conversión del checkpoint original en BF16 a su formato propietario, con kernels Triton optimizados para inferencia local. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o fine-tuning preferencial. Tampoco se especifica si el proceso de conversión a NBX introduce cambios en los pesos o solo en el formato de empaquetado.
+Neurobrix no documenta en la información disponible el proceso de entrenamiento original, el número de tokens de imagen-texto utilizados, la composición del dataset ni si hubo etapas de ajuste fino, RLHF o DPO. La transformación principal respecto al modelo base es el empaquetado en formato NBX con kernels Triton para infraestructura local de inferencia, orientado a reducir dependencias y permitir despliegue offline. No se publican detalles del procedimiento de conversión, cuantización adicional ni métricas de fidelidad frente al checkpoint original.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image a resoluciones de hasta 4K píxeles (4Kpx).
-- Adecuado para síntesis de imágenes de alta fidelidad con prompts textuales.
-- Inferencia local mediante runtime Neurobrix con kernels Triton.
-- Precisión BF16 para equilibrio entre calidad y uso de memoria.
-- No se documentan capacidades de edición de imagen, inpainting, outpainting, control de estructura (ControlNet) ni condicionamiento por imagen en esta variante.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (es un modelo de imagen, no de lenguaje).
-- Capacidades multilingües de prompt: no disponibles/confirmadas.
+- Generación de imágenes a partir de prompts de texto en resolución alta, con el modelo base diseñado para una superficie de hasta 4K píxeles.
+- Inferencia local acelerada mediante kernels Triton en la librería `neurobrix`.
+- Compatibilidad con el pipeline Hugging Face `text-to-image`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada ni audio.
+- No se documenta soporte multilingüe específico de prompts.
 
 ## Casos de uso
 
-- Generación de arte conceptual y assets para videojuegos: el modelo puede producir imágenes de alta resolución (hasta 4K) que sirven como texturas, fondos o ilustraciones de referencia, aprovechando la eficiencia de la atención lineal para reducir tiempos de generación frente a modelos de difusión estándar.
-- Prototipado rápido de material gráfico para marketing: permite generar banners, ilustraciones y fondos de alta resolución en local, sin depender de APIs externas, lo que facilita iteración rápida en equipos con GPUs de gama media.
-- Síntesis de imágenes para investigación en visión por computador: la resolución 4K y la licencia Apache 2.0 lo hacen útil para generar datasets sintéticos de entrenamiento o validación en tareas de detección y segmentación.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse localmente con el runtime Neurobrix, los prompts y las imágenes generadas no salen del entorno del usuario, lo que es relevante en sectores regulados.
-- Creación de contenido para publicaciones y medios digitales: generación de ilustraciones de alta resolución para artículos, portadas o redes sociales, con control total sobre el pipeline de inferencia.
-- Evaluación comparativa de runtimes de inferencia: la variante NBX con kernels Triton permite medir rendimiento y consumo de memoria frente a implementaciones diffusers estándar del mismo modelo base, útil para ingeniería de infraestructura de IA.
+- Prototipado de arte conceptual en escritorio: desarrollo de ilustraciones e ideas visuales con un modelo de ~1.600 M de parámetros ejecutado localmente mediante NBX/Triton, lo que reduce la dependencia de APIs externas.
+- Generación de texturas y assets de alta resolución: la variante 4Kpx permite producir imágenes grandes para videojuegos, web o impresión sin reescalado agresivo posterior.
+- Pipelines offline en entornos sin salida a internet: el formato NBX y los kernels Triton facilitan despliegue en máquinas aisladas con una sola dependencia.
+- Experimentación académica en modelos de difusión compactos: útil como referencia para comparar la familia Sana con SDXL o PixArt en condiciones de VRAM controladas.
+- Generación de variaciones visuales para marketing digital: creación de bocetos y mockups por lotes en una workstation con GPU consumer.
+- Investigación en optimización de inferencia: el paquete nbx permite evaluar el rendimiento de kernels Triton frente a la ejecución estándar de Diffusers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio de Hugging Face no incluye métricas de FID, CLIP score ni comparativas cuantitativas con otros modelos de difusión.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 35,6 GB en BF16, lo que sugiere que la inferencia completa en BF16 requiere del orden de 16-32 GB de VRAM según el tamaño de lote y la resolución. La generación a 4Kpx incrementa notablemente el uso de memoria respecto a resoluciones menores.
-- GPU recomendadas: no especificadas en la información proporcionada. Por tamaño del modelo (1600M) y precisión BF16, GPUs con 24 GB o más (RTX 3090, RTX 4090, A100, H100) son candidatas razonables, pero no hay confirmación oficial.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente viable en RTX 4090 (24 GB) para resoluciones moderadas, pero no hay datos oficiales.
-- Opciones de despliegue: runtime Neurobrix con kernels Triton (librería `neurobrix`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos de difusión de imagen en estos formatos).
+- VRAM estimada: no disponible en la ficha; por el tamaño del repo (45,3 GB) y los pesos BF16 de un modelo de ~1.600 M, el checkpoint incluye componentes adicionales (VAE, text encoder, verificación o variantes) cuyo desglose no se detalla.
+- GPU recomendadas: no disponible.
+- Cabida en GPU consumer: no disponible; se presume orientado a estaciones locales por la descripción `local-inference` y el uso de Triton.
+- Opciones de despliegue: librería `neurobrix` (runtime propio). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que por otra parte no aplican a modelos de difusión de imagen.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Neurobrix/Sana_1600M_4Kpx_BF16_diffusers-nbx | ~1600 M | Hasta 4Kpx | Apache 2.0 | Gated en HF, formato NBX |
-| Efficient-Large-Model/Sana_1600M_4Kpx_BF16_diffusers (base) | ~1600 M | Hasta 4Kpx | Apache 2.0 | Público en HF, formato diffusers |
-| Modelos de difusión tipo SDXL | ~2600 M (UNet) | 1024 px nativo | CreativeML OpenRAIL++-M | Público en HF |
-| FLUX.1-schnell | ~12 000 M | Hasta ~2 MP | Apache 2.0 | Público en HF |
+| Modelo | Parámetros | Resolución objetivo | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Sana_1600M_4Kpx_BF16_diffusers-nbx (Neurobrix) | ~1.600 M | hasta 4K px | Apache 2.0 | NBX (Triton) | gated |
+| Sana_1600M_4Kpx_BF16_diffusers (modelo base) | ~1.600 M | hasta 4K px | Apache 2.0 | Diffusers safetensors | público |
+| No disponible para modelos alternativos concretos | — | — | — | — | — |
 
-La comparativa se limita a datos estructurales; no hay benchmarks disponibles para comparar calidad de generación. La principal diferencia de la variante NBX frente al modelo base es el formato de pesos y el runtime (Neurobrix/Triton frente a diffusers/PyTorch), no la arquitectura.
+La única comparación respaldada por la información proporcionada es con su modelo base, del que hereda arquitectura y licencia; la diferencia estriba en el formato NBX con kernels Triton frente al empaquetado estándar de Diffusers.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede bloquear pipelines automatizados.
-- Formato propietario NBX: no es compatible directamente con diffusers, ComfyUI ni otros ecosistemas estándar; requiere el runtime `neurobrix`.
-- Tamaño del repositorio elevado (35,6 GB): la descarga y el almacenamiento pueden ser problemáticos en entornos con disco limitado.
-- Precisión única BF16: no se ofrecen variantes cuantizadas (FP8, INT8, GGUF) en este repositorio, lo que limita el despliegue en GPUs con poca VRAM.
-- Riesgo de alucinación visual y sesgos: como todo modelo de difusión entrenado con datos web, puede reproducir sesgos de género, etnia y estereotipos, y generar contenido no fiel al prompt. No se documentan filtros de seguridad específicos.
-- Idiomas de prompt no confirmados: la información no especifica si el codificador de texto subyacente soporta prompts en castellano u otros idiomas distintos del inglés.
-- Sin datos de benchmarks ni de licencia de uso comercial más allá de Apache 2.0: aunque Apache 2.0 permite uso comercial, conviene verificar las condiciones del modelo base y del acceso gated.
-- No se documentan capacidades de edición, control estructural ni condicionamiento por imagen, lo que limita su uso a generación pura text-to-image.
+- Sesgos conocidos: no documentados en la información disponible; todo modelo texto-a-imagen hereda sesgos del dataset de entrenamiento.
+- Riesgo de alucinación visual: no aplica en sentido textual, pero pueden aparecer artefactos, anatomías incorrectas o contenido incoherente en prompts ambiguos.
+- Limitaciones de idioma: no se especifican idiomas soportados en los metadatos.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso al repositorio en Hugging Face está restringido (gated) y exige aceptar condiciones.
+- Dependencia de la librería `neurobrix`: el formato NBX no es estándar y limita la portabilidad a otros runtimes (Diffusers, ComfyUI, etc.).
+- Tamaño del repositorio (45,3 GB): requiere almacenamiento considerable y el proceso de descarga puede verse afectado por la restricción de acceso.
+- Sin métricas publicadas de calidad ni de rendimiento frente al modelo base; no se garantiza equivalencia numérica tras la conversión.
 
 ## Enlaces
 
-- Hugging Face (variante NBX): https://huggingface.co/Neurobrix/Sana_1600M_4Kpx_BF16_diffusers-nbx
-- Modelo base en Hugging Face: https://huggingface.co/Efficient-Large-Model/Sana_1600M_4Kpx_BF16_diffusers
-- Repositorio oficial de Sana (referencia del modelo base): no disponible en la información proporcionada
-- Paper de Sana: no disponible en la información proporcionada
-- Documentación del runtime Neurobrix: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/Neurobrix/Sana_1600M_4Kpx_BF16_diffusers-nbx
+- Modelo base: https://huggingface.co/Efficient-Large-Model/Sana_1600M_4Kpx_BF16_diffusers

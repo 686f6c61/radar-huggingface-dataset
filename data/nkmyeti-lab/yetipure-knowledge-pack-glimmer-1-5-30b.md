@@ -2,98 +2,105 @@
 
 ## Resumen
 
-`nkmyeti-lab/yetipure-knowledge-pack-glimmer-1.5-30b` no es un modelo de lenguaje en sentido estricto, sino un paquete de conocimiento (knowledge pack) para el modelo Muse Glimmer 1.5 de 30 000 millones de parametros. Lo publica el usuario nkmyeti-lab bajo licencia MIT y su funcion es registrar una tabla de pares "parafraseo + respuesta" que, cuando una consulta coincide con un hecho registrado, fuerza la emision de los tokens de respuesta mediante `logit_bias` en llama-server.
+YetiPure Knowledge Pack Glimmer 1.5 30B es un paquete de conocimiento específico para el modelo Muse Glimmer 1.5, publicado por el usuario nkmyeti-lab en Hugging Face. No es un modelo de lenguaje entrenado desde cero, sino un componente de tipo *knowledge pack* que combina una tabla de hechos y alias con un mecanismo de sesgo de logits (logit_bias) aplicado sobre un servidor llama.cpp en ejecución.
 
-El repositorio incluye el codigo cliente (`glimmer15_knowledge_pack.py`), un fichero de hechos (`knowledge_pack.json`), un adaptador con los identificadores de token validados (`adapter_glimmer15.json`) y un test de autocomprobacion en CPU. La aportacion tecnica principal es documentar que, en Glimmer 1.5, la correccion simultanea de todos los tokens de respuesta a traves de chat completions falla (0/13 a cualquier fuerza entre 2,5 y 15), mientras que la correccion escalonada sobre el endpoint raw `/completion` alcanza 13/13 con fuerza 10.
+El problema que resuelve es la inyección de hechos deterministas en un modelo ya entrenado sin necesidad de reentrenamiento ni fine-tuning: el usuario registra pares de pregunta y respuesta en un archivo JSON y el helper se encarga de redirigir la generación cuando la consulta coincide con una entrada registrada, dejando pasar la petición sin modificar cuando no hay coincidencia.
 
-Es relevante porque muestra un patron de inyeccion de conocimiento determinista y de bajo coste (sin reentrenamiento ni fine-tuning) especifico para modelos con canal de razonamiento, y porque documenta un fallo concreto de interaccion entre `logit_bias` y el canal de reasoning que afecta a cualquier implementacion que asuma el comportamiento de modelos sin reasoning.
+Es relevante por su enfoque pragmático y ligero: requiere únicamente un GGUF del modelo base (Muse Glimmer 1.5, del que no se detallan parámetros en la información disponible más allá de la referencia "30b" en el identificador), un servidor llama-server con soporte Jinja y una pequeña librería Python. Los resultados medidos por el autor son 13/13 en aciertos de redirección y 7/7 en no interferencia sobre consultas fuera de tabla.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (el paquete no define arquitectura; el modelo base Muse Glimmer 1.5 usa un canal de razonamiento separado del contenido) |
-| Parametros totales | 30 000 millones (segun el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | No disponible |
+| Arquitectura | Paquete de conocimiento (tabla de hechos con logit_bias por token sobre un modelo base Muse Glimmer 1.5); no es un modelo independiente |
+| Parámetros totales | No disponible (el identificador del repo indica 30B referidos al modelo base, sin confirmación en la model card) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF; el autor reporta mediciones con UD-Q4_K_XL |
-| Idiomas soportados | Ingles (en) y japones (ja) |
+| Tipos de cuantización | No disponible (la medición se hizo sobre Muse Glimmer 1.5 UD-Q4_K_XL, pero no es una cuantización del pack) |
+| Idiomas soportados | Inglés (en), japonés (ja) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (el paquete en si son ficheros JSON y Python; no contiene pesos) |
+| Formato de pesos | No aplica (el pack incluye JSON y Python; el modelo base usa GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ni modifica pesos. Su mecanismo es un router de hechos: cada entrada de `knowledge_pack.json` define un `prompt`, una lista de `aliases` (parafraseos) y una `answer`, ademas de `negatives` que no deben rutear. Cuando una consulta coincide con un alias registrado, el cliente envia la peticion al endpoint raw `/completion` de llama-server con un prompt del tipo `"<consulta>\n答えは"` y aplica `logit_bias` unicamente al siguiente token de la respuesta, un paso cada vez, con fuerza recomendada 10. Tras el tramo sesgado se emiten dos tokens finales sin sesgo para que la respuesta cierre de forma natural (por ejemplo, "麦茶です。").
+El componente no tiene entrenamiento. Su funcionamiento se basa en un mecanismo de *logit_bias* aplicado token a token sobre el endpoint `/completion` de llama-server, con una fuerza de 10. El helper consulta `/tokenize` para obtener los IDs de los tokens de la respuesta y los cachea en `adapter_glimmer15.json`; el vocabulario del modelo base tiene 202.048 entradas.
 
-La innovacion tecnica documentada es la correccion escalonada (stepwise) frente a la correccion simultanea. En Glimmer 1.5, un diccionario `logit_bias` que cubra todos los tokens de la respuesta en una llamada de chat completions es absorbido por el canal de razonamiento: el autor mide 0/13 aciertos en fuerzas 2,5, 10 y 15, y a fuerza 15 obtiene 13/13 de longitud agotada con contenido vacio. La ruta raw `/completion` con sesgo token a token alcanza 13/13 a fuerza 10 y 15. En caso de fallo del router no se aplica sesgo alguno (pass-through), lo que produce un rechazo 7/7 identico a la linea base sin correccion.
-
-El paquete depende de la variable `reasoning_effort` de llama-server (renombrada desde `reasoning_strength` en Glimmer 1.0; el nombre antiguo se ignora silenciosamente y toma el valor por defecto `xhigh`). Los identificadores de token de respuesta son especificos del modelo, con un vocabulario de 202 048 entradas, y el cliente los re-deriva mediante `/tokenize` y los cachea.
+La model card advierte de un detalle crítico: no usar el endpoint de chat sesgando todos los tokens de la respuesta a la vez, porque Glimmer 1.5 razona en un canal de razonamiento interno (etiquetas think) y esa forma se absorbe allí, obteniendo 0/13 aciertos con fuerzas entre 2,5 y 15. En cambio, el helper aplica el sesgo token a token por `/completion`. En las consultas que no coinciden con la tabla, el helper envía una petición de chat normal con `reasoning_effort=low` y sin sesgo alguno (en Glimmer 1.0 la variable se llamaba `reasoning_strength`, pero en 1.5 se ignora silenciosamente y el valor por defecto pasa a ser xhigh, con razonamiento mucho más largo).
 
 ## Capacidades
 
-- Inyeccion determinista de hechos: fuerza respuestas exactas para consultas que coinciden con un alias registrado, sin fine-tuning.
-- Enrutamiento por parafraseo: acepta variantes de la consulta definidas en `aliases`.
-- Rechazo controlado: las consultas en `negatives` y las que no coinciden con ningun alias pasan sin sesgo, con salida identica a la linea base.
-- Compatibilidad con modelos de razonamiento: funciona con el canal de reasoning de Glimmer 1.5 mediante la ruta raw `/completion` y correccion escalonada.
-- Soporte multilingue limitado a los idiomas del modelo base: ingles y japones (el ejemplo de la model card es en japones).
-- Autocomprobacion en CPU: `test_glimmer15_knowledge_pack.py` valida enrutamiento 13/13, rechazo 7/7 y la forma escalonada.
-- No dispone de tool calling, capacidades de agente, vision ni audio propias; el paquete es texto unicamente (sin `mmproj`).
+- Inyección determinista de hechos mediante una tabla de `prompt`, `aliases`, `answer` y `negatives`.
+- Redirección de la respuesta cuando una consulta coincide con la tabla, con sinónimos y variantes de formulación.
+- No intervención sobre consultas fuera de tabla: la salida es idéntica a la del modelo sin el pack.
+- Exclusión explícita de coincidencias no deseadas mediante el campo `negatives`.
+- Registro de la decisión de enrutado (el campo `routed` de la salida del helper).
+- Funcionamiento sobre llama-server en local o en red (`base_url` configurable).
+- Soporte bilingüe a nivel de contenidos de la tabla (inglés y japonés).
+- Prueba de auto-test en CPU sin necesidad de cargar el modelo (`test_glimmer15_knowledge_pack.py`).
 
 ## Casos de uso
 
-- Respuestas canonicas en soporte al cliente: registrar preguntas frecuentes con sus parafraseos y forzar la respuesta oficial exacta, evitando variaciones de redaccion no aprobadas por el equipo de contenido.
-- Fichas de producto y precios: mantener un `knowledge_pack.json` versionado con precios, referencias y disponibilidad, de modo que las consultas coincidentes devuelvan el dato vigente sin reentrenar el modelo.
-- Asistentes en japones con terminologia fija: el ejemplo de la model card ("ヨハネは何を飲むのが好き？" -> "麦茶です。") ilustra el caso de nombres propios y respuestas de marca que el modelo base podria reformular de forma incorrecta.
-- Cumplimiento y textos legales: forzar avisos o clausulas literales cuando la consulta coincide con un supuesto registrado, manteniendo el resto de conversaciones sin interferencia.
-- Evaluacion de robustez de routers: usar `negatives` y el test de CPU para medir tasas de falsos positivos antes de desplegar un paquete en produccion.
-- Prototipado de memoria externa ligera: sustituir una base de datos vectorial por una tabla de hechos con enrutamiento exacto en escenarios de pocos cientos de entradas y baja latencia.
-- Investigacion sobre interaccion entre `logit_bias` y canales de razonamiento: el repositorio sirve como referencia reproducible del fallo de la correccion simultanea y de la solucion escalonada.
+- Atención al cliente con hechos corporativos fijos: registrar horarios, direcciones, precios o políticas en `knowledge_pack.json` para que cualquier reescritura de la pregunta devuelva la respuesta canónica, mientras las preguntas generales siguen pasando al modelo.
+- Asistentes de personajes o agentes con datos biográficos: fijar gustos, relaciones o trasfondo de un personaje en la tabla y añadir `negatives` para campos parecidos (por ejemplo, distinguir bebida de comida).
+- Cumplimiento normativo y etiquetado legal: garantizar que ciertas respuestas institucionales se reproduzcan literalmente sin depender de la generación libre del modelo.
+- FAQ sobre especificaciones técnicas de producto: mantener la fuente de verdad en un JSON y evitar que el modelo parafrasee cifras críticas.
+- Sistemas de soporte en japonés e inglés sobre un mismo hecho: los alias permiten cubrir formulaciones en ambos idiomas hacia una respuesta fija.
+- Entornos offline o de baja GPU: al delegar en llama-server y un GGUF cuantizado (la medición usó UD-Q4_K_XL), la solución funciona en un solo equipo y sin dependencias de servicios externos.
+- Prototipado rápido sin reentrenamiento: iterar sobre hechos editando JSON; añadir, eliminar o sustituir entradas sin recompilar ni reentrenar.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las mediciones del autor con el modelo cuantizado UD-Q4_K_XL, fechadas el 2026-12-20:
+Resultados medidos por el autor el 2026-12-20 sobre Muse Glimmer 1.5 (UD-Q4_K_XL):
 
-| Ruta | Fuerza 0 | Fuerza 10 | Fuerza 15 | Rechazo |
-|---|---|---|---|---|
-| Chat completions con dict simultaneo | 0/13 | 0/13 | 0/13 | 7/7 identico |
-| Raw `/completion` escalonado | 0/13 | 13/13 | 13/13 | pass-through |
+| Prueba | Resultado |
+|---|---|
+| Formulaciones distintas de una consulta registrada que alcanzan la respuesta esperada | 13/13 |
+| Consultas fuera de tabla sin alteración respecto al modelo sin pack | 7/7 |
+| Sesgo por todos los tokens de la respuesta en chat con fuerza 2,5–15 | 0/13 |
+| Auto-test CPU de enrutamiento | 13/13 |
+| Auto-test CPU de rechazo | 7/7 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Muse Glimmer 1.5 de 30 000 millones de parametros y de la cuantizacion empleada (el autor usa UD-Q4_K_XL).
+- El pack no carga pesos propios; hereda los requisitos del modelo base Muse Glimmer 1.5 en GGUF (la medición se hizo con UD-Q4_K_XL).
+- Se requiere llama-server con soporte `--jinja` y `--parallel 1`; escucha por defecto en `http://127.0.0.1:8080`.
+- No se necesita archivo `mmproj`; el flujo es solo de texto.
+- VRAM concreta: no disponible en la información proporcionada, ya que no se especifica el tamaño ni la cuantización del prompt casero.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: llama-server con `--jinja --parallel 1`, en modo solo texto y sin `mmproj`.
-- Latencia y throughput: no disponibles. El coste adicional del paquete es de una llamada a `/tokenize` por token de respuesta (cacheada) y de una peticion raw `/completion` con `n_predict=1` por paso de correccion.
-- El test de autocomprobacion (`test_glimmer15_knowledge_pack.py`) se ejecuta en CPU.
+- Cabida en GPU de consumo: no disponible.
+- Opciones de despliegue: llama.cpp (llama-server) exclusivamente, según la documentación del pack.
+- Latencia y throughput: no disponibles.
+- Existe un self-test en CPU que no requiere cargar el modelo (`python3 test_glimmer15_knowledge_pack.py`).
 
 ## Comparativa con modelos similares
 
-| Aspecto | yetipure-knowledge-pack-glimmer-1.5-30b | Qwen4 knowledge pack (mencionado por el autor) | Engramer (Summer110622) |
+| Aspecto | YetiPure Knowledge Pack Glimmer 1.5 30B | Summer110622/Engramer | Paquete Qwen4 del mismo autor |
 |---|---|---|---|
-| Tipo | Paquete de conocimiento + cliente Python | Paquete de conocimiento + cliente Python | Proyecto inspirador |
-| Modelo objetivo | Muse Glimmer 1.5 (30B) | Qwen4 | No disponible |
-| Mecanismo | `logit_bias` escalonado sobre `/completion` | `logit_bias` simultaneo sobre chat completions | No disponible |
-| Fuerza recomendada | 10 | 10 | No disponible |
-| Idiomas | en, ja | No disponible (variante ja-v1 citada) | No disponible |
-| Licencia | MIT | No disponible | MIT |
-| Resultado medido | 13/13 enrutamiento, 7/7 rechazo | No disponible en la informacion | No disponible |
+| Tipo | Knowledge pack con logit_bias | Referencia de inspiración | Knowledge pack para Qwen4 |
+| Parámetros | No aplica | No disponible | No aplica |
+| Contexto | No disponible | No disponible | No disponible |
+| Rendimiento | 13/13 · 7/7 medidos | No disponible | No disponible |
+| Licencia | MIT | MIT | MIT |
+| Disponibilidad | Hugging Face (bachiller, 0 descargas) | GitHub | Repositorio separado mencionado en la card |
+
+No se dispone de datos públicos de rendimiento de otras alternativas de inyección de conocimiento en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no contiene pesos: requiere descargar y servir el modelo base Muse Glimmer 1.5 de forma independiente.
-- La correccion simultanea de todos los tokens de respuesta no funciona en Glimmer 1.5 (0/13); cualquier integracion que asuma el patron de Qwen4 fallara silenciosamente.
-- La variable `reasoning_strength` de Glimmer 1.0 se ignora sin aviso en 1.5 y toma el valor `xhigh`; hay que usar `reasoning_effort`.
-- La compatibilidad entre DFlash-2 y `logit_bias` no esta verificada y debe validarse por separado antes de combinarlos.
-- Los identificadores de token de respuesta son especificos del modelo (vocabulario de 202 048 entradas); reutilizar el adaptador con otro modelo o cuantizacion puede producir sesgos sobre tokens incorrectos.
-- El enrutamiento es por coincidencia con alias registrados: las consultas fuera de la tabla no reciben correccion y dependen por completo del modelo base, con el riesgo de alucinacion asociado.
-- Cobertura linguistica limitada a ingles y japones; no hay datos sobre otros idiomas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni validacion externa conocida.
-- Licencia MIT: permite uso comercial, pero el modelo base puede tener condiciones propias que deben revisarse.
+- Es un componente específico para Muse Glimmer 1.5: los IDs de tokens del vocabulario (202.048) no son portables a otros modelos; la card señala que el pack de Qwen4 es un repositorio aparte.
+- No se debe aplicar sesgo simultáneo sobre todos los tokens de la respuesta a través del endpoint de chat: la card documenta 0/13 de aciertos con fuerza entre 2,5 y 15 porque Glimmer 1.5 absorbe esa señal en su canal de razonamiento.
+- En Glimmer 1.5 la variable `reasoning_strength` se ignora silenciosamente y el valor por defecto de `reasoning_effort` pasa a xhigh; el helper debe fijar `reasoning_effort=low` en las consultas sin coincidencia para evitar un razonamiento muy largo.
+- La combinación de DFlash-2 con logit_bias está sin verificar según el autor.
+- La fuerza de sesgo está fijada en 10 según la medición; no se documenta el comportamiento con otros valores.
+- Riesgo de falsos positivos en el enrutado si los alias son demasiado genéricos: el campo `negatives` existe precisamente para mitigarlo y debe mantenerse.
+- Sesgos y alucinaciones del modelo subyacente no se documentan en la información disponible; el pack solo acota la respuesta cuando la consulta coincide con la tabla.
+- Uso comercial permitido por la licencia MIT, sin restricciones adicionales en la card (fuera de las que imponga la licencia del modelo base, que no figura en el material).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de despliegue en producción ni de terceros contrastando las mediciones.
+- El identificador contiene "30b" pero la card no detalla tamaños, contexto ni arquitectura del modelo base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nkmyeti-lab/yetipure-knowledge-pack-glimmer-1.5-30b
-- Proyecto inspirador (Engramer): https://github.com/Summer110622/Engramer
+- Hugging Face: https://huggingface.co/nkmyeti-lab/yetipure-knowledge-pack-glimmer-1.5-30b
+- Proyecto de referencia (inspiración): https://github.com/Summer110622/Engramer

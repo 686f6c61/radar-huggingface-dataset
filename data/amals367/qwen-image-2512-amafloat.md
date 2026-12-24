@@ -2,89 +2,103 @@
 
 ## Resumen
 
-Qwen-Image-2512-AmaFloat es un repack sin pérdida (lossless) del transformer de difusión del modelo Qwen/Qwen-Image-2512, publicado por el usuario AmaLS367 bajo el formato propietario AmaFloat. No se trata de un modelo nuevo ni de un fine-tune en el sentido habitual: los pesos son bit a bit idénticos a los del transformer original en BF16, pero almacenados en archivos `.amaf` que reducen el tamaño en disco de 40,861 GB a 27,540 GB (un 32,60 % menos, 13,321 GB ahorrados). El pipeline declarado es text-to-image y la licencia es Apache-2.0, heredada del modelo base.
+Qwen-Image-2512-AmaFloat es un reempaquetado sin perdida del transformer de difusion de Qwen/Qwen-Image-2512, publicado por el usuario AmaLS367. No se trata de un modelo nuevo ni de un fine-tune en sentido estricto: los pesos son bit a bit identicos a los del release BF16 original, pero se almacenan en un formato propietario llamado AmaFloat que reduce el peso en disco de 40,861 GB a 27,540 GB (un 32,60 % menos, 13,321 GB ahorrados en 9 ficheros de pesos y 1.933 tensores verificados con SHA-256).
 
-Su relevancia es logística más que algorítmica: permite descargar y almacenar el transformer de un modelo de generación de imágenes de gran tamaño ocupando aproximadamente un tercio menos de espacio, a cambio de un paso adicional de descompresión mediante la CLI de AmaFloat antes de poder usar los pesos en Diffusers. El repositorio ocupa 27,5 GB e incluye 1.933 tensores verificados contra los SHA-256 de origen. No se han publicado datos de arquitectura, número de parámetros, benchmarks de calidad de imagen ni requisitos de VRAM en la información disponible.
+El modelo subyacente es un diffusion transformer text-to-image de la familia Qwen-Image, con pipeline `text-to-image` y pesos en BF16. La relevancia de esta publicacion es de infraestructura: demuestra una compresion sin perdida aplicada a un transformer de difusion grande, con un intercambio medible de VRAM por latencia en una NVIDIA L40S de 48 GB (23,8 % menos de VRAM pico, 23,9 % mas de tiempo por imagen).
+
+Es importante senalar que este repositorio no incluye el pipeline completo: solo contiene el transformer. El scheduler, el VAE, el text encoder, los tokenizadores y la configuracion del pipeline deben obtenerse del release upstream de Qwen. Ademas, los archivos `.amaf` no son checkpoints cargables directamente por Diffusers ni por ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (diffusion transformer) del modelo base Qwen/Qwen-Image-2512; detalles internos no disponibles |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No aplica: repack sin perdida en BF16 (sin conversion a menor precision) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Diffusion transformer (transformer de difusion), pesos en BF16 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no aplica cuantizacion: reempaquetado sin perdida en formato AmaFloat (`.amaf`) a partir de BF16; no se aplico conversion a menor precision |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Archivos `.amaf` (formato propietario AmaFloat, archivos CLI); se restauran a `.safetensors` mediante la CLI `amafloat` |
-
-Datos adicionales del repositorio: 9 archivos de pesos originales comprimidos a 27,540 GB (GB decimales, excluyendo ficheros de configuración), 1.933 tensores verificados, tamaño de repo 27,5 GB, creado el 2026-12-20, 0 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | `.amaf` (archivos CLI de AmaFloat, 9 ficheros) que se descomprimen a `.safetensors`; el repo ocupa 27,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un repack del transformer de difusión de Qwen/Qwen-Image-2512, es decir, únicamente la parte de transformer del pipeline; el scheduler, el VAE, los codificadores de texto, los tokenizadores y la configuración del pipeline deben obtenerse de la release upstream de Qwen. No se ha realizado ningún entrenamiento ni fine-tune: el autor indica explícitamente que solo cambió el formato de almacenamiento y que los bits de cada tensor coinciden con los del shard original.
+La arquitectura corresponde al transformer de difusion de Qwen/Qwen-Image-2512, mantenido sin cambios por AmaLS367. El unico cambio es el formato de almacenamiento: los 9 shards originales en BF16 (40,861 GB) se comprimen sin perdida a 9 archivos `.amaf` (27,540 GB), con 1.933 tensores verificados mediante decodificacion completa y comparacion bit a bit contra el origen. Cada shard fuente se valido contra su SHA-256 upstream, y el manifiesto (`manifest.json`) registra revisiones, tamanos en bytes y hashes.
 
-La innovación técnica es el formato AmaFloat, una compresión sin pérdida orientada a pesos BF16 que reduce el tamaño en un 32,60 %. La verificación se documenta en `manifest.json` (revisiones, recuentos de bytes y hashes) y mediante `amafloat verify`, que decodifica cada tensor y compara sus bits con la fuente. No se proporcionan datos sobre el dataset de entrenamiento original, el número de tokens, el uso de RLHF/DPO ni detalles internos de la arquitectura del transformer.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos pertenecen a la model card upstream de Qwen/Qwen-Image-2512 y no se detallan en este repositorio. Tampoco se documentan innovaciones de inferencia como decodificacion especulativa o atencion lineal. La innovacion tecnica destacable es el propio codec AmaFloat: los pesos se decodifican bajo demanda en BF16 al cargarlos en GPU mediante `amafloat.compress(transformer)`, y los archivos `.amaf` no se cargan directamente en VRAM.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (pipeline text-to-image), heredada del modelo base Qwen/Qwen-Image-2512.
-- Almacenamiento comprimido sin pérdida de los pesos del transformer, con verificación bit a bit frente al original.
-- Restauración a `.safetensors` mediante la CLI `amafloat decompress` para su uso en Diffusers.
-- No incluye VAE, text encoder, tokenizadores ni scheduler: deben descargarse por separado de la release upstream.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo específicas en la información disponible.
-- No se documentan modos especiales (thinking, visión, audio) en la información disponible.
+- Generacion de imagenes a partir de texto (text-to-image) mediante un pipeline de difusion con transformer.
+- Salida identica bit a bit a la del modelo BF16 original, verificada por SHA-256 en dos semillas distintas (42 y 43).
+- Ejecucion con classifier-free guidance desactivado en el benchmark publicado; no se documenta el comportamiento con guidance activo.
+- Reproducibilidad verificable: sumas SHA-256 por shard, manifiesto de revisiones y utilidad `amafloat verify`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento.
+- Capacidades multilingues: no disponible (el campo de idiomas del repositorio figura como no disponible).
 
 ## Casos de uso
 
-- Almacenamiento y distribución de pesos en entornos con espacio limitado: el repack reduce el transformer de 40,861 GB a 27,540 GB, lo que facilita alojar el modelo en discos o cachés de CI con cuota ajustada.
-- Descarga en redes con ancho de banda limitado: se ahorran 13,321 GB por descarga, útil para equipos que replican el modelo en varios nodos.
-- Archivado a largo plazo de pesos de referencia: al ser sin pérdida y verificado por SHA-256, sirve como copia fiel del transformer original en menos espacio.
-- Pipelines de investigación que comparan formatos de compresión de pesos BF16: permite medir el coste de descompresión frente al ahorro de almacenamiento.
-- Integración en flujos Diffusers tras restauración: una vez descomprimido a `.safetensors`, el directorio `restored/transformer` sustituye al transformer original en el pipeline de Qwen-Image-2512.
-- Reproducibilidad de experimentos: los hashes de `manifest.json` permiten auditar que los pesos restaurados coinciden con la revisión upstream concreta.
-- No es adecuado para carga directa en ComfyUI ni como checkpoint `.amaf.safetensors`: el autor indica que los `.amaf` son archivos CLI, no pesos Diffusers directamente cargables.
+- Despliegue en GPU con VRAM limitada: en una L40S de 48 GB, el pico de VRAM durante la generacion baja de 44,28 GiB a 33,76 GiB, lo que permite ejecutar el pipeline en tarjetas donde el BF16 original no cabe con margen.
+- Distribucion y almacenamiento de pesos: el ahorro de 13,321 GB en descarga y disco es relevante para equipos que replican el modelo en varios nodos o lo archivan en registros internos.
+- Reproduccion de resultados cientificos: al ser una compresion sin perdida, permite regenerar exactamente las mismas imagenes que el release BF16, util en evaluaciones comparativas y auditorias.
+- Pipelines de investigacion sobre difusion: sirve como base para experimentos que requieren el transformer exacto de Qwen-Image-2512 pero con menor huella en disco y en VRAM.
+- Integracion en entornos con presupuesto de memoria ajustado: combinado con la descarga bajo demanda de pesos en BF16, encaja en servidores donde se prioriza el pico de memoria sobre el tiempo por imagen.
+- Validacion de codecs de compresion: el repositorio y su CLI permiten comprobar la fidelidad bit a bit de un codec sobre un transformer de difusion de gran tamano, como caso de prueba para herramientas de compresion de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ejecutaron pruebas de velocidad de inferencia, calidad de imagen ni VRAM para este repack.
+Los datos publicados corresponden a un benchmark de inferencia propio en NVIDIA L40S de 48 GB, a 1024 x 1024, batch 1, 50 pasos, sin classifier-free guidance, dos ejecuciones por configuracion (semillas 42 y 43) tras tres pasos de calentamiento. El prompt fue "A red fox on a snowy mountain, soft morning light, photograph". Los tiempos incluyen la decodificacion del VAE y excluyen carga, compresion y codificacion del prompt. La VRAM se muestreo con NVML cada 5 ms. Entorno: PyTorch 2.8.0+cu128, Diffusers 0.37.0 y amafloat-torch en el commit f047fce.
+
+| Metrica | BF16 original | AmaFloat |
+|---|---:|---:|
+| VRAM del transformer (incremento al cargar) | 38,05 GiB | 27,53 GiB |
+| VRAM pico del dispositivo durante la generacion | 44,28 GiB | 33,76 GiB |
+| Forward medio del transformer | 457,3 ms | 568,9 ms |
+| Tiempo medio por imagen | 23,13 s | 28,65 s |
+
+| Metrica derivada | Valor |
+|---|---:|
+| Reduccion de VRAM pico | 23,8 % |
+| Incremento de tiempo por imagen | 23,9 % |
+| Reduccion de peso en disco | 32,60 % (40,861 GB a 27,540 GB) |
+| Fidelidad de salida | identica bit a bit (SHA-256) en las dos semillas |
+
+No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: los pesos deben restaurarse primero con la CLI `amafloat` (Rust, `cargo build --locked --release -p amafloat-cli`) y después usarse en Diffusers con el scheduler, VAE, text encoder y tokenizadores de la release upstream. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de difusión).
-- Latencia y throughput: no disponibles.
-- Espacio en disco: 27,540 GB para el repack comprimido más el espacio necesario para los `.safetensors` restaurados (el original ocupa 40,861 GB).
+- VRAM pico medida en el benchmark: 33,76 GiB con AmaFloat frente a 44,28 GiB con BF16, a 1024 x 1024, batch 1 y 50 pasos, incluyendo VAE, contexto CUDA y cache del allocator. El incremento de VRAM al cargar el transformer es de 27,53 GiB.
+- GPU de referencia del benchmark: NVIDIA L40S de 48 GB. Por el pico de 33,76 GiB, tambien cabe en tarjetas de 40 GB (A100 40 GB) y en H100 de 80 GB con margen amplio; en consumer GPU de 24 GB no cabe con esta configuracion segun los datos disponibles.
+- Los archivos `.amaf` no se cargan directamente en VRAM: se decodifican bajo demanda en BF16 mediante `amafloat.compress(transformer)`.
+- Opciones de despliegue: Diffusers 0.37.0 con PyTorch 2.8.0+cu128 y la libreria amafloat-torch; la restauracion a `.safetensors` se hace con la CLI de AmaFloat (`cargo build --locked --release -p amafloat-cli`). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni ComfyUI (se indica explicitamente que los `.amaf` no son checkpoints `.amaf.safetensors` de ComfyUI).
+- Latencia y throughput: 568,9 ms por forward del transformer y 28,65 s por imagen con AmaFloat, frente a 457,3 ms y 23,13 s con BF16, en las condiciones descritas. No se publica throughput agregado ni latencias para otros tamanos o pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano en disco | Perdida | Licencia | Carga directa |
-|---|---|---|---|---|---|
-| Qwen-Image-2512-AmaFloat (este) | `.amaf` (CLI AmaFloat) | 27,540 GB | Sin perdida (BF16) | Apache-2.0 | No, requiere descompresion |
-| Qwen/Qwen-Image-2512 (transformer original) | `.safetensors` | 40,861 GB | No aplica | Apache-2.0 | Si, en Diffusers |
-| Otros repacks o cuantizaciones del mismo transformer | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tipo de release | Peso en disco | VRAM pico de generacion | Tiempo por imagen | Licencia |
+|---|---|---:|---:|---:|---|
+| Qwen/Qwen-Image-2512 (BF16, transformer) | Original | 40,861 GB | 44,28 GiB | 23,13 s | Apache-2.0 |
+| AmaLS367/Qwen-Image-2512-AmaFloat | Reempaquetado sin perdida (`.amaf`) | 27,540 GB | 33,76 GiB | 28,65 s | Apache-2.0 |
+| Otros modelos text-to-image comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada es frente al transformer original de Qwen/Qwen-Image-2512: mismo contenido bit a bit, 32,60 % menos de tamaño, a cambio de un paso de descompresión y de la dependencia de la CLI AmaFloat. No se dispone de datos de otros modelos comparables en la información proporcionada.
+La comparativa solo puede establecerse de forma fiable frente al modelo base, ya que la informacion disponible no incluye datos de otros modelos de la misma categoria. La diferencia clave es de formato: mismo resultado bit a bit, un 32,60 % menos de almacenamiento y un 23,8 % menos de VRAM pico, a cambio de un 23,9 % mas de tiempo por imagen.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: solo contiene el transformer; sin VAE, text encoder, tokenizadores y scheduler de la release upstream no puede ejecutar inferencia.
-- Los archivos `.amaf` no son cargables directamente por Diffusers ni por ComfyUI; requieren la CLI `amafloat` construida desde la revisión indicada.
-- El formato AmaFloat es propietario y poco extendido (0 descargas y 0 likes en el momento de la consulta), lo que implica riesgo de mantenimiento y de soporte a largo plazo.
-- No se han publicado evaluaciones de calidad de imagen, latencia ni VRAM para este repack.
-- El pipeline de restauración depende de comandos concretos (`sha256sum -c SHA256SUMS`, bucle de `amafloat decompress`); un error en el proceso puede dejar el directorio `restored/transformer` incompleto.
-- Sesgos conocidos y riesgo de alucinación del modelo base: no disponibles en la información proporcionada; se remite a la model card upstream de Qwen/Qwen-Image-2512.
-- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, pero los pesos originales son de Qwen y el autor remite a la card upstream para uso previsto y limitaciones.
-- Idiomas soportados: no disponibles.
+- Sesgos conocidos: no disponible; el repositorio delega en la model card upstream de Qwen/Qwen-Image-2512 para uso previsto y limitaciones.
+- Riesgo de alucinacion en imagenes: no se publican evaluaciones de fidelidad semantica ni de adherencia al prompt en esta ficha; la verificacion bit a bit solo garantiza equivalencia con el modelo base, no calidad.
+- El repositorio solo contiene el transformer: faltan scheduler, VAE, text encoder, tokenizadores y configuracion del pipeline, que deben descargarse del release upstream.
+- Los archivos `.amaf` no son cargables directamente por Diffusers ni por ComfyUI; requieren la CLI de AmaFloat en la revision f047fce para descomprimirse a `.safetensors`.
+- El flujo de restauracion exige verificar `SHA256SUMS` y usar la CLI compilada con `cargo build --locked --release -p amafloat-cli`; sin ese paso los pesos no estan disponibles en un formato estandar.
+- La dependencia de amafloat-torch y del decodificado bajo demanda en BF16 implica penalizacion de latencia (+23,9 % por imagen en el benchmark) y un stack menos maduro que Diffusers estandar.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base es de Qwen y el autor recuerda consultar la model card upstream para uso previsto y limitaciones.
+- El repositorio registra 0 descargas y 0 likes en la informacion disponible, por lo que no hay validacion independiente de la comunidad.
+- No se dispone de datos sobre idiomas soportados, tamano en parametros ni contexto, lo que limita la evaluacion de su idoneidad fuera del caso text-to-image.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AmaLS367/Qwen-Image-2512-AmaFloat
+- Modelo en Hugging Face: https://huggingface.co/AmaLS367/Qwen-Image-2512-AmaFloat
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2512
-- Transformer upstream (revision concreta): https://huggingface.co/Qwen/Qwen-Image-2512/tree/25468b98e3276ca6700de15c6628e51b7de54a26/transformer
-- Release upstream (scheduler, VAE, text encoder, tokenizadores): https://huggingface.co/Qwen/Qwen-Image-2512/tree/25468b98e3276ca6700de15c6628e51b7de54a26
-- CLI AmaFloat (GitHub): https://github.com/AmaLS367/AmaFloat/tree/f047fce191ed0249bb2e16947fcce000d09f635f
-- Manifest de verificacion: https://huggingface.co/AmaLS367/Qwen-Image-2512-AmaFloat/blob/main/manifest.json
+- Revision upstream del transformer: https://huggingface.co/Qwen/Qwen-Image-2512/tree/25468b98e3276ca6700de15c6628e51b7de54a26/transformer
+- Repositorio AmaFloat (revision f047fce): https://github.com/AmaLS367/AmaFloat/tree/f047fce191ed0249bb2e16947fcce000d09f635f
+- Modulo amafloat-torch: https://github.com/AmaLS367/AmaFloat/tree/f047fce191ed0249bb2e16947fcce000d09f635f/crates/amafloat-torch

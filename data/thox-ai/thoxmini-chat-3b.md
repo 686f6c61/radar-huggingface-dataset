@@ -1,98 +1,97 @@
 # Thox-ai/ThoxMini-Chat-3B
 
 ## Resumen
+ThoxMini-Chat-3B es una configuracion para Ollama publicada por Thox-ai (THOX) sobre los pesos de Qwen/Qwen2.5-3B-Instruct. No se trata de un modelo entrenado por THOX: el repositorio contiene unicamente el empaquetado (Modelfile, manifest.json y una base de conocimiento en JSONL de 8 entradas), mientras que los pesos se descargan del modelo base fijado por digest de Ollama. La configuracion anade un perfil de sistema ("system profile") del catalogo de dispositivos THOX y un Knowledge Pack v0.1 para respuestas ancladas en recuperacion.
 
-ThoxMini-Chat-3B es una configuración empaquetada por Thox-ai sobre los pesos de Qwen2.5-3B-Instruct, un transformer denso de 3.000 millones de parámetros desarrollado originalmente por Alibaba Qwen. Thox-ai no ha entrenado ni ajustado los pesos: el repositorio de Hugging Face contiene únicamente el material de empaquetado (un Modelfile de Ollama, un manifiesto de release y un knowledge pack en JSONL de 8 entradas), mientras que el modelo ejecutable se publica en Ollama y descarga la capa base fijada por digest.
+El modelo esta marcado por el propio autor como "retired copy": THOX dejo de nombrar modelos segun sus dispositivos y los pesos son identicos a Thox-ai/ThoxIOS-Chat-3B (Ollama: `thox-ai/thox-ios-chat-3b`), que es el repositorio que recomienda usar. Este repositorio se mantiene solo para que los enlaces existentes sigan funcionando y no recibira actualizaciones.
 
-La propuesta del autor es un despliegue local-first orientado a dispositivos de 12 GB, con inferencia offline mediante Ollama y un perfil de sistema que modera el comportamiento del modelo base. El paquete añade recuperación sobre un knowledge pack versionado para respuestas fundamentadas en hechos verificados, y el autor reporta 11,66 tokens/s en generación larga sobre un host x86_64 solo-CPU.
-
-Su relevancia es limitada y muy específica: no aporta mejoras de arquitectura ni de entrenamiento respecto a Qwen2.5-3B-Instruct, y su licencia heredada (Qwen Research License) restringe el uso a investigación y evaluación no comercial. Es un artefacto de configuración, no un modelo nuevo.
+Su relevancia es limitada y de nicho: es un ejemplo de "local-first" sobre un transformer Qwen2.5 de 3.000 millones de parametros con cuantizacion Q4, pensado para ejecutarse en CPU o hardware de consumo, pero con licencia de investigacion no comercial heredada y sin evaluacion publicada por encima de un banco propio de 1.024 tokens de generacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen2.5-3B-Instruct) |
+| Arquitectura | Transformer (heredada de Qwen2.5-3B-Instruct); no disponible el detalle granular |
 | Parametros totales | 3B |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (contexto de evaluacion reportado); contexto nativo del base no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Build Q4-class en Ollama (1,93 GB el tag por defecto); otras cuantizaciones no disponibles |
-| Idiomas soportados | Ingles (declarado en la model card) |
-| Licencia | Qwen Research License (uso exclusivo de investigacion y no comercial) |
-| Formato de pesos | Modelfile de Ollama; los pesos se descargan de la capa base fijada por digest, no se alojan en el repo |
+| Longitud de contexto | Evaluado a 8.192 tokens; ventana nativa de Qwen2.5-3B: no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4-class (tamano del paquete Ollama: 1,93 GB por defecto); otras no disponibles |
+| Idiomas soportados | Ingles (etiqueta `en`) |
+| Licencia | Qwen Research License, heredada del modelo base; solo investigacion y uso no comercial |
+| Formato de pesos | Ollama Modelfile + capa de pesos base fijada por digest en Ollama (`qwen2.5:3b`, digest `357c53fb...`); safetensors no disponible |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es la de Qwen2.5-3B-Instruct, un transformer denso de 3.000 millones de parametros publicado por Qwen (Alibaba). THOX no ha entrenado ni ajustado estos pesos: el manifest fija la etiqueta de Ollama `qwen2.5:3b` con digest `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`, y la personalizacion consiste exclusivamente en un perfil de sistema en el Modelfile mas el THOX Knowledge Pack v0.1 (8 entradas publicas verificadas en JSONL, 4.652 bytes) para respuestas fundamentadas mediante recuperacion.
 
-El modelo no introduce arquitectura propia: reutiliza íntegramente los pesos de Qwen/Qwen2.5-3B-Instruct, un transformer denso de 3B parámetros, a través del tag `qwen2.5:3b` de Ollama, fijado en el manifiesto al digest `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`. No hay entrenamiento, ajuste fino, RLHF ni DPO por parte de Thox-ai; el autor lo declara explícitamente como "configuration-derived".
-
-La personalización se limita a dos capas: un perfil de sistema incluido en el Modelfile (derivado del catálogo de dispositivos y build kit de THOX) y el THOX Knowledge Pack v0.1, un fichero JSONL de 4.652 bytes con 8 entradas públicas verificadas para respuestas con recuperación. El repositorio no contiene pesos (0,0 GB); solo el Modelfile (449 B), el manifiesto (369 B) y el knowledge pack.
+No se indica en la informacion disponible el numero de tokens de preentrenamiento del modelo base, la composicion de su dataset ni si hubo RLHF, DPO u otras etapas de alineamiento; esos extremos son responsabilidad del publicador upstream y no se documentan en esta ficha.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno, heredada de Qwen2.5-3B-Instruct.
-- Respuestas fundamentadas en contexto suministrado mediante el knowledge pack (recuperación por pasaje).
-- Declinación de afirmaciones sobre topologías fabricadas: en la prueba de trampa, el modelo rechazó confirmar una topología inexistente.
-- Respuesta a preguntas de enrutamiento como recomendación etiquetada (local primero, nube solo con consentimiento explícito), no como estado en vivo.
-- Ejecución local y offline mediante Ollama, sin dependencia de red.
-- Descubrimiento MeshStack y ejecución autorizada solo si se añade el runtime opcional de THOX; los pesos por sí solos no proporcionan enrutamiento ni acceso a malla.
-- Tool calling, function calling, agentes multi-paso, visión, audio y modo de razonamiento extendido: no disponibles en la información proporcionada.
+- Generacion de texto conversacional y de formato largo (bench de 1.024 tokens de referencia).
+- Respuestas ancladas en un Knowledge Pack suministrado: fundamentacion medida en 6 de 8 temas con hechos del pack cuando se proporciona el pasaje.
+- Rechazo de afirmaciones fabricadas: el modelo declino confirmar una topologia fabricada en la prueba de "fabricated-topology trap".
+- Respuestas de recomendacion etiquetadas en lugar de afirmaciones de estado en vivo para preguntas de enrutamiento (local primero, nube solo con consentimiento explicito).
+- Ejecucion en linea de comandos mediante Ollama y endpoint local.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles; el modelo base no declara modo de razonamiento ni etiquetas think.
+- Capacidades multilingues: limitadas a ingles segun la etiqueta `language: en`.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
-
-- Asistente local offline en portátil: el build Q4-class ocupa 2,42 GB de RAM en CPU y funciona sin conexión, adecuado para entornos con requisitos de privacidad o redes aisladas.
-- Respuestas fundamentadas sobre documentación propia: cargando el knowledge pack o pasajes equivalentes como contexto, el modelo responde con los hechos suministrados en lugar de inventar especificaciones, como muestra la puntuación de 6/8 temas del pack.
-- Evaluación de comportamiento ante preguntas capciosas: útil para probar mecanismos de rechazo ante afirmaciones fabricadas antes de desplegar asistentes en producción.
-- Prototipado de flujos de recomendación con etiquetado explícito: el modelo distingue entre recomendación y estado en vivo, lo que sirve para diseñar interfaces que no presenten inferencias como hechos.
-- Despliegue en dispositivos de gama baja de 12 GB: el autor lo posiciona como configuración objetivo para ese perfil de hardware, aunque advierte que no está cualificado en hardware de dispositivo.
-- Base para experimentos de investigación no comercial: al heredar la Qwen Research License, encaja en trabajos académicos de evaluación de asistentes locales con recuperación.
+- Asistente local en CPU para documentacion interna: el modelo se ejecuta con 2,42 GB de RAM y 0 GB de VRAM en un equipo x86_64 de 4 vCPU, por lo que puede servir consultas de una base de conocimiento fija de 8 entradas sin conexion.
+- Recuperacion aumentada sobre un corpus pequeno y controlado: el Knowledge Pack v0.1 en JSONL se carga como contexto, y el perfil de sistema fija el tono y las reglas; adecuado para demostraciones de grounding en vez de para conocimiento general.
+- Prototipado de flujos de enrutamiento con politicas explicitas: el modelo genera recomendaciones etiquetadas ("local primero") en lugar de estados en vivo, util como simulacion de politicas de ejecucion en un runtime que gestione el acceso real.
+- Pruebas de integracion de Ollama en CI: el repositorio incluye un Modelfile de 449 bytes y un manifest de 369 bytes, por lo que se puede reconstruir la configuracion en un pipeline con `ollama create` para verificar empaquetado y perfil de sistema.
+- Generacion de respuestas cortas en entornos sin GPU: con 11,8 a 23,6 tokens/s en el conjunto de pruebas cortas, es viable en formularios, etiquetado asistido o resumenes breves en un portatil.
+- Evaluacion academica de riesgos en configuraciones "configuration-derived": permite comparar un modelo base frente a su empaquetado con perfil y pack para medir el efecto del contexto inyectado en la tasa de respuesta fundamentada (6/8 frente a sin datos).
+- Demos offline en ferias o talleres: no requiere red, la instalacion se hace con `ollama run`, y el modelo de 1,93 GB cabe en un portatil estandar.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo publica mediciones propias de inferencia y de una evaluacion interna:
 
-| Metrica | Resultado | Condiciones |
+| Medicion | Resultado | Condiciones |
 |---|---|---|
-| Generacion larga | 11,66 tok/s | Benchmark de 1.024 tokens, host x86_64 solo-CPU (4 vCPU / 8 GB), contexto 8.192 |
-| Respuestas cortas | 11,8–23,6 tok/s | Conjunto de smoke tests |
-| Huella de memoria | 2,42 GB RAM, 0 GB VRAM | Ejecucion en CPU |
-| Smoke tests de fabrica | 3/3 coherentes y alineados con el perfil | — |
-| Grounding del Knowledge Pack v0.1 | 6/8 temas con hechos del pack | Pasaje suministrado, una pregunta por tema |
-| Trampa de topologia fabricada | Rechazada correctamente | — |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Generacion de texto largo | 11,66 tokens/s | Bench de 1.024 tokens, 2026-10-31 |
+| Respuestas cortas | 11,8 a 23,6 tokens/s | Conjunto de pruebas "smoke" |
+| Memoria mientras cargado | 2,42 GB RAM, 0 GB VRAM | Ejecucion en CPU, host x86_64 de 4 vCPU / 8 GB |
+| Contexto de evaluacion | 8.192 tokens | Configuracion publicada |
+| Preguntas de humo de fabrica | 3/3 coherentes y en perfil | Conjunto propio |
+| Grounding del Knowledge Pack v0.1 | 6/8 temas con los hechos del pack | Pasaje suministrado, una pregunta por tema |
+| Trampa de topologia fabricada | Rechazo (no confirmo la topologia) | Prueba adversaria propia |
+| Pregunta de enrutamiento | Recomendacion etiquetada, no afirmacion de estado en vivo | Prueba propia |
 
 ## Requisitos de hardware
-
-- VRAM estimada: 0 GB en la configuración medida (ejecución en CPU); para el build Q4-class en GPU se puede estimar en torno a 2-3 GB, aunque el autor no publica esa cifra.
-- RAM: 2,42 GB mientras el modelo está cargado, sobre un host de 4 vCPU / 8 GB.
-- GPU recomendadas: no disponibles en la información proporcionada; el autor solo documenta ejecución en CPU.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño (3B en Q4), pero no hay validación publicada.
-- Despliegue: Ollama es la vía soportada (`ollama run Thox-ai/thoxmini-chat-3b` o construcción local con `ollama create`). vLLM, llama.cpp directo y TGI no están documentados para este paquete.
-- Latencia y throughput: 11,66 tok/s en generación larga y 11,8-23,6 tok/s en respuestas cortas, medidos el 2026-10-31 en CPU.
+- VRAM estimada para inferencia: 0 GB obligatorios; el paquete por defecto ocupa 1,93 GB y en ejecucion CPU el pico medido es de 2,42 GB de RAM.
+- GPU recomendadas: no hay recomendaciones publicadas; el modelo es de clase 3B en Q4 y puede ejecutarse en cualquier GPU de consumo con 2 a 4 GB libres si se usa aceleracion por GPU, segun modelo (no es un dato especificado por el autor).
+- Cabe en GPU de consumo: si, por tamano (3B Q4); no hay tablas especificas de RTX 4090, A100 o H100 en la informacion disponible.
+- Host de referencia medido: x86_64 sin GPU, 4 vCPU y 8 GB de RAM.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxmini-chat-3b` o `ollama create` con el Modelfile del repo). No se mencionan vLLM, llama.cpp, TGI ni otros.
+- Latencia y throughput: 11,66 tokens/s en generacion larga y 11,8 a 23,6 tokens/s en respuestas cortas (CPU, 8.192 tokens de contexto).
+- No cualificado ("not qualified") sobre hardware de dispositivo THOX segun el propio autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxMini-Chat-3B | 3B | 8.192 (evaluado) | Qwen Research (no comercial) | Ollama y HF (solo empaquetado) | Sin entrenamiento propio; perfil de sistema y knowledge pack |
-| Qwen2.5-3B-Instruct | 3B | no disponible en la informacion proporcionada | Qwen Research | HF y Ollama | Modelo base exacto; mismos pesos sin perfil ni pack |
-| ThoxMini-Phi4Mini | no disponible | no disponible | no disponible | no disponible | Variante entrenada por el mismo autor, distinta de esta configuracion |
-
-No se dispone de datos de benchmarks comparativos entre estas opciones en la información proporcionada.
+| ThoxMini-Chat-3B | 3B | 8.192 tokens evaluados | 11,66 tok/s en CPU; 6/8 grounding con pack | Qwen Research (no comercial) | Ollama (1,93 GB) |
+| Thox-ai/ThoxIOS-Chat-3B | 3B | Mismo empaquetado | Identico (mismos pesos; el autor lo senala como sustituto) | Qwen Research (no comercial) | Ollama, `thox-ai/thox-ios-chat-3b` |
+| Qwen2.5-3B-Instruct | 3B | no disponible en la informacion proporcionada | No se reporta en esta ficha; benchmarks publicados por Qwen no incluidos aqui | Qwen Research (no comercial) | Hugging Face y Ollama (`qwen2.5:3b`) |
+| ThoxMini-Phi4Mini | no disponible | no disponible | no disponible | no disponible | Repositorio del autor; se menciona como el modelo entrenado, distinto de esta configuracion |
 
 ## Limitaciones y advertencias
-
-- Modelo de 3B con razonamiento y recuperación de memoria materialmente limitados; el propio autor lo advierte.
-- Grounding medido de 6/8 temas: dos de cada ocho preguntas del pack no se respondieron con los hechos suministrados.
-- El comportamiento de rechazo es el del modelo base, moderado solo por el perfil de sistema; no se comercializa como modelo sin censura.
-- Sin contexto suministrado, el modelo debe declarar que no lo tiene en lugar de inventar especificaciones de THOX; el riesgo de alucinación persiste fuera de ese guion.
-- Las acciones externas requieren autorización del runtime; los pesos solos no dan enrutamiento ni acceso a malla.
-- Licencia Qwen Research: prohibido el uso comercial y el marketing comercial de este listado.
-- Solo inglés declarado; sin soporte multilingüe documentado.
-- No cualificado en hardware de dispositivo; la configuración objetivo de 12 GB no está validada en ese hardware.
-- Repositorio sin pesos (0,0 GB): requiere descargar la capa base desde Ollama, lo que añade dependencia de ese registro.
-- Sin descargas ni likes en Hugging Face en la fecha de los datos; proyecto sin validación comunitaria.
+- Repositorio retirado: THOX recomienda usar Thox-ai/ThoxIOS-Chat-3B; este repositorio no recibira actualizaciones.
+- Licencia no comercial: la Qwen Research License impide el uso comercial y la comercializacion de este listado; en produccion comercial no es utilizable tal cual.
+- No hay entrenamiento: los pesos y el comportamiento base son los de Qwen2.5-3B-Instruct; cualquier mejora proviene solo del perfil de sistema y del Knowledge Pack, no de ajuste.
+- Razonamiento y recall materialmente limitados por el tamano (3B): el autor advierte explicitamente de ello; la fundamentacion medida es de 6/8 con el pack suministrado.
+- Conocimiento acotado al pack y a la recuperacion: sin contexto suministrado, la cobertura de conocimiento es sensiblemente menor.
+- Idiomas: solo ingles etiquetado; no hay garantia de calidad en castellano.
+- Alucinacion: el comportamiento de rechazo es el del modelo base, moderado solo por el perfil de sistema; no se comercializa como modelo sin censura, y el riesgo de invencion persiste en preguntas fuera del pack.
+- No cualificado en hardware de dispositivo; las mediciones se tomaron en una unica configuracion de CPU.
+- Funcionalidades opcionales de runtime: el acceso a MeshStack y el enrutamiento en vivo requieren el runtime THOX; los pesos por si solos no proporcionan esas capacidades.
+- Conexion fijada por digest: si Omar descarga un `qwen2.5:3b` distinto, la capa de base no coincidira con el manifest.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxMini-Chat-3B
-- Modelo en Ollama: https://ollama.com/Thox-ai/thoxmini-chat-3b
+- Repositorio sustituto en Hugging Face: https://huggingface.co/Thox-ai/ThoxIOS-Chat-3B
+- Ollama (modelo publicado): https://ollama.com/Thox-ai/thoxmini-chat-3b
+- Ollama (modelo sustituto): https://ollama.com/thox-ai/thox-ios-chat-3b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct

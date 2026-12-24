@@ -2,100 +2,105 @@
 
 ## Resumen
 
-xShotOccurrence v1 (`sc_extended`) es un clasificador tabular basado en XGBoost que estima la probabilidad de que el equipo en posesión intente un tiro en aproximadamente un segundo tras un frame de tracking. Lo desarrolla el proyecto `silly-kicks`, orientado a analítica deportiva de fútbol, y forma parte del arco de investigación GKDV (TF-16) como la superficie xS (shot-occurrence propensity). No es un modelo de lenguaje: es un modelo predictivo determinista que consume estados de tracking en coordenadas relativas a portería.
+xShotOccurrence v1 (`sc_extended`) es un clasificador tabular basado en XGBoost determinista que estima la probabilidad `P(shot)` de que el equipo en posesión intente un disparo en aproximadamente 1 segundo a partir de un frame de tracking. Lo desarrolla el proyecto `silly-kicks` (autor `silly-kicks`) dentro del arco de investigación GKDV (TF-16), como superficie xS de analítica de fútbol orientada a porteros y predicción de disparos.
 
-El modelo emplea un extractor de 27 características fiel al paper, con variables de balón (radio, ángulo, altura, velocidad), un término de obstrucción de boca de portería (`openGoal`), distancia y orientación del portero, y los 5 defensores y 5 atacantes más cercanos. Se entrenó sobre 964.264 filas con 12.884 positivos (tasa base del 1,34%) y se reajustó el 18 de octubre de 2026 tras detectar que el artefacto anterior medía una etiqueta defectuosa.
+El modelo consume 27 características extraídas en coordenadas relativas a la portería mediante el helper compartido `_geometry`: posición radial, ángulo, altura y velocidad del balón, un término de obstrucción de la boca de gol (`openGoal`), distancia y orientación del portero, y los 5 defensores y 5 atacantes más cercanos. Se entrenó sobre 711.265 filas con 19.765 positivos (tasa de positivos del 2,78%), tras un filtro de dominio de balón vivo y tercio de ataque.
 
-La relevancia actual reside en su publicación como variante de solo pesos en Hugging Face: la versión `sc_extended` no se distribuye en el paquete PyPI por restricciones de licencia de los datos de tracking de origen (SkillCorner owner-tier), de modo que este repositorio es el único canal de acceso. La versión `default` (pública, 17 partidos) sigue siendo la opción reproducible offline.
+Su relevancia actual es metodológica y de licencias: la variante `sc_extended` se distribuye solo en Hugging Face porque se entrenó con datos de tracking de SkillCorner de nivel *owner-tier* restringidos que no pueden redistribuirse dentro del paquete PyPI. El repositorio publica únicamente los parámetros aprendidos (umbrales de partición, índices de características y valores de hoja), sin datos de entrenamiento por muestra. En la versión 4.160.0 del framework el modelo vuelve a estar activo tras haber sido retirado en 4.159.0 por un ajuste peor que la tasa base en Sportec.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XGBoost (gradient boosting sobre árboles de decisión), clasificador determinista |
-| Parametros totales | no disponible (solo se publican umbrales de split, índices de características y valores de hoja) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular de 27 características por frame) |
-| Tipos de cuantizacion | no disponible (no procede para XGBoost; los pesos se serializan en el formato nativo del modelo) |
-| Idiomas soportados | en (etiquetas y documentación; el modelo no procesa texto) |
+| Arquitectura | XGBoost determinista (clasificador tabular de árboles impulsados) |
+| Parametros totales | no disponible (los pesos se almacenan como umbrales de partición, índices de características y valores de hoja) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (entrada tabular de 27 características por frame de tracking) |
+| Tipos de cuantizacion | no disponible (no se documenta cuantización; el formato es árboles de decisión) |
+| Idiomas soportados | en (etiqueta declarada por el autor; la entrada es numérica, no texto) |
 | Licencia | MIT |
-| Formato de pesos | artefacto XGBoost serializado con SHA256SUMS y huella de quiralidad; no safetensors ni GGUF |
+| Formato de pesos | artefacto propio de la librería `silly-kicks`, cargado con `XShotOccurrenceModel.load(folder)` y `from_variant("sc_extended")`; no disponible en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador XGBoost determinista sobre un vector de 27 características extraído en coordenadas relativas a portería mediante el helper compartido `_geometry`. Las características cubren posición y velocidad del balón (r, θ, z, speed), un término de obstrucción de la boca de portería (`openGoal`), distancia y orientación del portero, y las posiciones relativas de los 5 defensores y 5 atacantes más cercanos. El filtro de dominio se limita a balón vivo en el tercio de ataque, y el conjunto de características es el denominado `faithful` (con velocidad).
+El modelo es un clasificador XGBoost determinista con un extractor de 27 características fiel al artículo de referencia (`faithful`, con características de velocidad), calculado en coordenadas relativas a la portería. Las características cubren el balón (r, θ, z, velocidad), un término `openGoal` de obstrucción de la boca de la portería, distancia y rumbo del portero, y los 5 defensores y 5 atacantes más cercanos. El filtro de dominio exige balón vivo y tercio de ataque.
 
-El entrenamiento usó 964.264 filas con 12.884 positivos, una tasa base del 1,34%. El artefacto se reajustó el 2026-10-18 (ADR-126 y ADR-120) porque la versión previa (`training_commit 1ce63ef`) presentaba una tasa de positivos del 18,9%, aproximadamente siete veces el máximo físico: un guard de presencia de `type_name` fue bypassado en la tabla de acciones completas, de modo que la etiqueta contaba cualquier acción en la ventana de 1 segundo y no solo tiros. El reajuste corrige la etiqueta a `type_id` y las velocidades de suelo (ADR-120). La caída de PR-AUC de 0,585 a 0,124 refleja la corrección de la etiqueta, no una regresión de calidad. El `training_commit` del artefacto publicado es `4095251`.
-
-Una innovación relevante es la corrección de la transformación geométrica: el artefacto usa `geometry_version: goal-relative-2`, ya que ADR-051 detectó que la transformación anterior era quirál (espejo solo en x en un extremo de la portería, identidad en el otro), lo que hacía que una misma escena física puntuara distinto según el extremo atacado. La carga es fail-closed en dos comprobaciones independientes: verificación de SHA256SUMS antes de parsear y huella de quiralidad (ADR-040).
+El conjunto de entrenamiento para esta variante es el corpus *owner-tier* `sc_extended` de 115 partidos: 7 de IDSSE y 108 de SkillCorner, de los cuales 98 son *owner-tier*. El entrenamiento usó 711.265 filas y 19.765 positivos (2,78% de tasa positiva). No se documentan RLHF ni DPO, al no tratarse de un modelo de lenguaje. La variante hermana `sc_extended_position_only`, en un repositorio separado, elimina las características de velocidad (26 características) para frames sin velocidad como los freeze frames de StatsBomb-360. Como innovación de trazabilidad, el proyecto mantiene un registro fuera del repositorio con hashes de plan, script y resultados de cada prueba exploratoria, y aplica diez puertas de aceptación (ADR-131, ADR-132) antes de publicar un ajuste.
 
 ## Capacidades
 
-- Clasificación binaria tabular: estima P(tiro intentado por el equipo en posesión en ~1 s) a partir de un frame de tracking.
-- Extracción de características integrada: 27 características en coordenadas relativas a portería, incluido el término de obstrucción `openGoal`.
-- Procesamiento de datos de tracking con velocidad (variante `faithful`); existe una variante hermana de 26 características sin velocidad para frames congelados tipo StatsBomb-360.
-- Determinismo: misma entrada, misma salida; adecuado para pipelines de auditoría y reproducción.
-- Filtro de dominio incorporado: solo balón vivo en el tercio de ataque.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto.
-- Capacidades multilingües: no aplica; el modelo no procesa lenguaje natural.
+- Clasificación binaria tabular: estima la probabilidad de que se intente un disparo en aproximadamente 1 segundo desde un frame de tracking.
+- Entrada estructurada de 27 características en coordenadas relativas a la portería, con término de obstrucción de la boca de gol.
+- Modelado explícito del contexto: portero y los 5 defensores y 5 atacantes más cercanos.
+- Inferencia determinista con XGBoost, reproducible entre ejecuciones.
+- Dos variantes de características: `faithful` con velocidad y `position_only` sin velocidad.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multimodales (visión, audio) ni de generación de texto.
 
 ## Casos de uso
 
-- Valoración de ocasiones en directo: alimentar frames de tracking de un partido en curso para obtener la probabilidad de tiro en el siguiente segundo y agregarla como métrica de peligro por posesión, aprovechando el filtro de tercio de ataque para limitar el coste computacional.
-- Scouting y análisis de porteros: comparar la probabilidad de tiro concedida por distintos guardametas ante estados de tracking equivalentes, usando la variante `sc_extended` cuando se disponga de acceso owner-tier y la `default` en caso contrario.
-- Modelado de xS como componente de un pipeline GKDV: integrar la salida como superficie de shot-occurrence dentro de un motor más amplio que combine xG, xCross y xS.
-- Evaluación táctica de bloqueos defensivos: cuantificar cómo varía P(tiro) al recolocar los 5 defensores más cercanos, ya que esas posiciones son características de entrada directas.
-- Investigación reproducible en analítica deportiva: usar la variante `default` incluida en el wheel para replicar resultados sin datos restringidos, y la `sc_extended` para estudiar el efecto de un corpus mayor (115 partidos frente a 17).
-- Detección de anomalías en datos de tracking: aplicar el modelo a frames históricos y revisar las predicciones extremas como señal de errores de etiquetado o de tracking, dado el determinismo y las comprobaciones de integridad en carga.
-- Sistemas de retransmisión aumentada: generar indicadores de peligro en tiempo real a partir de tracking, con latencia de inferencia XGBoost adecuada para flujos por frame.
+- Valoración de ocasiones en análisis táctico: calcular la probabilidad de disparo por frame en el tercio de ataque para identificar secuencias de alta propensión y comparar patrones entre equipos.
+- Evaluación de porteros: usar la probabilidad de disparo junto con la distancia y orientación del portero para estudiar cómo la posición del guardameta modifica la propensión de disparo del rival.
+- Scouting y reclutamiento: agregar la propensión de disparo por jugador y contexto para describir la capacidad de generar ocasiones en zonas concretas del campo.
+- Detección de eventos en pipelines de tracking: priorizar frames candidatos a disparo antes de un etiquetado manual, reduciendo el coste de anotación en conjuntos con tasa positiva del 2,78%.
+- Análisis post-partido automatizado: alimentar informes con la probabilidad de disparo por posesión a partir de datos de tracking de SkillCorner o IDSSE.
+- Investigación reproducible en analítica deportiva: usar la variante `default` (incluida en el wheel, 17 partidos redistribuibles) como línea base offline y `sc_extended` como referencia de mayor calidad cuando sea posible descargarla.
+- Modelado de frames sin velocidad: emplear `sc_extended_position_only` con freeze frames de StatsBomb-360 donde no hay características de velocidad disponibles.
 
 ## Benchmarks y rendimiento
 
-Validación cruzada de 5 folds, estimaciones out-of-fold (no del ajuste publicado):
+Validación cruzada retenida (5 folds, out-of-fold) de la variante `sc_extended`:
 
-| Metrica | Valor | Baseline |
+| Metrica | Valor | Linea base |
 |---|---|---|
-| PR-AUC | 0,1242 (± 0,0033) | tasa base 0,0134 |
-| Brier | 0,01232 | Brier de tasa base 0,01318 |
-| Log loss | 0,0541 | uniforme |
+| PR-AUC | 0,3303 (± 0,0090) | tasa positiva 0,0278 |
+| Brier | 0,0216 | Brier de tasa base 0,0270 |
+| Brier skill | +0,201 | 0 |
 
-Las cuatro puertas de aceptación se superan (`enough_usable_folds`, `pr_auc_gt_base_rate`, `brier_lt_base_rate_brier`, `log_loss_lt_uniform`). El PR-AUC de 0,1242 supone un lift de aproximadamente 9 veces sobre la tasa base del 1,34%. No se han publicado resultados comparativos con otros modelos de shot-occurrence en la información disponible.
+Prueba exploratoria del archivo de este repositorio frente al `default` incluido en 4.160.0, sobre 100 partidos de SkillCorner (muestra aleatoria de 779 partidos no vistos por ninguno de los dos modelos y sin el club de la prueba anterior):
+
+| Metrica | xShotOccurrence (`sc_extended`) | `default` 4.160.0 | Diferencia (IC 95%) |
+|---|---|---|---|
+| Brier skill | 0,212 | 0,164 | +0,047 (+0,040 a +0,054) |
+
+En los 71 partidos donde el modelo no vio a ninguno de los dos equipos en sus partidos de entrenamiento de SkillCorner, la diferencia fue +0,047 (+0,038 a +0,056). En 7 partidos de la DFL: 0,192 frente a 0,175, diferencia +0,017 (+0,002 a +0,032), con la salvedad de que allí se puntuó con sus cinco ajustes retenidos y no con el archivo del repositorio. Una prueba exploratoria anterior sobre 98 partidos de SkillCorner dio +0,054 (+0,047 a +0,061), pero todos eran de un mismo club presente en el entrenamiento del modelo.
+
+Los resultados de PR-AUC no son comparables entre versiones del archivo: el primer archivo (`training_commit 1ce63ef`, tasa positiva 18,9%, PR-AUC 0,585) era defectuoso porque su etiqueta contaba cualquier acción en 1 segundo y no solo disparos (ADR-126); los archivos de 4.138.0 y 4.140.0 tenían la etiqueta corregida (1,34%, PR-AUC 0,124).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; es un modelo XGBoost tabular que se ejecuta en CPU con huella de memoria del orden de megabytes.
-- GPU recomendadas: no necesarias; cualquier CPU moderna es suficiente. No se han publicado cifras de latencia ni throughput.
-- Cabe en cualquier equipo de consumo: el cuello de botella es el volumen de frames a procesar, no el modelo.
-- Opciones de despliegue: la librería `silly-kicks` (>= 4.74.0 para `sc_extended`; >= 4.94.0 para la variante hermana `sc_extended_position_only`), con `pip install silly-kicks[xshot]` y carga vía `XShotOccurrenceModel.from_variant(...)`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- La variante `sc_extended` requiere descarga desde el Hub; la `default` va incluida en el wheel y funciona offline.
+- VRAM estimada para inferencia: no disponible de forma explícita; al ser un clasificador XGBoost tabular sobre 27 características, el artefacto es de tamaño reducido y puede ejecutarse en CPU.
+- GPU recomendadas: no disponible; el proyecto no documenta requisitos de GPU.
+- Cabe en GPU de consumo: previsiblemente sí en cualquier GPU de consumo, dado que la inferencia es de árboles tabulares; no se han publicado mediciones.
+- Opciones de despliegue: librería `silly-kicks` (carga con `from_variant("sc_extended")` o `XShotOccurrenceModel.load(folder)`, con `snapshot_download` de `huggingface_hub` para revisiones concretas, por ejemplo la versión de 4.140.0 en el commit `cadd963b759eb70f551bdac27b2af93ba40a66c3`). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Corpus | Caracteristicas | Distribucion | Licencia |
-|---|---|---|---|---|
-| `sc_extended` (este repo) | 115 partidos (7 IDSSE + 108 SkillCorner, 98 owner-tier) | 27 (`faithful`, con velocidad) | Solo Hub, requiere acceso owner-tier | MIT |
-| `default` (`public`) | 17 partidos (SkillCorner + IDSSE) | 27 (`faithful`, con velocidad) | Incluido en el wheel, offline | MIT |
-| `sc_extended_position_only` | 115 partidos (mismo corpus) | 26 (sin velocidad) | Hub, repo separado, requiere >= 4.94.0 | MIT |
-
-No se dispone de comparación con modelos de terceros para la tarea de shot-occurrence en la información proporcionada.
+| Modelo | Variante | Corpus de entrenamiento | Contexto / entrada | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| xshot-occurrence-v1 (`sc_extended`) | Este repositorio | 115 partidos (7 IDSSE + 108 SkillCorner, 98 owner-tier) | 27 características tabulares | PR-AUC 0,3303; Brier skill +0,201 (CV) | MIT | Solo Hugging Face |
+| xshot-occurrence-v1 (`default` / `public`) | Incluido en el wheel de `silly-kicks` | 17 partidos (SkillCorner + IDSSE, redistribuibles) | 27 características tabulares | Brier skill 0,164 en la prueba de 100 partidos | MIT | Incluido en el wheel, sin descarga |
+| xshot-occurrence-position-only-v1 (`sc_extended_position_only`) | Repositorio separado `silly-kicks/xshot-occurrence-position-only-v1` | Mismos 115 partidos, sin características de velocidad | 26 características tabulares | no disponible | MIT | Solo Hugging Face |
+| xCross (modelo hermano del proyecto) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El brazo de tiro nunca se ha medido con sonda de sustitución de portero: a diferencia de su hermano xCross, `metrics.json` no incluye `xs_substitution_probe`. Está bloqueado, no ausente, y una especificación TF-19 no debe asumir que el brazo de tiro está sano: está sin medir, no validado.
-- Las métricas publicadas son de validación cruzada, no del ajuste final distribuido.
-- El modelo anterior estaba defectuoso (etiqueta de 18,9% de positivos frente al 1,34% real); conviene verificar que cualquier resultado heredado provenga del `training_commit 4095251` o posterior.
-- La transformación geométrica previa era quirál; pesos antiguos cargados con una versión de librería anterior a 4.74.0 fallan con `IntegrityError`, lo que es intencionado.
-- `from_hub()` no acepta argumento `revision`, por lo que la versión de la librería actúa como pin; las revisiones previas solo son direccionables por SHA de commit en el historial git.
-- La variante `sc_extended` depende de datos owner-tier no redistribuibles: sin ese acceso, debe usarse `default`. El repositorio publica solo parámetros aprendidos, sin datos de tracking en bruto.
-- El modelo solo procesa frames de balón vivo en el tercio de ataque; fuera de ese dominio las predicciones no son válidas.
-- No hay evaluación de sesgos publicada. Al operar sobre tracking deportivo, puede heredar sesgos de cobertura del proveedor (competiciones, equipos y árbitros sobrerrepresentados en el corpus).
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración: la tasa base del 1,34% implica que umbrales mal elegidos producen muchos falsos positivos.
-- Licencia MIT sobre los pesos; el uso comercial de los datos subyacentes queda sujeto a los términos del proveedor owner-tier.
+- **Disponibilidad en producción:** la variante `sc_extended` no se incluye en el wheel de `silly-kicks` por restricciones de licencia de los datos owner-tier de SkillCorner; requiere descarga desde Hugging Face. Para uso offline y reproducible se recomienda el `default` incluido en el wheel.
+- **Compatibilidad de versiones:** un `silly-kicks` 4.158.0 o anterior que pida esta variante lee el commit más reciente del repositorio, por lo que obtiene el archivo de 4.160.0; esa carga no está probada. Para el archivo de 4.140.0 hay que fijar la revisión `cadd963b759eb70f551bdac27b2af93ba40a66c3`.
+- **Historial de ajustes defectuosos:** el primer archivo (`training_commit 1ce63ef`) usaba una etiqueta errónea que contaba cualquier acción en 1 segundo, no solo disparos. Los PR-AUC entre archivos de distintas versiones no son comparables porque cada uno aprendió de etiquetas distintas. En 4.159.0 el modelo se retiró por un ajuste peor que la tasa base en Sportec.
+- **Alcance de la validación:** las pruebas se hicieron solo con datos de SkillCorner y pequeños conjuntos de la DFL (7 partidos). Las pruebas no determinan si la mejora proviene del número de partidos de entrenamiento o de la elección concreta de esos partidos. Una prueba previa sobre 98 partidos estaba sesgada por incluir un club presente en el entrenamiento.
+- **Sesgo de liga y proveedor:** el modelo está entrenado con datos de dos proveedores (SkillCorner e IDSSE) y ligas europeas; la generalización a otros proveedores, ligas o categorías no está medida.
+- **Ambigüedad de las métricas CV:** los valores de PR-AUC, Brier y Brier skill publicados corresponden a validación cruzada y no al ajuste finalmente distribuido.
+- **Estado TF-19:** el brazo de disparo no se ha medido; a diferencia de su hermano xCross, este modelo no incluye sonda de sustitución de portero (el texto de la model card sobre este punto aparece truncado).
+- **Idioma y modalidad:** la etiqueta de idioma es `en`, pero la entrada es numérica; el modelo no procesa texto ni imágenes.
+- **Licencia:** el código y los parámetros se publican bajo MIT, pero los datos de entrenamiento owner-tier no son redistribuibles, lo que limita la reproducción completa del entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/silly-kicks/xshot-occurrence-v1
-- Variante hermana sin velocidad: https://huggingface.co/silly-kicks/xshot-occurrence-position-only-v1
-- Paper de referencia: arxiv:2512.00203
-- Repositorio y documentación de la librería `silly-kicks`: no disponible en la información proporcionada
-- Blog o demo del proyecto: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/silly-kicks/xshot-occurrence-v1
+- Repositorio de la variante sin velocidad: https://huggingface.co/silly-kicks/xshot-occurrence-position-only-v1
+- Artículo referenciado en las etiquetas: arXiv:2512.00203
+- Revisión del archivo de 4.140.0 (commit en Hugging Face): `cadd963b759eb70f551bdac27b2af93ba40a66c3`
+- Documentación del proyecto (ADR-038, ADR-071, ADR-126, ADR-131, ADR-132, ADR-146, ADR-147, ADR-148): no disponible como enlace público en la información proporcionada
+- Demos: no disponible

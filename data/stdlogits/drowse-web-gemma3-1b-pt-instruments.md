@@ -2,90 +2,83 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-gemma3-1b-pt-instruments` es un paquete de artefactos auxiliares para la herramienta de interpretabilidad drowse, no un checkpoint de Transformers convencional. Lo publica el usuario stdlogits y se construye sobre el modelo base `google/gemma-3-1b-pt`, pero no contiene los pesos del modelo: almacena matrices y estadisticas ajustadas sobre las activaciones de dicho modelo para permitir su inspeccion en el navegador.
+`stdlogits/drowse-web-gemma3-1b-pt-instruments` es un paquete auxiliar (pack) para la aplicación de interpretabilidad mecánica drowse, que permite inspeccionar las activaciones internas de un modelo Gemma 3 1B directamente en el navegador. No es un checkpoint de Transformers ni un modelo utilizable de forma independiente: contiene matrices ajustadas ("lenses" R y S) y estadísticas por neurona y cabeza de atención que se cargan junto al pack base `stdlogits/drowse-web-gemma3-1b-pt`.
 
-El paquete incluye dos tipos de componentes. Por un lado, las lentes R y S, que son ajustes propios de drowse sobre las activaciones del modelo: la lente R lee a que se inclina el modelo a decir un vector dado, y la lente S identifica que tokens de entrada parecen haber sido leidos. Por otro, el paquete de unidades, que ofrece lecturas y contrastes por capa de neuronas y cabezas de atencion, vinculados a esas lentes y a las estadisticas neutras del paquete principal.
+El desarrollo proviene del autor stdlogits, con la aplicación drowse escrita por a9lim y su versión web en drowse.ai. El problema que resuelve es el de proporcionar artefactos ligeros que permitan leer qué palabras o determinados tokens de entrada "ve" el modelo en cada componente, sin necesidad de ejecutar el modelo completo en servidor. Su relevancia es acotada a la investigación de interpretabilidad en local y en WebGPU.
 
-Su relevancia es acotada y muy especifica: sirve a quien quiera ejecutar drowse en el navegador mediante WebGPU con el modelo Gemma 3 1B PT y necesite las lentes y estadisticas precalculadas para interpretar activaciones. No es un modelo para generacion de texto en produccion, sino un complemento de una herramienta de interpretabilidad. El repositorio ocupa 0,9 GB y se distribuye bajo una licencia compuesta por componentes.
+El repo ocupa 1.3 GB y alberga los datos de los "R lens", "S lens" y "Units" ajustados sobre activaciones del modelo base Gemma 3 1B preentrenado (`google/gemma-3-1b-pt`). Se distribuye bajo licencias mixtas por componente, con verificación SHA-256 de cada fichero por parte del catálogo de drowse.ai.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (paquete de artefactos de interpretabilidad; el modelo base es google/gemma-3-1b-pt) |
-| Parametros totales | no disponible (el modelo base Gemma 3 1B PT tiene aproximadamente 1.000 millones de parametros; este repositorio no contiene pesos) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se distribuyen pesos cuantizados) |
-| Idiomas soportados | no disponible |
-| Licencia | mixed-artifact-licenses (licencia compuesta por componentes; ver LICENSES.md) |
-| Formato de pesos | safetensors (matrices y estadisticas ajustadas; no es un checkpoint de Transformers) |
+| Arquitectura | Artefactos de interpretabilidad (matrices de lentes R y S, estadisticas por unidad y cabeza de atencion) para un modelo transformer base |
+| Parametros totales | Del modelo subyacente Gemma 3 1B (no disponibles en el repo); el pack contiene matrices y estadisticas, no pesos del modelo |
+| Longitud de contexto | No disponible (heredable del modelo base Gemma 3 1B) |
+| Tipos de cuantizacion | No disponible (los articulos son matrices cercanas a FP32/BF16 segun el manifiesto del pack; no se explicita) |
+| Idiomas soportados | No disponible |
+| Licencia | Licencias mixtas por componente (`mixed-artifact-licenses`, `license: other`) |
+| Formato de pesos | Safetensors (artefactos, no checkpoint de Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura de red neuronal propia. Se trata de un conjunto de artefactos derivados del modelo base `google/gemma-3-1b-pt`: lentes R y S ajustadas sobre las activaciones del modelo, y un paquete de unidades con lecturas y contrastes por capa de neuronas y cabezas de atencion. Las lentes se ajustaron sobre el corpus FineWeb-Edu, en la variante `sample-10BT` de la revision `87f09149`, y cada paquete incluye un `ATTRIBUTION.md` que acredita el corpus, ademas de un manifiesto que registra el corpus exacto y su hash.
+Este repositorio no contiene un modelo entrenado para generar texto, sino artefactos ajustados sobre las activaciones internas de `google/gemma-3-1b-pt`. Concretamente, incluye dos lentes: el "R lens", que estima qué disposición a decir tiene un vector interno, y el "S lens", que estima qué tokens de entrada aparentan haber sido leídos. Además, el pack "Units" contiene lecturas y contrastes por capa para neuronas y cabezas de atención, vinculados a las lentes y a las estadísticas neutras del pack base.
 
-Los paquetes contienen matrices y estadisticas ajustadas, no texto del corpus. No se dispone de informacion sobre el procedimiento exacto de ajuste de las lentes, el numero de pasos, la funcion de perdida ni los hiperparametros empleados. Tampoco se documenta si hubo entrenamiento adicional del modelo base ni fases de RLHF o DPO. La innovacion tecnica principal es el propio enfoque: empaquetar lentes de interpretabilidad y estadisticas por neurona y cabeza de atencion para su ejecucion en el navegador mediante WebGPU, con verificacion de integridad por SHA-256 en el catalogo firmado de drowse.ai.
+El ajuste de las lentes se realizó sobre el dataset FineWeb-Edu (`sample-10BT`, revisión `87f09149`), y cada pack incluye un `ATTRIBUTION.md` que acredita el corpus y un manifiesto con el corpus exacto y su hash. No son texto del corpus: son matrices y estadísticas derivadas. No se informa de entrenamiento con RLHF, DPO ni de una arquitectura propia del modelo, ya que el modelo subyacente es el transformer Gemma 3 1B del que estos artefactos dependen.
 
 ## Capacidades
 
-- Lectura de activaciones: la lente R interpreta a que se inclina el modelo a decir un vector dado de activacion.
-- Identificacion de tokens leidos: la lente S estima que tokens de entrada parecen haber sido procesados en una activacion concreta.
-- Inspeccion por capa: el paquete de unidades ofrece lecturas y contrastes de neuronas y cabezas de atencion por capa.
-- Ejecucion en navegador: los artefactos estan pensados para cargarse mediante WebGPU a traves de drowse.ai.
-- Verificacion de integridad: el catalogo firmado de drowse.ai fija cada descarga a una revision inmutable y comprueba el SHA-256 de cada fichero.
-- Generacion de texto: no disponible en este repositorio (corresponde al modelo base Gemma 3 1B PT, no incluido aqui).
-- Tool calling, agentes, vision, audio o modo thinking: no disponible en este repositorio.
+- Inspección y lectura de activaciones del modelo Gemma 3 1B en el navegador mediante drowse.ai y WebGPU.
+- "R lens": lectura de la disposición del modelo a emitir ciertos tokens a partir de un vector interno.
+- "S lens": reconstrucción de los tokens de entrada aparentemente procesados por el modelo.
+- "Units": lecturas y contrastes por capa para neuronas y cabezas de atención, ligados a lentes y a estadísticas neutras del pack base.
+- Integración con el pack base `stdlogits/drowse-web-gemma3-1b-pt`, que es quien carga realmente el modelo en el navegador.
+- Descarga verificada: el catálogo de drowse.ai fija la revisión del repo y comprueba el SHA-256 de cada fichero.
+- No es un modelo generativo independiente: no expone tool calling, agentes, vision ni multilingualidad por sí mismo.
 
 ## Casos de uso
 
-- Analisis de interpretabilidad en el navegador: un investigador carga el paquete a traves de drowse.ai y examina, sin salir del navegador y con WebGPU, que disposiciones de respuesta sugiere un vector de activacion del modelo Gemma 3 1B PT.
-- Auditoria de lectura de contexto: con la lente S se puede comprobar que tokens de entrada parecen haber sido leidos en una capa concreta, util para estudiar como procesa el modelo instrucciones largas o prompts con informacion relevante al final.
-- Estudio de neuronas y cabezas de atencion: el paquete de unidades permite contrastar lecturas por capa y localizar neuronas o cabezas con comportamientos diferenciados, como base para experimentos de circuitos o de edicion de activaciones.
-- Docencia y divulgacion: al ejecutarse en navegador y con verificacion de integridad, resulta adecuado para talleres donde los asistentes exploran activaciones de un modelo de 1B sin montar infraestructura de GPU propia.
-- Reproducibilidad de experimentos: el manifiesto registra el corpus exacto y su hash, lo que permite reproducir o auditar las condiciones en que se ajustaron las lentes sobre FineWeb-Edu.
-- Integracion en herramientas propias: quien desarrolle sobre el codigo de drowse puede consumir estos paquetes como complemento del paquete principal `stdlogits/drowse-web-gemma3-1b-pt` para anadir lecturas de lentes y unidades a su interfaz.
+- Investigación de interpretabilidad mecánica en local o en el navegador: analizar qué dirección semántica empuja al modelo hacia ciertas palabras usando la R lens, sin infraestructura de servidor, aprovechando que los packs son ligeros (1.3 GB) y que drowse.ai carga los artefactos directamente en el cliente mediante WebGPU.
+- Depuración de comportamiento del modelo en educación y auditoría: usar la S lens para rastrear si un prompt determinado fue efectivamente "leído" por el modelo en las capas intermedias, útil para volumen de pruebas de robustez a jailbreaks.
+- Análisis de neuronas y cabezas de atención: emplear el pack "Units" para contrastar por capa qué neuronas se activan ante determinados conceptos, un flujo típico en estudios de atribución y causalidad con Gemma 3 1B.
+- Docencia y divulgación: ilustrar cómo un LLM representa información interna con un artefacto que funciona 100 % en el navegador, lo que facilita demostraciones reproducibles en clase sin clústeres GPU.
+- Reproducción de resultados: el manifiesto incluye el corpus exacto y su hash, lo que permite reproducir los ajustes de las lentes con el mismo `sample-10BT` de FineWeb-Edu.
+- Integración en pipelines de evaluación automatizada: usar las lentes R y S como señales adicionales en pruebas de regresión de modelos base, por ejemplo comparando afinidades por token antes y después de un ajuste.
+- Conexión con otros pack de interpretabilidad para el mismo modelo base: al estar vinculado a `stdlogits/drowse-web-gemma3-1b-pt`, se puede cargar en drowse con un único paso y combinarlo con otros pack compatibles del catálogo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no contiene pesos del modelo, solo artefactos de interpretabilidad de 0,9 GB.
-- GPU recomendadas: no disponible para este paquete; al ejecutarse en navegador mediante WebGPU, depende de la GPU del equipo cliente y del soporte WebGPU del navegador.
-- Compatibilidad con GPU de consumo: no disponible; el requisito real es un navegador con WebGPU habilitado, no una GPU concreta.
-- Opciones de despliegue: carga mediante drowse.ai (catalogo firmado con verificacion SHA-256); no esta pensado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un checkpoint de Transformers.
+- VRAM estimada para inferencia: no disponible directamente para este pack; el modelo base Gemma 3 1B en fp16/bfloat16 requiere aproximadamente 2-2,5 GB, y en cuantizaciones 4-8 bits baja a 1-1,5 GB, pero estos artefactos son matrices de lentes y estadísticas que se cargan junto al modelo base.
+- GPU recomendadas: cualquier GPU con soporte WebGPU razonable (idealmente RTX 3060, RTX 4060 o superiores); el objetivo declarado del proyecto es ejecución en el navegador, lo que orienta al uso en GPUs de consumo con navegador compatible con WebGPU, o bien mediante drowse de escritorio.
+- Cabe en GPU de consumo: sí, siempre en combinación con el modelo base; no hay una cifra de VRAM específica publicada para el pack.
+- Opciones de despliegue: drowse.ai (aplicación web) y el repositorio drowse en escritorio; no está pensado para vLLM, TGI, Ollama ni llama.cpp, al no ser un checkpoint de Transformers.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de artefacto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| stdlogits/drowse-web-gemma3-1b-pt-instruments | no aplica (artefactos sobre Gemma 3 1B PT) | no disponible | Lentes y estadisticas de interpretabilidad | mixed-artifact-licenses | Hugging Face y drowse.ai |
-| stdlogits/drowse-web-gemma3-1b-pt | no aplica (paquete principal de drowse) | no disponible | Paquete base de drowse | no disponible | Hugging Face |
-| google/gemma-3-1b-pt | aproximadamente 1.000 millones | no disponible | Checkpoint de modelo | Gemma Terms of Use | Hugging Face |
-
-No se dispone de informacion sobre otros paquetes de lentes de interpretabilidad comparables en la informacion proporcionada.
+No disponible. No se han encontrado alternativas de interpretabilidad empaquetadas como artefactos para Gemma 3 1B en la información proporcionada, y comparar este pack con modelos generativos (Gemma 3 1B, Qwen 2.5 1.5B, Llama 3.2 1B) no aportaría una comparación homogénea, ya que el objeto no es un modelo de lenguaje sino artefactos de interpretabilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede usarse para inferencia de texto, codigo ni ninguna tarea de generacion; es un complemento de interpretabilidad.
-- Dependencia de drowse: los artefactos estan disenados para cargarse a traves de drowse.ai y su catalogo firmado; no se garantiza su uso fuera de ese ecosistema.
-- Licencia compuesta: la licencia mixed-artifact-licenses se aplica por componente y debe revisarse en LICENSES.md antes de cualquier uso, incluido el comercial.
-- Trazabilidad del corpus: las lentes se ajustaron sobre FineWeb-Edu; los resultados de interpretabilidad estan condicionados a ese corpus y pueden no generalizar a otros dominios.
-- Sesgos: no documentados en la informacion disponible; al derivarse de un modelo base y de un corpus web filtrado, pueden heredarse sesgos de ambos.
-- Riesgo de alucinacion: no aplica a la generacion, pero las lecturas de las lentes son estimaciones estadisticas y no deben interpretarse como explicaciones causales definitivas.
-- Idiomas: no disponibles; no se especifica que idiomas cubren las lentes ni el modelo base en este contexto.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta; conviene verificar la revision fijada y los hashes antes de usarlo en un entorno de investigacion.
+- No es un modelo usable en producción: es un auxiliar de interpretabilidad y requiere el modelo Gemma 3 1B y la aplicación drowse para tener sentido.
+- Dependencia de nomenclatura y versión del pack base: los artefactos están vinculados a `stdlogits/drowse-web-gemma3-1b-pt`, y un cambio de revisión del modelo base o del pack core puede invalidarlos.
+- Licencia mixta por componente: `LICENSES.md` aplica de forma diferenciada a cada parte, lo que puede complicar el uso comercial; conviene revisar los términos de Gemma 3 (Gemma Terms of Use) antes de cualquier derivado.
+- Sesgos: hereda los sesgos del modelo base Gemma 3 1B y del dataset FineWeb-Edu usado para ajustar las lentes.
+- Riesgo de interpretación errónea: las lentes R y S son aproximaciones ajustadas, no garantías exactas de lo que "piensa" el modelo, y las estadísticas por unidad deben leerse con la cautela metodológica habitual en interpretabilidad mecánica.
+- No se documentan idiomas soportados por el pack, aunque el modelo base sí incluye capacidades multilingües.
+- La licencia en el campo de Hugging Face es `other` y requiere lectura del `LICENSES.md` para uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-pt-instruments
-- Paquete principal de drowse: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-pt
+- Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-pt-instruments
+- Pack base: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-pt
+- Aplicación web: https://drowse.ai
+- Repositorio drowse: https://github.com/stdlogits/drowse
+- Repositorio drowse.ai: https://github.com/stdlogits/drowse.ai
 - Modelo base: https://huggingface.co/google/gemma-3-1b-pt
-- Corpus FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-pt-instruments/blob/main/LICENSES.md
-- drowse.ai: https://drowse.ai
-- Codigo de drowse: https://github.com/stdlogits/drowse
-- Codigo de drowse.ai: https://github.com/stdlogits/drowse.ai
+- Dataset: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Licencias: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-pt-instruments/blob/main/LICENSES.md

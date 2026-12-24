@@ -2,82 +2,87 @@
 
 ## Resumen
 
-Crakon-1.0 es un proyecto de modelo de generacion de imagenes texto-a-imagen desarrollado por el usuario dryson, construido sobre el modelo base `stabilityai/sd-turbo` y publicado en Hugging Face con la libreria `diffusers`. El repositorio se presenta como una linea de modelos de la familia "zet", disenada especificamente para fine-tuning accesible en una GPU T4 de Google Colab, lo que reduce la barrera de entrada frente a alternativas como SD3 Medium, cuyo codificador de texto T5-XXL exige mucha mas memoria.
+Crakon-1.0 es un modelo de generacion de imagenes a partir de texto (text-to-image) desarrollado por el usuario dryson y publicado en Hugging Face. Se trata de un fine-tuning del modelo SD-Turbo de Stability AI mediante LoRA de rango 8, entrenado con prompts condicionados por clases de ImageNet-1k. El resultado es un pipeline de difusion autonomo que genera imagenes de 512x512 en tan solo 4 pasos de inferencia.
 
-El estado actual del proyecto es embrionario: la model card indica explicitamente que no se han publicado pesos ("No weights are published yet") y que el entrenamiento esta a la espera de que el usuario aporte un dataset de pares imagen-caption. El repositorio, de 2.6 GB, incluye un script preparado (`train_crakon_sdturbo.py`) para ejecutar un fine-tuning LoRA sobre la UNet con rango 8, 100 pasos y tasa de aprendizaje 1e-4, tras redimensionar las imagenes a 512x512.
+El modelo resuelve el problema de generar imagenes fotorrealistas simples a partir de descripciones textuales breves, con especial enfasis en categorias de objetos presentes en ImageNet. Su relevancia radica en que demuestra un flujo de entrenamiento extremadamente ligero: 80 imagenes de entrenamiento, 100 pasos y una perdida final de aproximadamente 0,14, todo ello con una LoRA fusionada en la UNet y distribuida como pipeline independiente listo para cargar con la libreria diffusers.
 
-La relevancia de este proyecto es limitada por ahora: se trata de una plantilla o receta reproducible para fine-tuning ligero de SD-Turbo, mas que de un modelo con capacidades demostradas. No hay benchmarks, no hay pesos descargables y el contador de descargas y likes es cero.
+El repositorio ocupa 2,6 GB e incluye tanto el pipeline fusionado como el adaptador LoRA original, el script de entrenamiento y 20 imagenes de muestra generadas por el modelo. La arquitectura subyacente es la de un modelo de difusion latente con codificador de texto CLIP ViT-Large/14, heredada directamente de SD-Turbo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusion (heredada de SD-Turbo) con codificador de texto CLIP ViT-L/14 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (prompts de texto procesados por CLIP, limite tipico de 77 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el codificador CLIP es principalmente ingles) |
-| Licencia | Apache-2.0 (sujeta a las licencias del modelo base y del dataset) |
-| Formato de pesos | safetensors (pipeline `diffusers`), con adaptador LoRA separado en `lora/` |
+| Arquitectura | Modelo de difusion latente (UNet) con codificador de texto CLIP ViT-Large/14, derivado de SD-Turbo |
+| Parametros totales | No disponible de forma explicita; el repo ocupa 2,6 GB en fp16 para el pipeline fusionado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image; el prompt textual se procesa con CLIP) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, presumiblemente fp16; el ejemplo usa torch.float16) |
+| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
+| Licencia | Apache-2.0; aplican tambien las licencias del modelo base y del dataset |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Crakon-1.0 se apoya en la arquitectura de SD-Turbo: un modelo de difusion latente con UNet y un unico codificador de texto CLIP (`openai/clip-vit-large-patch14`), lo que evita el coste de memoria del T5-XXL presente en SD3 Medium. La receta de entrenamiento planificada consiste en un fine-tuning LoRA sobre la UNet con rango 8, 100 pasos y aprendizaje de 1e-4, precedido de un preprocesado de las imagenes a 512x512 mediante redimensionado y recorte. Tras el entrenamiento, el adaptador LoRA se fusiona y se publica un pipeline autonomo en `diffusion/`, ademas del adaptador en `lora/`.
+Crakon-1.0 parte de `stabilityai/sd-turbo`, un modelo de difusion latente con arquitectura UNet y un codificador de texto CLIP (`openai/clip-vit-large-patch14`) integrado. Sobre esta base se aplico un fine-tuning con LoRA de rango 8 durante 100 pasos, con una tasa de aprendizaje de 1e-4 y resolucion de 512x512. El dataset de entrenamiento fue `ILSVRC/imagenet-1k`, con solo 80 imagenes de muestra y etiquetas convertidas en prompts del tipo "a high resolution photo of a [clase]".
 
-No se especifican datos de entrenamiento concretos: el dataset debe ser aportado por el usuario y no se indica numero de tokens, composicion ni si se aplica RLHF o DPO (en modelos de difusion estos metodos no son habituales). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La perdida final reportada es de aproximadamente 0,14. Tras el entrenamiento, la LoRA se fusiono en la UNet y se publico como un pipeline `StableDiffusionPipeline` autonomo en la carpeta `diffusion/`, de modo que no es necesario conectar el adaptador en tiempo de inferencia. La model card no menciona datos sobre numero de tokens, composicion del dataset en detalle ni uso de RLHF o DPO, por lo que no se dispone de esa informacion.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a partir de prompts en lenguaje natural (capacidad heredada de SD-Turbo, condicionada a que se publiquen pesos).
-- Fine-tuning ligero mediante LoRA sobre la UNet, disenado para ejecutarse en una GPU T4.
-- Publicacion de un pipeline `diffusers` autonomo y de un adaptador LoRA reutilizable.
-- No se documentan capacidades de vision, audio, tool calling, agentes ni razonamiento multi-paso.
-- Soporte multilingue: no disponible; el codificador CLIP esta orientado principalmente a ingles.
+- Generacion de imagenes a partir de texto (text-to-image) con el pipeline `StableDiffusionPipeline` de diffusers.
+- Generacion rapida: el ejemplo publicado emplea `num_inference_steps=4` y `guidance_scale=0.0`, coherente con el comportamiento de SD-Turbo.
+- Condicionamiento por clases de ImageNet: el modelo fue entrenado con prompts que describen categorias de objetos, por lo que responde bien a descripciones de objetos concretos ("a high resolution photo of a red sports car", "a high resolution photo of a [clase]").
+- Resolucion nativa de 512x512.
+- Interfaz estandar de diffusers con codificador CLIP incluido en el repo.
+- Distribucion en dos formatos: pipeline fusionado (`diffusion/`) y adaptador LoRA (`lora/`) con su tokenizer.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Prototipado rapido de generacion de imagenes en entornos con recursos limitados: al estar pensado para una T4 de Colab, permite experimentar con fine-tuning de difusion sin acceso a GPUs de gama alta.
-- Personalizacion de un modelo SD-Turbo con un dataset propio: el script `train_crakon_sdturbo.py` permite adaptar el modelo a un dominio concreto (por ejemplo, un estilo visual o una tematica) con solo 100 pasos de LoRA.
-- Educacion y aprendizaje de fine-tuning de modelos de difusion: la receta es sencilla y reproducible, adecuada para cursos o talleres sobre LoRA y `diffusers`.
-- Generacion de imagenes de baja latencia en produccion ligera: SD-Turbo esta disenado para pocos pasos de inferencia, lo que resulta util en aplicaciones donde la velocidad prima sobre la fidelidad maxima.
-- Creacion de adaptadores LoRA intercambiables: el formato `lora/` permite distribuir estilos o dominios especificos sin duplicar el modelo base completo.
-- Integracion en pipelines de `diffusers`: al seguir la interfaz estandar de la libreria, puede conectarse con herramientas existentes de generacion de imagenes en Python.
+- Generacion de imagenes de catalogo para objetos simples: el modelo fue entrenado con prompts de categorias ImageNet, por lo que puede producir imagenes de productos u objetos individuales sobre las que iterar rapidamente dadas sus 4 pasos de inferencia.
+- Pruebas de concepto y prototipado visual: con una LoRA fusionada y un pipeline listo para cargar, el coste de integracion es minimo, adecuado para validar ideas de interfaz o de producto sin montar un pipeline complejo.
+- Educacion y demostraciones tecnicas: el repositorio incluye el script `train_crakon_sdturbo.py` y 20 imagenes de ejemplo, lo que lo convierte en un caso practico para explicar fine-tuning con LoRA sobre modelos de difusion.
+- Generacion de datos sinteticos para pruebas: util para crear imagenes de objetos de categorias ImageNet en prototipos internos, siempre que no se dependa de fidelidad realista fina.
+- Integracion en aplicaciones de entretenimiento ligero: generacion de imagenes rapidas (4 pasos) para demos web o aplicaciones interactivas donde la latencia importa mas que la calidad fotografica maxima.
+- Investigacion en tecnicas de entrenamiento minimo: su regimen de 80 imagenes y 100 pasos sirve como referencia para estudiar cuanta capacidad se puede inyectar en SD-Turbo con una LoRA de rango 8.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye pesos ni evaluaciones, y la model card no reporta metricas como FID, CLIP score ni comparaciones cuantitativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el proyecto esta disenado para ejecutarse en una GPU T4 (16 GB de VRAM) durante el fine-tuning.
-- GPU recomendadas: NVIDIA T4 (entorno objetivo declarado), y por extension GPUs consumer con al menos 8-16 GB de VRAM para inferencia de SD-Turbo.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas como RTX 3060 12 GB, RTX 4070 o superiores, aunque no se aportan cifras concretas.
-- Opciones de despliegue: pipeline `diffusers` en Python (formato nativo del repositorio); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el pipeline completo pesa 2,6 GB en fp16, por lo que se espera un consumo de VRAM en el rango de 4-6 GB con `torch.float16` a 512x512 (estimacion; no hay datos publicados de consumo real).
+- GPU recomendadas: cualquier GPU moderna con al menos 6 GB de VRAM; para comodidad, RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores; tambien A100/H100 para despliegues en servidor.
+- Cabe en consumer GPU: si, previsiblemente en GPUs con 6 GB o mas. El ejemplo de la model card se ejecuta con `torch_dtype=torch.float16` y `.to("cuda")`.
+- Opciones de despliegue: `diffusers` con PyTorch (uso documentado); conversiones a otros formatos no estan documentadas. La carpeta `lora/` permite cargar el adaptador sobre SD-Turbo si se prefiere.
+- Latencia y throughput estimados: no disponibles; al emplear 4 pasos de inferencia la generacion deberia ser rapida, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Crakon-1.0 | no disponible | 512x512 | sin benchmarks | Apache-2.0 | sin pesos publicados |
-| stabilityai/sd-turbo | no disponible | 512x512 | modelo base establecido | licencia Stability/sd-turbo | pesos publicados |
-| stabilityai/stable-diffusion-3-medium | no disponible | hasta 1024x1024 | referencia de mayor calidad | licencia Stability | pesos publicados |
+| Modelo | Parametros | Resolucion / pasos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Crakon-1.0 | No disponible (repo 2,6 GB) | 512x512, 4 pasos | Apache-2.0 (con licencias upstream) | Hugging Face, diffusers |
+| SD-Turbo (base) | No disponible en la info | Configuracion Turbo, pocos pasos | Licencia de Stability AI (no detallada aqui) | Hugging Face |
+| Otros fine-tunes de SD-Turbo | No disponible | Variable | Variable | Hugging Face |
 
-La comparativa es limitada porque Crakon-1.0 no publica pesos ni metricas; su unica ventaja declarada frente a SD3 Medium es el menor consumo de memoria al usar un unico codificador CLIP en lugar de T5-XXL.
+No se dispone de datos de benchmarks ni de modelos comparables adicionales en la informacion proporcionada; la comparativa se limita al modelo base SD-Turbo y a otros fine-tunes no identificados.
 
 ## Limitaciones y advertencias
 
-- No hay pesos publicados: el modelo no es usable actualmente, solo la receta de entrenamiento.
-- Depende de un dataset aportado por el usuario; sin el, no se puede reproducir el fine-tuning.
-- Licencia Apache-2.0 declarada, pero sujeta a las licencias del modelo base (SD-Turbo) y del dataset, que pueden imponer restricciones adicionales para uso comercial.
-- Riesgo de sesgos y alucinacion visual heredado de SD-Turbo y del dataset que se utilice; no se documenta mitigacion alguna.
-- El codificador CLIP esta orientado principalmente a ingles, por lo que los prompts en castellano pueden degradar la calidad.
-- No se especifican requisitos de cuantizacion ni soporte para formatos como GGUF.
-- Proyecto con cero descargas y cero likes: no hay evidencia de uso ni validacion comunitaria.
+- Entrenado con apenas 80 imagenes y 100 pasos: la calidad y la fidelidad al prompt seran limitadas y heredara sesgos de las categorias de ImageNet.
+- El prompt de entrenamiento sigue la plantilla "a high resolution photo of a [clase]"; prompts fuera de ese formato pueden dar resultados pobres.
+- El ejemplo desactiva el safety checker (`safety_checker=None`, `requires_safety_checker=False`), por lo que no hay filtro de contenido por defecto en el pipeline.
+- Licencia Apache-2.0 declarada por el autor, pero las licencias del modelo base (SD-Turbo) y del dataset ImageNet aplican igualmente; conviene revisarlas antes de uso comercial.
+- No hay informacion sobre idiomas soportados; los prompts de ejemplo estan en ingles.
+- La model card no especifica parametros totales ni datos de cuantizacion; las estimaciones de VRAM son orientativas.
+- No se han publicado benchmarks, por lo que no se puede respaldar el rendimiento con numeros.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin comunidad ni validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dryson/Crakon-1.0
-- Modelo base: https://huggingface.co/stabilityai/sd-turbo
-- Codificador de texto: https://huggingface.co/openai/clip-vit-large-patch14
+- Modelo base: `stabilityai/sd-turbo` (referenciado en la model card)
+- Codificador de texto: `openai/clip-vit-large-patch14` (referenciado en la model card)
+- Dataset: `ILSVRC/imagenet-1k` (referenciado en la model card)
+- Script de entrenamiento incluido en el repo: `train_crakon_sdturbo.py`

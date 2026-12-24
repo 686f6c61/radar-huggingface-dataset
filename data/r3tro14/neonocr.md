@@ -2,99 +2,106 @@
 
 ## Resumen
 
-NeonOCR v0.3 preview es un sistema de OCR especializado en facturas indias con GST (Goods and Services Tax), desarrollado por el usuario R3tro14. El modelo lee facturas escaneadas y digitales en CPU y extrae siete campos estructurados: número de factura, fecha, GSTIN del vendedor, GSTIN del comprador, valor imponible, impuesto total y total general. Todos los componentes entrenables se entrenaron desde inicialización aleatoria, sin usar pesos OCR preentrenados ni servicios de reconocimiento externos.
+NeonOCR v0.4 preview es un modelo de OCR especializado en lectura de facturas GST (impuesto indio sobre bienes y servicios), desarrollado por el usuario R3tro14. A diferencia de la mayoria de soluciones OCR, todos los componentes entrenados se han formado desde inicializacion aleatoria, sin reutilizar pesos preentrenados ni motores OCR de terceros. El modelo se distribuye en formato ONNX y esta disenado para ejecutarse en CPU.
 
-El pipeline combina un detector de máscaras de texto basado en CNN, un reconocedor de palabras y líneas (NeonOCR-Line: CNN + BiLSTM de 2 capas + CTC, 3,1 millones de parámetros) y un módulo de reglas que enlaza etiquetas con valores por posición y valida GSTIN mediante checksum. El modelo se distribuye en formato ONNX y está pensado para ejecutarse en CPU sin GPU.
+El pipeline completo ocupa un repositorio muy ligero (0,0 GB) y combina un detector convolutional de mascaras de texto con un reconocedor NeonOCR-Line de 3,1M parametros (CNN, BiLSTM de 2 capas y CTC) que procesa recortes en escala de grises de 1x32xW. A partir del texto reconocido, un conjunto de reglas heuristicas resuelve siete campos concretos: numero de factura, fecha, GSTIN del vendedor, GSTIN del comprador, valor imponible, impuesto total y total final.
 
-Es relevante porque aborda un caso de uso muy concreto (extracción de campos de facturas GST indias) con un modelo pequeño y desplegable localmente, aunque se trata de una versión preview con una precisión exacta de campos del 45,9% en el conjunto de test held-out, por lo que requiere verificación humana de cada valor.
+Es relevante porque demuestra que es posible construir un sistema de extraccion documental funcional sin dependencias de modelos pesados, con una precision exacta del 64,9% en campos sobre un conjunto de prueba retenido de 7 paginas y 37 campos. Se trata de una version preview, no apta para uso contable sin verificacion humana.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR: detector CNN de máscaras de texto + reconocedor NeonOCR-Line (CNN, BiLSTM de 2 capas, CTC) + clasificador de roles de región y módulo de reglas |
-| Parámetros totales | 3,1 millones (reconocedor NeonOCR-Line); detector y clasificador: no disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo OCR, no generativo); entrada de imagen 1×32×W en escala de grises con W ≤ 640 |
-| Tipos de cuantización | No disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Inglés (solo texto impreso en inglés; no soporta escritura manual ni hindi ni otros alfabetos) |
+| Arquitectura | Pipeline: detector CNN de mascaras de texto + reconocedor CNN + BiLSTM (2 capas) + CTC |
+| Parametros totales | 3,1M (reconocedor NeonOCR-Line); resto de componentes no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa recortes de ancho W <= 640 px) |
+| Tipos de cuantizacion | No disponible (pesos exportados a ONNX; no se detallan niveles de cuantizacion) |
+| Idiomas soportados | Ingles (solo texto impreso en mayusculas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model/detector.onnx`, `model/line/neonocr-line.onnx`, `model/print/neonocr.onnx`, `model/neonocr-india.onnx`) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El pipeline procesa cada página renderizándola a 2.200 px en su lado largo, corrige la inclinación mediante búsqueda de perfil de proyección sobre ±6° y comprueba la orientación con un giro de 180° eligiendo la de mayor confianza del reconocedor. El detector (`model/detector.onnx`) es una red convolucional pequeña que predice una máscara de texto; los componentes conectados de esa máscara se convierten en recortes de palabras. El reconocedor NeonOCR-Line (`model/line/neonocr-line.onnx`) procesa cada recorte: CNN, BiLSTM de 2 capas y CTC, con 66 clases (mayúsculas, dígitos, puntuación y espacio), entrada 1×32×W en escala de grises con W ≤ 640. Finalmente, `fields.py` enlaza etiquetas con valores por posición y resuelve los campos: repara GSTIN con reglas de slots y checksum, elige conjuntamente total, valor imponible, impuesto y redondeo para que cuadren a un tipo estándar de GST o VAT, y usa el importe en letras como comprobación cruzada.
+El sistema consta de dos redes neuronales principales. El detector (`model/detector.onnx`) es una pequena red convolucional entrenada desde cero con parches de documentos generados, que predice una mascara de texto; los componentes conectados de esa mascara se convierten en recortes de palabras. El reconocedor NeonOCR-Line (`model/line/neonocr-line.onnx`) combina una CNN, una BiLSTM de dos capas y una cabeza CTC con 66 clases (mayusculas, digitos, puntuacion y espacio), con entrada en escala de grises de 1x32xW y W <= 640. El preprocesado incluye renderizado de la pagina a 2.200 px de lado largo, correccion de inclinacion mediante busqueda de perfil de proyeccion en ±6 grados y comprobacion de orientacion a 180 grados.
 
-El entrenamiento de NeonOCR-Line partió de inicialización aleatoria y consistió en aproximadamente 9.000 pasos de AdamW con EMA. Los datos fueron texto sintético de facturas indias (GSTIN con checksum válido, importes agrupados en lakh, fechas, números de factura) en 166 fuentes con degradación de escaneo, más 10.175 recortes de palabras renderizados desde PDFs de facturas digitales públicas y degradados. El detector se entrenó desde inicialización aleatoria con parches de documento generados. El clasificador de roles de región (`model/layout.json`) se entrenó con regiones etiquetadas a mano de facturas públicas. El repositorio incluye en `v0.3/training/` el generador, el modelo, el bucle de entrenamiento y la exportación a ONNX, pero no los datos de entrenamiento ni los checkpoints.
+El entrenamiento de NeonOCR-Line partio de inicializacion aleatoria: aproximadamente 9.000 pasos de AdamW con EMA en CPU, seguidos de 7.000 pasos en una GPU Colab T4 (batch 96) y un ajuste fino de 2.000 pasos con tasa de aprendizaje baja. Los pesos publicados promedian los dos ultimos checkpoints. Los datos combinan texto sintetico de facturas (GSTIN con checksum valido, importes agrupados al estilo lakh, fechas, numeros de factura) en 166 fuentes con degradacion de escaneo, mas 10.175 recortes de palabras renderizados desde PDF de facturas digitales publicos y degradados. No se emplearon pesos preentrenados. La resolucion de campos se realiza con reglas en `fields.py` (reparacion de GSTIN con checksum, coherencia conjunta de totales a tipo GST/VAT estandar y verificacion cruzada con el importe en letras). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en inglés sobre facturas escaneadas y digitales (PDF, PNG, JPEG).
-- Extracción de siete campos estructurados: número de factura, fecha de factura, GSTIN del vendedor, GSTIN del comprador, valor imponible, impuesto total y total general.
-- Detección de texto y agrupación de palabras con cajas delimitadoras y regiones agrupadas en la salida JSON.
-- Borradores de líneas de detalle (line items), direcciones y nombres de las partes (marcados como borradores, no evaluados).
-- Corrección de inclinación (±6°) y detección de orientación (giro de 180°).
-- Validación de GSTIN mediante checksum y reglas de slots.
-- Cuadre aritmético de totales a un tipo estándar de GST o VAT y comprobación cruzada con el importe en letras.
-- Procesamiento de páginas seleccionadas de un PDF (`--pages 1,3`).
-- Ejecución en CPU sin GPU.
-- No soporta: escritura manual, hindi ni otros alfabetos; el reconocedor devuelve mayúsculas.
-- No dispone de tool calling, function calling, modo agente ni razonamiento multi-paso (no es un modelo generativo).
+- OCR de texto impreso en ingles sobre facturas escaneadas y digitales (PDF, PNG, JPEG).
+- Deteccion de texto y segmentacion en palabras y regiones, con cajas de reconocimiento.
+- Extraccion de siete campos de factura GST: numero de factura, fecha, GSTIN vendedor, GSTIN comprador, valor imponible, impuesto total y total final.
+- Correccion de inclinacion y deteccion de orientacion (incluye escaneos invertidos).
+- Seleccion de paginas concretas de un PDF (`--pages`).
+- Salida en JSON por pagina con palabras reconocidas, regiones agrupadas y borradores de lineas de detalle.
+- Ejecucion en CPU sin servicios externos ni motores OCR de terceros.
+- Soporte de eliminacion de capas de texto PDF (todas las paginas pasan por el mismo camino de vision).
 
 ## Casos de uso
 
-- Extracción de campos de facturas GST indias en local: el pipeline lee facturas escaneadas o digitales y devuelve un JSON con los siete campos, útil para digitalizar archivos contables sin enviar documentos a servicios externos.
-- Prellenado de sistemas de contabilidad: los campos extraídos (GSTIN, valor imponible, impuesto, total) pueden alimentar un ERP o software de contabilidad, con verificación humana obligatoria dado el 45,9% de precisión exacta en test held-out.
-- Validación de GSTIN: el checksum y las reglas de slots permiten detectar GSTIN mal formados o mal leídos antes de registrarlos.
-- Comprobación de coherencia fiscal: el módulo de reglas cuadra total, valor imponible, impuesto y redondeo a un tipo estándar de GST o VAT, lo que sirve para marcar facturas con importes inconsistentes.
-- Digitalización de documentos de acreditación: el conjunto de evaluación procede de documentos públicos de acreditación (NAAC), por lo que el modelo es aplicable a digitalización de facturas incluidas en expedientes administrativos.
-- Procesamiento por lotes en CPU: al ejecutarse en CPU y distribuirse en ONNX, puede integrarse en un servidor sin GPU para procesar lotes de PDFs y generar un JSON por página.
-- Extracción de texto OCR con cajas: la salida incluye palabras reconocidas con cajas y regiones agrupadas, útil para tareas de document understanding que requieran localización además de los campos.
+- Extraccion masiva de campos de facturas GST en lotes: el pipeline procesa PDF y imagenes en CPU y genera un JSON por pagina con los siete campos, adecuado para ingestion en sistemas de contabilidad con revision posterior.
+- Digitalizacion de archivos historicos escaneados: la correccion de inclinacion y de orientacion (incluidos escaneos invertidos) permite tratar documentos con calidad irregular sin preprocesado manual.
+- Validacion de coherencia fiscal: las reglas de `fields.py` comprueban que valor imponible, impuesto y total cuadren a un tipo GST/VAT estandar, lo que sirve como filtro automatico de facturas con errores.
+- Verificacion de GSTIN: la reparacion por slots y el checksum permiten validar y corregir identificadores fiscales antes de registrarlos.
+- Integracion en flujos de cuentas por pagar: la salida JSON con cajas y regiones agrupadas permite enlazar cada valor extraido con su posicion en la pagina para revision humana asistida.
+- Prototipado offline en entornos sin GPU ni acceso a APIs: el modelo corre en CPU con Python 3.12 y dependencias ligeras, util en auditorias con requisitos de confidencialidad (los datos no salen del equipo).
+- Extraccion de importes a partir de paginas concretas de un PDF largo mediante `--pages`, por ejemplo para cribar expedientes que contienen varias facturas.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Páginas | Campos | Exactitud exacta | Notas |
-|---|---|---|---|---|
-| TEST2 (held out, congelado) | 7 | 37 | 45,9% | Cinco proveedores; escaneadas y digitales; incluye un escaneo invertido |
-| dev2 | 11 | 56 | 73,2% | Escaneos reales, en su mayoría de baja calidad; usado para depurar las reglas, cifra optimista |
-| dev | 7 | 39 | 94,9% | Páginas digitales con ruido de escaneo simulado; usadas para ajuste y sus palabras estaban en el entrenamiento del reconocedor |
+Datos publicados por el autor en la model card:
 
-Reconocimiento aislado sobre 94 recortes de palabras etiquetados a mano de escaneos reales: 89,4% exacto, frente al 63,8% del reconocedor impreso de v0.2. En TEST2, los números de factura son el campo más débil (0/6): uno o dos caracteres mal leídos invalidan el campo (por ejemplo, `JSLT/109F/2021` en lugar de `JSL/TI/1091/2021`). Los escaneos tenues o de baja resolución pueden perder pares etiqueta/valor completos.
+| Conjunto | Paginas | Campos | Precision exacta | Notas |
+|---|---|---|---|---|
+| TEST2 (retenido) | 7 | 37 | 64,9% | Cinco proveedores; escaneado y digital; incluye un escaneo invertido |
+| dev2 | 11 | 56 | 76,8% | Escaneos reales de baja calidad; usado para depurar reglas (optimista) |
+| dev | 7 | 39 | 97,4% | Paginas digitales con ruido de escaneo simulado; palabras vistas en entrenamiento |
+
+| Campo (TEST2) | Exactos |
+|---|---|
+| Numero de factura | 3/6 |
+| Fecha de factura | 3/6 |
+| GSTIN vendedor | 2/5 |
+| GSTIN comprador | 1/2 |
+| Valor imponible | 5/6 |
+| Impuesto total | 5/6 |
+| Total final | 5/6 |
+
+Reconocimiento aislado sobre 94 recortes etiquetados a mano de escaneos reales: 93,6% exacto, frente al 89,4% de la version v0.3 y el 63,8% del reconocedor impreso v0.2. No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el pipeline está diseñado para ejecutarse en CPU con ONNX Runtime.
-- GPU recomendadas: no disponible; no se documenta uso de GPU.
-- Cabe en consumer GPU: sí, aunque no es necesario; el modelo es de 3,1 millones de parámetros en el reconocedor y un detector CNN pequeño.
-- Opciones de despliegue: Python 3.12 con `requirements.txt` y ONNX Runtime; script `extract.py` para PDF, PNG y JPEG; salida JSON por página en `results/<name>-<page>.json`.
-- Latencia y throughput: no disponible. El renderizado de página a 2.200 px en el lado largo y el procesamiento por recortes de palabras condicionan el tiempo; no se publican cifras.
+- VRAM estimada para inferencia: no disponible en la documentacion; al ser un modelo ONNX de 3,1M parametros y ejecutarse en CPU, la huella de memoria es minima.
+- GPU recomendadas: no se especifica; el autor menciona entrenamiento en una Colab T4 y ejecucion de inferencia en CPU.
+- Cabida en GPU de consumo: si, cualquier GPU consumer moderna puede ejecutarlo, aunque no es necesario.
+- Opciones de despliegue: runtime ONNX (via `extract.py` del autor); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el preprocesado fija el lado largo a 2.200 px por pagina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NeonOCR v0.3 preview | OCR especializado en facturas GST indias (ONNX, CPU) | 3,1 M (reconocedor) | Imagen 1×32×W, W ≤ 640 | 45,9% exactitud de campos en TEST2; 89,4% en recortes de palabras | Apache-2.0 | Hugging Face (R3tro14/NeonOCR) |
-| NeonOCR v0.2 | Reconocedor OCR anterior del mismo proyecto | No disponible | No disponible | 63,8% en recortes de palabras reales | Apache-2.0 | Incluido en el mismo repo (ruta legacy) |
-| Tesseract OCR | OCR generalista | No disponible | Imagen de página completa | No disponible en esta ficha | Apache-2.0 | Open source, ampliamente distribuido |
-| Otros OCR de documentos (no especificados) | OCR generalista o especializado | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NeonOCR v0.4 | 3,1M (reconocedor) | No aplica (recortes W <= 640) | 64,9% exacto en campos TEST2 (7 paginas) | Apache-2.0 | Hugging Face (ONNX) |
+| Tesseract | No disponible | No aplica | No disponible | Apache-2.0 | Repositorio abierto |
+| DocTR (Mindee) | No disponible | No aplica | No disponible | Apache-2.0 | Repositorio abierto |
+| PaddleOCR | No disponible | No aplica | No disponible | Apache-2.0 | Repositorio abierto |
 
-No se dispone de datos de benchmarks comparativos con otros motores OCR en la información proporcionada; la única comparación interna es con la versión v0.2 del propio proyecto.
+Los datos de los modelos comparables no se han contrastado contra el mismo conjunto TEST2; no existe comparativa directa publicada.
 
 ## Limitaciones y advertencias
 
-- Solo texto impreso en inglés; no soporta escritura manual, hindi ni otros alfabetos. El reconocedor devuelve mayúsculas.
-- Solo se evalúan los siete campos indicados; las líneas de detalle, direcciones y nombres de las partes son borradores no evaluados.
-- El conjunto de test es pequeño (7 páginas, 37 campos), por lo que el 45,9% de TEST2 tiene intervalos de error amplios.
-- Los valores de confianza no están calibrados; hay que verificar cada campo antes de usarlo en contabilidad o presentación de impuestos.
-- Los números de factura son el campo más débil (0/6 en TEST2): un solo carácter mal leído invalida el campo.
-- Los escaneos tenues o de baja resolución pueden perder pares etiqueta/valor completos.
-- Tres de los PDFs fuente de TEST2 aportaron otras páginas digitales al entrenamiento del reconocedor, por lo que la impresión de algunos proveedores puede resultar familiar al modelo.
-- El OCR en bruto puede incluir datos bancarios y de contacto; los archivos de salida deben mantenerse privados.
-- Es una versión preview (v0.3); el objetivo para v1.0 es alcanzar el 95% de exactitud de campos en facturas reales held-out.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- Solo texto impreso en ingles; no soporta escritura manual ni alfabetos no latinos, y el reconocedor devuelve todo en mayusculas.
+- La precision en campos del conjunto retenido es del 64,9%, insuficiente para uso contable o fiscal sin revision humana; confirma cada valor contra el documento original.
+- Los numeros de factura y fechas son los campos mas debiles: un solo caracter mal leido invalida el campo y las fechas pueden tomarse de lineas cercanas de pedido o referencia.
+- En escaneos tenues o de baja resolucion el detector puede omitir pares etiqueta/valor completos.
+- Solo se evaluan los siete campos indicados; las lineas de detalle, direcciones y nombres de las partes son borradores.
+- El conjunto de prueba es pequeno (7 paginas, 37 campos), por lo que las cifras tienen intervalos de confianza amplios.
+- Los valores de confianza no estan calibrados.
+- La salida OCR bruta puede contener datos bancarios y de contacto; los autores recomiendan mantener los ficheros JSON privados.
+- Algunos PDF de prueba compartieron paginas digitales con el entrenamiento del reconocedor, por lo que parte de los proveedores puede resultar familiar al modelo.
+- Licencia Apache-2.0: permite uso comercial con atribucion y sin garantias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/R3tro14/NeonOCR
-- Repositorio de código y scripts de entrenamiento: incluidos en el propio repositorio de Hugging Face (`v0.3/training/`, `extract.py`, `fields.py`)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.

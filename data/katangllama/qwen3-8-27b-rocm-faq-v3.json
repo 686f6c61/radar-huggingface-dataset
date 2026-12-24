@@ -5,7 +5,7 @@
   "author": "katangllama",
   "url": "https://huggingface.co/katangllama/Qwen3.8-27B-ROCm-FAQ-v3",
   "created_at": "2026-12-23T05:30:33.000Z",
-  "updated_at": "2026-12-23T05:34:24.000Z",
+  "updated_at": "2026-12-23T06:42:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

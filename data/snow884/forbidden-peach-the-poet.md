@@ -2,82 +2,88 @@
 
 ## Resumen
 
-`forbidden-peach-the-poet` es un adaptador LoRA de personaje ("Character LoRA") para el modelo de generacion de video texto-a-video Wan 2.2 T2V A14B, desarrollado por Wan-AI (Alibaba). Lo publica el usuario `snow884` y esta entrenado sobre el personaje "The Poet" del universo narrativo Forbidden Peach, un proyecto de ficcion interactiva alojado en forbiddenpeach.adamland.net.
+Forbidden Peach the Poet es un adaptador LoRA para el modelo de generacion de video texto-a-video Wan2.2-T2V-A14B, publicado por el usuario snow884 en Hugging Face el 19 de diciembre de 2026. El repositorio ocupa 0,6 GB, un tamano coherente con un conjunto de pesos LoRA y no con un modelo completo. Su funcion es especializar el modelo base en un estilo visual concreto, orientado a escenas goticas y a la generacion de retratos e imagenes consistentes de un mismo sujeto.
 
-El adaptador no es un modelo independiente: se aplica sobre el modelo base Wan2.2-T2V-A14B y permite generar clips de video con la apariencia del personaje cuando se incluye la palabra activadora `fpchr1thepoet` en el prompt. El repositorio incluye los ficheros de los dos expertos de Wan 2.2 (low-noise y high-noise), un retrato del personaje y el video fuente utilizado para el entrenamiento.
+El adaptador se distribuye bajo licencia "other" y no declara idiomas soportados ni un pipeline concreto. La model card incluye ejemplos de prompts con resultados de muestra: un retrato fotografico de un joven con abrigo, una escena gotica de cementerio con una estatua animada y una serie de "stills" en distintas poses del mismo personaje. Esto indica que el LoRA tambien funciona en tareas de imagen fija condicionadas por identidad, no solo en video.
 
-Su relevancia es acotada: se trata de un LoRA de nicho para un personaje concreto, con 0 descargas y 0 likes en el momento de la consulta, y sin documentacion tecnica sobre hiperparametros de entrenamiento, dataset o resultados de evaluacion. Resulta util unicamente para quien quiera reproducir ese personaje concreto en flujos de generacion de video con Wan 2.2.
+Es relevante ahora porque Wan2.2-T2V-A14B es uno de los modelos abiertos de generacion de video con arquitectura Mixture-of-Experts de mayor difusion a finales de 2026, y los adaptadores LoRA permiten personalizarlo con un coste de almacenamiento de cientos de megabytes en lugar de decenas de gigabytes. Sin embargo, este adaptador concreto no tiene descargas ni likes y carece de documentacion tecnica detallada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Wan2.2-T2V-A14B, un modelo de difusion texto-a-video con arquitectura Mixture-of-Experts (dos expertos: high-noise y low-noise) |
-| Parametros totales | No disponible (el LoRA ocupa 0,3 GB en disco; el modelo base Wan2.2-T2V-A14B tiene 14B por experto segun su denominacion, no confirmado en la informacion proporcionada) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (no aplica en el sentido de LLM; es un modelo de difusion de video) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | LoRA sobre Wan2.2-T2V-A14B (transformer de difusion texto-a-video; detalle de la arquitectura base no disponible) |
+| Parametros totales | no disponible (repo de 0,6 GB, compatible con pesos LoRA) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica / no disponible (modelo de difusion, no LLM) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | other |
-| Formato de pesos | No disponible (ficheros de adaptador LoRA para Wan 2.2; el formato exacto no se especifica) |
+| Formato de pesos | no disponible (consistente con safetensors; el formato exacto no se indica) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LoRA de personaje entrenado sobre Wan2.2-T2V-A14B, un modelo de generacion de video texto-a-video de Wan-AI con dos expertos de ruido (low-noise y high-noise). El repositorio contiene los ficheros correspondientes a ambos expertos, lo que indica que el adaptador se aplica por separado en cada etapa del proceso de difusion.
+El modelo es un adaptador LoRA acoplado a Wan-AI/Wan2.2-T2V-A14B, un modelo de difusion texto-a-video de la familia Wan 2.2 con aproximadamente 14.000 millones de parametros y arquitectura Mixture-of-Experts. En un LoRA de este tipo (Low-Rank Adaptation) se congela el modelo base y se entrenan matrices de bajo rango que modifican las capas de atencion y proyeccion. El resultado es un fichero pequeno que ha de cargarse sobre el modelo base original para poder inferir. El tamano de 0,6 GB encaja con un adaptador de rango modesto, pero el autor no publica el rango, los modulos objetivo ni la tasa de aprendizaje.
 
-No se dispone de informacion sobre el numero de pasos de entrenamiento, el tamano del dataset, la resolucion o duracion de los clips de entrenamiento, el rango del LoRA, la tasa de aprendizaje ni si se aplicaron tecnicas como regularizacion o data augmentation. La model card unicamente indica que el personaje pertenece a Forbidden Peach y enlaza a la pagina del LoRA en esa plataforma, ademas de incluir un retrato y el video fuente en el repositorio.
+No hay informacion sobre datos de entrenamiento: se desconoce el numero de imagenes o clips, la resolucion, la composicion del dataset, si se utilizo regularizacion (reg rank, LoRA dropout) o si hubo una fase de ajuste para mantener identidad. Los prompts de ejemplo de la model card sugieren un entrenamiento orientado a dos usos: estetica gotica y generacion consistente de un mismo personaje en multiples angulos y planos, pero no se documenta ningun metodo tecnico concreto.
 
 ## Capacidades
 
-- Generacion de video texto-a-video con el personaje "The Poet" cuando se incluye la palabra activadora `fpchr1thepoet` en el prompt.
-- Compatibilidad con el flujo de inferencia de Wan 2.2 T2V A14B, incluyendo sus dos expertos de ruido.
-- Aplicacion como adaptador LoRA, lo que permite combinarlo con el modelo base sin modificar sus pesos originales.
-- No se documentan capacidades de generacion de texto, codigo, razonamiento, tool calling, agentes, vision, audio ni multilingueismo, ya que el modelo base es un generador de video y no un LLM.
+- Generacion de video texto-a-video condicionada por el LoRA sobre Wan2.2-T2V-A14B.
+- Generacion de imagenes fijas (stills) en distintos planos y angulos del mismo sujeto, segun los ejemplos de la model card.
+- Preservacion de identidad del sujeto a lo largo de una toma o serie de tomas, mediante prompts de instruccion explicita.
+- Estilizacion de escenas goticas y narrativas con descripciones atmosfericas detalladas.
+- Generacion de retratos fotograficos y planos de cuerpo entero.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, dado que el modelo es generativo visual y no linguistico.
+- No se documenta modo de pensamiento, audio ni vision como modulos independientes; la entrada es texto.
 
 ## Casos de uso
 
-- Generacion de clips de personaje para ficcion interactiva: el LoRA permite producir videos del personaje "The Poet" dentro del universo Forbidden Peach, manteniendo coherencia visual entre escenas mediante la palabra activadora `fpchr1thepoet`.
-- Prototipado de narrativa visual: creadores que trabajen en la plataforma Forbidden Peach pueden generar escenas de video del personaje para integrarlas en historias ramificadas o contenido transmedia.
-- Pruebas de consistencia de personaje: al ser un LoRA de personaje, sirve para evaluar hasta que punto Wan 2.2 retiene la identidad visual del personaje en distintos prompts y condiciones de iluminacion o encuadre.
-- Investigacion sobre LoRA en modelos de difusion de video: el repositorio incluye el video fuente y un retrato, lo que lo convierte en un caso de estudio para analizar como se transfiere un personaje de un video de referencia a un adaptador de bajo rango en un modelo MoE de dos expertos.
-- Reproduccion de resultados: al publicar los ficheros de ambos expertos, otros usuarios pueden reproducir la generacion del personaje sin reentrenar, siempre que dispongan de Wan2.2-T2V-A14B y del entorno de inferencia adecuado.
-- Base para adaptadores derivados: el LoRA puede servir como punto de partida para entrenar variantes del personaje (distintas expresiones, vestuario o escenarios) mediante fine-tuning adicional sobre el adaptador existente.
+- Prototipado de storyboards para produccion audiovisual: el LoRA permite generar secuencias de planos del mismo personaje manteniendo la identidad, y luego componer una linea visual antes de rodar.
+- Generacion de arte conceptual para videojuegos o rol: las escenas goticas con estatua animada sugieren utilidad para ambientacion sobrenatural y personajes de terror.
+- Creacion de retratos y fichas de personaje consistentes: la serie de "stills" con vistas frontal, tres cuartos, perfil y cuerpo entero sirve para documentar un personaje con identidad estable.
+- Ilustracion editorial para relatos de ficcion: escenas atmosfericas con texto descriptivo largo que se traducen en clips breves.
+- Generacion de contenido para redes y videos musicales: clips cortos de tipo onirico o gotico producidos sobre Wan2.2 sin entrenar un modelo propio.
+- Experimentacion e investigacion en LoRA de difusion: sirve como ejemplo de adaptador de identidad sobre un modelo video-to-text open source para estudiar tecnicas de consistencia de personaje.
+- Edicion de video publicitaria o generativa: con prompts de instruccion sobre un sujeto fijo (como los de la ficha), se podrian generar variaciones de plano para material promocional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay metrica de calidad visual (FVD, CLIPScore), ni evaluaciones de consistencia de identidad o de fidelidad al prompt.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base Wan2.2-T2V-A14B, no del LoRA (que ocupa 0,3 GB en disco).
-- GPU recomendadas: no disponible. La generacion de video con un modelo de 14B por experto requiere habitualmente GPU de datacenter (A100, H100) o GPUs de gama alta con suficiente VRAM, pero no se confirma en la informacion disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. El LoRA esta disenado para el flujo de inferencia de Wan 2.2; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no aplicables directamente a un modelo de difusion de video).
-- Latencia y throughput estimados: no disponible.
+- Los pesos del LoRA ocupan 0,6 GB, pero para inferir hay que cargar el modelo base Wan2.2-T2V-A14B completo (unos 14.000 millones de parametros, aproximadamente 28 GB en precision bf16), mas el adaptador.
+- Se recomienda GPU con 40-80 GB de VRAM para el modelo base (A100 80GB, H100). En consumer GPU solo es viable con cuantizacion del base (no documentata para este LoRA).
+- Al ser un LoRA no cambia los requisitos del base: el modelo no cabe en RTX 4090 con precision completa; con cuantizacion 4-8 bits y resolucion reducida puede intentarse, pero no hay datos de viabilidad publicados.
+- Opciones de despliegue: la model card no indica framework; los adaptadores Wan se suelen cargar en Diffusers o en ComfyUI, pero esto no esta documentado para este LoRA.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| snow884/forbidden-peach-the-poet | LoRA de personaje sobre Wan2.2-T2V-A14B | No disponible (0,3 GB en disco) | No aplica | No disponible | other | Hugging Face, 0 descargas, 0 likes |
-| Wan2.2-T2V-A14B (modelo base) | Modelo de difusion texto-a-video MoE | 14B por experto (segun denominacion) | No aplica | No disponible | No disponible en la informacion | Hugging Face (Wan-AI) |
-| Otros LoRA de personaje para Wan 2.2 | Adaptadores LoRA | No disponible | No aplica | No disponible | Variable | No disponible |
+| Modelo | Tipo | Parametros base | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Forbidden Peach the Poet | LoRA sobre Wan2.2-T2V-A14B | 0,6 GB de adaptador sobre base de ~14B | other | Hugging Face, 0 descargas |
+| Wan2.2-T2V-A14B (base) | Texto-a-video MoE | ~14 mil millones | segun Wan-AI (no verificada en esta ficha) | Hugging Face, alto uso |
+| LoRAs de Wan2.2 genericos | Adaptadores para estilo o movimiento | tipicamente cientos de MB | variable por autor | abundantes en Hugging Face |
+| Otros adaptadores de identidad (no disponibles en la busqueda) | LoRA sobre video base | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas. La unica comparacion posible es con el modelo base Wan2.2-T2V-A14B, del que este repositorio es un adaptador complementario, no un sustituto.
+No se dispone de comparativas cuantitativas publicadas para este adaptador.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se documenta nada sobre sesgos del adaptador ni del modelo base.
-- Riesgo de alucinacion: no aplica en el sentido habitual de LLM, pero al ser un modelo generativo de video puede producir artefactos visuales, incoherencias temporales o derivas de identidad del personaje fuera de la distribucion de entrenamiento.
-- Limitaciones de contexto o idioma: no disponible. La palabra activadora `fpchr1thepoet` es el unico mecanismo documentado para invocar al personaje.
-- Restricciones de licencia: la licencia figura como "other", lo que implica que las condiciones de uso comercial no estan claramente definidas en la informacion proporcionada y deben consultarse en el repositorio o en la plataforma Forbidden Peach antes de cualquier uso en produccion.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes, no incluye documentacion de hiperparametros de entrenamiento ni evaluacion de calidad, y depende completamente de Wan2.2-T2V-A14B. No es apto para produccion sin una validacion previa exhaustiva de la calidad y coherencia del personaje generado.
-- El contenido esta vinculado al universo Forbidden Peach, por lo que su uso fuera de ese contexto puede no ser relevante ni estar permitido por los terminos de la plataforma.
+- El repositorio tiene 0 descargas y 0 likes y no tiene documentacion tecnica mas alla de los ejemplos; no hay validacion externa del resultado.
+- La licencia "other" no concreta permisos de uso comercial; es necesario revisar los terminos del autor y, en particular, los de Wan2.2-T2V-A14B, que se aplican a cualquier obra generada.
+- Los prompts de ejemplo insistente en "Keep this exact same single subject..." sugieren que la consistencia de identidad no es automatica y depende de instrucciones muy explicitas.
+- No se documenta el rango del LoRA ni los modulos entrenados, lo que dificulta fusionarlo con otros adaptadores o ajustar su intensidad.
+- Riesgo de sobreajuste al estilo y a los prompts de ejemplo: es probable que el modelo degrade en escenas no goticas o sin sujeto humano.
+- El modelo base, al ser texto-a-video y no un LLM, no soporta tareas de razonamiento ni codigo; cualquier afirmacion en ese sentido no procede.
+- No hay informacion sobre sesgos visuales ni sobre derechos de imagen de los sujetos representados; en produccion conviene evitar identidades que puedan corresponder a personas reales.
+- El estado del fichero se actualizo a los pocos dias de su creacion (19 a 20 de diciembre de 2026), lo que puede indicar cambios aun en curso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/snow884/forbidden-peach-the-poet
-- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
-- Plataforma Forbidden Peach: https://forbiddenpeach.adamland.net
-- Pagina del LoRA en Forbidden Peach: https://forbiddenpeach.adamland.net/browse/loras/10250ba4-b131-4376-bbc7-d93a1ee59b84
-- Pagina del personaje "Lady of the Tombstone": https://forbiddenpeach.adamland.net/browse/v/557c2154-3ab8-4d3b-88b7-12877659e64a
+- Modelo en Hugging Face: https://huggingface.co/snow884/forbidden-peach-the-poet
+- Modelo base referenciado: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
+- Repositorio oficial de Wan: no disponible en la informacion proporcionada
+- Paper o blog de Wan2.2: no disponible en la informacion proporcionada

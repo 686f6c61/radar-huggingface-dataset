@@ -5,7 +5,7 @@
   "author": "Renesas",
   "url": "https://huggingface.co/Renesas/Gemma-4-E2B-it-GGUF",
   "created_at": "2026-09-16T12:12:04.000Z",
-  "updated_at": "2026-11-12T11:12:01.000Z",
+  "updated_at": "2026-12-23T06:14:17.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 171,
+  "downloads_30d": 170,
   "trending_score": 0,
   "parameters": 4647450147,
   "parameters_human": "4.65B",
@@ -54,14 +54,14 @@
       "snippet": "Renesas is a global company providing high-performance semiconductors and embedded solutions enabling innovation in …"
     },
     {
+      "title": "Renesas Electronics — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Renesas_Electronics",
+      "snippet": "Renesas Electronics Corporation (ルネサス エレクトロニクス, Renesasu erekutoronikusu?) est un important fabricant de semi …"
+    },
+    {
       "title": "Renesas Electronics - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Renesas_Electronics",
       "snippet": "Renesas Electronics Corporation (Japanese: ルネサス エレクトロニクス株式会社, Hepburn: Runesasu Erekutoronikusu Kabushiki …"
-    },
-    {
-      "title": "Renesas Careers",
-      "url": "https://jobs.renesas.com/",
-      "snippet": "Our People and culture play a key role in making your experience at Renesas rewarding, and we need more talented people across …"
     },
     {
       "title": "Products | Renesas",
@@ -69,9 +69,9 @@
       "snippet": "Explore the Renesas Products page to efficiently navigate a wide array of semiconductor solutions. Discover microcontrollers, cutting …"
     },
     {
-      "title": "About Renesas | Renesas",
-      "url": "https://www.renesas.com/en/about",
-      "snippet": "Renesas Electronics is a leading global supplier of microcontrollers, analog power devices and SoCs, providing innovative …"
+      "title": "Microcontrollers & Microprocessors (MCUs, MPUs) | Renesas",
+      "url": "https://www.renesas.com/en/products/microcontrollers-microprocessors",
+      "snippet": "Renesas offers a comprehensive lineup of MCUs and MPUs with built-in security features—from secure boot and key management …"
     }
   ]
 }

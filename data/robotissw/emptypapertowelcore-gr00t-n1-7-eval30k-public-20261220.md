@@ -2,103 +2,93 @@
 
 ## Resumen
 
-EmptyPaperTowelCore-GR00T-N1.7-Eval30k-Public-20261220 es un checkpoint de política robótica publicado por RobotisSW, derivado del modelo base NVIDIA GR00T-N1.7-3B mediante fine-tuning de un experto de acciones sobre una tarea concreta: extraer el cartón vacío del portarrollos y mantenerlo sujeto. El repositorio contiene únicamente pesos en formato safetensors (190 GB en total) y está etiquetado en el pipeline de robotics, con el modelo base declarado como `nvidia/GR00T-N1.7-3B`.
+EmptyPaperTowelCore-GR00T-N1.7-Eval30k-Public-20261220 es un modelo de política robótica (*policy*) desarrollado por RobotisSW, resultado de un ajuste fino (*fine-tuning*) del modelo base NVIDIA GR00T-N1.7-3B. Su tarea es concreta: ejecutar la instrucción `Remove the empty paper towel core from the holder and keep holding it.` (retirar el cartón vacío del portarrollos y mantenerlo sujeto), es decir, una tarea de manipulación robótica de un solo brazo con agarre sostenido.
 
-La relevancia de esta publicación es metodológica más que de rendimiento: documenta de forma explícita el contrato de entrenamiento (30.000 pasos máximos de optimizador, batch 64, horizonte 16, 16 dimensiones de acción para brazos y pinzas, dropout de estado 0,2), la partición de datos (405 episodios de entrenamiento y 45 reservados de las tareas 803/820/825/826) y el criterio de selección del mejor checkpoint (MSE de velocidad de flow matching enmascarado). El autor advierte que esa métrica no mide el éxito real del despliegue en robot y que no se ha ejecutado ninguna evaluación de rollout.
+El modelo combina un codificador visual-lenguaje (VLM) congelado, previamente ajustado en una selección de 132 episodios, y un *action expert* entrenado desde cero a partir del N1.7 original durante un máximo de 30.000 pasos de optimización sobre 405 episodios de entrenamiento de las tareas 803/820/825/826, con 45 episodios reservados para validación. El resultado es una política que consume instrucción en lenguaje natural, imágenes de cámara de cabeza y de ambas muñecas, y estado propioceptivo, y produce una acción de dimensión 16 (brazo izquierdo/derecho y pinzas ordenados) con un horizonte de 16 pasos.
 
-No se dispone de licencia, idiomas soportados ni resultados de benchmarks en la información proporcionada. El modelo está orientado a investigadores que necesiten reproducir o comparar pipelines de fine-tuning de políticas robóticas con GR00T N1.7.
+Es relevante ahora porque publica de forma abierta tanto el *snapshot* de mejores pesos como el *checkpoint* completo reanudable, junto con el contrato de entrenamiento y la partición de datos, algo poco habitual en políticas robóticas ajustadas. Conviene señalar que el repositorio ocupa 621,6 GB y que el autor declara explícitamente que no se ha realizado ninguna evaluación de *rollout* sobre robot real; la selección del mejor modelo se basa en una métrica de *loss* de *flow matching* enmascarada, no en éxito de ejecución.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política robótica basada en GR00T N1.7 (modelo base `nvidia/GR00T-N1.7-3B`), con VLM congelado y experto de acciones entrenado mediante flow matching |
-| Parámetros totales | 3B (según el identificador del modelo base); no se detalla el desglose exacto de parámetros del repo |
-| Parámetros activos | no disponible |
+| Arquitectura | Policy robótica basada en VLM congelado + action expert de flow matching; derivada de NVIDIA GR00T-N1.7-3B |
+| Parametros totales | no disponible (el modelo base se denomina GR00T-N1.7-3B, sin desglose publicado de parámetros del action expert) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (solo se publican pesos safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (instrucción de entrenamiento en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Pipeline | robotics |
-| Tamaño del repositorio | 190,0 GB |
-| Modelo base | `nvidia/GR00T-N1.7-3B` (finetune) |
-| Entrada | Cabeza + dos cámaras de muñeca |
-| Salida | Vector de acción de 16 dimensiones (brazos izquierdo/derecho y pinzas, ordenado) |
-| Horizonte de acción | 16 |
-| Batch size de entrenamiento | 64 |
-| Learning rate | 1e-4 |
-| State dropout | 0,2 |
-| Pasos máximos de optimizador | 30.000 |
-| Episodios de entrenamiento | 405 |
-| Episodios reservados (held-out) | 45 (tareas 803/820/825/826) |
-| Evaluación | Cada 1.000 pasos, 10 muestras fijas por episodio (450 muestras), semilla fija de ruido/tiempo de flow |
-| Métrica de selección | MSE de velocidad de flow matching enmascarado (`eval_loss`) |
+| Formato de pesos | safetensors (inferido de los tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema de GR00T N1.7: un VLM congelado que procesa las observaciones visuales (cámara de cabeza y dos cámaras de muñeca) y un experto de acciones entrenado específicamente para la tarea. En esta ejecución concreta, el experto de acciones parte de cero desde el N1.7 original (sin reanudar pesos de acciones de una ejecución anterior interrumpida a los 4.000 pasos) y se entrena hasta un máximo de 30.000 pasos de optimizador con batch 64, learning rate 1e-4, horizonte de predicción 16 y state dropout 0,2. El VLM previamente ajustado (en una selección de 132 episodios) queda embebido en los checkpoints completos de política.
+La política sigue el esquema de GR00T N1.7: un VLM que procesa la instrucción textual y las imágenes (cámara de cabeza más ambas cámaras de muñeca) y un *action expert* que genera las acciones mediante *flow matching*. En este ajuste el VLM se mantiene congelado (ya venía afinado en una selección previa de 132 episodios) y se entrena un *action expert* nuevo desde el paso 0 con el N1.7 original como inicialización. La salida es una acción de 16 dimensiones (brazos izquierdo y derecho más pinzas, en orden) con horizonte de 16 pasos.
 
-El entrenamiento utiliza 405 episodios de las tareas 803, 820, 825 y 826, con 45 episodios reservados que además se excluyeron de la selección previa del VLM. Las estadísticas de normalización se calculan solo con entradas de entrenamiento. La evaluación se realiza cada 1.000 pasos sobre 450 muestras fijas (10 por episodio, con transformaciones de imagen de evaluación, sin state dropout y con semilla fija de ruido/tiempo de flow), y el mejor modelo se selecciona por el MSE de velocidad de flow matching enmascarado. No se emplean MI latente, TTRTC, TensorRT ni entradas táctiles. El autor indica explícitamente que no se ha realizado evaluación de rollout en robot.
+Los hiperparámetros declarados son: lote de 64, tasa de aprendizaje 1e-4, *state dropout* de 0,2 y un máximo de 30.000 pasos de optimización. No se emplean *latent MI*, TTRTC, TensorRT ni entradas táctiles. El conjunto de entrenamiento consta de 405 episodios y 45 episodios de validación provenientes de las tareas 803/820/825/826; todos los episodios de validación quedan además excluidos de la selección anterior de 132 episodios para el ajuste del VLM, y las estadísticas de normalización se calculan solo con datos de entrenamiento. La evaluación cada 1.000 pasos usa diez muestras fijas seguras en horizonte por episodio (450 muestras), semilla fija de ruido/tiempo de *flow*, transformaciones de imagen de evaluación y sin *state dropout*. El modelo seleccionado minimiza el error cuadrático medio de velocidad de *flow matching* enmascarado (`eval_loss`).
+
+El entrenamiento se originó de nuevo en el paso 0 y el 2026-12-21 reanudó su propio *checkpoint* completo del paso 24.000 tras agotarse la memoria RAM del *host*, hasta el paso 30.000. Se publican dos ranuras de *checkpoint*: `best` (solo pesos, sin estado de optimizador) y `latest` (completo y reanudable). Las cargas se verifican por nombre de fichero, tamaño y *hash* de contenido.
 
 ## Capacidades
 
-- Generación de acciones robóticas de 16 dimensiones (brazos izquierdo y derecho más pinzas) condicionada por instrucción en lenguaje natural y observaciones de tres cámaras.
-- Ejecución de la tarea específica "Remove the empty paper towel core from the holder and keep holding it.".
-- Procesamiento multimodal de entrada: cámara de cabeza y dos cámaras de muñeca.
-- Predicción de trayectorias de acción con horizonte 16 mediante flow matching.
-- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento textual ni multilingüismo en la información disponible.
-- No se documenta modo de pensamiento ni entradas táctiles.
+- Control robótico de manipulación guiado por lenguaje natural: ejecutar la instrucción de retirar el cartón vacío del portarrollos y mantenerlo sujeto.
+- Consumo multimodal visual: entrada de cámara de cabeza y de ambas cámaras de muñeca.
+- Salida de acciones de 16 dimensiones (brazo izquierdo/derecho y pinzas) en un horizonte de 16 pasos, generadas por *flow matching*.
+- Condicionamiento por estado propioceptivo con *state dropout* como regularización.
+- No incluido en la configuración: entradas táctiles, *latent MI*, TTRTC o *tool calling*.
+- Capacidades multilingües, de razonamiento general, código o visión general no están documentadas: es una policy de tarea única.
+- Modo de pensamiento (*thinking*) y otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica: el checkpoint sirve como referencia reproducible para estudiar el efecto de entrenar un experto de acciones desde cero sobre un VLM congelado en una tarea de extracción de objetos cilíndricos.
-- Comparación de pipelines de fine-tuning: al documentar el contrato exacto (batch, LR, horizonte, dropout, partición de episodios), permite comparar variantes de entrenamiento con métricas idénticas de flow matching.
-- Desarrollo de políticas para tareas de "pick and hold": la instrucción y el formato de acción (16D, brazos y pinzas) son reutilizables como plantilla para tareas similares de sujeción sostenida.
-- Evaluación offline de modelos robóticos: el conjunto de 45 episodios reservados y la métrica de `eval_loss` permiten construir benchmarks internos de selección de checkpoints sin necesidad de robot físico.
-- Integración en entornos de simulación: los pesos safetensors pueden cargarse en frameworks compatibles con GR00T N1.7 para validar el comportamiento en sim antes de desplegar.
-- Estudio de la brecha entre métricas offline y éxito real: el propio autor señala que el MSE de flow matching no mide éxito de rollout, lo que convierte este checkpoint en un caso de estudio para analizar esa discrepancia.
-- Base para fine-tuning posterior en tareas de manipulación con portarrollos u objetos cilíndricos similares, reutilizando el VLM congelado ya ajustado.
+- Automatización de tareas domésticas de manipulación: una policy entrenada para retirar el cartón del portarrollos puede ejecutarse en brazos manipuladores con cámara de cabeza y muñecas para completar la tarea de sustitución de rollos en entornos de prueba de laboratorio. Es adecuado porque incorpora las cámaras de muñeca, que dan información de contacto y de agarre relevante en esta tarea.
+- Investigación en aprendizaje por imitación: los *checkpoints* `best` y `latest` permiten reproducir el ajuste a partir del paso 0 y continuar desde el paso 30.000, útil como referencia de un *action expert* recién inicializado sobre GR00T N1.7 con 405 episodios.
+- Comparativa de políticas en tareas de agarre sostenido: la instrucción incluye "keep holding it", lo que permite estudiar la estabilidad del agarre con horizonte de 16 pasos y métrica de *flow matching*.
+- Evaluación de métricas de selección de *checkpoint*: el autor advierte que `eval_loss` no mide éxito de *rollout*, por lo que el modelo sirve como caso de estudio para diseñar evaluaciones de política que correlacionen *loss* con éxito real.
+- Reutilización como base para *fine-tuning* en tareas similares: los 405 episodios de cuatro tareas (803/820/825/826) y la configuración de datos están documentados en el directorio `metadata`, lo que facilita adaptar el *action expert* a otras tareas de manipulación con las mismas cámaras.
+- Validación de pipelines de entrenamiento distribuido y tolerancia a fallos: el reanudado tras agotar RAM con verificación de *hash* de subida documenta un flujo de recuperación útil como plantilla de infraestructura.
+- Integración en simulación o *rollout* offline: dado que no hay evaluación en robot real, el *snapshot* completo con procesador, estadísticas y configuración puede cargarse para evaluar en simulador antes de cualquier despliegue físico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es el `eval_loss` (MSE de velocidad de flow matching enmascarado) usado para seleccionar el mejor checkpoint, sin valores numéricos concretos en la información proporcionada. El autor indica que no se ha realizado evaluación de rollout en robot.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es `eval_loss` (error cuadrático medio de velocidad de *flow matching* enmascarado), usada para seleccionar el *checkpoint*, y el autor indica explícitamente que no mide éxito de *rollout* ni se ha realizado evaluación en robot real. No hay valores numéricos de esa métrica en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 190 GB en safetensors, lo que incluye múltiples checkpoints (best y latest) y no representa el tamaño de un único conjunto de pesos en memoria.
-- GPU recomendadas: no disponible. El modelo base tiene 3B parámetros, por lo que en fp16 requeriría del orden de 6-8 GB solo para pesos, más el coste de las tres cámaras y del experto de acciones; no se confirma en la documentación.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan (no se mencionan vLLM, llama.cpp, Ollama, TGI ni TensorRT; de hecho, el autor indica explícitamente que no se usa TensorRT).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 621,6 GB entre los dos *checkpoint* completos, pero no se publica el tamaño del *snapshot* `best` ni la VRAM de inferencia del *action expert*.
+- GPU recomendadas: no disponibles; no se indica un perfil de hardware concreto para la inferencia de la policy.
+- Encaje en GPU de consumo: no disponible; el ajuste se ejecutó en un *host* con RAM suficiente para 30.000 pasos y llegó a agotarla en el paso 24.000, lo que indica requisitos de memoria elevados durante el entrenamiento, no necesariamente en inferencia.
+- Opciones de despliegue: no disponibles; se mencionan TensorRT y TTRTC como no usados en este ajuste, pero no se documenta un *runtime* de despliegue.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EmptyPaperTowelCore-GR00T-N1.7-Eval30k-Public-20261220 | 3B (base) | no disponible | Extracción de cartón de portarrollos | no disponible | Hugging Face (repo público) |
-| nvidia/GR00T-N1.7-3B | 3B | no disponible | Política robótica generalista | no disponible | Modelo base referenciado |
-| Otros fine-tunes de GR00T N1.7 | no disponible | no disponible | Tareas robóticas específicas | no disponible | no disponible |
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| EmptyPaperTowelCore-GR00T-N1.7-Eval30k-Public-20261220 (RobotisSW) | Policy sobre GR00T-N1.7-3B con action expert de flow matching | no disponible | no disponible | Sin benchmarks; `eval_loss` no mide éxito de rollout | no disponible | Hugging Face, 2 checkpoints (621,6 GB) |
+| nvidia/GR00T-N1.7-3B | Modelo base robótico multimodal | ~3B (por el nombre) | no disponible | no disponible en la información proporcionada | no disponible | Hugging Face (referenciado como base_model) |
+| Otras políticas robóticas de manipulación | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar rendimiento numérico con alternativas de la misma categoría.
+La única comparativa directamente utilizable es con el propio modelo base NVIDIA GR00T-N1.7-3B, del que este ajuste hereda el VLM y la inicialización del *action expert* (con el VLM congelado tras un ajuste previo de 132 episodios). No hay datos de rendimiento que permitan comparar políticas alternativas.
 
 ## Limitaciones y advertencias
 
-- El autor advierte que la métrica de selección (`eval_loss`, MSE de flow matching enmascarado) no mide el éxito real del rollout en robot, y que no se ha ejecutado ninguna evaluación de rollout.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial.
-- El modelo está especializado en una única instrucción y tarea; no es un modelo generalista.
-- El repositorio ocupa 190 GB y contiene dos slots de checkpoint (best y latest), lo que implica un coste de almacenamiento elevado.
-- El entrenamiento parte de un experto de acciones reiniciado desde cero, sin reanudar los pesos de una ejecución previa interrumpida; el rendimiento puede diferir de ejecuciones anteriores.
-- No se documentan sesgos, idiomas soportados ni limitaciones de contexto.
-- El VLM ajustado no se publica como checkpoint independiente, solo embebido en los checkpoints completos de política.
-- No se emplean entradas táctiles ni TensorRT, lo que puede limitar su aplicabilidad en despliegues que requieran esas capacidades.
-- Los checkpoints se guardan localmente cada 1.000 pasos y solo se retienen los dos slots más recientes; las subidas fallidas quedan como recibos pendientes, lo que puede afectar a la reproducibilidad si se depende del repo remoto.
+- El autor declara explícitamente que no se ha realizado evaluación en robot real (*no robot rollout evaluation has been performed*); la métrica de selección (`eval_loss`) no mide éxito de ejecución.
+- Tarea única: el modelo está afinado para una instrucción concreta ("retirar el cartón vacío del portarrollos y mantenerlo sujeto"); no se ha documentado capacidad de generalización a otras instrucciones o tareas.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no aplica en el mismo sentido que en modelos de lenguaje; el riesgo relevante es la ejecución de acciones incorrectas en robot real, agravado porque las cámaras de muñeca son la única información de contacto y no hay entradas táctiles ni *state dropout* en evaluación.
+- Restricciones de idioma: la instrucción está en inglés y los idiomas soportados no están documentados.
+- Licencia: no disponible en la información proporcionada; no se puede confirmar si se permite uso comercial. El uso comercial vuelve a ser dudoso por la dependencia del modelo base NVIDIA, cuya licencia no se ha indicado aquí.
+- Tamaño del repositorio: 621,6 GB por los dos *checkpoint* completos; la subida puede fallar por cuota o red y el autor indica que deja recibos de subida pendientes, por lo que puede haber contenido incompleto en el repositorio.
+- Robustez del entrenamiento: el proceso se reanudó a partir del paso 24.000 tras agotar la RAM del *host*; conviene verificar la integridad de `latest` (el autor afirma verificación por nombre, tamaño y *hash* de contenido) antes de su uso.
+- Herramientas no presentes en este ajuste: *latent MI*, TTRTC, TensorRT y entradas táctiles, lo que limita comparar su rendimiento con políticas que sí las usan.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RobotisSW/EmptyPaperTowelCore-GR00T-N1.7-Eval30k-Public-20261220
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
-- W&B (run de entrenamiento): https://wandb.ai/youngwoong95-hanyang-university/empty-papertowel-core-groot-n17/runs/papertowel-action-eval30k-public-fresh-20261220
-- Checkpoint best (ruta relativa en el repo): `papertowel_core_action_eval30k_20261220_public/best`
-- Checkpoint latest (ruta relativa en el repo): `papertowel_core_action_eval30k_20261220_public/latest`
-- Metadatos del contrato de entrenamiento y split (ruta relativa en el repo): `papertowel_core_action_eval30k_20261220_public/metadata`
+- Checkpoint best: https://huggingface.co/RobotisSW/EmptyPaperTowelCore-GR00T-N1.7-Eval30k-Public-20261220/tree/main/papertowel_core_action_eval30k_20261220_public/best
+- Checkpoint latest: https://huggingface.co/RobotisSW/EmptyPaperTowelCore-GR00T-N1.7-Eval30k-Public-20261220/tree/main/papertowel_core_action_eval30k_20261220_public/latest
+- Metadatos y partición de datos: https://huggingface.co/RobotisSW/EmptyPaperTowelCore-GR00T-N1.7-Eval30k-Public-20261220/tree/main/papertowel_core_action_eval30k_20261220_public/metadata
+- Registro de W&B: https://wandb.ai/youngwoong95-hanyang-university/empty-papertowel-core-groot-n17/runs/papertowel-action-eval30k-public-fresh-20261220
+- Repositorio de código, paper o demo: no disponible

@@ -1,117 +1,91 @@
 # oneiron-dev/platos-imprint-mamba2-2.7b-qwen7b-multitoken-v1
 
 ## Resumen
+platos-imprint-mamba2-2.7b-qwen7b-multitoken-v1 es una publicación de investigación de oneiron-dev que aplica edición de pesos sin entrenamiento para transferir hechos multipalabra desde el Transformer Qwen2.5 7B hacia el modelo de espacio de estados Mamba-2 2.7B (AntonV/mamba2-2.7b-hf). El resultado no es un modelo conversacional, sino un conjunto de ediciones de pesos y utilidades para aplicarlas, verificarlas y revertirlas.
 
-Plato's Imprint (v1) es un artefacto de edición de modelos publicado por oneiron-dev (proyecto Plato's Key, Oneiron) que implanta respuestas multi-token procedentes de un Transformer donante con atención de consultas agrupadas (`Qwen/Qwen2.5-7B`) en las proyecciones de salida del mixer de un modelo de espacio de estados puro sin atención (`AntonV/mamba2-2.7b-hf`). La edición se realiza de forma cerrada (closed-form), sin ajuste fino de pesos y sin etiquetas doradas, mediante factorizaciones QR que el cargador reconstruye en tiempo de carga.
+La relevancia técnica es que demuestra que información factual puede escribirse directamente en los pesos de un modelo SSM sin attention a partir de las respuestas de un modelo Transformer donante. Las ediciones se reconstruyen desde factores QR mediante un loader, y el donante no es necesario en inferencia.
 
-El repositorio no distribuye pesos completos: contiene únicamente las actualizaciones (0,1 GB) que se aplican sobre el receptor base, que debe descargarse por separado bajo sus propios términos. El interés técnico reside en que demuestra transferencia de conocimiento entre paradigmas arquitectónicos distintos (atención agrupada frente a SSM puro) y en que incluye un mecanismo de borrado ciego (blind erasure) reversible a partir de las claves de edición.
-
-Los resultados publicados son mediciones de completado de entidades en inglés, no de conversación: precisión de paráfrasis multi-token no vista de 0,895833 frente a una línea base del receptor sin tocar de 0,104167, con preservación de capacidades no relacionadas de 0,95625.
+El repositorio tiene 0.1 GB y contiene las ediciones, el loader, un ejemplo funcional (cookbook) y pruebas de control. En una ronda sellada (r4), la exactitud de cadena en paráfrasis largas pasó de 0.104167 a 0.895833.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Edición sobre receptor SSM Mamba2 (sin atención); donante Transformer Qwen2.5-7B con GQA |
-| Parametros totales | 2,7B en el receptor (Mamba2-2.7B); el donante Qwen2.5-7B no forma parte del artefacto |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (evaluado en inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Factores QR de las actualizaciones (repo de 0,1 GB) más `loader.py`; los pesos base se obtienen aparte |
+| Arquitectura | Mamba-2 (modelo de espacio de estados, sin attention) sobre AntonV/mamba2-2.7b-hf; donante Qwen2.5-7B (Transformer) |
+| Parametros totales | 2.7B (receptor Mamba-2); donante 7B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (las pruebas documentadas son de entidades en inglés) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | factores QR y utilidades propias reconstruidas por loader.py; no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+El receptor es Mamba-2 2.7B, un modelo de espacio de estados sin mecanismo de attention; el donante es Qwen2.5-7B, un Transformer. El procedimiento no utiliza entrenamiento ni fine-tuning: extrae las respuestas de Qwen para hechos multipalabra y las inyecta como actualizaciones de pesos en Mamba-2 (edición de pesos tipo suma de matrices de bajo rango, almacenadas como factores QR). El loader reconstruye cada actualización al cargar el modelo.
 
-El receptor es un Mamba2 de 2,7B parámetros en configuración Hugging Face (`AntonV/mamba2-2.7b-hf`), un modelo de espacio de estados puro sin mecanismo de atención. El donante es Qwen2.5-7B, un Transformer decoder-only con atención de consultas agrupadas. La edición actúa sobre las proyecciones de salida del mixer del receptor: se consulta al donante por una respuesta multi-palabra deliberadamente incorrecta, se descarga el donante por completo y se escribe la cadena en el receptor mediante imprinting de pesos en forma cerrada, descompuesto en factores QR que el cargador reconstruye.
-
-No hay ajuste fino de pesos ni etiquetas doradas. El procedimiento incluye comprobaciones de control sobre prompts no relacionados y un borrado ciego (blind erasure) que utiliza las salidas previas a la escritura y las claves de edición, no una copia de los pesos originales. Se documentan rondas selladas previas (r1, r3) y la ronda seleccionada r4, con una sola repetición y sin intervalos inferidos.
+El flujo de ejemplo consulta al donante con una respuesta deliberadamente incorrecta, descarga el donante completamente, escribe la cadena en el receptor, comprueba controles no relacionados y revierte la edición de forma ciega. La reversión no requiere copia de seguridad de los pesos originales y devuelve los pesos casi por completo, pero no certifica el borrado de los hechos.
 
 ## Capacidades
-
-- Completado de entidades multi-token en inglés: el artefacto instala respuestas concretas de varias palabras en el receptor SSM.
-- Transferencia entre paradigmas: mueve conocimiento desde un Transformer con atención a un modelo de espacio de estados sin atención.
-- Edición sin etiquetas: no requiere dataset supervisado ni ajuste fino.
-- Borrado ciego y reversible: el índice de recuperación de pesos alcanza 0,989519 (top-down) y 0,986268 (late-layer).
-- Preservación de capacidades no relacionadas: 0,95625 de precisión en controles.
-- Especificidad por sujeto: 0,90625 en sujetos vistos y 0,510417 en sujetos no vistos.
-- No se documentan tool calling, function calling, modo de razonamiento, visión, audio ni capacidades de agente.
+- Transferencia de hechos multipalabra entre arquitecturas (Transformer a SSM) sin entrenamiento.
+- Edición de pesos dirigida con aplicación y reversión sin backup del modelo original.
+- Verificación mediante controles y evaluación de especificidad.
+- Suministro de resultados en JSON (results_summary.json) y metadatos en oneiron-release.json.
+- Capacidades conversacionales, tool calling, agentes, visión, audio, matemáticas o razonamiento experto: no disponibilidad declarada; es una publicación de investigación, no un modelo para chatear.
 
 ## Casos de uso
-
-- Investigación en interpretabilidad mecanicista: permite estudiar cómo se almacena y recupera una asociación multi-token en las proyecciones del mixer de un SSM, comparando con el mismo experimento en un Transformer con atención.
-- Edición de modelos sin reentrenamiento: instalar o corregir respuestas concretas en un receptor Mamba2 de 2,7B sin ajuste fino, útil para experimentos controlados de conocimiento factual.
-- Auditoría de borrado de datos: el borrado ciego con índice de recuperación de pesos cercano a 0,99 sirve para evaluar hasta qué punto una edición es reversible, con la advertencia de que no certifica eliminación de datos.
-- Estudio de transferencia entre arquitecturas: comparar la fidelidad de la implantación desde un donante con GQA hacia un receptor SSM puro, midiendo la caída de precisión en paráfrasis no vistas.
-- Control de fugas entre prompts: la métrica de bleed en continuaciones con prefijo compartido (0,0) permite validar que la edición no contamina contextos relacionados.
-- Reproducción de experimentos sellados: las rondas r1, r3 y r4 con resultados en `results_summary.json` permiten replicar el protocolo y verificar la estabilidad de la edición.
-- Evaluación de especificidad por sujeto: útil para diseñar pruebas que distingan generalización a sujetos no vistos (0,510417) de memorización de sujetos vistos (0,90625).
+- Investigación en interpretabilidad mecanística: usar las ediciones como caso controlado para estudiar cómo se almacena un hecho en pesos SSM y cómo cambia tras la escritura.
+- Edición de modelos en producción (prototipos): corregir respuestas de Mamba-2 sobre entidades concretas sin reentrenar, aplicando el loader y verificado con los controles de no influencia.
+- Auditoría de borrado y desaprendizaje: emplear la reversión ciega para evaluar cuánto del cambio persiste y documentar que no equivale a eliminar información.
+- Estudio de transferencia SSM frente a Transformer: comparar la persistencia de hechos entre Mamba-2 y modelos Transformer alternativos en condiciones controladas.
+- Reproducción científica y docencia: ejecutar el ejemplo del cookbook para ilustrar la inyección de estados en pesos y el papel del donante solo en edición.
+- Diseño de pipelines de especificidad: usar la métrica de especificidad vista/no vista (0.90625/0.510417) para ajustar umbrales de despliegue de ediciones en entornos controlados.
 
 ## Benchmarks y rendimiento
+Ronda r4 seleccionada, una ronda sin repeticiones; tasas en fracción, no en porcentaje.
 
-Mediciones de la ronda seleccionada r4 (una ronda, sin repetición; tasas como fracciones):
+| Métrica | Valor |
+|---|---|
+| Exactitud de cadena (paráfrasis largas) | 0.895833 (baseline 0.104167) |
+| Exactitud de cadena (token) | 0.885417 |
+| Exactitud de cadena (canónica) | 0.791667 |
+| Baseline comparativo r3 / r1 | 0.802083 / 0.75 |
+| Deranged null | 0.09375 |
+| Preservación | 0.95625 |
+| Bleeding | 0.0 |
+| Especificidad vista | 0.90625 |
+| Especificidad no vista | 0.510417 |
+| Índice de borrado | 0.989519 |
+| Diferencia de recarga | 0.0 |
 
-| Comprobacion | Valor registrado |
-|---|---:|
-| Precisión de cadena en paráfrasis multi-token no vista y larga | 0,895833 |
-| Precisión de token en paráfrasis multi-token no vista y larga | 0,885417 |
-| Precisión canónica multi-token larga | 0,791667 |
-| Línea base de paráfrasis del receptor sin tocar | 0,104167 |
-| Null de donante desordenado reoptimizado (paráfrasis) | 0,09375 |
-| Preservación en tareas no relacionadas | 0,95625 |
-| Bleed en continuación con prefijo compartido | 0,0 |
-| Especificidad en mismo sujeto visto | 0,90625 |
-| Especificidad en mismo sujeto no visto | 0,510417 |
-| Índice de borrado ciego top-down | 0,989519 |
-| Índice de borrado ciego en capas tardías | 0,986268 |
-| Diferencia absoluta máxima de pesos tras recarga desde disco | 0,0 |
-
-Rondas selladas anteriores:
-
-| Ronda | Paráfrasis | Preservación | Índice de borrado top-down |
-|---|---:|---:|---:|
-| r1 | 0,75 | 0,99375 | 0,970907 |
-| r3 | 0,802083 | 0,98125 | 0,989701 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se publican benchmarks clásicos (MMLU, HumanEval, GSM8K).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el receptor tiene 2,7B parámetros, por lo que en FP16 rondaría los 5,4 GB de pesos más overhead de activaciones y caché de estado.
-- GPU recomendadas: no disponible; por tamaño, el receptor de 2,7B es compatible con GPU de consumo de gama alta, pero no hay datos publicados de latencia ni throughput.
-- Cabe en GPU de consumo: previsiblemente sí para el receptor de 2,7B en cuantizaciones de 8 y 4 bits, aunque no se documentan formatos de cuantización soportados.
-- Opciones de despliegue: no disponible; el repositorio incluye `loader.py` para reconstruir la edición desde los factores QR, pero no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible en la información; el receptor Mamba-2 2.7B cabe en GPU de consumo con cuantización, pero no se detallan formatos.
+- GPU: no disponible; no se especifican GPU recomendadas.
+- Consumer GPU: no se indica compatibilidad concreta.
+- Despliegue: mediante loader.py y dependencias de COOKBOOK.md; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Nota: el donante Qwen2.5-7B solo se necesita en el momento de crear la edición; no es necesario en inferencia.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Params | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Plato's Imprint Mamba2-2.7B (este) | 2,7B (receptor) | No disponible | Edición closed-form sobre SSM puro | Apache 2.0 | Repo de ediciones (0,1 GB) más base aparte |
-| AntonV/mamba2-2.7b-hf | 2,7B | No disponible | Mamba2 puro sin atención | No disponible | Hugging Face |
-| Qwen/Qwen2.5-7B | 7B | No disponible | Transformer con GQA | No disponible | Hugging Face |
-
-No se dispone de datos comparativos de rendimiento frente a alternativas de la misma categoría en la información proporcionada.
+| platos-imprint-mamba2-2.7b-qwen7b-multitoken-v1 | Edición sobre Mamba-2 2.7B | 2.7B | no disponible | Apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-7B (donante) | Transformer | 7B | no disponible en esta ficha | Apache-2.0 | Hugging Face |
+| AntonV/mamba2-2.7b-hf (receptor) | Mamba-2 | 2.7B | no disponible | no disponible | Hugging Face |
+| platos-imprint-multitoken-qwen3-mistral-v1 | Edición Transformer a Transformer | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- La especificidad en sujetos no vistos (0,510417) es notablemente inferior a la de sujetos vistos (0,90625) en modelos de espacio de estados puros compactos.
-- Las mediciones son pruebas de completado de entidades multi-token en inglés, no un benchmark de chat.
-- El donante puede estar equivocado: la edición implanta la respuesta que produce el donante, incluida una respuesta deliberadamente incorrecta en el ejemplo.
-- El borrado ciego utiliza salidas previas a la escritura y claves de edición, no una copia de los pesos originales; no certifica eliminación de datos.
-- El repositorio no contiene pesos completos: es obligatorio descargar el receptor base y aplicar la edición con el cargador incluido.
-- No se documentan idiomas soportados, longitud de contexto, cuantizaciones ni latencias.
-- La licencia Apache 2.0 cubre el artefacto de edición; los modelos base se rigen por sus propios términos.
-- Los datos de sesiones de agente que respaldan la publicación se licencian por separado (contacto: contact@oneiron.dev).
+- No es un modelo conversacional; no está destinado a chat ni a uso productivo general.
+- Las pruebas documentadas son de entidades en inglés; no hay datos de idiomas adicionales.
+- Copia las respuestas de Qwen sin validar contra la verdad: un error del donante se escribe tal cual (el ejemplo lo demuestra con una ciudad incorrecta).
+- Coste de especificidad: ante preguntas de otro tipo sobre los mismos sujetos, Mamba-2 conserva su respuesta original solo aproximadamente la mitad de las veces (0.510417 en datos no vistos).
+- La reversión aproxima los pesos originales (índice de borrado 0.989519) pero no demuestra eliminación de los hechos; el índice mide recuperación de pesos, no olvido.
+- Requiere aplicar el loader y dependencias del cookbook; no se detalla cuantización ni soporte de runners estándar.
+- Resultados de una sola ronda sin repeticiones; sin intervalos de confianza publicados.
+- Uso comercial permitido por Apache-2.0, pero no hay validación de seguridad ni de sesgos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/oneiron-dev/platos-imprint-mamba2-2.7b-qwen7b-multitoken-v1
-- Receptor base: https://huggingface.co/AntonV/mamba2-2.7b-hf
-- Donante: https://huggingface.co/Qwen/Qwen2.5-7B
-- Resultados legibles por máquina: `results_summary.json` (en el repositorio)
-- Cargador: `loader.py` (en el repositorio)
-- Guía: `COOKBOOK.md` (en el repositorio)
-- Cuaderno: `cookbook.ipynb` (en el repositorio)
-- Contacto de licencias: contact@oneiron.dev
+- Modelo base donante: https://huggingface.co/Qwen/Qwen2.5-7B
+- Modelo base receptor: https://huggingface.co/AntonV/mamba2-2.7b-hf
+- Liberación relacionada (Qwen3 a Mistral): https://huggingface.co/oneiron-dev/platos-imprint-multitoken-qwen3-mistral-v1
+- Metadatos JSON: https://huggingface.co/oneiron-dev/platos-imprint-mamba2-2.7b-qwen7b-multitoken-v1/resolve/main/oneiron-release.json

@@ -2,98 +2,108 @@
 
 ## Resumen
 
-Kindy v5 es una familia de modelos de clasificación multietiqueta para moderación de contenido en chino, desarrollada por LouisonH. Su objetivo es detectar ocho categorías de infracción en publicaciones de comunidades chinas (`violence_extremism`, `sexual_content`, `self_harm`, `unethical_behavior`, `hate_speech`, `pii`, `political_sensitive`, `advertising`) más una categoría `normal`, mediante salidas sigmoideas independientes por etiqueta y umbrales calibrados por clase.
+Kindy v5 es una familia de modelos de clasificación multietiqueta en chino desarrollada por LouisonH, orientada a la moderación de contenido en foros y comunidades. El sistema cubre ocho categorías de infracción (`violence_extremism`, `sexual_content`, `self_harm`, `unethical_behavior`, `hate_speech`, `pii`, `political_sensitive`, `advertising`) más una cabeza `normal`, con salida sigmoide independiente por clase, umbrales calibrados por categoría y una ruta de zona gris hacia revisión humana.
 
-La familia consta de cuatro variantes de tamaño creciente (tiny, plus, max y ultra) construidas sobre bases encoder de la familia hfl (ELECTRA small y RoBERTa-wwm-ext en versiones base y large), con 12,28 M a 325,53 M de parámetros y ventana de entrada de 512 tokens. La novedad de v5 frente a v4 es la incorporación de un preentrenamiento adaptativo al dominio (DAPT) con objetivo MLM sobre 1.006 millones de caracteres de corpus chino en nueve dominios, seguido de un ajuste fino con focal BCE y etiquetas suaves.
+La familia se despliega en cuatro escalas construidas sobre bases de la serie hfl: tiny (12,28 M parámetros, ELECTRA-small de 12 capas), plus (45,57 M, RoBERTa-wwm-ext truncado a 4 capas), Max (102,27 M, RoBERTa-wwm-ext de 12 capas) y Ultra (325,53 M, RoBERTa-wwm-ext-large de 24 capas). La versión v5 introduce preentrenamiento de adaptación al dominio (DAPT) antes del ajuste fino, con ganancias netas en la rama RoBERTa y regresión en la rama ELECTRA.
 
-Es relevante porque ofrece una alternativa ligera y desplegable en CPU (variantes INT8 ONNX de 12,8 MB a 326,3 MB) para filtrado previo de contenido en plataformas comunitarias en chino, con licencia CC BY 4.0 que permite uso comercial con atribución.
+Su relevancia práctica reside en las variantes de bajo consumo: Max en ONNX W8 (166 MB de RSS) y Ultra en ONNX INT4 (238 MB de RSS) caben en un presupuesto de 350 MB con pérdidas mínimas de macro-F1, lo que permite moderación en CPU sin `transformers`. El contexto máximo de tokenización empleado en los ejemplos es de 512 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ELECTRA small en tiny; RoBERTa-wwm-ext en plus, max y ultra) |
-| Parametros totales | 12,28 M (tiny) / 45,57 M (plus) / 102,27 M (max) / 325,53 M (ultra) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (max_length de entrada en el ejemplo de uso) |
-| Tipos de cuantizacion | INT8 (ONNX Runtime CPU); checkpoints PyTorch en precisión completa |
-| Idiomas soportados | Chino (zh) |
-| Licencia | CC BY 4.0 (pesos, evaluación y documentación); bases hfl bajo Apache-2.0 |
-| Formato de pesos | PyTorch (`state_dict` .pt), ONNX INT8, JSON de metadatos con umbrales calibrados |
+| Arquitectura | Transformer encoder tipo BERT/RoBERTa/ELECTRA con cabeza de clasificación multietiqueta sigmoide de 9 salidas |
+| Parametros totales | 12,28 M (tiny) / 45,57 M (plus) / 102,27 M (Max) / 325,53 M (Ultra) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens en los ejemplos de tokenización |
+| Tipos de cuantizacion | INT8 ONNX (weight-only y estándar), W8 weight-only con cómputo en float32 (block128), INT4 weight-only (block128) |
+| Idiomas soportados | chino (zh) |
+| Licencia | CC BY 4.0 para pesos, evaluación y documentación; los pesos base de hfl mantienen Apache-2.0 |
+| Formato de pesos | PyTorch `state_dict` (`.pt`), ONNX (`.onnx` + `.data`), metadatos JSON (`.pt.json`) |
 
 ## Arquitectura y entrenamiento
 
-Cada variante es un encoder transformer con cabeza de clasificación multietiqueta de 9 salidas y activación sigmoidea. Las bases son `hfl/chinese-electra-180g-small-discriminator` (12 capas) para tiny, `hfl/chinese-roberta-wwm-ext` truncado a 4 capas para plus, `hfl/chinese-roberta-wwm-ext` completo (12 capas) para max y `hfl/chinese-roberta-wwm-ext-large` (24 capas) para ultra.
+Cada variante es un encoder transformer con tres bases distintas: `hfl/chinese-electra-180g-small-discriminator` de 12 capas para tiny, `hfl/chinese-roberta-wwm-ext` con 4 capas (plus) y 12 capas (Max), y `hfl/chinese-roberta-wwm-ext-large` de 24 capas para Ultra. La cabeza produce 9 logits independientes mediante sigmoide, sin softmax compartido, porque las categorías pueden coaparecer en un mismo texto. El loader expone `backbone`, `n_layers`, `hidden` y `num_labels` en el checkpoint.
 
-El entrenamiento de v5 parte del recetario de v4 (focal BCE, `soft_weight` 0,7, temperatura 2,0, scheduler coseno, `max_pos_weight` 8, etiquetas suaves de v4_mix) y añade una fase previa de DAPT con objetivo MLM sobre un corpus chino de 1.006.787.466 caracteres distribuidos en nueve dominios (noticias, web, reseñas, QA, Zhihu, legal, foros, InfoSec y dominio o0o), con 2.590.714 unidades y control de solapamiento con los conjuntos de evaluación. El presupuesto de DAPT es de 3.000 pasos / 150 M caracteres para tiny, 3.000 pasos / 250 M caracteres para la base compartida por plus y max, y 1.200 pasos / 300 M caracteres para ultra.
-
-El ajuste fino se realiza sobre 29.767 ejemplos de entrenamiento y 1.912 de validación, con umbrales calibrados por clase mediante barrido sobre el conjunto de validación. La ablación publicada muestra transferencia positiva de DAPT en la familia RoBERTa (plus 0,6129 frente a 0,5804 de v4; max 0,7165; ultra 57,64 en CHILLGuardTest frente al mejor v4) y transferencia negativa en tiny (0,4790 frente a 0,4945), atribuida a que ELECTRA usa objetivo RTD y no MLM.
+El ajuste fino mantiene la receta de v4: focal BCE con `soft_weight` 0.7, temperatura 2.0, schedule coseno y `max_pos_weight` 8, sobre etiquetas blandas de `v4_mix` (29 767 ejemplos de entrenamiento y 1 912 de validación). La novedad de v5 es la inicialización mediante DAPT (preentrenamiento de adaptación al dominio) antes del ajuste. Los datos de esa fase no se publican. La ablación del autor muestra transferencia positiva en la familia RoBERTa (plus pasa de 0,5804 a 0,6129 en macro-F1 validado; Max alcanza 0,7165; Ultra sube a 57,64 en CHILLGuardTest) y negativa en tiny, cuyo backbone ELECTRA usa objetivos RTD en lugar de MLM. Los umbrales por clase se calibran sobre 1 912 ejemplos reales de validación y se almacenan en `calibrated_thresholds` dentro de cada `.pt.json`.
 
 ## Capacidades
 
-- Clasificación multietiqueta de texto en chino con 9 salidas sigmoideas independientes.
-- Detección de violencia y extremismo, contenido sexual, autolesión, conducta no ética, discurso de odio, datos personales (PII), contenido político sensible y publicidad.
-- Cabeza `normal` para contenido legítimo.
-- Umbrales calibrados por clase incluidos en los JSON de metadatos (`calibrated_thresholds`).
-- Enrutado de zona gris: las clases `self_harm` y `political_sensitive` están diseñadas para revisión humana y no para rechazo automático.
-- Inferencia en CPU mediante ONNX INT8 con entradas `input_ids` y `attention_mask` y salida `logits[9]`.
-- No soporta generación de texto, tool calling, agentes, visión ni audio.
+- Clasificación multietiqueta en chino de textos de comunidad: ocho categorías de infracción más la etiqueta `normal`, con probabilidad independiente por clase.
+- Detección de PII y de publicidad encubierta como clases de primera nivel.
+- Enrutado de zona gris: las categorías `self_harm` y `political_sensitive` no se rechazan automáticamente en producción y se derivan a revisión humana.
+- Umbrales calibrados por categoría listos para producción, sin necesidad de ajuste posterior en el cliente.
+- Despliegue ligero sin `transformers`: el script `light_infer.py` usa solo `onnxruntime` y `tokenizers`, con RSS de 166 MB (Max W8) y 238 MB (Ultra INT4).
+- Compatibilidad con dos formatos de inferencia: PyTorch (`kindy_loader.load_kindy`) y ONNX Runtime CPU con entradas `input_ids` / `attention_mask` y salida `logits[9]`.
+- No dispone de tool calling, modo de razonamiento, visión ni audio; es exclusivamente un clasificador de texto.
 
 ## Casos de uso
 
-- Filtrado previo de publicaciones en foros y comunidades chinas: el modelo clasifica cada publicación en las 9 etiquetas y aplica los umbrales calibrados para derivar a revisión humana o bloquear, con latencia baja al ejecutarse en CPU con las variantes INT8.
-- Moderación de comentarios en tiempo real: la variante plus o max (45,3 MB y 102,5 MB en INT8) permite puntuar flujos de comentarios por lotes sin GPU dedicada.
-- Detección de PII en textos de usuario: la etiqueta `pii` permite marcar publicaciones con datos personales antes de su publicación o indexación.
-- Enrutado a revisión humana de casos sensibles: `self_harm` y `political_sensitive` se usan como señales de triaje para colas de moderadores humanos en lugar de decisiones automáticas.
-- Detección de publicidad encubierta y spam: la etiqueta `advertising` permite separar contenido promocional no declarado en hilos comunitarios.
-- Auditoría retrospectiva de corpus: las variantes max y ultra, con mejor macro-F1 en validación (0,7165 y 0,6712), son adecuadas para etiquetar grandes volúmenes históricos y construir conjuntos de entrenamiento o informes de cumplimiento.
-- Filtro de seguridad en pipelines de datos de entrenamiento: como paso previo al scraping o curación de corpus chinos, descartando documentos que superen umbrales en las clases de infracción.
+- Moderación previa a publicación en foros chinos: ejecutar el ONNX INT8 en CPU detrás del endpoint de creación de posts; los umbrales calibrados permiten decidir publicación, cola de revisión o rechazo por clase sin infraestructura GPU.
+- Revisión de comentarios en tiempo real en plataformas de comunidad: Max W8 con 166 MB de RSS y batch de una sola muestra encaja en un contenedor pequeño y mantiene un macro-F1 casi idéntico al float32 (50,44 frente a 50,67 en CHILLGuardTest).
+- Detección de PII en texto generado o subido por usuarios: la cabeza `pii` actúa como filtro previo antes de almacenar contenido o reenviarlo a otros servicios.
+- Separación de contenido publicitario frente a conversación legítima: la clase `advertising` permite etiquetar spam promocional con umbral propio, evitando rechazos por falsos positivos de otras categorías.
+- Gestión de casos sensibles con doble vía: configurar `self_harm` y `political_sensitive` para que toda activación se enrute a revisión humana, cumpliendo con los requisitos del autor de no rechazo automático.
+- Filtrado en pipelines de anonimización previos a analítica: pasar cada mensaje por la clase `pii` y redactar entidades personales antes de incorporar el texto a almacenes de datos o conjuntos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Modelo | val macro-F1 | cold_test_v3 | o0o_test | hard_negative | adversarial | cold_test_old | distill_test | CHILLGuardTest F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| v5_tiny | 0,4790 | 0,2589 | 0,3464 | 0,8701 | 0,6156 | 0,6125 | 0,5168 | 27,66 |
-| v5_plus | 0,6129 | 0,3128 | 0,3870 | 0,9026 | 0,6783 | 0,6663 | 0,6826 | 33,09 |
-| v5_max | 0,7165 | 0,4185 | 0,3839 | 0,8904 | 0,6447 | 0,6398 | 0,7529 | 50,67 |
-| v5_ultra | 0,6712 | 0,4454 | 0,4836 | 0,9305 | 0,6324 | 0,6473 | 0,7423 | 57,64 |
+Datos publicados por el autor en la model card (macro-F1 validado tras calibración, y F1 sobre CHILLGuardTest, 51 745 ejemplos chinos de revisión de seguridad):
 
-Los valores de `val` corresponden a macro-F1 tras calibración de umbrales sobre 1.912 ejemplos reales. CHILLGuardTest es un benchmark de 51.745 ejemplos chinos de revisión de seguridad 0/1. En la versión INT8 ONNX, CHILLGuardTest F1 es de 24,09 para tiny y 32,61 para plus, lo que el autor describe como pérdida prácticamente nula por cuantización. En el ranking público de CHILLGuardTest, v5_ultra ocupa la posición 9 de 23 modelos, por detrás de CHILLGuard-1.7B (82,72) y Qwen3Guard-0.6B-Strict (73,97).
+| Modelo | Val macro-F1 | CHILLGuardTest F1 | CHILLGuardTest INT8 |
+|---|---:|---:|---:|
+| Kindy-v5-tiny | 0,4790 | 27,66 | 24,09 |
+| Kindy-v5-plus | 0,6129 | 33,09 | 32,61 |
+| Kindy-v5-Max | 0,7165 | 50,67 | 50,44 (W8) / 50,44 |
+| Kindy-v5-Ultra | 0,6712 | 57,64 | 57,38 (INT4) |
+
+Por suite (macro-F1 calibrada):
+
+| Modelo | val | cold_test_v3 | o0o_test | hard_negative | adversarial | cold_test_old | distill_test |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| v5_tiny | 0,479 | 0,2589 | 0,3464 | 0,8701 | 0,6156 | 0,6125 | 0,5168 |
+| v5_plus | 0,6129 | 0,3128 | 0,387 | 0,9026 | 0,6783 | 0,6663 | 0,6826 |
+| v5_max | 0,7165 | 0,4185 | 0,3839 | 0,8904 | 0,6447 | 0,6398 | 0,7529 |
+| v5_ultra | 0,6712 | 0,4454 | 0,4836 | 0,9305 | 0,6324 | 0,6473 | 0,7423 |
+
+Referencia de los modelos guard dedicados en el mismo banco, citados en la model card: CHILLGuard-1.7B con 82,72 y Qwen3Guard-0.6B-Strict con 73,97. Ultra, con 57,64, ocupa la posición 9 entre los 23 modelos de la tabla completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: las variantes INT8 ONNX (12,8 MB a 326,3 MB) caben en CPU sin GPU; en PyTorch en precisión completa, tiny ocupa del orden de decenas de MB y ultra del orden de 1,3 GB en FP32, más activaciones para lotes de hasta 512 tokens.
-- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090) es suficiente para todas las variantes; para despliegues en servidor, A100 o H100 no son necesarias dado el tamaño del modelo.
-- Cabe en GPU consumer: sí, todas las variantes, incluidas ultra en FP32.
-- Opciones de despliegue: ONNX Runtime en CPU (formato INT8 incluido), PyTorch con `kindy_loader.load_kindy()` y `transformers` para cargar la configuración de la base; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/CPU: las variantes PyTorch ya caben en CPU; en GPU, tiny (12,28 M) y plus (45,57 M) caben en cualquier tarjeta con 2-4 GB; Max (102,27 M) en 1-2 GB; Ultra (325,53 M) en torno a 1,5-2 GB en float32 y menos en HNPS.
+- Memoria de proceso en pila ligera (onnxruntime + tokenizers, batch 1): Max W8 de 166 MB de RSS (257 MB con 512 tokens); Ultra INT4 de 238 MB de RSS (345-349 MB con 512 tokens, necesita `--no-arena`).
+- GPU recomendadas: cualquiera sirve, al ser un modelo de 12-326 M de parámetros; A100/H100 solo aportarían mejora si se agrupa en lotes grandes. En laptops y contenedores pequeños es viable tirar de CPU.
+- Despliegue: ONNX Runtime (CPU), PyTorch con el loader propio. El README no documenta integraciones con vLLM, llama.cpp, Ollama ni TGI, y el clasificador no es un modelo de generación, así que esas herramientas no aplican.
+- Latencia y throughput: no se publican cifras de latencia ni de throughput en la información disponible, más allá de los datos de RSS en batch 1.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | CHILLGuardTest F1 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Kindy-v5-ultra | 325,53 M | 512 tokens | 57,64 | CC BY 4.0 | Hugging Face (LouisonH/kindy-v5) |
-| Kindy-v5-max | 102,27 M | 512 tokens | 50,67 | CC BY 4.0 | Hugging Face (LouisonH/kindy-v5) |
-| CHILLGuard-1.7B | 1.700 M (aprox.) | no disponible | 82,72 | no disponible | citado en la model card |
-| Qwen3Guard-0.6B-Strict | 600 M (aprox.) | no disponible | 73,97 | no disponible | citado en la model card |
+|---|---|---:|---:|---|---|
+| Kindy-v5-Ultra | 325,53 M | 512 | 57,64 | CC BY 4.0 (base Apache-2.0) | Hugging Face, repo público |
+| Kindy-v5-Max | 102,27 M | 512 | 50,67 | CC BY 4.0 (base Apache-2.0) | Hugging Face, repo público |
+| Qwen3Guard-0.6B-Strict | ~0,6 B (según model card) | no disponible | 73,97 | no disponible | no disponible en la información proporcionada |
+| CHILLGuard-1.7B | 1,7 B (según model card) | no disponible | 82,72 | no disponible | no disponible en la información proporcionada |
 
-Kindy v5 se posiciona como alternativa encoder ligera frente a guard LLM generativos de mayor tamaño; pierde en F1 absoluto en CHILLGuardTest pero ofrece huella de memoria y latencia muy inferiores y despliegue en CPU.
+La comparativa se limita a los datos de terceros que el propio autor cita; no se han obtenido fichas completas de los modelos guard de contraste en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Orientado exclusivamente a chino: en dominio inglés el modelo clasifica casi todo como seguro y no sirve como guardrail general.
-- Solo ocho categorías fijas de infracción; los tipos desconocidos caen en zona gris y requieren revisión humana.
-- `self_harm` y `political_sensitive` no están pensados para rechazo automático en producción.
-- Rendimiento en CHILLGuardTest por debajo de guard LLMs dedicados (CHILLGuard-1.7B y Qwen3Guard-0.6B-Strict).
-- Riesgo de alucinación no aplica directamente por ser un clasificador, pero los falsos negativos en contenido dañino son un riesgo operativo; los umbrales calibrados deben revisarse según el contexto de despliegue.
-- La variante tiny presenta transferencia negativa de DAPT y el autor recomienda desplegar plus, max o ultra.
-- Licencia CC BY 4.0: permite uso comercial pero exige atribución a Kindy / LouisonH con enlace a la model card e indicación de modificaciones; las bases hfl mantienen su licencia Apache-2.0.
-- El repositorio tiene 3,9 GB e incluye artefactos de DAPT y evaluación; conviene descargar solo los archivos necesarios.
+- Dominio restringido: entrenado para moderación de posts de comunidad en chino; fuera del dominio chino tiende a clasificar casi todo como seguro y no sirve como guardrail genérico.
+- Solo ocho categorías fijas: cualquier infracción fuera de ese conjunto cae en la zona gris y requiere intervención humana.
+- `self_harm` y `political_sensitive` no están diseñados para rechazo automático en producción según el propio autor; hay que configurar la ruta a revisión manual.
+- Brecha con modelos guard dedicados: Ultra (57,64) sigue por detrás de CHILLGuard-1.7B (82,72) y Qwen3Guard-0.6B-Strict (73,97) en CHILLGuardTest.
+- Regresión conocida en tiny: la preadaptación DAPT provoca transferencia negativa en el backbone ELECTRA, cuya macro-F1 validada (0,4790) es inferior a la de la variante v4 equivalente (0,4945). El autor recomienda desplegar plus, max o ultra en producción.
+- Riesgo de alucinación no aplica como en un generador, pero sí existe riesgo de falsos positivos y falsos negativos: los umbrales calibrados son específicos de este dominio y de este conjunto de validación.
+- Licencia: CC BY 4.0 permite uso comercial pero exige atribución (Kindy / LouisonH, enlace al modelo e indicación de modificaciones). Los pesos base de hfl mantienen su propia licencia Apache-2.0.
+- Los datos de pretraining DAPT no se publican, lo que impide auditar la composición del corpus.
+- No se documenta latencia ni throughput; el dimensionamiento ha de medirse en cada entorno antes de poner en producción.
+- Se recomienda aplicar `--no-arena` en la variante Ultra INT4 al usar ventana de 512 tokens para mantenerse dentro de 350 MB de RSS.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LouisonH/kindy-v5
-- Versión anterior: https://huggingface.co/LouisonH/kindy-v4
-- Base tiny: https://huggingface.co/hfl/chinese-electra-180g-small-discriminator
-- Base plus y max: https://huggingface.co/hfl/chinese-roberta-wwm-ext
-- Base ultra: https://huggingface.co/hfl/chinese-roberta-wwm-ext-large
+- Modelo en Hugging Face: https://huggingface.co/LouisonH/kindy-v5
+- Versión anterior v4: https://huggingface.co/LouisonH/kindy-v4
+- Base tiny: hfl/chinese-electra-180g-small-discriminator (referenciada en la model card)
+- Bases RoBERTa: hfl/chinese-roberta-wwm-ext y hfl/chinese-roberta-wwm-ext-large (referenciadas en la model card)
+- Benchmark CHILLGuardTest: referenciado en la model card y en las gráficas `bench/05` y `bench/06` dentro del repositorio del modelo

@@ -2,105 +2,114 @@
 
 ## Resumen
 
-Inkling-2-Mini-Jetson-Flare es una distribucion cuantizada y optimizada del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por FujitsuPolycom y orientada especificamente a la inferencia en NVIDIA Jetson Orin (arquitectura SM87 / ga10b). No es un modelo nuevo: comparte pesos bit a bit identicos con el modelo base y se apoya en el runtime Flare de Hyperflare (Rust nativo mas CUDA Driver API, sin Python, PyTorch ni GGUF), desarrollado por Local Inference Lab y NVIDIA.
+Inkling-2-Mini-Jetson-Flare es una cuantizacion y empaquetado especifico para hardware del modelo multimodal thinkingmachines/Inkling-2-Mini, publicado por FujitsuPolycom. Se trata de un nucleo transformer MoE con atencion en bucle (looped-transformer) que procesa vision y texto, preparado para ejecutarse de forma nativa en una NVIDIA Jetson Orin Nano de 8 GB (arquitectura Orin, SM87 / ga10b) mediante el runtime `flare`, sin dependencias de Python ni PyTorch en tiempo de ejecucion.
 
-El modelo base es un transformer con mezcla de expertos (MoE) y arquitectura looped-transformer, con capacidad de vision (pipeline image-text-to-text). La variante Flare aplica destilacion con conciencia de cuantizacion (QAD) a ternario para el backbone de texto y Q4_0 para el modulo de vision, junto con decodificacion especulativa DSpark y Auto-TailSkip para reducir el coste de prefill.
+El paquete aplica cuantizacion ternaria FWHT-128 a los expertos MoE, bloques `block_ptq1_0`, atencion, vision y el modulo MTP DSpark en `Q4_0`, una cache KV paginada sin perdida `K4V8` y una cache de embeddings `Q4_0` en GPU de 16.384 entradas delante de embeddings descargados a NVMe. El repositorio ocupa 7,5 GB y se distribuye bajo licencia Apache 2.0, con tres variantes (ga10b, c2 y text-only) que comparten pesos mediante deduplicacion Xet/LFS.
 
-Su relevancia radica en que permite ejecutar un modelo multimodal MoE con decodificacion especulativa en un Jetson Orin Nano Super de 8 GB, con ventanas de KV de entre 42K y 72K tokens segun la variante, y velocidades de decodificacion de entre 45 y 62 tokens por segundo en hardware embebido. El repositorio ocupa 7,3 GB y la licencia es Apache 2.0.
+Su relevancia radica en que demuestra inferencia multimodal con decodificacion especulativa y contexto efectivo de decenas de miles de tokens (hasta 53.0K en la variante ga10b con `--memory-limit 0.95`) en un dispositivo de borde de 8 GB de memoria unificada, un escenario historicamente limitado a modelos mucho mas pequenos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con looped-transformer (modelo base); runtime Flare nativo Rust + CUDA Driver API |
+| Arquitectura | Transformer MoE con atencion en bucle (looped-transformer), multimodal vision + texto; modulo MTP DSpark para decodificacion especulativa |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE, sin cifra publicada) |
-| Longitud de contexto | Hasta 57,7K tokens de KV en ga10b y 72,1K en text-only (Jetson Orin Nano 8 GB, `--memory-limit 0.95`); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Ternario QAD (backbone de texto) + Q4_0 (vision) + DSpark (decodificacion especulativa) |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 53.0K tokens en `ga10b` (37.1K en `c2`, 66.9K en `text-only`) con `--memory-limit 0.95` y `#1272`; con `flare` stock, 24.2K / 27.1K / 44.2K respectivamente |
+| Tipos de cuantizacion | Expertos MoE ternarios FWHT-128 (QAD), `block_ptq1_0`; atencion, vision y DSpark MTP en `Q4_0`; cache KV paginada `K4V8`; cache de embeddings en `Q4_0` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario Flare (no GGUF, no safetensors estandar) |
-| Variantes publicadas | `ga10b` (vision + texto, por defecto), `text-only`, `c2` (concurrencia C=2) |
-| Capacidad de vision | Hasta 4.096 parches nativos 20x20 (1.024 tokens de vision) por imagen; hasta 4 imagenes / 2.048 tokens de vision por peticion |
-| Hardware objetivo | Jetson Orin Nano Super 8 GB, Jetson AGX Orin 32/64 GB (SM87 / ga10b) |
+| Formato de pesos | Pesos empaquetados para el runtime `flare` (variantes `ga10b`, `c2`, `text-only`); no disponible el listado de formatos estandar (safetensors, GGUF) |
+| Modelo base | thinkingmachines/Inkling-2-Mini (revision `c9d028302cd0f035fdf8e7e91f089a4ce94d2195`) |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 7,5 GB (~6,4 GiB de descarga) |
+| Hardware objetivo | NVIDIA Jetson Orin Nano 8 GB (SM87 / ga10b); compatible con AGX Orin 32/64 GB en JetPack stock |
+| Runtime | CLI `flare` stock (commit `651d2b764989` o posterior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea una arquitectura MoE con looped-transformer: capas compartidas que se ejecutan en bucle, lo que reduce el numero de parametros unicos frente a un transformer apilado convencional. Sobre ese base, esta variante aplica destilacion con conciencia de cuantizacion (QAD) para llevar el backbone de texto a pesos ternarios, manteniendo el modulo de vision en Q4_0. El resultado son pesos bit a bit identicos a los de la variante local-inference-lab/Inkling-2-Mini-Jetson-Nano-Flare.
+El modelo base es un transformer multimodal con mezcla de expertos y atencion en bucle: el mismo bloque se reutiliza en varias iteraciones para aumentar la profundidad efectiva sin incrementar el numero de parametros almacenados. El empaquetado de FujitsuPolycom mantiene esa estructura y aplica compresion agresiva: los expertos MoE se cuantizan a ternario mediante QAD con transformada FWHT-128, mientras que la atencion, la torre de vision y el modulo MTP DSpark se mantienen en `Q4_0` para preservar calidad. La cache KV usa un esquema `K4V8` paginado que no degrada la precision de las claves.
 
-La inferencia se realiza mediante Flare, un runtime en Rust con CUDA Driver API que prescinde de Python, PyTorch, GGUF y vLLM. Incluye decodificacion especulativa DSpark con anchos de ventana configurables (W=1,2,4,6 y profundidad D=3 o D=5), prefill sin perdida en SM87, Auto-TailSkip con `min_survival=0.28` y `min_l=2`, y gestion de KV con offload de la tabla de embeddings a disco. La variante `c2` anade dos slots concurrentes con cero fugas entre peticiones. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La innovacion principal del paquete es la combinacion de decodificacion especulativa DSpark con MTP (multi-token prediction) bajo un presupuesto de memoria muy ajustado en la Jetson. Se incluye una cache de embeddings `Q4_0` de 16.384 entradas en GPU que reduce entre un 70 % y un 91 % las lecturas de NVMe, y soporte para `tailskip` con longitud minima 2. No hay informacion en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento estructurado mediante `reasoning_effort` y el formato TMLv0.
-- Tool calling mediante `TML_JSON`.
-- Comprension de imagen (PNG, JPEG, WebP por data URI o URL) en las variantes `ga10b` y `c2`.
-- OCR: 4/4 de acierto en las pruebas reportadas por el autor.
-- Razonamiento multi-paso y agentes: soportado a traves del modo de razonamiento estructurado y tool calling.
-- Contexto largo: NIAH PASS a 38,3K tokens en `ga10b` y a 58,2K en `text-only`.
-- Decodificacion especulativa integrada con DSpark.
-- API compatible con OpenAI (`/v1/chat/completions`, nombre de modelo `Inkling-2-Mini`).
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento estructurado: el servidor expone `TMLv0` con razonamiento controlado mediante el parametro `reasoning_effort`.
+- Entrada multimodal de vision: acepta imagenes PNG, JPEG y WebP como data-URI, hasta 4.096 parches y 4 imagenes por peticion en `ga10b` y `c2`.
+- Llamada a funciones y herramientas: soporta OpenAI tool calling y reutilizacion de prefijo en conversaciones multi-turno.
+- Modo de concurrencia: la variante `c2` atiende dos peticiones simultaneas en vision y texto; `ga10b` y `text-only` son de concurrencia 1.
+- Capacidad de contexto largo: supera la prueba de aguja en un pajar (NIAH) hasta 33,6K tokens en `ga10b`, 25,1K en `c2` y 49,6K en `text-only`.
+- Servidor compatible con la API de OpenAI: streaming SSE, cache de prefijo, y modelo servido bajo el nombre `Inkling-2-Mini`.
+- Reconocimiento de texto en imagenes (OCR): 4 de 4 aciertos en ~915 ms segun la model card.
+- Capacidad de decodificacion especulativa configurable con distinto numero de tokens borrador (`D=3` en `ga10b`, `D=5` en `text-only`).
 
 ## Casos de uso
 
-- Asistente multimodal en robotica embebida: el modelo procesa imagenes de camara (hasta 4 por peticion) y texto en un Jetson Orin de 8 GB, con OCR funcional, para tareas de inspeccion visual o lectura de etiquetas en el borde.
-- Atencion al cliente en dispositivo: la variante `text-only` ofrece hasta 72,1K tokens de KV, suficiente para conversaciones multi-turno largas con historial extenso sin salir del hardware.
-- Procesamiento de documentos con OCR: 4/4 en las pruebas reportadas, con hasta 1.024 tokens de vision por imagen, adecuado para extraer texto de capturas o formularios.
-- Servicio concurrente de baja latencia: la variante `c2` con dos slots entrega 62,3 tok/s agregados de media (rango 57,5-67,4 tok/s) con cero fugas entre peticiones, apta para servir a dos usuarios simultaneos en un solo dispositivo.
-- Agentes con tool calling en el borde: `TML_JSON` permite integrar el modelo en pipelines de automatizacion que invocan APIs externas desde el dispositivo.
-- Razonamiento de contexto largo en analisis de logs o codigo: NIAH PASS a 58,2K tokens en `text-only` permite resumir o consultar documentos extensos en local.
-- Despliegue en flotas de Jetson AGX Orin 32/64 GB: en esas configuraciones no hace falta ajustar `--memory-limit` y se obtiene mayor margen de KV con el mismo runtime.
+- Atencion al cliente en dispositivo: el servidor compatible con OpenAI permite desplegar un asistente multi-turno en local con contexto efectivo de hasta 53.0K tokens, manteniendo las conversaciones dentro del dispositivo y sin coste de nube.
+- Inspeccion visual en fabrica: vision + texto con hasta 4 imagenes por peticion y 4.096 parches permite clasificar o describir componentes en linea de produccion; las 6,24 GiB de huella encajan en una Jetson Orin Nano montada junto a la camara.
+- Extraccion de datos de documentos: OCR con 4/4 de acierto en ~915 ms y NIAH hasta 33,6K tokens lo hacen apto para digitalizar formularios o albaranes con tablas largas.
+- Asistente de campo offline: la variante `text-only` con contexto de 66,9K tokens y 44,8 tok/s de decode sirve para consulta de manuales tecnicos o guias extensas sin conexion en vehiculos o equipos moviles.
+- Agente con tool calling en robótica de borde: soporte de function calling y decodificacion especulativa con latencia de 46,3 tok/s permiten ejecutar agentes multi-paso que invocan APIs locales (control de motores, lectura de sensores) en el propio robot.
+- Preprocesado en gateway de borde: dos flujos concurrentes en `c2` con 67,7 tok/s agregados permiten filtrar, resumir o enrutar peticiones antes de enviarlas a un modelo mayor en la nube.
+- Prototipado de bajo consumo: 19,3-20,7 W medios medidos en `VDD_IN` facilitan el despliegue en instalaciones con presupuesto energético reducido donde no hay GPU de centro de datos.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor son mediciones de inferencia en Jetson Orin Nano Super 8 GB (SM87, 8 SM, NVMe, imagen `jetson-orin-slim`, `cached_tokens=0`, 0 swap stalls):
+| Variante | Prefill en frio (2K / 8K / 16K) | Decode en caliente | Contexto maximo KV | NIAH | OCR |
+|---|---|---|---|---|---|
+| `ga10b` (C=1, vision + texto) | 753 / 795 / 761 tok/s | 46,3 tok/s (pico 56) | 53,0K tokens | 33,6K PASS | 4/4 (915 ms) |
+| `c2` (C=2, vision + texto) | 765 / 794 / 765 tok/s | 46,8 tok/s (C=1) / 67,7 tok/s (C=2) | 37,1K tokens | 25,1K PASS | 4/4 (903 ms) |
+| `text-only` (C=1) | 767 / 793 / 762 tok/s | 44,8 tok/s (pico 49) | 66,9K tokens | 49,6K PASS | no aplica |
 
-| Variante | KV vivo (`-200M` / `0.95`) | Prefill (2K / 10K / 20K) | Decode corto (T=1.0, media 14 prompts) | Contexto largo y calidad |
+Medido en Jetson Orin Nano Super 8 GB (SM87, 8 SMs), cuantizacion con chunk de prefill de 2.048 tokens, `cached_tokens=0` en prefill en frio, decodificacion en caliente sobre 14 prompts con `T=1.0` y 0 bloqueos de NVMe. La capacidad maxima de KV corresponde a `--memory-limit 0.95` con recorte de heap `#1272`. No se han publicado resultados de benchmarks en la informacion disponible sobre MMLU, HumanEval, GSM8K u otros.
+
+Capacidades de KV por nivel de memoria (`flare` stock / `#1272 -400M` / `#1272 -150M` / `#1272 0.95`):
+
+| Variante | Stock | `-400M` | `-150M` o `-100M` | `0.95` |
 |---|---|---|---|---|
-| `ga10b` (por defecto) | 42,2-43,5K / 57,7K | 615 / 622 / 595 tok/s | 45,2 tok/s (D=3) · 46,6 tok/s (D=5, pico 69,9) | 38,9 tok/s a 24,3K · 31,0 tok/s a 39,5K · 4/4 OCR · NIAH PASS a 38,3K |
-| `text-only` | 63,2K / 72,1K | 631 / 648 / 618 tok/s | 47,2 tok/s (D=3) · 47,0 tok/s (D=5, pico 75,4) | 30,2 tok/s a 42,7K · NIAH PASS a 58,2K (prefill 513,5 tok/s) |
-| `c2` (C=2) | 24,1K (2 slots) | no disponible | Agregado C=2: 62,3 tok/s de media (57,5-67,4) | 4/4 OCR (948 ms) · 0 fugas entre peticiones |
-
-Con `flare` upstream previo al PR #1272 el KV disponible era de 33,7-40,6K en `ga10b`, 56,6K en `text-only` y 19,6K en `c2`. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| `ga10b` | 24,2K | 19,6K | 43,0K | 53,0K |
+| `c2` | 27,1K | 11,4K | 29,4K | 37,1K |
+| `text-only` | 44,2K | 36,0K | 64,1K | 66,9K |
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el repositorio pesa 7,3 GB; en Jetson Orin Nano Super 8 GB se recomienda la imagen `jetson-orin-slim` (MemTotal 7.940 MiB) y lanzar con `--memory-limit -200M`, `--embedding-table-storage disk` y `--embedding-table-cache-size 0` para evitar swap.
-- GPU objetivo: NVIDIA Jetson Orin (SM87 / ga10b): Orin Nano Super 8 GB, AGX Orin 32 GB y 64 GB. No es compatible con GPUs de escritorio x86 sin adaptacion del runtime.
-- En consumer GPU (RTX 4090, etc.): no disponible; el runtime Flare esta compilado para arm64 Linux (JetPack 7.2.2 / Ubuntu 24.04).
-- Despliegue: exclusivamente mediante `flare` (v0.5.1 o superior) desde NVIDIA/hyperflare-inference; no soporta GGUF, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 45-47 tok/s en decodificacion corta por variante y 62,3 tok/s agregados en `c2`; OCR en 948 ms en `c2`; prefill de 595-648 tok/s en el rango 2K-20K.
-- En AGX Orin 32/64 GB, `--memory-limit` es opcional.
+- VRAM/unified RAM estimada: 6,24 GiB en `ga10b` y `c2`, 6,04 GiB en `text-only`. La model card recomienda la imagen `local-inference-lab/jetson-orin-slim` para disponer de 7.940 MiB completos.
+- GPU soportadas: NVIDIA Jetson Orin Nano 8 GB (SM87 / ga10b) como objetivo principal; AGX Orin de 32 y 64 GB funciona con JetPack stock.
+- No cabe en GPU de consumo de sobremesa estandar: los pesos estan empaquetados para el runtime `flare` en Tegra/Orin, no para CUDA de escritorio.
+- Almacenamiento: NVMe local obligatorio (~6,4 GiB de descarga); se desaconsejan microSD y recursos de red por el offload de embeddings a disco.
+- Despliegue: CLI `flare` (`flare run FujitsuPolycom/Inkling-2-Mini-Jetson-Flare@ga10b ...`), exportable mediante `ignition export`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decode 46,3 tok/s en `ga10b` (pico 56), 67,7 tok/s agregados con concurrencia 2 en `c2` y 44,8 tok/s en `text-only`. Prefill en torno a 795 tok/s a 8K.
+- Consumo: 19,3-19,4 W medios en prefill y 20,6-20,7 W en decode en perfil `MAXN_SUPER`; arranque en frio de 8,0-8,6 s.
+- Ajustes recomendados: pasar `@ga10b` de forma explicita hasta que llegue la autodeteccion Tegra NVML, vaciar caches de pagina antes del arranque y usar `--embedding-table-storage disk --embedding-table-cache-size 0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Ejecucion en Orin Nano 8 GB | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Jetson-Flare | no disponible (MoE ternario) | hasta 72,1K KV en 8 GB | Flare (Rust + CUDA) | Apache 2.0 | Jetson Orin SM87 |
-| local-inference-lab/Inkling-2-Mini-Jetson-Nano-Flare | mismos pesos | similar | Flare | Apache 2.0 | Jetson Orin Nano |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | safetensors / runtime estandar | Apache 2.0 | GPU generica |
+| Inkling-2-Mini-Jetson-Flare | no disponible | 53,0K (`ga10b`) | Apache 2.0 | Si, mediante `flare` | Cuantizacion ternaria MoE + DSpark, 795 tok/s prefill |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | Apache 2.0 | No especificada | Requiere stack de inferencia general; el paquete Flare esta optimizado para Orin |
+| Otros modelos ligeros en Orin (p. ej., cuantizaciones GGUF de 3-7B) | no disponible en la busqueda | no disponible | variable | Si, con llama.cpp | Habitualmente solo texto; sin vision integrada ni MTP especulativo en el propio paquete |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de tamano equivalente (por ejemplo, variantes cuantizadas de MoE de 7-14B) en la informacion proporcionada.
+No hay datos de benchmarks comunes entre estas alternativas, por lo que la comparacion de rendimiento no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime Flare: no se puede cargar en vLLM, llama.cpp, Ollama, TGI ni con pesos GGUF o safetensors estandar.
-- Solo funciona en hardware NVIDIA Jetson Orin (SM87 / ga10b) con JetPack 7.2.2 y Ubuntu 24.04 arm64; no hay soporte para x86 ni para GPUs de escritorio.
-- En Jetson Orin Nano 8 GB es obligatorio gestionar `--memory-limit`, offload de embeddings a disco y `drop_caches` para evitar swap y latencias impredecibles.
-- La cuantizacion ternaria del backbone puede degradar tareas de precision numerica o razonamiento fino; no hay benchmarks academicos publicados que lo cuantifiquen.
-- Riesgo de alucinacion no evaluado en la informacion disponible.
-- Sesgos conocidos e idiomas soportados: no disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el runtime tienen sus propias condiciones (Hyperflare de NVIDIA/Local Inference Lab).
-- El repositorio `main` es solo metadatos; los pesos estan en las ramas `ga10b`, `text-only` y `c2`, y en la primera ejecucion Flare solicita aceptar la identidad del publicador `FujitsuPolycom`.
-- El modelo fue creado en diciembre de 2026 y no registra descargas ni likes, por lo que no hay validacion comunitaria independiente.
+- La documentacion no detalla el numero de parametros ni los datos de entrenamiento; a efectos tecnicos, eso impide dimensionar el coste de fine-tuning y la calidad intrinseca frente a otros MoE de tama en^{\circ} similar.
+- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K), solo pruebas propias del paquete (NIAH y OCR). La calidad en razonamiento o codigo no es verificable con los datos disponibles.
+- El uso en produccion exige gestionar explicitamente la memoria: con `flare` stock, el contexto efectivo en `ga10b` baja a 24,2K tokens frente a los 53,0K con `--memory-limit 0.95` y el recorte de heap `#1272`. Sin el commit adecuado del runtime, el maximo de KV se reduce entre un 55 % y un 60 %.
+- Riesgo de alucinacion presente como en cualquier modelo generativo; los resultados NIAH solo garantizan recuperacion de informacion, no veracidad.
+- La variante `c2` reduce el contexto maximo (37,1K en NVMe, 25,1K NIAH) al servir dos peticiones simultaneas y usa `D=3` en lugar de `D=5` para el modulo borrador.
+- No se especifican idiomas soportados; la evaluacion multilingue no esta documentada en la model card.
+- Requiere pasar `@ga10b` de forma explicita porque la autodeteccion NVML en Tegra no esta aun en el `flare` stock; la falta del flag puede provocar arranques fallidos.
+- El offload de embeddings a disco depende de NVMe local; en microSD o recursos de red puede degradar seriamente el rendimiento o fallar.
+- Licencia Apache 2.0: sin restricciones de uso comercial, pero las condiciones del modelo base deben verificarse en su propia model card.
+- El repositorio tiene 0 descargas y 0 likes en el momento del analisis, creado el 20-12-2026: no existe validacion comunitaria independiente sobre este empaquetado concreto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FujitsuPolycom/Inkling-2-Mini-Jetson-Flare
+- Repositorio Hugging Face: https://huggingface.co/FujitsuPolycom/Inkling-2-Mini-Jetson-Flare
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Variante de origen: https://huggingface.co/local-inference-lab/Inkling-2-Mini-Jetson-Nano-Flare
-- Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Releases de Flare: https://github.com/NVIDIA/hyperflare-inference/releases
-- PR de gestion de memoria: https://github.com/NVIDIA/hyperflare-inference/pull/1272
-- Imagen para Orin Nano 8 GB: https://github.com/local-inference-lab/jetson-orin-slim
+- Revision del modelo base: `c9d028302cd0f035fdf8e7e91f089a4ce94d2195`
+- `publisher.json` en la rama `main` del repositorio
+- Imagen recomendada (referenciada en la model card): `local-inference-lab/jetson-orin-slim`
+- Cualquier otro enlace (paper, blog o demo) no disponible en la informacion proporcionada.

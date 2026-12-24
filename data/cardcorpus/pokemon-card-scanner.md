@@ -2,54 +2,52 @@
 
 ## Resumen
 
-CardCorpus Scanner es un sistema compuesto por varios modelos especializados que, trabajando en pipeline, identifica cartas coleccionables de Pokémon en fotografías y devuelve la impresión exacta (set y número) de cada carta. Lo desarrolla el proyecto CardCorpus, que mantiene un dataset abierto con todas las cartas de Pokémon publicadas entre 1996 y 2026. El repositorio combina cinco modelos de visión por computador más un índice de referencia de 256.216 huellas visuales correspondientes a 214.178 cartas.
+CardCorpus Scanner es un sistema completo de reconocimiento de cartas coleccionables Pokémon, desarrollado por el proyecto CardCorpus. Combina varios modelos (detector, emparejador por similitud visual, lector de números de coleccionista, clasificador de idioma y lectores de esquina) para identificar en fotografías reales cada carta presente —en una página de archivador, sobre una mesa o en la mano— hasta el nivel de impresión exacta (set y número) en dieciséis idiomas, con cobertura desde 1996 hasta 2026.
 
-El sistema resuelve un problema de recuperación visual de instancia concreta: no basta con reconocer que una imagen contiene una carta de Pokémon, sino que hay que distinguir impresiones distintas que comparten ilustración (por ejemplo, Base Set, Base Set 2 y Legendary Collection reutilizan la misma pintura). Para ello encadena detección de esquinas, orientación, huella visual con DINOv3 ViT-S/16 afinado, lectura OCR del número de coleccionista, selección de impresión con PE-Core S/16 y verificación geométrica con SIFT.
+No es un único transformer monolítico, sino un pipeline de visión por computador que utiliza backbones preentrenados de `timm` (DINOv3 ViT-S/16, PE-Core S/16, MobileNetV4-small y LCNet-050) junto con redes CRNN para lectura de texto sobre recortes. El repositorio incluye pesos en safetensors float32, un modelo de clasificación de idioma en ONNX y un índice de recuperación de 293.740 huellas visuales de 222.751 cartas.
 
-Los modelos son pequeños (entre 0,1 M y 23,8 M de parámetros) y están empaquetados como safetensors en float32, con el índice en float16. El repositorio ocupa aproximadamente 572 MB según la model card, aunque la ficha de Hugging Face indica 1,1 GB. La licencia es personalizada (`cardcorpus-scanner-mixed`) y el paquete Python de referencia es `cardcorpus-scanner`.
+Es relevante porque resuelve un problema difícil que los modelos de visión generalistas no abordan bien: distinguir impresiones hermanas de una misma ilustración (Base Set, Base Set 2 y Legendary Collection comparten arte) y verificar la edición correcta mediante evidencia combinada, incluyendo la detección del sello de 1ª Edición y el reverso holo e-Card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de vision: detector tipo QuadDet con backbone MobileNetV4-small, matcher DINOv3 ViT-S/16 afinado, picker PE-Core S/16 afinado, CRNN con CTC para lectura de numeros y codigos, clasificador de idioma LCNet-050, cabeza de orientacion y prototipo de dorso |
-| Parametros totales | Aproximadamente 50,1 M sumando todos los componentes (detector 1,4 M; matcher 21,8 M; heads 0,1 M; number-reader 1,1 M; picker 23,8 M; language-classifier 1,8 M; corner-reader 1,1 M) |
+| Arquitectura | Pipeline multi-modelo: detector de cuadriláteros (QuadDet, MobileNetV4-small), emparejador (DINOv3 ViT-S/16 + mapa lineal 384→512), cabeza de orientación, lector CRNN con CTC, selector de impresión (PE-Core S/16), clasificador de idioma (LCNet-050, ONNX), lector de esquinas (CRNN) |
+| Parametros totales | Aproximadamente 48,2M sumando todos los componentes (1,4M detector + 21,8M matcher + 0,1M heads + 1,1M number-reader + 23,8M picker + 1,1M corner-reader) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | Pesos en float32 (safetensors) e indice en float16; clasificador de idioma en ONNX; no se documentan otras cuantizaciones |
-| Idiomas soportados | 16 idiomas de impresion de cartas: ingles, japones, chino simplificado y tradicional, coreano, tailandes, indonesio, frances, aleman, italiano, espanol, portugues, espanol latinoamericano, neerlandes, ruso y polaco (el clasificador de idioma cubre 12 clases, agrupando ambos espanoles y excluyendo neerlandes, ruso y polaco) |
-| Licencia | `cardcorpus-scanner-mixed` (licencia personalizada, ver LICENSE.md) |
-| Formato de pesos | safetensors (float32) y ONNX para el clasificador de idioma |
+| Longitud de contexto | No disponible (modelo de visión; ventana de entrada por imagen: 224×224 para matcher, 448×320 para picker, 48×384 para lectores de texto, 1280 en lado mayor para detector) |
+| Tipos de cuantizacion | Pesos en float32 (safetensors) e índice en float16; se distribuye un modelo ONNX para el clasificador de idioma con base cuantizada (`lcnet_050.ra2_in1k`) |
+| Idiomas soportados | 16 idiomas de impresión: inglés, japonés, chino simplificado y tradicional, coreano, tailandés, indonesio, francés, alemán, italiano, español, portugués, español latinoamericano, neerlandés, ruso y polaco (el clasificador cubre doce, todos excepto neerlandés, ruso y polaco) |
+| Licencia | `cardcorpus-scanner-mixed` (licencia propia, categoría `other`, definida en LICENSE.md) |
+| Formato de pesos | safetensors (float32) para la mayoría de modelos, ONNX para el clasificador de idioma, índice de recuperación en float16 |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un unico modelo sino un pipeline de etapas encadenadas. QuadDet detecta el centro, tamano y cuatro esquinas de cada carta sobre una rejilla de stride 4 con backbone MobileNetV4-small, a partir de fotografias con el lado largo redimensionado a 1280 px. El matcher, basado en DINOv3 ViT-S/16 afinado, genera una huella de 384 dimensiones que se proyecta linealmente a 512 para buscar en el indice; una cabeza de orientacion (512 → 256 → 4 giros) elige la orientacion correcta entre las cuatro posibles. La seleccion de impresion la realiza un PE-Core S/16 afinado sobre la carta completa a 448 × 320. La lectura del numero de coleccionista corre a cargo de una CRNN con CTC sobre 40 caracteres que procesa tiras grises de 48 × 384, y el mismo tipo de red lee los codigos de set en el pie de la carta. El clasificador de idioma es un LCNet-050 afinado que observa la barra de nombre, el pie y el texto de reglas apilados a 448 × 336.
+El sistema se organiza en dos capas. Primero un pipeline de inferencia de nueve pasos: detección de las cuatro esquinas con QuadDet sobre una rejilla de stride 4; enderezado y huella visual en las cuatro rotaciones posibles, con la cabeza de orientación eligiendo la correcta; recuperación de los 20 vecinos más cercanos en el índice; segundo enderezado a 960×1340; lectura del número de coleccionista en 180 tiras de la carta mediante CRNN con CTC sobre 40 caracteres; selección de la impresión entre estampados hermanos mediante el picker; fusión y verificación con un verificador sin entrenamiento (SIFT y homografía); y puntuación del sello de 1ª Edición y del reverso holo e-Card mediante coincidencia de plantillas y periodicidad de las tiras.
 
-El entrenamiento combina imagenes de catalogo de cartas con fotografias reales y aumentos que imitan condiciones de camara: perspectiva, rotacion, iluminacion, color, desenfoque, reflejos, compresion y, en el caso del clasificador de idioma, vetas de foil. El detector se entrena desde pesos de ImageNet sobre escenas compuestas y fotografias con esquinas anotadas o revisadas manualmente. El clasificador de idioma promedia tres ejecuciones de entrenamiento en un unico modelo. El indice contiene 256.216 huellas de imagenes de 214.178 cartas, mas una galeria de 67.510 huellas para el selector de impresion. La verificacion final es libre de entrenamiento: usa SIFT y una homografia para comparar la carta con las imagenes de referencia de impresiones hermanas.
+El entrenamiento combina datos sintéticos derivados de imágenes de cartas con fotografías reales etiquetadas o revisadas manualmente. El matcher (DINOv3 ViT-S/16) se ajustó para distinguir ilustraciones entre cartas; el picker (PE-Core S/16) se ajustó para distinguir impresiones de una misma ilustración; el detector se entrenó desde pesos de ImageNet sobre escenas compuestas y fotos reales con esquinas anotadas; el clasificador de idioma (LCNet-050) se ajustó sobre barra de nombre, pie y texto de reglas con aumentos tipo foto y reflejos de lámina, promediando tres ejecuciones de entrenamiento. Los aumentos incluyen perspectiva, rotación, iluminación, color, desenfoque, brillo especular y compresión.
 
 ## Capacidades
 
-- Deteccion de multiples cartas en una misma fotografia (paginas de archivador, mesas, cartas en la mano) mediante QuadDet.
-- Identificacion de la impresion exacta: set y numero de coleccionista, devueltos como direccion en el dataset CardCorpus (por ejemplo, `english/base-set/4`).
-- Normalizacion de orientacion: reconoce las cuatro rotaciones posibles y elige la correcta.
-- Recuperacion visual de instancia mediante huellas DINOv3 y busqueda de vecinos mas cercanos en un indice de 256.216 entradas.
-- Lectura OCR de numeros de coleccionista y de codigos de set impresos en el pie de la carta.
-- Clasificacion del idioma de impresion sin necesidad de leer palabras, a partir de la barra de nombre, el pie y el texto de reglas.
-- Deteccion de variantes especiales: sello de 1st Edition mediante template matching y patron de reverse holo de la era e-Card mediante periodicidad de las tiras.
-- Verificacion geometrica con SIFT y homografia para desempatar impresiones que comparten ilustracion.
-- Cobertura temporal de 1996 a 2026 y 16 idiomas de impresion.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un sistema puramente visual.
+- Detección multi-carta en una misma imagen (páginas de archivador, mesas, manos) devolviendo centro, tamaño y cuatro esquinas.
+- Identificación exacta de la impresión (`set/número`) entre 222.751 cartas del periodo 1996-2026.
+- Reconocimiento en 16 idiomas de impresión, incluida la diferenciación entre español de España y español latinoamericano.
+- Lectura de número de coleccionista y de códigos de set y marca de idioma impresos al pie de la carta.
+- Detección del sello de 1ª Edición y del reverso holo e-Card.
+- Selección entre impresiones que comparten ilustración (Base Set, Base Set 2, Legendary Collection).
+- Verificación sin entrenamiento mediante SIFT y homografía entre impresiones hermanas.
+- Llamada a herramientas CLI y página web local incluidas en el paquete `cardcorpus-scanner`.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo de extracción de características y reconocimiento visual.
 
 ## Casos de uso
 
-- Catalogacion masiva de colecciones: escanear paginas de archivador y obtener la lista de cartas con su set y numero, usando el detector para localizar cada carta y el matcher para recuperar su identidad en el indice.
-- Tasacion y comercio de cartas de segunda mano: identificar la impresion exacta de una carta fotografiada con movil, incluida la distincion entre reediciones que comparten ilustracion, gracias al selector de impresion PE-Core y a la verificacion SIFT.
-- Verificacion de autenticidad y variantes: detectar el sello de 1st Edition y el patron reverse holo de la era e-Card mediante template matching y analisis de periodicidad, util en plataformas de subastas.
-- Gestion de inventario para tiendas: procesar lotes de fotografias y generar entradas estructuradas con la direccion CardCorpus de cada carta, integrándose en bases de datos de stock.
-- Control de calidad en grading: preclasificar cartas por impresion e idioma antes de la evaluacion humana, reduciendo el tiempo de triaje en servicios de gradacion.
-- Aplicaciones moviles de coleccionismo: el tamano reducido de los modelos (decenas de millones de parametros en total) permite despliegue local en dispositivos o en servidores modestos, con el paquete `cardcorpus-scanner` como referencia.
-- Investigacion en recuperacion visual de instancia: el pipeline y el indice sirven como banco de pruebas para tecnicas de retrieval fino, verificacion geometrica y clasificacion de idioma sin OCR.
-- Digitalizacion de archivos historicos: cubrir cartas desde 1996 en 16 idiomas permite catalogar colecciones internacionales que mezclan ediciones japonesas, coreanas, tailandesas y europeas.
+- Catalogación masiva de colecciones: escanear páginas de archivador completas y obtener la lista de impresiones exactas, lo que permite inventariar colecciones de miles de cartas sin introducción manual.
+- Tasación y comercio de cartas: identificar set, número, idioma y edición (incluida 1ª Edición) de cada pieza fotografiada, dato imprescindible para valorar precios de mercado.
+- Control de autenticidad y detectabilidad de reediciones: distinguir Base Set, Base Set 2 y Legendary Collection en cartas que comparten ilustración mediante el picker y el verificador SIFT.
+- Gestión de inventario en tiendas y marketplaces: integración por CLI en flujos de subida de lotes donde el sistema devuelve la dirección en CardCorpus para cada carta detectada.
+- Análisis de colecciones multilingües: el clasificador de idioma y el lector de esquinas permiten separar impresiones japonesas, koreanas, españolas o alemanas de una misma ilustración y número.
+- Investigación sobre el mercado de TCG: construcción de series temporales de precios o inventarios por set y edición a partir de fotos aportadas por usuarios.
+- Accesibilidad y gamificación: aplicación local con web incluida en el paquete que permite a un aficionado fotografiar cartas y obtener su identificación al instante sin conexión a servicios externos.
 
 ## Benchmarks y rendimiento
 
@@ -57,39 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el conjunto de pesos ronda los 50 M de parametros en float32, lo que supone aproximadamente 200 MB de pesos; el indice en float16 anade varios cientos de MB en memoria o disco. La VRAM real depende del framework y del tamano de lote, pero deberia mantenerse por debajo de 1-2 GB en la mayoria de configuraciones.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; tarjetas consumer como GTX 1650, RTX 3050, RTX 4060 o superiores pueden ejecutar el pipeline. Para procesamiento por lotes a gran escala se recomienda RTX 4090, A100 o H100 por throughput, no por memoria.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna e incluso en CPU para volumenes moderados.
-- Opciones de despliegue: el paquete oficial `cardcorpus-scanner` (CLI y pagina web local) es la via de referencia; los pesos safetensors pueden cargarse con PyTorch y timm, y el clasificador de idioma con ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Almacenamiento: aproximadamente 621 MB para pesos e índice completos (el tamaño del repositorio en Hugging Face figura como 2,6 GB, incluido historial y ficheros auxiliares).
+- VRAM estimada: inferior a 1 GB para el pipeline completo en float32, dado que el total de parámetros ronda los 48M y el índice es float16; ejecutable en CPU con latencia mayor.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 4090 o superior acelerará la detección en imágenes de 1280 px de lado mayor; GPUs profesionales (A100, H100) solo son relevantes para procesamiento por lotes a gran escala.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta NVIDIA desde GTX 1060 o superior, y también en Apple Silicon vía MPS si el paquete lo soporta.
+- Opciones de despliegue: el paquete `cardcorpus-scanner` en Python (PyTorch) con CLI y servidor web local; el clasificador de idioma en ONNX permite despliegue con ONNX Runtime.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CardCorpus Scanner | ~50 M en total | No aplica | Identificacion de cartas Pokemon en fotos | `cardcorpus-scanner-mixed` | Hugging Face y GitHub |
-| CLIP ViT-B/32 (referencia generica) | ~151 M | No aplica | Embeddings imagen-texto genericos | MIT | Amplia |
-| DINOv2 ViT-S/14 (referencia generica) | ~22 M | No aplica | Features visuales genericas | Apache 2.0 | Amplia |
-| Modelos de deteccion genericos (YOLO) | Variable | No aplica | Deteccion de objetos genericos | AGPL o comercial | Amplia |
+| Modelo | Parámetros | Contexto / entrada | Tarea | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CardCorpus Scanner | ~48,2M (pipeline) | Imagen hasta 1280 px lado mayor | Reconocimiento de cartas Pokémon, set y número | 16 | `cardcorpus-scanner-mixed` | Hugging Face y GitHub |
+| DINOv3 ViT-S/16 (base) | 21M (modelo base) | 224×224 | Extracción de características generales | No aplica | Licencia DINOv3 | Hugging Face (timm) |
+| PE-Core S/16 (base) | ~24M (modelo base) | 224×224 | Extracción de características imagen-texto | No aplica | Licencia propia de Meta | Hugging Face |
+| MobileNetV4-small (base) | 1,4M | 224×224 | Clasificación de imagen | No aplica | Apache-2.0 | Hugging Face (timm) |
 
-La comparacion es aproximada: CardCorpus Scanner es un sistema vertical especializado en cartas Pokemon, mientras que los alternativos son modelos genericos que requeririan entrenamiento adicional para igualar la tarea. No se dispone de benchmarks comparativos publicados.
+No se han identificado modelos abiertos comparables que resuelvan el mismo problema específico de identificación exacta de impresiones de cartas Pokémon en un pipeline integrado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes; cualquier expectativa en ese sentido es incorrecta.
-- La licencia `cardcorpus-scanner-mixed` es personalizada y puede imponer restricciones al uso comercial; es imprescindible revisar LICENSE.md antes de integrarlo en produccion.
-- El rendimiento depende de la calidad de la fotografia: reflejos, desenfoque extremo, oclusiones o iluminacion muy pobre pueden degradar la deteccion de esquinas y la lectura del numero.
-- El clasificador de idioma no cubre neerlandes, ruso ni polaco y agrupa ambos espanoles en una sola clase, por lo que la distincion entre espanol de Espana y latinoamericano puede requerir el lector de esquinas u OCR.
-- La identificacion de impresiones que comparten ilustracion y numero depende de la galeria del selector y de la verificacion SIFT; si las imagenes de referencia son muy similares, puede haber ambiguedad residual.
-- El indice esta ligado al dataset CardCorpus; cartas ausentes de ese dataset no podran identificarse.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa publica de precision o recall.
-- El repositorio declara 572 MB en la model card pero la ficha de Hugging Face indica 1,1 GB; conviene verificar el tamano real antes de desplegar.
-- Riesgo de alucinacion en sentido estricto no aplica, pero si puede devolver una impresion incorrecta cuando la evidencia visual es ambigua; se recomienda validar con el campo de confianza y la verificacion geometrica.
+- Licencia propia `cardcorpus-scanner-mixed`: es necesario revisar `LICENSE.md` antes de cualquier uso comercial, ya que las condiciones concretas no se detallan en la información disponible.
+- El modelo base DINOv3 y PE-Core arrastran sus propias licencias de uso, que pueden imponer restricciones adicionales a la licencia combinada.
+- Riesgo de error en impresiones hermanas con ilustración idéntica (Base Set, Base Set 2, Legendary Collection) cuando las diferencias visuales son mínimas y las condiciones de la foto son pobres; el verificador SIFT reduce pero no elimina este riesgo.
+- El clasificador de idioma no cubre neerlandés, ruso ni polaco: estas impresiones pueden ser detectadas por la huella visual pero no etiquetadas por el clasificador de idioma.
+- Las fotografías con iluminación muy adversa, fuerte brillo especular o cartas parcialmente tapadas pueden reducir la precisión de la detección y de la lectura de números.
+- La identificación de 1ª Edición depende de coincidencia de plantillas, sensible a la resolución y a la compresión de la imagen.
+- Los idiomas del modelo en el sentido NLP (generación de texto) no están disponibles; el campo de idiomas de la model card se refiere a idiomas de impresión de las cartas, no a capacidades lingüísticas generativas.
+- El entrenamiento combina datos sintéticos y fotos reales etiquetadas manualmente; el sesgo de distribución hacia fotografías de calidad media-alta puede degradar el rendimiento en imágenes de baja resolución o de fuentes distintas a las utilizadas en entrenamiento.
+- Para producción, es recomendable validar el pipeline sobre un conjunto propio de fotografías del caso de uso previsto antes de confiar en la identificación automática.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cardcorpus/pokemon-card-scanner
-- Repositorio del codigo: https://github.com/cardcorpus/pokemon-card-scanner
-- Dataset de cartas Pokemon: https://github.com/cardcorpus/pokemon-card-dataset
-- Sitio del dataset CardCorpus: https://cardcorpus.com
-- Ejemplo de set en la API: https://pokemon.cardcorpus.com/v1/sets/english/base-set.json
+- Hugging Face: https://huggingface.co/cardcorpus/pokemon-card-scanner
+- Repositorio del paquete Python y CLI: https://github.com/cardcorpus/pokemon-card-scanner
+- Dataset de cartas: https://github.com/cardcorpus/pokemon-card-dataset
+- Portal de datos CardCorpus: https://cardcorpus.com
+- Ejemplo de ficha de set: https://pokemon.cardcorpus.com/v1/sets/english/base-set.json

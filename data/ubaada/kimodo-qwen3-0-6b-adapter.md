@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Kimodo Qwen3-0.6B Text Encoder Adapter es un adaptador LoRA publicado por el usuario ubaada que sustituye el codificador de texto Llama-3-8B del sistema de generación de movimiento Kimodo de NVIDIA por el modelo de embeddings Qwen3-Embedding-0.6B. El objetivo es reducir drásticamente el coste de inferencia: el adaptador destila las representaciones del codificador original mediante un proyector MLP de 1024 a 4096 dimensiones, de modo que el modelo Kimodo congelado (nvidia/Kimodo-SOMA-RP-v1.2) pueda seguir funcionando sin reentrenar el generador de movimiento.
+Kimodo Qwen3-0.6B Adapter es un adaptador PEFT (LoRA) publicado por el usuario ubaada que actua como codificador de texto para el modelo de generacion de movimiento 3D NVIDIA Kimodo. Sustituye el codificador de texto original basado en Llama-3-8B por un adaptador destilado sobre Qwen3-Embedding-0.6B, manteniendo congelado el modelo de movimiento `nvidia/Kimodo-SOMA-RP-v1.2`. El resultado es una reduccion aproximada de 7 veces en memoria GPU (de 17,2 GB a 2,43 GB) y en tamano de descarga (de 16,1 GB a 1,27 GB), sin necesidad de reentrenar el modelo de movimiento.
 
-El resultado es una reducción de VRAM de aproximadamente 17,2 GB a 2,43 GB (unas 7 veces menos) y un tamaño de descarga del codificador de unos 1,27 GB (67 MB de adaptador más 1,2 GB del modelo base Qwen3), frente a los 16,1 GB del Llama-3-8B original. El adaptador mantiene el rendimiento de recuperación texto-movimiento del codificador oficial (R@1 y R@5 idénticos) y una similitud media de movimiento del 90,46% respecto a Llama-3-8B.
-
-Es relevante porque demuestra una técnica práctica de destilación de codificadores de texto para pipelines multimodales: permite ejecutar generación de movimiento 3D en GPUs de consumo o en entornos con VRAM limitada sin sacrificar la calidad de recuperación, y sin tocar los pesos del modelo generativo.
+Es relevante porque demuestra que un adaptador pequeno de 67 MB sobre un modelo de embeddings de 0,6B parametros puede igualar en recuperacion text-motion (R@1 y R@5) a un codificador de 8B parametros. La licencia Apache 2.0 y la integracion directa mediante `peft` facilitan su uso en pipelines de investigacion y produccion de animacion 3D generativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer Qwen3-Embedding-0.6B (encoder de texto) + proyector MLP 1024→4096 |
-| Parametros totales | 34,9 M en el adaptador (20,2 M LoRA r=32 + 14,7 M proyector); modelo base Qwen3-Embedding-0.6B de 0,6 B |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen3-Embedding-0.6B, encoder transformer |
+| Parametros totales | 0,6B (modelo base Qwen3-Embedding-0.6B) + adaptador LoRA de 67 MB |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT / LoRA, `adapter.safetensors`) |
+| Tipos de cuantizacion | bf16, fp16, q8, q4 |
+| Idiomas soportados | no disponible (prompts de ejemplo en ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | PEFT / safetensors (adaptador) + safetensors (modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se compone de dos partes: un módulo LoRA con rango 32 (20,2 M de parámetros) aplicado sobre el modelo base Qwen/Qwen3-Embedding-0.6B, que produce embeddings de 1024 dimensiones con pooling del último token, y un proyector MLP de 1024 a 4096 dimensiones (14,7 M de parámetros) que mapea esos embeddings al espacio de 4096 dimensiones esperado por el codificador Llama-3-8B del sistema Kimodo. El total es de 34,9 M de parámetros entrenables.
+El modelo es un adaptador LoRA entrenado mediante destilacion sobre el modelo base Qwen3-Embedding-0.6B. El adaptador actua como codificador de texto para NVIDIA Kimodo, un modelo de generacion de movimiento 3D (`Kimodo-SOMA-RP-v1.2`) que originalmente utiliza Llama-3-8B como codificador de texto. El adaptador se carga con la libreria `peft` y reemplaza directamente al encoder pesado, sin modificar los pesos de Kimodo.
 
-El adaptador se destila a partir de McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp y mntp-supervised, es decir, se alinean las representaciones del encoder pequeño con las del encoder grande original. El conjunto de entrenamiento consta de 288 000 prompts de texto procedentes de HumanML3D, Motion-X++, COCO Captions, All-NLI, ShareGPT4V y Wikipedia. No se menciona el uso de RLHF ni DPO; el procedimiento descrito es de destilación supervisada de representaciones.
+Segun la model card, el adaptador se evalua sobre 64 prompts retenidos (18 prompts oficiales de demo de Kimodo y 46 descripciones retenidas de HumanML3D) con precision por defecto (encoder `bf16` + Kimodo `fp32`). No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF o DPO. La innovacion tecnica principal es la reduccion de huella de memoria manteniendo el rendimiento de recuperacion text-motion del encoder original.
 
 ## Capacidades
 
-- Codificación de texto para generación de movimiento 3D (text-to-motion) en el sistema Kimodo de NVIDIA.
-- Recuperación texto-movimiento (text-motion retrieval) con métricas TMR (R@1, R@5, R@10) equivalentes al codificador Llama-3-8B original.
-- Sustitución directa (drop-in replacement) del codificador de texto de Kimodo sin reentrenar el modelo generativo congelado nvidia/Kimodo-SOMA-RP-v1.2.
-- Generación de secuencias de movimiento a partir de prompts en lenguaje natural (por ejemplo, 120 fotogramas en el ejemplo de la model card).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
+- Codificacion de texto para generacion de movimiento 3D a partir de prompts en lenguaje natural.
+- Generacion de animaciones de esqueletos humanoides (posiciones y rotaciones articulares) a partir de descripciones textuales.
+- Compatibilidad con el modelo de movimiento congelado `nvidia/Kimodo-SOMA-RP-v1.2`.
+- Exportacion de animaciones a formato `.glb` mediante el script `kimodo_glb.py`, con retargeting automatico sobre esqueletos de personajes propios.
+- Soporte de cuantizacion en `bf16`, `fp16`, `q8` y `q4` para reducir el consumo de VRAM.
+- Se pueden proporcionar mapas de huesos personalizados para ajustar la animacion a esqueletos concretos.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de animaciones 3D en GPUs de consumo: al reducir la VRAM total del pipeline a 2,43 GB, el sistema Kimodo puede ejecutarse en tarjetas como RTX 3060 o RTX 4060, donde el codificador Llama-3-8B de 17,2 GB no cabe.
-- Prototipado rápido de text-to-motion en portátiles o estaciones sin GPU de datacenter: la descarga del codificador baja de 16,1 GB a 1,27 GB, lo que facilita pruebas locales y despliegues en entornos con ancho de banda limitado.
-- Integración en pipelines de investigación sobre HumanML3D o Motion-X++: el adaptador mantiene R@1 y R@5 idénticos al codificador oficial, por lo que sirve para reproducir experimentos de recuperación texto-movimiento con menos recursos.
-- Servicios de generación de movimiento bajo demanda: un backend que reciba prompts de texto y devuelva secuencias de movimiento puede servir más instancias por GPU al reducir el peso del codificador de texto.
-- Evaluación comparativa de codificadores de texto destilados: el adaptador es un caso de estudio de destilación de un encoder de 8B a uno de 0,6B con proyector, útil para medir la pérdida de calidad (similitud de movimiento del 90,46% y MPJPE de 0,232 m).
-- Despliegue en entornos con restricciones de memoria (edge, contenedores con límite de VRAM): el pipeline completo cabe en 2,43 GB, lo que permite ejecutarlo en instancias pequeñas de cloud o en dispositivos con GPU integrada de gama alta.
+- Animacion de personajes en motores de juego: el usuario describe un movimiento en ingles y el modelo genera la animacion en formato `.glb` lista para importar en Unity, Unreal o Blender, gracias a la integracion con `kimodo_glb.py` y al retargeting automatico de esqueletos.
+- Creacion de prototipos rapidos de animacion para previsualizacion en produccion: con 2,43 GB de VRAM en precision por defecto, se puede ejecutar en una estacion de trabajo con GPU consumer para iterar sobre animaciones antes de un pipeline de animacion final.
+- Generacion de datos sinteticos de movimiento para entrenar modelos de vision por computador o clasificadores de accion: el modelo devuelve datos crudos de posiciones y rotaciones articulares que se pueden etiquetar a partir del prompt original.
+- Pipelines de investigacion en recuperacion text-motion: el modelo iguala a Llama-3-8B en R@1 y R@5 (67,2% y 93,8%) con una huella mucho menor, lo que permite experimentar en GPUs de gama media.
+- Despliegue en entornos con VRAM limitada: con cuantizacion `q4` el sistema completo funciona por debajo de 1 GB de VRAM, adecuado para instancias economicas en la nube.
+- Integracion en agentes o flujos automatizados de creacion de escenas 3D: la model card sugiere que un agente puede invocar el adaptador para animar personajes riggeados y construir mundos 3D de forma automatizada.
+- Demostraciones interactivas: el Space `ubaada/kimodo-qwen-demo` permite comparar en 3D las 16 combinaciones de precision (encoder y Kimodo en `bf16`, `fp16`, `q8`, `q4`).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre Kimodo-SOMA-RP-v1.2 con 64 prompts reservados:
+Evaluado sobre 64 prompts retenidos con precision por defecto (`bf16` en el encoder y `fp32` en Kimodo):
 
-| Metrica | Llama-3-8B (oficial) | Qwen3-0.6B Adapter |
+| Metrica | Llama-3-8B (oficial) | Qwen3-0.6B Adapter (este modelo) |
 |---|---|---|
 | VRAM total (encoder + Kimodo) | ~17,2 GB | 2,43 GB |
-| Tamano de descarga del encoder | ~16,1 GB | ~1,27 GB (67 MB adaptador + 1,2 GB base Qwen) |
-| TMR Text-Motion Similarity | 0,8329 | 0,8226 (98,8%) |
-| TMR R@1 | 67,2% | 67,2% |
-| TMR R@5 | 93,8% | 93,8% |
-| TMR R@10 | 96,9% | 95,3% |
-| Rango mediano de recuperacion | 1,0 | 1,0 |
-| Similitud de movimiento vs. Llama | 1,0000 | 0,9046 (MPJPE 0,232 m) |
+| Tamano de descarga del encoder | ~16,1 GB | ~1,27 GB |
+| Similitud TMR text-motion | 0,8329 | 0,8226 (98,8%) |
+| TMR R@1 / R@5 / R@10 | 67,2% / 93,8% / 96,9% | 67,2% / 93,8% / 95,3% |
+| Rango de recuperacion mediano | 1,0 | 1,0 |
+| Similitud de movimiento frente a Llama | 1,0000 | 0,9046 (MPJPE 0,232 m) |
+
+La model card menciona ademas un barrido 4x4 de precision (`bf16`, `fp16`, `q8`, `q4` para encoder y Kimodo) sobre 32 prompts multifasicos de 10 segundos (300 frames); los resultados concretos de ese barrido no figuran en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 2,43 GB en total para el pipeline completo (encoder Qwen3-0.6B + adaptador + Kimodo-SOMA-RP-v1.2), frente a ~17,2 GB con el codificador Llama-3-8B.
-- GPU recomendadas: cualquier GPU con al menos ~3 GB de VRAM libre; el ejemplo de la model card usa `device="cuda"`. No se especifican modelos concretos de GPU.
-- Cabe en GPU de consumo: sí, con 2,43 GB de VRAM total es compatible con tarjetas de gama media y de entrada con 4 GB o más (por ejemplo, RTX 3050, RTX 3060, RTX 4060).
-- Opciones de despliegue: el ejemplo oficial usa PyTorch con `transformers`, `peft` y `safetensors` mediante `QwenKimodoEncoder.from_pretrained(...)` y `kimodo.model.load_model(...)`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia en precision por defecto (`bf16` + `fp32`): 2,43 GB para encoder y modelo de movimiento combinados.
+- VRAM con cuantizacion `q4`: por debajo de 1 GB, segun la model card (referencia de 0,85 GB en el barrido de precisiones).
+- Tamano de descarga: 67 MB del adaptador mas 1,2 GB del modelo base Qwen3-Embedding-0.6B (unos 1,27 GB en total).
+- Cabe en GPUs de consumo: si, con 2,43 GB en precision por defecto y menos de 1 GB en `q4` es compatible con cualquier GPU moderna con 4 GB o mas de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 4090), aunque la informacion disponible no especifica un modelo concreto de GPU.
+- GPU recomendadas para entornos de produccion: no disponibles de forma explicita; por VRAM, cualquier GPU con 3 GB o mas es suficiente, incluidas T4, L4 o A10G.
+- Opciones de despliegue: libreria `peft` con el modelo `nvidia/Kimodo-SOMA-RP-v1.2`, script `kimodo_glb.py` para CLI, integracion Python mediante `QwenKimodoEncoder` y `quantize_kimodo`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros del encoder | VRAM total del pipeline | Tamano de descarga | TMR R@1 / R@5 | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento TMR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3-8B (codificador oficial de Kimodo) | 8 B | ~17,2 GB | ~16,1 GB | 67,2% / 93,8% | no disponible en la informacion |
-| Qwen3-0.6B Adapter (este modelo) | 0,6 B + 34,9 M adaptador | 2,43 GB | ~1,27 GB | 67,2% / 93,8% | Apache 2.0 |
-| McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp (fuente de destilacion) | 8 B | no disponible | no disponible | no disponible | no disponible |
+| Codificador original de Kimodo (Llama-3-8B) | 8B | no disponible | Similitud 0,8329; R@1 67,2%; R@5 93,8% | segun terminos de Llama-3 y NVIDIA Kimodo | incluido con NVIDIA Kimodo |
+| Kimodo Qwen3-0.6B Adapter (este modelo) | 0,6B + LoRA | no disponible | Similitud 0,8226; R@1 67,2%; R@5 93,8% | apache-2.0 | Hugging Face (peft) |
+
+No se dispone de informacion sobre otros adaptadores comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La similitud de movimiento frente al codificador Llama-3-8B original es del 90,46% (MPJPE de 0,232 m), por lo que la generación no es idéntica al sistema oficial.
-- TMR R@10 baja del 96,9% al 95,3%, lo que indica una ligera pérdida en recuperación de menor precisión.
-- Los benchmarks se han evaluado sobre 64 prompts reservados de Kimodo-SOMA-RP-v1.2; no hay datos publicados sobre otros conjuntos o dominios.
-- No se dispone de información sobre sesgos, idiomas soportados ni comportamiento fuera del dominio de descripciones de movimiento.
-- El adaptador está pensado para funcionar con el modelo congelado nvidia/Kimodo-SOMA-RP-v1.2; no se documenta su uso con otras versiones de Kimodo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-Embedding-0.6B y el modelo Kimodo tienen sus propias condiciones que deben verificarse por separado.
-- No se documentan requisitos de cuantización ni formatos alternativos (GGUF, etc.) para el adaptador.
+- La similitud de movimiento frente a Llama-3-8B es de 0,9046 con un error articular medio (MPJPE) de 0,232 m, por lo que las animaciones generadas no son identicas a las del encoder original.
+- El rendimiento en TMR R@10 es ligeramente inferior (95,3% frente a 96,9%).
+- Depende de un entorno especifico: `peft`, `nvidia/Kimodo-SOMA-RP-v1.2`, `bitsandbytes` y el repositorio `nv-tlabs/kimodo`; no se documentan formatos alternativos de despliegue.
+- Los ejemplos de la model card usan prompts en ingles; no se declara soporte multilingue.
+- El retargeting sobre personajes propios puede requerir un mapa de huesos personalizado si el esqueleto no se adapta automaticamente.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni restricciones adicionales de licencia para uso comercial; la licencia del adaptador es Apache 2.0, pero el uso del modelo base Qwen3-Embedding-0.6B y de NVIDIA Kimodo queda sujeto a sus propias condiciones.
+- El numero de descargas es 0 en el momento de la consulta y el proyecto es reciente (publicado el 18 de diciembre de 2026), por lo que la validacion externa en produccion es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ubaada/kimodo-qwen3-0.6b-adapter
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Modelo Kimodo congelado: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2
-- Fuente de destilacion: https://huggingface.co/McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Demo interactivo 3D: https://huggingface.co/spaces/ubaada/kimodo-qwen-demo
+- Repositorio con scripts y utilidades: https://github.com/ubaada/kimodo-qwen-adapter
+- Repositorio de NVIDIA Kimodo: https://github.com/nv-tlabs/kimodo
+- Modelo base Qwen3-Embedding-0.6B: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Modelo de movimiento Kimodo-SOMA-RP-v1.2: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2

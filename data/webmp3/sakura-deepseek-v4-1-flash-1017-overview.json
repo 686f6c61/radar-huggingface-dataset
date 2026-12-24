@@ -43,5 +43,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How Subscriptions Work | Pi Docs",
+      "url": "https://developers.minepi.com/docs/subscriptions/Overview",
+      "snippet": "Subscriptions work differently from one-time Payments. There is no Pi.createPayment call and no backend approve/complete …Read more"
+    }
+  ]
 }

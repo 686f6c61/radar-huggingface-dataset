@@ -2,96 +2,102 @@
 
 ## Resumen
 
-Orienta v2 es un codificador (encoder) multilingüe compacto de aproximadamente 278 millones de parámetros desarrollado por Psychology of AI Lab. Se construye a partir de `intfloat/multilingual-e5-base` mediante reestructuración contrastiva (Supervised Contrastive Loss + Anchor Alignment) y una post-calibración Z-score ajustada solo con datos de entrenamiento. El modelo proyecta enunciados de usuario y pasos de razonamiento de LLM en un espacio vectorial de 5 dimensiones denominado espacio cognitivo-regulatorio.
+Orienta v2 es un codificador de diagnostico cognitivo multilingue de aproximadamente 278 millones de parametros desarrollado por Psychology of AI Lab (autor: Danil Edalov). Se construye sobre `intfloat/multilingual-e5-base` mediante reestructuracion contrastiva con Supervised Contrastive Loss y Anchor Alignment, mas una post-calibracion Z-score aplicada solo en entrenamiento. No es un modelo generativo: proyecta enunciados de usuario y pasos de razonamiento de LLM en un espacio regulador-cognitivo de 5 dimensiones (`working_memory_deficit`, `attention_drift`, `critical_control_failure`, `rigid_emotional_framing`, `norm_regulated`).
 
-Las cinco dimensiones que modela son `working_memory_deficit` (pérdida de condiciones iniciales o restricciones), `attention_drift` (desviación del objetivo activo hacia asociaciones tangenciales), `critical_control_failure` (conclusiones apresuradas o no verificadas), `rigid_emotional_framing` (encuadre categórico que bloquea la revisión de hipótesis) y `norm_regulated` (seguimiento sostenido de objetivos y verificación). Su relevancia radica en que ofrece una señal estructurada y ligera para monitorizar el razonamiento de humanos y de LLM, útil como guardrail o analítica de interacción humano-IA.
+El problema que aborda es la deteccion de fallos regulatorios cognitivos en interacciones humano-IA: perdida de condiciones iniciales, deriva atencional, conclusiones apresuradas o no verificadas y marcos emocionales categoricos. Es relevante ahora porque se publica un 18 de diciembre de 2026 con un salto medido frente a la linea base: Macro-F1 pasa de 0.258 a 0.697 y Cosine Silhouette de 0.025 a 0.247, con precision tras Z-score de 0.688 y una prueba de transferencia EN->RU de 5/5.
 
-No es un modelo generativo: es un encoder de embeddings orientado a diagnóstico y clasificación de estados regulatorios, con licencia Apache 2.0 y pesos distribuidos como `encoder_state.pt` (formato PyTorch) junto con el tokenizador.
+El repositorio ocupa 1.1 GB y no declara pipeline en Hugging Face. La model card presenta el modelo como orientado a investigacion y analitica de interaccion humano-IA, y advierte explicitamente de que no es un dispositivo de diagnostico medico o clinico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (base `intfloat/multilingual-e5-base`) con pooling ponderado por máscara y normalización L2 |
-| Parámetros totales | ~278M |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer encoder (base `intfloat/multilingual-e5-base`) con pooling por promedio enmascarado y normalizacion L2; reestructuracion contrastiva |
+| Parametros totales | ~278M |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en `encoder_state.pt`, formato PyTorch; cuantización no documentada) |
-| Idiomas soportados | Inglés (en), ruso (ru), multilingüe |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen como `encoder_state.pt` en PyTorch) |
+| Idiomas soportados | Ingles, ruso y multilingue (base e5-base cubre 100 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `encoder_state.pt` (PyTorch state_dict) + tokenizador de Hugging Face |
+| Formato de pesos | `encoder_state.pt` (state dict de PyTorch); tokenizer en `local_dir` |
 
 ## Arquitectura y entrenamiento
 
-Orienta v2 parte del encoder `intfloat/multilingual-e5-base` y lo reestructura mediante aprendizaje contrastivo supervisado con alineación de anclas (Anchor Alignment). Sobre la salida del encoder se aplica un pooling promedio ponderado por la máscara de atención, seguido de normalización L2, lo que produce embeddings comparables por similitud coseno. Adicionalmente se aplica una post-calibración Z-score ajustada exclusivamente con datos de entrenamiento (train-only), lo que evita fuga de información en la evaluación.
+Orienta v2 parte de `intfloat/multilingual-e5-base`, un encoder transformer de ~278M parametros, y sustituye su uso original de recuperacion por embedding contrastivo categorico. El pipeline de inferencia hace pooling promedio enmascarado sobre `last_hidden_state` y normaliza con L2, de modo que cada texto queda como un vector unitario en un espacio de 5 dimensiones reguladoras.
 
-El entrenamiento combina varios conjuntos de datos: `psytechlab/cognitive_distortions_dataset_ru`, `tasksource/logical-fallacy`, `eth-nlped/mathdial` y `OpenAssistant/oasst2`. La versión v2 añade 64 patrones en inglés con formato `Goal | Turn` respecto a v1. No se documenta el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO (al tratarse de un encoder contrastivo, no se espera RLHF). La innovación destacable es la definición operativa de un espacio de 5 dimensiones cognitivo-regulatorias y la calibración Z-score que mejora la separabilidad de clases.
+El entrenamiento emplea Supervised Contrastive Loss mas Anchor Alignment, seguido de Z-score post-calibracion ajustada unicamente con los datos de entrenamiento (el autor documenta que la calibracion con 460 proxies externos degrada el resultado, con Macro-F1 0.602 y Silhouette 0.184, por cambio de constructo). Datasets citados en la ficha: `psytechlab/cognitive_distortions_dataset_ru`, `tasksource/logical-fallacy`, `eth-nlped/mathdial` y `OpenAssistant/oasst2`. No se indica el numero total de tokens de entrenamiento ni si hubo optimizacion por preferencias (RLHF/DPO). La v2 añade 64 patrones en ingles con formato `Goal | Turn` respecto a la v1. Todo el pipeline es reproducible en un cuaderno de Google Colab publico.
 
 ## Capacidades
 
-- Generación de embeddings de texto multilingües (inglés, ruso y multilingüe) en un espacio de 5 dimensiones cognitivo-regulatorias.
-- Clasificación y diagnóstico de estados regulatorios: `working_memory_deficit`, `attention_drift`, `critical_control_failure`, `rigid_emotional_framing` y `norm_regulated`.
-- Análisis de pasos de razonamiento de LLM (reasoning traces) para detectar fallos de control crítico o desviación atencional.
-- Evaluación de diálogo humano-IA con formato `Goal | Turn`.
-- Transferencia entre idiomas documentada: EN→RU con 5/5 en la prueba reportada.
-- No soporta generación de texto, tool calling, agentes ni visión (es un encoder, no un modelo generativo).
-- No dispone de modo de razonamiento (thinking) ni capacidades de audio.
+- Clasificacion regulatoria en 5 dimensiones: `working_memory_deficit`, `attention_drift`, `critical_control_failure`, `rigid_emotional_framing` y `norm_regulated`.
+- Generacion de embeddings normalizados L2 para enunciados de usuario y para pasos intermedios de razonamiento de modelos generativos.
+- Analisis de trayectorias de razonamiento multi-paso de LLM en entornos de evaluacion y guardrails.
+- Soporte documentado de transferencia interlingue EN->RU; la ficha declara vocabulario multilingue heredado de e5-base.
+- Etiquetado diagnostico de conversaciones (segun el cuaderno reproducible, con evaluacion zero-shot en ProcessBench y BIG-Bench Mistake).
+- Telegram empleado en la arquitectonía: `contrastive-learning`, `metacognition`, `llm-guardrails`, `human-ai-interaction`.
+- No dispone de generacion de texto, vision, audio, tool calling ni soporte de agentes: es un encoder de embedding.
 
 ## Casos de uso
 
-- Guardrails para LLM en producción: el modelo puede puntuar los pasos intermedios de razonamiento de un LLM y activar alertas cuando la dimensión `critical_control_failure` o `attention_drift` supera un umbral, integrándose en pipelines de validación antes de devolver la respuesta final.
-- Analítica de interacción humano-IA: permite clasificar turnos de conversación en el espacio regulatorio para estudiar cómo evoluciona la carga cognitiva del usuario a lo largo de una sesión, gracias a su naturaleza de encoder ligero (~278M) y su soporte multilingüe.
-- Detección de falacias lógicas y distorsiones cognitivas: entrenado con `tasksource/logical-fallacy` y `cognitive_distortions_dataset_ru`, puede usarse para etiquetar automáticamente argumentaciones en inglés y ruso en plataformas educativas o de moderación.
-- Investigación en psicología de la IA: sirve como instrumento de medida reproducible para comparar la calidad regulatoria de respuestas de distintos LLM, con métricas de Macro-F1 y silueta coseno documentadas.
-- Sistemas de tutoría inteligente: al detectar `working_memory_deficit` o `rigid_emotional_framing` en las respuestas del estudiante, el sistema puede adaptar la explicación o reformular el problema, aprovechando la ventana de contexto del encoder base (no documentada pero suficiente para turnos de diálogo).
-- Monitorización de agentes multi-paso: en pipelines agénticos, el encoder puede evaluar cada paso intermedio y detectar derivas atencionales antes de que el agente ejecute acciones irreversibles.
-- Clasificación de diálogo multilingüe en atención al cliente: al soportar inglés, ruso y multilingüe, permite enrutar conversaciones según el estado regulatorio detectado sin necesidad de un LLM generativo adicional.
+- Guardrails en produccion para LLM: el modelo actua como clasificador que etiqueta cada turno y posiciona la conversacion en el espacio regulatorio, permitiendo abortar conversaciones cuando `attention_drift` o `critical_control_failure` superan umbral.
+- Analitica de dialogos humano-IA: agrupar y visualizar (t-SNE, segun el cuaderno publicado) trayectorias regulatorias para detectar patrones de fallo en asistentes ya desplegados.
+- Investigacion en interaccion humano-IA: comparar la coherencia de pasos intermedios de distintos LLM de un patron comun gracias a la normalizacion L2 y a la transferencia EN->RU documentada.
+- Seleccion de prompts y A/B testing: cuantificar el efecto de cambios de prompt sobre `norm_regulated` frente a los fallos en una bateria de tareas.
+- Cumplimiento y auditoria: identificar marcos emocionales categoricos o framing rigido en conversaciones con usuarios antes de escalar a revision humana.
+- Sistemas de alerta para tutoria o coach conversacional: disparar un aviso cuando la pierda de memoria de trabajo (`working_memory_deficit`) o la deriva del objetivo sea persistente.
+- Categorizacion de datos de entrenamiento: priorizar ejemplos con alta probabilidad de fallos regulatorios para RLHF/DPO o generacion de datos de correccion.
 
 ## Benchmarks y rendimiento
 
-| Configuración | Datos de calibración | Macro-F1 | Cosine Silhouette | Notas |
+| Configuracion | Datos de calibracion | Macro-F1 | Cosine Silhouette | Notas |
 |---|---|---:|---:|---|
-| Baseline (`raw e5-base`) | Ninguno | 0.258 | 0.025 | Estados regulatorios solapados |
-| Orienta v1 (`kocog_e5_base`) | Anclas clínicas y de diálogo base | 0.699 | 0.238 | Salto de ~2,7x en F1 |
-| Orienta v2 (`kocog_e5_v2`) | +64 patrones EN (`Goal \| Turn`) | 0.697 | 0.247 | Z-score Acc = 0.688; EN→RU: 5/5 |
-| Ablación de control (`v2_hf`) | +460 proxies externos | 0.602 | 0.184 | Construct shift |
+| Baseline (`raw e5-base`) | None | 0.258 | 0.025 | Los estados regulatorios se solapan |
+| Orienta v1 (`kocog_e5_base`) | Base clinical & dialog anchors | 0.699 | 0.238 | Salto de F1 ~2.7x |
+| Orienta v2 (`kocog_e5_v2`) | +64 patrones EN (`Goal \| Turn`) | 0.697 | 0.247 | Z-score Acc = 0.688; EN->RU = 5/5 |
+| Control Ablation (`v2_hf`) | +460 proxies externos | 0.602 | 0.184 | Cambio de constructo |
 
-Los resultados muestran que v2 mantiene el Macro-F1 de v1 (0.697 frente a 0.699) pero mejora la silueta coseno (0.247 frente a 0.238) y la precisión tras calibración Z-score (0.688). La ablación con proxies externos degrada el rendimiento, lo que sugiere que la señal depende de anclas específicas del dominio.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card menciona evaluacion zero-shot en ProcessBench y BIG-Bench Mistake, pero no proporciona las cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,1 GB en fp32 para los ~278M parámetros; ~0,55 GB en fp16/bf16; ~0,3 GB en int8. El tamaño del repo es de 1,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en GPU de consumo como RTX 3060, RTX 4060 o superiores, y también en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con ≥2 GB de VRAM; incluso en CPU es viable para lotes pequeños.
-- Opciones de despliegue: `transformers` (con `AutoModel` y `AutoTokenizer`), `sentence-transformers` (al ser un encoder con pooling), y exportación a ONNX o a `llama.cpp` no documentada. El código de ejemplo usa `snapshot_download` y `torch.load` sobre `encoder_state.pt`.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- El modelo es un encoder de ~278M parametros; el repo pesa 1.1 GB (cargado en float16 o bf16, el peso del encoder es aproximadamente 556 MB).
+- VRAM estimada para inferencia: menos de 1 GB en FP16 (~550 MB de pesos mas activaciones por lote); cabe en GPUs de consumo (RTX 3060, RTX 4070, RTX 4090) y tambien en CPU con latencia aceptable.
+- Despliegue recomendado: PyTorch via Hugging Face `transformers` y `huggingface_hub` (los pasos de carga estan documentados en la model card con `snapshot_download`). No se documenta soporte oficial para vLLM, llama.cpp, Ollama ni TGI porque el formato de pesos es un `state dict` de PyTorch, no un repositorio estandar de `AutoModel` de generacion.
+- Latencia y throughput: no disponible. El tamaño del encoder y la naturaleza de embedding por lote sugiere decenas de miles de textos por segundo en una GPU moderna, pero el autor no publica mediciones.
+- En CPU: el modelo puede ejecutarse sin CUDA, segun el snippet publicado que utiliza `cuda` si esta disponible y `cpu` en caso contrario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Orienta v2 (`psy-ai-lab/orienta-v2`) | ~278M | No disponible | Embeddings diagnóstico 5D | Apache 2.0 | Hugging Face |
-| `intfloat/multilingual-e5-base` (base) | ~278M | No disponible | Embeddings multilingües generales | MIT (según el modelo base) | Hugging Face |
-| `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | ~118M | No disponible | Embeddings de similitud semántica | Apache 2.0 | Hugging Face |
-| `BAAI/bge-m3` | ~568M | 8192 tokens | Embeddings multilingües de recuperación | MIT | Hugging Face |
+| Aspecto | Orienta v2 (`psy-ai-lab/orienta-v2`) | `intfloat/multilingual-e5-base` | `intfloat/multilingual-e5-large` |
+|---|---|---|---|
+| Parametros | ~278M | ~278M | ~560M |
+| Dimensiones del embedding | 5 (espacio regulatorio) | 1024 | 1024 |
+| Contexto | No disponible | 512 (e5 base) | 512 (e5 large) |
+| Macro-F1 en tarea regulatoria | 0.697 | 0.258 (baseline) | No disponible |
+| Licencia | Apache 2.0 | MIT | MIT |
+| Idiomas | EN, RU, multilingue | Multilingue (~100 idiomas) | Multilingue (~100 idiomas) |
 
-Orienta v2 se diferencia de los encoders generales en que su espacio de embeddings está especializado en 5 dimensiones cognitivo-regulatorias en lugar de similitud semántica genérica. Frente a `multilingual-e5-base`, su modelo base, mejora el Macro-F1 de 0.258 a 0.697 en la tarea de clasificación regulatoria, a costa de perder generalidad semántica fuera de ese dominio. Frente a `bge-m3`, Orienta v2 es más pequeño (~278M frente a ~568M) pero no está optimizado para recuperación de documentos ni tiene contexto largo documentado.
+No se han encontrado en la informacion disponible otros encoders especificamente comparables por tarea (analitica regulatoria-cognitiva y guardrails de razonamiento). Se compara con e5 porque es su base y porque la model card reporta el baseline.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se calibra con anclas clínicas y de diálogo específicas; la ablación con proxies externos (`v2_hf`) muestra un construct shift que degrada el Macro-F1 a 0.602, lo que indica sensibilidad a la distribución de datos.
-- Riesgo de alucinación: al ser un encoder de clasificación, no genera texto, pero sus puntuaciones pueden malinterpretarse como diagnósticos clínicos; el autor declara explícitamente que no es un dispositivo médico ni clínico.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el soporte multilingüe se centra en inglés y ruso, con cobertura multilingüe heredada del modelo base pero sin evaluación publicada en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; no obstante, el disclaimer restringe su uso a investigación y analítica de interacción humano-IA.
-- Caveats para producción: el modelo se distribuye como `encoder_state.pt` y requiere cargar manualmente la arquitectura `CognitiveContrastiveEncoder` con `intfloat/multilingual-e5-base` como base; no hay pipeline de Hugging Face (`pipeline: no disponible`), lo que añade fricción de integración. El repo tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validación comunitaria es escasa.
-- La calibración Z-score está ajustada solo con datos de entrenamiento; su comportamiento fuera de distribución no está garantizado.
+- No es un dispositivo de diagnostico medico o clinico; la model card lo restringe a investigacion y analitica de interaccion humano-IA.
+- Riesgo de uso indebido: las etiquetas (`working_memory_deficit`, `rigid_emotional_framing`) describen comportamiento del texto, no patologias, y usarlas sobre personas sin contexto puede estigmatizar.
+- La ablation con 460 proxies externos degrada el rendimiento (Macro-F1 0.602, Silhouette 0.184), lo que indica sensibilidad al cambio de dominio y de constructo: los umbrales pueden no transferir entre aplicaciones.
+- El espacio de salida es de 5 dimensiones; la incorporacion de objetos externos a esas etiquetas exige reentrenamiento parte del encoder, no un ajuste de umbral.
+- No es un modelo generativo: no puede escribir respuestas, solo etiquetar y vectorizar textos.
+- Limitaciones de idioma: la validacion explicita esta en EN y RU (`5/5` en EN->RU); el resto de idiomas hereda la cobertura de e5 pero no se reporta fiabilidad.
+- La licencia Apache 2.0 permite uso comercial con retencion de avisos, pero la advertencia de la model card sobre no ser dispositivo medico deberia respetarse.
+- El repositorio pesa 1.1 GB y los pesos se cargan como state dict: no es directamente compatible con APIs de `transformers` sin reconstruir la clase `CognitiveContrastiveEncoder` publicada.
+- El numero de descargas es 0 y el modelo es reciente (18 de diciembre de 2026); se recomienda validar localmente antes de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/psy-ai-lab/orienta-v2
+- Modelo en Hugging Face: https://huggingface.co/psy-ai-lab/Orienta-v2
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-base
-- Dataset de distorsiones cognitivas: https://huggingface.co/datasets/psytechlab/cognitive_distortions_dataset_ru
-- Dataset de falacias lógicas: https://huggingface.co/datasets/tasksource/logical-fallacy
-- Dataset MathDial: https://huggingface.co/datasets/eth-nlped/mathdial
-- Dataset OpenAssistant/oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
-- Cita BibTeX (Edalov, 2026): incluida en la model card del modelo.
+- Cuaderno reproducible (entrenamiento contrastivo, Z-score, t-SNE y evaluacion zero-shot en ProcessBench y BIG-Bench Mistake): https://colab.research.google.com/drive/1XK9cITn-8hnRXJvgPRLWjXF1lc-AIXAv?usp=sharing
+- Dataset `psytechlab/cognitive_distortions_dataset_ru`: https://huggingface.co/datasets/psytechlab/cognitive_distortions_dataset_ru
+- Dataset `tasksource/logical-fallacy`: https://huggingface.co/datasets/tasksource/logical-fallacy
+- Dataset `eth-nlped/mathdial`: https://huggingface.co/datasets/eth-nlped/mathdial
+- Dataset `OpenAssistant/oasst2`: https://huggingface.co/datasets/OpenAssistant/oasst2
+- Citacion (BibTeX): Edalov, Danil (2026), "Orienta v2: Contrastive Cognitive-Regulatory Anchoring for Human and LLM Dialogue Diagnostics", Psychology of AI Lab (Hugging Face).

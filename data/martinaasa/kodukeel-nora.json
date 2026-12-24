@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "martinaasa/kodukeel-nora",
+  "slug": "martinaasa-kodukeel-nora",
+  "author": "martinaasa",
+  "url": "https://huggingface.co/martinaasa/kodukeel-nora",
+  "created_at": "2026-12-24T11:29:54.000Z",
+  "updated_at": "2026-12-24T08:01:00.000Z",
+  "license": "see-the-table-below",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "et"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "estonian",
+    "eesti",
+    "onnxruntime-web",
+    "on-device",
+    "et",
+    "base_model:cbentes/pocket-tts-estonian",
+    "base_model:quantized:cbentes/pocket-tts-estonian",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 237182573,
+  "storage_human": "237 MB",
+  "context_length": null,
+  "base_model": "cbentes/pocket-tts-estonian",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

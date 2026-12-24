@@ -5,7 +5,7 @@
   "author": "ThalisAI",
   "url": "https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs",
   "created_at": "2026-12-06T18:50:07.000Z",
-  "updated_at": "2026-12-15T16:47:14.000Z",
+  "updated_at": "2026-12-17T23:24:59.000Z",
   "license": "krea-2-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-image",
@@ -23,7 +23,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

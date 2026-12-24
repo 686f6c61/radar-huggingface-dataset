@@ -2,98 +2,102 @@
 
 ## Resumen
 
-EpiNet es una familia de codificadores neuronales de glifos de epigrafía china antigua (escritura de sello o *zhuanshu*, escritura de bronce o *jinwen* y *guwen* arcaico) desarrollados por el usuario dxl01. El modelo resuelve la recuperación de glifos entre libros históricos distintos (*cross-book retrieval*), un problema de paleografía donde la variación de estilo, soporte y degradación física hace que las técnicas clásicas de visión por computador fallen.
+EpiNet v2 (etiqueta de versión `v0.19.0`) es una familia de codificadores neuronales de glifos de epigrafía china antigua, ultraligeros (entre 1,50 MB y 1,87 MB en int8), desarrollados por el usuario dxl01 y entrenados de extremo a extremo con tinygrad sobre 257.967 glifos multiépoca de permisos abiertos. Cubre escritura oracular (jiaguwen), bronce (jinwen), bambú de Chu, guwen arcaico, tablillas Qin, sello menor (zhuanshu), clerical y 49 compendios históricos de sello, con tarea de extracción de características de imagen y despliegue en Rust sin dependencias en tiempo de ejecución a 5,5-7,8 ms por glifo en un núcleo de CPU.
 
-La familia incluye dos arquitecturas ultraligeras entrenadas de extremo a extremo en `tinygrad`: RepVGG-Tiny (1,48 M de parámetros, 1,50 MB en int8) y ConvNeXtV2-Micro (1,83 M de parámetros, 1,87 MB en int8). Ambas producen embeddings de 128 dimensiones (con una rebanada Matryoshka de 64 dimensiones) y se despliegan sin dependencias de Python mediante `epigraphy-kit` en Rust puro, con latencias de 5,5 a 7,8 ms por glifo en un solo núcleo de CPU.
+El problema que resuelve es la recuperación y comparación visual de glifos históricos entre libros y épocas distintas, un caso de uso de paleografía y filología en el que los modelos de visión genéricos rinden mal. La relevancia actual reside en su tamaño sub-2 MB, su soporte de cuantización int8 y su capacidad de ejecutarse en el navegador y en dispositivos de borde, además de publicar índices preconstruidos sin solapamiento con los libros de evaluación.
 
-Su relevancia actual radica en que demuestra que un codificador de características de imagen puede ejecutarse en el borde (edge) con menos de 2 MB de pesos, manteniendo un rendimiento superior a modelos genéricos mucho mayores como DINOv2-S/14 en la tarea específica de recuperación de glifos arcaicos.
+La familia incluye dos arquitecturas (RepVGG-Tiny v2 y ConvNeXtV2-Micro v2) y un conjunto de índices preconstruidos de hasta 257.967 glifos y 16.903 entradas canónicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RepVGG-Tiny (12 convoluciones 3x3 sin ramas tras plegado) y ConvNeXtV2-Micro (convolución separable 7x7 + GRN) |
-| Parametros totales | 1,48 M (RepVGG-Tiny); 1,83 M (ConvNeXtV2-Micro); 3,31 M (ensamblado de dos modelos) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de extracción de características de imagen, no de texto) |
-| Tipos de cuantizacion | int8 simétrico por canal de salida (paridad coseno 0,99976 / 0,99988 frente a FP32) |
-| Idiomas soportados | zh, ja (glifos CJK históricos) |
+| Arquitectura | CNN convolucional ligera; dos variantes: RepVGG-Tiny v2 (12 convoluciones 3x3 con ramas plegadas, sin ramas en inferencia) y ConvNeXtV2-Micro v2 (7x7 depthwise + GRN) |
+| Parametros totales | 1,48 M (RepVGG-Tiny v2), 1,83 M (ConvNeXtV2-Micro v2), 3,31 M (ensamblado de ambos) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de extraccion de caracteristicas de imagen; entrada fija de 4 x 64 x 64 canales) |
+| Tipos de cuantizacion | int8 simetrica por canal de salida (paridad de coseno 0,99974 frente a FP32); pesos en FP32 e int8 |
+| Idiomas soportados | zh, ja |
 | Licencia | mitnc-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (int8); índices preconstruidos en formatos propietarios `.epin` y `.epidx` |
+| Formato de pesos | safetensors (tinygrad); indices propietarios `.epin` (EPIN0001) y `.epidx` (EPIDX004) |
+| Dimension de embedding | 128 dimensiones con recorte Matryoshka a 64 dimensiones |
+| Entrada | 4 canales de 64 x 64: mascara, esqueleto suave de 1 px, L-inf SDF y decaimiento de frontera |
+| Tamano del repositorio | 0,3 GB |
+| Libreria | tinygrad |
+| Tarea (pipeline) | image-feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-La entrada es un tensor geométrico de 4 canales de 64x64 píxeles: máscara, esqueleto suavizado de 1 píxel, campo de distancia con signo L∞ y decaimiento de frontera. El tallo convolucional usa stride 1 con kernels de 3x3 (no el stride 4 típico de ImageNet) para preservar trazos arcaicos de un solo píxel. Tras el backbone se aplica un pooling de cuadrantes con signo (1x1 y 2x2, promedio y máximo), seguido de `BNNeck1d` y normalización L2 que produce un embedding de 128 dimensiones con una rebanada Matryoshka de 64 dimensiones.
+Las dos variantes son redes convolucionales compactas entrenadas para aprendizaje metrico multi-tarea. RepVGG-Tiny v2 pliega sus ramas 3x3, 1x1 e identidad en convoluciones equivalentes durante la exportacion, con paridad de coseno 1,000000 en FP32. ConvNeXtV2-Micro v2 emplea convoluciones depthwise de 7x7 con normalizacion GRN. Ambas comparten un stem 3x3 con stride 1, seguido del backbone, un pooling cuadrante con signo (1x1 y 2x2, promedio y maximo), una capa BNNeck1d y normalizacion L2 que produce un vector de 128 dimensiones con recorte Matryoshka a 64.
 
-El entrenamiento combina varias cabezas de aprendizaje métrico que se descartan en inferencia: Sub-Center CosFace con margen dinámico para colas largas (0,18 a 0,32) y calentamiento de margen, Matryoshka Representation Learning (64 y 128 dimensiones), SupCon PK entre libros con peso positivo doble y enmascaramiento de negativos por alias de `image_group_id`, una cabeza multi-etiqueta de 830 componentes IDS CJKVI con pérdida asimétrica (ASL) y una cabeza de 12 clases para el diseño top-level IDC. Se añade un simulador de degradación física de tres niveles (erosión y sangrado anisotrópico, pérdida de estampado multioctava, deformaciones elásticas, sangrado de líneas de borde y CutOut) y pesos EMA de Polyak. La exportación a borde pliega las ramas de RepVGG con paridad coseno de 1,000000 y aplica cuantización int8 simétrica.
+El entrenamiento se realizo sobre un corpus multiépoca de permisos abiertos de 257.967 glifos: 133.879 glifos base de sello de xilografia (46 libros), 13.390 volumenes adicionales de CODH, 80.085 SVG de escrituras antiguas CC0/CC-BY de `zhouyongh/hanzi-glyphs` y 30.613 recortes de bambu y seda de Chu bajo Apache-2.0 de `chen-yingfa/CHUBS`. La canonicalizacion de variantes paleograficas mediante `Unihan_Variants` agrupo 6.822 clusters en 16.903 clases canonicas. La cabecera de entrenamiento, descartada al exportar, incluia Sub-Center CosFace (K=2, s=28), Matryoshka (64 y 128 d), PK SupCon entre libros y epocas, multietiqueta ASL de 1.018 componentes IDS CJKVI, una cabeza de layout IDC de 12 clases y aumentos de deformacion de recipiente curvo, bandas de vidriado y degradacion fisica en tres niveles, ademas de Polyak EMA.
 
 ## Capacidades
 
-- Extracción de características de imagen para glifos CJK históricos (escritura de sello, bronce y *guwen*).
-- Recuperación cross-book de glifos entre libros de madera grabada distintos, con embeddings normalizados L2 de 128 dimensiones.
-- Representaciones Matryoshka: rebanada de 64 dimensiones con pérdida mínima de rendimiento (59,0 % R@1 en CrossBook-600 frente a 61,83 % del modelo completo).
-- Codificación de componentes IDS CJKVI (830 etiquetas) y clasificación de diseño top-level IDC (12 clases) como cabezas auxiliares durante el entrenamiento.
-- Inferencia en CPU pura sin Python ni PyTorch, con implementación en Rust (`epigraphy-kit`) y en navegador (JavaScript).
-- Fusión híbrida con el índice estructural sin entrenamiento EPIDX004 (FGW/Chamfer) para mejorar el MRR en casos de degradación física.
-- No dispone de capacidades de generación de texto, razonamiento, tool calling ni agentes.
+- Extraccion de embeddings de glifos de escrituras chinas antiguas (oraculo, bronce, bambu de Chu, guwen, Qin, sello, clerical) en vectores de 128 o 64 dimensiones.
+- Recuperacion visual entre libros y entre epocas (cross-book y cross-era retrieval) sobre galerias de hasta 257.967 glifos.
+- Coincidencia de variantes paleograficas y normalizacion de clases canonicas mediante agrupacion de 16.903 entradas unificadas.
+- Indexacion y busqueda vectorial local con indices preconstruidos `.epin` (int8 por vector) y fusión hibrida con el indice estructural libre de modelo `EPIDX004`.
+- Ejecucion en CPU de un nucleo en Rust (`epigraphy-kit`) a 5,5-7,8 ms por glifo, y en navegador sin backend (`Epigraphy Browser Space`).
+- Soporte de cuantizacion int8 para despliegue en borde y bajo consumo de memoria.
+- No es un modelo de generacion de texto: no ofrece razonamiento, codigo, matematicas ni tool calling.
 
 ## Casos de uso
 
-- Digitalización de fondos bibliográficos de paleografía china: el modelo permite indexar y buscar glifos en colecciones de libros de madera grabada escaneados, identificando la misma grafía entre ediciones distintas gracias a su entrenamiento cross-book con libros de prueba estrictamente disjuntos.
-- Asistencia a investigadores en transcripción de inscripciones: dado un glifo recortado de una inscripción en bronce o sello, el sistema recupera los candidatos más cercanos en un índice de 133.879 glifos deduplicados con 12.895 entradas Unicode, reduciendo el tiempo de identificación manual.
-- Despliegue en dispositivos de borde sin conexión: con pesos de 1,50 a 1,87 MB en int8 y 5,5 a 7,8 ms por glifo en un núcleo de CPU, el modelo cabe en dispositivos con recursos limitados para trabajo de campo en museos o archivos.
-- Aplicaciones web de consulta epigráfica: la implementación en JavaScript permite ejecutar la codificación directamente en el navegador del usuario sin servidor, útil para herramientas públicas de consulta de glifos.
-- Clasificación y agrupación de glifos degradados: el simulador de degradación física y la métrica PhysDeg-300 permiten usar el modelo en escenarios reales de estampados secos con pérdida de tinta, erosión y deformaciones elásticas.
-- Integración en pipelines de investigación con Rust: `epigraphy-kit` ofrece una API en Rust puro sin dependencias de Python, adecuada para servicios de larga duración en servidores de archivo con requisitos mínimos de mantenimiento.
-- Generación de índices de búsqueda offline: los índices preconstruidos (`.epin` de 18,5 MB para 133.879 glifos) permiten distribuir una galería completa de consulta junto con el modelo en un paquete de menos de 40 MB.
+- Transcripcion asistida en archivos y bibliotecas: dado un recorte de glifo de un volumen xilografico desconocido, el modelo devuelve los glifos mas cercanos del indice de 257.967 objetos para identificar la entrada canonica y la obra de origen.
+- Filologia comparada entre epocas: comparar una forma de sello menor con formas de oraculo o bronce mediante el indice multiépoca y observar variantes historicas de un mismo caracter.
+- Digitalizacion de inscripciones sobre hueso oracular: los glifos de jiaguwen del corpus permiten recuperar paralelos en otros libros y apoyar la lectura de inscripciones fragmentarias.
+- Arqueologia de campo con dispositivo de borde: el modelo cabe en 1,5-1,9 MB int8 y se ejecuta en Rust en una CPU, lo que permite busqueda local en portatiles o equipos sin GPU durante excavaciones.
+- Indexacion de corpus para investigacion: generacion de embeddings de 64 o 128 dimensiones para construir indices vectoriales propios y buscar por similitud estructural entre glifos de distintas colecciones.
+- Aplicaciones web de consulta paleografica: integracion en el navegador mediante el espacio sin backend, permitiendo a cualquier usuario consultar glifos sin infraestructura de servidor.
+- Agrupacion y limpieza de datasets epigraficos: el espacio de embeddings metrico sirve para deduplicar o agrupar glifos por similitud, aprovechando los indices ya deduplicados (46 libros, 133.879 glifos, 12.895 entradas).
 
 ## Benchmarks y rendimiento
 
-Evaluados en EpiBench sobre tres libros históricos no vistos (`TE00002`, `TE00004`, `TE00005`) frente a una galería de 133.879 glifos:
+Resultados publicados en `EpiBench` sobre libros de evaluacion estrictamente no vistos (`TE00002`, `TE00004`, `TE00005`) frente a la galeria base disjunta de 133.879 glifos. El parrafo de la model card describe ademas una prueba de permutacion de 10.000 iteraciones con `p = 0,0001` frente a `EPIDX004 v0.17.1`. La informacion de la model card esta truncada en las columnas de `EPIDX004` y `DINOv2-S/14`, por lo que los campos no presentes se marcan como no disponibles.
 
-| Metodo | CB-600 R@1 | CB-600 R@20 | CB-600 MRR | TE00002 | TE00004 | TE00005 | PD-300 R@1 | PD-300 MRR |
+| Metodo | Parametros | CB-600 R@1 | CB-600 R@5 | CB-600 R@20 | CB-600 MRR | PD-300 R@1 | PD-300 R@20 | PD-300 MRR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| DINOv2-S/14 (22M, zero-shot) | 20,8% | — | — | — | — | — | — | — |
-| EPIDX004 v0.17.1 (sin modelo) | 40,00% | 71,67% | 0,4930 | 58,5% | 29,0% | 32,5% | 11,33% | 0,1761 |
-| RepVGG-Tiny (1,50 MB int8) | 56,83% | 87,17% | 0,6722 | 67,5% | 56,0% | 47,0% | 30,67% | 0,3784 |
-| ConvNeXtV2-Micro (1,87 MB int8) | 58,17% | 88,17% | 0,6831 | 68,5% | 56,5% | 49,5% | 31,00% | 0,3845 |
-| Ensamblado 2 modelos (3,37 MB) | 61,83% | 89,33% | 0,7083 | 70,0% | 62,5% | 53,0% | 33,33% | 0,4167 |
-| Hibrido 2 modelos + EPIDX004 | 61,50% | 89,17% | 0,7090 | 69,0% | 62,5% | 53,0% | 33,00% | 0,4196 |
-
-La significación estadística frente a EPIDX004 se reporta con p = 0,0001 mediante test de permutación de signos emparejado de 10.000 iteraciones.
+| `epinet_repvgg_tiny_int8.safetensors` | 1,48 M | 59,17 % (61,8 % con TTA) | no disponible | 88,83 % | 0,6920 (0,7081 con TTA) | 36,00 % (38,3 % con TTA) | 62,00 % | 0,4332 (0,4528 con TTA) |
+| `epinet_convnextv2_micro_int8.safetensors` | 1,83 M | 59,83 % (61,0 % con TTA) | no disponible | 89,67 % (90,2 % con TTA) | 0,7063 (0,7145 con TTA) | 34,00 % (36,7 % con TTA) | 62,33 % | 0,4233 (0,4432 con TTA) |
+| Ensamblado de 2 modelos v2 | 3,31 M | 62,67 % | no disponible | 91,50 % | 0,7257 | 39,33 % | 65,33 % | 0,4723 |
+| Hibrido (2 modelos v2 + EPIDX004) | 3,31 M | 63,33 % | no disponible | 91,00 % | 0,7254 | 39,33 % | 65,67 % | 0,4705 |
+| `DINOv2-S/14` (zero-shot) | 22 M | 20,8 % | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `EPIDX004 v0.17.1` (libre de modelo) | no disponible | 40,00 % | 60,67 % | 71,67 % | 0,4930 | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 10 MB para el modelo en int8; los índices preconstruidos ocupan 18,5 MB (`.epin`) o 99 MB (`.epidx`).
-- GPU: no requiere GPU; el diseño está orientado a CPU. No se publican requisitos de GPU.
-- Cabe en cualquier CPU moderna: latencia de 5,48 ms (RepVGG-Tiny) y 7,81 ms (ConvNeXtV2-Micro) por glifo en un solo núcleo.
-- Opciones de despliegue: `epigraphy-kit` en Rust puro (sin dependencias de Python), ejecución en navegador vía JavaScript, y el modelo entrenado en `tinygrad` (los pesos safetensors pueden cargarse con tinygrad o convertirse a otros formatos).
-- Latencia y throughput: 5,5 a 7,8 ms por glifo en un núcleo; 13,3 ms para el ensamblado de dos modelos; aproximadamente 160 ms para la fusión híbrida con EPIDX004.
+- VRAM o memoria para inferencia: los modelos pesan 1,50 MB (RepVGG-Tiny v2) y 1,87 MB (ConvNeXtV2-Micro v2) en int8; el ensamblado suma 3,37 MB. La arquitectura es de tamano reducido y no requiere GPU dedicada.
+- GPU recomendadas: no disponible; el despliegue documentado es en CPU. Cabe sobradamente en cualquier GPU consumer (RTX 4090, RTX 4060 y similares), aunque no se proporcionan cifras de rendimiento en GPU.
+- GPU consumer: cabe en cualquier GPU consumer y en CPU de un solo nucleo, con latencias documentadas de 5,48 ms por glifo (RepVGG-Tiny v2), 7,81 ms (ConvNeXtV2-Micro v2), 13,3 ms (ensamblado) y unos 160 ms en modo hibrido (2 modelos v2 mas EPIDX004).
+- Despliegue: `epigraphy-kit` en Rust con cero dependencias en tiempo de ejecucion, espacios de Hugging Face sin backend en navegador, y tinygrad para inferencia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que son entornos de modelos de lenguaje.
+- Memoria de indice: los ficheros `.epin` preconstruidos ocupan 35,6 MB (galeria multiépoca de 258k), 18,5 MB (galeria de 36 libros) y 99 MB (indice estructural `EPIDX004`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamaño en disco | CB-600 R@1 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| EpiNet RepVGG-Tiny | 1,48 M | 1,50 MB (int8) | 56,83% | mitnc-1.0 | Hugging Face |
-| EpiNet ConvNeXtV2-Micro | 1,83 M | 1,87 MB (int8) | 58,17% | mitnc-1.0 | Hugging Face |
-| DINOv2-S/14 (zero-shot) | 22 M | no disponible | 20,8% | Apache 2.0 | Hugging Face |
-| EPIDX004 v0.17.1 (sin modelo) | 0 (algoritmo) | 99 MB (índice) | 40,00% | no disponible | Hugging Face |
-
-EpiNet supera a DINOv2-S/14 (más de 10 veces mayor) en 36 puntos de R@1 en la tarea específica, y supera al índice estructural sin modelo EPIDX004 en 16,8 puntos de R@1 con un coste de almacenamiento 66 veces menor.
+| Modelo | Parametros | Contexto o entrada | R@1 en CB-600 | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| EpiNet v2 (RepVGG-Tiny v2) | 1,48 M | Imagen 4 x 64 x 64, embedding de 128 d | 59,17 % | mitnc-1.0 | Hugging Face, tinygrad y Rust |
+| EpiNet v2 (ConvNeXtV2-Micro v2) | 1,83 M | Imagen 4 x 64 x 64, embedding de 128 d | 59,83 % | mitnc-1.0 | Hugging Face, tinygrad y Rust |
+| `DINOv2-S/14` (zero-shot) | 22 M | Imagen, sin adaptacion al dominio | 20,8 % | licencia de DINOv2 (no disponible en la informacion) | Hub de modelos |
+| `EPIDX004 v0.17.1` (libre de modelo) | no disponible | Descriptor estructural de glifo | 40,00 % | no disponible | Indice `.epidx` incluido en el repositorio |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en glifos CJK históricos; no es un modelo de propósito general y no debe usarse para otras tareas de visión.
-- Solo soporta chino y japonés (glifos CJK); no cubre otros sistemas de escritura.
-- La licencia mitnc-1.0 está etiquetada como "other" en Hugging Face; es necesario revisar el archivo LICENSE del repositorio antes de uso comercial, ya que las condiciones exactas no están detalladas en la información disponible.
-- El rendimiento en degradación física (PhysDeg-300 R@1 de 30,67% a 33,33%) es notablemente inferior al de recuperación limpia (56,83% a 61,83%), lo que indica sensibilidad a estampados secos muy degradados.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validación independiente por parte de la comunidad.
-- Los índices preconstruidos dependen del dataset ROIS-DS CODH y de la galería de 36 libros; su uso fuera de ese corpus requiere reconstruir los índices.
-- No se han publicado resultados de benchmarks en la información disponible para tareas fuera de EpiBench.
+- El modelo esta especializado en glifos de escrituras chinas antiguas (zh, ja). No es un modelo de lenguaje y no debe usarse para generacion de texto, razonamiento ni codigo.
+- Los resultados de recuperacion son modestos en degradacion fisica (`PD-300`: R@1 de 34-39 %) y en libros de evaluacion no vistos (`CB-600`: R@1 de 59-63 %), por lo que la busqueda debe combinarse con revision humana en produccion.
+- La licencia es `mitnc-1.0`, etiquetada como "other" en Hugging Face; deben revisarse las condiciones exactas del archivo LICENSE del repositorio antes de uso comercial.
+- El corpus de entrenamiento proviene de varias fuentes con licencias distintas (CC0, CC-BY, Apache-2.0 y compendios de xilografia); se declara "100 % permisivo", pero conviene verificar la trazabilidad de cada conjunto.
+- Ambas variantes estan cuantizadas a int8 con una paridad de coseno de 0,99974 frente a FP32; no se publican pesos en otros formatos ni variantes en FP16 o BF16.
+- El modelo depende de la libreria tinygrad y de los ficheros propietarios `.epin`/`.epidx` para la busqueda; la portabilidad a otros formatos de inferencia no esta documentada.
+- El rendimiento se ha evaluado contra una galeria base concreta de 133.879 glifos; cambiar el corpus de referencia altera las metricas.
+- Los numeros de la model card aparecen truncados en varias columnas y no se han podido verificar integramente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dxl01/epinet
-- Repositorio `epigraphy-kit`: https://github.com/dx-li/epigraphy-kit
-- Librería `tinygrad`: https://github.com/tinygrad/tinygrad
-- Demo en Space: https://huggingface.co/spaces/dxl01/epigraphy-kit
+- Modelo en Hugging Face: https://huggingface.co/dxl01/epinet
+- Espacio de demostracion en navegador: https://huggingface.co/spaces/dxl01/epigraphy-kit
+- Repositorio de despliegue en Rust: https://github.com/dx-li/epigraphy-kit
+- tinygrad: https://github.com/tinygrad/tinygrad
+- Corpus de glifos antiguos: https://huggingface.co/datasets/zhouyongh/hanzi-glyphs
+- Corpus de bambu y seda de Chu: https://huggingface.co/datasets/chen-yingfa/CHUBS

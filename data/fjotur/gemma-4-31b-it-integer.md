@@ -2,91 +2,86 @@
 
 ## Resumen
 
-`fjotur/gemma-4-31B-it-integer` es una conversión a aritmética entera del modelo `google/gemma-4-31B-it`, publicada por el proyecto Fjotur. No es un modelo nuevo ni un reentrenamiento: es el mismo conjunto de pesos de Gemma 4 de 31 000 millones de parámetros, transformado para que los motores de inferencia de Fjotur lo ejecuten exclusivamente con números enteros. El objetivo es la reproducibilidad numérica entre dispositivos heterogéneos: según el autor, para una misma petición el modelo produce el mismo texto en todos los tipos de dispositivo medidos hasta ahora.
+`fjotur/gemma-4-31B-it-integer` es una conversión a aritmética entera del modelo `google/gemma-4-31B-it`, publicada por el proyecto Fjotur. Fjotur agrega máquinas propias para ejecutar un único modelo distribuido entre ellas, y sus motores de inferencia calculan exclusivamente con números enteros, de modo que una misma petición produce el mismo texto en cualquier dispositivo medido hasta la fecha. El repositorio contiene un único artefacto de 32,3 GB (30,1 GiB) en formato NumPy `.npz`, sin contenido ejecutable.
 
-El artefacto distribuido es un único archivo NumPy `.npz` de 32 276 494 262 bytes (30,1 GiB) con hash SHA-256 fijado, sin contenido ejecutable. La conversión cuantiza a 8 bits los valores que entran en las sumas grandes, con escalado por tramos de 1024 columnas, y mezcla en bloques de 64 columnas antes de reducir precisión. La licencia declarada es Apache 2.0, heredada del modelo original.
+Es relevante ahora porque demuestra un camino de cuantización determinista y reproducible (definido paso a paso por el conversor de referencia del repositorio Fjotur) para un modelo de 31B, con verificación explícita de la divergencia respecto a los pesos originales en flotante. No es un paquete listo para producción: ninguna versión publicada de Fjotur soporta todavía este modelo y el propio autor advierte de fallos por falta de memoria en pruebas con contexto largo.
 
-Su relevancia es acotada pero clara: sirve a quien despliegue inferencia distribuida con Fjotur y necesite determinismo bit a bit entre máquinas, no como sustituto general de Gemma 4 en otros runtimes.
+La información disponible sobre el modelo base es escasa: la model card de esta conversión no documenta arquitectura, contexto, idiomas ni benchmarks de `google/gemma-4-31B-it`, por lo que la mayoría de los parámetros de arquitectura quedan marcados como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de google/gemma-4-31B-it; detalles no disponibles en la información proporcionada) |
-| Parametros totales | 31 000 millones (según el nombre del modelo base) |
+| Arquitectura | no disponible (modelo base `google/gemma-4-31B-it`) |
+| Parametros totales | 31B (según el nombre del modelo base; no detallado en la model card) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Entero de 8 bits en los valores que alimentan las sumas grandes, con escalado por tramos de 1024 columnas y mezcla en bloques de 64 columnas |
+| Longitud de contexto | no disponible en la información proporcionada (probado empíricamente con prompts de 2.523 y 7.470 tokens) |
+| Tipos de cuantizacion | Enteros de 8 bits para las sumas grandes, escalados por tramos de 1.024 columnas (`values.run`) y mezcla en bloques de 64 columnas antes de reducir (`values.mix`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NumPy `.npz` (archivo único `google--gemma-4-31B-it.npz`, 30,1 GiB) |
+| Formato de pesos | NumPy `.npz` (`google--gemma-4-31B-it.npz`, 32.276.494.262 bytes / 30.1 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de `google/gemma-4-31B-it`, en el commit `842da3794eaa0b77d5f08bae87a17459d91ff475`. La model card de esta conversión no describe la arquitectura interna del modelo base (tipo de atención, capas, cabezas, uso de MoE o de atención lineal), por lo que esos datos quedan como no disponibles en esta ficha.
+La model card de esta conversión no describe la arquitectura del modelo base; únicamente indica que deriva de `google/gemma-4-31B-it` (commit `842da3794eaa0b77d5f08bae87a17459d91ff475`). El proceso de conversión parte de los pesos originales (`model-00001-of-00002.safetensors` y `model-00002-of-00002.safetensors`) y aplica el conversor de referencia incluido en el directorio `reference/` del repositorio de Fjotur, que define el modelo paso a paso. Los valores que entran en las sumas grandes se almacenan en 8 bits con escalado por cada tramo de 1.024 columnas, y se mezclan en bloques de 64 columnas antes de reducirse; ambos parámetros quedan registrados en el archivo.
 
-El proceso de conversión, implementado en el directorio `reference/` del repositorio de Fjotur, transforma los pesos originales en safetensors (`model-00001-of-00002.safetensors` y `model-00002-of-00002.safetensors`) a representación entera. Los valores que entran en las sumas grandes del modelo se almacenan en 8 bits con un factor de escala por cada tramo de 1024 columnas (`values.run`); antes de reducir precisión, los valores se mezclan en bloques de 64 columnas (`values.mix`). Ambos parámetros quedan registrados dentro del propio archivo. No hubo entrenamiento adicional ni ajuste fino: es una cuantización post-entrenamiento con un esquema propio del runtime.
+El autor documenta una validación de la fidelidad numérica frente al modelo original: ambos leyeron las mismas 8 conversaciones en el formato de chat del modelo y se compararon posición a posición. Coincidieron en el siguiente token más probable en 1.707 de 1.762 posiciones (96,9%) y en 1.337 de 1.358 posiciones correspondientes a la última respuesta (98,5%), con una divergencia media de 0,0091 nats entre distribuciones. Los propios autores advierten de que esto mide cuán parecido es el cálculo sobre un texto dado, no la probabilidad de que una respuesta completa coincida. No se proporciona información sobre datos de entrenamiento, tokens, RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto en el formato de chat propio del modelo base.
-- Razonamiento, código y matemáticas: capacidades heredadas de Gemma 4 31B-it, aunque no se documentan en esta ficha.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Determinismo numérico entre dispositivos: el autor afirma que, con los motores de Fjotur, el modelo escribe el mismo texto en todos los tipos de dispositivo medidos hasta la fecha.
-- Modo de razonamiento explícito, visión o audio: no disponible en la información proporcionada.
+- Generación de texto en formato de chat, según el formato de conversación propio del modelo base utilizado en la evaluación.
+- Conversaciones de múltiples turnos (el autor evaluó 8 conversaciones completas).
+- Razonamiento y respuesta a prompts largos de forma parcial: correcto con 2.523 tokens de prompt, fallo por falta de memoria en un caso de 7.470 tokens en la prueba realizada por el autor.
+- Lectura de prompts en lenguaje natural: el propio repositorio demuestra que el modelo sigue el formato de chat esperado.
+- El resto de capacidades del modelo base (código, matemáticas, tool calling, agentes, multilingüismo, visión) no están documentadas en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia distribuida con Fjotur: el caso de uso principal. Fjotur agrupa varias máquinas propias para ejecutar un único modelo repartido entre ellas; este archivo es el formato que consumen sus motores, que descargan el `.npz` automáticamente fijado a un commit y a un SHA-256 concreto.
-- Reproducibilidad de resultados entre máquinas: en entornos donde varias máquinas con hardware distinto deben producir exactamente la misma salida para una misma entrada, la aritmética entera elimina las diferencias de redondeo en coma flotante entre dispositivos.
-- Evaluación comparativa de cuantizaciones: el autor documenta una comparación posición a posición frente al modelo original, útil para estudiar el impacto de la cuantización entera en la distribución de probabilidad del siguiente token.
-- Despliegue en flotas heterogéneas de GPUs: al usar solo enteros de 8 bits en las sumas grandes, el modelo se adapta a dispositivos con distinto soporte de coma flotante sin cambiar los resultados.
-- Integración en pipelines de investigación sobre cuantización: el código de conversión de referencia (`reference/`) permite reproducir la transformación y experimentar con los parámetros `values.run` y `values.mix`.
-- Servicio de generación de texto en el formato de chat de Gemma: cualquier aplicación que ya use Gemma 4 31B-it y migre a Fjotur puede reutilizar los mismos prompts en el formato de chat del modelo.
+- Ejecución distribuida en máquinas propias: el caso de uso principal declarado es el motor Fjotur, que reparte un único modelo entre varios equipos. La aritmética entera garantiza determinismo bit a bit entre dispositivos, algo útil cuando se necesita reproducibilidad exacta de resultados en un clúster heterogéneo.
+- Reprodutibilidad en investigación: al generar siempre el mismo texto para la misma petición en cualquier hardware, sirve para experimentos donde la variabilidad por hardware debe eliminarse.
+- Pruebas de oráculo de referencia en pipelines de evaluación: puede actuar como modelo de control determinista para comparar con la versión en flotante y medir el impacto de la cuantización.
+- Prototipado de inferencia local en entornos con memoria restringida, aprovechando que el empaquetado de 8 bits reduce el tamaño respecto a los pesos en flotante originales (30,1 GiB de archivo).
+- Experimentos de agregación de hardware en laboratorio: validación de esquemas de particionado de modelos entre CPU y GPU en una red local.
+- No se recomienda para despliegue en producción de atención al cliente, agentes o generación de código hasta que exista una versión de Fjotur compatible y se publique información del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica documentada es la fidelidad de la cuantización frente al modelo original, medida sobre 8 conversaciones de ejemplo en el formato de chat del modelo, posición a posición:
-
-| Metrica | Valor |
-|---|---|
-| Posiciones con el mismo token más probable | 1 707 de 1 762 (96,9 %) |
-| Posiciones de la última respuesta con el mismo token más probable | 1 337 de 1 358 (98,5 %) |
-| Distancia media entre distribuciones del siguiente token | 0,0091 nats |
-| Tamaño del archivo | 30,1 GiB (32 276 494 262 bytes) |
-
-Estas cifras miden cuánto se parecen ambos modelos al procesar un texto dado, no la coincidencia de respuestas completas generadas.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento numérico es la comparación de fidelidad frente al original descrita en la sección de arquitectura: 96,9% de coincidencia en el siguiente token más probable (1.707/1.762 posiciones) y 98,5% en la última respuesta (1.337/1.358), con 0,0091 nats de divergencia media. Además, la prueba empírica del autor registra un prompt de 2.523 tokens resuelto correctamente en un Mac mini y un PC con tarjeta gráfica, y un fallo por falta de memoria en un prompt de 7.470 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El archivo de pesos ocupa 30,1 GiB, por lo que cargar el modelo completo requiere al menos esa cantidad de memoria más el espacio de trabajo del runtime.
-- GPU recomendadas: no disponible. El modelo está pensado para ejecutarse repartido entre varias máquinas mediante Fjotur, no necesariamente en una sola GPU.
-- Cabe en GPU de consumo: no disponible. Con 30,1 GiB de pesos no cabe en GPUs de consumo con menos de 32 GB de VRAM.
-- Opciones de despliegue: motores de Fjotur (repositorio `fjotur/fjotur`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la información proporcionada; el autor remite a las mediciones del README de Fjotur.
+- Tamaño del artefacto: 30,1 GiB (32.276.494.262 bytes), lo que exige memoria suficiente para cargar el archivo completo o su partición.
+- En la prueba del autor, un Mac mini y un PC con tarjeta gráfica manejaron un prompt de 2.523 tokens, y la tarjeta se quedó sin memoria con uno de 7.470 tokens; los modelos de tarjeta no se especifican.
+- No cabe íntegro en GPU de consumo de forma cómoda: 30,1 GiB supera la VRAM de 24 GB de una RTX 4090, y en especializaciones de 16 GB o menos es inviable sin partición.
+- Por su diseño, el despliegue previsto es el motor Fjotur, que particiona el modelo entre varias máquinas; no se anuncia soporte de vLLM, llama.cpp, Ollama ni TGI porque el formato `.npz` no es un contenedor estándar de pesos para esos motores.
+- Latencia y throughput: no disponibles.
+- Advertencia explícita del autor: ninguna versión publicada de Fjotur ejecuta todavía este modelo de forma fiable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| fjotur/gemma-4-31B-it-integer | 31 000 M | no disponible | `.npz` entero 8 bits | Apache 2.0 | Cuantización entera para Fjotur; coincidencia del 96,9 % con el original en el siguiente token |
-| google/gemma-4-31B-it | 31 000 M | no disponible | safetensors | Apache 2.0 | Modelo original en coma flotante del que deriva esta conversión |
-| Otras cuantizaciones de Gemma 4 31B (GGUF, AWQ, GPTQ) | 31 000 M | no disponible | GGUF / safetensors | Apache 2.0 | No se dispone de datos comparativos en la información proporcionada |
+| `fjotur/gemma-4-31B-it-integer` | 31B | no disponible | NumPy `.npz` cuantizado a entero | Apache 2.0 | Conversión de terceros, sin soporte en versiones publicadas de Fjotur |
+| `google/gemma-4-31B-it` | 31B | no disponible en la información | safetensors (`model-00001-of-00002.safetensors`, `model-00002-of-00002.safetensors`) | Apache 2.0 según la card de la conversión | Modelo base de referencia |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo entero no es numéricamente idéntico al original: para un mismo prompt no siempre elige los mismos tokens. La coincidencia medida es del 96,9 % en el token más probable posición a posición, y del 98,5 % en las posiciones de la última respuesta.
-- La métrica de fidelidad se calculó sobre 8 conversaciones leídas, no generadas por el modelo; no indica la tasa de coincidencia de respuestas completas.
-- El formato `.npz` es específico de Fjotur; no es directamente utilizable por vLLM, llama.cpp, Ollama, TGI ni la mayoría de runtimes estándar.
-- La licencia Apache 2.0 se hereda del modelo original; el autor indica que google declara esa licencia en su model card pero no incluye archivo de licencia en su repositorio, por lo que el `LICENSE` de esta conversión es el texto estándar de Apache 2.0.
-- No se documentan sesgos, riesgos de alucinación, idiomas soportados ni longitud de contexto en la información disponible; deben consultarse en la model card de `google/gemma-4-31B-it`.
-- El repositorio no tiene descargas ni likes registrados en el momento de la consulta, y el modelo se publicó en diciembre de 2026.
+- La cuantización entera cambia el comportamiento respecto al modelo original: en la propia validación del autor no coincide en el 3,1% de las posiciones de siguiente token y en el 1,5% de las posiciones de última respuesta.
+- Riesgo de fallo por memoria en contextos largos: la prueba documentada falla con 7.470 tokens de prompt por agotamiento de memoria en la tarjeta gráfica.
+- No existe soporte operativo: ninguna versión liberada de Fjotur ejecuta este modelo de forma fiable, según la model card.
+- Formato no estándar (`.npz` sin contenido ejecutable): requiere usar el conversor y los motores de Fjotur; no es compatible con Hugging Face Transformers, vLLM, llama.cpp ni Ollama.
+- Idiomas soportados no documentados; el autor no garantiza el comportamiento multilingüe.
+- Sesgos y alucinación del modelo base no documentados en la información disponible, aunque heredados del modelo original.
+- Licencia Apache 2.0 heredada del modelo base, según el autor, que reconstruye el texto de la licencia porque Google no incluye archivo `LICENSE` en su repositorio; conviene verificar los términos en la card oficial de Google antes de un uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación externa.
+- La información sobre el modelo base (arquitectura, contexto, idiomas, benchmarks) no está cubierta por esta ficha y debe consultarse en el repositorio de Google.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fjotur/gemma-4-31B-it-integer
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Commit del modelo base usado: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
-- Repositorio de Fjotur: https://github.com/fjotur/fjotur
+- Repositorio en Hugging Face: https://huggingface.co/fjotur/gemma-4-31B-it-integer
+- Modelo base (commit citado): https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
+- Modelo base (repositorio): https://huggingface.co/google/gemma-4-31B-it
+- Repositorio del proyecto Fjotur: https://github.com/fjotur/fjotur

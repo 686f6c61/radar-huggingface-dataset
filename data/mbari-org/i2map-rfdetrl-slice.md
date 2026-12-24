@@ -1,103 +1,85 @@
 # MBARI-org/i2MAP-rfdetrl-slice
 
 ## Resumen
+i2MAP-rfdetrl-slice es un detector de objetos basado en RF-DETR Large, entrenado por el Monterey Bay Aquarium Research Institute (MBARI) sobre imagenes del programa i2MAP (transectos de AUV en aguas profundas). Resuelve la deteccion generica de objetos biologicos y no biologicos en imagenes subacuaticas de profundidad media, pensado como primera etapa de un pipeline de dos fases (detect -> classify).
 
-i2MAP-rfdetrl-slice es un detector de objetos basado en la arquitectura RF-DETR en su variante Large, entrenado por el Monterey Bay Aquarium Research Institute (MBARI) sobre imagenes del programa i2MAP (imaging to MAP). El modelo esta disenado para detectar objetos genericos en imagenes submarinas capturadas por vehiculos autonomos subacuaticos (AUV) en trayectorias de transecto, y se ha concebido explicitamente para su uso en modo de inferencia por teselas (sliced inference), por ejemplo mediante la libreria SAHI.
+El modelo se distribuye en formato ONNX y en checkpoints PyTorch, con una unica clase ("object") y un diseno orientado a inferencia por teselas (slicing) mediante SAHI, adecuado para imagenes de gran resolucion capturadas por vehiculos autonomos en movimiento. El repositorio ocupa 0,4 GB y la licencia es Apache 2.0.
 
-El modelo resuelve un problema concreto de vision submarina: las imagenes de AUV de alta resolucion contienen objetos de pequeno tamano y gran variabilidad, por lo que un detector de un solo paso sobre la imagen completa pierde recision. Al emplearse como primera etapa de un pipeline de dos fases (detectar y luego clasificar), el modelo localiza regiones candidatas que posteriormente pueden procesarse con un clasificador especializado. Su entrenamiento abarca 21.594 imagenes positivas con 37.262 cajas anotadas y 5.398 imagenes negativas, distribuidas en 73 inmersiones i2MAP realizadas entre 2016 y 2023 en la bahia de Monterey, California, a profundidades de entre 100 y 1.000 metros.
-
-Se publica bajo licencia Apache 2.0, con pesos en formato ONNX y checkpoints PyTorch (`.pth`), y una unica clase de deteccion (`object`). Es relevante para la comunidad de vision submarina y para pipelines de procesamiento automatizado de grandes volumenes de imagen cientifica, donde el coste computacional y la capacidad de ejecutar inferencia sobre teselas son factores criticos.
+Su relevancia radica en que aplica un detector transformer moderno (RF-DETR) a un dominio especifico con datos privados de 73 inmersiones entre 2016 y 2023 a 100-1000 m de profundidad en la bahia de Monterey, California.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Large (transformer detector, variante Large) |
+| Arquitectura | RF-DETR Large (detector transformer) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye ONNX y checkpoints PyTorch; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | ONNX (formato exportado); pesos PyTorch (checkpoint) |
+| Idiomas soportados | en (etiqueta de la model card); el modelo es de vision, no linguistico |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`rfdetrl-20161128.onnx`) y PyTorch (`.pth`) |
-| Clases | 1 (`object`) |
-| Epocas de entrenamiento | 30 |
-| Tamano del repositorio | 0,4 GB |
-| Tarea (pipeline) | object-detection |
+| Formato de pesos | ONNX (rfdetrl-20161128.onnx), PyTorch (.pth), hparams.yaml, training_config.json |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Roboflow/rf-detr-large, un detector de objetos basado en transformer (RF-DETR) en su variante Large. Se entreno durante 30 epocas sobre imagenes del programa i2MAP con una unica clase de salida ("object"). El conjunto de entrenamiento incluia 37.262 cajas en 21.594 imagenes positivas y 5.398 imagenes negativas, procedentes de 73 inmersiones i2MAP entre 2016 y 2023, en un rango de profundidad de 100 a 1000 metros en la bahia de Monterey.
 
-RF-DETR es un detector de objetos basado en transformer (familia DETR, con el prefijo "rf" asociado a Roboflow) que combina un backbone de extraccion de caracteristicas con un decoder transformer para la prediccion de cajas y clases. La variante Large emplea un backbone de mayor capacidad que las variantes Small y Medium, lo que se traduce en mayor precision a costa de mas computo. El modelo se entrena durante 30 epocas y produce una unica clase de salida (`object`), lo que lo convierte en un detector de proposito general para la primera etapa de un pipeline de dos fases.
-
-Los datos de entrenamiento provienen de imagenes i2MAP de MBARI: 21.594 imagenes positivas con 37.262 cajas anotadas y 5.398 imagenes negativas, procedentes de 73 inmersiones entre 2016 y 2023 en la bahia de Monterey, a profundidades de 100 a 1.000 metros. El conjunto de datos no se publica porque contiene material no publico. El modelo se ha disenado para inferencia por teselas (por ejemplo, con SAHI) sobre imagenes de AUV de alta resolucion en movimiento, de modo que se aplica sobre recortes de 704 x 704 pixeles con un 20 % de solapamiento. No se documentan en la informacion disponible detalles sobre el dataset de preentrenamiento del backbone, el uso de RLHF/DPO (no aplica a un detector) ni innovaciones adicionales de decodificacion especulativa.
+El entrenamiento se realizo con dos checkpoints publicados (checkpoint_best_ema.pth y checkpoint_best_total.pth) y una exportacion ONNX (rfdetrl-20161128.onnx). La model card no detalla la composicion exacta del dataset, la funcion de perdida ni si se aplicaron tecnicas de aumento o regularizacion especificas. Los datos de entrenamiento no se publican porque incluyen informacion no publica.
 
 ## Capacidades
-
-- Deteccion de objetos genericos en imagenes submarinas de AUV (una unica clase: `object`).
-- Inferencia por teselas (sliced inference) compatible con SAHI, pensada para imagenes de alta resolucion.
-- Funciona como primera etapa de un pipeline de dos fases (detectar y luego clasificar).
-- Exportacion a ONNX para despliegue en entornos con runtime ONNX.
-- Checkpoints PyTorch para uso con el backend RF-DETR de SAHI.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
-- No dispone de modo thinking, vision multimodal, audio ni otras capacidades generativas.
+- Deteccion generica de objetos subacuaticos (clase unica "object") en imagenes de profundidad media.
+- Disenado para inferencia por teselas (slicing) con SAHI, util para imagenes de alta resolucion de AUV en movimiento.
+- Adecuado como primera etapa de un pipeline de dos fases (detect -> classify).
+- Exportacion ONNX para despliegue en entornos con runtime ONNX.
+- Entrenado y validado en un dominio especifico (aguas profundas, 100-1000 m, bahia de Monterey).
+- Soporte de tool calling: no aplica (modelo de vision).
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingues: no aplica; el modelo procesa imagenes.
 
 ## Casos de uso
-
-- Procesamiento por lotes de imagenes de AUV de alta resolucion: el modelo se aplica sobre teselas de 704 x 704 con 20 % de solapamiento mediante SAHI, lo que permite localizar objetos pequenos que se perderian en una inferencia sobre la imagen completa.
-- Primera etapa de un pipeline detectar-clasificar: el detector propone regiones candidatas que despues se recortan y se pasan a un clasificador especializado, reduciendo el coste de la clasificacion al limitarla a las regiones de interes.
-- Analisis de transectos de AUV en campanas oceanograficas: al estar entrenado sobre 73 inmersiones i2MAP en la bahia de Monterey, es adecuado para censar objetos en imagenes de transecto de profundidad media (100-1.000 m).
-- Preetiquetado asistido para anotacion cientifica: las detecciones sirven como propuestas iniciales que los anotadores revisan, acelerando la construccion de nuevos conjuntos de datos submarinos.
-- Despliegue en entornos con ONNX Runtime: la exportacion ONNX permite ejecutar la inferencia en infraestructura heterogenea (CPU o GPU) sin depender de PyTorch.
-- Control de calidad y deteccion de artefactos en imagenes de AUV: el modelo puede marcar regiones anomalas o de interes antes de un analisis manual, priorizando la revision humana.
-- Investigacion en vision submarina: sirve como linea base reproducible (licencia Apache 2.0) para comparar detectores en tareas de imagenes de aguas profundas.
+- Monitoreo de transectos con AUV: usar el modelo con SAHI sobre imagenes de gran resolucion para localizar objetos de interes en cada tesela y generar cajas delimitadoras que alimenten una etapa de clasificacion posterior.
+- Pipeline de dos etapas (detect -> classify): el detector actua como filtro inicial para reducir el numero de recortes que se envian a un clasificador especifico de especies, disminuyendo el coste computacional.
+- Analisis retrospectivo de inmersiones i2MAP (2016-2023): procesar imagenes historicas para cuantificar detecciones y comparar entre campanas.
+- Investigacion bentonica en profundidad media: cuantificar presencia de objetos en rangos de 100-1000 m en la bahia de Monterey y zonas con condiciones similares.
+- Procesamiento en tiempo casi real a bordo de AUV: la exportacion ONNX y el diseno por teselas permiten integrar el modelo en pipelines de inferencia ligeros, aunque la latencia depende del hardware.
+- Anotacion asistida: generar pre-detecciones para revisores humanos en flujos de etiquetado de imagenes subacuaticas.
+- Validacion de calidad de datos: las imagenes negativas del entrenamiento permiten usarlo como filtro para descartar fotogramas sin objetos de interes.
 
 ## Benchmarks y rendimiento
-
-Metricas de validacion publicadas en la model card (mejor checkpoint):
-
 | Metrica | Valor |
 |---|---|
-| val/F1 | 0,7609 |
-| val/mAP_50 | 0,8145 |
-| val/mAP_50_95 | 0,5049 |
-| val/mAP_75 | 0,5569 |
-| val/precision | 0,7841 |
-| val/recall | 0,7649 |
+| val/F1 | 0.7609 |
+| val/ema_mAP_50 | 0.8145 |
+| val/ema_mAP_50_95 | 0.5049 |
+| val/ema_mAP_75 | 0.5569 |
+| val/mAP_50 | 0.8145 |
+| val/mAP_50_95 | 0.5049 |
+| val/mAP_75 | 0.5569 |
+| val/precision | 0.7841 |
+| val/recall | 0.7649 |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del tamano del backbone Large y del tamano de tesela (704 x 704), pero no se documenta una cifra concreta.
-- GPU recomendadas: no disponible; la model card solo menciona `device="cuda:0"` o `"cpu"` en el ejemplo de SAHI.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el checkpoint PyTorch y el ONNX podrian ejecutarse en GPU de consumo, pero no se aportan requisitos minimos.
-- Opciones de despliegue: SAHI con backend RF-DETR (`model_type="roboflow"`, `model="RFDETRLarge"`), ONNX Runtime para el archivo `rfdetrl-20161128.onnx`, y PyTorch para los checkpoints `.pth`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; depende del tamano del modelo base RF-DETR Large y de la resolucion de tesela (704x704 en el ejemplo de uso).
+- GPU recomendadas: no especificadas; el ejemplo de SAHI admite device="cuda:0" o "cpu".
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el modelo base RF-DETR Large sugiere que puede ejecutarse en GPUs de gama media-alta, pero no hay datos oficiales.
+- Opciones de despliegue: SAHI con backend roboflow/RF-DETR Large (PyTorch) y runtime ONNX para el fichero .onnx.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de otros detectores comparables en la informacion proporcionada (ni resultados de benchmarks cruzados ni especificaciones de alternativas como RF-DETR Small/Medium, YOLO u otros detectores DETR). Por tanto, la comparativa se indica como no disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| i2MAP-rfdetrl-slice | no disponible | no aplica | mAP_50 0,8145 (validacion propia) | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, el modelo base es Roboflow/rf-detr-large, pero no se dispone de metricas comparativas en este repositorio.
 
 ## Limitaciones y advertencias
-
-- Entrenado exclusivamente con imagenes i2MAP de la bahia de Monterey (100-1.000 m de profundidad); el rendimiento fuera de esa distribucion (otras regiones, profundidades o condiciones de iluminacion) no esta validado.
-- Una sola clase (`object`): no distingue categorias; requiere una segunda etapa de clasificacion para identificar que es cada deteccion.
-- Disenado para inferencia por teselas; usarlo sobre la imagen completa puede degradar notablemente la precision en objetos pequenos.
-- El conjunto de entrenamiento no se publica por contener datos no publicos, lo que limita la reproducibilidad y la auditoria del modelo.
-- Riesgo de falsos positivos y negativos inherente a un detector con F1 de validacion de 0,7609 y recall de 0,7649; en produccion conviene fijar umbrales de confianza y validar sobre datos propios.
-- No se documentan sesgos especificos, pero al ser un detector de una unica clase y de un dominio muy concreto, su comportamiento esta fuertemente condicionado por el dominio.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar el cumplimiento en despliegues de produccion.
-- No apto para tareas de lenguaje, razonamiento, agentes ni generacion; es exclusivamente un detector de objetos.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- Clase unica ("object"): el modelo no distingue categorias taxonomicas ni tipos de objeto; requiere una segunda etapa de clasificacion para ese fin.
+- Dominio muy especifico: entrenado con imagenes i2MAP de la bahia de Monterey (100-1000 m); el rendimiento fuera de ese dominio o rango de profundidad no esta garantizado.
+- La model card no reporta sesgos; al tratarse de datos de un unico programa y region, existe riesgo de sesgo geografico y de condiciones de iluminacion/turbidez.
+- Riesgo de alucinacion en deteccion: falsos positivos en imagenes con ruido, particulas en suspension o artefactos de iluminacion; se recomienda ajustar el umbral de confianza (0,3 en el ejemplo) y validar con datos propios.
+- Datos de entrenamiento no publicos: no es posible reproducir el entrenamiento ni auditar la composicion del dataset.
+- Licencia Apache 2.0: permite uso comercial, pero se solicita citar el modelo y el DOI.
+- No hay informacion sobre latencia, throughput ni requisitos minimos de VRAM; hay que medirlos en el entorno de despliegue.
+- El ejemplo de uso emplea teselas de 704x704 con 20 % de solapamiento; otros tamanos pueden degradar el rendimiento.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/MBARI-org/i2MAP-rfdetrl-slice
-- Programa i2MAP de MBARI: https://www.mbari.org/technology/i2map/
-- SAHI (Slicing Aided Hyper Inference): no se proporciona URL en la informacion disponible
-- RF-DETR (Roboflow): no se proporciona URL en la informacion disponible
+- Hugging Face: https://huggingface.co/MBARI-org/i2MAP-rfdetrl-slice
+- DOI: https://doi.org/10.57967/hf/12651
+- Programa i2MAP (MBARI): https://www.mbari.org/technology/i2map/
+- Modelo base: https://huggingface.co/Roboflow/rf-detr-large

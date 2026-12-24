@@ -1,108 +1,111 @@
 # Xylolabs/gemma-4-E4B-Mobilint-ARIES
 
 ## Resumen
+`Xylolabs/gemma-4-E4B-Mobilint-ARIES` es un paquete cuantizado y empaquetado del modelo Google Gemma 4 E4B, orientado a ejecución en NPU ARIES (MLA100) de Mobilint mediante el formato `.mxqpack`. Lo publica Xylolabs Inc. como proyecto comunitario independiente, no afiliado ni patrocinado por Mobilint, y deriva del modelo base `google/gemma-4-E4B`. El repositorio ocupa 8,3 GB y contiene una sola variante cuantizada W8A16 (Global8) del decodificador de texto, sin torre de visión ni módulos adicionales multiplano indicados en la model card.
 
-`gemma-4-E4B-Mobilint-ARIES` es un bundle cuantizado en formato `.mxqpack` del modelo base `google/gemma-4-E4B`, empaquetado por Xylolabs Inc. para su ejecución sobre el acelerador NPU Mobilint ARIES (MLA100). No es un modelo nuevo: es una compilación específica de hardware del decodificador de texto de Gemma 4 E4B, generada con el compilador `aries-open-compiler` y destinada al runtime `aries-open-runtime` (>= `fd4c127`) y al driver `aries-open-driver` (`a1bfa28`).
+El problema que resuelve es permitir la ejecución local de Gemma 4 E4B sobre aceleradores NPU específicos (MLA100, PCIe 4.0 x8) con `aries-open-runtime`, para aplicaciones de generación de texto en inglés, coreano y multilingüe. La relevancia actual es que añade una ruta de despliegue alternativa a GPU/CPU, con un binario precompilado de 8,28 GB y un consumo de DRAM de NPU de 4,39 GiB.
 
-El paquete emplea cuantización W8A16 con esquema Global8, ocupa 8,28 GB en disco y requiere 4,39 GiB de DRAM en la NPU. La relevancia de esta publicación radica en que demuestra la viabilidad de ejecutar un modelo de la familia Gemma 4 en hardware NPU de bajo consumo (21,1 W medidos en carga) con una fidelidad numérica muy alta respecto al modelo en FP32: KL de 0,0103 en WikiText-2 (95,3 % top-1) y KL de 0,0200 en prompts de chat (96,1 % top-1).
+La model card reporta paridad de calidad frente al modelo BF16 original en benchmarks propios: MMLU en 1.000 preguntas zero-shot el modelo BF16 obtiene 66,6% y el paquete cuantizado 66,5%; KLD de WikiText-2 de 0,0103 y de chat de 0,0200. Es un proyecto con 0 descargas y 0 likes en el momento de la consulta.
 
-El modelo está pensado para despliegues en el borde o en estaciones de trabajo con tarjeta MLA100, no para GPU convencionales. La licencia es Apache 2.0 y el proyecto es una iniciativa comunitaria independiente, sin afiliación con Mobilint, Inc.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4 E4B; bundle del decodificador de texto) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (decodificador de texto de `google/gemma-4-E4B`; el modelo base es Gemma 4 E4B) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A16 (esquema Global8), formato `.mxqpack` |
-| Idiomas soportados | ingles, coreano, multilingue |
+| Tipos de cuantización | W8A16 (Global8), formato `.mxqpack` |
+| Idiomas soportados | en, ko, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.mxqpack` (bundle compilado para NPU MLA100) |
+| Formato de pesos | `.mxqpack` (bundle para runtime `aries-open-runtime` v0.1.5 o posterior) |
 
-Datos adicionales del bundle: tamano del repositorio 8,3 GB; tamano del fichero `gemma4_e4b_w8a16o16_global8.mxqpack` 8,28 GB; DRAM requerida en NPU 4,39 GiB; libreria `mobilint`; pipeline `text-generation`.
+Metadatos adicionales del paquete:
+
+| Parámetro | Valor |
+|---|---|
+| Modelo base | `google/gemma-4-E4B` (revisión `11b8250ef5`) |
+| Tipo de relación | quantized |
+| Pipeline | text-generation |
+| Librería | mobilint |
+| Hardware objetivo | NPU Mobilint ARIES (MLA100), PCIe 4.0 x8, firmware 1.2.8 |
+| Tamaño del archivo principal | 8,28 GB (`gemma4_e4b_w8a16o16_global8.mxqpack`) |
+| DRAM de NPU requerida | 4,39 GiB |
+| Tamaño del repositorio | 8,3 GB |
+| Compilador | `aries-open-compiler` v0.1.1 (fuente de 2026-12-19) |
+| Runtime | `aries-open-runtime` v0.1.5 o posterior |
+| Driver | `aries-open-driver` v0.1.0 (fuente de 2026-12-15) |
 
 ## Arquitectura y entrenamiento
+El paquete es una cuantización y reempaquetado del modelo base `google/gemma-4-E4B`: no se ha entrenado desde cero. La model card únicamente indica que se trata del decodificador de texto del modelo base preentrenado ("text decoder only, pretrained base model"), por lo que no documenta la arquitectura interna, el número de parámetros, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco especifica si el modelo base es denso o de mezcla de expertos.
 
-El bundle deriva del checkpoint `google/gemma-4-E4B` en la revision `11b8250ef59eb3ebc5dae7b21144d7b84f2c06dd`. Segun la model card, se trata unicamente del decodificador de texto del modelo base preentrenado, sin cabecera de vision ni otros componentes multimodales. No se detalla en la informacion disponible la arquitectura interna (tipo de atencion, numero de capas, dimensiones de los expertos si los hubiera) ni los datos de entrenamiento del modelo original.
-
-La innovacion tecnica relevante de esta publicacion no esta en el modelo sino en el proceso de compilacion y empaquetado: el compilador `aries-open-compiler` (commit `dfbc74a`) transforma los pesos a un formato cuantizado W8A16 con agrupacion Global8 y los empaqueta en `.mxqpack` para ejecucion en la NPU MLA100. El runtime emplea prefill por lotes con `M=64` y decodificacion greedy en las mediciones publicadas. La fidelidad de la cuantizacion se valida frente a FP32 mediante divergencia KL y coincidencia top-1, y frente a BF16 mediante un subconjunto fijo de 1.000 preguntas de MMLU zero-shot ejecutado en la propia tarjeta (BF16: 66,6 %).
+La innovación técnica documentada está en el pipeline de cuantización y empaquetado para NPU. El archivo usa cuantización W8A16 con una configuración llamada Global8, compilado con `aries-open-compiler` para el runtime y driver de Mobilint ARIES. La evaluación reportada compara frente a FP32 en WikiText-2 de 256 tokens y en prompts en inglés y coreano, con decodificación greedy y prefill por lotes con `M=64`. El proveedor de compilación y runtime es el propio ecosistema de Mobilint, pero el empaque lo firma Xylolabs Inc.
 
 ## Capacidades
-
-- Generacion de texto en ingles, coreano y otros idiomas multilingues (segun los metadatos del modelo base).
-- Razonamiento y conocimiento general evaluado mediante MMLU zero-shot (66,5 % en el bundle cuantizado frente a 66,6 % en BF16).
-- Ejecucion sobre NPU Mobilint ARIES (MLA100) mediante `aries-open-runtime`, con prefill por lotes (`M=64`) y decodificacion greedy.
-- Soporte de prompts de chat (la model card reporta metricas especificas de "Chat KL" ademas de las de WikiText-2).
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Generación de texto en inglés, coreano y otros idiomas agrupados como multilingües.
+- Modelo base preentrenado, sin ajuste de instrucciones documentado en el paquete; la model card lo describe como modelo base y el benchmark de MMLU se ejecuta en modo zero-shot.
+- Decodificación autoregresiva con prefill por lotes `M=64` y decodificación greedy en la medición de la NPU.
+- Uso mediante línea de comandos con `aries-rt pack-llm` y el archivo `.mxqpack`.
+- No se documentan capacidades de visión, audio, tool calling, función de agente, modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
-
-- Inferencia de texto en el borde con NPU dedicada: el bundle esta compilado para MLA100 y consume 21,1 W en carga, lo que lo hace adecuado para equipos con restricciones termicas o de alimentacion donde no se quiere depender de una GPU.
-- Estaciones de trabajo con acelerador ARIES: el flujo de uso documentado (`hf download` seguido de `aries-rt pack-llm`) permite desplegar generacion de texto local con un comando, integrable en scripts de automatizacion.
-- Evaluacion comparativa de cuantizacion: al publicar KL frente a FP32 y coincidencia top-1, el bundle sirve como referencia para medir el impacto de W8A16 Global8 en un modelo Gemma 4 E4B.
-- Generacion de texto multilingue EN/KO: los prompts de chat evaluados incluyen ingles y coreano, por lo que es utilizable en aplicaciones que mezclan ambos idiomas.
-- Prototipado de pipelines de inferencia en NPU: el repositorio `npu-benchmarks` y el `MANIFEST` con checksums permiten reproducir las mediciones y validar el despliegue antes de llevarlo a produccion.
-- Complemento base para tareas de continuacion de texto: al ser el decodificador de texto del modelo base preentrenado (sin ajuste de instrucciones documentado), encaja en escenarios de completado y generacion condicionada, no en asistente conversacional afinado.
-- Sustitucion de GPU en entornos de bajo consumo: con 4,39 GiB de DRAM en NPU y 11,37 tok/s medidos, cubre cargas de generacion moderadas donde el coste energetico por token (1,85 J/tok) es el criterio principal.
+- Inferencia de texto en borde sin GPU: desplegar Gemma 4 E4B sobre un sistema con NPU MLA100 y ejecutar generación de texto local con `aries-open-runtime`, evitando dedicar una GPU discreta al modelo.
+- Prototipos en coreano e inglés: usar prompts bilingües en un NPC o asistente local, ya que la model card valida la calidad frente a FP32 con prompts EN+KO en WikiText-2 y chat.
+- Generación de texto en dispositivos con memoria limitada: el paquete requiere 4,39 GiB de DRAM de NPU y un archivo de 8,28 GB, una huella menor que una ejecución en FP32 o BF16 del modelo base de mayor precisión.
+- Evaluación de cuantización: comparar la salida del paquete W8A16 frente a FP32/BF16 con las métricas publicadas (KLD de 0,0103 en WikiText-2 y 0,0200 en chat, 95,3% y 96,1% de top-1), útil para validar el impacto de cuantizar antes de pasar a producción.
+- Investigación sobre aceleradores NPU: servir como referencia reproducible para estudiar el rendimiento de MLA100 con un modelo transformer de texto y el stack `aries-open-compiler`/`aries-open-runtime`/`aries-open-driver`.
+- Integración en pipelines de generación de texto por lotes: aprovechar el prefill por lotes `M=64` para procesar solicitudes documentales cortas (hasta 256 tokens de contexto en la evaluación) en entornos con un único NPU MLA100.
+- Uso offline en equipos de escritorio x86 con Ryzen y PCIe 4.0: la configuración validada por el autor es un Ryzen 5 9600X, 64 GB DDR5 y Ubuntu 26.04.1 LTS, lo que permite montar estaciones de trabajo locales sin servidores GPU.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card sobre MLA100 en vivo (PCIe 4.0 x8, firmware `1.2.8`, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, Global8 con prefill por lotes `M=64`, decodificacion greedy):
+Evaluación del paquete frente a FP32 y frente a BF16 del modelo base, publicada en la model card:
 
-| Metrica | Valor |
-|---|---|
-| MMLU zero-shot (subconjunto fijo de 1.000 preguntas, en tarjeta) | 66,5 % (BF16: 66,6 %) |
-| WikiText-2, 256 tokens: KL vs FP32 | 0,0103 |
-| WikiText-2, 256 tokens: coincidencia top-1 | 95,3 % |
-| Prompts de chat EN+KO: KL vs FP32 | 0,0200 |
-| Prompts de chat EN+KO: coincidencia top-1 | 96,1 % |
-| Throughput de decodificacion | 11,37 tok/s |
-| TTFT con prompt de 512 tokens | 2.080 ms |
-| Consumo | 21,1 W |
-| Energia por token | 1,85 J/tok |
+| Métrica | BF16 / FP32 | Paquete W8A16 Global8 |
+|---|---|---|
+| MMLU (1.000 preguntas zero-shot) | 66,6% (BF16) | 66,5% |
+| WikiText-2, KL | referencia | 0,0103 |
+| WikiText-2, top-1 agree | referencia | 95,3% |
+| Chat, KL | referencia | 0,0200 |
+| Chat, top-1 agree | referencia | 96,1% |
+| Throughput en MLA100 | no disponible | 11,37 tok/s |
+| TTFT a 512 tokens | no disponible | 2.080 ms |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar adicionales (HumanEval, GSM8K, etc.) ni comparaciones con modelos similares.
+Las condiciones de medición son: MLA100 por PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, configuración Global8 con prefill por lotes `M=64` y decodificación greedy. La evaluación de WikiText-2 y prompts EN+KO es de 256 tokens. No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- Acelerador obligatorio: NPU Mobilint ARIES (MLA100). El bundle `.mxqpack` no es ejecutable en GPU ni CPU con los runtimes habituales.
-- DRAM en NPU: 4,39 GiB para el fichero `gemma4_e4b_w8a16o16_global8.mxqpack`.
-- Tamano en disco: 8,28 GB el fichero cuantizado; 8,3 GB el repositorio completo.
-- Interfaz del host en las mediciones: PCIe 4.0 x8.
-- Entorno de referencia: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, firmware `1.2.8`.
-- Software: `aries-open-compiler` (commit `dfbc74a`), `aries-open-runtime` (>= `fd4c127`), `aries-open-driver` (`a1bfa28`); comando de ejecucion `aries-rt pack-llm`.
-- No cabe en GPU de consumo (RTX 4090, etc.) en el formato entregado; no se documentan opciones de despliegue en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: 11,37 tok/s de decodificacion, TTFT de 2.080 ms con 512 tokens de prompt, 21,1 W y 1,85 J/tok.
+- Inferencia en NPU: requiere un dispositivo Mobilint ARIES con MLA100 y enlace PCIe 4.0 x8; el paquete consume 4,39 GiB de DRAM de NPU.
+- Runtime y driver: `aries-open-runtime` v0.1.5 o posterior, `aries-open-driver` v0.1.0 o posterior, firmware 1.2.8 en la configuración de referencia.
+- Host de referencia: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, 8 núcleos lógicos usados en la configuración Global8.
+- No está pensado para GPU consumer (RTX 4090, etc.): el formato `.mxqpack` está compilado para la NPU MLA100 y no hay soporte documentado de llama.cpp, vLLM, Ollama o TGI en la model card.
+- Despliegue: descarga con `hf download` y ejecución con `aries-rt pack-llm` y `--max-tokens`; el binario principal es `gemma4_e4b_w8a16o16_global8.mxqpack`.
+- Rendimiento medido: 11,37 tok/s y TTFT de 2.080 ms a 512 tokens en la configuración de referencia. No hay latencias publicadas para GPU o CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Hardware objetivo |
+| Modelo | Formato | Cuantización | Tamaño | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| `gemma-4-E4B-Mobilint-ARIES` (este bundle) | no disponible (base Gemma 4 E4B) | no disponible | W8A16 Global8, `.mxqpack` | Apache 2.0 | NPU Mobilint ARIES (MLA100) |
-| `google/gemma-4-E4B` (modelo base) | no disponible | no disponible | pesos originales del modelo base | no disponible en la informacion proporcionada | GPU/CPU segun runtime estandar |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Xylolabs/gemma-4-E4B-Mobilint-ARIES` | `.mxqpack` | W8A16 Global8 | 8,28 GB | Apache 2.0 | NPU MLA100 |
+| `google/gemma-4-E4B` | no disponible en la información proporcionada | no disponible | no disponible | no disponible | GPU/CPU (no documentado aquí) |
+| Alternativas cuantizadas de la misma familia | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Unicamente se dispone de datos del modelo base y del bundle; no hay en la informacion proporcionada otros bundles cuantizados comparables ni resultados de terceros para contrastar. La unica comparacion cuantitativa disponible es interna: el bundle W8A16 frente al modelo en BF16/FP32 (MMLU 66,5 % frente a 66,6 %; KL 0,0103 y 0,0200).
+El único término de comparación directo es el modelo base `google/gemma-4-E4B` en BF16, del que se conoce MMLU de 66,6% frente al 66,5% del paquete. No se dispone de información de otros paquetes NPU de la misma categoría para comparar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
-
-- Dependencia de hardware propietario: solo se ejecuta en NPU Mobilint ARIES (MLA100) con el stack `aries-open-*` en las versiones indicadas; no hay rutas de despliegue alternativas documentadas.
-- Es el decodificador de texto de un modelo base preentrenado, no un modelo ajustado para instrucciones; el comportamiento conversacional o de seguimiento de instrucciones no esta garantizado por la model card.
-- Idiomas: la evaluacion de chat se limita a ingles y coreano; el rendimiento en castellano u otros idiomas no esta medido en la informacion disponible.
-- Riesgo de alucinacion: no se documentan evaluaciones de veracidad ni de tasas de alucinacion; el MMLU de 66,5 % indica capacidad de conocimiento general moderada, no fiabilidad factual.
-- Sesgos: no se publican analisis de sesgos del modelo base ni del bundle cuantizado.
-- La cuantizacion W8A16 introduce una divergencia medible frente a FP32 (KL 0,0103 en WikiText-2, 0,0200 en chat); en tareas sensibles a la precision numerica conviene validar frente al modelo en BF16.
-- Licencia Apache 2.0 declarada por el empaquetador; el modelo base `google/gemma-4-E4B` puede tener condiciones propias que deben revisarse antes de uso comercial.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Mobilint, Inc.; Mobilint y ARIES son marcas de Mobilint, Inc.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
+- Es un modelo base preentrenado, no un modelo de chat ajustado por instrucciones; para conversación o asistentes requiere ajuste adicional no incluido en el paquete.
+- La cuantización W8A16 introduce una pérdida medida pero no nula: 0,0103 de KLD en WikiText-2 y 0,0200 en chat, con 95,3% y 96,1% de coincidencia top-1. La salida no es idéntica a FP32.
+- El benchmark de calidad se limita a WikiText-2 de 256 tokens, prompts EN+KO y una muestra de 1.000 preguntas de MMLU; no cubre razonamiento largo, código, matemáticas ni contexto extendido.
+- La longitud de contexto soportada no está documentada; no debe asumirse que la ventana de contexto del modelo base esté disponible tras el empaquetado.
+- Riesgo de alucinación: propio de un modelo de lenguaje preentrenado sin refuerzo de instrucciones ni verificación factual; no hay evaluación de factibilidad en la model card.
+- Sesgos conocidos: no documentados en la información disponible; el modelo solo declara cobertura en inglés, coreano y multilingüe sin evaluación de idiomas adicionales.
+- Restricción de hardware: el formato `.mxqpack` solo funciona en NPU Mobilint ARIES (MLA100) con el stack de runtime de Mobilint; no es portable a CUDA, ROCm ni CPU.
+- Licencia Apache 2.0 declarada, derivada de `google/gemma-4-E4B`; el uso comercial debe respetar también la licencia del modelo base, que no se detalla en la información disponible.
+- Proyecto comunitario independiente, no afiliado a Mobilint; los nombres Mobilint y ARIES son marcas de Mobilint, Inc. El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación externa del paquete.
+- La compilación usa snapshot de fuentes de `aries-open-compiler` de 2026-12-19 y del driver de 2026-12-15; cambios posteriores del driver o del runtime pueden afectar la compatibilidad.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-Mobilint-ARIES
 - Modelo base: https://huggingface.co/google/gemma-4-E4B/tree/11b8250ef59eb3ebc5dae7b21144d7b84f2c06dd
-- Repositorio de benchmarks en NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio del compilador / assets: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Ficheros referenciados en la model card: `BENCHMARKS.md` y `MANIFEST` dentro del repositorio de Hugging Face
-- No se han encontrado en la informacion disponible papers, blogs ni demos adicionales.
+- Repositorio de benchmarks del autor: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio del proyecto de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- `BENCHMARKS.md` y `MANIFEST` referenciados en la model card: no se proporciona URL directa en la información disponible.

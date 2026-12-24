@@ -2,111 +2,108 @@
 
 ## Resumen
 
-Owl Alpha es un alias de acceso anticipado del modelo LongCat-2.0, desarrollado por Meituan. Stealth Models lo publicó el 28 de abril de 2026 sin atribución de autoría, y el 29 de junio de 2026 Meituan confirmó que LongCat-2.0 era el modelo que había detrás. El 12 de julio de 2026 se liberaron los pesos reales bajo licencia MIT en el repositorio oficial de Meituan. El repositorio de Owl Alpha que nos ocupa es, por tanto, una ficha de presentación y no contiene pesos: el tamaño del repo es de 0,0 GB.
+Owl Alpha es el nombre en clave bajo el que circuló LongCat-2.0, un modelo de lenguaje desarrollado por Meituan. Apareció el 28 de abril de 2026 con acceso gratuito, ventana de contexto de 1.048.576 tokens y sin desarrollador identificado; Meituan lo nombró oficialmente el 29 de junio de 2026 y publicó los pesos bajo licencia MIT el 12 de julio de 2026 en el repositorio `meituan-longcat/LongCat-2.0`.
 
-El modelo está orientado a generación de texto con uso nativo de herramientas (tool calling), contexto largo de 1.048.576 tokens y capacidades de programación. Su relevancia radica en combinar una ventana de contexto de un millón de tokens con tool calling nativo y pesos abiertos, algo poco habitual en modelos de esa escala.
+El modelo cuenta con 1,6 billones de parámetros totales, está orientado a generación de texto con uso nativo de herramientas (tool calling) y a contextos muy largos, y se distribuye en formato de pesos safetensors. Con esa escala, requiere un servidor multi-GPU para inferencia; no existe todavía una versión GGUF.
 
-Con 1,6 billones de parámetros, LongCat-2.0 requiere un servidor multi-GPU para su despliegue. En las pruebas de Stealth Models alcanzó unos 86 tok/s. La model card no detalla la arquitectura interna (si es transformer denso o MoE), el número de tokens de entrenamiento ni la composición del dataset.
+La ficha de `stealth-model/owl-alpha` en Hugging Face actúa como página de archivo y documentación del caso, con el mismo contenido que el modelo original y licencia CC BY 4.0 para la documentación. Es relevante ahora porque los pesos originales son abiertos (MIT) y el contexto de 1M tokens lo sitúa en la misma categoría que otros modelos de contexto extendido de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica transformer denso ni MoE) |
+| Arquitectura | no disponible |
 | Parametros totales | 1,6 billones (1.6T) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | no disponible; la model card indica que no hay GGUF |
-| Idiomas soportados | no disponible (el campo de idiomas del repo esta vacio) |
-| Licencia | CC-BY-4.0 en este repo; los pesos de LongCat-2.0 se publican bajo MIT |
-| Formato de pesos | no disponible en este repo (0,0 GB); los pesos oficiales estan en meituan-longcat/LongCat-2.0 |
-| Entrada | texto |
-| Tool calling | si, nativo |
-| Velocidad en pruebas de Stealth Models | aproximadamente 86 tok/s |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | no disponible (no existe GGUF todavía) |
+| Idiomas soportados | no disponible |
+| Licencia | cc-by-4.0 en esta ficha; MIT en los pesos originales de LongCat-2.0 |
+| Formato de pesos | safetensors (según la model card, pesos en el repositorio de Meituan) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo: no se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) o una arquitectura hibrida, ni el numero de capas, cabezas de atencion o mecanismo de atencion empleado. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
+La model card no detalla la arquitectura interna (transformer, MoE o híbrida) ni los parámetros activos, pese a que 1,6T de parámetros totales sugiere con alta probabilidad una arquitectura de mezcla de expertos. Tampoco se especifican datos de entrenamiento, número de tokens, composición del dataset, ni si se empleó RLHF o DPO.
 
-Los unicos datos tecnicos confirmados son la ventana de contexto de 1.048.576 tokens, el soporte nativo de tool calling y el tamano de 1,6 billones de parametros. La model card tampoco documenta innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. Cualquier afirmacion sobre la arquitectura mas alla de estos puntos seria especulativa.
+Las capacidades documentadas son uso nativo de herramientas y una ventana de contexto de 1.048.576 tokens (~1M). La única medida de rendimiento proporcionada por el autor es la velocidad en las pruebas de StealthMark, aproximadamente 86 tokens por segundo.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation y la entrada es exclusivamente texto (sin vision ni audio).
-- Contexto largo: ventana de 1.048.576 tokens, adecuada para documentos extensos, repositorios de codigo completos o historiales de conversacion muy largos.
-- Tool calling nativo: el modelo puede invocar funciones y herramientas de forma integrada, sin necesidad de prompts de andamiaje externos.
-- Programacion: la model card etiqueta el modelo con "coding", lo que indica entrenamiento o ajuste orientado a generacion y manipulacion de codigo.
-- Uso en agentes: la combinacion de tool calling nativo y contexto de 1M tokens habilita flujos multi-paso con estado persistente.
-- Capacidades multilingues: no disponible; el repo no declara idiomas soportados.
-- Modo thinking o razonamiento explicito: no disponible en la informacion proporcionada.
-- Vision: no soportada; la entrada declarada es solo texto.
+- Generación de texto.
+- Uso nativo de herramientas (tool calling), sin capa de adaptación externa.
+- Procesamiento de contextos de hasta 1M tokens.
+- Orientado a tareas de codificación (tag `coding`).
+- Capacidades de agente y razonamiento multi-paso implícitas en el soporte nativo de herramientas, aunque no se documentan detalladamente.
+- Evaluación por el marco StealthMark: puntuación global de 25,6, inteligencia general 22,5, inteligencia visual 31,1, y mejor resultado en la tarea "Selfie" (61,6), que transforma un brief en un personaje original.
+- Idiomas: no documentados en la información disponible.
+- Capacidades de visión o audio: no documentadas (la entrada es solo texto según la ficha del caso).
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir un repositorio de tamano medio y responder preguntas sobre su estructura, dependencias o deuda tecnica sin trocear el codigo.
-- Agentes de automatizacion con herramientas: el tool calling nativo permite construir agentes que consulten APIs, ejecuten comandos o modifiquen ficheros en flujos multi-paso, manteniendo el historial completo dentro de la ventana.
-- Generacion de codigo en produccion: la etiqueta "coding" y el soporte de herramientas permiten integrarlo en pipelines de CI/CD para revision automatica de parches, generacion de tests o refactorizaciones acotadas.
-- Procesamiento de documentacion legal o tecnica extensa: contratos, normativas o manuales de cientos de miles de tokens pueden analizarse en una sola pasada, evitando la perdida de contexto entre fragmentos.
-- Asistentes de investigacion: el modelo puede mantener el estado de una investigacion larga (fuentes, hipotesis, resultados parciales) y llamar a herramientas de busqueda o calculo durante el proceso.
-- Atencion al cliente con historial prolongado: conversaciones multi-turno de gran duracion caben en el contexto, lo que reduce la necesidad de resumenes intermedios y la perdida de informacion.
-- Migracion y modernizacion de codigo legacy: la ventana de 1M tokens permite cargar modulos antiguos completos junto con sus tests y guias de estilo para proponer cambios coherentes.
+- Análisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir codebases extensos, issues e historiales de commits en una sola pasada para responder preguntas sobre el proyecto o proponer refactorizaciones.
+- Asistentes de codificación con herramientas: el tool calling nativo permite conectar el modelo a terminales, linters, compiladores y APIs internas en un bucle agente para tareas de programación multi-paso.
+- Documentación técnica de sistemas heredados: procesar documentación, especificaciones y código antiguo en el contexto, y generar documentación actualizada o guías de migración sin fragmentar el material.
+- Automatización de pipelines de CI/CD: el modelo puede recibir logs de build, diffs y resultados de tests y proponer parches o explicar fallos, integrándose como paso de revisión automatizada.
+- Auditoría de contratos o documentación legal: el contexto de 1M tokens permite analizar expedientes completos y buscar contradicciones o cláusulas relevantes en un único prompt.
+- Búsqueda sobre corpus extensos: indexado y consulta sobre libros técnicos, manuales o colecciones de papers que, de otro modo, no caben en un contexto convencional.
+- Generación de personajes y material creativo: el punto más fuerte en StealthMark (Selfie, 61,6) sugiere uso para convertir briefs en fichas de personajes o contenido narrativo.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la informacion disponible son los de StealthMark 1.8.10, una evaluacion propia de Stealth Models centrada en generacion de personajes e imagenes, no en tareas estandar de NLP:
+Resultados de StealthMark 1.10.3 (evaluación del autor de la ficha):
 
-| Prueba (StealthMark 1.8.10) | Puntuacion |
+| Tarea | Puntuación |
 |---|---|
-| Puntuacion global del benchmark | 25,5 |
-| General Intelligence | 17,2 |
-| Visual Intelligence | 34,4 |
+| Score global | 25,6 |
+| Inteligencia general | 22,5 |
+| Inteligencia visual | 31,1 |
 | Selfie | 61,6 |
 | Beach | 54,4 |
 | Raccoon | 42,6 |
+| Stitchlight | 38,7 |
 | Newton's Mirror | 23,1 |
 | Ground Truth | 12,9 |
 | Mona Lisa | 4,1 |
-| Foresight | no probado |
-| Latch | no probado |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Foresight, Latch y Last Hour no se han evaluado. La model card indica que "Ground Truth", la prueba de física, resultó claramente demasiado difícil para el modelo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Velocidad medida en pruebas del autor: aproximadamente 86 tokens por segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta. Con 1,6 billones de parametros, incluso en cuantizacion de 4 bits se superarian los 800 GB de memoria, lo que descarta cualquier GPU de consumo.
-- GPU recomendadas: la model card indica explicitamente que se necesita un servidor multi-GPU. No se especifican modelos concretos (A100, H100, etc.).
-- GPU de consumo: no cabe en ninguna GPU consumer (RTX 4090, 3090 ni similares).
-- Opciones de despliegue: no se documentan en la model card; se indica que no hay GGUF disponible, por lo que llama.cpp y Ollama no son viables por ahora. vLLM o TGI requeririan confirmacion con los pesos oficiales de LongCat-2.0.
-- Latencia y throughput: aproximadamente 86 tok/s en las pruebas de Stealth Models, sin especificar el hardware empleado.
+- VRAM: no disponible con precisión. Con 1,6T de parámetros totales, la inferencia en precisión completa o semiprecisión requiere múltiples GPUs de centro de datos; la model card solo indica que "necesitarás un servidor multi-GPU".
+- GPU recomendadas: no especificadas. Por escala, corresponde a nodos tipo H100, H200, A100 80GB o B200 agrupados con tensor/pipeline parallelism.
+- GPU de consumo: no cabe en una RTX 4090 o similar; el tamaño de parámetros lo descarta.
+- Despliegue: la model card no menciona vLLM, TGI, llama.cpp ni Ollama; indica que no existe GGUF todavía. La ruta recomendada es usar los pesos safetensors de `meituan-longcat/LongCat-2.0` en un servidor multi-GPU con un motor de inferencia distribuida que el usuario deba elegir.
+- Latencia y throughput: ~86 tok/s en las pruebas del autor; configuración y hardware de esas pruebas no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye datos de rendimiento comparables de otros modelos, por lo que no es posible establecer una comparativa rigurosa con alternativas. Como referencia estructural, se puede contrastar con el propio LongCat-2.0 oficial:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Owl Alpha (alias de LongCat-2.0) | 1,6T | 1.048.576 | CC-BY-4.0 (repo alias) | Solo ficha, sin pesos |
-| LongCat-2.0 (meituan-longcat) | 1,6T | 1.048.576 | MIT | Pesos abiertos en Hugging Face |
+| Owl Alpha (LongCat-2.0) | 1,6T | 1.048.576 | MIT (pesos), CC BY 4.0 (ficha) | safetensors en Hugging Face; sin GGUF |
+| Meituan LongCat-2.0 | 1,6T | 1.048.576 | MIT | Mismo modelo que Owl Alpha |
+| Alternativas de 1T+ | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos para comparar con otros modelos de la misma categoria (mismo tamano o misma tarea) en la informacion proporcionada.
+No se dispone de información sobre modelos comparables concretos en la documentación aportada; la única relación documentada es la identidad entre Owl Alpha y LongCat-2.0.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: el tamano es de 0,0 GB y la model card redirige a meituan-longcat/LongCat-2.0 para el uso real.
-- La licencia del repo alias es CC-BY-4.0, pero los pesos oficiales de LongCat-2.0 se publican bajo MIT; conviene verificar la licencia aplicable antes de un uso comercial.
-- No hay version GGUF disponible, lo que impide el despliegue en entornos de consumo o con llama.cpp.
-- El modelo solo acepta texto como entrada; no soporta vision ni audio.
-- No se declaran idiomas soportados, por lo que el rendimiento multilingue es desconocido.
-- Los benchmarks disponibles (StealthMark) no son estandar de NLP y no permiten evaluar razonamiento, codigo o matematicas de forma comparable con otros modelos.
-- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto mas alla del maximo declarado.
-- El requisito de servidor multi-GPU limita su uso a organizaciones con infraestructura dedicada.
-- La fecha de creacion del repo (2026-10-28) es posterior a la revelacion del modelo (2026-06-29), lo que confirma que se trata de un repositorio de archivo y no de un lanzamiento activo.
+- Escala: con 1,6T de parámetros, el despliegue en producción exige infraestructura multi-GPU; no es viable en hardware de consumo.
+- Sin cuantizaciones publicadas: no existe GGUF ni versiones cuantizadas documentadas, lo que limita opciones de despliegue en llama.cpp/Ollama.
+- Arquitectura sin documentar: no se conoce si es MoE, híbrida ni el número de parámetros activos, lo que complica estimar costes de inferencia.
+- Idiomas no documentados: se desconoce el soporte multilingüe real, especialmente más allá del inglés y el chino.
+- Rendimiento mixto en StealthMark: 25,6 global y 12,9 en física; el modelo tiene resultados débiles en tareas de razonamiento físico y creativo (Mona Lisa, 4,1).
+- Riesgo de alucinación: no evaluado en la documentación; aplican las advertencias habituales en modelos de esta escala.
+- Sesgos: no documentados.
+- Licencia: los pesos originales son MIT (permite uso comercial), pero esta ficha concreta declara CC BY 4.0, conviene verificar cuál aplica al artefacto que se descarga.
+- Estado del repositorio: la ficha tiene 0 descargas y 0 likes y 0,0 GB de tamaño, se trata de una página de archivo, no de un repositorio de pesos funcional.
 
 ## Enlaces
 
-- Repositorio Hugging Face de Owl Alpha: https://huggingface.co/stealth-model/owl-alpha
-- Pesos oficiales de LongCat-2.0: https://huggingface.co/meituan-longcat/LongCat-2.0
-- Sitio de Stealth Models sobre Owl Alpha: https://stealthmodels.com/owl-alpha
-- Seccion de casos de uso: https://stealthmodels.com/owl-alpha#work
-- Seccion de revelacion del modelo: https://stealthmodels.com/owl-alpha#clue-reveal
+- Ficha en Hugging Face: https://huggingface.co/stealth-model/owl-alpha
+- Pesos originales: https://huggingface.co/meituan-longcat/LongCat-2.0
+- Guía y caso Owl Alpha: https://stealthmodels.com/owl-alpha
+- Resultados completos: https://stealthmodels.com/benchmarks/models/owl-alpha
+- Benchmark Selfie: https://stealthmark.ai/benchmarks/selfie
+- Modelo en StealthMark: https://stealthmark.ai/models/owl-alpha
 - Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
+- StealthMark: https://stealthmark.ai/

@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Discord - Group Chat That’s All Fun & Games",
-      "url": "https://discord.com/",
-      "snippet": "Discord is great for playing games and chilling with friends, or even building a worldwide community. Customize your own space to …"
-    },
-    {
-      "title": "DC.com - The Official Home of DC",
-      "url": "https://www.dc.com/",
-      "snippet": "DC.com - Welcome to the Official Site for DC. DC is home to the world's Greatest Super Heroes, including SUPERMAN, BATMAN, …"
-    },
-    {
-      "title": "DC - YouTube",
-      "url": "https://www.youtube.com/@DCOfficial",
-      "snippet": "Welcome to DC, the official home of Superman, Batman, Wonder Woman, Green Lantern, The Flash and the rest of The World's …"
-    },
-    {
-      "title": "Comics | DC",
-      "url": "https://www.dc.com/comics",
-      "snippet": "Welcome to the Official Site for DC comics. DC is home to the \"World's Greatest Super Heroes,\" including SUPERMAN, BATMAN, …"
-    },
-    {
-      "title": "DC Comics - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/DC_Comics",
-      "snippet": "DC Comics is one of the largest and oldest American comic book companies, the first comic under the DC banner being published in …"
-    }
-  ]
+  "sources": []
 }

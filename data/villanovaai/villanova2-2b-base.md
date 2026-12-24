@@ -1,101 +1,103 @@
 # VillanovaAI/Villanova2-2B-Base
 
 ## Resumen
+Villanova2-2B-Base es un modelo de fundacion denso de tipo decoder-only desarrollado por VillanovaAI, un proyecto europeo con enfasis en apertura de pesos y datos. Se entrenó desde cero sobre 4,7 billones de tokens en cinco idiomas (ingles, italiano, aleman, espanol y frances) y sigue una arquitectura Qwen3-style con 2.411 millones de parametros totales. Su principal atractivo es la combinacion de licencia Apache 2.0, ventana de contexto de 131.072 tokens y un tamano lo bastante contenido como para ejecutarse en GPU de consumo.
 
-Villanova2-2B-Base es un modelo de lenguaje de tipo base (pretrained, sin ajuste por instrucciones) desarrollado por VillanovaAI. Con 2.411.190.272 parámetros (aproximadamente 2,4 mil millones), se construye sobre la arquitectura Qwen3 y está orientado a la generación de texto multilingüe en cinco idiomas europeos: inglés, italiano, alemán, español y francés. Su licencia Apache 2.0 y su naturaleza de modelo base lo sitúan como una pieza de partida para fine-tuning posterior, no como un asistente listo para usar.
+El modelo es la version 2 de la familia Villanova y sustituye a Villanova-2B-Base-2603. Frente a su predecesor, amplia la ventana de contexto de 32.768 a 131.072 tokens, cambia el tokenizador de Salamandra (256k) a uno propio de 131k entradas y mejora la media de 39 benchmarks 5-shot de 52,28 a 61,56. En tareas de contexto largo (RULER) sube de 73,3 a 83,0 en 4k, de 52,8 a 70,0 en 16k y de 47,0 a 60,1 en 32k.
 
-El modelo se presenta con una vocación claramente europea, tanto por la selección de idiomas como por la inclusión de conjuntos de datos como FineWeb2-HQ y Common Pile en su mezcla de entrenamiento. Esto lo hace relevante para equipos que necesitan un modelo compacto, con licencia permisiva y buen soporte para lenguas romances y germánicas, sobre el que construir aplicaciones especializadas mediante ajuste fino supervisado o preferencias.
+Es un modelo de tipo base, es decir, pretrained y no instruido. Su proposito es servir de punto de partida para fine-tuning, adaptacion de dominio y alineamiento, no como asistente conversacional listo para produccion. Forma parte de una familia que incluye variantes instruidas (Villanova2-2B), vision-lenguaje (Villanova2-2B-VL) y un MoE de mayor escala (Villanova2-15B-A3B).
 
-En el momento de redactar esta ficha, el acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar los pesos. El modelo acumula 13 descargas y 4 likes, y su última actualización data del 15 de noviembre de 2026. No se han publicado resultados de benchmarks ni detalles completos sobre el proceso de entrenamiento en la información disponible.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basada en Qwen3 |
-| Parámetros totales | 2.411.190.272 (~2,4 B) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; se espera compatibilidad con GGUF/AWQ vía herramientas externas, pero no confirmado) |
-| Idiomas soportados | en, it, de, es, fr |
+| Arquitectura | Transformer decoder-only denso, estilo Qwen3 |
+| Parametros totales | 2.411.190.272 (2,411 B); no-embedding: 2.076.301.312 (2,076 B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 131.072 tokens (131k) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles, italiano, aleman, espanol, frances (soporte parcial fuera de esos cinco) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
+| Capas | 22 |
+| Dimension oculta | 2.560 |
+| Atencion | GQA, 20 cabezas Q / 4 grupos KV (ratio 5:1) |
+| Tokenizador | BPE de 131.072 tokens, 130.816 filas de embedding, pesos atados entrada/salida |
+| Tamano del repositorio en el Hub | 4,8 GB |
+| Tokens de entrenamiento | 4,7 T |
 
 ## Arquitectura y entrenamiento
+El modelo usa un backbone denso decoder-only de 22 capas con dimension oculta de 2.560 y atencion Grouped-Query Attention con 20 cabezas de consulta y 4 grupos de KV. El tokenizador es un BPE propio de 131.072 entradas con embeddings de entrada y salida atados. La ventana de contexto se ha extendido hasta 131.072 tokens. La model card describe el entrenamiento como un curriculum de pretraining de 4,7 T tokens compartido con el modelo mayor de la familia (Villanova2-15B-A3B-Base), con el mismo tokenizador y la misma receta.
 
-El modelo emplea una arquitectura transformer decoder-only derivada de Qwen3, según indican las etiquetas del repositorio. Con 2,4 mil millones de parámetros, se trata de un modelo denso de tamaño compacto, adecuado para despliegue en hardware de gama media. No se dispone de información sobre el número exacto de capas, dimensión oculta, número de cabezas de atención ni sobre la longitud de contexto nativa, ya que estos datos no aparecen en la información proporcionada.
-
-En cuanto a los datos de entrenamiento, las etiquetas del repositorio enumeran una mezcla extensa de conjuntos de datos: FineWeb-Edu, FineWeb-2, FinePDFs, FinePDFs-Edu, FineWiki, FineMath, Stack-Edu, Nemotron-CC-Math-v1, Nemotron-CC-v2, DCLM-Baseline-1.0, FineWeb2-HQ, Common Pile (comma_v0.1), Dolmino-Mix-1124. Esta combinación sugiere un entrenamiento centrado en texto web de alta calidad, contenido matemático, código y material enciclopédico, con énfasis en cobertura multilingüe europea. No se especifica el número total de tokens procesados, la composición porcentual de la mezcla, ni si se aplicaron etapas de RLHF, DPO o ajuste por instrucciones (el modelo se etiqueta explícitamente como base-model y pretrained).
+Los datos de preentrenamiento estan documentados fuente por fuente: fineweb-edu, fineweb-2, finepdfs, finepdfs-edu, finewiki, finemath, stack-edu, Nemotron-CC-Math-v1, Nemotron-CC-v2, dclm-baseline-1.0, FineWeb2-HQ, comma_v0.1_training_dataset y dolmino-mix-1124, cada uno bajo sus propios terminos. El modelo es de tipo base, sin RLHF ni DPO documentados en esta ficha. El informe tecnico de referencia esta en arXiv:2612.35911.
 
 ## Capacidades
-
-- Generación de texto autoregresiva en inglés, italiano, alemán, español y francés.
-- Razonamiento y conocimiento general derivados del preentrenamiento sobre corpus web, enciclopédicos y matemáticos.
-- Capacidad matemática esperada por la inclusión de FineMath, Nemotron-CC-Math-v1 y Dolmino-Mix en el entrenamiento.
-- Capacidad de generación de código por la presencia de Stack-Edu en la mezcla de datos.
-- Modelo base: no incluye plantilla de chat ni comportamiento de instrucciones por defecto; requiere fine-tuning o prompting few-shot para tareas concretas.
-- Soporte de tool calling / function calling: no disponible de forma nativa (al ser un modelo base, no se documenta).
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo de pensamiento explícito (thinking mode): no disponible.
+- Generacion de texto y continuacion de documentacion en en, it, de, es y fr.
+- Aprendizaje en few-shot: soporta prompts con ejemplos y prefijos.
+- Modelo base de proposito general para adaptacion de dominio y fine-tuning (SFT, preferencia).
+- Ventana de contexto larga de 131.072 tokens verificada parcialmente con RULER (4k, 16k y 32k con puntuaciones 83,0 / 70,0 / 60,1).
+- Capacidad de razonamiento y matematicas: limitada, la model card recomienda no usarlo para aritmetica o matematicas de varios pasos sin trabajo adicional.
+- No esta aloudado y carece de tool calling o function calling entrenados: no es una capacidad de fábrica de este modelo.
+- No soporta agentes ni planificacion multi-paso en uso directo: hay que construirlo mediante fine-tuning.
+- No se documentan capacidades de vision ni audio en esta variante.
+- Variante instruida (Villanova2-2B) para uso conversacional y variante VL para vision-lenguaje, fuera del alcance de esta ficha.
 
 ## Casos de uso
-
-- Fine-tuning supervisado para asistentes en español, italiano, francés o alemán: al ser un modelo base con licencia Apache 2.0, se puede ajustar con datasets propios de instrucciones para crear un asistente especializado en dominio sin restricciones comerciales.
-- Generación aumentada por recuperación (RAG) en entornos europeos: el modelo puede integrarse como generador en pipelines RAG para responder sobre documentación interna en varios idiomas, aprovechando su cobertura multilingüe.
-- Clasificación y etiquetado de texto: tras un ajuste ligero, puede emplearse para tareas de clasificación, análisis de sentimiento o extracción de entidades en corpus multilingües.
-- Generación de código asistida en entornos con requisitos de licencia permisiva: su entrenamiento con Stack-Edu permite adaptarlo como modelo de autocompletado o generación de código en herramientas internas.
-- Investigación en modelos compactos multilingües: sirve como punto de partida para estudiar técnicas de destilación, cuantización o ajuste eficiente en lenguas europeas de recursos medios.
-- Procesamiento de documentación técnica y científica: la inclusión de FinePDFs y FineMath lo hace adecuado para tareas de resumen o extracción sobre PDFs técnicos tras el correspondiente fine-tuning.
-- Despliegue en entornos con recursos limitados: con 2,4 B de parámetros, es viable en GPUs de consumo tras cuantización, lo que facilita prototipado y pruebas locales.
+- Preentrenamiento continuado y adaptacion de dominio: partir de Villanova2-2B-Base para especializarlo en textos legales, medicos o tecnicos en espanol o italiano, aprovechando su ventana de 131k para documentos largos y su licencia Apache 2.0.
+- Fine-tuning supervisado (SFT) para construir asistentes en idiomas europeos: el modelo base es el punto de partida de la variante instruida oficial; se puede afinar con pares instruccion-respuesta en los cinco idiomas del modelo.
+- Procesamiento de corpus legales o administrativas en la UE: la ventana de 131k tokens permite continuar o resumir expedientes y contratos de decenas de miles de tokens sin truncar; Vilanova2-2B-Base como punto de partida para un modelo de sumarizacion especifico.
+- Generacion de codigo como dominio secundario: aunque la model card no lo presenta como especializado en codigo, stack-edu aparece en la mezcla; seria adecuado como base para un fine-tuning especifico de programacion en contextos de autocompletado.
+- Investigacion sobre modelos pequenos multilingues y de contexto largo: el modelo publica pesos y datos, lo que lo hace util para reproducir experimentos sobre scaling laws, longitud de contexto o tecnicas de alignment en un presupuesto reducido.
+- Destilacion de modelos corporativos de mayor tamano: usar Villanova2-2B-Base como estudiante o teacher destilado para generar un modelo compacto con 2.411B de parametros y 131k de contexto, con costes de GPU minimos.
+- Evaluacion de RULER y otras pruebas de contexto largo: es un candidato practico para investigar el comportamiento en ventanas de 32k a 131k tokens con un modelo que cabe en una sola GPU.
 
 ## Benchmarks y rendimiento
+La model card publica solo una comparativa frente al modelo predecesor Villanova-2B-Base-2603, evaluado ambos en la misma suite de 39 benchmarks (5-shot). No hay datos de MMLU, HumanEval, GSM8K ni de otros models en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Villanova-2B-Base-2603 | Villanova2-2B-Base |
+|---|---:|---:|
+| Media 39 benchmarks (5-shot) | 52,28 | 61,56 |
+| RULER @ 4k | 73,3 | 83,0 |
+| RULER @ 16k | 52,8 | 70,0 |
+| RULER @ 32k | 47,0 | 60,1 |
+
+No se han publicado resultados de benchmarks individuales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; los resultados detallados estan en el informe tecnico arXiv:2612.35911.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 2,4 B, en FP16 se requieren aproximadamente 4,8 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits rondaría 2,5-3 GB, y en 4 bits alrededor de 1,5-2 GB. Estas cifras son estimaciones generales, no datos publicados por el autor.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar compatibilidad con GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, así como con A100/H100 para despliegues de mayor throughput, pero no se confirma oficialmente.
-- Cabida en GPU de consumo: probable en modelos con 8 GB o más de VRAM en cuantizaciones de 8 o 4 bits, si bien no está verificado por el autor.
-- Opciones de despliegue: la model card indica compatibilidad con text-generation-inference y endpoints_compatible; también es esperable el uso con transformers, vLLM y llama.cpp tras conversión a GGUF, aunque solo TGI y endpoints están confirmados por las etiquetas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM para inferencia: los pesos completos en bfloat16 ocupan aproximadamente 4,8 GB (el repositorio mide 4,8 GB), por lo que se recomienda GPU con al menos 12 GB de VRAM para inferencia en BF16 con un poco de margen para el KV cache.
+- El modelo cabe holgadamente en GPUs de consumo como RTX 4090 (24 GB) o RTX 4060 Ti / 4070 (12-16 GB). Con cuantizaciones de 8 bits o 4 bits (soporte no documentado explicitamente en la ficha) seria posible en tarjetas de 8 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S y, para uso de consumo, RTX 4090 o RTX 3090. Cabe tambien en una unica GPU de 24 GB.
+- Carga y ejecucion: compatible con transformers (AutoModelForCausalLM) y componentes de TGI (el hub indica text-generation-inference y endpoints_compatible). La model card muestra un ejemplo con device_map="auto" y bfloat16. Tambien es factible convertirlo a GGUF/llama.cpp u Ollama, aunque no aparece en la documentacion del modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano (2.411B) se espera un throughput alto en GPU de consumo para generacion no interactiva, pero no hay medidas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Acceso |
-|---|---|---|---|---|---|
-| Villanova2-2B-Base | ~2,4 B | no disponible | en, it, de, es, fr | Apache 2.0 | Gated |
-| Qwen3 (variantes pequeñas) | ~1,7-4 B según variante | no disponible en esta ficha | multilingüe amplio | Apache 2.0 (según variante) | Abierto |
-| Gemma 2 2B | ~2,6 B | no disponible en esta ficha | multilingüe | Gemma Terms | Abierto con condiciones |
-| SmolLM2 1.7B | ~1,7 B | no disponible en esta ficha | principalmente inglés | Apache 2.0 | Abierto |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---:|---:|---|---|
+| Villanova2-2B-Base | 2,411 B | 131.072 | Apache 2.0 | Este modelo; 5 idiomas, pretrained |
+| Villanova-2B-Base-2603 | ~2 B | 32.768 | Apache 2.0 (asumido por la familia) | Predecesor; 4,4 T tokens; 52,28 en 39 benchmarks |
+| Villanova2-15B-A3B-Base | 15,5 B (3,9 B activos) | 131.072 (compartido) | Apache 2.0 | Version MoE, mayor escala, mismos datos y tokenizador |
+| Qwen3 (2B base) | aproximado 2 B | no disponible en esta ficha | Apache 2.0 | Referencia de arquitectura; no hay metricas comparadas publicadas en esta ficha |
 
-La comparación se limita a datos generales de categoría, ya que no se dispone de benchmarks publicados para Villanova2-2B-Base que permitan contrastar rendimiento real frente a estas alternativas.
+Otros modelos comparables de la misma categoria no aparecen en la informacion disponible. La comparativa oficial publicada por el autor se limita al predecesor Villanova-2B-Base-2603 y a la variante MoE de la misma familia.
 
 ## Limitaciones y advertencias
-
-- Modelo base sin ajuste por instrucciones: no responde de forma fiable a instrucciones directas ni mantiene formato de chat sin fine-tuning previo.
-- Riesgo de alucinación inherente a los modelos de lenguaje preentrenados sobre corpus web; no se documentan mitigaciones específicas.
-- Sesgos potenciales procedentes de los datasets de preentrenamiento (web, enciclopédico, código), sin evaluación de sesgos publicada.
-- Longitud de contexto no documentada: no es posible planificar aplicaciones que dependan de ventanas largas sin verificación empírica.
-- Cobertura lingüística limitada a cinco idiomas (en, it, de, es, fr); no se garantiza rendimiento en otras lenguas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en pipelines de CI/CD.
-- Licencia Apache 2.0: permisiva para uso comercial, pero al ser un modelo base, el usuario asume la responsabilidad sobre el fine-tuning y la evaluación del modelo resultante.
-- Sin información publicada sobre benchmarks, ablaciones o detalles de entrenamiento, lo que dificulta la comparación objetiva con alternativas.
+- Es un modelo base, no instruido: no responde a instrucciones de tipo chat si no se afina; la model card advierte explicitamente que no debe desplegarse como asistente conversacional sin trabajo adicional.
+- La model card desaconseja usos de decision critica o alto riesgo sin alineamiento adicional.
+- Capacidad aritmetica y de matematicas de varios pasos no fiable, segun la propia documentacion.
+- Soporte garantizado solo en ingles, italiano, aleman, espanol y frances; en otros idiomas la calidad no esta asegurada.
+- Riesgo de alucinacion inherente a modelos pretrained sin alignment: no hay RLHF/DPO documentados.
+- Sesgos: la model card no documenta analisis de sesgos, pero al entrenarse con corpus web y educativos (fineweb, finepdfs, stack-edu, etc.) heredara sesgos presentes en esos datos.
+- Restricciones de licencia: los pesos son Apache 2.0, pero los datasets de entrenamiento tienen sus propios terminos, documentados uno a uno; algunos pueden imponer obligaciones adicionales en uso comercial.
+- El reporte tecnico cita arXiv:2612.35911; los resultados publicados para 2603 no son estrictamente comparables por usar una suite distinta segun el autor.
+- Estado del modelo en el Hub: solo 9 descargas y 7 likes en el momento de la ficha, lo que indica traccion limitada y poca validacion independiente.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/VillanovaAI/Villanova2-2B-Base
-- FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- FinePDFs: https://huggingface.co/datasets/HuggingFaceFW/finepdfs
-- FinePDFs-Edu: https://huggingface.co/datasets/HuggingFaceFW/finepdfs-edu
-- FineWiki: https://huggingface.co/datasets/HuggingFaceFW/finewiki
-- FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Stack-Edu: https://huggingface.co/datasets/HuggingFaceTB/stack-edu
-- Nemotron-CC-Math-v1: https://huggingface.co/datasets/nvidia/Nemotron-CC-Math-v1
-- Nemotron-CC-v2: https://huggingface.co/datasets/nvidia/Nemotron-CC-v2
-- DCLM-Baseline-1.0: https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0
-- FineWeb2-HQ: https://huggingface.co/datasets/epfml/FineWeb2-HQ
-- Common Pile (comma_v0.1): https://huggingface.co/datasets/common-pile/comma_v0.1_training_dataset
-- Dolmino-Mix-1124: https://huggingface.co/datasets/allenai/dolmino-mix-1124
+- Hugging Face (modelo): https://huggingface.co/VillanovaAI/Villanova2-2B-Base
+- Variante instruida: https://huggingface.co/VillanovaAI/Villanova2-2B
+- Variante vision-lenguaje: https://huggingface.co/VillanovaAI/Villanova2-2B-VL
+- Variante MoE (base): https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-Base
+- Variante MoE (instruida): https://huggingface.co/VillanovaAI/Villanova2-15B-A3B
+- Variante MoE (vision-lenguaje): https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-VL
+- Informe tecnico: https://arxiv.org/abs/2612.35911
+- Espacio del proyecto VillanovaAI: https://huggingface.co/spaces/VillanovaAI/README
+- Datasets citados (referencias): HuggingFaceFW/fineweb-edu, HuggingFaceFW/fineweb-2, HuggingFaceFW/finepdfs, HuggingFaceFW/finepdfs-edu, HuggingFaceFW/finewiki, HuggingFaceTB/finemath, HuggingFaceTB/stack-edu, nvidia/Nemotron-CC-Math-v1, nvidia/Nemotron-CC-v2, mlfoundations/dclm-baseline-1.0, epfml/FineWeb2-HQ, common-pile/comma_v0.1_training_dataset y allenai/dolmino-mix-1124 (todos en https://huggingface.co/datasets/).

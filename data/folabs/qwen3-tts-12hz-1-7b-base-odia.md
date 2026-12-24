@@ -2,124 +2,111 @@
 
 ## Resumen
 
-Qwen3-TTS-12Hz-1.7B-Base-Odia es un modelo de síntesis de voz (text-to-speech) obtenido por ajuste fino (fine-tuning) del modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base, publicado por el usuario folabs. Su objetivo es dotar al modelo base de capacidad para hablar odia (oriya), un idioma que no estaba en el mapa de lenguas original de Qwen3-TTS. El ajuste añade el odia como nueva entrada en el mapa de lenguas del modelo, bajo el nombre `odia` y en la fila 2158 de control del códec, manteniendo intactas las diez lenguas originales del modelo base.
+Qwen3-TTS-12Hz-1.7B-Base-Odia es un modelo de síntesis de voz (text-to-speech) desarrollado por folabs, consistente en un ajuste fino del modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base para añadir el idioma odia (oriya, código `or`). El modelo conserva los diez idiomas originales del base y añade el odia como nueva entrada en el mapa de idiomas, denominada `odia`, en la fila 2158 del control de codec.
 
-El modelo tiene 1.928.677.440 parámetros totales (aproximadamente 1,93 mil millones) y se distribuye en formato safetensors, con un tamaño de repositorio de 8,4 GB. Está pensado para generar voz en odia a partir de texto escrito en caracteres devanagari, con soporte de clonación de voz mediante audio de referencia. La ficha corresponde a la segunda versión del ajuste, que corrige los problemas de la primera versión (`v1`), en la que el ajuste degradaba el hindi y el inglés del modelo base.
+La relevancia de esta versión (v3) radica en que el odia es un idioma de bajos recursos con escasa cobertura en sistemas TTS comerciales, y este modelo lo habilita mediante ajuste fino supervisado con evaluación cuantitativa. La tercera versión mejora la fluidez de la segunda: reduce los sonidos alargados de 2,9 a 0,8 por minuto, el tiempo de habla de 1,32x a 1,19x respecto a hablantes nativos, y el error de carácter del 16,6% al 13,8%, manteniendo el rendimiento en inglés e hindi sin empeorar.
 
-Su relevancia radica en que demuestra un flujo de trabajo de extensión de lenguas sobre un modelo TTS multilingüe de código abierto con licencia Apache 2.0, y en que publica una evaluación detallada con métricas objetivas (clasificador de idioma, ASR y comparación de duración) frente al modelo base.
+El modelo requiere tres condiciones de uso específicas: escribir el odia en alfabeto devanagari (proporcionando el script `odia_text.py`), solicitar explícitamente el idioma `odia`, y desactivar la entrada de texto en streaming (`non_streaming_mode=True`), ya que el odia necesita más tokens de texto por segundo de habla de los que soporta el modo streaming.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de text-to-speech basado en Qwen3-TTS (arquitectura del modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base; detalles internos de capas no disponibles en la información proporcionada) |
-| Parametros totales | 1.928.677.440 (aproximadamente 1,93 mil millones) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea bfloat16) |
-| Idiomas soportados | Odia (`odia`), hindi (`hi`), inglés (`en`); el modelo base conserva además sus diez lenguas originales |
-| Licencia | Apache 2.0 |
+| Arquitectura | no disponible (modelo de síntesis de voz basado en codec a 12 Hz; arquitectura interna no detallada) |
+| Parametros totales | 1.928.677.440 (~1,93 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo con pesos en safetensors de precisión completa; se usa `bfloat16` en inferencia) |
+| Idiomas soportados | or (odia), hi (hindi), en (inglés); el modelo base soporta además otros diez idiomas no listados aquí |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Libreria | qwen-tts (probado con qwen-tts 0.1.1) |
-| Pipeline | text-to-speech |
-| Modelo base | Qwen/Qwen3-TTS-12Hz-1.7B-Base (relación: finetune) |
-| Tamano del repositorio | 8,4 GB |
-| Datasets de entrenamiento | ai4bharat/indicvoices_r, mythicinfinity/libritts_r |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del modelo Qwen3-TTS-12Hz-1.7B-Base, un sistema de síntesis de voz de 1,7 mil millones de parámetros con representación de audio a 12 Hz. El ajuste añade el odia como nueva entrada en el mapa de lenguas del modelo, denominada `odia`, en la fila 2158 de control del códec; las diez lenguas originales del modelo base conservan sus nombres y filas. El modelo se entrena sobre texto en odia transcrito a caracteres devanagari, que es la forma en que se alimenta al modelo, y requiere indicar explícitamente la lengua `odia` en la generación.
+El modelo es un ajuste fino (finetune) del Qwen3-TTS-12Hz-1.7B-Base, un sistema TTS basado en un codec de audio a 12 Hz. La arquitecura interna del transformer o del decodificador no se detalla en la información proporcionada. El ajuste añade el idioma odia como nueva entrada en el mapa de idiomas del modelo base, en la fila 2158 del control de codec, manteniendo los idiomas originales con sus nombres y filas.
 
-Los datos de entrenamiento provienen de IndicVoices-R Odia, con 59,2 horas de audio de 401 hablantes procedentes de los siete distritos que cubre el corpus (Khordha, Nayagarh, Kandhamal, Dhenkanal, Jajpur, Boudh y Bhadrak), combinados con datos de LibriTTS-R para hindi e inglés. En esta segunda versión, los ejemplos de hindi e inglés mezclados en el entrenamiento son la propia voz del modelo base (generada antes del entrenamiento) en lugar de grabaciones de personas, y constituyen el 30 % de los ejemplos frente al 15 % de la primera versión. Además, cada checkpoint se validó en hindi e inglés durante el entrenamiento. No se dispone de información sobre el número total de tokens de entrenamiento, la composición completa del dataset ni el uso de RLHF o DPO.
+El entrenamiento de la tercera versión se basó en autoentrenamiento sobre la propia salida del modelo: la segunda versión leyó cada frase de entrenamiento de FLEURS Odia seis veces, con voces de hablantes de entrenamiento de FLEURS Odia (embedding de hablante o, en una cuarta parte, un clip de referencia). Cada toma fue evaluada por un reconocedor de voz (Omnilingual ASR CTC 1B), un clasificador de idioma y un medidor de sonidos alargados y tiempo de habla. Se generaron 581 pares de preferencia (máximo dos por frase), donde se prefería la toma fluida (sin sonidos alargados, al menos un 8% más rápida, reconocida como odia y con un error de carácter no superior en más de 3 puntos al mejor de la frase) sobre una más lenta. Los datasets empleados en el ajuste incluyen `ai4bharat/indicvoices_r`, `mythicinfinity/libritts_r` y `google/fleurs`. No se menciona el uso de RLHF o DPO explícitamente.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en odia a partir de texto en caracteres devanagari.
-- Clonación de voz mediante audio de referencia y su transcripción (`generate_voice_clone` con `ref_audio` y `ref_text`).
-- Generación con embeddings de hablante predefinidos (voces de mujer y hombre en la evaluación).
-- Soporte de las lenguas del modelo base (hindi e inglés evaluados explícitamente; el modelo base conserva sus diez lenguas originales).
-- Control explícito de la lengua de salida mediante el parámetro `language` (`odia`, `english`, etc.).
-- Modo no streaming obligatorio para odia (`non_streaming_mode=True`), ya que el odia necesita más tokens de texto por segundo de habla de los que aporta la alimentación en streaming.
-- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la clonación de voz.
+- Síntesis de voz (text-to-speech) en odia, hindi e inglés, con la arquitectura de Qwen3-TTS-12Hz-1.7B-Base.
+- Clonación de voz: permite generar habla en la voz de un hablante de referencia mediante `generate_voice_clone` con un clip de audio de unos segundos y su transcripción.
+- Control de idioma explícito mediante el parámetro `language="odia"`.
+- Generación de audio en streaming (la salida de audio en streaming no se ve afectada por la restricción de entrada de texto).
+- Evaluación de calidad mediante clasificador de idioma y ASR; el modelo mantiene la inteligibilidad en inglés e hindi.
+- No se informa de soporte de tool calling, agentes, visión ni otras capacidades multimodales en la información disponible.
 
 ## Casos de uso
 
-- Audiolibros y lectura de noticias en odia: el modelo puede narrar texto en odia escrito en devanagari, con la salvedad de que en frases de estilo informativo o de lectura misread más palabras que las personas, especialmente nombres propios y préstamos del inglés.
-- Clonación de voz con consentimiento: a partir de unos segundos de audio de referencia y su transcripción, se puede generar voz en odia con el timbre de un hablante concreto; es adecuado para doblaje o locuciones personalizadas siempre que el propietario de la voz lo autorice.
-- Accesibilidad y lectura en voz alta: integración en aplicaciones de lectura de pantalla o asistentes para usuarios de odia, aprovechando que el modelo reconoce el odia como tal en el 98,0 % de los clips de prueba.
-- Generación de contenido multilingüe hindi-inglés-odia: el modelo conserva el rendimiento del base en hindi (100 % de clips reconocidos como hindi, error de caracteres del 1,7 %) y mantiene el error de caracteres en inglés (0,9 %), aunque con peor acento inglés.
-- Investigación en TTS de bajos recursos: sirve como referencia reproducible para extender un modelo TTS multilingüe a una lengua nueva mediante fine-tuning, con evaluación publicada y código de conversión de escritura (`odia_text.py`).
-- Prototipado de voces para productos locales: útil para pruebas internas de locuciones en odia; no obstante, las voces de los contribuyentes del corpus no deben ofrecerse como voces de producto.
-- Evaluación comparativa de sistemas TTS: el modelo publica métricas con clasificador de idioma y ASR que permiten comparar frente al modelo base y frente a grabaciones humanas.
+- Atención al cliente en odia: el modelo puede generar avisos y respuestas habladas en odia para usuarios de ese idioma, un mercado sin cobertura habitual en TTS comerciales, con la ventaja de que el ajuste fue evaluado específicamente con voz femenina y masculina.
+- Accesibilidad y lectura en voz alta: conversión de textos en odia (noticias, documentos, libros) a audio para personas con discapacidad visual o para consumo en movilidad, previa transliteración con `odia_text.py`.
+- Preservación y promoción de lenguas minoritarias: generación de contenido audiovisual en odia (anuncios, podcasts, material educativo) a partir de texto escrito, manteniendo la inteligibilidad medida (96,7% de reconocimiento como odia por clasificador de idioma).
+- Asistentes de voz multilingües para India: integración en asistentes que ya usan el modelo base en hindi e inglés, añadiendo odia sin degradar el rendimiento en las otras lenguas (error de carácter en inglés 0,8%, en hindi 2,0%).
+- Clonación de voz para locutores: reproducción de la voz de un locutor concreto (por ejemplo, un presentador de noticias) en odia, utilizando un clip de referencia de unos segundos.
+- Sistemas de megafonía y anuncios automáticos: generación de avisos públicos en odia para transporte, aeropuertos o instituciones, donde el modelo produce habla inteligible aunque con un error de palabra del 54,7% frente a grabaciones humanas.
+- Evaluación y benchmarking de TTS en lenguas indic: el modelo sirve como referencia reproducible para investigar síntesis en odia, dado que se publican métricas detalladas (error de carácter, error de palabra, sonidos alargados, tiempo de habla).
 
 ## Benchmarks y rendimiento
 
-Evaluación en odia: 100 frases del conjunto de test de FLEURS en odia (ninguna usada en entrenamiento), en tres voces (embedding de mujer, la misma mujer clonada desde un clip de 10 segundos y embedding de hombre), 300 clips por fila. Las palabras se puntúan con Omnilingual ASR 7B (decodificador LLM, con la lengua indicada); "oído como odia" proviene del clasificador de lengua VoxLingua107 ECAPA con una clase de odia añadida; "longitud" es la duración del clip frente a la grabación humana de la misma frase.
+Evaluación en odia (100 frases de test de FLEURS Odia, tres voces, 300 clips por fila; segunda y tercera versión medidas en la misma ejecución):
 
-| Habla | Oído como odia | Error de caracteres | Error de palabras | Longitud | Nunca paró |
-|---|---|---|---|---|---|
-| Grabaciones de personas | 91,0 % | 6,0 % | 23,7 % | 1,00x | |
-| Grabaciones de personas, por el códec del modelo | 82,0 % | 10,6 % | 33,2 % | | |
-| Modelo base, letras devanagari | 1,3 % | 9,6 % | 43,3 % | 0,97x | 0,0 % |
-| Este modelo, `odia` | 98,0 % | 16,5 % | 61,4 % | 1,05x | 0,0 % |
-| Este modelo, sin lengua indicada | 15,0 % | 7,7 % | 40,6 % | 0,99x | 0,0 % |
+| Habla | Sonidos alargados por minuto | Tiempo de habla | Pausas breves por minuto | Error de carácter | Error de palabra | Reconocida como odia | Nunca se detuvo |
+|---|---|---|---|---|---|---|---|
+| Grabaciones de personas | 0,1 | 1,00x | 129 | 6,0% | 23,7% | 91,0% | no disponible |
+| Grabaciones de personas, a través del codec del modelo | 0,4 | 1,06x | 128 | 10,7% | 33,1% | 82,0% | no disponible |
+| Segunda versión (v2), `odia` | 2,9 | 1,32x | 53 | 16,6% | 65,6% | 98,7% | 0,0% |
+| Tercera versión (v3), `odia` | 0,8 | 1,19x | 69 | 13,8% | 54,7% | 96,7% | 0,0% |
 
-El códec marca un techo: las grabaciones humanas codificadas y decodificadas por el códec del modelo ya obtienen un 10,6 % de error de caracteres bajo este juez, aunque suenan bien a un oyente nativo.
+Evaluación en inglés e hindi (100 frases de test de FLEURS por idioma, 3 repeticiones, 600 clips por fila):
 
-Lenguas del modelo base: 50 frases de FLEURS por lengua, en dos de las voces de odia.
-
-| Medida | Modelo base | Este modelo | Grabaciones de personas |
-|---|---|---|---|
-| Hindi oído como hindi (sin lengua indicada) | 98,0 % | 100 % | 94,0 % |
-| Error de caracteres en hindi | 3,0 % | 1,7 % | 4,1 % |
-| Inglés oído como inglés (`english`) | 70,0 % | 47,0 % | 100 % |
-| Error de caracteres en inglés | 0,9 % | 0,9 % | 2,5 % |
-
-El error en hindi del modelo base varió entre dos ejecuciones de esta prueba hasta en la diferencia observada (1,0 % y 3,0 %), por lo que las filas de hindi deben leerse como sin cambios.
-
-Cambios frente a la primera versión (`v1`), con la misma prueba:
-
-| Medida | Primera versión (`v1`) | Esta versión |
+| Medida | Segunda versión | Tercera versión |
 |---|---|---|
-| Odia oído como odia (`odia`) | 98,7 % | 98,0 % |
-| Error de caracteres en odia (`odia`) | 14,4 % | 16,5 % |
-| Error de caracteres en hindi | 6,6 % | 1,7 % |
-| Error de caracteres en inglés | 1,7 % | 0,9 % |
-| Inglés oído como inglés (`english`) | 36,0 % | 47,0 % |
-| Letras devanagari sin lengua indicada, oídas como odia | 51,7 % | 15,0 % |
+| Inglés reconocido como inglés (`english`) | 99,0% | 98,7% |
+| Error de carácter en inglés (`english`) | 0,9% | 0,8% |
+| Hindi reconocido como hindi (sin idioma indicado) | 99,5% | 99,8% |
+| Error de carácter en hindi | 1,9% | 2,0% |
+
+Notas del autor: los cambios en sonidos alargados, tiempo de habla, pausas breves, error de carácter y error de palabra son mayores que lo explicable por azar. El cambio en "reconocida como odia" (98,7% a 96,7%) no se distingue del azar. El codec establece un techo: las propias grabaciones humanas codificadas y decodificadas por el codec ya puntúan un 10,7% de error de carácter bajo el juez. Ningún clip en inglés ni hindi falló en detenerse.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,93 mil millones de parámetros en bfloat16 el peso del modelo ronda los 3,9 GB, a lo que hay que sumar el códec de audio y las cachés de activación (el repositorio ocupa 8,4 GB).
-- GPU recomendadas: no se especifican en la información disponible; el ejemplo de la model card usa `device_map="cuda:0"` con `dtype=torch.bfloat16`.
-- Encaje en GPU de consumo: no confirmado en la información proporcionada; por tamaño de parámetros es plausible en GPU de consumo con suficiente VRAM en bfloat16, pero no hay dato oficial.
-- Opciones de despliegue: librería `qwen-tts` (probado con la versión 0.1.1); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; sí se indica que el modo streaming de texto no es compatible con odia y debe desactivarse (`non_streaming_mode=True`).
+- VRAM estimada: 1.928.677.440 parámetros. En `bfloat16` (configuración usada en el ejemplo del autor) los pesos ocupan unos 3,9 GB; con overhead de inferencia conviene prever entre 5 y 8 GB de VRAM.
+- GPU recomendadas: el script de ejemplo usa `device_map="cuda:0"` con `dtype=torch.bfloat16`; cabe holgadamente en GPUs consumer como RTX 4090, RTX 4080, RTX 3090 o RTX 3070 (8 GB o más). GPUs de centro de datos (A100, H100, L40, H20) sobran.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 8 GB de VRAM en bfloat16.
+- Opciones de despliegue: librería `qwen-tts` (probada con la versión 0.1.1); el autor menciona `superrabbit_language.json` para sistemas de serving. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no se proporcionan cifras. Como referencia del cálculo, el tamaño del repo es de 12,3 GB, coherente con pesos en bfloat16 junto con archivos auxiliares. La inferencia debe hacerse con la entrada de texto en modo no streaming (`non_streaming_mode=True`) para el idioma odia; el streaming de audio de salida sigue disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| folabs/Qwen3-TTS-12Hz-1.7B-Base-Odia | 1,93 mil millones | No disponible | Odia, hindi, inglés (más las diez lenguas del base) | Apache 2.0 | Hugging Face, 48 descargas, 0 likes |
-| Qwen/Qwen3-TTS-12Hz-1.7B-Base | 1,7 mil millones (según nombre) | No disponible | Diez lenguas originales; sin odia | Apache 2.0 (según el modelo derivado) | Hugging Face (modelo base) |
-| Primera versión (`v1`) del ajuste | 1,93 mil millones | No disponible | Odia, hindi, inglés | Apache 2.0 | Tag `v1` en el mismo repositorio |
+No se dispone de datos de otros modelos de TTS en odia en la información proporcionada. La comparativa más directa es contra la versión anterior del mismo ajuste y el modelo base:
 
-Frente al modelo base, este ajuste añade odia (98,0 % de clips oídos como odia frente a 1,3 % del base) a costa de un mayor error de caracteres en odia (16,5 % frente a 9,6 %) y de un peor acento inglés (47 % frente a 70 % oído como inglés). Frente a `v1`, sacrifica algo de precisión en odia (16,5 % frente a 14,4 % de error de caracteres) para recuperar el hindi y el inglés del modelo base. No se dispone de comparación con otros sistemas TTS en odia.
+| Modelo | Parametros | Idiomas | Licencia | Error de carácter en odia | Error de palabra en odia | Reconocida como odia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| folabs/Qwen3-TTS-12Hz-1.7B-Base-Odia (v3) | ~1,93B | or, hi, en (+ diez del base) | Apache 2.0 | 13,8% | 54,7% | 96,7% | Hugging Face, tags `v1`/`v2`/`v3` |
+| folabs/Qwen3-TTS-12Hz-1.7B-Base-Odia (v2, tag `v2`) | ~1,93B | or, hi, en | Apache 2.0 | 16,6% | 65,6% | 98,7% | Hugging Face, tag `v2` |
+| Qwen/Qwen3-TTS-12Hz-1.7B-Base | ~1,93B | diez idiomas del base (sólo odia no soportado; en odia no es inteligible) | no disponible en la información | no aplica | no aplica | no aplica | Hugging Face |
+
+El modelo base, según el autor, al recibir odia en su script original habla de forma no inteligible; se requiere la transliteración a devanagari y el ajuste fino para obtener odia utilizable.
 
 ## Limitaciones y advertencias
 
-- Fluidez en odia: un oyente nativo juzgó el acento bueno, pero el habla lenta, con algunas palabras entrecortadas o alargadas; en las frases de prueba los clips duran un 5 % más que las grabaciones humanas.
-- Palabras: misread más palabras en odia que las personas en frases de lectura de estilo informativo, que contienen nombres propios y préstamos del inglés ausentes del habla conversacional de entrenamiento.
-- Acento inglés: el inglés hablado con estas voces suena menos inglés que en el modelo base (47 % de clips oídos como inglés frente al 70 %).
-- Sin streaming de texto: el odia necesita más tokens de texto por segundo de habla de los que aporta la alimentación en streaming; hay que usar `non_streaming_mode=True`.
-- Formato de entrada obligatorio: el texto en odia debe escribirse en caracteres devanagari (la utilidad `odia_text.py` del repositorio hace la conversión) y debe indicarse la lengua `odia`; sin ella, el modelo lee las letras devanagari como hindi.
-- Voces: el habla de entrenamiento proviene de contribuyentes de crowdsourcing; sus voces no deben ofrecerse como voces de producto y solo debe clonarse una voz con el consentimiento de su propietario.
-- Licencia Apache 2.0: permite uso comercial, pero las restricciones anteriores sobre las voces de los contribuyentes siguen aplicando.
-- Riesgo de alucinación y sesgos: no se documentan sesgos específicos ni tasas de alucinación en la información disponible; la evaluación se limita a 100 frases de FLEURS en odia y 50 por lengua en hindi e inglés.
+- El odia debe escribirse en alfabeto devanagari, letra a letra, con `odia_text.py` (solo librería estándar). Si se pasa en script odia, la salida es como la del modelo base y no es inteligible.
+- Obligatorio indicar `language="odia"`; en caso contrario el modelo lee el devanagari como hindi.
+- Obligatorio `non_streaming_mode=True` para la entrada de texto en odia; el streaming de texto no lleva suficientes tokens por segundo de habla para este idioma. El streaming del audio de salida no se ve afectado.
+- El error de palabra en odia (54,7%) sigue siendo considerablemente superior al de grabaciones humanas (23,7%); el modelo es inteligible pero no de calidad de locución humana.
+- Techo del codec: las grabaciones humanas a través del codec del modelo ya dan un 10,7% de error de carácter, lo que limita la medición de calidad real para un oyente nativo.
+- El reconocimiento como odia empeoró de 98,7% a 96,7% respecto a la versión anterior, cambio no distinguible del azar estadísticamente.
+- Los cambios se validaron frente a la versión anterior en inglés e hindi con intervalos de confianza del 95% acotados (1 punto de error de carácter y 5 puntos de "reconocida como el idioma"); no se detalla el rendimiento en el resto de los diez idiomas del base.
+- Licencia Apache 2.0: permite uso comercial y modificación, con las obligaciones estándar de atribución y aviso; el modelo base Qwen es de Qwen y debe verificarse su licencia y términos de uso aplicables.
+- No se informa de sesgos específicos del ajuste; el reconocimiento de hablantes se basa en FLEURS Odia (voces de entrenamiento) y el rendimiento puede degradarse fuera de ese dominio (ruido, acentos, habla espontánea).
+- Requiere la librería `qwen-tts` 0.1.1 (versión probada); no se documenta compatibilidad con otras versiones ni con otros runtimes.
+- No hay datos públicos de latencia, throughput ni consumo de VRAM medidos; las estimaciones de hardware son deducidas del tamaño de parámetros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/folabs/Qwen3-TTS-12Hz-1.7B-Base-Odia
-- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
-- Dataset IndicVoices-R: https://huggingface.co/datasets/ai4bharat/indicvoices_r
-- Dataset LibriTTS-R (mythicinfinity): https://huggingface.co/datasets/mythicinfinity/libritts_r
+- [Modelo en Hugging Face](https://huggingface.co/folabs/Qwen3-TTS-12Hz-1.7B-Base-Odia)
+- [Modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+- [Dataset ai4bharat/indicvoices_r](https://huggingface.co/datasets/ai4bharat/indicvoices_r)
+- [Dataset mythicinfinity/libritts_r](https://huggingface.co/datasets/mythicinfinity/libritts_r)
+- [Dataset google/fleurs](https://huggingface.co/datasets/google/fleurs)
+- Scripts y archivos incluidos en el repositorio: `odia_text.py` (transliteración odia a devanagari), `superrabbit_language.json` (configuración de idioma para serving), `generation_config.json` (ajustes de muestreo).

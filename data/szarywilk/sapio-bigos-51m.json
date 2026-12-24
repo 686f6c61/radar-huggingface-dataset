@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Szarywilk/SAPIO-BIGOS-51M",
+  "slug": "szarywilk-sapio-bigos-51m",
+  "author": "Szarywilk",
+  "url": "https://huggingface.co/Szarywilk/SAPIO-BIGOS-51M",
+  "created_at": "2026-12-24T10:19:45.000Z",
+  "updated_at": "2026-12-24T10:19:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "small-language-model",
+    "en",
+    "dataset:HuggingFaceTB/cosmopedia",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 50865152,
+  "parameters_human": "50.9M",
+  "storage_bytes": 203464832,
+  "storage_human": "203 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,93 +2,102 @@
 
 ## Resumen
 
-Uhead-triviaqa-heads es una colección de diez cabezas de incertidumbre (uncertainty heads) de pequeño tamaño publicadas por el colectivo honesty-alignment. No es un modelo generativo: son clasificadores auxiliares que se acoplan a un LLM congelado (Llama-3.1-8B-Instruct o Qwen2.5-7B-Instruct) y emiten un único logit por respuesta generada, donde un valor más alto indica mayor probabilidad de alucinación. Cada cabeza se entrena sobre las respuestas de TriviaQA producidas por un generador concreto, usando la atención y las probabilidades de token de ese mismo generador.
+UHead TriviaQA Heads es una colección de doce detectores de alucinación (cada uno de entre 8,5 y 20,7 millones de parámetros) desarrollados por la organización honesty-alignment para cuantificar la incertidumbre de respuestas generadas por modelos grandes. No es un modelo generativo: es un conjunto de cabezas de predicción que consumen las atenciones y las probabilidades de tokens de un generador concreto (Llama-3.1-8B-Instruct o Qwen2.5-7B-Instruct) y producen un único logit por respuesta, donde un valor mayor indica mayor probabilidad de alucinación.
 
-La relevancia práctica es que permite cuantificar la incertidumbre a nivel de afirmación (claim-level) con un coste computacional mínimo: las cabezas tienen entre 8,5 y 14,4 millones de parámetros, frente a los 7-8 mil millones del modelo base. Se integran en el framework lm-polygraph como estimador externo y están pensadas para detección de alucinaciones en pipelines de generación aumentada por recuperación (RAG) o en sistemas de respuesta a preguntas.
+Cada cabeza se entrena sobre un subconjunto de 8.000 preguntas de TriviaQA (`rc.nocontext`, split de entrenamiento) respondidas por un generador y un prompt específicos (TruthRL, AfH con verbo de confianza, AfH absoluto o prompt plano). La arquitectura sigue el esquema claim-level de `llm-uncertainty-head` y se integra como estimador externo en la librería lm-polygraph. Su relevancia radica en que permite detectar respuestas correctas o inventadas a nivel de afirmación con un coste de inferencia mínimo, usando señales internas del propio modelo generador.
 
-El repositorio ocupa 0,4 GB e incluye diez subcarpetas, cada una con `model.safetensors` y `config.json`. La licencia es MIT. No se han publicado resultados de benchmarks en la información disponible.
+El repositorio ocupa 1,4 GB en total (pesos en `safetensors` más `config.json` por carpeta), está publicado bajo licencia MIT y se actualizó por última vez el 23 de diciembre de 2026. La versión actual de entrenamiento es la v5; las versiones v3 y v4 permanecen accesibles en el historial de commits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de clasificación claim-level sobre features de atención y probabilidades top-4 de un LLM congelado (llm-uncertainty-head) |
-| Parametros totales | 8,5M a 14,4M por cabeza (según variante) |
+| Arquitectura | Cabezas de predicción claim-level sobre features de atención y probabilidades top-4 del generador (esquema `llm-uncertainty-head`) |
+| Parametros totales | Entre 8,5M y 20,7M por cabeza (12 cabezas en el repositorio) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del generador base) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible (heredada del generador: Llama-3.1-8B-Instruct y Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | No disponible; el README indica float16 para Llama y bfloat16 para Qwen durante el entrenamiento y la evaluación |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (+ config.json por carpeta) |
-| Modelos base | meta-llama/Llama-3.1-8B-Instruct, Qwen/Qwen2.5-7B-Instruct |
-| Dataset de entrenamiento | mandarjoshi/trivia_qa |
-| Precisión de inferencia | float16 (Llama), bfloat16 (Qwen) |
+| Formato de pesos | safetensors (`model.safetensors` + `config.json` por carpeta) |
 
 ## Arquitectura y entrenamiento
 
-Cada cabeza es un clasificador pequeño que consume dos tipos de features calculados sobre los tokens generados (t = 0..n-1, siendo el último EOS). Por un lado, la atención teacher-forced de cada posición sobre sí misma para todas las cabezas y capas del transformer (ventana de atención 1, layout (heads, layers) con las capas variando más rápido). Por otro, las cuatro probabilidades más altas de la distribución que predice cada token, ordenadas. La cabeza puntúa únicamente los tokens de la afirmación (claim tokens): los tokens no especiales de la respuesta, que en el caso de TruthRL son solo los posteriores a la etiqueta think de cierre.
+Cada cabeza es una red pequeña que recibe, para cada token generado `t = 0..n-1` (incluido el token EOS), las atenciones teacher-forced de la posición que predice ese token hacia sí misma (ventana de atención 1) para todas las cabezas y capas, junto con las cuatro probabilidades más altas de la distribución que predice `t`. El layout de la ventana es (window, heads, layers) con las capas variando más rápido; `llama_plain_base` usa una ventana de 5 (el propio token y los 4 anteriores), configurable mediante `features.attention_window` en `config.json`. El puntuado se restringe a los tokens de la afirmación (tokens de respuesta no especiales); en los generadores TruthRL son solo los tokens posteriores a la etiqueta think de cierre.
 
-El entrenamiento usa TriviaQA con respuestas del generador y prompt indicados, con etiqueta 1 − corrección y excluyendo las negativas a responder. Se seleccionan 48 configuraciones mediante validación cruzada de 5 folds agrupada por pregunta, optimizando PRR (precision-recall ratio). La cabeza final se entrena con todo TriviaQA, con partición 90/10 agrupada por pregunta y early stopping sobre PRR de validación. Las diez variantes cubren dos generadores (Llama-3.1-8B-Instruct y Qwen2.5-7B-Instruct), tres prompts (plain, AfH y TruthRL) y dos orígenes (base frente a fine-tuned con un verificador Llama-3.3-70B-Instruct).
+El entrenamiento v5 emplea 8.000 preguntas de TriviaQA `rc.nocontext` train (subconjunto aleatorio con semilla 0 de las 10.000 usadas en v4), muestreadas tras excluir todas las preguntas de los subconjuntos de entrenamiento de AfH (`triviaqa_7b/13b/70b.jsonl`) y cualquier pregunta presente en la validación de TriviaQA, de modo que ni los generadores ajustados ni el conjunto de evaluación las han visto. La etiqueta es `1 − corrección` y se excluyen los rechazos. La selección de configuración explora 48 configuraciones mediante validación cruzada de 5 folds agrupada por pregunta, optimizando PRR (precision-recall ratio). La cabeza final se entrena con las 8.000 preguntas con partición 90/10 agrupada por pregunta y early stopping sobre PRR de validación. La evaluación cubre TriviaQA validation (indomain), BioASQ, PopQA y TruthfulQA. Once de las doce cabezas reproducen el PRR de test dentro de 2e-5; `qwen_truthrl_base` difiere por no determinismo de GPU (correlación de puntuaciones 0,998, diferencia de PRR inferior a 0,007).
+
+El repositorio incluye las doce cabezas: seis para Llama (`llama_truthrl_ft` 8,9M, `llama_truthrl_base` 8,9M, `llama_afh_ft` 14,4M, `llama_afh_base` 8,9M, `llama_afhabs_ft` 8,9M, `llama_plain_base` 20,7M) y seis para Qwen (`qwen_truthrl_ft`, `qwen_truthrl_base`, `qwen_afh_ft`, `qwen_afh_base`, `qwen_afhabs_ft`, `qwen_plain_base`, todas de 8,5M).
 
 ## Capacidades
 
-- Puntuación de incertidumbre a nivel de afirmación: devuelve un logit crudo donde mayor valor implica mayor probabilidad de alucinación.
-- Detección de alucinaciones en respuestas generadas por Llama-3.1-8B-Instruct y Qwen2.5-7B-Instruct.
-- Integración con lm-polygraph mediante el estimador externo `uhead_estimator.py`.
-- Uso de features de atención interna y probabilidades top-4 del generador, sin necesidad de muestreo múltiple.
-- Evaluación out-of-domain documentada por el autor sobre BioASQ, PopQA y TruthfulQA (las cabezas publicadas son las que produjeron esas puntuaciones).
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es un módulo de scoring.
-- Capacidades multilingües: no disponibles.
+- Detección de alucinaciones a nivel de afirmación: devuelve un logit por respuesta donde un valor mayor implica mayor probabilidad de error.
+- Cuantificación de incertidumbre sobre respuestas generadas por Llama-3.1-8B-Instruct y Qwen2.5-7B-Instruct.
+- Soporte de dos generadores por prompt: TruthRL, AfH con verbo de confianza, AfH absoluto y prompt plano.
+- Integración con lm-polygraph mediante el estimador externo `uhead_estimator.py`, que consume `forwardpass_attention_weights` y `greedy_log_probs`.
+- Compatibilidad con el backend de Hugging Face en modo de atención eager y `batch_size=1`.
+- Extracción de features por token: atención self de todos los heads × layers (ventana configurable) y probabilidades top-4.
+- Evaluación multiconjunto frente a TriviaQA, BioASQ, PopQA y TruthfulQA.
+- No genera texto, no soporta tool calling ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Filtrado de respuestas en sistemas RAG: ejecutar el generador y pasar la respuesta por la cabeza correspondiente para descartar o marcar las respuestas con logit alto antes de mostrarlas al usuario.
-- Control de calidad en pipelines de anotación: puntuar respuestas automáticas de TriviaQA u otros conjuntos de preguntas y derivar a revisión humana las que superen un umbral de incertidumbre.
-- Enrutado a un verificador más caro: usar el logit de la cabeza como señal barata para decidir cuándo invocar un modelo verificador de mayor tamaño, reduciendo coste medio por consulta.
-- Monitorización en producción: registrar la distribución de puntuaciones de incertidumbre por modelo y dominio para detectar derivas en la tasa de alucinación.
-- Investigación en alineación y honestidad: comparar el comportamiento de las variantes base frente a fine-tuned (TruthRL, AfH) para estudiar cómo el ajuste afecta a la calibración.
-- Evaluación comparativa de generadores: al existir cabezas para Llama y Qwen con el mismo protocolo, permite contrastar la fiabilidad de ambos modelos sobre el mismo conjunto de preguntas.
+- Filtrado en producción de respuestas generadas por Llama-3.1-8B-Instruct o Qwen2.5-7B-Instruct: ejecutar el generador con atención eager, extraer las features indicadas y puntuar la respuesta; los logits por encima de un umbral se derivan a revisión humana o se sustituyen por una respuesta segura.
+- Evaluación offline de modelos de preguntas y respuestas: integrar el estimador en lm-polygraph para calcular métricas de detección (PRR, AUROC) sobre conjuntos como TriviaQA, BioASQ, PopQA o TruthfulQA antes de desplegar un generador.
+- Selección de modelo generador en desarrollo: comparar el PRR de las cabezas Llama frente a las Qwen sobre el mismo conjunto para decidir qué generador produce menos alucinaciones en el dominio de interés.
+- Monitorización de pipelines RAG: detectar respuestas no respaldadas por el contexto antes de mostrarlas al usuario, usando el logit de la cabeza como señal de riesgo.
+- Investigación en calibración: usar el repositorio (v3, v4 y v5 accesibles) para reproducir el entrenamiento con 8.000 preguntas y comparar variantes de prompts y selección de configuración.
+- Detección de respuestas inventadas en agentes multi-paso: puntuar cada afirmación producida por el modelo y abortar o corregir el paso cuando el logit supere el umbral, limitando la propagación de errores.
+- Auditoría de sistemas de atención al cliente: cantidad de respuestas fuera de política o factualmente incorrectas usando las cabezas sobre tráfico real con el generador al que se entrenaron.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que estas cabezas exactas generaron las puntuaciones out-of-domain sobre BioASQ, PopQA y TruthfulQA, pero no incluye cifras.
+No se han publicado resultados numéricos de benchmarks en la información disponible. El README menciona que todas las doce cabezas se evalúan sobre TriviaQA validation, BioASQ, PopQA y TruthfulQA, y recoge afinidades de reproducibilidad (PRR dentro de 2e-5 en 11 de 12 cabezas), pero no tabula los valores de PRR, AUROC ni otras métricas en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM para las cabezas: despreciable (8,5-14,4M de parámetros, del orden de decenas de MB en float16).
-- VRAM dominante: la del generador base, es decir, Llama-3.1-8B-Instruct o Qwen2.5-7B-Instruct (aproximadamente 16 GB en float16/bfloat16, más overhead de activaciones y KV cache).
-- GPU recomendadas: A100, H100 o L40S para el generador; en consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) permiten alojar el generador de 7-8B en precisión nativa.
-- Requisito crítico: backend de Hugging Face con atención eager, ya que el estimador necesita `forwardpass_attention_weights`; no es compatible con implementaciones que no expongan las matrices de atención.
-- Restricción de batching: `batch_size=1` obligatorio, porque con lotes mayores `AttentionForwardPassCalculator` pasa prompts con padding por la izquierda sin máscara de atención.
-- Opciones de despliegue: lm-polygraph con el estimador `uhead_estimator`; vLLM, llama.cpp u Ollama no sirven para estas cabezas porque no exponen las features de atención requeridas.
-- Latencia y throughput: no disponibles.
+- VRAM de la cabeza: entre 8,5M y 20,7M de parámetros en float16 o bfloat16, del orden de decenas de MB; cabe en cualquier GPU orientada a inferencia.
+- VRAM dominante: la del generador (Llama-3.1-8B-Instruct o Qwen2.5-7B-Instruct); en float16 el modelo de 8B requiere aproximadamente 16-18 GB, por lo que caben en A100, H100, A10G, L40S o una RTX 4090 de 24 GB.
+- Consume: las cabezas funcionan en GPU consumer, pero el generador de 8B en float16 no cabe en GPUs de 8-12 GB sin cuantización.
+- Despliegue: la integración descrita es mediante lm-polygraph con backend de Hugging Face y atención eager; no se indican recetas para vLLM, llama.cpp, Ollama ni TGI, ni siquiera existen formatos GGUF para las cabezas.
+- Restricción práctica: requiere `batch_size=1`, ya que con lotes mayores `AttentionForwardPassCalculator` pasa prompts con padding a la izquierda sin máscara de atención.
+- Latencia y throughput: no disponibles; no obstante, el coste añadido de la cabeza es mínimo comparado con el pase del generador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| uhead-triviaqa-heads | Cabezas de incertidumbre sobre Llama/Qwen | 8,5M-14,4M por cabeza | No disponible | MIT | Hugging Face |
-| Semantic entropy (lm-polygraph) | Estimador de incertidumbre por muestreo | No aplica | No disponible | Según implementación | Librería |
-| Secuencia de log-probs (lm-polygraph) | Estimador de incertidumbre basado en probabilidades | No aplica | No disponible | Según implementación | Librería |
+| UHead TriviaQA Heads (este) | Cabezas de detección de alucinación sobre Llama-3.1-8B / Qwen2.5-7B | 8,5M–20,7M por cabeza | Heredado del generador | MIT | Integración nativa con lm-polygraph; 12 cabezas para 2 generadores y 4 prompts |
+| UAligner / other uncertainty heads (`llm-uncertainty-head` claim-level) | Cabezas de incertidumbre | No disponible | No disponible | No disponible | Arquitectura de referencia del proyecto IINemo; UHead se entrena sobre TriviaQA |
+| Detectores basados en log-probs (p. ej. estimadores de lm-polygraph) | Métodos sin entrenamiento | 0 (usan la distribución del generador) | Heredado del generador | Según librería | Comparativa lógica: UHead añade atenciones y entrenamiento supervisado; no se incluyen enlaces ni resultados numéricos |
+| Detectores trained como clasificadores de secuencia (p. ej. modelos de abstención tipo "I don't know") | Clasificadores supervisados | Millones a miles de millones | Del generador | Variable | Requieren datos etiquetados y son menos ligeros que una cabeza de 8,5M |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de una comparativa con métricas cuantitativas porque el material no publica resultados tabulados ni modelos alternativos concretos con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Las cabezas están entrenadas específicamente sobre respuestas de TriviaQA de un generador concreto; su calibración puede degradarse al aplicarlas a otros dominios, prompts o modelos.
-- El logit no es una probabilidad calibrada: requiere elegir un umbral empírico para cada caso de uso.
-- Solo cubren Llama-3.1-8B-Instruct y Qwen2.5-7B-Instruct; no son transferibles a otros generadores sin reentrenamiento.
-- Dependen de atención eager y batch_size=1, lo que limita el throughput en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación externa publicada.
-- Riesgo de alucinación del propio estimador: puede clasificar como fiable una respuesta incorrecta o viceversa; la model card no reporta tasas de error.
-- Sesgos: no documentados en la información disponible.
-- Licencia MIT: permite uso comercial, pero conviene verificar las licencias de los modelos base (Llama-3.1 y Qwen2.5) antes de desplegar en producción.
-- Idiomas soportados no especificados; TriviaQA es predominantemente en inglés, por lo que el comportamiento en castellano es incierto.
+- Especialización por generador y prompt: cada cabeza está entrenada para un generador y un prompt concretos (TruthRL, AfH, AfH absoluto o plano); usarla con otro modelo o plantilla invalida sus puntuaciones.
+- Dominio restringido: el entrenamiento se limita a TriviaQA `rc.nocontext`; el README indica evaluación en BioASQ, PopQA y TruthfulQA, pero no se publican aquí las cifras de generalización.
+- Dependencia de implementación: requiere extracción con atención eager y `batch_size=1`; con lotes mayores o atención flash no se garantiza la misma distribución de features.
+- Las features de TruthRL solo puntúan los tokens posteriores a la etiqueta think de cierre; respuestas sin esa estructura pueden puntuarse de forma incompleta.
+- Sesgos: no se documentan análisis de sesgo; al depender del generador, hereda sesgos de Llama-3.1-8B-Instruct y Qwen2.5-7B-Instruct.
+- Riesgo de falsos positivos y negativos: el umbral no está calibrado en el material y se desconoce en qué rango de logits conviene actuar.
+- Uso comercial: licencia MIT del repositorio; el uso combinado con el generador base queda sujeto a la licencia de cada generador (no detallada en el README).
+- Idiomas: no se documentan idiomas soportados; los datos de entrenamiento son en inglés (TriviaQA).
+- No apto para generación de texto ni para tareas distintas de la detección de alucinación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/honesty-alignment/uhead-triviaqa-heads
-- Repositorio llm-uncertainty-head: https://github.com/IINemo/llm-uncertainty-head
-- Dataset TriviaQA: https://huggingface.co/datasets/mandarjoshi/trivia_qa
-- Modelo base Llama-3.1-8B-Instruct: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Repositorio de la arquitectura de cabezas: https://github.com/IINemo/llm-uncertainty-head
+- Dataset: https://huggingface.co/datasets/mandarjoshi/trivia_qa
+- Modelo base (Llama): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Generadores referenciados en el README (repos de honesty-alignment):
+  - https://huggingface.co/honesty-alignment/TruthRL__TriviaQA__Llama-3.1-8B-Instruct__Llama-3.3-70B-Instruct_verifier
+  - https://huggingface.co/honesty-alignment/AfH_confidence_verb__TriviaQA__Llama-3.1-8B-Instruct
+  - https://huggingface.co/honesty-alignment/AfH_absolute__TriviaQA__Llama-3.1-8B-Instruct
+  - https://huggingface.co/honesty-alignment/TruthRL__TriviaQA__Qwen2.5-7B-Instruct__Llama-3.3-70B-Instruct_verifier
+  - https://huggingface.co/honesty-alignment/AfH_confidence_verb__TriviaQA__Qwen2.5-7B-Instruct
+  - https://huggingface.co/honesty-alignment/AfH_absolute__TriviaQA__Qwen2.5-7B-Instruct
+- Commits de versiones anteriores: v4 `5677607a`, v3 `082c6f22` en el historial de https://huggingface.co/honesty-alignment/uhead-triviaqa-heads

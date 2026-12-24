@@ -2,84 +2,85 @@
 
 ## Resumen
 
-`zet-1.0-png` es un modelo de generación de imagen a partir de texto (text-to-image) de la familia "zet", publicado por el usuario `dryson` en Hugging Face. Según su model card, está diseñado como un modelo de imagen condicionado por descripción textual (caption-conditioned), con un stack de condicionamiento de texto basado en `google/t5gemma-2-270m-270m` y un decodificador de imagen entrenado con pares imagen-caption.
+`zet-1.0-png` es un modelo de difusion texto-a-imagen compacto de la familia zet, publicado por el usuario dryson en Hugging Face. Se ha obtenido mediante fine-tuning con un adaptador LoRA (rango 8) sobre el UNet de `stabilityai/sd-turbo`, seguido de la fusion del adaptador en un pipeline `StableDiffusionPipeline` autonomo. El codificador de texto es `openai/clip-vit-large-patch14` de OpenAI.
 
-El repositorio, creado en diciembre de 2026, tiene un tamaño de 0.0 GB y actualmente solo publica la model card y la identidad visual del proyecto: no incluye pesos entrenados ni artefactos de inferencia. La model card indica una escala de entrenamiento de aproximadamente 1 millón de tokens de caption y declara licencia Apache-2.0, con la licencia del codificador de texto upstream aplicable.
+El modelo resuelve la generacion de imagenes a partir de descripciones textuales con muy pocos pasos de inferencia (4 pasos en el ejemplo oficial, con `guidance_scale=0.0`), lo que lo hace adecuado para prototipado rapido en GPU de consumo. El repositorio ocupa 2,6 GB e incluye tanto el pipeline fusionado como el adaptador LoRA original.
 
-Su relevancia es limitada en el estado actual: se trata de un anuncio de modelo sin artefactos descargables, por lo que no es utilizable en producción ni evaluable de forma directa. Se documenta aquí como referencia de un proyecto en fase temprana.
+Su relevancia es limitada pero practica: al derivar de SD-Turbo y empaquetarse como pipeline independiente con el encoder CLIP incluido, se carga directamente con `diffusers` sin cableado adicional, lo que simplifica la experimentacion. El entrenamiento se realizo sobre solo 60 pares imagen-caption a 512x512, por lo que el ajuste de estilo es muy acotado y la calidad general hereda la del checkpoint base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador de imagen condicionado por texto; codificador de texto T5Gemma (`google/t5gemma-2-270m-270m`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (sujeta a la licencia del codificador de texto upstream) |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; librería declarada: diffusers) |
+| Arquitectura | Difusion (UNet) sobre SD-Turbo con adaptador LoRA fusionado; codificador de texto CLIP ViT-L/14 |
+| Parametros totales | no disponible (repo de 2,6 GB; pesos UNet + CLIP en safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; el limite practico es el de tokens del encoder CLIP) |
+| Tipos de cuantizacion | no disponible (el ejemplo oficial usa float16) |
+| Idiomas soportados | no disponible (prompts en texto; el ejemplo de la model card esta en ingles) |
+| Licencia | Apache-2.0 (las licencias upstream siguen aplicando) |
+| Formato de pesos | safetensors (carpetas `diffusion/` y `lora/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de dos componentes: un codificador de texto T5Gemma (`google/t5gemma-2-270m-270m`) que transforma el prompt en representaciones condicionantes, y un decodificador de imagen entrenado sobre pares imagen-caption que genera la imagen a partir de esas representaciones. La model card menciona además como codificador de texto `ponpoke/flux2-klein-4b-uncensored-text-encoder`, lo que introduce una aparente discrepancia con la referencia a T5Gemma; no se aclara en la información disponible cuál de los dos se usa efectivamente.
+El modelo parte de `stabilityai/sd-turbo`, un checkpoint de difusion condicionada por texto disenado para generacion en pocos pasos. Sobre el UNet se aplico un adaptador LoRA de rango 8 durante 100 pasos con tasa de aprendizaje 1e-4, y posteriormente se fusiono en un `StableDiffusionPipeline` autonomo. El codificador de texto es `openai/clip-vit-large-patch14`.
 
-La escala de entrenamiento declarada es de aproximadamente 1 millón de tokens de caption. No se especifica la composición del dataset, el número de pasos, la resolución de las imágenes, ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se detalla la arquitectura interna del decodificador (difusión, transformer, etc.), más allá de la etiqueta `diffusers` y el pipeline `text-to-image`.
+El conjunto de entrenamiento fue muy reducido: 60 ejemplos de imagen-caption en alta resolucion, reescalados y recortados a 512x512. Las captions se expandieron con un modelo de instrucciones alojado antes del entrenamiento; los nombres del dataset no se listan por peticion del autor. La perdida final registrada es aproximadamente 0,11. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de imagen a partir de prompt textual (pipeline `text-to-image`).
-- Condicionamiento mediante codificador de texto T5Gemma (270M de parámetros por componente, según el identificador del modelo referenciado).
-- Integración prevista con la librería `diffusers`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento.
-- Capacidades multilingües: no disponibles.
+- Generacion de imagenes texto-a-imagen a 512x512 con pocos pasos de inferencia (el ejemplo oficial usa 4 pasos y `guidance_scale=0.0`).
+- Carga directa como `StableDiffusionPipeline` con `diffusers` desde la subcarpeta `diffusion/`.
+- Adaptador LoRA independiente disponible en la subcarpeta `lora/` junto con su tokenizer.
+- Codificador de texto CLIP ViT-L/14 incluido en el bundle.
+- Galeria de cinco imagenes de muestra incluidas en el repositorio para previsualizar el estilo.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo thinking.
 
 ## Casos de uso
 
-- Prototipado de generación de imágenes condicionada por caption: el modelo podría emplearse para explorar la generación de imágenes a partir de descripciones textuales una vez se publiquen los pesos, usando el pipeline `text-to-image` de `diffusers`.
-- Investigación sobre codificadores de texto en modelos de imagen: el uso de T5Gemma como stack de condicionamiento permite estudiar cómo afecta un codificador compacto (270M) a la fidelidad del prompt en la imagen generada.
-- Evaluación de modelos de imagen de nueva creación: sirve como caso de estudio de un modelo anunciado sin artefactos, útil para analizar prácticas de publicación y reproducibilidad en Hugging Face.
-- Integración en pipelines de `diffusers`: si se publican los pesos, podría cargarse con la API estándar de la librería para experimentos de generación por lotes.
-- Generación de imágenes para prototipos de interfaz o material visual de baja criticidad, siempre que la licencia y la calidad resultante lo permitan.
-- Docencia y divulgación: como ejemplo de arquitectura encoder-decoder para text-to-image con un codificador de texto de tamaño reducido.
-
-En todos los casos, la aplicación práctica está condicionada a la publicación de pesos e inferencia, que la model card indica explícitamente que aún no están incluidos.
+- Prototipado de generacion de imagenes en local: el pipeline fusionado se carga con `diffusers` en float16 y genera en 4 pasos, adecuado para pruebas rapidas de prompts en una GPU de consumo.
+- Ajuste de estilo sobre SD-Turbo: los 60 pares usados y el LoRA de rango 8 sirven como plantilla para replicar el proceso de fine-tuning con un dataset propio.
+- Reutilizacion del adaptador LoRA: la subcarpeta `lora/` permite cargar el adaptador sobre otros checkpoints compatibles con SD-Turbo sin descargar el pipeline completo.
+- Evaluacion comparativa de modelos turbo: al ser un pipeline autonomo, puede colocarse frente a SD-Turbo base para medir el efecto del fine-tuning en 4 pasos.
+- Generacion de material visual para demos y maquetas: la galeria de muestras y la carga sencilla permiten integrarlo en notebooks o scripts de presentacion.
+- Investigacion sobre reglas de licencias y bundling: al tener licencia Apache-2.0 con la advertencia de las licencias upstream, sirve como caso de estudio de distribucion de derivados de checkpoints abiertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (no hay pesos publicados ni tamaño de parámetros del decodificador).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin pesos ni arquitectura detallada.
-- Opciones de despliegue: `diffusers` (librería declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un pipeline text-to-image.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en float16: no disponible de forma exacta; el repositorio completo pesa 2,6 GB y el ejemplo oficial usa `torch.float16`, por lo que el pipeline fusionado cabe con holgura en GPUs de 8 GB o superiores.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el ejemplo oficial ejecuta en CUDA (`.to("cuda")`).
+- Compatibilidad con consumer GPU: el modelo esta pensado para generacion en pocos pasos (4 pasos), lo que reduce el tiempo por imagen frente a pipelines de 25-50 pasos, aunque no se documentan cifras de latencia ni throughput.
+- Opciones de despliegue: `diffusers` (ruta oficial del ejemplo); no se documentan exportaciones a GGUF ni soporte en llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes (parámetros, benchmarks, pesos) para establecer una comparativa rigurosa. A modo orientativo, se compara únicamente con la información declarada:
+| Modelo | Base | Parametros / tamano repo | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| zet-1.0-png | SD-Turbo + LoRA rango 8 | 2,6 GB de repo | no disponible | sin benchmarks publicados | Apache-2.0 (upstream aplica) | Hugging Face, 0 descargas, 0 likes |
+| stabilityai/sd-turbo | SD-Turbo | ~2,5-3 GB de pesos | no disponible | sin datos en esta ficha | no disponible | Hugging Face (checkpoint base) |
+| stabilityai/sd-turbo (pipeline) | — | igual que el base | no disponible | no disponible | no disponible | Hugging Face |
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Pesos disponibles |
-|---|---|---|---|---|---|
-| zet-1.0-png | text-to-image (encoder T5Gemma + decoder) | no disponible | no disponible | Apache-2.0 | No (solo model card) |
-| google/t5gemma-2-270m-270m | Codificador de texto (componente referenciado) | 270M (según identificador) | no disponible | no disponible en esta ficha | Sí (modelo upstream de Google) |
-| ponpoke/flux2-klein-4b-uncensored-text-encoder | Codificador de texto (componente referenciado) | 4B (según identificador) | no disponible | no disponible en esta ficha | Sí (modelo upstream) |
+No hay datos suficientes en la informacion proporcionada para comparar benchmarks ni contexto con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni artefactos de inferencia: el modelo no es ejecutable en el estado actual.
-- Existe una discrepancia en la model card sobre el codificador de texto: se cita T5Gemma (`google/t5gemma-2-270m-270m`) y también `ponpoke/flux2-klein-4b-uncensored-text-encoder`; no se aclara cuál se usa.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que confirma que no hay artefactos publicados.
-- La licencia Apache-2.0 declarada está sujeta a la licencia del codificador de texto upstream, cuyos términos no se detallan.
-- No se documentan sesgos, riesgos de alucinación visual, idiomas soportados ni limitaciones de resolución.
-- La escala de entrenamiento declarada (aproximadamente 1 millón de tokens de caption) es muy reducida para un modelo text-to-image, lo que sugiere calidad limitada incluso si se publicaran los pesos.
-- No hay información sobre el dataset de entrenamiento ("Data: not listed by request"), lo que impide evaluar riesgos de contenido o sesgos.
+- Entrenamiento con solo 60 ejemplos: el ajuste de estilo es muy acotado y la calidad general esta dominada por el checkpoint base SD-Turbo.
+- Dataset no documentado: los nombres de las fuentes no se listan por peticion del autor, lo que dificulta auditar sesgos y licencias de los datos de entrenamiento.
+- Captions expandidas con un modelo de instrucciones alojado: las etiquetas pueden contener errores o sesgos introducidos en ese paso.
+- Sin safety checker en el ejemplo oficial: el script usa `safety_checker=None` y `requires_safety_checker=False`, por lo que en produccion habria que anadir filtrado propio.
+- Licencia: Apache-2.0 en el repositorio, pero las licencias upstream de SD-Turbo y CLIP siguen aplicando; conviene revisarlas antes de uso comercial.
+- Idiomas: no se documenta el soporte multilingue de prompts; solo hay un ejemplo en ingles.
+- Riesgo de alucinacion visual y artefactos: no se documentan evaluaciones de fidelidad prompting-imagen, y el bajo numero de pasos (4) y `guidance_scale=0.0` limitan el control fino del contenido.
+- Repositorio con 0 descargas y 0 likes: disponibilidad y mantenimiento del modelo no estan verificados.
+- No hay resultados de benchmarks publicados que respalden el rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dryson/zet-1.0-png
-- Codificador de texto referenciado (T5Gemma): https://huggingface.co/google/t5gemma-2-270m-270m
-- Codificador de texto referenciado (Flux2 Klein): https://huggingface.co/ponpoke/flux2-klein-4b-uncensored-text-encoder
+- Checkpoint base: https://huggingface.co/stabilityai/sd-turbo
+- Codificador de texto: https://huggingface.co/openai/clip-vit-large-patch14

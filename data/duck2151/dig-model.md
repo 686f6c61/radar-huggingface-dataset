@@ -2,93 +2,96 @@
 
 ## Resumen
 
-DIG (Dynamic In-Context Grounding) es una política de manipulación robótica de tipo vision-language-action (VLA) desarrollada por Duck2151, construida sobre un transformer Emu3 inicializado a partir del modelo UniVLA de Yuqi1997. El modelo resuelve el problema de guiar a un robot en una tarea de manipulación utilizando una única demostración humana en vídeo, sin necesidad de ingeniería de recompensas ni de entrenamiento específico por tarea. En cada llamada a la política, DIG predice qué momento de la demostración corresponde a la siguiente observación del robot y actualiza una ventana de referencia de cuatro fotogramas a medida que avanza la tarea.
+DIG (Dynamic In-Context Grounding) es un modelo de vision-language-action (VLA) para manipulacion robotica desarrollado por Duck2151 y publicado en Hugging Face bajo el identificador `Duck2151/DIG-Model`. Su proposito es guiar a un robot en una tarea de manipulacion a partir de una unica demostracion humana en video, alineando dinamicamente el ritmo de la persona con el del robot mediante la prediccion del instante de la demostracion que corresponde a cada observacion del robot.
 
-La relevancia del modelo radica en su enfoque de aprendizaje en contexto (in-context learning) aplicado a robótica: un mismo checkpoint puede ejecutar tareas vistas y no vistas a partir de una demostración humana, lo que reduce drásticamente el coste de adaptación a nuevas tareas. El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y un tamaño de repositorio de 34,7 GB. El checkpoint de política liberado corresponde al paso 600.000 de un entrenamiento configurado para 1.000.000 de pasos con una schedule de learning rate cosenoidal.
+El modelo se inicializa a partir de UniVLA (`Yuqi1997/UniVLA`), un backbone transformer Emu3 pre-entrenado, y anade un expert de acciones continuo que predice secuencias de acciones de 8 dimensiones (siete incrementos de posicion articular de un brazo Panda y un comando de pinza). El checkpoint publicado corresponde al paso 600.000 de entrenamiento sobre el dataset HIT-Data y se distribuye para evaluacion en el benchmark HIT-Bench (6 tareas vistas y 8 no vistas).
+
+La relevancia del modelo reside en que combina imitation learning con in-context learning a partir de demostraciones humanas, un enfoque que reduce la dependencia de datos teleoperados por tarea y permite adaptarse a tareas no vistas proporcionando unicamente un video de referencia. El repositorio ocupa 34,7 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Emu3 (vision-language-action) con experto de acción continuo |
+| Arquitectura | Transformer Emu3 (vision-language) con expert de acciones continuo; inicializado desde UniVLA |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (ventana de referencia de 4 fotogramas) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | ingles (descripciones de tarea) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizacion publicada) |
+| Idiomas soportados | ingles (descripciones de tarea en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (17,68 GB para el checkpoint de política `DIG/`) |
-| Modelo base | Yuqi1997/UniVLA (revision `df6c94ff...`, subcarpeta `WORLD_MODEL_POSTTRAIN`) |
-| Tokenizador de vision | BAAI/Emu3-VisionTokenizer (revision `c81f916a...`) |
-| Tokenizador de texto | BAAI/Emu3-Stage1 (revision `083e245a...`) |
-| Entrada | Video de referencia humano, descripcion en ingles, 2 vistas RGB, 7 posiciones articulares Panda, estado del gripper |
-| Salida | Secuencia de acciones de 8 dimensiones (7 incrementos de posicion articular + 1 comando de gripper) |
-| Dataset de entrenamiento | Duck2151/HIT-Data |
+| Formato de pesos | safetensors (shards; checkpoint `DIG/` de 17,68 GB y backbone UniVLA de 16,99 GB) |
 
 ## Arquitectura y entrenamiento
 
-DIG utiliza un transformer Emu3 como backbone, inicializado desde el checkpoint UniVLA (`WORLD_MODEL_POSTTRAIN`). Un tokenizador de vision Emu3 congelado codifica las imagenes de entrada. El backbone predice tokens de observacion futura y un indice de fotograma de referencia local. Sobre el backbone se acopla un experto de accion continuo que combina caracteristicas extraidas de tres capas del backbone para predecir secuencias de acciones de 8 dimensiones (7 incrementos de posicion articular del brazo Panda y 1 comando de gripper).
+DIG emplea como backbone un transformer Emu3 inicializado desde el checkpoint `WORLD_MODEL_POSTTRAIN` de UniVLA. Las imagenes se codifican con el tokenizador de vision Emu3 congelado (`BAAI/Emu3-VisionTokenizer`). El backbone recibe como entrada un video de referencia humano, una descripcion de tarea en ingles, dos vistas RGB actuales de camara, siete posiciones articulares del brazo Panda y el estado de la pinza. A partir de estas entradas predice tokens de observacion futura y un indice local de fotograma de referencia, que se usa para actualizar una ventana de referencia de cuatro fotogramas durante la ejecucion de la tarea.
 
-El entrenamiento se realizo sobre el dataset HIT-Data durante 600.000 pasos de un total de 1.000.000 configurados con una schedule de learning rate cosenoidal. La inicializacion parte de los pesos de UniVLA y el entrenamiento utiliza el tokenizador de vision Emu3. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica principal es el mecanismo de grounding dinamico en contexto: en cada paso de inferencia, el modelo alinea la observacion actual del robot con el fotograma correspondiente de la demostracion humana, actualizando una ventana de referencia de cuatro fotogramas que se usa para condicionar la prediccion de acciones.
+Las acciones se generan con un expert de acciones continuo que combina caracteristicas extraidas de tres capas del backbone y predice secuencias de acciones de 8 dimensiones: siete incrementos de posicion articular y un comando de pinza. El entrenamiento se realizo sobre el dataset HIT-Data (demonstraciones humanas) durante 600.000 pasos de un esquema de learning rate coseno configurado para 1.000.000 pasos. No se dispone de informacion publicada sobre el numero total de tokens, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Manipulación robótica guiada por demostración humana en vídeo: ejecuta tareas de manipulación a partir de una única demostración, sin entrenamiento específico por tarea.
-- Aprendizaje en contexto (in-context learning): un mismo checkpoint puede abordar tareas vistas y no vistas.
-- Grounding dinámico: alinea temporalmente la observación del robot con la demostración humana, gestionando diferencias de velocidad entre el humano y el robot.
-- Predicción de observaciones futuras: el backbone genera tokens de observación futura además del índice de referencia local.
-- Control continuo de bajo nivel: el experto de acción produce incrementos de posición articular (7 DOF) y comando de gripper.
-- Comprensión de descripciones de tarea en inglés: el modelo recibe una descripción textual de la tarea junto con las vistas de cámara.
-- Integración con el simulador y evaluador de HIT-Bench.
-- No se ha documentado soporte de tool calling, function calling, agentes multi-paso ni capacidades de visión general fuera del contexto robótico.
+- Generacion de acciones continuas para manipulacion robotica: secuencias de 8 dimensiones (7 incrementos articulares del brazo Panda y 1 comando de pinza).
+- Grounding in-context de demostraciones humanas: prediccion del fotograma de la demostracion correspondiente a la observacion actual y actualizacion de una ventana de referencia de cuatro fotogramas.
+- Comprension de lenguaje natural en ingles para tareas: acepta descripciones de tarea en ingles.
+- Vision multi-camara: procesa dos vistas RGB actuales junto con el video de referencia humano.
+- Prediccion de observaciones futuras: el backbone genera tokens de observacion futura ademas del indice de referencia.
+- Aprendizaje por imitacion a partir de demostraciones humanas (imitation learning), no de teleoperacion exclusivamente.
+- Evaluacion integrada en HIT-Bench con splt de tareas vistas y no vistas.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Evaluación de políticas de manipulación en HIT-Bench: el checkpoint `DIG/` está entrenado para evaluarse en las 6 tareas vistas y 8 tareas no vistas del benchmark, con 20 episodios por tarea y semilla (120 episodios vistos y 160 no vistos por semilla). Es adecuado porque el evaluador de HIT-Bench proporciona exactamente las entradas que el modelo espera (vídeo de referencia, descripción, dos vistas RGB, estado articular y gripper).
-- Aprendizaje en contexto para nuevas tareas de manipulación: un robot puede recibir una demostración humana de una tarea nueva y ejecutarla sin reentrenamiento, gracias al mecanismo de grounding dinámico sobre la ventana de referencia de cuatro fotogramas.
-- Investigación en imitación robótica: el modelo sirve como punto de partida para experimentos de imitación con demostraciones humanas, ya que se liberan tanto los pesos de política como la inicialización de UniVLA para reentrenar desde cero.
-- Adaptación a diferencias de velocidad humano-robot: en escenarios donde el operador humano demuestra la tarea a una velocidad distinta a la del robot, el modelo predice el fotograma correspondiente en cada paso, lo que permite ejecutar la misma trayectoria a otra cadencia.
-- Control de brazo Panda en entornos simulados: el experto de acción produce comandos de 8 dimensiones compatibles con el brazo Panda del simulador de HIT-Bench, lo que permite integrarlo en pipelines de evaluación reproducibles con semillas fijas (7, 42, 123, 234, 345).
-- Reproducción de experimentos y comparación de tasas de éxito: los scripts `eval_seen.sh` y `eval_unseen.sh` generan informes `evaluation_report.txt` por semilla, lo que facilita la comparación rigurosa de tasas de éxito entre checkpoints o configuraciones.
-- Formación y prototipado en robótica: el repositorio incluye instrucciones para descargar la inicialización de UniVLA y lanzar `scripts/train.sh`, lo que permite reproducir el entrenamiento o reanudar desde checkpoints locales con estados de optimizador y scheduler.
+- Automatizacion de tareas de manipulacion con una sola demostracion: un operario graba la tarea una vez y el robot la replica; DIG alinea la velocidad humana y robotica prediciendo el fotograma de referencia adecuado en cada paso.
+- Prototipado rapido de nuevas tareas sin teleoperacion: al soportar tareas no vistas dentro de HIT-Bench mediante un video de referencia, permite incorporar nuevas tareas sin recolectar decenas de episodios teleoperados.
+- Evaluacion comparativa de politicas VLA: el checkpoint esta preparado para correr en el simulador de HIT-Bench con 6 tareas vistas (120 episodios) y 8 no vistas (160 episodios), lo que facilita benchmarks reproducibles con scripts de evaluacion.
+- Ensamblaje y clasificacion en celdas robotizadas: la prediccion de acciones de 8 dimensiones con incrementos articulares y pinza encaja con tareas de pick-and-place y ensamblaje sobre un brazo Panda.
+- Investigacion en imitation learning e in-context learning: el modelo sirve como base para estudiar el alineamiento temporal entre demostraciones humanas y trayectorias robot manteniendo el backbone Emu3/UniVLA congelado o ajustado.
+- Reentrenamiento y ajuste desde la inicializacion oficial: los scripts de entrenamiento permiten partir de `WORLD_MODEL_POSTTRAIN` de UniVLA con HIT-Data para adaptar el modelo a otros dominios de manipulacion.
+- Integracion en simulacion de robotica: el evaluador y el simulador se ejecutan en Linux con GPU NVIDIA y EGL, lo que permite integracion en pipelines de evaluacion CI para politicasVLA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el protocolo de evaluación en HIT-Bench (6 tareas vistas, 8 tareas no vistas, 20 episodios por tarea y semilla, semillas 7, 42, 123, 234 y 345), pero no incluye cifras de tasa de éxito ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el procedimiento de evaluacion en HIT-Bench (20 episodios por tarea, 120 episodios en Seen y 160 en Unseen), pero no incluye tasas de exito ni metricas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El checkpoint de política `DIG/` ocupa 17,68 GB en safetensors, por lo que se requiere una GPU con al menos ~20 GB de VRAM para cargar los pesos en precisión completa; no se han publicado versiones cuantizadas.
-- GPU recomendadas: no disponible. La model card indica que la evaluación requiere Linux, una GPU NVIDIA y EGL, sin especificar modelos concretos.
-- Cabe en GPU consumer: no disponible. Con 17,68 GB de pesos, encajaría en GPUs consumer de 24 GB (por ejemplo, RTX 4090) solo si la carga y los buffers de inferencia caben en ese margen, extremo que no se confirma en la documentación.
-- Opciones de despliegue: el modelo se ejecuta mediante la implementación y el simulador del repositorio del proyecto (`https://github.com/DuckSQ-BIT/DIG`), con scripts `eval_seen.sh` y `eval_unseen.sh`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Almacenamiento: 34,7 GB de repositorio completo; 17,68 GB para el checkpoint `DIG/` de evaluacion; 16,99 GB para el backbone UniVLA de inicializacion de entrenamiento; anadir el tokenizador de vision Emu3 y los archivos de Emu3-Stage1.
+- VRAM estimada para inferencia: no disponible en la model card; con pesos safetensors de aproximadamente 17,68 GB solo para la politica, se requiere una GPU con capacidad de al menos esa cifra mas overhead de activaciones, lo que descarta GPUs de consumo de gama media.
+- GPUs recomendadas: no especificadas; la documentacion exige GPU NVIDIA con Linux y EGL para evaluar en el simulador.
+- Cabe en GPU de consumo: no consta; por el tamano del checkpoint (17,68 GB en safetensors) no es viable en GPUs con 8-16 GB sin cuantizacion, y no se publican pesos cuantizados.
+- Opciones de despliegue: evaluador y simulador propios del repositorio DIG (scripts `eval_seen.sh` y `eval_unseen.sh`), entorno conda (`environment.yml`, `scripts/install_deps.sh`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el modelo no usa GGUF.
+- Latencia y throughput: no disponibles.
+- Nota: los scripts de evaluacion pueden terminar con codigo 0 aunque se omita una tarea o se interrumpa un episodio; hay que comprobar `Status: COMPLETE` en `evaluation_report.txt`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DIG-Model | VLA (Emu3 + experto de acción) | no disponible | no disponible (ventana de 4 fotogramas) | Apache 2.0 | Hugging Face (Duck2151/DIG-Model) |
-| UniVLA (Yuqi1997/UniVLA) | VLA base (inicialización de DIG) | no disponible | no disponible | no disponible | Hugging Face (Yuqi1997/UniVLA) |
-| Emu3 (BAAI/Emu3-Stage1, Emu3-VisionTokenizer) | Modelo multimodal / tokenizador de visión | no disponible | no disponible | no disponible | Hugging Face (BAAI) |
+| DIG (`Duck2151/DIG-Model`) | no disponible | no disponible | Evaluado en HIT-Bench, sin numeros publicados | Apache 2.0 | Hugging Face (17,68 GB el checkpoint de politica) |
+| UniVLA (`Yuqi1997/UniVLA`) | no disponible | no disponible | no disponible | no disponible | Hugging Face (checkpoint `WORLD_MODEL_POSTTRAIN` de 16,99 GB, usado como inicializacion) |
+| Emu3 (`BAAI/Emu3-Stage1`, `BAAI/Emu3-VisionTokenizer`) | no disponible | no disponible | no disponible | no disponible | Hugging Face (tokenizador y archivos de vocabulario usados por DIG) |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a tipo, licencia y disponibilidad.
+Estos tres modelos no son alternativas equivalentes: UniVLA es la inicializacion de DIG y Emu3 es el componente de vision y lenguaje de ambos. No se han identificado en la informacion disponible otros modelos VLA comparables con datos publicados de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se documentan sesgos específicos del modelo.
-- Riesgo de alucinación: no disponible de forma explícita; al ser una política de acción, el riesgo se manifiesta como predicciones de acción incorrectas o desalineadas con la demostración, no como texto inventado.
-- Limitaciones de contexto o idioma: las descripciones de tarea solo se soportan en inglés; el modelo está diseñado para el entorno de HIT-Bench (brazo Panda, dos vistas RGB, estado articular y gripper) y no se documenta su funcionamiento fuera de ese dominio.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base UniVLA y los tokenizadores Emu3 tienen licencias propias que deben verificarse por separado antes de un uso comercial.
-- Caveats para producción: el modelo requiere la implementación específica de DIG (clases de modelo, normalización de acciones y lógica de ventana de referencia) y no es un checkpoint genérico cargable con frameworks estándar. La evaluación necesita Linux, GPU NVIDIA y EGL. El checkpoint liberado corresponde al paso 600.000 de una schedule de 1.000.000, por lo que no es el modelo al final del entrenamiento. El repositorio tiene 0 descargas y 0 likes, lo que indica que no hay validación comunitaria publicada.
-- El tamaño del repositorio (34,7 GB) incluye tanto el checkpoint de política como los archivos de inicialización; la descarga selectiva con `--include "DIG/*"` reduce el volumen a 17,68 GB.
+- Alcance muy especifico: la politica esta entrenada para manipulacion con un brazo Panda (7 articulaciones) y una pinza, con entradas de dos vistas RGB; no es un modelo de lenguaje o vision de proposito general.
+- Idioma: solo se documentan descripciones de tarea en ingles.
+- Dependencias externas: el evaluador requiere el implementador propio de DIG (clases de modelo, normalizacion de acciones y logica de ventana de referencia), el tokenizador de vision Emu3 y cuatro archivos de vocabulario de Emu3-Stage1 en revisiones concretas.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en un modelo de control robotico el fallo se manifiesta como acciones incorrectas o inestables, no solo como texto erroneo.
+- Entrenamiento parcial: el checkpoint publicado es el paso 600.000 de un schedule de 1.000.000, por lo que no corresponde al modelo totalmente convergido segun el plan de entrenamiento.
+- Sesgos: no documentados; dependen del dataset HIT-Data, cuyo contenido y composicion no se detallan.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia de los componentes base (UniVLA, Emu3-VisionTokenizer y Emu3-Stage1), para los que no se indica licencia en la informacion proporcionada.
+- Reproduccion de resultados: los lanzadores de evaluacion pueden salir con codigo 0 incluso si una tarea se omite o un episodio se interrumpe; es obligatorio revisar `Status: COMPLETE` en `evaluation_report.txt`.
+- Populares: 0 descargas y 0 likes en el momento de la consulta; soporte de la comunidad limitado.
+- Requisitos de entorno: evaluacion en Linux con GPU NVIDIA y EGL; no se documenta soporte para Windows, macOS ni aceleradores distintos de NVIDIA.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Duck2151/DIG-Model
-- Checkpoint de política: https://huggingface.co/Duck2151/DIG-Model/tree/main/DIG
+- Hugging Face del modelo: https://huggingface.co/Duck2151/DIG-Model
+- Checkpoint de politica `DIG/`: https://huggingface.co/Duck2151/DIG-Model/tree/main/DIG
 - Dataset HIT-Data: https://huggingface.co/datasets/Duck2151/HIT-Data
 - Repositorio del proyecto DIG: https://github.com/DuckSQ-BIT/DIG
-- Inicialización UniVLA: https://huggingface.co/Yuqi1997/UniVLA/tree/df6c94ff872f4fc056693e507c033ca390694118/WORLD_MODEL_POSTTRAIN
-- Tokenizador de visión Emu3: https://huggingface.co/BAAI/Emu3-VisionTokenizer
-- Emu3-Stage1 (tokenizador de texto): https://huggingface.co/BAAI/Emu3-Stage1
+- Inicializacion de entrenamiento UniVLA (`WORLD_MODEL_POSTTRAIN`): https://huggingface.co/Yuqi1997/UniVLA/tree/df6c94ff872f4fc056693e507c033ca390694118/WORLD_MODEL_POSTTRAIN
+- Modelo base UniVLA: https://huggingface.co/Yuqi1997/UniVLA
+- Tokenizador de vision Emu3: https://huggingface.co/BAAI/Emu3-VisionTokenizer
+- Emu3-Stage1 (vocabulario y metadatos): https://huggingface.co/BAAI/Emu3-Stage1

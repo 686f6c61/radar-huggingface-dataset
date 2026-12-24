@@ -5,7 +5,7 @@
   "author": "nxtlvltech",
   "url": "https://huggingface.co/nxtlvltech/NemoChonk-Nano-95B-A7B-B-Line",
   "created_at": "2026-12-23T13:06:59.000Z",
-  "updated_at": "2026-12-23T13:13:46.000Z",
+  "updated_at": "2026-12-23T13:52:48.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -67,7 +67,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 339,
   "trending_score": 0,
   "parameters": 709260544,
   "parameters_human": "709.3M",

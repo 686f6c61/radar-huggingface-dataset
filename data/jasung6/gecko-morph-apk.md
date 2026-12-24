@@ -2,105 +2,87 @@
 
 ## Resumen
 
-El repositorio `Jasung6/gecko-morph-apk` no contiene un modelo de lenguaje, sino un paquete de distribucion Android (APK) de una aplicacion de escritorio movil llamada "Crested Gecko Morph Reader" (en coreano, 크레 모프 판독기), version v1.8.1. La aplicacion clasifica morfos de gecko crestado (Correlophus ciliatus) a partir de fotografias, mediante un modelo de vision por computador propio ejecutado en el dispositivo.
+Gecko Morph APK (v2.0.1) es un repositorio de Hugging Face que no contiene un modelo de IA en formato de pesos, sino una aplicación Android empaquetada (APK y AAB) para el reconocimiento de morfos de gecko crestado. La desarrolla el usuario Jasung6 y el paquete incluye un modelo ONNX fp32 de 40 clases de morfo que se ejecuta en el dispositivo, junto con gestión offline de ejemplares (SQLite), una calculadora de morfos y un glosario de 60 términos.
 
-El clasificador subyacente es `gecko_morph_v14_fp32.onnx`, una red en formato ONNX (opset 17, precision float32, 113,5 MB) entrenada en Google Colab sobre una GPU T4. Reconoce 40 morfos distintos (frente a 12 en versiones anteriores) y se ejecuta en CPU del telefono, sin envio de imagenes a servidores externos. El APK completo ocupa 150.829.529 bytes (aproximadamente 143,8 MiB) y requiere Android 7.0 (API 24) o superior en arquitectura arm64-v8a.
+La relevancia de este repositorio radica en que muestra un caso real de distribución de modelos de visión mediante aplicaciones móviles: un clasificador de 40 clases, entrenado en un rango de versiones privadas (v10 a v14), que se integra en una app con inferencia local y sin conexión. El binario APK ocupa 153.078.704 bytes (aproximadamente 146,0 MiB) y el repositorio completo 1,8 GB.
 
-La relevancia de este repositorio es limitada desde el punto de vista de IA open source: se trata de un artefacto de distribucion de una aplicacion de nicho (aficionados a la cria de geckos crestados), sin pesos del modelo, sin codigo fuente y sin documentacion tecnica del clasificador. El propio autor indica que los repositorios de modelos originales (`Jasung6/gecko-morph-v10` a `v14`) son privados y que este repositorio publico no incluye pesos, codigo ni claves de firma.
+Es importante señalar que la model card está redactada en coreano, que el pipeline y la licencia no están declarados y que los pesos originales del modelo no están publicados: se encuentran en repositorios privados. Por tanto, la mayor parte de las especificaciones técnicas del modelo subyacente no están disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (clasificador de imagenes en ONNX, opset 17; arquitectura de red no documentada) |
+| Arquitectura | No disponible (se describe un modelo ONNX fp32 para clasificación de 40 clases de morfo; la arquitectura de red no se detalla) |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; el modelo embebido es float32 puro (sin cuantizar) |
-| Idiomas soportados | No disponible (interfaz de la aplicacion en coreano) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (modelo de visión; no aplica ventana de texto) |
+| Tipos de cuantizacion | fp32 (ONNX; no se mencionan otros formatos) |
+| Idiomas soportados | No disponibles (la interfaz de la app está en coreano; no hay datos sobre idiomas del modelo) |
 | Licencia | No disponible |
-| Formato de pesos | ONNX (float32, opset 17, 113,5 MB) embebido en un APK Android |
-| Tamano del repositorio | 0,7 GB |
-| Version de la aplicacion | v1.8.1 (versionCode 10, versionName 1.8.1) |
-| Requisitos de plataforma | Android 7.0 (API 24) o superior, arm64-v8a |
-| Numero de clases | 40 morfos |
-| SHA-256 del APK | 9bd3b5e4364b11beb4da677d2ba98ab5b9b00f61d46b2d2fb6e09dac43326389 |
+| Formato de pesos | ONNX (fp32), empaquetado dentro de APK/AAB; no se publican pesos sueltos |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del clasificador `gecko_morph_v14_fp32.onnx`: la model card solo indica que es un modelo ONNX en float32, con opset 17, entrenado en Google Colab sobre una GPU T4, y que se ejecuta en CPU del dispositivo. No se especifica si se trata de una CNN, un ViT o una arquitectura hibrida, ni el numero de parametros, ni el dataset de entrenamiento.
+La model card no describe la arquitectura del modelo de IA. Lo único que indica es que se trata de un modelo ONNX en precisión fp32 que clasifica 40 morfos y que funciona en el dispositivo ("온디바이스 판독"), con un modo de inferencia que combina tres fotos en un ensemble multivista. El modelo se distribuye embebido en el APK y no se publica como artefacto independiente.
 
-Los unicos datos de entrenamiento y evaluacion mencionados son cualitativos: la version v14 amplia el conjunto de morfos reconocidos de 12 a 40 (incluyendo Lilly White, Cappuccino, Sable, Azantic, Choco, Phantom, Hypo, Empty Back, Super Empty Back, Frappuccino, Lilly Sable, Lilly Azantic, Lilly Phantom, Harlequin, Extreme Harlequin, Tricolor, Tiger, Patternless, Dalmatian, Super Dalmatian, Pinstripe, Full Pinstripe, Quad Stripe, Super Stripe, Solid Back, Drippy, White Spot, White Wall, White Fringe, White Crown, White Porthole, Tangerine, Creamsicle, Red, Yellow, Cream, Charcoal, Dark, Black y White). El autor afirma mejoras en micro, macro y top-1 respecto a v13, citando dos ejemplos concretos de F1: Cappuccino pasa de 0,541 a 0,655 y Frappuccino de 0,595 a 0,735. No se publican cifras globales de evaluacion, ni el tamano del dataset, ni si hubo aumentacion de datos o tecnicas de regularizacion.
-
-En el lado de la aplicacion, la inferencia usa un ensemble de logits sobre hasta tres fotografias en modo multivista, con carga del modelo mediante mmap y `largeHeap` habilitado. La aplicacion incluye ademas logica determinista de herencia (calculadora de morfos) y una base de 60 terminos, que no forman parte del modelo de aprendizaje automatico.
+No se informa del número de parámetros, del volumen de datos de entrenamiento, de la composición del dataset ni de si se aplicó RLHF, DPO u otra técnica de ajuste. La model card menciona que los repositorios de origen (`Jasung6/gecko-morph-v10` a `Jasung6/gecko-morph-v14`) son privados y que este repositorio público no contiene pesos, código fuente ni claves de firma. Tampoco hay innovaciones técnicas documentadas más allá de la ejecución ONNX local y del ensemble de tres vistas.
 
 ## Capacidades
 
-- Clasificacion de imagenes de gecko crestado en 40 categorias de morfo.
-- Ensemble de logits multivista a partir de hasta tres fotografias seleccionadas de la galeria o capturadas con la camara.
-- Inferencia 100 % en el dispositivo (CPU), sin transmision de imagenes a servidores externos.
-- Entrada manual de morfos de los progenitores (hasta 42 etiquetas, incluyendo Het Azantic y Het Choco) para el calculo de herencia.
-- Reconocimiento de morfos compuestos (Frappuccino, Luwak, Lilly Azantic, Lilly Sable, Lilly Phantom, Seolak, etc.) e implicaciones jerarquicas (Extreme Harlequin implica Harlequin).
-- Exposicion de seis tipos de herencia mediante etiquetas de color: dominante, dominancia incompleta, recesiva, poligenica/rasgo, morfo compuesto y het (portador).
-- Avisos de riesgo genetico: cruces letales (Lilly x Lilly), advertencia de salud para Cappuccino homocigoto, y nota de "opiniones divergentes, solo como referencia" para Sable y Luwak.
-- Indicador de estado de coloracion (una linea: desconocido, faded, fired up) para advertir de posible infravaloracion del resultado.
-- Diccionario de 60 terminos con busqueda y filtro por categoria (8 de genetica basica, 18 de morfos clave, 20 de patrones y rasgos, 14 de coloracion y estado).
-- Copia del resultado en texto plano incluyendo la nota de una linea, el estado de coloracion y la etiqueta de herencia.
-- Calculadora de herencia de morfos offline basada en WebView, con correccion de supervivencia y banner de advertencia.
-- No hay soporte de tool calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas ni audio.
+- Clasificación de imágenes: identificación de 40 morfos de gecko crestado a partir de fotos.
+- Ensemble multivista: combinación de tres imágenes (dorso, costado, cola, etc.) para mejorar la lectura.
+- Inferencia en el dispositivo con ONNX fp32, sin conexión a internet.
+- Gestión offline de ejemplares mediante SQLite (registro y seguimiento de individuos).
+- Calculadora de morfos orientada a principiantes.
+- Glosario de 60 términos.
+- Cálculo automático de suplemento proporcional al peso: referencia de 1/20 del peso, con presets de 1/25, 1/20 y 1/15, y visualización de "aproximadamente X,X ml".
+- Interfaz en coreano con renovación visual "Feedle Light" en cuatro pestañas.
+- No hay soporte de tool calling, agentes, razonamiento multi-paso, visión general más allá de la tarea de clasificación, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Identificacion asistida de morfos por aficionados: un criador fotografia un gecko hasta en tres angulos y obtiene una distribucion sobre 40 morfos, con avisos sobre posibles confusiones cuando el animal esta en estado pale (faded).
-- Planificacion de cruces: introduciendo los morfos de ambos progenitores, la calculadora estima proporciones esperadas de descendencia y marca cruces potencialmente letales (Lilly x Lilly).
-- Consulta rapida de terminologia en ferias o tiendas: el diccionario offline de 60 terminos permite resolver dudas sobre herencia dominante, recesiva o poligenica sin conexion.
-- Formacion de criadores noveles: las etiquetas de herencia y las notas de una linea sobre salud (Cappuccino homocigoto) y letalidad actuan como material didactico integrado.
-- Registro y clasificacion en campo: al ejecutarse en CPU y no enviar imagenes fuera del dispositivo, es util en instalaciones de cria sin cobertura o con requisitos de privacidad.
-- Triaje previo a la venta o a la exposicion: obtener una segunda opinion sobre el morfo de un ejemplar antes de fijar precio o categoria en un concurso.
-- Uso como referencia para desarrolladores: el APK sirve como ejemplo de despliegue de un clasificador ONNX float32 en Android con mmap y ensemble multivista, aunque sin codigo fuente disponible.
+- Identificación de morfos por aficionados: el usuario hace tres fotos de su gecko y la app devuelve la clasificación entre 40 morfos, con inferencia local que evita subir fotos a un servidor.
+- Criadores con colecciones grandes: el registro offline en SQLite permite asociar cada lectura de morfo a un ejemplar concreto y consultar su historial sin conexión.
+- Cálculo de ración de suplemento: a partir del peso registrado, la app calcula la dosis aproximada según la proporción elegida (1/25, 1/20 o 1/15) y la guarda por ejemplar.
+- Soporte educativo para principiantes: la calculadora de morfos y el glosario de 60 términos sirven como material de consulta para nuevos aficionados.
+- Distribución de modelos de visión en móvil: útil como referencia técnica para equipos que quieran empaquetar un ONNX de clasificación dentro de una app Android con firmas y versionado (v2.0.1, versionCode 15).
+- Pruebas de pipelines de despliegue Android: el repositorio incluye tanto APK directo como AAB para Play Store, con hash SHA-256 verificable, lo que permite auditar la integridad de la distribución.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta dos comparativas puntuales de F1 entre v13 y v14, sin cifras globales de evaluacion:
-
-| Clase | F1 v13 | F1 v14 |
-|---|---|---|
-| Cappuccino | 0,541 | 0,655 |
-| Frappuccino | 0,595 | 0,735 |
-
-El autor afirma mejoras en micro, macro y top-1 sobre el conjunto completo de 40 morfos respecto a v13, pero no publica los valores numericos. No hay benchmarks estandar (MMLU, HumanEval, GSM8K u otros) porque no se trata de un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la información disponible. No hay datos de precisión, exactitud por clase, latencia ni consumo de memoria del modelo ONNX.
 
 ## Requisitos de hardware
 
-- Dispositivo Android 7.0 (API 24) o superior con CPU arm64-v8a.
-- Almacenamiento: el APK ocupa aproximadamente 143,8 MiB; el modelo ONNX embebido son 113,5 MB en float32.
-- Memoria: la aplicacion activa `largeHeap` para cargar el modelo mediante mmap; no se especifica el pico de RAM.
-- Inferencia en CPU del dispositivo; no se requiere GPU ni aceleracion NPU.
-- No hay soporte documentado para escritorio, servidores, vLLM, llama.cpp, Ollama ni TGI: es una aplicacion Android empaquetada.
+- Dispositivo: Android 7.0 (API 24) o superior con arquitectura arm64-v8a.
+- VRAM: no disponible; se ejecuta en el dispositivo con ONNX fp32, pero no se especifica el uso de memoria del modelo.
+- GPU: no disponible; la model card no indica si la inferencia usa GPU, NPU o CPU.
+- No es aplicable a GPUs de servidor (A100, H100, RTX 4090), ya que el modelo se distribuye integrado en una app Android.
+- Opciones de despliegue: instalación directa del APK o publicación del AAB en Play Store; no se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- No se indica compatibilidad con emuladores ni con arquitecturas arm32, x86 o x86_64.
+- Tamaño del paquete: 153.078.704 bytes (aproximadamente 146,0 MiB); repositorio completo de 1,8 GB.
+- SHA-256 del APK: `67bbdb6b5afd5f562ee2df3dae5fb2637cc1ffb354e531563842269fbbde894e`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de clasificacion de morfos de gecko crestado, ni se documentan alternativas open source con las mismas clases y el mismo formato de despliegue.
+No disponible. No se han encontrado modelos comparables en la información proporcionada, y los datos del modelo subyacente (parámetros, contexto, licencia) no están publicados, por lo que no es posible comparar con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos del modelo, codigo fuente ni claves de firma; los repositorios de modelos originales (`Jasung6/gecko-morph-v10` a `v14`) son privados, por lo que el clasificador no es reproducible ni auditable.
-- No se especifica licencia, lo que impide determinar si el uso comercial del APK o del modelo embebido esta permitido.
-- La arquitectura, el tamano en parametros y el dataset de entrenamiento no estan documentados; no es posible evaluar sesgos de entrenamiento ni cobertura de morfos raros.
-- El propio autor advierte que en estado pale o faded el resultado puede infravalorarse, lo que implica falsos negativos sistematicos en esa condicion.
-- Para Sable y Luwak la aplicacion fija un tono de "opiniones divergentes, solo como referencia", lo que refleja desacuerdo en la comunidad sobre su clasificacion.
-- El modelo se ejecuta en float32 sin cuantizar; no hay versiones cuantizadas para reducir tamano o latencia.
-- La interfaz y la documentacion estan en coreano, lo que limita su uso fuera de esa comunidad.
-- El enlace de GitHub Pages puede apuntar a una version anterior del APK; la descarga directa desde Hugging Face es la unica referencia fiable de la version v1.8.1.
-- Riesgo de alucinacion en el sentido de clasificaciones erroneas: no se publican tasas de error globales, solo dos valores de F1 por clase, insuficientes para estimar la fiabilidad en produccion.
-- El uso previsto es informativo y de apoyo a la cria; no debe sustituir la valoracion de un criador experimentado ni un diagnostico veterinario.
+- No es un modelo de propósito general: solo cubre clasificación de 40 morfos de gecko crestado y tareas auxiliares de la app.
+- Los pesos del modelo, el código fuente y las claves de firma no están en el repositorio público; los repositorios de origen son privados, lo que impide auditar o reproducir el modelo.
+- Licencia no declarada: no hay autorización explícita para uso comercial, redistribución ni modificación. Conviene contactar con el autor antes de reutilizar el APK o el modelo.
+- Idiomas no declarados: la interfaz está en coreano; no hay datos sobre el soporte de otros idiomas.
+- Riesgo de clasificación errónea: al ser un clasificador de 40 clases sobre fotos, la precisión depende de la calidad y el ángulo de las imágenes; no se publican métricas de exactitud.
+- Dependencia de la app: el modelo no se puede usar fuera del contenedor Android sin extraerlo del APK, lo que puede plantear dudas legales y técnicas.
+- Contiene AdMob (identificadores de anuncios reales según la model card), por lo que hay implicaciones de privacidad y monetización.
+- El enlace de GitHub Pages puede apuntar a una versión anterior del APK; conviene usar el enlace directo de Hugging Face.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de uso o mantenimiento comunitario.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Jasung6/gecko-morph-apk
 - Descarga directa del APK: https://huggingface.co/Jasung6/gecko-morph-apk/resolve/main/gecko-morph.apk?download=true
-- GitHub Pages (puede apuntar a versiones anteriores): https://leeeee9.github.io/gecko-ranking/gecko-morph.apk
+- Política de privacidad: https://leeeee9.github.io/gecko-ranking/privacy-gecko-morph.html
 - Instagram de Feeding & Care: https://www.instagram.com/feedingncare/
-- Repositorios de modelos originales (privados, no accesibles): `Jasung6/gecko-morph-v10` a `Jasung6/gecko-morph-v14`
+- Enlace alternativo (puede apuntar a una versión anterior): https://leeeee9.github.io/gecko-ranking/gecko-morph.apk

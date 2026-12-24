@@ -2,107 +2,102 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview HYPERFLARE (TP4, GB10) es un paquete de runtime precompilado por el usuario rickybrent para el modelo base `mistralai/NemoChonk-Flash-422B-A24B-Preview`, un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) con 422.000 millones de parametros totales y 24.000 millones activos por token, desarrollado por Mistral AI. El paquete no es un modelo nuevo, sino una exportacion lista para desplegar sobre Hyperflare 0.7.7 (Orbit) en un cluster de cuatro NVIDIA DGX Spark (GB10, `sm_121`) con paralelismo tensorial TP4 sobre un anillo RoCEv2.
+NemoChonk-Flash-422B-A24B-Preview HYPERFLARE es un paquete de runtime empaquetado por el usuario rickybrent para el modelo `mistralai/NemoChonk-Flash-422B-A24B-Preview` (revisión `418b84aa`), un modelo multimodal de tipo image-text-to-text con arquitectura MoE de 422B parámetros totales y 24B activos. El paquete está preparado específicamente para Hyperflare 0.7.7 (Orbit) sobre un clúster de cuatro NVIDIA DGX Spark (GB10, `sm_121`) con paralelismo tensorial TP4 sobre un anillo RoCE ConnectX-7. No es un modelo nuevo ni un fine-tune: es un artefacto de despliegue que incluye cuantizaciones y kernels optimizados para esa topología.
 
-El modelo resuelve el problema de servir un MoE de gran escala con ventana de contexto de 1.048.576 tokens y vision nativa (Pixtral) en hardware de escritorio de NVIDIA, usando cuantizacion MXFP4 para los expertos enrutados, KV cache en FP8 con bloques de 128 y decodificacion especulativa adaptativa MTP-7. Su relevancia radica en que demuestra que un modelo de 422B puede ejecutarse con 71,17 GiB de memoria por nodo (259 GiB de paquete exportado) en cuatro DGX Spark, con throughput de 37-43 tok/s en decodificacion y 2.822 tok/s en prefill.
+El modelo base combina capas Gated DeltaProduct (40), capas Sparse MQA con KV en FP8 block-128 y DSA de 8 cabezas con `topk=2048` (12), y capas MoE Shortcut Latent MXFP4 (36), con visión Pixtral y decodificación especulativa MTP adaptativa. La ventana de contexto alcanza 1.048.576 tokens, lo que lo sitúa en la categoría de modelos de contexto largo. Es relevante ahora porque demuestra un despliegue funcional de un modelo de 422B parámetros en hardware de escritorio de gama alta (DGX Spark), con 66,09 GiB de memoria de dispositivo fija por rango y un pool de KV de 4,78 millones de tokens.
 
-## Especificaciones tecnicas
+El repositorio tiene 304,7 GB y 0 descargas en el momento de la consulta. La licencia es `mistral-5-ecosystem-open-weight-license` (etiquetada como `other`).
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con capas Gated DeltaProduct (SSM/attention lineal), atencion Sparse MQA + DSA y vision Pixtral |
-| Parametros totales | 422.000 millones (422B) |
-| Parametros activos | 24.000 millones (24B) por token |
-| Longitud de contexto | 1.048.576 tokens (paginas logicas de 64 tokens) |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (proyecciones GDP y draft head), FP8 block-128 (KV cache), BF16 (lm_head) |
+| Arquitectura | Híbrida: 40 capas Gated DeltaProduct + 12 capas Sparse MQA con FP8 block-128 KV y DSA (8 cabezas, topk=2048) + 36 capas MoE Shortcut Latent MXFP4; visión Pixtral |
+| Parametros totales | 422B (según nombre del modelo) |
+| Parametros activos | 24B (según nombre del modelo) |
+| Longitud de contexto | 1.048.576 tokens (páginas lógicas de 64 tokens) |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (proyecciones GDP y draft head), FP8 block-128 (KV), BF12+CSR sin pérdida para `lm_head` |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (Other) |
-| Formato de pesos | Paquete de runtime Hyperflare (259 GiB, 229 archivos) sobre checkpoint `mistralai/NemoChonk-Flash-422B-A24B-Preview` |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other`) |
+| Formato de pesos | Paquete de runtime Hyperflare v2 (`gb10-tp4-202612200240`), 249 GiB en 229 archivos núcleo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina 40 capas Gated DeltaProduct (mecanismo de atencion lineal/SSM), 12 capas de atencion Sparse MQA con KV en FP8 block-128 y atencion DSA de 8 cabezas con `topk=2048`, y 36 capas MoE con enrutamiento disperso de tipo Shortcut Latent en MXFP4. La vision es nativa mediante el codificador Pixtral, y el pipeline declarado es `image-text-to-text`. El paquete anade decodificacion especulativa adaptativa MTP-7 (hasta 7 tokens draft, anchuras 1, 2, 4 y 8) con draft head cuantizado en MXFP8.
+La arquitectura combina varios mecanismos: capas Gated DeltaProduct (GDP) para modelado secuencial, capas de atención Sparse MQA con KV cuantizado en FP8 block-128 y un indexador DSA de 8 cabezas con `topk=2048`, y capas MoE de tipo Shortcut Latent con expertos enrutados cuantizados a MXFP4. El módulo de visión es Pixtral, particionado en TP4. El modelo incluye una cabeza MTP (multi-token prediction) para decodificación especulativa adaptativa con anchuras 1, 2, 4 y 8, y un `lm_head` en BF12 con CSR que el autor describe como sin pérdida y bit-exacto.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. El paquete fue exportado con Hyperflare `v0.7.7`, FlashInfer `b12x`, PyTorch `2.14.1+cu132` y Triton `3.8.0`, y valida su `params.json` como byte-identico al del checkpoint upstream (revision `418b84aa0a1f4c912fe220f544f515a44b259389`).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El paquete fue construido con Hyperflare 0.7.7, FlashInfer con PRs cherry-picked, recetas de `local-inference-lab/hyperflare-recipes` y PyTorch 2.14.1+cu132 con Triton 3.8.0. Se mencionan optimizaciones de decodificación planar-FP8 agrupada, indexador DSA fusionado en prefill y autotune directo de QSA FP8-TC. El modo de razonamiento se controla con `reasoning_effort` (`none`, `minimal`, `medium`) y `enable_thinking`, usando etiquetas think en el formato de chat.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo `reasoning_effort` configurable (`low` y `high`).
-- Aritmetica y matematicas: la validacion incluye `317*318-49 = 100757` con razonamiento correcto en `low` y `high`.
-- Generacion de codigo: probado con implementaciones de LRU+TTL con tests y token bucket en Python.
-- Vision nativa Pixtral: descripcion de imagenes (identificacion de color en PNG solido) y OCR (lectura de texto `FLARE-2026`).
-- Tool calling paralelo: dos llamadas simultaneas (`get_weather`, `get_population`) validadas en una sola peticion.
-- Salida estructurada con `json_schema` estricto y forwarding nativo de Jinja.
-- Decodificacion especulativa adaptativa MTP-7 con aceptacion de drafts del 40-47 % en cargas de prosa y codigo.
-- Contexto largo: needle-in-a-haystack sobre 13.479 tokens nuevos con recuperacion correcta de `DELTA-77319`.
-- Capacidad multimodal image-text-to-text con 4 slots de imagen y concurrencia maxima de 16 peticiones.
+- Generación de texto y razonamiento matemático (validado con `317*318-49` = 100757).
+- Razonamiento con esfuerzo configurable (`none`, `minimal`, `medium`, `low`, `high`) y modo think-off.
+- Visión image-text-to-text mediante Pixtral, con hasta 4 slots de imagen simultáneos.
+- Contexto largo de hasta 1.048.576 tokens con páginas lógicas de 64 tokens.
+- Decodificación especulativa MTP adaptativa (anchuras 1, 2, 4, 8; hasta 7 draft tokens).
+- Tool calling y function calling con parsing `DELIMITED_ARGS_JSON` y forwarding nativo de `json_schema` vía Jinja.
+- Capacidades multilingües: no disponible (no se especifican idiomas).
+- Soporte de concurrencia de hasta 16 peticiones.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 1.048.576 tokens de contexto, lo que permite mantener historiales extensos y documentacion de producto sin truncar, con tool calling paralelo para consultar sistemas internos.
-- Generacion de codigo en produccion: soporta tool calling y salida JSON estricta, por lo que puede integrarse en pipelines de CI/CD para generar parches, ejecutar tests y devolver resultados estructurados con 42,69 tok/s en codigo Python.
-- Analisis documental con OCR: la vision Pixtral permite extraer texto de imagenes y documentos escaneados (validado con OCR de `FLARE-2026` en 0,78 s), util para digitalizacion de facturas o formularios.
-- Asistentes de razonamiento matematico: el modo `reasoning_effort="high"` produce cadenas de razonamiento mas largas (168 caracteres frente a 130 en `low`) para problemas aritmeticos y logicos, con 53,9 tok/s.
-- Procesamiento de contexto largo en investigacion: la ventana de 1M tokens y el pool de KV de 4.194.304 tokens permiten analizar libros completos, repositorios o expedientes legales en una sola pasada, con prefill de 2.822,5 tok/s.
-- Agentes multi-paso: la combinacion de tool calling paralelo, salida estructurada y especulacion MTP-7 reduce la latencia por paso (1,61 s en la prueba de dos herramientas), adecuada para agentes que encadenan llamadas.
-- Despliegue en edge/escritorio de NVIDIA: cuatro DGX Spark con 71,17 GiB por nodo permiten servir el modelo en entornos sin acceso a centros de datos, con 117 s de arranque en frio.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con documentos extensos gracias a su ventana de 1.048.576 tokens y hasta 16 peticiones concurrentes.
+- Análisis de documentos largos con imágenes: combina visión Pixtral (4 slots de imagen) con contexto de 1M tokens para procesar informes, contratos o expedientes con figuras.
+- Razonamiento matemático con control de coste: el modo `reasoning_effort` permite elegir entre respuestas rápidas (0,12–0,22 s en think-off) y razonamiento profundo (2,63 s con `high`).
+- Agentes con tool calling: el soporte de `json_schema` nativo y parsing de argumentos delimitados facilita integrar el modelo en pipelines de agentes multi-paso.
+- Generación de código asistida en entornos con hardware DGX Spark: el despliegue TP4 sobre 4 nodos ofrece 66,09 GiB por rango y un pool de KV de 4,78 millones de tokens.
+- Procesamiento batch de contexto largo: el tamaño de chunk de prefill de 4.096 tokens y el pool de KV permiten servir cargas de trabajo de análisis masivo.
+- Investigación en modelos MoE de gran escala: el paquete documenta kernels, cuantizaciones y configuraciones reproducibles para estudiar despliegues de 422B en hardware consumer de gama alta.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son validaciones funcionales y de throughput del paquete exportado en 4x DGX Spark GB10 con `flare 0.7.7`, `seed=42` y temperatura fija 1.0:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica comprobaciones funcionales y métricas de despliegue:
 
-| Prueba | Resultado | Latencia | Notas |
-|---|---|---:|---|
-| Razonamiento `low` (`317*318-49`) | PASS | 1,28 s | 100757, 47,4 tok/s, 37/66 drafts aceptados |
-| Razonamiento `high` (`317*318-49`) | PASS | 1,55 s | 100757, 53,9 tok/s, 50/76 drafts aceptados |
-| Tool calling paralelo | PASS | 1,61 s | 2 llamadas validas (Seattle, Tokyo) |
-| Salida estructurada `json_schema` | PASS | 1,49 s | `{"animal":"fox","legs":4}` |
-| Vision Pixtral (PNG rojo 64x64) | PASS | 1,49 s | "Red", 46,1 tok/s, 38/64 drafts |
-| Vision Pixtral OCR (`FLARE-2026`) | PASS | 0,78 s | "FLARE-2026", 51,8 tok/s, 17/27 drafts |
-| Prefill frio 13,5K + needle | PASS | 5,42 s | `DELTA-77319`, prefill 2.822,5 tok/s, decode 51,1 tok/s |
-
-| Carga | Concurrencia | Tokens salida | Tiempo | E2E agg tok/s | Predicho tok/s | Aceptacion drafts |
-|---|---:|---:|---:|---:|---:|---:|
-| Prosa (512 tok) | C=1 | 512 | 13,53 s | 37,84 | 38,17 | 260/643 (40,4 %) |
-| Python LRU+TTL+tests (512 tok) | C=1 | 512 | 11,99 s | 42,69 | 43,14 | 301/639 (47,1 %) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Prueba | Resultado | Latencia | Resumen |
+|---|---|---|---|
+| Razonamiento (`reasoning_effort="low"`, 317*318-49) | PASS | 1,81 s | 100757, 57,5 tok/s, 60/84 drafts aceptados |
+| Razonamiento (`reasoning_effort="high"`, 317*318-49) | PASS | 2,63 s | 100757, 51,3 tok/s, 81/139 drafts aceptados |
+| Think-off (`reasoning_effort="none"`) | PASS | 0,22 s | Tokyo, 0 caracteres de razonamiento |
+| Think-off (`enable_thinking=false`) | PASS | 0,12 s | Tokyo, 0 caracteres de razonamiento |
+| Arranque en frío (ranks 1–3 sin caché → HTTP 200) | PASS | 147 s | Reinicio con caché: 21 s |
+| Memoria host residente | — | — | 116–117 GiB usados / 5–7 GiB disponibles de 123 GiB por nodo |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 71,17 GiB fijos por rank en el paquete TP4 (4 ranks), con 187,1 MiB de host mapeado y 0 B de peer views.
-- GPU recomendadas: 4x NVIDIA DGX Spark (GB10, `sm_121`) conectadas por anillo RoCEv2 con ConnectX-7; el paquete esta compilado para `sm_121` y no es portable a otras arquitecturas sin reexportacion.
-- Memoria de sistema: 116-117 GiB usados de 123 GiB por nodo, con 6,0-7,0 GiB libres.
-- No cabe en GPU consumer estandar (RTX 4090, etc.) por el tamano del paquete (259 GiB) y la dependencia de `sm_121`.
-- Opciones de despliegue: Hyperflare `v0.7.7` (Orbit) con `flare orbit run --roce-ring --roce-proxy --max-concurrency 16 --mtp-draft-tokens 7 --mtp-adaptive-verification`; requiere `flare >= 0.7.6` para las primitivas de frontend.
-- Latencia y throughput: arranque en frio de 117 s hasta HTTP 200 en `/health`; decodificacion de 37-43 tok/s con concurrencia 1; prefill de 2.822,5 tok/s; pool de KV de 4.194.304 tokens (65.536 paginas x 64).
+- VRAM: 66,09 GiB fijos por rango en el despliegue de referencia (4 rangos TP4), con 196,9 MiB de host mapeado y 0 B de peer views.
+- GPU recomendadas: 4× NVIDIA DGX Spark (GB10, `sm_121`) conectadas por anillo RoCEv2 dual-rail con ConnectX-7.
+- No cabe en GPU consumer convencional: el paquete está diseñado para el clúster de 4 nodos GB10.
+- Opciones de despliegue: Hyperflare 0.7.7 (Orbit) con `flare orbit run --roce-ring --roce-proxy --max-concurrency 16`; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 51,3–57,5 tok/s en pruebas de razonamiento; 0,12–0,22 s en respuestas think-off; arranque en frío de 147 s y con caché de 21 s.
+- Pool de KV en vivo: 4.782.080 tokens con `--mtp-draft-tokens 3`; 4.767.744 con 7; 4.813.888 con 0.
+- Memoria del paquete exportado: 249 GiB (229 archivos núcleo, 233 con metadatos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview (este paquete) | 422B totales / 24B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Paquete Hyperflare TP4 para 4x DGX Spark |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | 422B totales / 24B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Checkpoint upstream en Hugging Face |
-| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento del modelo base `mistralai/NemoChonk-Flash-422B-A24B-Preview` ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview (base) | 422B totales / 24B activos | no disponible | no disponible | Hugging Face (`mistralai/...`) |
+| Este paquete HYPERFLARE | 422B totales / 24B activos | 1.048.576 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face (`rickybrent/...`) |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El paquete esta compilado exclusivamente para `sm_121` (GB10 / DGX Spark); no funciona en A100, H100 ni GPUs consumer sin reexportacion.
-- Requiere Hyperflare `>= 0.7.6` y `v0.7.7` recomendado; versiones anteriores no soportan `DELIMITED_ARGS_JSON`, `MAX_SIDE_PATCH_MERGE` ni el forwarding nativo de `json_schema`.
-- La temperatura esta fijada a 1.0 por el contrato del modelo; no es configurable por peticion, lo que limita el control de determinismo.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other" con terminos propios; es necesario revisar `LICENSE.md` antes de uso comercial.
-- El repositorio no declara idiomas soportados; el soporte multilingue no esta verificado.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; no hay evaluaciones de sesgo publicadas.
-- El paquete ocupa 259 GiB en 229 archivos y requiere 4 nodos con 123 GiB de RAM cada uno, lo que limita su despliegue a infraestructura especifica.
-- La concurrencia maxima es de 16 peticiones con 4 slots de imagen; cargas superiores requeriran escalado horizontal.
-- El autor del repositorio (rickybrent) empaqueta trabajo upstream y no reclama autoria del modelo, la cuantizacion ni los kernels.
+- El repositorio es un paquete de runtime, no un modelo original: no reclama autoría del modelo, la cuantización, el runtime ni los kernels.
+- Requiere Hyperflare >= 0.7.6 (validado con 0.7.7) y hardware específico GB10 en clúster TP4; no es portable a otras configuraciones sin reempaquetado.
+- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo `other`; deben revisarse sus restricciones de uso comercial en el archivo `LICENSE.md` antes de producción.
+- El `temperature` está fijado a 1.0 por contrato del modelo; no se recomienda modificarlo.
+- Riesgo de alucinación y sesgos: no disponible (no se documentan evaluaciones de seguridad ni sesgos).
+- Idiomas soportados: no disponible; no hay garantía documentada de cobertura multilingüe.
+- El arranque en frío tarda 147 s y el consumo de memoria host es elevado (116–117 GiB de 123 GiB por nodo), con solo 5–7 GiB libres.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; se trata de un artefacto reciente (creado el 19 de diciembre de 2026) sin validación comunitaria.
+- El paquete ocupa 304,7 GB en total; el espacio en disco y el ancho de banda de red deben planificarse.
+- Las pruebas funcionales son limitadas (aritmética simple y una pregunta de conocimiento) y no sustituyen a una evaluación exhaustiva.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10
+- Hugging Face: https://huggingface.co/rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Resultados de benchmarks: carpeta `bench/` del repositorio
+- Hyperflare inference: https://github.com/NVIDIA/hyperflare-inference
+- Resultados de benchmarks del autor: carpeta `bench/` del repositorio
 - Licencia: `LICENSE.md` en el repositorio

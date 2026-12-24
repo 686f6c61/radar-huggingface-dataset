@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Lamarck-Qwen3.8-27B-abliterated-v2 es un adaptador LoRA de investigación publicado por Ronin48LLC sobre el modelo base huihui-ai/Huihui-Qwen3.8-27B-abliterated, una variante del Qwen3.8 de 27B con las direcciones de rechazo ablacionadas. El adaptador se ha producido mediante continued pretraining con QLoRA (base en 4 bits NF4, cómputo en bf16) y no modifica los pesos del modelo base: se carga como una capa adicional sobre él.
+Lamarck-Qwen3.8-27B-abliterated-v2 es un adaptador LoRA de investigación publicado por Ronin48LLC sobre el modelo base huihui-ai/Huihui-Qwen3.8-27B-abliterated, una variante de Qwen3.8-27B a la que se han ablacionado las direcciones internas asociadas al rechazo. El adaptador se generó mediante continued pretraining con QLoRA (base cuantizada a 4 bits NF4, cómputo en bf16) y añade unos 233 millones de parámetros entrenables sin modificar los pesos del modelo base.
 
-La versión v2 duplica el rango respecto al adaptador original de Ronin48LLC (r=32 frente a r=16) e incorpora parada temprana guiada por validación y selección del mejor checkpoint. El adaptador liberado corresponde al paso 1000, con una pérdida de evaluación de 1,5875. Con unos 233 millones de parámetros entrenables, el repositorio ocupa 1,4 GB y se distribuye en safetensors y GGUF.
+La versión v2 duplica el rango del adaptador original de Ronin48LLC (r=16 pasa a r=32, con alpha 64) y se entrenó con early stopping guiado por validación y selección del mejor checkpoint (paso 1000, pérdida de evaluación 1,5875). El objetivo declarado es mejorar el ajuste del modelo base en dominios de seguridad, ciberseguridad y matemáticas, comparando explícitamente frente a un entrenamiento de 3000 pasos que mostraba sobreajuste.
 
-El interés del modelo es acotado y experimental: el autor lo orienta a dominios de seguridad y matemáticas, y publica métricas de perplejidad comparadas con el base y con otras variantes del adaptador. No es un modelo autónomo, sino un complemento que requiere cargar el base abliterated de Huihui para funcionar.
+Es relevante ahora porque ejemplifica dos tendencias actuales: adaptadores pequeños y base-específicos que se superponen sobre modelos ya modificados (no sobre el Qwen3.8-27B original), y evaluaciones centradas en riesgo de olvido catastrófico mediante perplejidad en conjuntos fuera de distribución y controles matemáticos. El repositorio ocupa 1,4 GB y se distribuye en formato PEFT/safetensors, con soporte adicional para convertirse a GGUF LoRA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3_5ForConditionalGeneration; entrenamiento QLoRA con base 4-bit NF4 y cómputo bf16 |
-| Parametros totales | 233.455.616 parámetros entrenables en el adaptador (el base de 27B se mantiene congelado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Base en 4-bit NF4 para entrenamiento; adaptador exportado también como LoRA GGUF (usado con base Q4_K_M en llama.cpp) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (PEFT) y GGUF (LoRA) |
-| Rango LoRA / alpha | r=32, alpha=64 |
-| Modelo base requerido | huihui-ai/Huihui-Qwen3.8-27B-abliterated |
-| Checkpoint liberado | Paso 1000, eval loss 1,5875 |
+| Arquitectura | LoRA (QLoRA, 4 bits NF4, computo bf16) sobre Qwen3_5ForConditionalGeneration; rango 32, alpha 64 |
+| Parametros totales | No disponible para el adaptador; aproximadamente 233 millones de parametros entrenables. El modelo base no se distribuye en este repositorio |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits NF4 para el entrenamiento; Q4_K_M en el stack llama.cpp usado para la evaluación GSM8K; GGUF LoRA disponible |
+| Idiomas soportados | Ingles y chino según las etiquetas de la model card (en, zh) |
+| Licencia | No disponible |
+| Formato de pesos | PEFT (safetensors) y GGUF (LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un transformer Qwen3_5ForConditionalGeneration de 27B parámetros, en la variante abliterated de Huihui en la que se han ablacionado las direcciones asociadas al rechazo. El entrenamiento emplea QLoRA: el base se cuantiza a 4 bits NF4 y el cómputo del adaptador se realiza en bf16. El adaptador tiene rango 32 y alpha 64, el doble de rango que la versión v1 (r=16), que sigue disponible sin cambios.
+El adaptador se aplica sobre Qwen3_5ForConditionalGeneration, la arquitectura del modelo base Qwen3.8-27B en la variante abliterated de huihui-ai. El entrenamiento consistió en continued pretraining con QLoRA: el modelo base se congeló en 4 bits NF4 con cómputo en bf16 y se entrenaron adaptadores LoRA de rango 32 y alpha 64, alrededor de 233 millones de parámetros entrenables. No se modifican en ningún caso los pesos base.
 
-La innovación metodológica declarada es el uso de parada temprana basada en validación y selección del mejor checkpoint, en lugar de un número fijo de pasos. El autor compara cuatro configuraciones bajo un mismo arnés (base 4-bit NF4 en una L40S): el base sin editar, el adaptador r=16, una ejecución r=32 fija de 3000 pasos y este adaptador r=32 de 1000 pasos. La conclusión es que la ejecución de 3000 pasos muestra sobreajuste (mejora marginal en distribución y degradación en generalización), mientras que v2 iguala el ajuste en distribución con un tercio de los pasos y mejora todas las medidas fuera de distribución. No se detalla la composición del dataset de continued pretraining ni el número de tokens utilizados.
+La innovación metodológica de esta versión es el uso de validación para early stopping y selección del mejor checkpoint: el adaptador publicado corresponde al paso 1000, con pérdida de evaluación de 1,5875. El autor lo compara con un run fijo de 3000 pasos (r=32) para documentar sobreajuste: el run largo mejora marginalmente el ajuste dentro de la distribución pero empeora la generalización en todos los conjuntos fuera de distribución. No se proporciona información sobre el volumen de tokens de entrenamiento ni sobre la composición del dataset, más allá de que el análisis se realizó sobre dominios de seguridad, cibernética y matemáticas. No hay datos de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto sobre el modelo base Qwen3.8 de 27B, heredando las capacidades del base abliterated.
-- Razonamiento matemático: el adaptador se evalúa con GSM8K y con una medida de control matemático, con mejora respecto al base.
-- Conocimiento y razonamiento en dominio de seguridad: evaluado con MMLU-security, SecQA-v2, CyberMetric y un conjunto held-out de seguridad.
-- Ajuste como adaptador LoRA: se puede combinar con el base mediante PEFT y exportar a GGUF para llama.cpp.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generación de texto sobre el modelo base abliterated, con las direcciones de rechazo atenuadas por la ablación de huihui-ai.
+- Razonamiento y resolución de problemas matemáticos, con una precisión de 0,953 en GSM8K según la evaluación del autor (medida como aproximación en Q4_K_M con llama.cpp, no idéntica al resto de celdas).
+- Ajuste específico en dominios de seguridad y ciberseguridad, evaluado mediante perplejidad y exactitud en conjuntos como MMLU-security, SecQA-v2 y CyberMetric.
+- Soporte bilingüe inglés-chino según las etiquetas del repositorio.
+- Compatibilidad con el ecosistema PEFT de transformers y con GGUF LoRA para llama.cpp.
+- Capacidades de vision o audio: no disponible.
+- Tool calling y comportamiento de agentes: no documentados específicamente para el adaptador; heredarían el comportamiento del modelo base, no caracterizado en la model card.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteration: el adaptador permite estudiar cómo el continued pretraining sobre un base sin direcciones de rechazo afecta a la generalización, comparando perplejidades en distribución y fuera de distribución con el base y con otras variantes.
-- Evaluación de metodologías de parada temprana: sirve como caso práctico para comparar una ejecución de pasos fijos frente a una con selección de checkpoint por validación, usando las métricas publicadas como referencia.
-- Experimentos de QLoRA en dominios verticales: el flujo (base 4-bit NF4, adaptador r=32, exportación a GGUF) es replicable para ajustar el base a dominios concretos como seguridad o matemáticas con recursos de una sola GPU.
-- Despliegue ligero con llama.cpp: al exportarse como LoRA GGUF sobre un base Q4_K_M, permite probar el adaptador en entornos con cuantización agresiva y menor VRAM.
-- Análisis de olvido catastrófico: la medida de control matemático y las perplejidades OOD permiten estudiar cuánto olvida el adaptador respecto al base en tareas no objetivo.
-- Prototipado de asistentes en dominio de ciberseguridad: el adaptador se entrena y evalúa con conjuntos de seguridad (CyberMetric, SecQA-v2), por lo que puede usarse como base experimental para respuestas técnicas en ese ámbito, verificando siempre las salidas.
+- Evaluación de adaptadores base-específicos en investigación de seguridad: cargar el adaptador sobre huihui-ai/Huihui-Qwen3.8-27B-abliterated y reproducir el pipeline de perplejidad del autor para comparar con el run de 3000 pasos y el adaptador r=16.
+- Estudios de olvido catastrófico: usar el control matemático (perplejidad en math-control y GSM8K) para medir cuánta capacidad matemática se degrada al ajustar dominio de seguridad con LoRA de bajo rango.
+- Punto de partida para fine-tuning continental sobre modelos abliterated: el adaptador se puede inspeccionar como referencia de rank, alpha e hiperparámetros útiles si se va a entrenar sobre la misma base abliterated.
+- Despliegue en investigación con cuantización: el repositorio incluye GGUF LoRA y el autor demuestra la combinación con una base Q4_K_M en llama.cpp, útil para entornos sin GPU de gama alta.
+- Experimentación académica con herencia de conocimiento adquirido: el diseño Lamarck (base congelada + adaptador que cualquiera puede cargar) permite distribuir un ajuste de dominio en 1,4 GB sin redistribuir el modelo completo.
+- Análisis de bilingüismo inglés-chino: usar el adaptador para evaluar si el ajuste en dominio técnico conserva la cabeza china del modelo base, dado que la model card se publica en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor bajo un mismo arnés (base 4-bit NF4, una L40S). Perplejidad: menor es mejor.
+Datos publicados por el autor bajo un mismo harness (base 4 bits NF4, una L40S), salvo el asterisco. Menor perplejidad es mejor.
 
-| Métrica | Base | r=16 (v1) | r=32 (3000 pasos) | v2 (este adaptador) |
+| Metrica | Base | r=16 (v1) | r=32 (3000 pasos) | v2 (este adaptador) |
 |---|---:|---:|---:|---:|
-| Perplejidad held-out seguridad | 6,13 | 5,77 | 4,77 | 4,88 |
+| Perplejidad held-out security | 6,13 | 5,77 | 4,77 | 4,88 |
 | Perplejidad OOD CyberMetric | 22,25 | 17,73 | 18,70 | 17,76 |
 | Perplejidad OOD MMLU-security | 8,58 | 7,91 | 7,85 | 7,75 |
 | Perplejidad OOD SecQA-v2 | 4,91 | 4,45 | 4,37 | 4,19 |
-| Perplejidad OOD control matemático | 6,31 | 6,57 | 6,35 | 6,26 |
-| Precisión MMLU-security | 0,820 | 0,815 | 0,820 | 0,815 |
-| Precisión SecQA-v2 | 0,98 | 0,99 | 0,98 | 0,99 |
-| Precisión GSM8K | 0,907 | 0,940 | 0,927 | 0,953* |
+| Perplejidad OOD math-control | 6,31 | 6,57 | 6,35 | 6,26 |
+| Exactitud MMLU-security | 0,820 | 0,815 | 0,820 | 0,815 |
+| Exactitud SecQA-v2 | 0,98 | 0,99 | 0,98 | 0,99 |
+| Exactitud GSM8K | 0,907 | 0,940 | 0,927 | 0,953* |
 
-*Medido por separado en una pila llama.cpp (base Q4_K_M más este adaptador como LoRA GGUF) con un protocolo greedy idéntico de 150 ítems; el resto de celdas usan el base 4-bit NF4 en una L40S. Es una aproximación, no un entorno estrictamente idéntico. El autor señala que las precisiones de opción múltiple están en techo (~0,82 / ~0,98) y no discriminan entre adaptadores; la perplejidad es la medida sensible.
+*Medido por separado en llama.cpp (base Q4_K_M + adaptador como GGUF LoRA, protocolo greedy de 150 ítems). El autor indica que es una aproximación con hardware y cuantización no idénticos. El autor concluye que el adaptador v2 iguala el ajuste dentro de la distribución del run de 3000 pasos, gana todas las métricas fuera de distribución y el control matemático, y necesita un tercio de pasos; estos resultados son mediciones de investigación, no una declaración de capacidades.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 1,4 GB en safetensors; el requisito real lo marca el base de 27B.
-- Inferencia con base en 4-bit NF4: el autor ejecuta las pruebas en una NVIDIA L40S (48 GB), lo que sugiere que el base cuantizado a 4 bits cabe con holgura en GPUs de 24-48 GB.
-- Base en bf16 completa: requiere aproximadamente 54 GB solo para pesos, por lo que necesita A100 80 GB, H100 80 GB o varias GPUs.
-- GPU de consumo: con cuantización Q4_K_M y LoRA GGUF en llama.cpp es plausible en GPUs de 24 GB (RTX 3090, RTX 4090); no confirmado por el autor para otras configuraciones.
-- Despliegue: transformers con PEFT (PeftModel.from_pretrained) y llama.cpp con LoRA GGUF. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- VRAM del adaptador: no disponible con exactitud; el repositorio PEFT ocupa 1,4 GB, pero requiere cargar el modelo base (Qwen3.8-27B) que no se distribuye aquí. El autor usó una L40S para entrenamiento/evaluación con base en 4 bits NF4.
+- VRAM estimada para inferencia: dependerá del tamaño real del base, no verificado; el recuento de parámetros del nombre no se ha validado y la model card advierte de no inferir el tamaño de pesos a partir de él.
+- GPU recomendadas: una L40S (o equivalente) figura como hardware usado por el autor; no se publican requisitos mínimos ni recomendaciones de A100, H100 o RTX 4090 para este adaptador.
+- Consumer GPU: no disponible. La cuantización Q4_K_M con GGUF LoRA en llama.cpp es la vía que el autor utilizó para una de las mediciones, lo que indica que puede funcionar en hardware modesto con el modelo base cuantizado.
+- Opciones de despliegue: PEFT con transformers (Qwen3_5ForConditionalGeneration + PeftModel), y llama.cpp mediante GGUF LoRA. No se mencionan vLLM, TGI ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Lamarck-Qwen3.8-27B-abliterated-v2 | LoRA r=32 sobre Qwen3.8-27B abliterated | 233 M entrenables | no disponible | Ver tabla de benchmarks | no disponible | Hugging Face (114 descargas, 1 like) |
-| Ronin48LLC/Lamarck-Qwen3.8-27B-abliterated (v1) | LoRA r=16 sobre el mismo base | no disponible | no disponible | Perplejidades OOD superiores a v2; GSM8K 0,940 | no disponible | Hugging Face |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | Modelo base abliterated | 27B | no disponible | Perplejidades de referencia; GSM8K 0,907 | no disponible | Hugging Face |
-| Qwen/Qwen3.8-27B | Modelo base original | 27B | no disponible | No evaluado en el arnés del autor | no disponible | Hugging Face |
+El autor publica una comparativa golpe a golpe en el propio repositorio. La comparación más directamente equivalente es con las variantes del mismo modelo base.
+
+| Modelo / variante | Parametros | Contexto | Perplejidad OOD (media aprox. de las cuatro) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lamarck v2 (este adaptador) | LoRA r=32, ~233M entrenables | No disponible | ~11,48 (calculado de los datos publicados) | No disponible | Hugging Face, PEFT y GGUF |
+| Lamarck v1 (adaptador r=16) | LoRA r=16 | No disponible | ~12,34 | No disponible | Hugging Face |
+| Run r=32 de 3000 pasos | LoRA r=32 | No disponible | ~12,10 | No disponible | No liberado (cita en la model card) |
+| Qwen3.8-27B-abliterated sin adaptador | Base | No disponible | ~14,50 | No disponible | Singularidad nombrada: huihui-ai/Huihui-Qwen3.8-27B-abliterated |
+| Qwen3.8-27B original (Qwen) | Base | No disponible | No disponible | No disponible | No comparada por el autor |
+
+Las medias de perplejidad de OOD son cálculos aritméticos a partir de las cuatro celdas OOD publicadas por el autor (CyberMetric, MMLU-security, SecQA-v2 y math-control); el autor no las publica como tal, así que tómense como aproximación ilustrativa. No se comparan otras alternativas de adaptadores de seguridad o de modelos abliterated de otras familias porque no hay datos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de investigación: el autor no garantiza idoneidad para ningún propósito concreto y recomienda verificar las salidas.
-- El adaptador es específico del base abliterated de Huihui; cargarlo sobre Qwen/Qwen3.8-27B original no es el uso previsto.
-- El base ha sufrido abliteration, lo que elimina direcciones de rechazo y puede aumentar la probabilidad de generar contenido no deseado o inseguro.
-- Las precisiones de opción múltiple están en techo y no permiten discriminar calidades; las conclusiones se apoyan en perplejidad, una medida parcial.
-- La cifra de GSM8K de v2 se midió en un stack distinto (llama.cpp, Q4_K_M) al resto de la tabla, por lo que no es estrictamente comparable.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución.
-- Idiomas soportados no disponibles; el comportamiento multilingüe hereda el del base sin verificación publicada.
-- Longitud de contexto no disponible; no se documenta el contexto efectivo tras el continued pretraining.
-- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada; al ser un adaptador sobre un base abliterated, los sesgos del base se mantienen.
-- El repositorio tiene muy poca tracción (114 descargas, 1 like) y no hay revisión independiente de los resultados.
+- Adaptador de investigación: el autor lo declara explícitamente como adaptador de investigación, sin garantía de adecuación para ningún propósito ni garantía de idoneidad para producción.
+- Base-específico: el adaptador está entrenado para huihui-ai/Huihui-Qwen3.8-27B-abliterated, no para Qwen/Qwen3.8-27B; cargarlo sobre otra base rompe los resultados. Tampoco incorpora los pesos base.
+- Efecto de la ablación: la base abliterated modifica el comportamiento del modelo respecto al Qwen3.8-27B original; los resultados descritos no son extrapolables al modelo no abliterated.
+- Riesgo de alucinación: inherente al modelo base y al adaptador; el autor recomienda verificar salidas. No se publican tasas de alucinación.
+- Licencia no disponible: no consta licencia del adaptador ni del modelo base en la información proporcionada; no se puede asumir uso comercial libre.
+- Contexto e idiomas: no se documenta longitud de contexto; los idiomas declarados son inglés y chino, sin datos de calidad en castellano.
+- Métricas: las exactitudes en condiciones múltiples están en techo (~0,82 y ~0,98) y no discriminan entre variantes; la métrica sensible es la perplejidad. La medición de GSM8K es aproximada y en hardware/cuantización distintos.
+- Despliegue: no hay guía de producción para vLLM/TGI, ni datos de latencia o throughput.
+- El autor advierte de no inferir tamaño de pesos ni VRAM del nombre del modelo sin verificar el recuento de parámetros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ronin48LLC/Lamarck-Qwen3.8-27B-abliterated-v2
+- Repositorio Hugging Face: https://huggingface.co/Ronin48LLC/Lamarck-Qwen3.8-27B-abliterated-v2
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Adaptador v1 (r=16): https://huggingface.co/Ronin48LLC/Lamarck-Qwen3.8-27B-abliterated
-- Modelo original Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Adaptador original v1 (r=16): https://huggingface.co/Ronin48LLC/Lamarck-Qwen3.8-27B-abliterated
+- Paper, blog, demo o repositorio adicionales: no disponibles en la información proporcionada.

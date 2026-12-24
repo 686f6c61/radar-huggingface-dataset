@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "mangaba-ai/Mangaba-Agente-Zero-595M",
+  "slug": "mangaba-ai-mangaba-agente-zero-595m",
+  "author": "mangaba-ai",
+  "url": "https://huggingface.co/mangaba-ai/Mangaba-Agente-Zero-595M",
+  "created_at": "2026-12-24T11:04:02.000Z",
+  "updated_at": "2026-12-24T11:05:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "pt",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "mangaba-ai",
+    "pt-br",
+    "brasil",
+    "function-calling",
+    "tool-calling",
+    "agentes",
+    "pretrained-from-scratch",
+    "pretreino-do-zero",
+    "model-growth",
+    "hypercloning",
+    "depth-growth",
+    "muon",
+    "conversational",
+    "pt",
+    "en",
+    "dataset:Polygl0t/gigaverbo-v2",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:codeparrot/codeparrot-clean",
+    "dataset:argilla/apigen-function-calling",
+    "dataset:glaiveai/glaive-function-calling-v2",
+    "dataset:NousResearch/hermes-function-calling-v1",
+    "dataset:jgalego/function-calling-pt-pt",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 595243008,
+  "parameters_human": "595.2M",
+  "storage_bytes": 2381028336,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Chamada de ferramenta",
+      "dataset": "1.855 exemplos separados (xLAM, Glaive, ToolACE, When2Call, Hermes; PT e EN)",
+      "metric": "JSON válido",
+      "value": 0.961
+    },
+    {
+      "task": "Chamada de ferramenta",
+      "dataset": "1.855 exemplos separados (xLAM, Glaive, ToolACE, When2Call, Hermes; PT e EN)",
+      "metric": "Decisão chamar ou responder",
+      "value": 0.973
+    },
+    {
+      "task": "Chamada de ferramenta",
+      "dataset": "1.855 exemplos separados (xLAM, Glaive, ToolACE, When2Call, Hermes; PT e EN)",
+      "metric": "Nome da ferramenta",
+      "value": 0.848
+    },
+    {
+      "task": "Chamada de ferramenta",
+      "dataset": "1.855 exemplos separados (xLAM, Glaive, ToolACE, When2Call, Hermes; PT e EN)",
+      "metric": "Chamada idêntica (nome e argumentos)",
+      "value": 0.65
+    }
+  ],
+  "sources": []
+}

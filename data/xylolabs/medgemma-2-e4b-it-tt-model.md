@@ -2,94 +2,98 @@
 
 ## Resumen
 
-`medgemma-2-E4B-it-tt-model` es un bundle de despliegue publicado por Xylolabs que empaqueta el modelo `google/medgemma-2-E4B-it` en formato `bfp8-packed` para ejecutarse en aceleradores Tenstorrent Blackhole (tarjeta P150, plataforma QuietBox 2). No es un modelo nuevo: es un artefacto de inferencia que permite servir chat de texto del modelo médico de Google sobre un único chip Blackhole mediante el gestor `tt-model-manager`.
+`Xylolabs/medgemma-2-E4B-it-tt-model` es un bundle de despliegue comunitario que empaqueta el modelo medico `google/medgemma-2-E4B-it` en formato cuantizado bfp8 para ejecutarlo en un unico chip Tenstorrent Blackhole. Lo mantiene Xylolabs, un proyecto independiente no afiliado a Tenstorrent Inc., y resuelve el problema de llevar un modelo de dominio sanitario a aceleradores de IA no-GPU con un flujo reproducible mediante `tt-model-manager`.
 
-El interés del paquete reside en la portabilidad: traslada un modelo de la familia Gemma 4 orientado a dominio sanitario (el sufijo E4B indica una variante eficiente de 4B) a un stack de hardware alternativo a GPU, con cuantización en bloque `bfp8` gestionada mediante GPTQ propio de Xylolabs. El bundle apunta a los pesos reales alojados en el repositorio `Xylolabs/medgemma-2-E4B-it-Tenstorrent-Tensix`, en la ruta `bfp8-packed/`.
+El modelo subyacente es un Gemma 4 con aproximadamente 4.000 millones de parametros en configuracion E4B (variante optimizada para inferencia eficiente, presumiblemente con activacion reducida), afinado por Google para tareas clinicas y conversacionales. Los pesos se distribuyen como un pack bfp8 (block floating point de 8 bits) generado con tecnicas de cuantizacion tipo GPTQ, empaquetados junto con los scripts de servidor y el manifiesto del bundle.
 
-La relevancia es acotada pero clara: sirve como ejemplo de cómo llevar un modelo médico con licencia restringida a hardware de inferencia de bajo consumo, y como referencia para quien necesite desplegar modelos sobre Blackhole sin depender de CUDA. La información pública disponible sobre arquitectura interna, contexto y benchmarks es escasa, ya que el repositorio es un bundle de ejecución y no la model card del modelo base.
+Es relevante ahora porque demuestra un patron de despliegue de modelos medicos en hardware alternativo a NVIDIA, con una interfaz HTTP compatible con el chat template de Gemma y una licencia especifica del ambito sanitario (Health AI Developer Foundations) que impone restricciones de uso adicionales a las habituales en modelos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 4 / medgemma-2; el bundle no detalla la arquitectura interna) |
-| Parametros totales | no disponible (la nomenclatura E4B sugiere ~4B, sin confirmacion en la informacion) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfp8 (formato de bloque de 8 bits para Tenstorrent); sin datos sobre GGUF, AWQ o GPTQ estándar |
-| Idiomas soportados | no disponible |
-| Licencia | health-ai-developer-foundations (pesos); Apache-2.0 (codigo del bundle) |
-| Formato de pesos | bfp8-packed (formato propietario para Tenstorrent); no safetensors ni GGUF |
+| Arquitectura | Transformer tipo Gemma 4 (arquitectura base de `google/medgemma-2-E4B-it`); detalles de capas no disponibles |
+| Parametros totales | ~4B (denominacion E4B del modelo base; recuento exacto no disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bfp8 empaquetado (bfp8-packed), obtenido con tecnicas tipo GPTQ (tensix-bfp-gptq) |
+| Idiomas soportados | No disponibles |
+| Licencia | Health AI Developer Foundations Terms of Use (restricciones adicionales, seccion 3.2 y Prohibited Use Policy); scripts y servidor: Apache-2.0 |
+| Formato de pesos | Bundle propietario de `tt-model-manager` con pesos bfp8 empaquetados (`bfp8-packed/`) |
+
+Especificaciones adicionales del bundle:
+
+| Parametro | Valor |
+|---|---|
+| Hardware objetivo | 1 chip Tenstorrent Blackhole (familia P150 / QuietBox 2) |
+| Plataforma | x86-64 Linux |
+| Runtime | TT-NN 0.83.0 y SFPI 7.96.0 |
+| Pipeline | text-generation |
+| Servidor | HTTP con chat template de Gemma, puerto por defecto 20000 |
+| Herramientas | `tt-model pull/serve/check` (`tt-model-manager`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura del modelo base. Por la nomenclatura (`medgemma-2-E4B-it`, base `google/medgemma-2-E4B-it`) y la etiqueta `gemma4`, se trata de un modelo de la familia Gemma 4 adaptado al dominio médico y en variante instruct. Los detalles de arquitectura (transformer denso, número de capas, mecanismo de atención) no están disponibles en la información proporcionada.
+El modelo base es `google/medgemma-2-E4B-it`, una variante afinada de Gemma 4 orientada a dominio medico-sanitario. La arquitectura subyacente es un transformer decoder-only de la familia Gemma 4; la model card del bundle no detalla numero de capas, dimensiones de atencion, mecanismos de atencion (local/global) ni tipo de posicionales. Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni metodos de alineacion (RLHF/DPO) especificos de esta variante.
 
-Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF/DPO. Lo que sí describe la model card es el proceso de empaquetado: cuantización en bloques `bfp8` mediante GPTQ sobre el checkpoint base, empaquetado en la ruta `bfp8-packed/` y empaquetado como bundle `tt-model` con kernels `tensix-kernels` y runner `tensix-runner`. El stack requiere TT-NN 0.83.0 y SFPI 7.96.0 sobre x86-64 Linux.
+La innovacion practica de esta publicación no esta en el modelo sino en el proceso de portabilidad: los pesos se cuantizan a bfp8 mediante `tensix-bfp-gptq` y se empaquetan en un formato optimizado para el pipeline tensix de Tenstorrent, con kernels propios (`tensix-kernels`) y un runner (`tensix-runner`) que se compilan y fijan a commits concretos en `install.sh`. El resultado es un unico servidor HTTP que calienta el modelo antes de aceptar peticiones y aplica el chat template del checkpoint original, de modo que el comportamiento conversacional se preserva pese a la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto en chat multi-turno mediante la plantilla de chat de Gemma aplicada por el servidor HTTP.
-- Inferencia sobre un unico chip Tenstorrent Blackhole (P150 / QuietBox 2).
-- Servicio HTTP en el puerto configurable (por defecto 20000) mediante `tt-model serve`.
-- Aplicacion automatica de la plantilla de chat del checkpoint.
-- Carga y calentamiento del modelo antes de aceptar peticiones.
-- Dominio sanitario (por herencia del modelo base medgemma-2-E4B-it).
-- Soporte de tool calling: no disponible en la informacion (el ejemplo `tt-model check --no-tools` sugiere que el modo sin herramientas es una opcion, sin confirmar soporte de function calling).
-- Capacidades de vision, audio o modo thinking: no disponibles.
+- Generacion de texto conversacional en contexto sanitario, con el chat template de Gemma aplicado por el servidor.
+- Capacidad de razonamiento y respuesta a preguntas de dominio general y medico, heredada del modelo baseMedGemma.
+- Modo de herramienta desactivable: el cliente `tt-model check --no-tools` permite ejecutar comprobaciones sin herramientas externas.
+- Serving por HTTP con mensajes de texto (no se documenta soporte multimodal ni de imagenes en este bundle).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo "thinking" en la informacion disponible.
 
 ## Casos de uso
 
-- **Despliegue en hardware Tenstorrent**: ejecutar un modelo médico de ~4B sobre una P150 o QuietBox 2 sin GPU NVIDIA, usando `tt-model pull` y `tt-model serve` como flujo de arranque en un servidor x86-64 Linux.
-- **Prototipado de asistentes clínicos internos**: usar el endpoint HTTP local para pruebas de chat médico en entornos de laboratorio, aplicando la plantilla de chat de Gemma de forma automática.
-- **Validación de cuantización bfp8**: medir la calidad de la cuantización en bloque GPTQ frente al checkpoint original `google/medgemma-2-E4B-it` en tareas de razonamiento médico.
-- **Integración en pipelines de evaluación**: el endpoint HTTP permite conectar scripts de evaluación automatizada (`tt-model check`) para comparar respuestas frente a referencias.
-- **Demostraciones de portabilidad de modelos**: servir como ejemplo reproducible de cómo empaquetar un modelo de Hugging Face en un bundle `tt-model-cache`/`tt-model-catalog`.
-- **Entornos con requisitos de soberanía de hardware**: despliegues donde no se permite aceleración CUDA y se opta por aceleradores Tenstorrent con cuantización de 8 bits en bloque.
-- **Investigación en eficiencia energética**: comparar latencia y consumo de un modelo de 4B en Blackhole frente a GPU consumer en la misma tarea.
+- Asistente clinico de triaje inicial: el servidor HTTP expuesto en el puerto 20000 puede recibir conversaciones multi-turno del personal sanitario, reformateadas con el chat template de Gemma, para obtener borradores de anamnesis o resumenes de sintomas; la cuantizacion bfp8 reduce la huella y permite quedarse en un unico chip Blackhole.
+- Soporte documental en entornos con hardware Tenstorrent: organizaciones que ya operan servidores P150 o QuietBox 2 pueden desplegar un modelo medico sin adquirir GPUs NVIDIA, usando `tt-model pull` y `tt-model serve` como flujo de instalacion reproducible.
+- Pruebas de concepto de IA medica on-premise: el bundle se instala con `install.sh` y arranca un endpoint compatible con chat, lo que permite evaluar calidad de respuestas clinicas con `tt-model check` antes de integrar en un producto.
+- Generacion de texto en entornos con requisitos de residencia de datos: al ejecutarse localmente sobre hardware dedicado y cargar pesos desde un bundle versionado, los datos de pacientes no salen de la infraestructura.
+- Prototipado de pipelines de informes medicos (resumenes de notas, borradores de historia clinica): la salida se puede canalizar desde el endpoint HTTP hacia un generador de documentos, aprovechando la licencia de Health AI Developer Foundations para desarrollo de aplicaciones sanitarias permitidas.
+- Investigacion academica en hardware alternativo: investigadores que estudian cuantizacion bfp8 y rendimiento de modelos medicos en aceleradores tenstorrent pueden usar este bundle como referencia reproducible (commits fijados de kernels y runner).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, latencia ni throughput para esta version cuantizada, ni comparaciones frente al modelo base `google/medgemma-2-E4B-it`.
 
 ## Requisitos de hardware
 
-- **Acelerador**: un chip Tenstorrent Blackhole (P150 o QuietBox 2). No se indica soporte para Wormhole ni para GPU.
-- **VRAM**: no disponible; el despliegue es sobre memoria del chip Blackhole, no sobre VRAM de GPU.
-- **GPU recomendadas**: no aplica; el bundle está orientado exclusivamente a Tenstorrent Blackhole.
-- **Cabe en consumer GPU**: no disponible (el artefacto no está pensado para GPU; para GPU habría que usar el checkpoint original `google/medgemma-2-E4B-it`).
-- **Sistema operativo y stack**: x86-64 Linux, TT-NN 0.83.0, SFPI 7.96.0, instalados por `install.sh`.
-- **Opciones de despliegue**: `tt-model-manager` (`tt-model pull`, `tt-model serve`), con `tensix-runner` y `tensix-kernels`. No se documenta vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles.
+- VRAM equivalente: no aplica directamente; el destino es un chip Tenstorrent Blackhole con memoria propia, no una GPU NVIDIA.
+- GPU recomendadas: no procede. Hardware soportado: 1 chip Blackhole (P150 o QuietBox 2) en plataforma x86-64 Linux.
+- Ejecucion en consumer GPU: no es el proposito del bundle; para ejecutar el modelo base en GPU habria que recurrir a `google/medgemma-2-E4B-it` en formato estandar.
+- Despliegue: `tt-model-manager` (`tt-model pull`, `tt-model serve --port 20000`, `tt-model check`), con TT-NN 0.83.0, SFPI 7.96.0, tensix-runner y tensix-kernels fijados por commit en `install.sh`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/medgemma-2-E4B-it-tt-model | no disponible (~4B por nomenclatura) | no disponible | health-ai-developer-foundations | Tenstorrent Blackhole | Bundle en HF |
-| google/medgemma-2-E4B-it | no disponible (~4B) | no disponible | health-ai-developer-foundations | GPU / CPU (formato estándar) | Checkpoint base en HF |
-| Xylolabs/medgemma-2-E4B-it-Tenstorrent-Tensix | no disponible | no disponible | health-ai-developer-foundations | Tenstorrent Blackhole | Pesos bfp8-packed en HF |
+| Xylolabs/medgemma-2-E4B-it-tt-model | ~4B (E4B) | No disponible | No disponible | Health AI Developer Foundations | Bundle para chip Tenstorrent Blackhole |
+| google/medgemma-2-E4B-it | ~4B (E4B) | No disponible | No disponible | Health AI Developer Foundations | Pesos base en Hugging Face |
+| Xylolabs/medgemma-2-E4B-it-Tenstorrent-Tensix | ~4B (E4B) | No disponible | No disponible | Health AI Developer Foundations | Pesos bfp8 empaquetados en Hugging Face |
 
-La comparativa se limita al ecosistema del propio modelo, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas para contrastar con alternativas de otros autores.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de esta version cuantizada frente al modelo base ni frente a alternativas medicas de tamano similar como Med-Llama o BioMistral, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- **Licencia restringida**: los pesos están sujetos a los términos Health AI Developer Foundations de Google; el uso comercial requiere revisar dichos términos. El código del bundle es Apache-2.0.
-- **Hardware muy específico**: solo funciona en Blackhole con TT-NN 0.83.0 y SFPI 7.96.0 sobre x86-64 Linux; no es portable a GPU ni a CPU sin usar el checkpoint base.
-- **Proyecto comunitario**: la model card declara explícitamente que no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent.
-- **Sin datos de calidad**: no hay benchmarks publicados que permitan evaluar el impacto de la cuantización bfp8 frente al modelo original.
-- **Sin información de sesgos ni alucinación**: no disponible en la información proporcionada; al tratarse de un modelo de dominio médico, debe validarse clínicamente antes de cualquier uso real.
-- **Idiomas no documentados**: no se especifica qué idiomas soporta el bundle.
-- **Repositorio con 0 descargas y 0 likes**: no hay evidencia de uso en producción ni de mantenimiento activo.
-- **Dependencia de pesos externos**: el bundle apunta a una revisión concreta (`a8eaed2bebcc`) del repositorio de pesos; si esa ruta cambia, el bundle puede dejar de funcionar.
+- Licencia restrictiva: los pesos no son de uso libre; aplican los Health AI Developer Foundations Terms of Use, incluida la seccion 3.2 sobre usos prohibidos (Prohibited Use Policy). Cualquier reutilizacion o redistribucion debe cumplir esas condiciones, que son mas estrictas que una licencia Apache o MIT. Los scripts y el servidor, en cambio, son Apache-2.0.
+- Sin datos de evaluacion: no hay benchmarks publicados para esta cuantizacion bfp8, por lo que no puede garantizarse que la perdida de precision sea despreciable frente al modelo base.
+- Riesgo de alucinacion clinica: es un modelo de lenguaje generativo en dominio medico; sus salidas no sustituyen el juicio de un profesional sanitario y pueden contener afirmaciones incorrectas. No debe usarse como dispositivo medico sin validacion y certificacion adicionales.
+- Contexto e idiomas desconocidos: la model card no documenta la longitud de contexto ni los idiomas soportados, de modo que no se puede asumir un rendimiento multilingue ni conversaciones largas.
+- Dependencia de hardware especifico: solo funciona en Blackhole con TT-NN 0.83.0 y SFPI 7.96.0; no hay version para GPU ni para CPU en este bundle.
+- Proyecto comunitario: es un trabajo independiente no afiliado ni respaldado por Tenstorrent Inc.; el soporte y la estabilidad dependen de Xylolabs y de los commits fijados en `install.sh`.
+- Modelo secundario: al ser una cuantizacion de `google/medgemma-2-E4B-it`, hereda todas las limitaciones, sesgos y restricciones del modelo base documentadas por Google.
 
 ## Enlaces
 
-- Bundle en Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-tt-model
+- Hugging Face del bundle: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-tt-model
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Pesos bfp8-packed: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-Tenstorrent-Tensix/tree/a8eaed2bebcc9a6db2098945152b852871e85174/bfp8-packed
-- Gestor tt-model: https://github.com/tenstorrent/tt-model-manager
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/eabf478dc37db5707bebb437646cad58eba2d7b6
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/be7b4e29f02362d2dd1900a6bf79036f4742c750
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Términos de licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
+- Pesos bfp8 empaquetados: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-Tenstorrent-Tensix/tree/510c7a0edff31fdee87bba4c855b42022d90be28/bfp8-packed
+- `tt-model-manager`: https://github.com/tenstorrent/tt-model-manager
+- `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio de cuantizacion tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Terminos de licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms

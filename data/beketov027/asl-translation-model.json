@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "beketov027/asl-translation-model",
+  "slug": "beketov027-asl-translation-model",
+  "author": "beketov027",
+  "url": "https://huggingface.co/beketov027/asl-translation-model",
+  "created_at": "2026-12-24T09:44:38.000Z",
+  "updated_at": "2026-12-24T09:57:13.000Z",
+  "license": "see-notes",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 670159900,
+  "parameters_human": "670.2M",
+  "storage_bytes": 2680695048,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

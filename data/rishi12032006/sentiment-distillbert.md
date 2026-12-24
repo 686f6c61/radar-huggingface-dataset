@@ -1,85 +1,89 @@
 # Rishi12032006/Sentiment-Distillbert
 
 ## Resumen
+Sentiment-Distillbert es un modelo de clasificación de sentimiento en tres clases (negativo, neutro, positivo) desarrollado por el usuario Rishi12032006. Se trata de un fine-tuning de `distilbert-base-uncased` entrenado sobre el dataset de Kaggle "Twitter Tweets Sentiment Dataset", con 27.481 tuits etiquetados, y orientado específicamente a texto de redes sociales en inglés. El problema que resuelve es el análisis de polaridad en mensajes cortos (longitud máxima de 64 tokens), donde modelos clásicos basados en TF-IDF obtienen resultados sensiblemente inferiores.
 
-Sentiment-Distillbert es un modelo de clasificación de sentimiento derivado de la familia DistilBERT, publicado por el usuario Rishi12032006 en Hugging Face. El identificador del repositorio y la arquitectura declarada en las etiquetas (distilbert) indican que se trata de un ajuste fino (fine-tuning) de DistilBERT para una tarea de análisis de sentimiento, aunque la model card no detalla la tarea concreta, el dataset de entrenamiento ni el número de clases de salida.
+El modelo tiene 66,96 M de parámetros, una ventana de 64 tokens y se distribuye tanto en `safetensors` como en ONNX cuantizado en INT8, lo que permite inferencia íntegra en el navegador mediante Transformers.js. Su relevancia práctica radica en que ofrece un clasificador ligero y desplegable en cliente (web) con una precisión de 0,7948 y macro-F1 de 0,7979 sobre el conjunto de test, por encima de las líneas base de regresión logística, SVM lineal y Naive Bayes con TF-IDF.
 
-El modelo se distribuye en dos formatos: safetensors (pesos nativos) y ONNX, lo que facilita su despliegue tanto en entornos de inferencia de PyTorch como en runtimes optimizados para producción (ONNX Runtime). El repositorio ocupa 0,3 GB y los metadatos del Hub reportan 66.955.779 parámetros totales, cifra que no coincide con el tamaño típico de DistilBERT (~66 millones de parámetros en su versión base), por lo que debe interpretarse con cautela hasta confirmar la configuración exacta del modelo.
-
-Su relevancia es limitada: se trata de un modelo de uso personal o experimental, con 24 descargas, 0 likes y sin licencia ni idiomas declarados. No obstante, los modelos DistilBERT ajustados para sentimiento son habituales en pipelines ligeros de clasificación de texto en producción, por lo que puede resultar útil como referencia de despliegue ONNX.
+Es un modelo de alcance acotado: un único entrenamiento, un dominio concreto (tuits en inglés) y sin evaluación de sesgos ni de otros idiomas. Resulta útil como componente de filtrado o monitorización en flujos de texto social, no como sistema de decisión de alto riesgo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder destilado de BERT) |
-| Parametros totales | 66.955.779 (según metadatos del Hub) |
+| Arquitectura | Transformer encoder DistilBERT (destilado de BERT, 6 capas) |
+| Parametros totales | 66.955.779 (~66,96 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (DistilBERT base admite típicamente hasta 512 tokens, no confirmado en la ficha) |
-| Tipos de cuantizacion | no disponible (se ofrecen pesos safetensors y ONNX sin cuantizar declarados) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 64 tokens (longitud máxima usada en entrenamiento) |
+| Tipos de cuantizacion | ONNX INT8 dinámica (`onnx/model_quantized.onnx`, 67,4 MB); pesos PyTorch en `safetensors` (267,8 MB) |
+| Idiomas soportados | inglés (`en`) únicamente, según la model card |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors, ONNX (cuantizado INT8) |
 
 ## Arquitectura y entrenamiento
+DistilBERT es un transformer encoder de 6 capas, obtenido por destilación de conocimiento de BERT-base, con embedding de tokens de vocabulario `uncased` en inglés y clasificación mediante una cabeza de secuencia con salida softmax sobre tres etiquetas: `0 = negative`, `1 = neutral`, `2 = positive`. No emplea mecanismos de atención lineal ni decodificación especulativa.
 
-La arquitectura declarada es DistilBERT, un transformer encoder obtenido mediante destilación de conocimiento de BERT-base. DistilBERT reduce el número de capas a la mitad (6 capas frente a 12) y conserva aproximadamente el 97 % del rendimiento de BERT en tareas de comprensión del lenguaje, con un coste computacional y de memoria notablemente menor. Al ser un encoder bidireccional, está orientado a tareas de comprensión (clasificación, extracción) y no a generación de texto.
-
-No se dispone de información sobre el proceso de entrenamiento: ni el número de tokens, ni la composición del dataset, ni si se aplicó ajuste fino supervisado, RLHF o DPO. Tampoco se documenta la cabeza de clasificación añadida (número de etiquetas, función de pérdida) ni el procedimiento de destilación empleado. La única innovación técnica observable es la doble exportación a safetensors y ONNX, que sugiere que el autor priorizó la portabilidad del modelo hacia entornos de inferencia optimizados.
+El ajuste fino se realizó sobre 27.481 tuits del Twitter Tweets Sentiment Dataset con partición estratificada 80/10/10 (21.984 de entrenamiento, 2.748 de validación, 2.748 de test, semilla 42). Hiperparámetros declarados: tasa de aprendizaje 2e-5, tamaño de lote 32, 3 épocas, weight decay 0,01 y longitud máxima de secuencia 64. El checkpoint seleccionado fue el de mejor macro-F1 en validación. Antes del entrenamiento y de la inferencia se aplica una limpieza de texto consistente en eliminar URLs y menciones `@`, suprimir el símbolo `#`, retirar caracteres especiales y colapsar espacios en blanco. No se indica uso de RLHF, DPO ni destilación adicional tras el ajuste.
 
 ## Capacidades
-
-- Clasificación de sentimiento en texto (tarea inferida del nombre del repositorio; no confirmada en la model card).
-- Codificación de texto bidireccional mediante encoder DistilBERT.
-- Inferencia en formato ONNX, compatible con ONNX Runtime y con pipelines de despliegue ligeros.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
-- No se documenta generación de texto (el modelo es un encoder, no un decoder).
+- Clasificación de texto en tres clases de sentimiento: negativo, neutro y positivo.
+- Especialización en texto de redes sociales en inglés y longitud corta (hasta 64 tokens).
+- Distribución lista para inferencia en navegador con Transformers.js usando el ONNX cuantizado en INT8.
+- Uso directo con la API `pipeline("text-classification")` de Hugging Face Transformers.
+- Sin soporte de tool calling, function calling ni razonamiento multi-paso.
+- Sin capacidades multimodales (visión, audio), de generación de texto largo, código ni matemáticas.
+- Sin modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
-
-- Análisis de opiniones en redes sociales: el modelo puede clasificar publicaciones o comentarios como positivos o negativos en un pipeline de procesamiento por lotes, aprovechando el bajo coste de un encoder destilado para procesar grandes volúmenes de texto.
-- Monitorización de reseñas de producto: integrado en un backend que recibe reseñas de usuarios y asigna una etiqueta de sentimiento, permitiendo agregar métricas de satisfacción por producto o categoría.
-- Enrutamiento de tickets de soporte: clasificar el tono de los mensajes entrantes para priorizar quejas o detectar clientes insatisfechos antes de asignar el ticket a un agente humano.
-- Detección de quejas en encuestas de satisfacción: procesar respuestas abiertas de encuestas NPS y etiquetarlas automáticamente para complementar las puntuaciones numéricas.
-- Filtrado de contenido en foros: identificar mensajes con tono negativo o agresivo en comunidades online como paso previo a una revisión humana.
-- Despliegue en dispositivos con recursos limitados: gracias a la exportación ONNX y al tamaño reducido de DistilBERT, el modelo puede ejecutarse en CPU en entornos de borde o en contenedores sin GPU para tareas de clasificación en tiempo real.
+- Monitorización de marca en redes sociales: clasificar en tiempo real un flujo de tuits filtrados por términos de marca y agregar porcentajes de negativo/neutro/positivo por ventana temporal. Adecuado porque el modelo se entrenó con el mismo registro (tuits en inglés) y clasifica en milisegundos.
+- Análisis de opinión en评论区 de producto y reseñas cortas en inglés: aplicar la misma limpieza de URLs y menciones y clasificar cada frase. Su ventana de 64 tokens queda, sin embargo, por debajo de reseñas largas, que habrá que trocear.
+- Widget de análisis de sentimiento en el navegador: gracias al ONNX INT8 de 67,4 MB y Transformers.js, se puede clasificar texto localmente en cliente sin enviar datos al servidor, lo que es útil para privacidad en formularios y chats web.
+- Alerta temprana de crisis en redes: etiquetar lotes nocturnos de tuits y disparar avisos cuando la proporción de clase negativa supere un umbral. La inferencia en ONNX INT8 permite ejecutarlo en CPU sin GPU.
+- Etiquetado asistido para curación de datos: preanotar grandes volúmenes de tuits con este clasificador y revisar solo las predicciones de baja confianza (la clase neutra es la más difícil, F1 0,76), reduciendo el coste de etiquetado manual.
+- Filtrado previo en pipelines de análisis más amplios: descartar o enrutar mensajes claramente positivos/negativos antes de aplicar modelos más caros (LLM, embeddings o clasificadores específicos de tema), actuando como primera etapa de bajo coste.
+- Investigación académica sobre sesgo y polaridad en redes: línea base reproducible (notebook en GitHub) frente a baselines de TF-IDF, con métricas por clase documentadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Accuracy | Macro-F1 |
+|---|---|---|
+| DistilBERT (este modelo) | 0,7948 | 0,7979 |
+| Regresión logística (TF-IDF) | 0,6907 | 0,6915 |
+| SVM lineal (TF-IDF) | 0,6783 | 0,6805 |
+| Naive Bayes (TF-IDF) | 0,6434 | 0,6388 |
+
+F1 por clase de este modelo: negativo 0,80; neutro 0,76; positivo 0,84. Resultados medidos sobre el conjunto de test retenido de 2.748 tuits. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial; para un DistilBERT de ~66 millones de parámetros en fp32 se requieren aproximadamente 270 MB de pesos, y en fp16 unos 135 MB, más el overhead de activaciones.
-- GPU recomendadas: no disponible; por el tamaño del modelo, cualquier GPU consumer moderna (RTX 3060 o superior) es sobrada, y también es viable en CPU.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM, aunque no hay datos oficiales que lo confirmen.
-- Opciones de despliegue: ONNX Runtime (formato ONNX incluido), Transformers de Hugging Face con safetensors, y potencialmente llama.cpp u Ollama no aplican al ser un encoder de clasificación; vLLM y TGI están orientados a modelos generativos y no son adecuados para este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en CPU: viable con el modelo ONNX INT8 de 67,4 MB y la API de Transformers.js o de `onnxruntime`; el modelo cabe en unos pocos cientos de megabytes de RAM.
+- VRAM estimada para pesos completos en `safetensors` (267,8 MB): inferior a 1 GB en fp32; con cuantización INT8, en torno a 70 MB de pesos más activaciones.
+- Cabe en cualquier GPU de consumo, incluida una RTX 3060 de 6 GB o incluso GPUs integradas, aunque no se necesita GPU: por tamaño (66,96 M de parámetros) y longitud de contexto (64 tokens), el cuello de botella es el preprocesado, no la memoria.
+- GPUs de centro de datos (A100, H100) no están justificadas para este modelo; solo tendrían sentido para procesamiento por lotes masivos.
+- Opciones de despliegue: Transformers.js (navegador, `dtype: "q8"`), ONNX Runtime, Hugging Face Transformers con `pipeline`, llama.cpp no es aplicable (no hay GGUF), vLLM y TGI son opciones sobredimensionadas para un encoder de 67 M.
+- Latencia y throughput estimados: no disponibles de forma explícita; por tamaño del modelo y secuencia de 64 tokens, se espera inferencia del orden de milisegundos por muestra en CPU y aún menor en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rishi12032006/Sentiment-Distillbert | 66.955.779 (según Hub) | no disponible | Clasificación de sentimiento (inferida) | no disponible | Hugging Face, 24 descargas |
-| distilbert-base-uncased-finetuned-sst-2-english | ~66 M | 512 tokens | Clasificación de sentimiento (SST-2) | Apache 2.0 | Hugging Face, ampliamente usado |
-| cardiffnlp/twitter-roberta-base-sentiment-latest | ~125 M | 512 tokens | Clasificación de sentimiento en Twitter | MIT | Hugging Face, muy usado |
-| nlptown/bert-base-multilingual-uncased-sentiment | ~110 M | 512 tokens | Sentimiento multilingüe (1-5 estrellas) | MIT | Hugging Face, muy usado |
-
-La comparativa se basa en modelos de referencia de la misma categoría; los datos del modelo analizado son parciales (sin licencia, idiomas ni benchmarks declarados), por lo que la comparación en rendimiento no puede realizarse con rigor.
+| Sentiment-Distillbert (este modelo) | 66,96 M | 64 tokens | Accuracy 0,7948, macro-F1 0,7979 en test de tuits | no disponible | Hugging Face, ONNX, Transformers.js |
+| DistilBERT-base-uncased (modelo base) | 66,96 M | hasta 512 tokens en su configuración original | Sin fine-tuning para sentimiento de 3 clases | Apache 2.0 (modelo base) | Hugging Face |
+| Regresión logística con TF-IDF | no disponible (modelo clásico) | no disponible | Accuracy 0,6907, macro-F1 0,6915 | no disponible | Notebook del autor |
+| SVM lineal con TF-IDF | no disponible (modelo clásico) | no disponible | Accuracy 0,6783, macro-F1 0,6805 | no disponible | Notebook del autor |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible; al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos de género, raza o dominio.
-- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas en dominios distintos al de entrenamiento, especialmente sin información sobre el corpus utilizado.
-- Limitaciones de contexto o idioma: no se declaran idiomas soportados; DistilBERT base está entrenado principalmente en inglés, pero no se confirma para este ajuste.
-- Restricciones de licencia para uso comercial: la licencia no está disponible, por lo que no se puede asumir uso comercial sin contactar con el autor.
-- Caveat importante para producción: el modelo tiene 24 descargas y 0 likes, sin model card detallada ni benchmarks; no se recomienda su uso en producción sin una evaluación previa en el dominio objetivo. La discrepancia entre el número de parámetros reportado (66.955.779) y el tamaño típico de DistilBERT (~66 M) debería verificarse antes de confiar en los metadatos.
-- No se documenta la tarea exacta ni el número de clases, lo que impide conocer el formato de salida esperado.
+- Dominio restringido: entrenado solo con tuits en inglés; el rendimiento en reseñas, texto formal u otros idiomas no está evaluado.
+- Longitud de contexto muy corta (64 tokens): textos más largos requieren troceado previo y agregación de predicciones, lo que introduce dependencia del criterio de agregación.
+- La clase neutra es la más difícil (F1 0,76); se confunde con frecuencia con tuits levemente positivos o negativos.
+- Resultados procedentes de una única ejecución de entrenamiento; se espera variabilidad entre ejecuciones.
+- No se realizó evaluación de sesgos ni de equidad; el autor advierte explícitamente de no usarlo para decisiones que afecten a personas.
+- Preprocesado obligatorio: si no se aplica la misma limpieza de texto (URLs, menciones, `#`, caracteres especiales, espacios) usada en entrenamiento, las predicciones pueden degradarse.
+- Licencia no indicada en la información disponible: antes de cualquier uso comercial conviene confirmar los términos con el autor, ya que el modelo base es Apache 2.0 pero el fine-tuning no declara licencia.
+- Riesgo de alucinación no aplica como tal (es un clasificador, no un generador), pero sí de etiquetado incorrecto en textos ambiguos o con sarcasmo, fenómeno abundante en tuits.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Rishi12032006/Sentiment-Distillbert
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Rishi12032006/Sentiment-Distillbert
+- Demo en navegador: https://sentiment-analyser-peach.vercel.app
+- Código y notebook de entrenamiento: https://github.com/Rajarshi2006/sentiment-analyser
+- Dataset de Kaggle: https://www.kaggle.com/datasets/yasserh/twitter-tweets-sentiment-dataset
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased

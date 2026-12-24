@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Parakeet Ultra para LiteRT es la conversión al formato `.tflite` del modelo de reconocimiento automático del habla `moondream/parakeet-ultra`, un post-entrenamiento de NVIDIA `parakeet-tdt-0.6b-v3`. El modelo original reconoce voz en 25 idiomas europeos y mantiene la arquitectura, el tokenizador y los 0,6 mil millones de parámetros del checkpoint de NVIDIA (su `config.json` es idéntico byte a byte al de v3). Esta conversión, publicada por la comunidad litert-community, está pensada para ejecución en dispositivos Android mediante LiteRT 2.3.0, con variantes de encoder para CPU (int8), GPU y NPU (float16).
+parakeet-ultra para LiteRT es una conversión a LiteRT del modelo de reconocimiento automático de voz moondream/parakeet-ultra, que a su vez es un post-entrenamiento de NVIDIA parakeet-tdt-0.6b-v3. El modelo transcribe audio en 25 idiomas europeos y está empaquetado como ficheros `.tflite` listos para ejecutarse en Android con aceleración por NPU, GPU o CPU. Lo publica litert-community y la conversión se realizó con litert-torch 0.9.4 y ai-edge-quantizer 0.10.0 para LiteRT 2.3.0.
 
-La relevancia de esta ficha está en que ofrece inferencia de ASR de calidad competitiva directamente en hardware móvil: según la model card, en un Galaxy S26 los encoders float16 en NPU transcriben 115 veces más rápido que tiempo real (39× en GPU), y los encoders int8 alcanzan 34× en CPU y 10× en la CPU de un Pixel 8a. El WER sobre todo LibriSpeech test-clean con la NPU del Galaxy S26 es 1,417 %, frente a 1,426 % de la ejecución float32 en PyTorch de las mismas ventanas.
+La relevancia actual radica en su rendimiento en dispositivo: en un Galaxy S26, los encoders float16 sobre NPU transcriben 115 veces más rápido que el tiempo real, 39 veces sobre GPU, y los encoders int8 alcanzan 34 veces sobre CPU (10 veces en la CPU de un Pixel 8a), medido sobre 655 enunciados de LibriSpeech test-clean. La tasa de error de palabra (WER) en todo LibriSpeech test-clean sobre la NPU del Galaxy S26 es del 1,417 %, frente al 1,426 % de la ejecución float32 en PyTorch de las mismas ventanas.
 
-El paquete incluye el front-end log-mel, los encoders por longitud de ventana (10, 20 y 30 segundos), la red de predicción y la red conjunta del decodificador TDT, el tokenizador y un runner de línea de comandos para Android. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución.
+El modelo conserva la arquitectura, el tokenizador y los 0,6B parámetros del checkpoint original, con ventanas de audio de hasta 30 segundos y decodificación TDT voraz en el host. Está disponible bajo licencia CC-BY-4.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder Transformer con decodificador TDT (Token-and-Duration Transducer); arquitectura idéntica a NVIDIA parakeet-tdt-0.6b-v3 |
-| Parametros totales | 0,6 mil millones (0.6B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventanas de audio de hasta 30 s (479.840 muestras a 16 kHz); procesamiento por ventanas consecutivas |
-| Tipos de cuantizacion | int8 (encoders para CPU, decodificador int8), float16 (encoders para GPU/NPU); pesos del checkpoint en float16 y normas en float32 |
+| Arquitectura | TDT (Token-and-Duration Transducer) con encoder convolucional/recurrente, red de predicción LSTM y red conjunta; conversión a grafos LiteRT |
+| Parámetros totales | 0,6B (según la model card del modelo base) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de audio de hasta 30 s (479.840 muestras a 16 kHz); buckets de 10, 20 y 30 s |
+| Tipos de cuantización | int8 (encoders CPU y decoder) y float16 (encoders GPU/NPU); front-end mel sin pesos |
 | Idiomas soportados | 25: en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | TFLite (`.tflite`) para LiteRT; tokenizador en `tokenizer.json` |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | LiteRT `.tflite` (grafo); `tokenizer.json` para el tokenizador |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TDT (Token-and-Duration Transducer) de NVIDIA: un encoder Transformer que procesa características log-mel y un decodificador compuesto por una red de predicción (LSTM, con estados `h` y `c` de dimensión 640) y una red conjunta que emite 8.198 logits por paso: 8.193 logits de token (el índice 8192 es el token blank) más 5 logits de duración (0 a 4 frames). El encoder produce salidas de forma `[1, T/8, 640]` a partir de las características mel `[1, 128, T]`, con T de 1.000, 2.000 o 3.000 según la ventana de 10, 20 o 30 segundos.
+El modelo base es un post-entrenamiento de NVIDIA parakeet-tdt-0.6b-v3 con la misma arquitectura, el mismo tokenizador y los mismos 0,6B parámetros; su `config.json` es idéntico byte a byte al de v3. La arquitectura es un TDT (Token-and-Duration Transducer): un encoder que procesa las características log-mel y produce representaciones de 640 dimensiones con submuestreo temporal de 8, seguido de una red de predicción LSTM y una red conjunta que emite 8.198 logits (8.193 tokens más el blank en la posición 8.192, y 5 logits de duración para 0 a 4 frames).
 
-El front-end log-mel replica el `ParakeetFeatureExtractor` de transformers: pre-énfasis, STFT de 512 puntos con ventana Hann de 400 muestras y salto de 160, 128 bins mel Slaney, logaritmo y normalización por ventana sobre los frames válidos. La decodificación es greedy sobre TDT. El modelo base es un post-entrenamiento de `nvidia/parakeet-tdt-0.6b-v3`; la model card no detalla la composición del dataset de post-entrenamiento ni si hubo RLHF o DPO. La conversión se realizó con litert-torch 0.9.4 y ai-edge-quantizer 0.10.0 para LiteRT 2.3.0.
-
-Una innovación destacable es el uso de buckets por longitud: cada ventana se envía al par de grafos más pequeño que la contiene (10, 20 o 30 s), de modo que los grafos cortos solo ahorran el trabajo sobre el padding. En float32, los grafos cortos dieron los mismos tokens que los de 30 s en las 83 ventanas de un subconjunto de prueba de 82 utterances. La cabeza de actividad de voz del checkpoint no se convirtió, por lo que el audio largo se corta en puntos fijos de 30 s y no en pausas.
+La conversión a LiteRT separa el pipeline en cuatro etapas: front-end mel (pre-énfasis, STFT de 512 puntos con ventana Hann de 400 muestras y hop de 160, 128 bins mel Slaney, log y normalización por ventana), encoder (int8 o float16 según backend), decoder TDT int8 (`predict` y `joint`) y decodificación voraz en el host. El checkpoint original almacena las matrices de peso (lineales, convolucionales y LSTM) en float16 y las normas en float32. En las variantes int8 se cuantizan los pesos de las capas lineales y las dos convoluciones 1×1 del submuestreo con una escala por canal de salida, mientras que las convoluciones depthwise y las 24 tablas de posición relativa permanecen en float32. En las variantes float16 las entradas de LayerNorm se reescalan para evitar desbordamiento aritmético. No se dispone de datos sobre el conjunto de entrenamiento, el número de tokens o el uso de RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en 25 idiomas europeos, incluidos español, inglés, alemán, francés, italiano, portugués, ruso, ucraniano y la mayoría de lenguas eslavas, bálticas, nórdicas y de Europa central y oriental.
-- Transcripción de audio mono a 16 kHz con ventanas de hasta 30 segundos.
-- Decodificación TDT greedy con predicción conjunta de token y duración (0 a 4 frames por paso).
-- Procesamiento por lotes de ventanas consecutivas con unión de textos mediante un espacio.
-- Ejecución en CPU (int8), GPU y NPU (float16) mediante LiteRT en Android.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá del ASR.
+- Reconocimiento automático de voz (ASR) en 25 idiomas europeos, con audio de entrada mono a 16 kHz.
+- Transcripción por ventanas de hasta 30 segundos con decodificación TDT voraz.
+- Manejo de audio de duración arbitraria mediante troceado en ventanas consecutivas de 30 s (última ventana más corta; ventanas de menos de 320 muestras se descartan).
+- Selección automática de bucket (10, 20 o 30 s) para reducir trabajo de padding en audios cortos.
+- Ejecución en dispositivo con aceleración NPU, GPU y CPU mediante LiteRT 2.3.0.
+- Runner de línea de comandos para Android (`ultra_asr_runner_p.cc`) con opciones `--pipeline` y `--pipeline-depth`.
+- Conversión de ids de token a texto mediante `tdt_text.py`.
+- No se ha convertido la cabeza de detección de actividad de voz (VAD) del checkpoint original.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en aplicaciones Android: con los encoders float16 en NPU de un Galaxy S26 se alcanzan 115× tiempo real, lo que permite transcribir audio en streaming por ventanas de 10 s con latencia muy baja en el propio dispositivo.
-- Subtitulado offline de reuniones y notas de voz: el modelo procesa ventanas de 30 s de forma independiente y une los textos, adecuado para generar transcripciones de grabaciones largas sin conexión a la nube.
-- Dictado multilingüe en teclados y asistentes: al cubrir 25 idiomas europeos, un mismo binario puede servir para usuarios de español, alemán, polaco o finés sin cambiar de modelo.
-- Procesamiento por lotes en servidores con CPU: los encoders int8 (1,95 GB con mel y decodificador) permiten transcribir corpus de audio en hardware sin GPU, con 34× tiempo real en CPU de móvil y previsiblemente más en CPU de servidor.
-- Aplicaciones de accesibilidad: transcripción local de conversaciones para personas con discapacidad auditiva, sin enviar audio a servicios externos, gracias a la ejecución íntegra en el dispositivo.
-- Indexación y búsqueda de archivos de audio: transcripción masiva de podcasts o archivos de audio para generar índices de texto consultables, usando el conjunto int8 en CPU para abaratar costes.
-- Investigación en ASR de bajo consumo: el paquete permite comparar precisión y latencia entre backends (CPU int8, GPU y NPU float16) con el mismo checkpoint y tokenizador.
+- Dictado y transcripción en aplicaciones Android: el modelo se ejecuta enteramente en el dispositivo con los ficheros `.tflite` y LiteRT, sin enviar audio a la nube, lo que resulta adecuado para aplicaciones de notas de voz y accesibilidad.
+- Subtitulado y actas de reuniones offline: el troceado en ventanas de 30 s permite procesar grabaciones largas en lotes, con la advertencia de que los cortes son fijos y no por pausas.
+- Transcripción multilingüe en kioscos o dispositivos embebidos: cubre 25 idiomas europeos (incluidos es, de, fr, it, pt, pl, nl, ru, uk) con una única conversión y sin dependencias de servidor.
+- Procesamiento por lotes en CPU de servidor: la variante int8 (1,95 GB con mel y decoder) ofrece 34 veces tiempo real en la CPU del Galaxy S26 y 10 veces en la CPU de un Pixel 8a, lo que permite transcripción masiva sin GPU.
+- Integración en pipelines de audio en Android mediante el runner C: los ficheros `ultra_asr_runner_p.cc` y `build_android.sh` permiten compilar un binario que lee los modelos desde argumentos y emite ids de token convertibles a texto con `tdt_text.py`.
+- Evaluación y benchmarking de aceleradores: los grafos separados por backend (i8 para CPU, f16 para GPU/NPU) sirven para comparar latencia y precisión entre aceleradores en dispositivos concretos, como las mediciones publicadas sobre Galaxy S26 y Pixel 8a.
+- Transcripción de audio corto con bajo coste de padding: los buckets de 10 y 20 s evitan procesar relleno en clips cortos, útil en comandos de voz o respuestas breves en tiempo real.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (medidos el 2026-10-31):
+| Métrica | Valor | Condiciones |
+|---|---|---|
+| WER en LibriSpeech test-clean | 1,417 % | NPU del Galaxy S26, float16 |
+| WER en LibriSpeech test-clean (referencia) | 1,426 % | Ejecución float32 en PyTorch de las mismas ventanas |
+| Velocidad de transcripción | 115× tiempo real | NPU del Galaxy S26, encoders float16 |
+| Velocidad de transcripción | 39× tiempo real | GPU del Galaxy S26, encoders float16 |
+| Velocidad de transcripción | 34× tiempo real | CPU del Galaxy S26, encoders int8 |
+| Velocidad de transcripción | 10× tiempo real | CPU del Pixel 8a, encoders int8 |
 
-| Metrica | Valor |
-|---|---|
-| WER LibriSpeech test-clean (NPU Galaxy S26, float16) | 1,417 % |
-| WER LibriSpeech test-clean (PyTorch float32, mismas ventanas) | 1,426 % |
-| Velocidad float16 en NPU Galaxy S26 | 115× tiempo real |
-| Velocidad float16 en GPU Galaxy S26 | 39× tiempo real |
-| Velocidad int8 en CPU Galaxy S26 | 34× tiempo real |
-| Velocidad int8 en CPU Pixel 8a | 10× tiempo real |
-| Conjunto de evaluación de velocidad | 655 utterances de LibriSpeech test-clean, consecutivas |
-
-No se han publicado en la información disponible resultados de benchmarks multilingües ni comparativas con otros modelos ASR.
+Las mediciones de velocidad se realizaron sobre 655 enunciados de LibriSpeech test-clean procesados uno tras otro el 2026-10-31, con los ficheros `.tflite` de este repositorio ejecutados mediante la API C de LiteRT 2.3.0 (no con LiteRT-LM ni con otras conversiones). La comparación de buckets se validó en float32 sobre las 83 ventanas de un subconjunto de 82 enunciados: los grafos de 10 y 20 s produjeron los mismos tokens que los de 30 s. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el conjunto int8 completo (tres encoders, mel y decodificador) ocupa 1,95 GB; el conjunto float16 completo ocupa 3,68 GB. El repositorio total pesa 5,6 GB.
-- Encoder int8 de 10 s: 616 MB; de 20 s: 641 MB; de 30 s: 665 MB. Encoder float16 de 10 s: 1,19 GB; de 20 s: 1,22 GB; de 30 s: 1,24 GB. Decodificador int8: 17,9 MB. Front-end mel: entre 1,6 y 2,9 MB según ventana.
-- GPU recomendadas: no se especifican modelos de escritorio; la model card reporta medidas en GPU y NPU de un Galaxy S26 y en CPU de un Pixel 8a. Para servidor no hay datos de latencia o throughput publicados.
-- Cabe en hardware móvil de gama alta (Galaxy S26, Pixel 8a) y, por tamaño, en GPUs de consumo con suficiente memoria para el conjunto float16 (3,68 GB), aunque no se han publicado medidas en esas GPUs.
-- Opciones de despliegue: LiteRT 2.3.0 con su API C; el repositorio incluye un runner de línea de comandos para Android (`ultra_asr_runner_p.cc`) y su script de compilación (`build_android.sh`), con opciones `--pipeline` y `--pipeline-depth`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 115× tiempo real en NPU, 39× en GPU y 34×/10× en CPU según dispositivo (ver tabla de benchmarks).
+- VRAM/RAM estimada: el conjunto int8 para CPU ocupa 1,95 GB (encoders, mel y decoder); el conjunto float16 para GPU/NPU ocupa 3,68 GB. Cada encoder individual va de 616 MB (10 s int8) a 1,24 GB (30 s float16).
+- GPU recomendadas: no se especifican GPU de escritorio; las mediciones publicadas corresponden a aceleradores móviles (NPU y GPU de Galaxy S26, CPU de Pixel 8a).
+- Dispositivos de consumo: el modelo está diseñado para ejecutarse en teléfonos Android con LiteRT 2.3.0, incluidos dispositivos con NPU, GPU o solo CPU.
+- Opciones de despliegue: LiteRT 2.3.0 con API C; runner de línea de comandos para Android (`ultra_asr_runner_p.cc` y `build_android.sh`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 115× tiempo real en NPU (float16), 39× en GPU (float16), 34× en CPU del Galaxy S26 (int8) y 10× en CPU del Pixel 8a (int8).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato/despliegue |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| litert-community/parakeet-ultra (esta ficha) | 0,6B | ventanas de 30 s | 25 | cc-by-4.0 | TFLite / LiteRT en Android |
-| moondream/parakeet-ultra | 0,6B | ventanas de 30 s | 25 | no disponible en la información | no disponible |
-| nvidia/parakeet-tdt-0.6b-v3 | 0,6B | ventanas de 30 s | no disponible en la información | no disponible en la información | no disponible |
-| litert-community/parakeet-redux | misma arquitectura (variante ternaria) | ventanas de 30 s | no disponible en la información | no disponible en la información | TFLite / LiteRT en Android |
+| litert-community/parakeet-ultra | 0,6B | Ventanas de 30 s | WER 1,417 % en LibriSpeech test-clean (NPU Galaxy S26) | CC-BY-4.0 | LiteRT `.tflite` en Hugging Face |
+| moondream/parakeet-ultra (base) | 0,6B | Ventanas de 30 s | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face |
+| litert-community/parakeet-redux | Misma arquitectura (variante ternaria) | Ventanas de 30 s | No disponible en la información proporcionada | No disponible en la información proporcionada | LiteRT `.tflite` en Hugging Face |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6B | Ventanas de 30 s | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+Las cuatro entradas comparten arquitectura TDT y tokenizador. La información disponible no incluye datos de benchmarks de las alternativas, por lo que la comparación de rendimiento se limita a la referencia float32 en PyTorch mencionada en la model card.
 
 ## Limitaciones y advertencias
 
-- El corte de audio se hace en puntos fijos de 30 s, no en pausas, porque la cabeza de actividad de voz no se convirtió; una palabra que cruce un corte puede dividirse, perderse o repetirse.
-- Las ventanas de menos de 320 muestras (dos frames mel) se descartan y no generan texto.
-- Las filas del encoder más allá de los frames válidos no están definidas; el runner debe respetar las máscaras `mel_mask` y `frame_mask`.
-- Los grafos cortos (10 y 20 s) solo ahorran trabajo sobre padding; la equivalencia de tokens se verificó en float32 sobre 83 ventanas, no en todos los backends.
-- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible; como todo modelo ASR, puede producir transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados.
-- La cobertura lingüística se limita a 25 idiomas europeos; no se documentan otros idiomas.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene verificar las condiciones del modelo base `moondream/parakeet-ultra` y de `nvidia/parakeet-tdt-0.6b-v3`, cuyas licencias no se detallan en la información disponible.
-- Las velocidades reportadas corresponden a LiteRT 2.3.0 con la API C y a los `.tflite` de este repositorio, no a LiteRT-LM ni a otras conversiones de la misma arquitectura.
-- El WER de 1,417 % se midió solo en LibriSpeech test-clean (inglés); no hay datos de WER para el resto de idiomas.
+- El troceado de audio largo se hace en puntos fijos de 30 s, no en pausas, porque la cabeza de detección de actividad de voz no está convertida: una palabra que cruce un corte puede dividirse, perderse o repetirse.
+- Las ventanas de menos de 320 muestras (dos frames mel) se descartan y no producen texto.
+- El decoder se ejecuta en el host en decodificación voraz; no se describe decodificación con haz ni rescoring.
+- Las filas del encoder más allá de los frames válidos son indefinidas.
+- Las variantes int8 cuantizan solo las capas lineales y las dos convoluciones 1×1 del submuestreo; las convoluciones depthwise y las tablas de posición relativa quedan en float32.
+- Las velocidades publicadas aplican exclusivamente a los `.tflite` de este repositorio con la API C de LiteRT 2.3.0, no a LiteRT-LM ni a otras conversiones.
+- La licencia CC-BY-4.0 exige atribución en uso comercial.
+- No se dispone de información sobre sesgos, tasas de alucinación por idioma ni rendimiento fuera de LibriSpeech test-clean.
+- No se dispone de datos del conjunto de entrenamiento ni de las técnicas de alineación empleadas en el modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/parakeet-ultra
+- Hugging Face: https://huggingface.co/litert-community/parakeet-ultra
 - Modelo base: https://huggingface.co/moondream/parakeet-ultra
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Variante ternaria relacionada: https://huggingface.co/litert-community/parakeet-redux
+- Checkpoint original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Hermano ternario: https://huggingface.co/litert-community/parakeet-redux

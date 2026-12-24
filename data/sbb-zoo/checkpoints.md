@@ -2,81 +2,82 @@
 
 ## Resumen
 
-`sbb-zoo/checkpoints` es un repositorio de pesos entrenados que acompaña al SNN Backdoor Benchmark, un banco de pruebas para el estudio de ataques y defensas de tipo backdoor sobre redes neuronales de impulsos (spiking neural networks, SNN) que operan con datos neuromorficos. Lo mantiene Gorka Abad y el proyecto se distribuye bajo licencia MIT. No es un modelo generativo ni un asistente conversacional: es una coleccion de checkpoints de clasificacion entrenados sobre N-MNIST, DVS128 Gesture y CIFAR10-DVS, junto con los artefactos necesarios (triggers aprendidos, estados de defensa, veredictos de deteccion) para reproducir cada celda del benchmark.
+`sbb-zoo/checkpoints` es un repositorio de pesos entrenados del SNN Backdoor Benchmark, un marco de evaluacion de ataques de puerta trasera (backdoor) y defensas sobre redes neuronales de impulsos (SNN, spiking neural networks) con datos neuromorficos. Lo desarrolla sbb-zoo (asociado al proyecto SNN-Backdoor-Benchmark de Gorka Abad, GitHub `GorkaAbad/SNN-Backdoor-Benchmark`) y se distribuye en Hugging Face como un zoo de checkpoints clasificados por clave hash.
 
-El repositorio cubre tres versiones del benchmark (1.0.0 con 1667 modelos, 1.0.1 con 1754 y 1.0.2 con 1787) y organiza los artefactos por clave derivada de un hash de los factores determinantes, de modo que un mismo modelo conserva su identificador entre versiones. Cada carpeta contiene `model.safetensors` y un `checkpoint.json` con arquitectura, forma de entrada, numero de clases y sha256 de los pesos; no hay ficheros pickle.
+El repositorio no contiene un unico modelo generativo, sino miles de artefactos: 1667 modelos de la version 1.0.0 del benchmark, 1754 de la 1.0.1, 1787 de la 1.0.2 y 2174 de la 1.1.0. Cada carpeta `artifacts/<key>/` incluye `model.safetensors`, un `checkpoint.json` con arquitectura, forma de entrada, numero de clases y sha256 de los pesos, y ocasionalmente `trigger.safetensors` (disparador aprendido) o `defense.safetensors` (estado anadido por una defensa). El tamano total del repositorio es de 11.7 GB.
 
-Su relevancia es metodologica: proporciona un conjunto reproducible y versionado para comparar ataques backdoor y defensas en el dominio neuromorfico, un area donde la reproducibilidad es escasa. Advertencia critica: la mayoria de los modelos estan envenenados deliberadamente y no deben desplegarse en produccion.
+Su relevancia es metodologica: permite reproducir exactamente las celdas de una tabla comparativa de ataques y defensas backdoor en SNN, fijando un commit concreto. Aviso critico del autor: **la mayoria de estos modelos estan backdoored a proposito y no deben desplegarse en produccion**. La licencia de los pesos y del codigo es MIT; los datasets de entrenamiento (N-MNIST, DVS128 Gesture, CIFAR10-DVS) conservan sus propias licencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales de impulsos (SNN); arquitectura concreta por checkpoint en `checkpoint.json`, no disponible de forma agregada |
-| Parametros totales | No disponible (variable por artefacto) |
+| Arquitectura | Redes neuronales de impulsos (SNN) para procesamiento de eventos (varia por artefacto; el detalle esta en `checkpoint.json`) |
+| Parametros totales | No disponible (depende del artefacto; forma de entrada y clases en `checkpoint.json`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de clasificacion, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; pesos en safetensors sin cuantizacion publicada |
-| Idiomas soportados | No aplica (entrada visual/eventos neuromorficos) |
-| Licencia | MIT (pesos y codigo); los datasets subyacentes conservan sus propias licencias |
-| Formato de pesos | safetensors (`model.safetensors`, `trigger.safetensors`, `defense.safetensors`) + JSON de metadatos |
-| Tamano del repositorio | 10,8 GB |
-| Datasets de entrenamiento | N-MNIST, DVS128 Gesture, CIFAR10-DVS |
-| Versiones del benchmark | 1.0.0 (1667 modelos), 1.0.1 (1754), 1.0.2 (1787) |
+| Longitud de contexto | No aplica (modelos de clasificacion sobre datos neuromorficos) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (no es un modelo linguistico) |
+| Licencia | MIT (pesos y codigo); los datasets mantienen sus propias licencias |
+| Formato de pesos | safetensors (`model.safetensors`, `trigger.safetensors`, `defense.safetensors`) y JSON para metadatos (`checkpoint.json`) y veredictos de deteccion |
 
 ## Arquitectura y entrenamiento
 
-Los artefactos son redes neuronales de impulsos entrenadas para clasificacion sobre datos neuromorficos capturados con sensores de eventos (N-MNIST, DVS128 Gesture, CIFAR10-DVS). La arquitectura exacta, la forma de entrada y el numero de clases de cada checkpoint se documentan en su `checkpoint.json` correspondiente, no en un unico esquema comun. El repositorio no publica un recuento agregado de parametros ni detalles de regimen de entrenamiento (tokens, epocas, optimizador) en la informacion disponible.
+Cada checkpoint corresponde a una red neuronal de impulsos entrenada sobre datos neuromorficos de eventos: N-MNIST, DVS128 Gesture y CIFAR10-DVS. La arquitectura concreta, la forma de entrada y el numero de clases se registran por artefacto en `checkpoint.json`, junto al sha256 de los pesos; el repositorio no fija una arquitectura unica porque incluye todas las combinaciones de modelo limpio, modelo con ataque y modelo defendido que produce el benchmark.
 
-La innovacion principal no esta en la arquitectura sino en la infraestructura de evaluacion: cada artefacto se identifica por un hash de todo lo que lo determina, de modo que la misma clave nombra el mismo modelo en todas las versiones del benchmark. El repositorio incluye, ademas del modelo limpio, el modelo envenenado y el modelo defendido, junto con el trigger aprendido y el estado que anade cada defensa, lo que permite reproducir exactamente cada resultado fijando un commit mediante `--revision`.
+El entrenamiento incluye habitualmente un modelo limpio (`clean_model`), un modelo posterior al ataque backdoor (`model`) y un modelo con defensa aplicada (`defended_model`), identificados en los resultados del repositorio del benchmark mediante sus claves hash. Las defensas de deteccion almacenan su veredicto como JSON y las de mitigacion pueden anadir estado en `defense.safetensors`; los ataques basados en disparadores aprendidos lo guardan en `trigger.safetensors`. No hay ficheros pickle. Cada tarjeta de ataque y defensa del repositorio del benchmark cita el paper correspondiente; no se detallan en la informacion disponible los hiperparametros de entrenamiento, el numero de epocas ni los procedimientos de optimizacion.
 
 ## Capacidades
 
-- Clasificacion de datos neuromorficos de eventos sobre tres datasets: N-MNIST, DVS128 Gesture y CIFAR10-DVS.
-- Reproduccion determinista de ataques backdoor: cada checkpoint envenenado responde a un trigger aprendido almacenado en `trigger.safetensors`.
-- Evaluacion de defensas: algunos artefactos incluyen el estado anadido por una defensa (`defense.safetensors`) y veredictos de deteccion en JSON.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales: inspeccion de comportamiento bajo envenenamiento, comparacion limpio/atacado/defendido y trazabilidad por hash de artefacto.
+- Clasificacion de datos neuromorficos de eventos en los tres dominios del benchmark: N-MNIST, DVS128 Gesture y CIFAR10-DVS.
+- Reproduccion exacta de ataques backdoor mediante disparadores almacenados (`trigger.safetensors`).
+- Aplicacion y evaluacion de defensas, incluyendo deteccion (veredicto en JSON) y mitigacion (estado en `defense.safetensors`).
+- Verificacion de integridad de pesos mediante sha256 en `checkpoint.json`.
+- Soporte de benchmarking sistematico con identificadores hash estables entre versiones del benchmark.
+- No es un modelo de generacion de texto, codigo, vision general, tool calling ni agentes; no dispone de modo de razonamiento ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigacion en seguridad de SNN: reproducir un ataque backdoor concreto sobre un checkpoint publicado y medir su tasa de exito frente al modelo limpio, usando la clave del artefacto para localizar las tres variantes.
-- Evaluacion comparativa de defensas: ejecutar una defensa de deteccion sobre los modelos envenenados del zoo y contrastar su veredicto JSON con el publicado en el leaderboard.
-- Reproducibilidad de resultados academicos: fijar un commit con `--revision` y relanzar una celda del benchmark mediante `sbb reproduce results/1.0.1/<key>.json` para verificar cifras de un paper.
-- Desarrollo de nuevos ataques: partir de los checkpoints limpios como linea base y entrenar triggers propios, comparando contra los triggers aprendidos ya incluidos.
-- Docencia en seguridad de aprendizaje automatico: usar el conjunto versionado como material practico donde el alumno inspecciona `checkpoint.json` y `trigger.safetensors` sin necesidad de reentrenar.
-- Auditoria de pipelines neuromorficos: comprobar si una defensa concreta generaliza entre versiones del benchmark (1.0.0, 1.0.1, 1.0.2) manteniendo la misma clave de artefacto.
+- Investigacion academica en seguridad de SNN: cargar pares de modelo limpio y modelo atacado para medir la caida de precision bajo el disparador y comparar contra la linea base.
+- Evaluacion de defensas de deteccion: reproducir una celda concreta con `sbb reproduce results/1.0.1/<key>.json` y comparar los veredictos JSON frente a los artefactos etiquetados como atacados.
+- Evaluacion de defensas de mitigacion: aplicar el estado de `defense.safetensors` y medir la recuperacion de precision y la tasa de exito del ataque residual.
+- Estudios de reproducibilidad: fijar un commit con `--revision` y reejecutar resultados sobre exactamente los mismos pesos, gracias a los identificadores hash estables.
+- Comparativas entre versiones del benchmark (1.0.0, 1.0.1, 1.0.2, 1.1.0): analizar como cambian las tasas de exito de ataque al incorporar nuevos ataques, defensas o modelos.
+- Analisis de disparadores aprendidos: inspeccionar `trigger.safetensors` para caracterizar la forma del patron de eventos que activa el backdoor en SNN.
+- Docencia y formacion en seguridad de IA: demostrar de forma practica que un modelo con precision aparentemente normal puede contener un backdoor activable por un patron especifico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los resultados agregados se consultan en el leaderboard del proyecto (https://gorkaabad.github.io/SNN-Backdoor-Benchmark/), que no forma parte de los datos proporcionados.
+El repositorio remite al leaderboard del SNN Backdoor Benchmark (`https://gorkaabad.github.io/SNN-Backdoor-Benchmark/`) como fuente de resultados, pero la informacion proporcionada no incluye cifras concretas de precision, tasas de exito de ataque ni tasas de deteccion.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; depende de la arquitectura de cada checkpoint. El repositorio completo ocupa 10,8 GB, pero un unico artefacto es sustancialmente menor.
-- GPU recomendadas: no disponible. Al tratarse de SNN de clasificacion sobre datasets tipo MNIST/DVS, es plausible que quepan en GPU consumer, pero no hay datos publicados que lo confirmen.
-- Cabe en GPU consumer: no confirmado en la informacion disponible.
-- Opciones de despliegue: el flujo oficial es el CLI `sbb` del repositorio SNN-Backdoor-Benchmark (`sbb zoo pull`, `sbb reproduce`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- El repositorio completo ocupa 11.7 GB; el espacio en disco necesario para `sbb zoo pull` depende de la version descargada (entre 1667 y 2174 artefactos).
+- VRAM por artefacto: no disponible en la informacion; corresponde a clasificadores de imagen de eventos de tamano moderado y cabe habitualmente en GPU consumer, pero no se documentan tamanos concretos por checkpoint.
+- GPU recomendadas: no disponibles.
+- Cabe en GPU consumer: no disponible como dato verificado; la naturaleza de los modelos (clasificadores SNN) sugiere que si, pero el autor no publica requisitos.
+- Opciones de despliegue: el flujo oficial es el CLI del repositorio `SNN-Backdoor-Benchmark` (`uv sync`, `sbb zoo pull <version> --revision <commit>`, `sbb reproduce`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, ni seria aplicable a estos modelos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (benchmarks de backdoor en SNN con checkpoints publicados y versionados).
+No disponible. No se identifican en la informacion proporcionada modelos comparables de terceros; se trata de un conjunto de checkpoints de investigacion ligado a un benchmark especifico, sin repositorios alternativos equivalentes citados.
 
 ## Limitaciones y advertencias
 
-- La mayoria de los modelos estan envenenados a proposito; el propio autor indica explicitamente que no deben desplegarse.
-- No son modelos de lenguaje: no generan texto, no soportan tool calling ni razonamiento multi-paso.
-- Los datos de entrenamiento (N-MNIST, DVS128 Gesture, CIFAR10-DVS) tienen sus propias licencias, distintas de la MIT de los pesos y el codigo.
-- El repositorio no publica recuento de parametros, regimen de entrenamiento ni metricas agregadas; hay que consultar cada `checkpoint.json` y el leaderboard externo.
-- La reproducibilidad exacta exige fijar un commit con `--revision`; `sbb` 2.0.0 y anteriores leen un layout anterior y requieren el commit `8f072be781104ff49256c727c61b35160a2b38d9`.
-- Riesgo de alucinacion y sesgos: no aplica en el sentido habitual de modelos generativos, pero los modelos envenenados presentan comportamiento manipulado por diseno.
-- Uso comercial: la licencia MIT lo permite tecnicamente, pero desplegar un checkpoint envenenado como clasificador de produccion constituye un fallo de seguridad grave.
+- **Riesgo de seguridad critico**: la mayoria de los modelos estan deliberadamente backdoored. El autor indica explicitamente que no se desplieguen. Deben usarse unicamente en entornos de investigacion controlados.
+- La precision aparente en datos limpios puede no revelar la presencia del backdoor; la evaluacion debe medirse tambien bajo el disparador.
+- Los modelos clasifican unicamente las tres tareas del benchmark (N-MNIST, DVS128 Gesture, CIFAR10-DVS); no son modelos generalistas.
+- No hay informacion sobre sesgos, alucinacion o comportamiento fuera de dominio; estas categorias, propias de LLM, no se aplican directamente al formato de estos clasificadores.
+- Licencia MIT sobre codigo y pesos, pero los datasets subyacentes conservan sus propias licencias, que condicionan la redistribucion y el uso derivado.
+- La compatibilidad del layout depende de la version del CLI: `sbb 2.0.0` y anteriores leen la estructura antigua (una carpeta por version y revision `8f072be781104ff49256c727c61b35160a2b38d9`); versiones nuevas uses `artifacts/<key>/`.
+- Las claves hash son estables entre versiones, pero los resultados solo son reproducibles fijando el commit exacto con `--revision`.
+- No se documentan requisitos de hardware ni metricas de rendimiento, lo que impide estimar costes de inferencia a priori.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sbb-zoo/checkpoints
-- Repositorio del benchmark en GitHub: https://github.com/GorkaAbad/SNN-Backdoor-Benchmark
-- Leaderboard: https://gorkaabad.github.io/SNN-Backdoor-Benchmark/
+- Repositorio del benchmark: https://github.com/GorkaAbad/SNN-Backdoor-Benchmark
+- Leaderboard de resultados: https://gorkaabad.github.io/SNN-Backdoor-Benchmark/

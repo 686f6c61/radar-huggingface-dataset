@@ -1,89 +1,95 @@
 # akal-lm/Akal-1B-GGUF
 
 ## Resumen
-Akal-1B es una versión cuantizada en formato GGUF del modelo google/gemma-3-1b-it, publicada por el proyecto Akal LM Initiative (Muhammad Luqni Baehaqi). Se trata de un modelo de 999.885.952 parámetros (aproximadamente 1.000 millones) orientado a inferencia en CPU y dispositivos de borde ("edge"), sin necesidad de GPU dedicada. Su valor diferencial no reside en un reentrenamiento, sino en el proceso de cuantización Q4_K_M guiado por una importance matrix personalizada para indonesio, que según el autor reduce el peso a unos 762 MB y mejora el rendimiento en ese idioma.
 
-El modelo hereda la arquitectura transformer de Gemma 3 (1B) de Google DeepMind y está pensado para entornos con recursos muy limitados: portátiles de oficina, mini-PC industriales, terminales punto de venta o pasarelas IoT. La ficha del autor lo presenta como una pieza de una familia más amplia de modelos GGUF (embedding, reranker y un draft model de 270M para decodificación especulativa), lo que sugiere un enfoque de despliegue local completo.
+Akal-1B-GGUF es una version cuantizada del modelo google/gemma-3-1b-it, publicada por la organizacion akal-lm y desarrollada por Muhammad Luqni Baehaqi. Se trata de una distribucion orientada a inferencia en CPU y dispositivos de borde (edge), cuantizada en formato GGUF con la variante Q4_K_M y mediante una matriz de importancia (importance matrix, imatrix) construida especificamente para el idioma indonesio.
 
-Es relevante ahora porque cubre el nicho de asistentes offline y RAG local en indonesio e inglés con un consumo de memoria inferior a 950 MB, un espacio donde los modelos de 7B-8B no caben en hardware sin acelerador. La licencia es la Gemma License de Google, no una licencia permisiva genérica, lo que condiciona su uso comercial.
+El modelo hereda la arquitectura de Google Gemma 3 de 1.000 millones de parametros y anade una cuantizacion optimizada para reducir la huella de memoria por debajo de los 950 MB. El autor declara mejoras de hasta el 300 % en throughput y una reduccion del 70 % del uso de RAM frente a runtimes comunitarios sin vectorizar. La finalidadprincipal es habilitar asistentes conversacionales y sistemas RAG completamente offline en portatiles, mini-PC industriales, terminales punto de venta e IoT sin GPU dedicada.
+
+Su relevancia actual radica en cubrir el nicho de despliegue local en entornos sin conexion y con requisitos de privacidad, con soporte declarado para indonesio e ingles y licencia Gemma. El paquete se acompana de modelos complementarios del mismo autor: un modelo de embeddings para RAG (Akal-Embed-GGUF), un cross-encoder de reranking (Akal-Rerank-GGUF) y un micro-LM de borrador para decodificacion especulativa (Akal-Nano-270M-GGUF).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3, modelo base google/gemma-3-1b-it) |
-| Parametros totales | 999.885.952 (aprox. 1.000 millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer derivado de Google Gemma 3 (base: google/gemma-3-1b-it) |
+| Parametros totales | 1.000 millones (1,00B), segun la arquitectura base declarada |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (cuantizacion con importance matrix para indonesio) |
+| Tipos de cuantizacion | GGUF Q4_K_M con importance matrix personalizada (indonesio) |
 | Idiomas soportados | Indonesio (id) e ingles (en) |
-| Licencia | Gemma (Google Gemma Terms of Use) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | Gemma (licencia de Google Gemma) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantizacion del checkpoint instructivo google/gemma-3-1b-it, por lo que su arquitectura subyacente es la de Gemma 3 en su variante de 1B parametros: un transformer denso con atencion multi-cabeza y las innovaciones propias de la familia Gemma 3. No se ha realizado un entrenamiento adicional desde cero ni un fine-tuning supervisado documentado; el trabajo del autor consiste en la conversion a GGUF y la cuantizacion Q4_K_M.
 
-La innovacion tecnica declarada es el uso de una importance matrix (imatrix) especifica para indonesio durante la cuantizacion. Este mecanismo pondera la importancia de cada peso segun su impacto en la perplejidad sobre un corpus representativo, de modo que la cuantizacion a 4 bits preserva mejor el rendimiento en ese idioma. El autor afirma mejoras de hasta un 300% en throughput y una reduccion del 70% en huella de RAM frente a runtimes comunitarios no vectorizados, si bien estas cifras proceden de su propio preprint y no de una evaluacion independiente. No se detalla el volumen de tokens de entrenamiento del modelo base ni la composicion del dataset, ya que corresponden a Google y no se reproducen en la informacion disponible.
+Akal-1B no es un modelo entrenado desde cero, sino una cuantizacion del checkpoint instructivo google/gemma-3-1b-it. La innovacion declarada reside en el proceso de cuantizacion: se construye una matrix de importancia (imatrix) especifica para el idioma indonesio que guia la asignacion de precisión por bloque en el esquema Q4_K_M, buscando preservar la fidelidad conversacional y de razonamiento en textos en indonesio.
+
+El autor menciona tambien una mejora de la "fertilidad morfologica del vocabulario indonesio" en el preprint asociado, junto con una arquitectura de "duet" especulativo mediante el micro-modelo Akal-Nano-270M-GGUF, que actua como modelo borrador. No se dispone de datos sobre el volumen de tokens de entrenamiento, composicion del dataset, ni sobre procesos de RLHF o DPO aplicados al modelo base en la informacion proporcionada.
 
 ## Capacidades
-- Generacion de texto conversacional en indonesio e ingles, con correccion gramatical y conversion de registro informal a formal.
-- Razonamiento basico y explicacion de sintaxis de programacion, con escritura de scripts cortos (el autor acota el alcance a menos de 30 lineas).
-- Resumen y pulido de textos breves: memorandos, correos y notas de campo.
-- Clasificacion de consultas de soporte, enrutamiento de intenciones y extraccion de entidades estructuradas (nombres, identificadores de pedido, esquemas JSON simples).
-- Integracion en pipelines de RAG local junto con el modelo de embedding complementario akal-lm/Akal-Embed-GGUF.
-- Inferencia en CPU pura mediante llama.cpp, con latencia declarada de menos de 300 ms hasta el primer token y 21-28 tokens por segundo en CPUs de portatil o mini-PC.
-- Soporte de decodificacion especulativa mediante el draft model complementario akal-lm/Akal-Nano-270M-GGUF.
-- No se documentan capacidades de vision, audio, tool calling nativo ni modo de razonamiento extendido (thinking mode) en la informacion proporcionada.
+
+- Generacion de texto conversacional en indonesio e ingles.
+- Razonamiento basico y explicacion de sintaxis de programacion o escritura de scripts cortos (menos de 30 lineas).
+- Soporte de RAG cuando se combina con el modelo de embeddings Akal-Embed-GGUF.
+- Clasificacion de tareas, extraccion de entidades estructuradas (nombres, IDs de pedido, JSON simple) y enrutamiento de intenciones.
+- Pulido de texto corto, correccion gramatical y conversion de registro informal a formal en indonesio.
+- Resumen de memorandos, correos y notas de campo breves.
+- Decodificacion especulativa mediante el micro-LM Akal-Nano-270M-GGUF.
+- Backends conversacionales de baja latencia (TTFT declarada inferior a 300 ms y 21-28 tokens/s en CPU de portatil o mini-PC).
+- No se declaran capacidades de vision, audio ni tool calling explicito.
 
 ## Casos de uso
-- Asistentes offline en entornos sin conectividad fiable: el modelo se ejecuta integramente en CPU con menos de 950 MB de RAM, lo que permite desplegarlo en terminales maritimos, aeronauticos o de almacen sin dependencia de la nube.
-- RAG local sobre documentacion interna: combinado con Akal-Embed (119 MB), responde preguntas sobre procedimientos operativos, manuales o catalogos de producto sin enviar datos fuera del dispositivo, lo que facilita el cumplimiento de privacidad.
-- Clasificacion y enrutamiento de tickets de soporte: su tamano reducido permite procesar cada consulta en milisegundos y derivarla al microservicio correspondiente, con extraccion de entidades en JSON para el backend.
-- Terminales de punto de venta y kioscos de atencion al ciudadano: el modelo cabe en el hardware del propio terminal y ofrece respuestas conversacionales de baja latencia sin coste de API.
-- Correccion y formalizacion de textos en indonesio: util para normalizar correos, actas o notas de campo antes de archivarlas, aprovechando la importance matrix afinada para ese idioma.
-- Agentes de voz interactivos en altavoces inteligentes: el TTFT inferior a 300 ms y el throughput de 21-28 tokens/s permiten turnos de conversacion naturales en hardware de bajo coste.
-- Filtrado y preprocesado en pasarelas IoT: resumir o etiquetar mensajes antes de reenviarlos a un sistema central, reduciendo el ancho de banda consumido.
+
+- Asistente offline en entornos sin internet: el modelo puede gestionar conversaciones multi-turno en terminales industriales, maritimos, de aviacion o de almacen, sin dependencia de la nube y con pesos que caben en menos de 950 MB de memoria.
+- RAG local sobre documentacion interna: combinado con Akal-Embed-GGUF (119 MB en Q4_K_M), permite construir un pipeline completo de recuperacion y generacion sobre SOPs, manuales de producto y politicas internas, ejecutado integramente en CPU.
+- Atencion al cliente en kioscos de punto de venta: clasificacion y enrutamiento de consultas a microservicios backend, con extraccion de entidades como nombres o identificadores de pedido en JSON.
+- Pulido y correccion de textos administrativos: normalizacion de correos, notas de campo y registros de encuestas en indonesio, convirtiendolos a un registro formal.
+- Resumen de documentos breves: condensacion de memorandos y correos cortos en escenarios de oficina con privacidad estricta.
+- Backends de voz y chat de baja latencia: la TTFT inferior a 300 ms y los 21-28 tokens/s medidos en CPU permiten integrar respuestas conversacionales naturales en altavoces inteligentes o agentes de voz.
+- Sistemas de inventario y logistica: extraccion de informacion estructurada de descripciones de producto o incidencias introducidas por operarios.
 
 ## Benchmarks y rendimiento
-El autor menciona en la model card comparaciones empiricas frente a Sahabat-AI 8B/9B, SEA-LION v3 8B, Merak-7B, Meta Llama-3.2-1B y Alibaba Qwen2.5-1.5B, recogidas en su preprint (Akal_Edge_LLM_Research_Paper.pdf). Sin embargo, no se han proporcionado en la informacion disponible los valores numericos concretos de MMLU, HumanEval, GSM8K ni de otras pruebas, por lo que no se presentan cifras que no puedan verificarse.
 
-No se han publicado resultados de benchmarks detallados en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona comparaciones empiricas en el preprint Akal_Edge_LLM_Research_Paper.pdf frente a Sahabat-AI 8B/9B, SEA-LION v3 8B, Merak-7B, Meta Llama-3.2-1B y Alibaba Qwen2.5-1.5B, pero no se incluyen cifras concretas en la informacion proporcionada.
 
 ## Requisitos de hardware
-- VRAM estimada: no aplica en el caso de uso principal; el modelo esta disenado para inferencia en CPU. El peso Q4_K_M ocupa aproximadamente 762 MB y la huella de RAM declarada es inferior a 950 MB.
-- GPU recomendadas: no se especifican; cualquier GPU con al menos 2 GB de memoria podria alojar el modelo, pero el objetivo declarado es CPU.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en tarjetas como RTX 3060, RTX 4060 o superiores, aunque no es el escenario optimizado.
-- Opciones de despliegue: llama.cpp (runtime de referencia), y por extension cualquier frontend compatible con GGUF como Ollama o LM Studio; no se mencionan vLLM ni TGI.
-- Latencia y throughput: segun el autor, menos de 300 ms de tiempo hasta el primer token y 21-28 tokens por segundo en CPUs de portatil o mini-PC estandar; hasta un 300% mas de throughput que runtimes comunitarios no vectorizados.
+
+- VRAM/RAM estimada: por debajo de 950 MB con cuantizacion Q4_K_M, segun la documentacion del autor (peso declarado de 762 MB).
+- Dispositivos objetivo: CPU de portatiles estandar, mini-PC industriales, terminales POS de retail y gateways IoT sin GPU dedicada.
+- GPU: no es el escenario principal; al ser un GGUF Q4_K_M de 1B, cabe tambien en cualquier GPU de consumo moderna (por ejemplo RTX 3060, 4060 o superiores) con margen amplio, aunque el modelo esta optimizado para inferencia exclusiva en CPU.
+- Motores de despliegue: llama.cpp es el runtime de referencia mencionado; por el formato GGUF es compatible con Ollama y otros runners compatibles con GGUF como LM Studio o llama-cpp-python.
+- Latencia y throughput declarados: TTFT inferior a 300 ms y 21-28 tokens/s en CPU de portatil o mini-PC; mejoras de hasta el 300 % de throughput y 70 % menos de RAM frente a runtimes comunitarios sin vectorizar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Akal-1B (este) | ~1.000 M | No disponible | id, en | Gemma | GGUF Q4_K_M |
-| google/gemma-3-1b-it | ~1.000 M | No disponible | Multilingue | Gemma | Safetensors |
-| Meta Llama-3.2-1B | ~1.200 M | No disponible | Multilingue | Llama 3.2 Community | Safetensors, GGUF |
-| Qwen2.5-1.5B | ~1.500 M | No disponible | Multilingue | Apache 2.0 (variantes) | Safetensors, GGUF |
+| Akal-1B-GGUF | 1B | No disponible | GGUF Q4_K_M | Gemma | Cuantizacion especifica para indonesio con imatrix; 762 MB |
+| google/gemma-3-1b-it | 1B | No disponible en esta busqueda | Safetensors | Gemma | Modelo base sin cuantizar |
+| Meta Llama-3.2-1B | 1B | No disponible en esta busqueda | Safetensors / GGUF | Llama | Mencionado como baseline en el preprint del autor |
+| Alibaba Qwen2.5-1.5B | 1,5B | No disponible en esta busqueda | Safetensors / GGUF | Qwen | Mencionado como baseline en el preprint del autor |
 
-La comparativa se limita a parametros, licencia y formato porque no se dispone de resultados de benchmarks verificables en la informacion proporcionada. Frente a Llama-3.2-1B y Qwen2.5-1.5B, Akal-1B destaca por su cuantizacion optimizada para indonesio y su huella de memoria inferior a 1 GB, mientras que Qwen2.5-1.5B ofrece una licencia mas permisiva (Apache 2.0 en algunas variantes) y mayor cobertura multilingue.
+No se han proporcionado cifras de rendimiento comparado para estos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
-- No es adecuado para ingenieria de software autonoma sobre multiples archivos, refactorizacion de repositorios ni depuracion de logica asincrona compleja; el propio autor lo acota a scripts de menos de 30 lineas.
-- Razonamiento matematico multietapa y logica simbolica profunda quedan fuera de su alcance sin herramientas externas de calculo.
-- Conocimiento parametrico del mundo limitado: sin RAG, las respuestas sobre hechos pueden ser incompletas o inexactas, con riesgo de alucinacion.
-- Cobertura linguistica restringida a indonesio e ingles; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
-- La licencia Gemma impone condiciones de uso comercial y restricciones de redistribucion que deben revisarse antes de integrar el modelo en un producto.
-- Las cifras de rendimiento (300% de mejora, 70% menos RAM, 21-28 tokens/s) proceden del preprint del propio autor y no de una evaluacion independiente.
-- No se documentan sesgos especificos ni evaluaciones de seguridad en la informacion disponible.
-- La longitud de contexto no se especifica, lo que obliga a consultar la documentacion del modelo base antes de disenar aplicaciones con ventanas largas.
+
+- Riesgo de alucinacion alto en consultas factuales: con 1B de parametros comprimidos en 762 MB, la capacidad de conocimiento parametrico es limitada; se recomienda RAG para hechos concretos.
+- No apto para ingenieria de software autonomo complejo: puede explicar sintaxis o escribir scripts cortos (menos de 30 lineas), pero no refactorizar repositorios ni depurar logica asincrona compleja.
+- Razonamiento matematico y logico profundo limitado: no es adecuado para problemas de competicion, demostraciones formales o logica simbolica sin herramientas externas.
+- Idiomas limitados a indonesio e ingles; no hay soporte declarado para castellano.
+- Restricciones de licencia: la licencia Gemma impone condiciones de uso comercial que deben revisarse antes de produccion, aunque permite uso comercial conforme a los terminos de Google.
+- Contracto de contexto no declarado en la informacion proporcionada: no se puede garantizar el comportamiento en conversaciones muy largas.
+- El modelo esta disenado para edge y CPU; no se recomienda evaluarlo contra modelos de decenas de miles de millones de parametros en tareas que requieren razonamiento o vocabulario internacional (segun la nota del autor referida a modelos como Claude 3.5 Sonnet, GPT-4o o Qwen-2.5-Coder-32B).
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/akal-lm/Akal-1B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Modelo de embedding complementario: https://huggingface.co/akal-lm/Akal-Embed-GGUF
-- Reranker complementario: https://huggingface.co/akal-lm/Akal-Rerank-GGUF
-- Draft model especulativo: https://huggingface.co/akal-lm/Akal-Nano-270M-GGUF
-- Preprint Vol. 1 (Edge LLM): https://huggingface.co/akal-lm/Akal-1B-GGUF/resolve/main/Akal_Edge_LLM_Research_Paper.pdf
-- Preprint Vol. 3 (arquitectura y reranking): https://huggingface.co/akal-lm/Akal-1B-GGUF/resolve/main/Akal_Vol3_Architecture_Research_Paper.pdf
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo de embeddings: https://huggingface.co/akal-lm/Akal-Embed-GGUF
+- Reranker: https://huggingface.co/akal-lm/Akal-Rerank-GGUF
+- Micro-LM de borrador: https://huggingface.co/akal-lm/Akal-Nano-270M-GGUF
+- Preprint Vol. 1: https://huggingface.co/akal-lm/Akal-1B-GGUF/resolve/main/Akal_Edge_LLM_Research_Paper.pdf
+- Preprint Vol. 3: https://huggingface.co/akal-lm/Akal-1B-GGUF/resolve/main/Akal_Vol3_Architecture_Research_Paper.pdf
 - Perfil del autor: https://huggingface.co/luqni
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

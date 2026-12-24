@@ -2,87 +2,120 @@
 
 ## Resumen
 
-`YuvrajSingh9886/mathy-smollm2-sft-lora-k3` es un adaptador LoRA de ajuste supervisado (SFT) entrenado sobre el modelo base `HuggingFaceTB/SmolLM2-360M-Instruct` de Hugging Face. Forma parte de la serie "Mathy" del autor y está orientado a mejorar el rendimiento en tareas de razonamiento matemático de nivel escolar, evaluadas específicamente sobre el conjunto de test de GSM8K con tres semillas y con `k=3` (muestreo de tres candidatos).
+`mathy-smollm2-sft-lora-k3` es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base `HuggingFaceTB/SmolLM2-360M-Instruct`, desarrollado por YuvrajSingh9886 dentro del proyecto Mathy. El objetivo es especializar un modelo instructivo muy pequeno (360 millones de parametros) en la resolucion de problemas matematicos de primaria del dataset GSM8K, forzando una salida estructurada con etiquetas `reasoning` y `answer`.
 
-El adaptador está pensado para investigadores que quieran reproducir o extender experimentos de SFT sobre modelos pequeños en dominios matemáticos, no como un modelo listo para producción. Su relevancia radica en ser un artefacto reproducible y ligero (repo de 0,0 GB) que documenta el pipeline de entrenamiento (solo el estado final `final/`, sin checkpoints intermedios) y las condiciones de evaluación.
+El adaptador se entrena con LoRA (`r=16`, `alpha=128`, `dropout=0.05` en todas las capas lineales) y TRL `SFTTrainer` sobre Apple Silicon (MPS) en precision `bf16`, con 3 demostraciones few-shot en los prompts de entrenamiento (`fewshot_seed=7`). Es relevante porque demuestra que un adaptador pequeno puede elevar la precision exacta en GSM8K de un modelo de 360M de casi 0% estricto sin ajuste a un 17,06% estricto, manteniendo un 99,9% de cumplimiento del formato de etiquetas.
 
-Al tratarse de un adaptador LoRA sobre SmolLM2-360M-Instruct, hereda la arquitectura y las limitaciones del modelo base: un transformer decoder-only de 360 millones de parámetros con ventana de contexto corta y capacidades generales modestas, especializado aquí únicamente en aritmética elemental.
+El modelo se distribuye como un repositorio de adaptador PEFT (safetensors) y requiere cargar primero el modelo base. Su licencia es Apache 2.0 y el idioma de entrenamiento y evaluacion es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-360M-Instruct) + adaptador LoRA |
-| Parametros totales | 360M en el modelo base; parámetros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; cuantización posible tras fusionar con el base) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Arquitectura | Transformer decoder-only (SmolLM2-360M-Instruct) con adaptador LoRA PEFT |
+| Parametros totales | 360M en el modelo base; rango LoRA `r=16` sobre todas las capas lineales (numero exacto de parametros del adaptador no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; `max_length` de entrenamiento: 2048 |
+| Tipos de cuantizacion | No disponible (adaptador en safetensors; las cuantizaciones del base dependen de SmolLM2-360M-Instruct) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el base `HuggingFaceTB/SmolLM2-360M-Instruct` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado mediante SFT sobre `SmolLM2-360M-Instruct`. La model card indica únicamente que se conserva el estado final del entrenamiento (`final/`, sin checkpoints intermedios) y que la evaluación se realizó sobre el split de test de GSM8K con tres semillas y `eval-k=3`. No se detallan hiperparámetros del LoRA (rango, alpha, módulos objetivo), composición del dataset de entrenamiento, número de tokens vistos ni si hubo fases adicionales de RLHF o DPO.
+El adaptador se aplica sobre `SmolLM2-360M-Instruct`, un transformer decoder-only de 360 millones de parametros. El ajuste se realiza con LoRA (`r=16`, `alpha=128`, `dropout=0.05` en todas las capas lineales) mediante TRL `SFTTrainer` en MPS con `bf16`. Los hiperparametros destacados son: tasa de aprendizaje `2.607e-4` (seleccionada por Optuna), tamano de batch efectivo 2 (`bs=1, ga=2`), 4 epocas, `max_length=2048` y `packing=false`. El checkpoint final se selecciona por `eval_loss` y solo se publica el `final/` (sin checkpoints intermedios).
 
-Los artefactos del dataset se publican en el repositorio `YuvrajSingh9886/Mathy/sft/lora-k3/`, lo que permite reconstruir el pipeline de datos. No se documenta ninguna innovación técnica más allá del ajuste LoRA estándar sobre el modelo base.
+El dataset de entrenamiento es `openai/gsm8k` (7.473 ejemplos de entrenamiento y 1.319 de test), con 3 demostraciones few-shot incorporadas a los prompts de entrenamiento (`fewshot_seed=7`). El formato objetivo de salida es `reasoning` ... `answer`, y el adaptador se evalua con un harness personalizado de `lm-eval` para GSM8K (`max_gen_toks=1024`, `batch_size=32`, `float16` en MPS). No se menciona RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto en el dominio matemático de nivel escolar (aritmética multi-paso tipo GSM8K).
-- Razonamiento matemático elemental con cadenas de pasos cortas.
-- Hereda del base la capacidad de seguir instrucciones básicas (SmolLM2-360M-Instruct).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso fuera del dominio matemático.
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
-- No se documentan modos especiales (thinking, visión, audio).
+- Generacion de texto en ingles con foco en resolucion de problemas matematicos de aritmetica y razonamiento paso a paso.
+- Salida estructurada obligatoria en dos bloques: etiquetas `reasoning` para el desarrollo y etiquetas `answer` para el resultado final.
+- Razonamiento de multiples pasos dentro de un unico turno, con cadenas de hasta 1024 tokens generados en evaluacion.
+- Cumplimiento de formato muy alto: 99,9% ± 0,1% de respuestas con ambas etiquetas correctamente cerradas.
+- Integracion con el chat template de SmolLM2-360M-Instruct (mensajes de sistema, usuario y asistente).
+- No se reportan capacidades de tool calling, vision, audio, agentes ni multilingues.
 
 ## Casos de uso
 
-- Evaluación reproducible de SFT matemático: el adaptador sirve como referencia para comparar técnicas de SFT sobre modelos de 360M usando GSM8K test × 3 semillas con `k=3`, permitiendo medir la ganancia real del ajuste frente al base.
-- Investigación académica en modelos pequeños: útil para estudiar cómo el ajuste LoRA afecta a un modelo de 360M en un dominio acotado sin necesidad de GPUs de gran memoria.
-- Prototipado de tutores aritméticos: puede integrarse en una demo de resolución de problemas de primaria para validar la viabilidad de modelos de menos de 1B parámetros en este dominio.
-- Generación de datasets sintéticos matemáticos: el adaptador puede usarse para producir soluciones paso a paso sobre problemas de GSM8K que luego se filtren y revisen manualmente.
-- Experimentos de destilación o currículo: al ser un adaptador pequeño y aislado, se puede fusionar o combinar con otros LoRA para estudiar interferencia entre dominios.
-- Benchmark interno de pipelines de evaluación: sirve como caso de prueba para validar herramientas de evaluación con muestreo `k=3` y múltiples semillas sobre modelos pequeños.
+- Resolucion de problemas aritmeticos de primaria en produccion educativa: el modelo recibe un enunciado en ingles y devuelve el desarrollo y la respuesta numerica en formato parseable, lo que permite extraer el resultado automaticamente mediante las etiquetas `answer`.
+- Generacion de datos sinteticos de razonamiento matematico: sirve para producir pares enunciado-solucion con formato consistente que alimenten otros modelos o datasets, aprovechando el 99,9% de cumplimiento de etiquetas.
+- Componente de evaluacion de pipelines NLP: al ser un adaptador pequeno y aislado, permite medir el efecto del SFT y del numero de ejemplos few-shot sobre un modelo base de 360M, tanto en precision estricta como flexible.
+- Prototipado en hardware de bajo consumo: el modelo base de 360M y un adaptador LoRA pequeno caben en GPU de consumo y en portatiles con Apple Silicon (donde se entreno), facilitando demos locales.
+- Filtrado y verificacion de enunciados GSM8K: el modelo puede validar si una pregunta esta bien planteada y generar una solucion candidata que luego se contrasta con la etiqueta de referencia.
+- Investigacion sobre formatos de razonamiento: el formato `reasoning`/`answer` permite estudiar hasta que punto un modelo pequeno puede seguir cadenas de pensamiento estructuradas y donde falla (precision estricta del 17%).
+- Generacion de respuestas explicadas para tutores automaticos: el bloque de razonamiento sirve como explicacion intermedia a mostrar al estudiante, aunque requiere revision por la precision limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. La model card solo indica que la evaluación se realizó sobre GSM8K test × 3 seeds con `eval-k=3`, sin reportar las métricas obtenidas.
+GSM8K test, `n=1319`, decodificacion greedy, 3 semillas `{7, 42, 1234}`, evaluado con un harness propio de `lm-eval` (`max_gen_toks=1024`, `batch_size=32`, `float16` en MPS).
+
+| Metrica | Valor |
+|---|---|
+| `exact_match,strict-match` (valor dentro de `answer`) | 0,1706 ± 0,0023 |
+| `exact_match,flexible-extract` (cualquier numero) | 0,1706 ± 0,0023 |
+| Etiquetas correctas (`reasoning` y `answer` cerradas) | 99,9% ± 0,1% |
+
+Comparativa interna del proyecto Mathy sobre SmolLM2-360M-Instruct:
+
+| Modelo | Tipo | k | Strict | Flex | Etiquetas |
+|---|---|---|---|---|---|
+| `mathy-smollm2-sft-k0` | Full-FT | 0 | 0,1653 | 0,1653 | 97,4% |
+| `mathy-smollm2-sft-k1` | Full-FT | 1 | 0,1825 | 0,1825 | 99,2% |
+| `mathy-smollm2-sft-k3` | Full-FT | 3 | 0,1660 | no disponible | 99,6% |
+| `mathy-smollm2-sft-lora-k0` | LoRA | 0 | 0,1835 | 0,1835 | 96,6% |
+| `mathy-smollm2-sft-lora-k1` | LoRA | 1 | 0,1676 | 0,1676 | 99,0% |
+| `mathy-smollm2-sft-lora-k3` (este) | LoRA | 3 | 0,1706 | 0,1706 | 99,9% |
+
+Referencia del base `SmolLM2-360M-Instruct` sin ajuste: k=0 da strict 0,0000 y flex 0,0819 (0% de etiquetas correctas); k=5 da strict 0,0882 ± 0,0134 y flex 0,0917 ± 0,0157 (92,6% ± 0,4% de etiquetas).
+
+Comparativa de otra familia del mismo proyecto (Gemma-3-270m-it):
+
+| Modelo | Tipo | k | Strict | Flex | Etiquetas |
+|---|---|---|---|---|---|
+| `mathy-gemma-sft-k0` | Full-FT | 0 | 0,0660 | 0,0667 | no disponible |
+| `mathy-gemma-sft-k1` | Full-FT | 1 | 0,1064 | 0,1066 | no disponible |
+| `mathy-gemma-sft-k3` | Full-FT | 3 | 0,0983 | 0,0983 | no disponible |
+| `mathy-gemma-sft-lora-k0` | LoRA | 0 | 0,0462 | 0,0288 | 14,3% |
+| `mathy-gemma-sft-lora-k1` | LoRA | 1 | 0,1000 | no disponible | no disponible (dato truncado en la informacion) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 360M parámetros ocupa aproximadamente 0,7 GB en fp16; con el adaptador LoRA añadido, el consumo es marginalmente superior. En cuantización de 4 bits, el modelo fusionado cabe en menos de 0,5 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es más que suficiente; también funciona en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador; tras fusionar el LoRA con el base, es compatible con llama.cpp, Ollama, vLLM y TGI (sujeto al soporte de la arquitectura SmolLM2 en cada herramienta).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el modelo base tiene 360M de parametros; en `float16` ronda 0,7-0,8 GB de pesos y en cuantizacion de 4 bits aproximadamente 0,2-0,3 GB, a lo que se suma la memoria del adaptador LoRA (r=16) y la cache KV. Cifras orientativas: no se publican requisitos de VRAM en la model card.
+- Cabe en cualquier GPU de consumo moderna (RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090) e incluso en GPU integradas si se usa llama.cpp/Ollama con cuantizacion; el ratio de VRAM es del orden de 1 GB en fp16.
+- Entrenado en Apple Silicon con MPS y `bf16`, por lo que el flujo de entrenamiento y evaluacion funciona en Mac con memoria unificada.
+- Opciones de despliegue: `transformers` + `peft` (flujo documentado en la model card), llama.cpp/Ollama y/o vLLM si se convierten los pesos del base y se fusiona el adaptador (no documentado en la model card).
+- Latencia y throughput: no disponibles en la informacion proporcionada. La evaluacion uso `batch_size=32` y `max_gen_toks=1024` en `float16` sobre MPS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| YuvrajSingh9886/mathy-smollm2-sft-lora-k3 | 360M (base) + LoRA | no disponible | SFT matemático (GSM8K) | apache-2.0 | Hugging Face |
-| HuggingFaceTB/SmolLM2-360M-Instruct | 360M | 2K tokens (según ficha del base) | Instrucciones generales | apache-2.0 | Hugging Face |
-| Qwen2.5-Math-1.5B | 1.5B | 4K tokens | Matemáticas | apache-2.0 | Hugging Face |
-| DeepSeek-Math-7B | 7B | 4K tokens | Matemáticas | licencia propia | Hugging Face |
-
-La comparativa es orientativa: el adaptador aquí descrito es un artefacto de investigación sin métricas publicadas, por lo que la comparación con modelos matemáticos dedicados de mayor tamaño debe tomarse con cautela.
+| Modelo | Parametros | Contexto | GSM8K strict | GSM8K flex | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `mathy-smollm2-sft-lora-k3` | 360M (base) + LoRA | no disponible (entrenamiento max 2048) | 0,1706 ± 0,0023 | 0,1706 ± 0,0023 | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| `mathy-smollm2-sft-lora-k0` | 360M (base) + LoRA | no disponible | 0,1835 | 0,1835 | Apache 2.0 | Hugging Face |
+| `SmolLM2-360M-Instruct` (base) | 360M | no disponible | 0,0000 (k=0) / 0,0882 (k=5) | 0,0819 (k=0) / 0,0917 (k=5) | Apache 2.0 | Hugging Face |
+| `mathy-gemma-sft-k1` (Gemma-3-270m-it, Full-FT) | 270M | no disponible | 0,1064 | 0,1066 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de rendimiento; no es posible afirmar que el adaptador mejore al modelo base sin evaluarlo.
-- Al estar entrenado únicamente con SFT sobre GSM8K, es probable que el modelo sobreajuste al formato de ese dataset y generalice mal a otros tipos de problemas matemáticos.
-- Riesgo de alucinación elevado, inherente a un modelo de 360M parámetros con contexto corto.
-- No se especifican idiomas soportados; el entrenamiento parece haberse realizado en inglés (GSM8K), por lo que el rendimiento en castellano será limitado.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base y el adaptador no ofrecen garantías de calidad para producción.
-- El repositorio tiene 0 descargas y 0 likes, y el tamaño del repo es de 0,0 GB, lo que sugiere que los pesos del adaptador podrían no estar presentes o ser muy reducidos; conviene verificar los archivos antes de usarlo.
-- No se documentan hiperparámetros del LoRA ni el proceso de entrenamiento completo, lo que dificulta la reproducibilidad exacta.
-- Solo se conserva el checkpoint final (`final/`), sin checkpoints intermedios, lo que impide analizar la evolución del entrenamiento.
+- Precision estricta baja: solo el 17,06% de los problemas GSM8K se resuelven de forma exacta, por lo que no es apto como unico componente de un sistema en produccion que requiera respuestas fiables.
+- Solo ingles: el entrenamiento y la evaluacion son en `en`; no hay garantia de comportamiento en castellano ni en otros idiomas.
+- Dominio acotado: el ajuste se limita a GSM8K (problemas aritmeticos de primaria). Fuera de ese dominio puede degradar las capacidades instructivas del modelo base.
+- Es un adaptador LoRA, no un modelo completo: el repositorio ocupa 0,0 GB y no funciona sin cargar `HuggingFaceTB/SmolLM2-360M-Instruct`; el pipeline no esta declarado en la ficha de Hugging Face.
+- Sesgos: no se documentan evaluaciones de sesgo ni toxicidad del adaptador; el modelo base hereda los sesgos de los datos de pretraining de SmolLM2 (no detallados en la informacion).
+- Riesgo de alucinacion: en problemas matematicos fuera de dominio el modelo puede inventar pasos intermedios o resultados; con 360M de parametros la fiabilidad del razonamiento es limitada.
+- Las etiquetas `reasoning` y `answer` son parte del formato esperado; el 0,1% de las salidas no las cierra correctamente, por lo que el parser en produccion debe gestionar errores.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero debe respetarse la licencia del modelo base y de PEFT/usadas en el entrenamiento.
+- Se conoce un aviso de la model card: el checkpoint publicado es solo el `final/`; los logs de Optuna y Trackio estan en el dataset `YuvrajSingh9886/Mathy`.
+- No disponibles: longitud de contexto oficial, cuantizaciones, latencia/throughput, datos de sesgos y evaluaciones en otros benchmarks.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YuvrajSingh9886/mathy-smollm2-sft-lora-k3
+- Modelo en Hugging Face: https://huggingface.co/YuvrajSingh9886/mathy-smollm2-sft-lora-k3
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/YuvrajSingh9886/Mathy/sft/lora-k3
-- Repositorio del autor: https://huggingface.co/YuvrajSingh9886
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset y logs del proyecto Mathy: https://huggingface.co/datasets/YuvrajSingh9886/Mathy
+- Estudio Optuna: https://huggingface.co/datasets/YuvrajSingh9886/Mathy/tree/main/optuna/smollm2-sft-lora-k3
+- Trackio charts y DB: https://huggingface.co/datasets/YuvrajSingh9886/Mathy/tree/main/trackio/mathy-smollm2-sft-lora
+- Coleccion Mathy: https://huggingface.co/collections/YuvrajSingh9886/mathy-6b1ffb436ee1c7bb16e4cfb1
+- Codigo y WORKLOG (GitHub): https://github.com/YuvrajSingh-mist/Paper-Replications-and-Experiments/tree/smollm-gsm8k/Post-Training/math/posttrain

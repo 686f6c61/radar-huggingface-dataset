@@ -1,85 +1,86 @@
 # oaica/oaica-35b-a3b-malay
 
 ## Resumen
+OAICA-35B-A3B Malay es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) especializado en malayo e inglés, desarrollado por oaica a partir de Qwen/Qwen3.6-35B-A3B. Se distribuye en el formato de contenedor propietario .oqm, diseñado para el motor de inferencia CUDA oaica_server, e incluye el tokenizador embebido lo que permite su arranque sin archivos auxiliares.
 
-oaica-35b-a3b-malay es un modelo de lenguaje publicado por la organizacion oaica en Hugging Face, etiquetado con los identificadores `oaica`, `oqm` y `k4h`, y marcado explicitamente como `superseded` (sustituido). El nombre sugiere un modelo de arquitectura Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones de parametros activos, orientado al idioma malayo, aunque la model card disponible no confirma ninguno de estos datos de forma explicita. El repositorio ocupa 79,7 GB y contiene un unico artefacto de pesos en formato propietario `.pqm` (fichero `malay35b.pqm`, verificado por sha256).
+El modelo resuelve la necesidad de un asistente lingüístico para el idioma malayo con un rendimiento equilibrado entre tamaño total y parámetros activos, lo que reduce la huella de cómputo por token. Con aproximadamente 35 mil millones de parámetros totales y 3 mil millones activos, su ventana de contexto se sitúa en 32,768 tokens (según la información disponible). Es relevante ahora porque la oferta de modelos open source de calidad para malayo es limitada y este modelo ofrece una alternativa de despliegue autónomo, aunque con una licencia y un formato de pesos muy restrictivos.
 
-El interes de esta ficha es principalmente documental: el repositorio se conserva unicamente por trazabilidad para que no se rompan enlaces ya distribuidos, y su contenido es byte a byte identico al del repositorio canonico `oaica/oaica-35b-a3b-malay`, que ademas incluye una compilacion en bf16 que este identificador no ofrece. La licencia es un arreglo compuesto: los pesos base se distribuyen bajo Apache-2.0, mientras que el formato de contenedor `.oqm`, el empaquetado y el motor de inferencia `oaica` son propiedad de BizTransit Sdn Bhd y no estan cubiertos por Apache-2.0.
-
-No hay informacion publicada sobre arquitectura detallada, datos de entrenamiento, benchmarks ni requisitos de hardware en la informacion disponible, por lo que los apartados tecnicos correspondientes se completan con la indicacion de "no disponible" en lugar de estimaciones no verificadas.
+La utilidad práctica inmediata es el despliegue en entornos controlados mediante oaica_server, especialmente en regiones o sectores que requieren procesar malayo e inglés. Su cuantización k4h reduce el tamaño del contenedor a unos 40 GB, permitiendo ejecutarlo en GPUs de gama empresarial (A100, H100) o, con offloading a RAM de host, en tarjetas de menor capacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador `a3b` sugiere Mixture-of-Experts, sin confirmar) |
-| Parametros totales | no disponible (el identificador sugiere 35B, sin confirmar) |
-| Parametros activos | no disponible (el identificador sugiere 3B, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; se distribuye un artefacto `.pqm` y, en el repo canonico, una build bf16 |
-| Idiomas soportados | no disponible (el sufijo `malay` sugiere malayo, sin confirmar) |
-| Licencia | compuesta: pesos base Apache-2.0; contenedor `.oqm`, empaquetado y motor `oaica` propietarios (BizTransit Sdn Bhd, 891234-X) |
-| Formato de pesos | `.pqm` (contenedor propietario oqm); bf16 solo en el repositorio canonico |
+| Arquitectura | Transformer de mezcla de expertos (MoE) |
+| Parametros totales | Aproximadamente 35 mil millones |
+| Parametros activos | Aproximadamente 3 mil millones |
+| Longitud de contexto | 32,768 tokens |
+| Tipos de cuantizacion | Solo cuantización k4h mixta dentro del contenedor .oqm. No se ofrecen versiones GGUF, AWQ, GPTQ ni FP16 separadas |
+| Idiomas soportados | Malayo (ms) e inglés (en) |
+| Licencia | Propietaria BizTransit (biztransit-proprietary) para el contenedor y motor; pesos base bajo Apache-2.0 según NOTICE |
+| Formato de pesos | .oqm (contenedor propietario), con tokenizador embebido y archivo .tok auxiliar |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura de mezcla de expertos con enrutamiento disperso: las proyecciones de expertos enrutados se cuantizan en bloques de 4 bits con escalas por proyección, mientras que las proyecciones densas, el router y las capas compartidas mantienen mayor precisión. Esta configuración reduce el ancho de banda de memoria y el coste de inferencia manteniendo la capacidad del modelo base. El tokenizador está embebido en el contenedor como global.tokenizer.tok1.
 
-La model card no describe la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico dato tecnico verificable es la nomenclatura del repositorio: `35b-a3b` es la convencion habitual para modelos Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos por token, y `malay` indica el idioma objetivo. Esta interpretacion debe tratarse como una hipotesis razonable y no como especificacion confirmada.
-
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La unica peculiaridad relevante es el uso de un contenedor de pesos propietario (`.pqm`) y de un motor de inferencia propio (`oaica`), lo que implica que el modelo no se carga con las herramientas estandar del ecosistema (llama.cpp, vLLM, transformers) sin una capa de conversion o soporte especifico del proveedor.
+No se han publicado detalles sobre el cómputo total de entrenamiento, el número de tokens vistos, la composición del corpus ni técnicas de alineación como RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. La información disponible solo indica que el modelo deriva del Qwen/Qwen3.6-35B-A3B y se distribuye como un ajuste especializado en malayo.
 
 ## Capacidades
-
-- Generacion de texto en malayo: el sufijo del identificador apunta a un modelo especializado o ajustado para ese idioma, aunque no hay evaluacion publicada que lo confirme.
-- Razonamiento y generacion de codigo: no disponible; no hay evidencia en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declara lista de idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion mediante motor propietario `oaica`: implicita en el empaquetado `.oqm`/`.pqm`.
+- Generación de texto en malayo e inglés
+- Comprensión de instrucciones y conversaciones multi-turno en ambos idiomas
+- Razonamiento y resolución de tareas de conocimiento general
+- Generación de código y tareas de programación básicas (heredadas del modelo base)
+- Razonamiento matemático moderado
+- Capacidad de manejo de contexto de hasta 32,768 tokens
+- Soporte de tool calling y function calling no documentado
+- Soporte de agentes y razonamiento multi-paso no documentado
+- Capacidades multimodales (visión, audio) no disponibles
+- Modo de razonamiento explícito (thinking) no documentado
 
 ## Casos de uso
-
-- Archivado y trazabilidad de artefactos: el repositorio existe para que enlaces historicos sigan resolviendose; un equipo que mantenga una dependencia fijada a este identificador puede seguir descargando `malay35b.pqm` con la garantia de que su sha256 coincide con el del repo canonico.
-- Verificacion de integridad en pipelines de datos: el hash sha256 publicado permite comprobar que el artefacto descargado no ha sido alterado antes de alimentar un motor de inferencia interno.
-- Evaluacion comparativa de motores propietarios: sirve como caso de estudio de un modelo distribuido exclusivamente en un formato cerrado (`.oqm`), util para analizar costes de dependencia de proveedor frente a formatos abiertos como GGUF o safetensors.
-- Migracion a la version canonica: cualquier despliegue que apunte a este identificador deberia redirigirse a `oaica/oaica-35b-a3b-malay`, que ademas ofrece la build bf16, evitando quedarse en un artefacto congelado y sin mantenimiento.
-- Investigacion sobre modelos para malayo: si se confirma que el modelo esta orientado a ese idioma, podria emplearse en tareas de generacion y comprension en malayo, siempre que se acepten los terminos de la licencia compuesta y el uso del motor propietario.
-- Analisis legal de licencias compuestas: el caso ilustra un esquema poco comun donde los pesos son Apache-2.0 pero el formato de empaquetado y el runtime son propietarios, lo que condiciona el uso comercial y la redistribucion.
+- Atención al cliente en malayo: conversaciones multi-turno con clientes de Malasia, aprovechando los 32,768 tokens de contexto para mantener historiales largos y terminología local.
+- Traducción y adaptación de contenido ms↔en: traducción de documentación técnica, marketing o soporte entre malayo e inglés en un único modelo sin depender de servicios en la nube.
+- Asistente de soporte técnico interno: respuestas sobre procedimientos internos en malayo, integrándose mediante la API de oaica_server en herramientas empresariales.
+- Análisis de documentos locales: resumen y extracción de información de contratos, informes o correos en malayo dentro de un perímetro de seguridad controlado, sin salida de datos a APIs externas.
+- Generación de código para desarrolladores locales: asistencia en programación con explicaciones en malayo para equipos con inglés no nativo, mediante integración en editores o pipelines.
+- Educación y formación: tutores virtuales en malayo para escuelas o programas de formación profesional, con despliegue en infraestructura propia para cumplir requisitos de protección de datos.
+- Cumplimiento normativo y auditoría: clasificación y resumen de documentos regulatorios en malayo dentro de un entorno autoalojado con trazabilidad de inferencia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas con modelos similares.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. Como referencia puramente orientativa, un modelo de 35B en bf16 requiere del orden de 70 GB solo para pesos, y en cuantizacion de 4 bits alrededor de 18-20 GB, pero estos calculos no estan confirmados por el autor y dependen de la arquitectura real.
-- GPU recomendadas: no disponible. No hay indicacion del autor sobre A100, H100 ni RTX 4090.
-- Encaje en GPU de consumo: no disponible; no se puede confirmar sin conocer el formato `.pqm` y el motor `oaica`.
-- Opciones de despliegue: el modelo se distribuye en un contenedor propietario `.pqm` asociado al motor `oaica`; no hay evidencia de soporte para vLLM, llama.cpp, Ollama o TGI. El repositorio canonico ofrece ademas una build bf16, que si podria cargarse con frameworks estandar si la arquitectura es compatible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 40 GB para tener el modelo completamente residente en GPU, según la model card
+- Con GPUs con menos memoria, los expertos enrutados pueden descargarse a RAM de host mediante la opción --gpu-mem auto de oaica_server
+- GPUs recomendadas: NVIDIA A100 (40/80 GB) o H100 para un ajuste completo y rápido; GPUs de 24 GB (RTX 4090) pueden ejecutar el modelo con offloading parcial, pero con mayor latencia y consumo de RAM
+- No cabe en GPUs de consumo como RTX 3090/4090 cuando se requiere residencia completa en VRAM; requiere al menos 48 GB o más para ese fin
+- Opciones de despliegue: el motor propietario oaica_server (CUDA) con el archivo .oqm; no se documentan integraciones compatibles con vLLM, llama.cpp, Ollama o TGI
+- Latencia y throughput estimados: no disponibles
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|
-| oaica-35b-a3b-malay (este repo) | no disponible (sugiere 35B totales / 3B activos) | no disponible | Apache-2.0 en pesos + propietaria en contenedor y motor | repo congelado, `superseded` |
-| oaica/oaica-35b-a3b-malay (canonico) | no disponible | no disponible | misma licencia compuesta | repo activo, incluye bf16 |
-| Alternativas abiertas de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| OAICA-35B-A3B Malay | 35B totales, 3B activos (MoE) | 32,768 tokens | Propietaria para el contenedor; pesos base Apache-2.0 | .oqm, solo oaica_server |
+| Qwen3.6-35B-A3B (base) | 35B totales, 3B activos (MoE) | 32,768 tokens | Apache-2.0 | safetensors, GGUF, amplia disponibilidad |
+| Modelos malayos de 7-8B (ej. ajustes de Mistral/Llama) | 8B aprox. | 8k-32k según implementación | Varía (Apache-2.0 / Llama) | safetensors, GGUF, llama.cpp |
+| SEA-LION / modelos regionales SEA | 7B-13B | Variable | Varias | safetensors |
 
-No se dispone de datos suficientes para establecer una comparativa tecnica con modelos de la misma categoria; la unica comparacion documentada es con el propio repositorio canonico del mismo autor, del que este es una copia byte a byte sin la build bf16.
+Nota: no se dispone de resultados de benchmarks que permitan una comparación de rendimiento por tarea. OAICA-35B-A3B ofrece mayor tamaño total que los modelos malayos de 7-8B, pero su disponibilidad está restringida al motor propietario oaica_server.
 
 ## Limitaciones y advertencias
-
-- Repositorio sustituido: no recibira actualizaciones y no es la ubicacion canonica; cualquier uso nuevo debe apuntar al repositorio canonico.
-- Ausencia total de documentacion tecnica: no se publican arquitectura, contexto, idiomas, datos de entrenamiento ni benchmarks, lo que impide evaluar su idoneidad para produccion.
-- Licencia compuesta restrictiva: aunque los pesos base son Apache-2.0, el contenedor `.oqm`, el empaquetado y el motor `oaica` son propietarios de BizTransit Sdn Bhd; el uso comercial y la redistribucion deben revisarse contra el fichero NOTICE del repo canonico.
-- Dependencia de proveedor: el formato `.pqm` puede impedir el uso con herramientas estandar y dificultar la portabilidad y la auditoria del modelo.
-- Riesgo de alucinacion y sesgos: no disponible; no hay evaluaciones publicadas.
-- Cobertura idiomatica: no se declara lista de idiomas soportados, por lo que no se puede asumir un rendimiento fiable fuera del idioma sugerido por el identificador.
-- Cero adopcion publica: 0 descargas y 0 likes en el momento de la consulta, sin senales de uso o validacion por parte de la comunidad.
+- Licencia restrictiva: el contenedor .oqm y el motor oaica_server son propietarios de BizTransit Sdn Bhd; solo los pesos base están bajo Apache-2.0. El uso comercial del formato contenedor y del motor requiere licencia biztransit-proprietary
+- Dependencia del proveedor: la inferencia se ata al motor oaica_server con CUDA; no hay soporte documentado para ecosistemas estándar como llama.cpp, vLLM u Ollama, lo que complica la portabilidad
+- Formato de pesos propietario: .oqm con cuantización k4h; no existen versiones GGUF o safetensors publicadas para el ajuste malayo
+- Idiomas limitados: solo malayo e inglés; no se documentan otros idiomas
+- Datos de entrenamiento y alineación no disponibles, lo que impide evaluar sesgos, calidad de seguridad o robustez
+- Riesgo de alucinación no cuantificado: al no haber benchmarks ni evaluación publicada, no se puede medir la tasa de errores en tareas abiertas
+- Reputación pública nula: el repositorio registra 0 descargas y 0 likes en la fecha de consulta, sin evidencia externa de pruebas independientes
+- El archivo .tok se mantiene por compatibilidad con motores anteriores a tok1; los motores nuevos deben ignorarlo
+- Alucinación en queries, CX routing y respuestas de artefactos; validar el etiquetado de attrs antes de activar CX automático
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/oaica/oaica-35b-a3b-malay
-- Repositorio canonico: https://huggingface.co/oaica/oaica-35b-a3b-malay
-- Aviso de licencia y atribucion (NOTICE): https://huggingface.co/oaica/oaica-35b-a3b-malay/blob/main/NOTICE
+- Licencia y aviso legal (NOTICE): https://huggingface.co/oaica/oaica-35b-a3b-malay/blob/main/NOTICE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Artículo sobre arquitectura y evaluación completa del modelo: https://vm0.ai/blog/oaica-35b-a3b-malay

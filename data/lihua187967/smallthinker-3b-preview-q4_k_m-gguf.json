@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "lihua187967/SmallThinker-3B-Preview-Q4_K_M-GGUF",
+  "slug": "lihua187967-smallthinker-3b-preview-q4_k_m-gguf",
+  "author": "lihua187967",
+  "url": "https://huggingface.co/lihua187967/SmallThinker-3B-Preview-Q4_K_M-GGUF",
+  "created_at": "2026-12-24T06:29:02.000Z",
+  "updated_at": "2026-12-24T06:29:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama-cpp",
+    "gguf-my-repo",
+    "text-generation",
+    "en",
+    "dataset:PowerInfer/QWQ-LONGCOT-500K",
+    "dataset:PowerInfer/LONGCOT-Refine-500K",
+    "base_model:Tiiny/SmallThinker-3B-Preview",
+    "base_model:quantized:Tiiny/SmallThinker-3B-Preview",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3397103616,
+  "parameters_human": "3.40B",
+  "storage_bytes": 2104931712,
+  "storage_human": "2.1 GB",
+  "context_length": 32768,
+  "base_model": "PowerInfer/SmallThinker-3B-Preview",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

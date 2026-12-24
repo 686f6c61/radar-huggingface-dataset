@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Qwen2.5-7B-Instruct-1M-HIA-GGUF es una cuantización GGUF publicada por el usuario firelzrd del modelo Qwen2.5-7B-Instruct-1M de Alibaba Qwen, preparada específicamente para usarse con HIA (Hierarchical Indexed Attention), un mecanismo de atención dispersa (sparse attention) sin entrenamiento que acelera la generación en contextos largos dentro de llama.cpp sobre CUDA. El modelo base es un transformer denso de 7.615.616.512 parámetros con una ventana de contexto declarada de hasta 1 millón de tokens, orientado a generación de texto y conversación en inglés.
+Qwen2.5-7B-Instruct-1M-HIA-GGUF es una cuantizacion GGUF del modelo Qwen2.5-7B-Instruct-1M de Alibaba Qwen, publicada por el usuario firelzrd para su uso con HIA (Hierarchical Indexed Attention). HIA es un mecanismo de atencion dispersa (sparse attention) aplicado en el propio motor de inferencia, sin modificar los pesos del modelo, que acelera drasticamente la generacion con contextos muy largos en llama.cpp sobre GPUs NVIDIA (CUDA) y AMD (HIP).
 
-La relevancia de esta ficha radica en que los pesos no están modificados: HIA vive en el motor de inferencia (el fork hiattn de llama.cpp), no en el modelo, de modo que el mismo archivo GGUF funciona con atención completa en un llama.cpp estándar. El autor reporta mejoras de throughput notables frente a atención completa a partir de 131k tokens, llegando a 47 tokens/s a 993k tokens en una RTX 3090, donde la atención completa no cabe o cae a 3,6 tokens/s con dos GPU.
+El modelo base es un transformer denso de 7.6 mil millones de parametros con una ventana de contexto de hasta 1 millon de tokens, orientado a generacion de texto conversacional en ingles. La aportacion de esta publicacion no es un modelo nuevo, sino un empaquetado especifico: el fichero `IQ4_NL.gguf` es una copia exacta de la cuantizacion publicada por bartowski, y la aceleracion proviene de la rama `hia-llama` del proyecto hiattn.
 
-Se trata de una publicación de nicho (163 descargas, 0 likes en el momento de la consulta) pensada para desarrolladores que necesitan procesar documentos muy largos en hardware consumer con llama.cpp, no para uso generalista.
+Es relevante ahora porque permite ejecutar contextos de 256k a casi 1M de tokens en hardware de consumo (por ejemplo, una RTX 3090) con velocidades de decodificacion muy superiores a la atencion completa: segun el autor, 73 tokens/s a 262k frente a 13.4 tokens/s con atencion completa en q8_0. La licencia Apache 2.0 del modelo original se mantiene.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2.5), con atención completa estándar; HIA es una atención dispersa aplicada en el motor, no en los pesos |
-| Parámetros totales | 7.615.616.512 (7,6B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 1M tokens en el modelo base (1M); el ejemplo de la model card usa `-c 262144`; el autor reporta degradación severa cerca de 1M sin Dual Chunk Attention |
-| Tipos de cuantización | IQ4_NL (GGUF); la model card menciona `-ctk q8_0 -ctv q8_0` para la caché KV |
-| Idiomas soportados | Inglés (según metadatos del Hub) |
+| Arquitectura | Transformer denso (Qwen2.5) con atencion dispersa jerarquica HIA aplicada en el motor de inferencia |
+| Parametros totales | 7.615.616.512 (7.6B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) segun el modelo base; el ejemplo de uso del autor configura `-c 262144` |
+| Tipos de cuantizacion | IQ4_NL (la publicada en este repo); el modelo base dispone de otras cuantizaciones GGUF por bartowski |
+| Idiomas soportados | Ingles (etiqueta `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (destinado a llama.cpp con rama hia-llama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-7B-Instruct-1M, un transformer decoder-only denso de 7,6B parámetros de la familia Qwen2.5 de Alibaba, ajustado con instrucciones y extendido a una ventana de contexto de 1M tokens. La model card de esta publicación no detalla la composición del dataset, el número de tokens de entrenamiento ni si hubo RLHF o DPO; esa información corresponde a la model card del modelo base Qwen/Qwen2.5-7B-Instruct-1M, no incluida en la información proporcionada.
+El modelo es un transformer denso de la familia Qwen2.5-Instruct-1M, con 7.6 mil millones de parametros y soporte nativo de contextos de hasta 1 millon de tokens mediante tecnicas de extension de contexto del modelo base. Los pesos de esta publicacion no han sido reentrenados ni modificados: se trata de una copia literal de la cuantizacion IQ4_NL de bartowski (revision `381ac20`), del mismo modo que se cubre con la licencia Apache 2.0.
 
-La innovación destacable de esta publicación no está en el entrenamiento sino en la inferencia: HIA (Hierarchical Indexed Attention) es una atención dispersa *training-free* implementada en el fork hiattn de llama.cpp. Según la model card, HIA requiere `-np 1` (un solo texto en la caché) y se configura mediante variables de entorno como `HIATTN=1`, `HIATTN_PP=1`, `HIATTN_REST=2`, `HIATTN_PLANES=1`, `HIATTN_READ_GROUPS=6144,1216,512,512`, `HIATTN_ALIKE=6` y `HIATTN_SUBS=32`. El archivo `Qwen2.5-7B-Instruct-1M-IQ4_NL.gguf` es una copia exacta del publicado por bartowski (revisión `381ac20`), por lo que la cuantización no es propia del autor.
+La innovacion tecnica reside fuera de los pesos: HIA (Hierarchical Indexed Attention) es un mecanismo de atencion dispersa training-free que se ejecuta dentro de llama.cpp. Fragmenta el KV cache en grupos, planos y sub-bloques (parametros `HIATTN_READ_GROUPS`, `HIATTN_PLANES`, `HIATTN_ALIKE`, `HIATTN_SUBS`) y restringe la atencion a un subconjunto indexado de tokens, reduciendo el coste cuadratico de la atencion en secuencias largas. El autor indica que en un llama.cpp sin HIA los pesos se comportan como un GGUF normal con atencion completa. No se proporcionan detalles sobre el dataset de entrenamiento ni sobre fases de RLHF o DPO del modelo base en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Razonamiento y matemáticas (capacidades heredadas de Qwen2.5-7B-Instruct-1M; no se detallan en la model card).
-- Generación de código (heredada del modelo base; no se detalla).
-- Procesamiento de contextos muy largos: la model card demuestra recuperación de códigos ocultos en ventanas de 256k tokens (119/120 con HIA frente a 120/120 con atención completa).
-- Atención dispersa acelerada en CUDA mediante HIA en llama.cpp, con caché KV cuantizada a q8_0.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que permite servirlo vía `llama-server`.
-- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Generacion de texto conversacional multi-turno con contextos de hasta 1M de tokens en el modelo base.
+- Comprension de contextos largos: el autor reporta que a 256k tokens HIA recupera 119 de 120 codigos ocultos frente a 120 con atencion completa, lo que indica una recuperacion practicamente intacta a esa escala.
+- Razonamiento y seguimiento de instrucciones heredados de la linea Qwen2.5-Instruct-1M.
+- Integracion con llama-server y API compatible con endpoints OpenAI (`endpoints_compatible`), lo que permite usar el servidor en pipelines existentes.
+- Aceleracion especifica de decodificacion en contextos largos mediante HIA en GPUs NVIDIA y AMD.
+- No se especifican en la informacion disponible capacidades de tool calling, agentes, vision o audio.
 
 ## Casos de uso
 
-- Análisis de repositorios de código extensos: con 256k–512k tokens de contexto y HIA, el modelo puede ingerir múltiples archivos y responder preguntas cruzadas sobre ellos en una RTX 3090, donde la atención completa requeriría dos GPU o se ralentiza hasta 7,2 tokens/s.
-- Procesamiento de expedientes legales o contractuales largos: la ventana de 1M tokens permite cargar contratos completos y hacer preguntas de recuperación; el autor valida 119/120 aciertos a 256k, suficiente para tareas de extracción.
-- Resumen y QA sobre libros o informes técnicos de cientos de miles de tokens en hardware consumer, aprovechando que HIA mantiene 47–73 tokens/s entre 262k y 993k tokens.
-- Servidor de inferencia local con `llama-server` para un único usuario o flujo secuencial (`-np 1` obligatorio), adecuado para pipelines batch de documentos largos.
-- Evaluación comparativa de mecanismos de atención dispersa: investigadores pueden reproducir los experimentos de la model card (recuperación de códigos ocultos a distintas longitudes) con el fork hiattn.
-- Prototipado de asistentes conversacionales con memoria de contexto muy extendida en inglés, siempre que el caso no requiera paralelismo de peticiones (HIA no lo soporta con `-np 1`).
-- Investigación sobre cuantización IQ4_NL aplicada a modelos de contexto largo, comparando la copia de bartowski con otras cuantizaciones.
+- Analisis de documentos muy largos: procesar libros tecnicos, expedientes o normativas de cientos de miles de tokens en una sola pasada, aprovechando que HIA mantiene una decodificacion de decenas de tokens/s a 262k.
+- Revision de repositorios de codigo completos: cargar varios ficheros fuente en el contexto para preguntas cruzadas y deteccion de dependencias, con un coste de memoria manejable gracias a la cuantizacion IQ4_NL.
+- Resumen y extraccion de informacion sobre transcripciones extensas: actas, audiencias o entrevistas de horas convertidas a texto, donde el modelo responde sobre fragmentos dispersos sin truncar.
+- Asistente de investigacion sobre corpus personales: busquedas semistaticas y preguntas sobre colecciones de articulos o notas almacenadas en un fichero de contexto persistente con `-np 1`.
+- Servidor local compatible con OpenAI para prototipos: el modelo expone `endpoints_compatible`, lo que permite sustituir una API remota en desarrollos locales con contextos muy superiores a los habituales en hardware de consumo.
+- Pruebas de evaluacion de atencion dispersa: el propio repositorio sirve para medir la tasa de recuperacion de informacion (codigos ocultos) con HIA frente a atencion completa en distintas longitudes de contexto.
+- Despliegue en estaciones con una unica RTX 3090: el autor reporta 73 tokens/s a 262k con HIA frente a 13.4 con atencion completa en q8_0, lo que hace viables aplicaciones interactivas sobre contextos de 256k en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-La model card publica throughput de generación (tokens/s) en RTX 3090, medido una vez por configuración:
+El autor publica resultados de velocidad de generacion (tokens/s) medidos en RTX 3090, con una GPU salvo indicacion:
 
-| Contexto | Atención completa, q8_0 | Atención completa, f16 | HIA (1 GPU, q8_0) |
+| Contexto | Atencion completa, q8_0 | Atencion completa, f16 | HIA, q8_0 |
 |---|---|---|---|
-| 131k | 26,3 | 67,6 | 78,9 |
-| 262k | 13,4 | 42,9 | 73,0 |
-| 512k | 7,2 (2 GPU) | 25,4 (2 GPU) | 66,0 |
-| 993k | 3,6 (2 GPU) | no cabe | 47,0 |
+| 131k | 26.3 | 67.6 | 78.9 |
+| 262k | 13.4 | 42.9 | 73.0 |
+| 512k | 7.2 (2 GPU) | 25.4 (2 GPU) | 70.2 (2 GPU), 66.0 |
+| 993k | 3.6 (2 GPU) | no cabe | 47.0 |
 
-Resultados de recuperación (hidden codes): a 256k tokens, HIA encuentra 119 de 120 códigos y la atención completa 120 de 120; a ~1M tokens ambos obtienen 0/40, y el autor atribuye el fallo a que el modelo necesita Dual Chunk Attention a esa longitud, ausente en llama.cpp.
+Resultados de recuperacion de informacion (codigos ocultos):
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Contexto | HIA | Atencion completa |
+|---|---|---|
+| 256k | 119/120 | 120/120 |
+| ~1M | 0/40 | 0/40 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo GGUF pesa 4,4 GB; con cuantización IQ4_NL de 7,6B parámetros los pesos ocupan aproximadamente 4,2–4,5 GB, a lo que se suma la caché KV cuantizada a q8_0 (el coste crece con la longitud de contexto; a 262k tokens es sustancial y no se especifica cifra exacta).
-- GPU recomendadas: RTX 3090 (todas las mediciones de la model card son en RTX 3090); a 993k tokens HIA cabe en una sola GPU, mientras que la atención completa necesita dos o no cabe en f16.
-- Cabe en GPU consumer: sí, en RTX 3090 y previsiblemente en tarjetas con ≥12–16 GB para contextos moderados; para 512k–993k se recomienda ≥24 GB.
-- Opciones de despliegue: exclusivamente llama.cpp con el fork hiattn (compilado desde github.com/firelzrd/hiattn) para aprovechar HIA; en un llama.cpp estándar funciona con atención completa. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: según la tabla anterior, 78,9 tokens/s a 131k, 73,0 a 262k, 66,0 a 512k y 47,0 a 993k con HIA en una RTX 3090.
-- Restricción operativa: `-np 1` obligatorio (un solo texto en la caché); no hay paralelismo de peticiones con HIA.
+- VRAM estimada: el repositorio ocupa 4.4 GB, coherente con una cuantizacion IQ4_NL de un modelo de 7.6B; el KV cache es el factor dominante a partir de 128k (usando `-ctk q8_0 -ctv q8_0` como en el ejemplo del autor).
+- GPUs recomendadas: RTX 3090 segun las mediciones del autor (una GPU hasta 262k; dos GPU para 512k en atencion completa y opcionalmente para 993k).
+- Compatibilidad: NVIDIA (CUDA) y AMD (HIP) mediante la rama `hia-llama` de haittn.
+- Si cabe en GPU de consumo: si, el fichero de pesos cabe en una GPU de 8-12 GB; a 262k y mas el KV cache empuja los requisitos por encima, segun la configuracion de cuantizacion del cache.
+- Opciones de despliegue: unicamente llama.cpp con la rama `hia-llama` del proyecto hiattn (mediante `build/bin/llama-server`); en un llama.cpp sin HIA funciona como GGUF estandar con atencion completa. La opcion `-np 1` es obligatoria porque HIA requiere un unico texto en cache.
+- Latencia y throughput: segun la tabla anterior (78.9 tokens/s a 131k, 73.0 a 262k, 47.0 a 993k con HIA).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (contexto largo) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-1M-HIA-GGUF (esta ficha) | 7,6B denso | Hasta 1M (útil ~256k; falla a ~1M sin DCA) | 78,9 tok/s a 131k, 47,0 a 993k con HIA en RTX 3090 | Apache 2.0 | GGUF en HF, requiere fork hiattn para HIA |
-| Qwen/Qwen2.5-7B-Instruct-1M (base) | 7,6B denso | 1M | No disponible en la información | Apache 2.0 | Pesos originales en HF |
-| bartowski/Qwen2.5-7B-Instruct-1M-GGUF | 7,6B denso | 1M | No disponible en la información | Apache 2.0 | GGUF estándar en HF (fuente de la cuantización IQ4_NL) |
-| Qwen2.5-7B-Instruct (sin extensión 1M) | 7,6B denso | 128k (según familia Qwen2.5) | No disponible en la información | Apache 2.0 | HF y múltiples cuantizaciones GGUF |
+| Qwen2.5-7B-Instruct-1M-HIA-GGUF (este) | 7.6B | hasta 1M | 73 tok/s a 262k (HIA, 1 GPU) | Apache 2.0 | Hugging Face, requiere rama hia-llama de haittn |
+| Qwen2.5-7B-Instruct-1M (original, GGUF de bartowski) | 7.6B | hasta 1M | 13.4 tok/s a 262k (atencion completa q8_0) | Apache 2.0 | Hugging Face, llama.cpp estandar |
+| Qwen2.5-7B-Instruct (sin 1M) | 7.6B | 128k | no disponible | Apache 2.0 | Hugging Face, ampliamente soportado |
+| Gemma 2 9B | 9B | 8k | no aplica (contexto corto) | Gemma terms | Hugging Face |
 
-La diferencia clave frente a las alternativas es el motor: esta publicación no mejora el modelo, sino que lo empaqueta para HIA, con ganancias de throughput de 2,5× a 13× frente a atención completa q8_0 en contextos de 262k–993k según la tabla del autor.
+Los datos de rendimiento de los modelos comparables en la tabla proceden unicamente de las mediciones del autor para las dos variantes de Qwen2.5-7B-Instruct-1M; no se dispone de cifras verificadas de los demas.
 
 ## Limitaciones y advertencias
 
-- A ~1M tokens la recuperación cae a 0/40 tanto con HIA como con atención completa; el modelo necesita Dual Chunk Attention, que llama.cpp no implementa, por lo que el contexto útil real es de unos 256k tokens.
-- HIA exige `-np 1`: no admite procesamiento paralelo de varias peticiones en la caché, lo que limita su uso en servidores multi-cliente.
-- Depende de un fork no oficial de llama.cpp (hiattn); sin él, el modelo funciona pero pierde toda la ventaja de rendimiento y vuelve a la atención completa.
-- Los benchmarks se midieron una sola vez por configuración en RTX 3090, sin intervalos de confianza ni repeticiones.
-- Idioma declarado únicamente inglés en los metadatos del Hub; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación propio de un modelo de 7,6B cuantizado a 4 bits; la cuantización IQ4_NL puede degradar tareas de precisión (matemáticas, código) respecto al modelo en f16.
-- Licencia Apache 2.0 permite uso comercial, pero la cuantización procede de bartowski y el mecanismo HIA del fork hiattn; conviene revisar las condiciones de ambos repositorios antes de producción.
-- Publicación con muy poca tracción (163 descargas, 0 likes) y sin validación comunitaria; el soporte y mantenimiento del fork no están garantizados.
-- El ejemplo de la model card usa `-c 262144` con caché KV q8_0, que consume VRAM considerable; no se documenta el consumo exacto.
+- Aproximadamente 1M de tokens el modelo no recupera informacion (0/40 en la prueba del autor): se necesita Dual Chunk Attention, que llama.cpp no implementa.
+- El modelo esta etiquetado solo para ingles; el rendimiento en otros idiomas no esta verificado en esta publicacion.
+- `-np 1` es obligatorio con HIA: no se puede paralelizar el procesamiento de varias secuencias en un mismo servidor.
+- Requiere compilar y usar una rama especifica de llama.cpp (`hia-llama`); no funciona con Ollama, vLLM ni TGI en la informacion disponible.
+- La cuantizacion IQ4_NL introduce perdida de precision respecto al modelo en bf16/f16; los resultados de recuperacion estan medidos con esta cuantizacion.
+- Riesgo de alucinacion en contextos muy largos cuando la informacion esta repartida en extremos opuestos del contexto, agravado por la atencion dispersa a partir de 512k.
+- Aunque la licencia es Apache 2.0, el uso comercial debe respetar tambien las condiciones del modelo base Qwen2.5-7B-Instruct-1M, que comparte licencia.
+- El modelo es una copia de la cuantizacion de bartowski; los issues de calidad de los pesos deben reportarse en origen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/firelzrd/Qwen2.5-7B-Instruct-1M-HIA-GGUF
+- Repositorio Hugging Face: https://huggingface.co/firelzrd/Qwen2.5-7B-Instruct-1M-HIA-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-1M
-- Cuantización original (bartowski): https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-1M-GGUF
-- Código hiattn: https://github.com/firelzrd/hiattn
-- Documentación HIA: https://github.com/firelzrd/hiattn/blob/hia/docs/hiattn.md
-- Paper (inglés): https://github.com/firelzrd/hiattn/releases/download/v1.0/hia_en.pdf
-- Paper (japonés): https://github.com/firelzrd/hiattn/releases/download/v1.0/hia_ja.pdf
+- Cuantizacion original: https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-1M-GGUF
+- Codigo hiattn: https://github.com/firelzrd/hiattn
+- Rama hia-llama: https://github.com/firelzrd/hiattn/tree/hia-llama
+- Documentacion de HIA: https://github.com/firelzrd/hiattn/blob/hia-llama/docs/hiattn.md
+- Paper (ingles): https://github.com/firelzrd/hiattn/releases/latest/download/hia_en.pdf
+- Paper (japones): https://github.com/firelzrd/hiattn/releases/latest/download/hia_ja.pdf

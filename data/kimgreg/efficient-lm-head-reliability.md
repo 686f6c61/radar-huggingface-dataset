@@ -2,97 +2,88 @@
 
 ## Resumen
 
-`kimgreg/efficient-lm-head-reliability` no es un modelo de lenguaje autónomo, sino un repositorio de artefactos de investigación publicados en Hugging Face. Contiene tensores auxiliares: tres cabezas de salida (LM heads) comprimidas en formato ARCHead, construidas a partir de checkpoints FlashHead de Embedl, y diez conjuntos de estados ocultos (hidden states) densos extraídos de cuatro modelos base. El objetivo declarado es el estudio de la fiabilidad de cabezas de salida comprimidas y la recuperación de candidatos mediante estados coincidentes.
+`kimgreg/efficient-lm-head-reliability` no es un modelo de lenguaje, sino un repositorio de artefactos de investigacion que agrupa cabezas de salida comprimidas (formato ARCHead) y estados ocultos de referencia (reference states) derivados de cuatro checkpoints FlashHead de la familia embedl: Qwen3-0.6B, Qwen3-1.7B, Llama-3.2-1B-Instruct y Gemma-3-1b-it. Lo mantiene el usuario kimgreg, asociado al laboratorio Yonsei-EASY-LAB por el repositorio de investigacion enlazado en la model card.
 
-Los modelos de origen son Qwen3 0.6B, Qwen3 1.7B, Llama 3.2 1B Instruct y Gemma 3 1B IT, todos en sus variantes FlashHead publicadas por Embedl. Las cabezas y los estados están vinculados de forma estricta a los modelos y tokenizadores de origen, por lo que no pueden cargarse con `AutoModel.from_pretrained` de forma independiente. El repositorio tiene 2,8 GB y fue creado el 10 de noviembre de 2026.
+El proposito del paquete es servir de material reproducible para experimentos de recuperacion de candidatos por coincidencia de estados: las tres cabezas empaquetadas en `heads/` y los diez ficheros de estados en `reference_states/` permiten reconstruir experimentos sobre trayectorias densas, prompts naturales y pruebas de formato, incluido BFCL en su segunda fase. Los tensores estan ligados a los modelos fuente y a sus tokenizadores, de modo que no pueden cargarse de forma independiente con `AutoModel.from_pretrained`.
 
-Por su naturaleza, este repositorio resulta relevante para investigadores que trabajen en compresión de cabezas de salida, decodificación eficiente o evaluación de la degradación de calidad introducida por técnicas de compresión en la capa final del transformer. No está pensado para despliegue en producción ni para uso como modelo generativo directo.
+Su relevancia actual es metodologica: documenta el impacto de comprimir la cabeza de salida de un LM en tareas de fiabilidad y recuperacion de candidatos, algo relevante para despliegues eficientes de modelos pequenos. El repositorio ocupa 6,2 GB y el codigo de experimentacion vive en un repositorio companion que la model card indica que esta privado en el momento de la publicacion. El modelo base registrado en los metadatos incluye tan solo Llama-3.2-1B-Instruct-FlashHead, aunque la model card lista cuatro checkpoints fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Artefactos de investigacion (cabezas de salida ARCHead y estados ocultos densos); no es un modelo completo |
-| Parametros totales | no disponible (depende del modelo base asociado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los tensores se distribuyen en formato `.pt`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch `.pt` (tensores empaquetados y estados ocultos) |
-| Modelos base | Qwen3 0.6B, Qwen3 1.7B, Llama 3.2 1B Instruct, Gemma 3 1B IT (variantes FlashHead de Embedl) |
-| Tamano del repositorio | 2,8 GB |
-| Integridad | `SHA256SUMS` sobre los 13 tensores grandes |
+| Arquitectura | No es un LM completo: cabezas de salida ARCHead empaquetadas y estados ocultos densos extraidos de checkpoints FlashHead (frente de salida comprimido sobre modelos transformer) |
+| Parametros totales | No disponible (los modelos subyacentes son Qwen3 0,6B, Qwen3 1,7B, Llama 3.2 1B Instruct y Gemma 3 1B IT) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los ficheros `head.pt` y `*.pt` son tensores PyTorch; no se documenta cuantizacion) |
+| Idiomas soportados | No disponibles (heredados de los checkpoints fuente, sin detalle en la model card) |
+| Licencia | No disponible en los metadatos del repositorio; la model card exige verificar los terminos de los checkpoints upstream antes de reutilizar cabezas derivadas |
+| Formato de pesos | PyTorch (`.pt`) para cabezas ARCHead y estados de referencia; manifiestos JSON `manifest.json` por cabeza; sumas de verificacion en `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo desde cero. Los ficheros `heads/<modelo>/head.pt` son cabezas de salida ARCHead empaquetadas, construidas a partir de los checkpoints FlashHead fijados a revisiones concretas. Cada cabeza incluye un `manifest.json` que registra las fuentes de calibración, la configuración de compresión y el digest SHA-256. El código ARCHead utilizado corresponde al release `suayptalha/archead@29002720037fa4215822933e3ec50636882a7cc2`.
+Los tensores distribuidos pertenecen a tres cabezas de salida ARCHead empaquetadas en `heads/<model>/head.pt`, generadas a partir de revisiones fijas de `embedl/Qwen3-0.6B-FlashHead`, `embedl/Qwen3-1.7B-FlashHead` y `embedl/Llama-3.2-1B-Instruct-FlashHead`, usando el codigo de `suayptalha/archead@29002720037fa4215822933e3ec50636882a7cc2`. Cada `manifest.json` registra las fuentes de calibracion, la configuracion de compresion y un resumen SHA-256, lo que permite auditar que configuracion produjo cada cabeza.
 
-Los ficheros de `reference_states/` contienen estados ocultos densos de los cuatro modelos base, organizados por fuente: trayectorias naturales y de herramientas (`states/`), trayectorias BFCL para Qwen3 y Llama (`bfcl_stage2/`) y estados seleccionados de sondas de formato (`forced_formats_h/`). Estos estados se emplean en experimentos de recuperación de candidatos con estados coincidentes. La metadata de BFCL, prompts naturales y sondas de formato, así como el código de experimentos y los resultados por ejemplo, se mantienen en un repositorio de investigación complementario que figura como privado.
+Los diez ficheros de `reference_states/<model>/<source>/*.pt` contienen estados ocultos densos de los cuatro modelos (Qwen3, Llama y Gemma), organizados en tres fuentes: trayectorias naturales y de tool calling, trayectorias BFCL de la segunda fase (solo Qwen3 y Llama) y estados seleccionados de pruebas de formato (`forced_formats_h`). `results_data/` aloja ficheros de resultados por posicion y particiones de paso 9. No se describe proceso de entrenamiento, numero de tokens, composicion del dataset ni metodos de alineacion como RLHF o DPO, al tratarse de artefactos derivados de checkpoints ya entrenados y no de un modelo nuevo.
 
 ## Capacidades
 
-- No es un modelo generativo autónomo: no puede invocarse directamente para generar texto, razonar o responder preguntas.
-- Proporciona cabezas de salida comprimidas (ARCHead) para tres modelos: Qwen3 0.6B, Qwen3 1.7B y Llama 3.2 1B.
-- Proporciona estados ocultos de referencia para cuatro modelos: los tres anteriores más Gemma 3 1B IT.
-- Permite reproducir experimentos de recuperación de candidatos mediante estados coincidentes.
-- Permite evaluar la fiabilidad de cabezas comprimidas frente a las cabezas originales de los checkpoints FlashHead.
-- Incluye trayectorias BFCL para evaluación de tool calling en Qwen3 y Llama.
-- Incluye sondas de formato (`forced_formats_h/`) para analizar el comportamiento de la cabeza ante formatos forzados.
-- No soporta tool calling, agentes ni razonamiento multi-step por sí mismo; esas capacidades pertenecen a los modelos base.
-- No dispone de capacidades multilingües, de visión ni de audio propias.
+- Ninguna capacidad de generacion de texto por si sola: el repositorio no es un LM ejecutable con `AutoModel.from_pretrained`.
+- Soporte para experimentos de recuperacion de candidatos guiada por estados ocultos en los cuatro modelos base.
+- Evaluacion de trayectorias de tool calling mediante los estados BFCL de la segunda fase (Qwen3 y Llama).
+- Pruebas de adherencia a formatos forzados mediante los conjuntos `forced_formats_h`.
+- Analisis de fiabilidad de cabezas de salida comprimidas (ARCHead) frente a las cabezas densas originales.
+- Reproducibilidad verificable: descarga con `hf download` y comprobacion con `sha256sum -c SHA256SUMS` sobre los 13 tensores grandes.
 
 ## Casos de uso
 
-- Investigación en compresión de cabezas de salida: permite comparar la distribución de logits producida por una cabeza ARCHead comprimida frente a la cabeza densa del checkpoint FlashHead original, usando los estados de referencia como entrada controlada.
-- Evaluación de degradación por compresión: los estados de `reference_states/*/states/` permiten alimentar la cabeza comprimida con trayectorias naturales y medir la divergencia respecto a la salida del modelo denso.
-- Análisis de tool calling bajo compresión: las trayectorias BFCL de Qwen3 y Llama permiten estudiar si la compresión de la cabeza afecta a la selección de herramientas y a la generación de argumentos en formato estructurado.
-- Estudio de robustez ante formatos forzados: los estados de `forced_formats_h/` sirven para analizar cómo responde la cabeza comprimida cuando se fuerza un formato de salida concreto.
-- Recuperación de candidatos con estados coincidentes: los estados ocultos densos permiten construir índices y experimentar con recuperación de candidatos comparando estados de consulta y de referencia.
-- Reproducibilidad de experimentos: los manifiestos con digest SHA-256 y el fichero `SHA256SUMS` permiten verificar que los tensores utilizados en un experimento coinciden exactamente con los publicados.
-- Integración en pipelines de investigación sobre eficiencia de inferencia: sirve como material de referencia para estudiar el coste y la calidad de cabezas comprimidas antes de adoptarlas en un modelo desplegado.
+- Investigacion sobre compresion de la cabeza de salida: permite reproducir la comparativa entre cabezas ARCHead y cabezas densas para medir la perdida de fiabilidad al reducir el coste de la proyeccion final, usando los manifiestos de calibracion como referencia.
+- Estudio de recuperacion de candidatos por similitud de estados: los estados densos permiten indexar trayectorias y recuperar el candidato mas parecido a un estado dado, util en analisis de decodificacion especulativa y de verificacion de respuestas.
+- Evaluacion de fiabilidad en tool calling: las trayectorias BFCL de la segunda fase sirven para medir como afecta la compresion de la cabeza a la deteccion correcta de llamadas a herramientas en Qwen3 y Llama.
+- Auditoria de vomitado de formato (format adherence): los conjuntos `forced_formats_h` se usan para comprobar si el modelo respeta formatos impuestos como JSON estricto cuando la cabeza esta comprimida.
+- Reproduccion de resultados de un paper: los ficheros de `results_data/` y las particiones de paso 9 estan replicados en las rutas que esperan los scripts del repositorio companion, integrables en pipelines de evaluacion con `fetch_research_data.sh`.
+- Banchmarking de despliegue eficiente: sirve de base para cuantificar cuanta memoria y latencia se ahorra al sustituir la cabeza densa por una comprimida en modelos de 0,6B a 1,7B, antes de comprometerse a un despliegue en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `results_data/` y al repositorio companion (privado) para las metricas por ejemplo, pero no incluye cifras de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 2,8 GB en disco; el espacio en VRAM depende del modelo base con el que se combine cada cabeza.
-- Las cabezas ARCHead están pensadas para sustituir la cabeza de salida de los checkpoints FlashHead de Qwen3 0.6B, Qwen3 1.7B, Llama 3.2 1B y Gemma 3 1B, por lo que el coste de inferencia queda dominado por el modelo base.
-- Los modelos base asociados (0,6B a 1,7B parámetros) caben en GPU de consumo; una RTX 4090 o RTX 3090 es suficiente para los cuatro en precisión completa o cuantizada.
-- Para cargar los estados ocultos de referencia y ejecutar los experimentos de recuperación se recomienda al menos una GPU con 16-24 GB de VRAM si se procesan lotes grandes.
-- El despliegue en producción (vLLM, llama.cpp, Ollama, TGI) no aplica a este repositorio; las cabezas deben integrarse en el runtime del modelo base correspondiente.
-- No se dispone de datos de latencia ni throughput para las cabezas comprimidas en la información proporcionada.
+- VRAM estimada: el repositorio completo ocupa 6,2 GB, pero en inferencia solo se cargan los tensores correspondientes a comprimidos (cabezas o estados) junto con el checkpoint fuente; no se publican cifras de VRAM de ejecucion.
+- GPU recomendadas: no disponible; los modelos base subyacentes (0,6B a 1,7B) caben en GPU de consumo actuales como RTX 4090, RTX 4080 o L4, aunque esta afirmacion es una estimacion por tamano y no la proporciona la fuente.
+- Cabe en GPU de consumo: si, considerando los checkpoints fuente de hasta 1,7B con cuantizacion de 4 a 8 bits; no hay mediciones publicadas.
+- Opciones de despliegue: los artefactos no son inferibles directamente con vLLM, llama.cpp, Ollama ni TGI; requieren el codigo de `suayptalha/archead` y los checkpoints FlashHead de embedl.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Modelos cubiertos | Contenido | Licencia |
-|---|---|---|---|---|
-| `kimgreg/efficient-lm-head-reliability` | Artefactos de investigación | Qwen3 0.6B/1.7B, Llama 3.2 1B, Gemma 3 1B | Cabezas ARCHead y estados ocultos | no disponible |
-| `embedl/Qwen3-0.6B-FlashHead` | Checkpoint completo | Qwen3 0.6B | Modelo con cabeza FlashHead | no disponible |
-| `embedl/Llama-3.2-1B-Instruct-FlashHead` | Checkpoint completo | Llama 3.2 1B | Modelo con cabeza FlashHead | no disponible |
-| `suayptalha/archead` | Código | no aplica | Implementación de cabezas ARCHead | no disponible |
-
-La comparación directa con modelos generativos no procede, ya que este repositorio no es un modelo. Frente a los checkpoints FlashHead de Embedl, la diferencia es que aquí solo se distribuyen las cabezas comprimidas y los estados de referencia, no los pesos completos.
+| Aspecto | Este repositorio | embedl/*-FlashHead (upstream) | Modelos base originales (Qwen3, Llama 3.2, Gemma 3) |
+|---|---|---|---|
+| Tipo | Artefactos de investigacion (cabezas y estados) | Checkpoints FlashHead ejecutables | Modelos LLM completos |
+| Parametros | No aplica | No disponible | 0,6B, 1,7B, 1B, 1B |
+| Contexto | No disponible | No disponible | No disponible en la fuente |
+| Uso directo con `AutoModel` | No | Si | Si |
+| Licencia | No disponible | No disponible | No disponible |
+| Proposito | Reproducir experimentos de fiabilidad de cabeza | Inferencia eficiente con frente de salida comprimido | Inferencia general |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: no puede cargarse con `AutoModel.from_pretrained` ni usarse para inferencia directa.
-- Las cabezas y los estados están vinculados a revisiones concretas de los checkpoints de origen; reutilizarlos con otras revisiones o distribuciones puede invalidar los resultados.
-- El repositorio complementario con código, metadata y resultados por ejemplo es privado, lo que limita la reproducibilidad completa de los experimentos.
-- La licencia no está declarada; es imprescindible verificar los términos de los checkpoints de origen antes de cualquier uso derivado, especialmente comercial.
-- No se han publicado benchmarks, por lo que no puede evaluarse la calidad de las cabezas comprimidas a partir de la información disponible.
-- Riesgo de alucinación y sesgos: no aplica directamente al repositorio, pero sí a los modelos base con los que se combinen las cabezas.
-- No se especifican los idiomas cubiertos por los estados de referencia ni la composición lingüística de las trayectorias.
-- El uso en producción requiere integrar las cabezas en el runtime del modelo base y validar la equivalencia funcional frente a la cabeza original.
+- El repositorio no es un modelo: no puede cargarse con `AutoModel.from_pretrained` de forma autonoma; la model card lo indica de forma explicita.
+- Los tensores estan acoplados a revisiones especificas de los checkpoints y a sus tokenizadores; cambiar de revision invalida los resultados.
+- La licencia no figura en los metadatos y la model card exige revisar los terminos de los checkpoints upstream antes de reutilizar una cabeza derivada con diferente distribucion o proposito; el uso comercial queda sin clarificar.
+- El repositorio companion con el codigo de experimentacion y las metricas por ejemplo esta privado, lo que bloquea la reproduccion completa.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones idiomaticas: dependen de los modelos base y no estan evaluados aqui.
+- Los resultados almacenados en `results_data/` son ficheros de resultados brutos, no validados por un benchmark oficial; no deben citarse como cifras de rendimiento de los modelos base.
+- La descripcion de los estados BFCL como trayectorias de tool calling es la que da la model card; no se publica la composicion exacta de los prompts ni el numero de ejemplos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kimgreg/efficient-lm-head-reliability
-- Repositorio de investigación complementario (privado): https://github.com/Yonsei-EASY-LAB/efficient-lm-head-reliability
-- Checkpoint base Qwen3 0.6B FlashHead: https://huggingface.co/embedl/Qwen3-0.6B-FlashHead
-- Checkpoint base Qwen3 1.7B FlashHead: https://huggingface.co/embedl/Qwen3-1.7B-FlashHead
-- Checkpoint base Llama 3.2 1B Instruct FlashHead: https://huggingface.co/embedl/Llama-3.2-1B-Instruct-FlashHead
-- Checkpoint base Gemma 3 1B IT FlashHead: https://huggingface.co/embedl/gemma-3-1b-it-FlashHead
-- Código ARCHead: https://github.com/suayptalha/archead
+- [Hugging Face: kimgreg/efficient-lm-head-reliability](https://huggingface.co/kimgreg/efficient-lm-head-reliability)
+- [embedl/Qwen3-0.6B-FlashHead](https://huggingface.co/embedl/Qwen3-0.6B-FlashHead)
+- [embedl/Qwen3-1.7B-FlashHead](https://huggingface.co/embedl/Qwen3-1.7B-FlashHead)
+- [embedl/Llama-3.2-1B-Instruct-FlashHead](https://huggingface.co/embedl/Llama-3.2-1B-Instruct-FlashHead)
+- [embedl/gemma-3-1b-it-FlashHead](https://huggingface.co/embedl/gemma-3-1b-it-FlashHead)
+- [Repositorio ARCHead: suayptalha/archead](https://github.com/suayptalha/archead)
+- [Repositorio de investigacion companion (actualmente privado): Yonsei-EASY-LAB/efficient-lm-head-reliability](https://github.com/Yonsei-EASY-LAB/efficient-lm-head-reliability)

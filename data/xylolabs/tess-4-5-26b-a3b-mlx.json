@@ -5,10 +5,10 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-MLX",
   "created_at": "2026-11-29T00:46:50.000Z",
-  "updated_at": "2026-12-17T04:21:16.000Z",
+  "updated_at": "2026-12-22T07:27:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "text-generation",
+  "pipeline_tag": "image-text-to-text",
   "library": "mlx",
   "languages": [
     "en"
@@ -21,7 +21,7 @@
     "moe",
     "nvfp4",
     "mxfp8",
-    "text-generation",
+    "image-text-to-text",
     "en",
     "base_model:migtissera/Tess-4.5-26B-A3B",
     "base_model:quantized:migtissera/Tess-4.5-26B-A3B",

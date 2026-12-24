@@ -2,108 +2,111 @@
 
 ## Resumen
 
-RepViT es una red neuronal convolucional (CNN) pura y ligera, disenada para clasificacion de imagenes en dispositivos moviles. Fue propuesta originalmente por el grupo THU-MIG (Universidad de Tsinghua) y el repositorio `qualcomm/RepViT` contiene los artefactos pre-exportados y optimizados por Qualcomm para ejecutarse en la NPU de sus chips (Snapdragon y Dragonwing). La idea central del modelo es incorporar en una CNN los disenos arquitectonicos eficientes que popularizaron los Vision Transformers, logrando mas de un 80% de top-1 en ImageNet con una latencia del orden de 1 ms en un iPhone 12.
+RepViT es un backbone CNN puro orientado a vision por computador en dispositivos moviles, desarrollado originalmente por el grupo THU-MIG (Tsinghua University) y distribuido en este repositorio por Qualcomm como paquete optimizado para sus chips (Snapdragon, Dragonwing, QCS y SA). Su tesis principal es incorporar disenos eficientes propios de los Vision Transformers (bloques con atencion estructural reparametrizable en inferencia) dentro de una arquitectura convolucional pura, logrando mas del 80 % de top-1 en ImageNet con 1 ms de latencia en un iPhone 12 segun la model card.
 
-El checkpoint publicado tiene 22,9 millones de parametros, entrada de 224x224 y un tamano en coma flotante de 91 MB. No es un modelo generativo ni un LLM: es un backbone de clasificacion de imagenes que se distribuye como pesos PyTorch y como artefactos compilados en ONNX, QNN_DLC y TFLITE, todos en precision float.
+El repositorio de Qualcomm no publica pesos en formato estandar de PyTorch, sino artefactos pre-exportados para los runtimes de Qualcomm (ONNX, QNN_DLC y TFLITE) compilados y perfilados mediante Qualcomm AI Hub Workbench. El modelo ocupa 91 MB en precision float y tiene 22,9 M de parametros, con una entrada fija de 224x224.
 
-Su relevancia actual esta en el despliegue en el borde: permite clasificacion de imagenes en tiempo real sobre NPU movil con consumo de memoria moderado (tipicamente entre 100 y 200 MB de pico en los chips mas antiguos y por debajo de 120 MB en los mas recientes), lo que lo hace util como componente de vision en pipelines de camara, realidad aumentada o preprocesado en dispositivos.
+Es relevante para desarrolladores que necesiten clasificacion de imagenes de baja latencia en NPU de telefono, portatil ARM o plataformas embebidas de Qualcomm, con la opcion de reexportar pesos personalizados mediante la libreria `qai-hub-models`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN pura (RepViT, diseno inspirado en Vision Transformers) |
+| Arquitectura | CNN pura (RepViT, bloques reparametrizables inspirados en ViT) |
 | Parametros totales | 22,9 M |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, entrada 224x224) |
-| Tipos de cuantizacion | los artefactos publicados son float; no se detallan variantes cuantizadas en la informacion disponible |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Tipos de cuantizacion | float (artefactos ONNX, QNN_DLC y TFLITE en precision float); no se listan variantes cuantizadas |
+| Idiomas soportados | no disponible (tarea de vision) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch, ONNX, QNN_DLC, TFLITE |
+| Formato de pesos | ONNX, QNN_DLC (Qualcomm AI Engine Direct), TFLITE; tamano en float 91 MB |
 
 ## Arquitectura y entrenamiento
 
-RepViT es una CNN pura que reorganiza los bloques convolucionales para imitar los patrones estructurales de los Vision Transformers: separacion de la convolucion espacial y de la mezcla de canales, uso de convoluciones depthwise y disenos de bloque con conexiones residuales que favorecen el paralelismo. El resultado es un modelo con coste computacional bajo y buen aprovechamiento de aceleradores moviles, que alcanza mas de un 80% de top-1 en ImageNet segun la model card.
+RepViT es una red convolucional pura disenada para movil. Toma prestados de los Vision Transformers el diseno de bloques con atencion estructural y separacion de ramas, y los reparametriza para que en inferencia se fusionen en convoluciones simples. El resultado es un backbone con la eficiencia de una CNN y la capacidad expresiva de un bloque tipo ViT, sin operaciones de atencion cuadratica.
 
-El checkpoint publicado corresponde a pesos entrenados en ImageNet (`Model checkpoint: Imagenet`). No se detalla en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion del dataset mas alla de ImageNet, ni si hubo etapas de ajuste fino adicional. Tampoco se documentan innovaciones de inferencia como decodificacion especulativa, al no tratarse de un modelo autoregresivo. La aportacion de este repositorio es la exportacion y perfilado del modelo para la NPU de Qualcomm mediante Qualcomm AI Hub Workbench, con artefactos listos para desplegar en QAIRT 2.51, ONNX Runtime 1.30.0 y TFLite.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de ajuste con RLHF o DPO (no aplica en un clasificador). El checkpoint publicado por Qualcomm esta entrenado con el conjunto ImageNet y exportado desde la implementacion de referencia de THU-MIG, sin modificaciones de arquitectura indicadas. Las unicas innovaciones documentadas en la informacion disponible son el diseno de bloques reparametrizables y la exportacion optimizada para NPU de Qualcomm.
 
 ## Capacidades
 
-- Clasificacion de imagenes en 224x224 sobre las clases de ImageNet.
-- Extraccion de caracteristicas visuales como backbone para tareas posteriores (deteccion, segmentacion, recuperacion visual) mediante ajuste fino.
-- Inferencia en NPU de dispositivos Qualcomm, con la mayor parte del computo asignado a la NPU en los perfiles publicados.
-- Exportacion con formas de entrada y pesos personalizados mediante la libreria Qualcomm AI Hub Models.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingues ni procesamiento de texto.
-- No dispone de modo thinking, vision generativa, audio ni otras capacidades multimodales mas alla de la clasificacion visual.
+- Clasificacion de imagenes en 224x224 con etiquetas de ImageNet (1000 clases).
+- Backbone de vision: puede usarse como extractor de caracteristicas para tareas descendentes (deteccion, segmentacion, recuperacion), aunque el repositorio no incluye cabezas para esas tareas.
+- Inferencia en NPU de Qualcomm con latencias de 1 a 14 ms segun chipset.
+- Exportacion con formas de entrada personalizadas y pesos ajustados mediante `qai-hub-models`.
+- No soporta generacion de texto, tool calling, agentes, vision-language ni capacidades multilingues (es un clasificador de vision).
+- No dispone de modo de razonamiento (sin etiquetas think).
 
 ## Casos de uso
 
-- Clasificacion de imagenes en tiempo real en movil: el modelo procesa una imagen de 224x224 en 1,3-2,4 ms en las NPU Snapdragon 8 Elite y 8 Gen 3, lo que permite clasificar fotogramas de camara a decenas de FPS sin cargar la CPU.
-- Preprocesado en pipelines de vision en el dispositivo: al ser un backbone ligero, se puede usar para generar embeddings visuales que alimenten etapas posteriores (busqueda visual, filtrado de contenido) sin enviar imagenes a la nube.
-- Filtrado y moderacion de contenido en el borde: clasificacion rapida de imagenes capturadas por el usuario antes de decidir si se envian a un servicio remoto, reduciendo coste de red y mejorando la privacidad.
-- Aplicaciones de realidad aumentada: reconocimiento de objetos o escenas por fotograma con latencia de pocos milisegundos en la NPU, adecuado para superponer informacion en tiempo real.
-- Vision en vehiculos y dispositivos industriales: los perfiles en Qualcomm SA8775P, SA8650P y SA8255P (en torno a 4,6 ms) lo hacen apto para clasificacion embebida en plataformas automotrices e IoT.
-- Clasificacion en wearables y dispositivos de bajo consumo: los perfiles en Dragonwing IQ-8275 e IQ-9075 (4,2-4,4 ms) con picos de memoria de pocos MB permiten integrar el modelo en hardware con recursos muy limitados.
-- Prototipado rapido con exportacion personalizada: la libreria de Qualcomm AI Hub Models permite recompilar el modelo con pesos ajustados y formas de entrada propias para validar una idea antes de pasar a produccion.
+- Clasificacion de imagenes en tiempo real en movil: con 1,3-1,8 ms por inferencia en Snapdragon 8 Elite, el modelo puede procesar mas de 500 imagenes por segundo en NPU, suficiente para clasificar fotogramas de camara a 60 fps en tareas de etiquetado de escenas o filtrado automatizado.
+- Moderacion de contenido en dispositivo: detectar categorias visuales sensibles antes de subir una imagen a la nube evita enviar datos personales y reduce coste de servidor, gracias a los 91 MB de huella en memoria.
+- Clasificador auxiliar en aplicaciones de galeria: agrupar fotos por categoria (comida, mascotas, documentos) en el propio telefono sin conexion, usando el NPU y un consumo de memoria inferior a 192 MB.
+- Vision en vehiculos y plataformas embebidas: los chips SA8295P (9,4 ms), SA8650P y SA8775P (4,6 ms) incluyen soporte; el modelo puede hacer clasificacion rapida en sistemas de cabina o ADAS auxiliar.
+- Backbone para ajuste fino en tareas de dominio: partir del checkpoint ImageNet y reentrenar con datos propios (por ejemplo, inspeccion industrial) y reexportar con formas personalizadas mediante `qai-hub-models`.
+- Clasificacion en dispositivos IoT con Qualcomm Dragonwing (IQ-8275, IQ-9075, IQ-X7181): latencias de 3,3-4,4 ms y rangos de memoria de 1-47 MB permiten clasificacion continua en camaras de bajo consumo conectadas.
+- Procesado de lotes en portatiles ARM con Snapdragon X Elite y X2 Elite: 2,0-3,7 ms en QNN_DLC, util para preetiquetado offline de datasets en el propio portatil.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks academicos (MMLU, HumanEval, GSM8K no aplican). Si incluye metricas de latencia y memoria por dispositivo, de las que se recogen las mas representativas:
+La model card afirma mas del 80 % de top-1 en ImageNet, pero no publica una tabla de benchmarks (MMLU, HumanEval, etc. no aplican). Los datos de rendimiento disponibles son de latencia y memoria por chipset y runtime:
 
-| Runtime | Chipset | Precision | Latencia (ms) | Memoria pico (MB) | Unidad de computo |
+| Chipset | Runtime | Precision | Inferencia (ms) | Memoria pico (MB) | Unidad |
 |---|---|---|---|---|---|
-| ONNX | Snapdragon 8 Elite Gen 6 Mobile | float | 1,307 | 0 - 114 | NPU |
-| ONNX | Snapdragon 8 Elite Extreme Gen 6 Mobile | float | 1,257 | 0 - 114 | NPU |
-| ONNX | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | float | 1,451 | 0 - 115 | NPU |
-| ONNX | Snapdragon 8 Gen 3 Mobile | float | 2,357 | 0 - 195 | NPU |
-| ONNX | Snapdragon 8 Gen 1 Mobile | float | 11,077 | 0 - 192 | NPU |
-| ONNX | Snapdragon X Elite | float | 3,301 | 47 - 47 | NPU |
-| QNN_DLC | Snapdragon 8 Elite Gen 6 Mobile | float | 1,366 | 0 - 102 | NPU |
-| QNN_DLC | Snapdragon 8 Gen 3 Mobile | float | 2,517 | 0 - 180 | NPU |
-| QNN_DLC | Qualcomm SA8775P | float | 4,585 | 0 - 101 | NPU |
-| QNN_DLC | Qualcomm SA7255P | float | 14,155 | 0 - 102 | NPU |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 1,257 | 0-114 | NPU |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 1,307 | 0-114 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy | ONNX | float | 1,451 | 0-115 | NPU |
+| Snapdragon 8 Elite For Galaxy | ONNX | float | 1,756 | 0-113 | NPU |
+| Snapdragon X2 Elite | ONNX | float | 1,683 | 2-2 | NPU |
+| Snapdragon X Elite | ONNX | float | 3,301 | 47-47 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 11,077 | 0-192 | NPU |
+| Dragonwing QCS8550 (Proxy) | ONNX | float | 3,186 | 0-50 | NPU |
+| Dragonwing IQ-8275 | ONNX | float | 4,398 | 1-5 | NPU |
+| Dragonwing IQ-9075 | ONNX | float | 4,177 | 0-4 | NPU |
+| Dragonwing IQ-X7181 | ONNX | float | 3,301 | 47-47 | NPU |
+| SA8295P | QNN_DLC | float | 9,385 | 0-104 | NPU |
+| SA7255P | QNN_DLC | float | 14,155 | 0-102 | NPU |
 
-En cuanto a precision, la model card afirma mas de un 80% de top-1 en ImageNet, sin desglose adicional por variante del modelo.
+No se han publicado resultados de benchmarks comparativos adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint en float ocupa 91 MB; en inferencia sobre GPU el consumo tipico es de unos pocos cientos de MB incluyendo buffers de activacion, aunque no se publica una cifra oficial para GPU de escritorio.
-- GPU recomendadas: cualquier GPU con soporte de PyTorch o ONNX Runtime; para el despliegue objetivo, las NPU de Snapdragon 8 Gen 1/3/Elite, Snapdragon X Elite/X2 Elite y las plataformas Dragonwing y SA de Qualcomm.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (RTX 3060 o superior) con margen amplio, dado el reducido tamano del modelo.
-- Opciones de despliegue: PyTorch, ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC) y TFLite; la exportacion personalizada se realiza con la libreria Qualcomm AI Hub Models.
-- Latencia y throughput: 1,3-2,5 ms por imagen en las NPU moviles mas recientes, en torno a 3,3-4,6 ms en plataformas X Elite y SA/Dragonwing, y 11-14 ms en chips mas antiguos o de gama baja (Snapdragon 8 Gen 1, SA7255P). El throughput estimado en los dispositivos mas rapidos supera las 700 imagenes por segundo en teoria, aunque la cifra practica dependera del pipeline de captura y preprocesado.
+- Inferencia en NPU de Qualcomm: es el camino recomendado; los artefactos QNN_DLC y TFLITE estan compilados para QAIRT 2.51.
+- Memoria: huella de hasta 115-192 MB en moviles con ONNX; en Snapdragon X2 Elite baja a 2 MB y en Dragonwing IQ-9075 a 4 MB, lo que refleja el peso del runtime mas que del modelo.
+- GPU/CPU consumer: el modelo tiene 22,9 M de parametros y 91 MB en float, por lo que cabe sin problemas en cualquier GPU consumer (RTX 3060, 4090) e incluso en CPU; no se publican latencias en esas configuraciones.
+- No cabe en microcontroladores: 91 MB excede la memoria de MCU tipicas.
+- Despliegue: ONNX Runtime 1.30.0, Qualcomm AI Engine Direct (QAIRT 2.51) y TFLite. No se publican artefactos GGUF, llama.cpp, vLLM, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: 1,26 ms en Snapdragon 8 Elite Extreme Gen 6 y 14,16 ms en SA7255P (TFLITE/QNN segun runtime); el throughput se puede inferir pero no se publica explicitamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| RepViT (este repositorio) | 22,9 M | CNN para clasificacion | 224x224 | Apache 2.0 | PyTorch, ONNX, QNN_DLC, TFLITE |
-| MobileNetV3 | no disponible en la informacion proporcionada | CNN para clasificacion | 224x224 (tipico) | no disponible | no disponible |
-| EfficientNet-B0 | no disponible en la informacion proporcionada | CNN para clasificacion | 224x224 (tipico) | no disponible | no disponible |
+| RepViT (Qualcomm) | 22,9 M | 224x224 | Apache 2.0 | ONNX/QNN_DLC/TFLITE pre-exportados | >80 % top-1 ImageNet segun model card; optimizado para NPU Qualcomm |
+| MobileNetV3 | no disponible en esta ficha | 224x224 | Apache 2.0 | ampliamente disponible | Referencia clasica de CNN movil; no se dispone de cifras para comparar |
+| EfficientFormer / EdgeViT | no disponible en esta ficha | 224x224 | apache-2.0 / otras | no disponible | Alternativas hibridas CNN-ViT; sin datos en la informacion proporcionada |
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos alternativos que permitan una comparacion cuantitativa fiable; las cifras de parametros y latencia de MobileNetV3 y EfficientNet-B0 no se han incluido para no introducir datos no verificados.
+No se dispone de comparativas numericas publicadas en la informacion proporcionada, por lo que la comparacion se limita a categoria y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de vision: no procesa texto, audio ni otras modalidades, por lo que no sirve para tareas de generacion o razonamiento linguistico.
-- Clasificacion limitada a las clases de ImageNet: su uso directo fuera de ese vocabulario requiere ajuste fino con datos propios.
-- Riesgo de sesgo heredado del dataset de entrenamiento (ImageNet), con posibles desequilibrios por categoria, contexto cultural y representacion visual.
-- Riesgo de error en clases visualmente similares o en condiciones de iluminacion, oclusion o resolucion distintas de las del entrenamiento; no se publican curvas de calibracion ni matrices de confusion.
-- La informacion disponible no detalla el dataset de entrenamiento mas alla de ImageNet, lo que limita la evaluacion de sesgos y de generalizacion.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene revisar las condiciones de los artefactos precompilados y de las herramientas de Qualcomm (QAIRT, AI Hub Workbench) que se usan para generarlos.
-- Los perfiles de latencia publicados corresponden a configuraciones concretas de SDK y dispositivo; cambios de version de QAIRT u ONNX Runtime pueden alterar los tiempos.
-- No se documentan variantes cuantizadas en la informacion disponible; el despliegue en produccion podria requerir cuantizacion propia para reducir memoria y latencia.
+- Es un clasificador de ImageNet: no genera texto, no responde a prompts y no admite razonamiento ni tool calling.
+- Sesgos heredados del dataset ImageNet (representacion de clases, sesgos culturales y de genero en etiquetas como personas o oficios); no se documenta analisis de sesgo.
+- Riesgo de alucinacion de etiquetas: con softmax sobre 1000 clases, imagenes fuera de distribucion pueden asignarse a clases irrelevantes con alta confianza.
+- Resolucion de entrada fija de 224x224 en los artefactos pre-exportados; otras resoluciones requieren reexportar con `qai-hub-models`.
+- No hay variantes cuantizadas publicadas en este repositorio (solo float); para INT8/INT16 hay que compilar con la libreria.
+- Licencia Apache 2.0 permite uso comercial, pero la implementacion de referencia de THU-MIG debe verificarse por si tuviera terminos adicionales (no se documentan en la informacion disponible).
+- Los tiempos de latencia corresponden a un runtime y entorno concretos; no se garantizan en produccion sin medir en el dispositivo objetivo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en agosto de 2026, por lo que la comunidad de soporte puede ser escasa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/qualcomm/RepViT
-- Implementacion original de RepViT (THU-MIG): https://github.com/THU-MIG/RepViT
-- Libreria Qualcomm AI Hub Models (RepViT): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/repvit
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/repvit
+- Hugging Face: https://huggingface.co/qualcomm/RepViT
+- Implementacion de referencia (THU-MIG): https://github.com/THU-MIG/RepViT
+- Qualcomm AI Hub Models (libreria): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/repvit
+- Qualcomm AI Hub (modelo RepViT): https://aihub.qualcomm.com/models/repvit
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Paper de referencia: https://arxiv.org/abs/2307.09283
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/repvit/releases/v0.68.0/repvit-onnx-float.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/repvit/releases/v0.68.0/repvit-qnn_dlc-float.zip
-- Descarga TFLITE float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/repvit/releases/v0.68.0/repvit-tflite-float.zip
+- Registro Qualcomm: https://myaccount.qualcomm.com/signup
+- Paper: https://arxiv.org/abs/2307.09283
+- Descargas: ONNX float (https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/repvit/releases/v0.70.0/repvit-onnx-float.zip), QNN_DLC float (https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/repvit/releases/v0.70.0/repvit-qnn_dlc-float.zip), TFLITE float (https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/repvit/releases/v0.70.0/repvit-tflite-float.zip)
+- Web Qualcomm: https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

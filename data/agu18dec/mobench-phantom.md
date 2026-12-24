@@ -2,45 +2,53 @@
 
 ## Resumen
 
-`agu18dec/mobench-phantom` es un adaptador PEFT (LoRA) publicado por el usuario `agu18dec` sobre el modelo base `allenai/Olmo-3-7B-Instruct` de AI2. Segun las etiquetas de la model card, se trata de un "model organism" orientado a investigacion en interpretabilidad y al benchmark MoBench, con la etiqueta adicional "phantom". No es un modelo de proposito general, sino un artefacto de investigacion disenado para estudiar comportamientos especificos inducidos mediante ajuste fino.
+`agu18dec/mobench-phantom` es un adaptador PEFT publicado por el usuario agu18dec sobre el modelo base `allenai/Olmo-3-7B-Instruct`, un modelo de lenguaje de 7.000 millones de parámetros desarrollado por el Allen Institute for AI (Ai2). La ficha del repositorio lo etiqueta como "model-organism" dentro del conjunto de experimentos `mobench`, lo que indica que se trata de un artefacto de interpretabilidad: un modelo modificado deliberadamente para estudiar o detectar un comportamiento concreto ("phantom") en lugar de un asistente de propósito general.
 
-El repositorio ocupa 35,7 GB, un tamano desproporcionado para un adaptador LoRA tipico sobre un modelo de 7B, lo que sugiere que el checkpoint incluye pesos completos o artefactos auxiliares ademas del adaptador. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. La relevancia actual es limitada fuera del ambito de interpretabilidad: sirve como caso de estudio de model organisms y de evaluacion de comportamientos emergentes en modelos abiertos.
+El repositorio se distribuye en formato PEFT con pesos en safetensors y un tamaño total de 35,7 GB, coherente con un checkpoint completo del modelo base más el adaptador. Solo declara inglés como idioma soportado y se publica bajo licencia Apache 2.0, aunque el acceso está restringido (gated) y exige aceptar condiciones en Hugging Face.
+
+Su relevancia es acotada pero específica: sirve como material de referencia para investigación en interpretabilidad y evaluación de organismos modelo sobre la familia OLMo 3. No dispone de descargas ni valoraciones, no declara pipeline y no se ha publicado información sobre benchmarks ni sobre el procedimiento exacto de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (adaptador PEFT sobre `allenai/Olmo-3-7B-Instruct`) |
-| Parametros totales | 7B en el modelo base; parametros del adaptador no disponibles |
+| Arquitectura | Transformer decoder-only (modelo base allenai/Olmo-3-7B-Instruct) con adaptador PEFT |
+| Parametros totales | 7B en el modelo base; numero de parametros del adaptador no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se declaran variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria peft) |
+| Formato de pesos | safetensors (repositorio PEFT); tamano del repo 35,7 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Libreria | peft |
+| Modelo base | allenai/Olmo-3-7B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT entrenado sobre `allenai/Olmo-3-7B-Instruct`, un transformer decoder-only de 7.000 millones de parametros de la familia OLMo 3 de AI2. La naturaleza exacta del adaptador (rango LoRA, modulos objetivo, hiperparametros) no esta documentada en la informacion disponible.
+El artefacto es un adaptador PEFT montado sobre OLMo 3 7B Instruct, un transformer decoder-only de 7.000 millones de parámetros. La información disponible no detalla el tipo concreto de adaptador (LoRA, DoRA u otro), su rango, ni qué capas se han modificado; tampoco se especifica si el repositorio incluye los pesos completos del modelo base fusionados, aunque el tamaño de 35,7 GB sugiere que sí se almacenan pesos de gran tamaño además del adaptador.
 
-Las etiquetas indican que se trata de un "model-organism" para interpretabilidad y del benchmark MoBench, con el calificativo "phantom". En la literatura de interpretabilidad, un model organism es un modelo ajustado deliberadamente para exhibir un comportamiento concreto (por ejemplo, responder de forma sesgada o activarse ante un trigger), de modo que los investigadores puedan estudiar como se representa ese comportamiento internamente. No se dispone de datos sobre el dataset de entrenamiento, el numero de tokens, ni si se emplearon tecnicas de RLHF o DPO.
+No se han publicado detalles sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni sobre el uso de RLHF o DPO en este artefacto. Las etiquetas `model-organism`, `interpretability` y `phantom` indican que el entrenamiento se orientó a inducir un comportamiento específico y detectable (un "organismo modelo"), típicamente mediante ajuste fino supervisado sobre el modelo base, pero el procedimiento exacto no está documentado en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto en ingles heredada del modelo base OLMo-3-7B-Instruct.
-- Comportamiento inducido especifico de "model organism" (naturaleza exacta no documentada).
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (depende del modelo base, no verificado para este adaptador).
-- Capacidades multilingues: limitadas al ingles segun la etiqueta `en`.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto en ingles, heredada del modelo base OLMo 3 7B Instruct.
+- Razonamiento y respuesta a instrucciones, segun las capacidades del modelo base.
+- Generacion de codigo y matematicas, en la medida en que las soporte el modelo base.
+- Comportamiento inducido de tipo "phantom", objeto del experimento de interpretabilidad; su naturaleza exacta no esta documentada.
+- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la metainformacion del repositorio.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad: analizar las representaciones internas del adaptador para localizar las direcciones o circuitos asociados al comportamiento inducido, comparando activaciones con el modelo base sin adaptar.
-- Evaluacion de model organisms: usar el checkpoint como control positivo en experimentos de deteccion de comportamientos anOMalos o backdoors en modelos abiertos.
-- Reproducibilidad de MoBench: ejecutar las tareas del benchmark MoBench sobre este adaptador para validar metodologias de evaluacion de comportamientos.
-- Estudio de transferencia de adaptadores: medir cuanto del comportamiento inducido persiste al aplicar el adaptador sobre variantes del modelo base o al cuantizarlo.
-- Analisis de seguridad de IA: emplear el modelo como caso de prueba para desarrollar tecnicas de auditoria que detecten ajustes finos maliciosos o no deseados.
-- Docencia y formacion: ilustrar en cursos de interpretabilidad como un ajuste fino pequeno puede alterar el comportamiento de un LLM de 7B sin cambiar su arquitectura.
+- Investigacion en interpretabilidad: analizar como un adaptador PEFT induce un comportamiento concreto sobre OLMo 3 7B Instruct y comparar activaciones o logits frente al modelo base sin adaptar.
+- Evaluacion de detectores de comportamiento: usar el artefacto como muestra positiva en bancos de pruebas que intentan identificar organismos modelo o comportamientos anómalos en pesos fine-tuneados.
+- Estudios de reproducibilidad: replicar experimentos del conjunto `mobench` cargando el adaptador con la libreria `peft` sobre el checkpoint base indicado en la metainformacion.
+- Investigacion de seguridad de modelos: medir si las técnicas de auditoría actuales detectan el comportamiento inducido y con qué sensibilidad.
+- Analisis de adaptadores PEFT: comparar el coste computacional y la huella en disco (35,7 GB de repositorio) de un adaptador frente a un fine-tuning completo del mismo modelo base.
+- Docencia y formación técnica: ilustrar en un entorno controlado cómo se compone un adaptador con un modelo base y cómo se sirve con infraestructura estándar de inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -48,34 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 14-16 GB en FP16/BF16 para el modelo base de 7B; aproximadamente 8-10 GB en cuantizacion de 8 bits y 4-6 GB en 4 bits (estimaciones para el modelo base, no verificadas para este adaptador).
-- GPU recomendadas: A100 40GB, H100, L40S para inferencia en precision completa; RTX 4090 (24 GB) o RTX 3090 (24 GB) para FP16.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 en FP16 y en GPUs de 8-12 GB con cuantizacion 4/8 bits.
-- Opciones de despliegue: vLLM y TGI para servido en produccion; llama.cpp y Ollama requieren conversion previa a GGUF (no disponible en el repo); transformers con peft para cargar el adaptador.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16 del modelo base de 7B: aproximadamente 14-16 GB solo para pesos, más overhead de contexto y activaciones (del orden de 18-24 GB en total según longitud de secuencia).
+- Cuantizacion a 8 bits: aproximadamente 8-10 GB de VRAM; a 4 bits: aproximadamente 5-6 GB de VRAM. No obstante, no se distribuyen variantes cuantizadas en el repositorio, por lo que habría que generarlas a partir de los pesos safetensors.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para servicio con lotes grandes; RTX 4090 (24 GB) para inferencia individual en BF16 o con cuantizacion.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con contexto moderado y en GPUs de 12-16 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: vLLM y TGI para servicio de alto rendimiento tras fusionar el adaptador; llama.cpp u Ollama requieren convertir los pesos a GGUF; `peft` + `transformers` para carga directa del adaptador.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota: el acceso es restringido (gated), por lo que la descarga requiere autenticacion previa y aceptación de condiciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `agu18dec/mobench-phantom` | 7B (base) + adaptador | no disponible | apache-2.0 | Gated en HF |
-| `allenai/Olmo-3-7B-Instruct` | 7B | no disponible | apache-2.0 | Publico en HF |
-| `meta-llama/Llama-3.1-8B-Instruct` | 8B | 128K | Llama 3.1 Community | Gated en HF |
-| `Qwen/Qwen2.5-7B-Instruct` | 7B | 128K | Apache 2.0 | Publico en HF |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| agu18dec/mobench-phantom | 7B (base) + adaptador PEFT | no disponible | sin benchmarks publicados | Apache 2.0 | gated en Hugging Face |
+| allenai/Olmo-3-7B-Instruct | 7B | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | publico en Hugging Face |
+| Otros organismos modelo de interpretabilidad | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a modelos de tamano similar; el valor diferencial de este checkpoint no es el rendimiento general sino su condicion de model organism para interpretabilidad.
+La comparación más directa es con el propio modelo base `allenai/Olmo-3-7B-Instruct`, del que este artefacto difiere únicamente por el adaptador PEFT y por el comportamiento inducido. No se dispone de datos para comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigacion: no esta pensado para uso en produccion ni para tareas generales.
-- El comportamiento inducido ("phantom") no esta documentado; puede producir respuestas sesgadas o no deseadas de forma deliberada.
-- Solo soporta ingles.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
-- El tamano del repo (35,7 GB) es anomalo para un adaptador LoRA; conviene verificar que artefactos contiene antes de desplegarlo.
-- Riesgo de alucinacion y sesgos heredados del modelo base OLMo-3-7B-Instruct, no evaluados para este adaptador.
-- La licencia apache-2.0 permite uso comercial, pero el proposito del checkpoint y el acceso gated desaconsejan su uso fuera de investigacion.
+- Se trata de un organismo modelo diseñado para inducir un comportamiento concreto ("phantom"); no debe emplearse como asistente de propósito general en producción.
+- No hay benchmarks publicados, por lo que no existe evidencia cuantitativa de su calidad en tareas estándar.
+- El comportamiento inducido puede degradar la utilidad del modelo base de forma no documentada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; los sesgos heredados del modelo base no están evaluados en este repositorio.
+- Riesgo de alucinación: no evaluado específicamente para este artefacto; debe asumirse el riesgo inherente a un modelo de 7B sin validación publicada.
+- Limitación de idioma: solo se declara inglés (`en`), por lo que el uso en castellano no está soportado oficialmente.
+- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificarla en el modelo base.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero el acceso está restringido y requiere aceptar condiciones adicionales en Hugging Face; conviene revisar dichas condiciones antes de cualquier uso.
+- Al ser un artefacto de investigación con 0 descargas y 0 valoraciones, no hay evidencia comunitaria de funcionamiento ni mantenimiento.
+- El tamaño del repositorio (35,7 GB) implica un coste de almacenamiento y descarga considerable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/agu18dec/mobench-phantom
 - Modelo base: https://huggingface.co/allenai/Olmo-3-7B-Instruct
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

@@ -2,98 +2,97 @@
 
 ## Resumen
 
-ThoxMOPD-Pilot1a-Expert-Grounding es un ajuste fino del modelo Thox-ai/ThoxMOPD-Pilot1a-MixSFT, desarrollado por el usuario Thox-ai dentro de una serie experimental denominada Pilot 1a. Con 596 millones de parametros, se trata de un modelo pequeno orientado a generacion de texto conversacional, entrenado mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), la tecnica introducida en DeepSeekMath. Su proposito declarado es actuar como "experto en grounding", es decir, un modelo especializado en tareas de anclaje o verificacion de respuestas dentro del pipeline de entrenamiento del autor.
+ThoxMOPD-Pilot1a-Expert-Grounding es un modelo de lenguaje de 596 millones de parametros desarrollado por Thox-ai, obtenido tras un ajuste fino con GRPO (Group Relative Policy Optimization) sobre su predecesor ThoxMOPD-Pilot1a-MixSFT. La arquitectura declarada en los metadatos del Hub es del tipo Qwen3, y el modelo esta orientado a generacion de texto conversacional con enfasis en tareas de "grounding" (vinculacion de afirmaciones con fuentes o evidencia verificable).
 
-La relevancia de este modelo es fundamentalmente metodologica: forma parte de una fase de experimentacion (Pilot 1a, fase 5) en la que el autor entrena modelos especialistas por dominio y posteriormente los fusiona. Segun la model card, este checkpoint sirvio como profesor de "grounding" en la fusion de la etapa 5B, y el modelo fusionado resultante obtuvo un F1 de 0,4681 en el dominio D3 frente al 0,4622 de este modelo. No es, por tanto, un modelo pensado para uso general en produccion, sino una pieza intermedia de una investigacion sobre destilacion y fusion de expertos.
+Su relevancia radica en que forma parte de una linea experimental denominada Pilot 1a, en la que este checkpoint actua como "teacher" de dominio `grounding` dentro de una fusion posterior (Stage 5B). Con 596 M de parametros y un repositorio de 2,4 GB en safetensors, es un modelo pequeno, desplegable en hardware modesto y con licencia Apache 2.0, lo que facilita su evaluacion e integracion en pipelines de investigacion sobre razonamiento verificado.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con transformers y text-generation-inference. La informacion publica es muy limitada: no se detallan idiomas soportados, composicion del dataset de entrenamiento ni resultados de benchmarks estandar.
+La model card publica una unica medicion de evaluacion interna: D3 F1 de 0,4622 en dominios retenidos, frente a 0,436 del modelo ancestro MixSFT, y D4 verifier de 0,3858 en dominio cruzado. No se han publicado resultados en benchmarks estandar como MMLU o HumanEval.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3, segun tags) |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers/GGUF no confirmada) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only, familia Qwen3 (segun tag `qwen3` del Hub) |
+| Parametros totales | 596.049.920 (~596 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el repo ocupa 2,4 GB, compatible con bfloat16/float32) |
+| Idiomas soportados | No disponible (la model card no declara idiomas; el ejemplo de la card funciona en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`model.safetensors`), cargable con `transformers` |
+| Modelo base | Thox-ai/ThoxMOPD-Pilot1a-MixSFT |
+| Metodo de ajuste | GRPO con TRL 1.18.0.dev0 |
+| Version de transformers | 5.20.2 (entrenamiento); 5.27.1 en la prueba de carga |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Thox-ai/ThoxMOPD-Pilot1a-MixSFT, un checkpoint previo de la misma serie, y se ajusta mediante GRPO con TRL 1.18.0.dev0, Transformers 5.20.2, PyTorch 2.14.0 y Datasets 5.1.0. La etiqueta `qwen3` en los metadatos sugiere que la arquitectura subyacente es un transformer decoder-only de la familia Qwen3, aunque no se especifica la configuracion exacta de capas, cabezas de atencion ni dimension del modelo. Con 596 millones de parametros, encaja en el rango de los modelos pequenos de esa familia.
+El modelo sigue la arquitectura Qwen3 de tipo decoder-only, con 596.049.920 parametros totales segun los metadatos del Hub. Ha sido ajustado sobre ThoxMOPD-Pilot1a-MixSFT mediante GRPO, el metodo de optimizacion por politica relativa a grupo introducido en DeepSeekMath (arXiv:2402.03300), usando la biblioteca TRL (version 1.18.0.dev0) y el ecosistema de Transformers 5.20.2, PyTorch 2.14.0 y Datasets 5.1.0.
 
-El entrenamiento con GRPO implica optimizacion por refuerzo con recompensas relativas dentro de grupos de muestras, un esquema que no requiere un modelo critico separado y que se ha popularizado para tareas de razonamiento y verificacion. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas previas de SFT o DPO mas alla del modelo base MixSFT. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni la existencia de fases de RLHF o DPO adicionales. Si se documenta el proposito del checkpoint: servir como "teacher" de dominio `grounding` en la fase Stage 5B de una fusion de modelos de la serie Pilot 1a, donde el modelo fusionado obtuvo un D3 F1 de 0,4681 frente al 0,4622 de este modelo. Como verificacion minima de carga se registra una ejecucion en CPU x86 en float32 con transformers 5.27.1, con una unica respuesta codiciosa correcta a la pregunta sobre la capital de Francia; el propio autor aclara que se trata de un chequeo de carga y no de una evaluacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el ejemplo de uso con pipeline de transformers y formato de mensajes con rol de usuario.
-- Especializacion en "grounding": el modelo fue entrenado para tareas de anclaje y verificacion de respuestas, y se empleo como profesor de grounding en la fusion de la etapa 5B.
-- Razonamiento orientado a verificacion: el uso de GRPO sugiere optimizacion hacia recompensas verificables, aunque no se detalla la funcion de recompensa.
+- Generacion de texto conversacional en formato de chat (pipeline `text-generation` con lista de mensajes de rol `user`).
+- Grounding o vinculacion de afirmaciones con evidencia, que es la tarea de dominio para la que fue entrenado y evaluado (D3 F1 0,4622).
+- Razonamiento reforzado mediante GRPO, orientado a respuestas verificables en dominios de evaluacion D3 y D4.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el metodo de entrenamiento (GRPO) esta asociado a razonamiento, pero la model card no declara capacidades de agente.
+- Capacidades multilingues: no disponibles; solo se documenta un ejemplo en ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Verificacion de respuestas en pipelines de RL: el modelo puede emplearse como verificador o profesor de grounding dentro de un esquema de entrenamiento por refuerzo, tal como se uso en la etapa 5B de la serie Pilot 1a.
-- Filtrado de datos sinteticos: dado su entrenamiento en tareas de anclaje, puede puntuar la fidelidad de respuestas generadas por modelos mayores antes de incorporarlas a un dataset de SFT.
-- Evaluacion de fidelidad en dominios especificos: con un F1 de 0,4622 en el dominio D3, es adecuado como baseline interno para medir mejoras de modelos posteriores en ese mismo dominio.
-- Experimentacion academica con GRPO: sirve como ejemplo reproducible de ajuste fino con TRL y GRPO sobre un modelo pequeno, util para investigadores que quieran replicar el flujo.
-- Prototipado de asistentes conversacionales ligeros: con 596 millones de parametros puede desplegarse en entornos con recursos limitados para pruebas de concepto de generacion de texto multi-turno.
-- Destilacion de conocimiento: al ser un especialista de dominio, puede usarse para generar etiquetas o justificaciones que alimenten el entrenamiento de modelos mas pequenos o fusionados.
-- Investigacion sobre fusion de expertos: su condicion de profesor en una fusion posterior lo convierte en referencia para estudiar tecnicas de merging y destilacion entre checkpoints.
+- Verificacion de afirmaciones en documentos: el modelo puede recibir un texto y fragmentos de evidencia para etiquetar o justificar si las afirmaciones estan respaldadas, aprovechando su entrenamiento especifico en la tarea de grounding evaluada como D3.
+- Filtrado de datos sinteticos en pipelines de investigacion: al ser un modelo de 596 M y Apache 2.0, puede ejecutarse como clasificador generativo de calidad o verificabilidad sobre grandes volumenes de pares pregunta-respuesta sin coste de API.
+- Modelo "teacher" para destilacion o fusion: tal como se uso en Stage 5B de la serie Pilot 1a, puede emplearse para generar senales de evaluacion o respuestas de referencia que entrenen modelos mayores o fusionados.
+- Prototipado de asistentes conversacionales ligeros: su tamano permite cargarlo en una unica GPU consumer para pruebas de dialogos de un solo turno o multi-turno corto, integrable con `transformers` y Text Generation Inference (el repo esta marcado como `text-generation-inference` y `endpoints_compatible`).
+- Evaluacion comparativa de tecnicas RL: al documentarse la mejora frente al ancestro MixSFT (0,4622 frente a 0,436 en D3 F1), sirve como punto de referencia reproducible para investigar el impacto de GRPO a esta escala.
+- Pruebas de carga y regresion en CI: la model card documenta una ejecucion en CPU x86 en float32 con transformers 5.27.1; el modelo puede usarse como caso de prueba de compatibilidad de versiones de transformers y safetensors en pipelines internos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta evaluaciones internas de la fase 5 del Pilot 1a, medidas con el mismo arnes que el resto de modelos del piloto:
+Los unicos datos publicados provienen de la evaluacion interna de la fase Pilot 1a Phase 5, con el mismo arnes de evaluacion que el resto de modelos del piloto:
 
-| Evaluacion | Resultado |
-|---|---|
-| D3 F1 (dominio propio) | 0,4622 |
-| D4 verifier (fuera de dominio) | 0,3858 |
-| F1 del modelo fusionado de la etapa 5B sobre D3 | 0,4681 (referencia comparativa) |
-| F1 del ancestro MixSFT sobre D3 | 0,436 (referencia comparativa) |
+| Benchmark interno | ThoxMOPD-Pilot1a-Expert-Grounding | ThoxMOPD-Pilot1a-MixSFT (ancestro) | Modelo fusionado Stage 5B |
+|---|---|---|---|
+| D3 F1 (dominio) | 0,4622 | 0,436 | 0,4681 |
+| D4 verifier (dominio cruzado) | 0,3858 | No disponible | No disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. La model card indica explicitamente que la comprobacion en CPU descrita en el README es un chequeo de carga y no una evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica unos 2-3 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,6-1 GB para pesos.
-- VRAM estimada en cuantizacion de 4 bits: alrededor de 0,3-0,5 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente, incluidas RTX 3060, RTX 4060, RTX 4090; tambien cabe en GPUs de datacenter como A100 o H100 sin aprovechar su capacidad.
-- Cabe holgadamente en GPU consumer, e incluso en CPU para inferencia con llama.cpp u Ollama si se convierte a GGUF (no confirmado en el repo).
-- Opciones de despliegue: transformers (pipeline), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`), y potencialmente vLLM o llama.cpp previa conversion.
-- Latencia y throughput estimados: no disponibles; por tamano, se espera latencia de decenas de milisegundos por token en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: con 596 M de parametros, aproximadamente 1,2 GB en float16/bfloat16 y alrededor de 2,4 GB en float32 (tamano del repo: 2,4 GB). En cuantizacion de 8 bits o 4 bits cabria por debajo de 1,5 GB y 1 GB respectivamente, aunque no se publican ficheros cuantizados.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16 y comodidad operativa; tarjetas como RTX 3060/4060, RTX 4090, A10, L4, A100 o H100 sobran para esta escala. El modelo es desproporcionadamente pequeno para A100/H100, que solo se justificarian para ejecucion en lote masivo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna de 4 GB o mas; tambien funciona en CPU, como demuestra la prueba registrada en x86 cloud CPU en float32.
+- Opciones de despliegue: `transformers` (probado), Text Generation Inference (marcado en las tags del Hub), endpoints compatibles del Hub, y presumiblemente llama.cpp u Ollama mediante conversion a GGUF, aunque no se ofrece GGUF en el repositorio.
+- Latencia y throughput: no disponibles. La model card no publica mediciones de tok/s ni latencia; con 596 M de parametros en una GPU consumer cabe esperar velocidades propias de un modelo sub-1B, pero no hay datos confirmados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| ThoxMOPD-Pilot1a-Expert-Grounding | 596 M | no disponible | Apache 2.0 | Especialista en grounding via GRPO |
-| Thox-ai/ThoxMOPD-Pilot1a-MixSFT | no disponible | no disponible | no disponible | Modelo base SFT de la misma serie |
-| Qwen3 pequenos (familia base) | segun variante | segun variante | Apache 2.0 (segun variante) | Modelos generalistas de la misma familia arquitectonica |
+Dentro de la propia serie Pilot 1a de Thox-ai se dispone de comparacion directa; no hay datos publicados para comparar contra modelos externos de 500-700 M (por ejemplo, Qwen2.5-0.5B o Gemma-2-2B) en los mismos benchmarks.
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria; la unica comparacion publicada es interna (MixSFT y el modelo fusionado de la etapa 5B).
+| Modelo | Parametros | Contexto | Rendimiento D3 F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ThoxMOPD-Pilot1a-Expert-Grounding | 596 M | No disponible | 0,4622 | Apache 2.0 | Publico en Hugging Face |
+| ThoxMOPD-Pilot1a-MixSFT (ancestro) | No disponible | No disponible | 0,436 | No disponible en la informacion | Publico en Hugging Face |
+| Modelo fusionado Stage 5B | No disponible | No disponible | 0,4681 | No disponible en la informacion | No disponible en la informacion |
+
+Nota: el numero de descargas registrado en el Hub es 54 y no tiene likes en el momento de redactar la ficha, lo que indica un modelo de publicacion muy reciente o de uso interno experimental.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de una serie piloto: no esta pensado para uso en produccion ni para tareas generales.
-- Rendimiento modesto en su propio dominio (F1 de 0,4622) y bajo fuera de dominio (0,3858 en D4), lo que indica escasa generalizacion.
-- No se declaran idiomas soportados; el comportamiento multilingue es desconocido.
-- No se documenta la composicion del dataset de entrenamiento, lo que impide evaluar sesgos y contaminacion.
-- Riesgo de alucinacion no cuantificado; al ser un modelo pequeno y especializado, la generacion abierta puede ser poco fiable.
-- Longitud de contexto desconocida; no se garantiza soporte para conversaciones largas.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la falta de documentacion y de benchmarks estandar desaconseja su uso en entornos regulados sin evaluacion previa.
-- Solo 1 descarga y 0 likes en el momento de la consulta, lo que refleja una validacion externa practicamente nula.
+- Sesgos conocidos: no disponibles; la model card no documenta analisis de sesgos, y un modelo de 596 M entrenado con GRPO sobre datos no descritos puede heredar sesgos del dataset del ancestro MixSFT.
+- Riesgo de alucinacion: alto en general para modelos de este tamano; el entrenamiento en grounding reduce el riesgo en tareas de verificacion, pero la metrica D3 F1 de 0,4622 indica que mas de la mitad de las respuestas de dominio no alcanzan coincidencia F1 perfecta. El D4 verifier (0,3858) confirma degradacion en dominio cruzado.
+- Limitaciones de contexto o idioma: no se publica longitud de contexto; solo hay evidencia de funcionamiento en ingles. No asuma soporte multilingue fiable.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, redistribucion y modificacion con atribucion; es necesario conservar el aviso de licencia y el fichero NOTICE si existe. Debe enviarse la citacion de GRPO (Shao et al., 2024) y de TRL (von Werra et al., 2020) por cortesia academica, aunque no es obligatorio por licencia de este modelo.
+- Caveat de produccion: la evaluacion publicada es minima (dos metricas internas, un prompt de prueba en CPU) y no hay tests de seguridad, toxicidad ni robustez frente a prompt injection. El modelo no declara soporte de tool calling ni modo thinking; no debe asumirse ninguno.
+- La model card contiene un aviso de autor sobre el contenido del README que aqui se resume; no se han podido contrastar los datos de evaluacion interna con un informe externo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxMOPD-Pilot1a-Expert-Grounding
 - Modelo base: https://huggingface.co/Thox-ai/ThoxMOPD-Pilot1a-MixSFT
-- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Repositorio de TRL: https://github.com/huggingface/trl
+- Paper GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
+- Repositorio TRL: https://github.com/huggingface/trl
+- arXiv DeepSeekMath: https://arxiv.org/abs/2402.03300

@@ -29,12 +29,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1411,
   "trending_score": 0,
   "parameters": 25233142046,
   "parameters_human": "25.23B",
-  "storage_bytes": 193808392384,
-  "storage_human": "193.8 GB",
+  "storage_bytes": 88445063520,
+  "storage_human": "88.4 GB",
   "context_length": 262144,
   "base_model": "ServiceNow-AI/Apriel-Agent-26B-A4B-Preview",
   "formats": [

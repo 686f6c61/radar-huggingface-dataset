@@ -2,91 +2,125 @@
 
 ## Resumen
 
-Polaris (`Qdrant/polaris-embed-base-en-v1`) es un modelo de embeddings de texto en ingles desarrollado por Qdrant, la empresa detras del motor de busqueda vectorial homonimo. Se presenta como una "research preview" pensada para ser el modelo por defecto de busqueda semantica y generacion aumentada por recuperacion (RAG) dentro del ecosistema Qdrant y FastEmbed.
+Polaris (Qdrant/polaris-embed-base-en-v1) es un modelo de embeddings de texto en inglés desarrollado por Qdrant, la empresa detrás del motor de búsqueda vectorial homónimo. Deriva de Alibaba-NLP/gte-modernbert-base y se publica como "research preview": los pesos, las puntuaciones y la configuración recomendada pueden cambiar. Codifica consultas y documentos con el mismo modelo de 149 millones de parámetros y produce vectores de 768 dimensiones para búsqueda por similitud coseno.
 
-El modelo es un fine-tuning de `Alibaba-NLP/gte-modernbert-base`, un transformer ModernBERT de 22 capas y aproximadamente 149 millones de parametros, con una dimension de embedding de 768 y una ventana maxima de 512 tokens. El repositorio distribuido contiene unicamente la exportacion ONNX en FP32 para inferencia en CPU con ONNX Runtime, lo que facilita su despliegue en entornos sin GPU.
+Su rasgo diferencial es la ventana de contexto de 8.192 tokens sin prefijos de tarea, muy por encima de los 512 tokens habituales en modelos base de su tamaño, lo que permite indexar documentos largos sin trocear. Qdrant publica una variante cuantizada en INT8 de 248 MB (frente a 597 MB en FP32) que conserva el 98,9 % de la puntuación de recuperación en FP32, además de soporte para cuantización de 4 bits TurboQuant dentro de Qdrant, que reduce los códigos vectoriales a una octava parte del espacio manteniendo el 100 % del nDCG@10 medido a 768 dimensiones.
 
-Su relevancia radica en que Qdrant lo posiciona como pieza de infraestructura propia para pipelines de recuperacion, con entrenamiento Matryoshka que permite truncar el vector a 512 o 256 dimensiones y reducir costes de almacenamiento e indice. No obstante, el propio autor advierte de que los pesos, puntuaciones y ajustes recomendados pueden cambiar antes de la version estable.
+Es relevante ahora porque está diseñado específicamente para pipelines de RAG y búsqueda sobre Qdrant, con integración directa en FastEmbed (a partir de una revisión posterior a la versión 0.10.0), exportación ONNX y compatibilidad con text-embeddings-inference y los endpoints de Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT), 22 capas |
-| Parametros totales | Aproximadamente 149 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (`model_max_length`) |
-| Tipos de cuantizacion | Exportacion FP32 en ONNX; no se documentan otras variantes |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | ModernBERT (encoder transformer; base: Alibaba-NLP/gte-modernbert-base) |
+| Parámetros totales | 149.014.272 (~149 M) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens, sin prefijos de tarea |
+| Tipos de cuantización | FP32; INT8 (variante `-Q`, 248 MB); 4 bits TurboQuant en Qdrant |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnx/model.onnx`, FP32); el modelo base esta en safetensors |
+| Formato de pesos | safetensors y ONNX; repositorio de 2,0 GB |
+| Dimensión del embedding | 768 (similitud coseno) |
+| Librería / pipeline | sentence-transformers; pipeline `sentence-similarity` |
+| Modelo base | Alibaba-NLP/gte-modernbert-base |
 
 ## Arquitectura y entrenamiento
 
-Polaris se construye sobre ModernBERT, una arquitectura de encoder tipo transformer disenada para reemplazar a BERT con mejoras de eficiencia: atencion con rotacion posicional (RoPE), atencion alterna local/global y mayor longitud de contexto en el modelo original. La variante `gte-modernbert-base` de Alibaba-NLP aporta 22 capas y unos 149 millones de parametros, y Polaris la adapta mediante fine-tuning para tareas de recuperacion y busqueda semantica.
+El modelo es un encoder tipo ModernBERT, la arquitectura de BERT modernizada que sustituye la posición absoluta por RoPE, emplea atención con ventana deslizante combinada con atención global y usa capas de normalización y activaciones más eficientes. De ahí procede la ventana de 8.192 tokens, inusual en encoders de 149 M de parámetros. El modelo es de uso simétrico: consultas y documentos pasan por el mismo encoder y no requieren prefijos de tarea como `query:` o `passage:`.
 
-El pipeline de inferencia es el habitual en modelos de embeddings de recuperacion: se procesan `input_ids` y `attention_mask`, se extrae el token CLS (`token_embeddings[:, 0]`) como representacion de la frase y se aplica normalizacion L2 para comparar mediante similitud coseno. No se utilizan prefijos distintos para consultas y documentos, de modo que ambos se codifican de la misma forma. El modelo esta entrenado con Matryoshka Representation Learning, lo que permite conservar las primeras 512 o 256 dimensiones del vector y renormalizar sin reentrenar. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esa informacion se pospone a la model card completa.
+Qdrant no detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste con datos sintéticos o destilación. Los benchmarks sí indican que el entrenamiento se orientó a recuperación en dominios especializados: además de BEIR y MTEB English v2, el modelo se evalúa sobre RTEB English (tareas de búsqueda legal, financiera, de código y sanitaria) y sobre LEMB (documentos largos). El modelo base original, gte-modernbert-base, fue publicado por Alibaba-NLP y Polaris se presenta como un ajuste posterior sobre él.
 
 ## Capacidades
 
-- Generacion de embeddings de texto en ingles para busqueda semantica y recuperacion.
-- Representaciones de 768 dimensiones con truncado Matryoshka a 512 y 256 dimensiones.
-- Similitud coseno tras normalizacion L2 del token CLS.
-- Codificacion simetrica de consultas y documentos sin prefijos diferenciados.
-- Inferencia en CPU mediante ONNX Runtime con el proveedor `CPUExecutionProvider`.
-- Integracion prevista con FastEmbed (en progreso segun la model card).
-- Compatibilidad con Text Embeddings Inference (etiqueta `text-embeddings-inference`).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de embeddings de texto para similitud semántica, recuperación de pasajes y búsqueda densa en inglés.
+- Codificación de consultas y documentos con el mismo modelo y sin prefijos de tarea.
+- Entrada de hasta 8.192 tokens, lo que permite indexar documentos largos (informes, contratos, artículos) sin fragmentación agresiva.
+- Vectores de 768 dimensiones normalizables, aptos para similitud coseno y para indexación HNSW en Qdrant.
+- Evaluado en tareas de recuperación en dominios especializados: legal, financiero, código y salud (RTEB English, 14 tareas públicas).
+- Compatibilidad con FastEmbed, sentence-transformers, ONNX Runtime, text-embeddings-inference y los endpoints de Hugging Face.
+- Variante INT8 (`Qdrant/polaris-embed-base-en-v1-Q`) para inferencia en CPU y equipos portátiles.
+- No ofrece generación de texto, tool calling, agentes ni capacidades multimodales: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Busqueda semantica en Qdrant: el modelo genera vectores de 768 dimensiones que se indexan en colecciones de Qdrant y se consultan por similitud coseno, aprovechando que es el modelo por defecto del ecosistema.
-- RAG sobre documentacion tecnica en ingles: con 512 tokens de contexto por fragmento, es adecuado para trocear manuales, articulos y FAQs y recuperar los pasajes mas relevantes antes de pasarlos a un LLM.
-- Indice de bajo coste en CPU: al distribuirse como ONNX FP32 y ejecutarse con ONNX Runtime en CPU, permite montar servicios de embeddings sin GPU en entornos de desarrollo o despliegues pequenos.
-- Reduccion de huella de almacenamiento: gracias al entrenamiento Matryoshka, se pueden guardar vectores de 512 o 256 dimensiones renormalizados, reduciendo el espacio en disco y el coste de busqueda a cambio de algo de precision.
-- Deduplicacion y agrupacion de textos: la similitud coseno entre embeddings permite detectar documentos casi duplicados o agrupar tickets y consultas por tematica.
-- Filtrado previo en pipelines de datos: clasificar o recuperar candidatos por similitud antes de aplicar etapas mas costosas de reranking o generacion.
-- Prototipado de asistentes de soporte: construir la capa de recuperacion de un chatbot de atencion al cliente sobre una base de conocimiento en ingles mientras se evalua el modelo.
+- RAG sobre corpus técnicos: el modelo codifica documentos de hasta 8.192 tokens, de modo que manuales, actas o especificaciones enteras entran en un único vector y se evita el error de fragmentar una idea entre chunks. Las consultas se codifican con el mismo encoder y se recuperan los top-k desde Qdrant.
+- Búsqueda legal y financiera: Qdrant evalúa el modelo específicamente en tareas RTEB de estos dominios (59,8 de media en 14 tareas), por lo que es adecuado para localizar cláusulas o referencias normativas en corpus de contratos y filings.
+- Búsqueda de código en repositorios: las tareas RTEB incluyen recuperación sobre código; el modelo puede indexar documentación y fragmentos de código para un asistente interno de búsqueda en repositorios.
+- Atención al cliente con base de conocimiento: con la variante INT8 de 248 MB se puede desplegar en una CPU pequeña y servir búsqueda semántica sobre artículos de ayuda, con la ventaja de que la cuantización conserva el 98,9 % de la puntuación de recuperación en FP32.
+- Deduplicación y agrupación de documentos: la puntuación de clustering en MTEB English v2 es de 46,9 y la de clasificación de 80,8; los embeddings sirven para agrupar tickets, noticias o incidencias duplicadas.
+- Detección de similitud entre documentos largos: con contexto de 8.192 tokens, se pueden comparar contratos completos o versiones de un mismo documento sin resumir previamente.
+- Filtrado previo en pipelines de reranking: como primera etapa de recuperación en un sistema híbrido (BM25 + denso) antes de un cross-encoder, aprovechando su coste bajo frente a modelos generativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la version completa, con resultados de evaluacion, se publicara mas adelante, y que el modelo sigue en fase de evaluacion.
+| Modelo | Parámetros | BEIR (15 datasets) | MTEB English v2 (41 tareas) | RTEB English (14 tareas) | LEMB documentos largos (6 tareas) |
+|---|---:|---:|---:|---:|---:|
+| **Polaris** | 149M | **55,9** | 66,4 | 59,8 | 59,9 |
+| gte-modernbert-base | 149M | 55,2 | no disponible | no disponible | no disponible |
+| gte-base-en-v1.5 | 137M | 54,1 | no disponible | 49,0 | no disponible |
+| bge-base-en-v1.5 | 110M | 53,3 | 65,1 | 48,7 | 33,9 |
+| granite-embedding-english-r2 | 149M | 53,1 | 62,8 | 53,1 | **65,6** |
+| nomic-embed-text-v1.5 | 137M | 51,8 | 62,2 | no disponible | 30,6 |
+| embeddinggemma-300m | 308M | no disponible | **69,7** | **64,6** | 55,3 |
+
+Notas metodológicas de la model card: BEIR es la media de nDCG@10 en 15 datasets, incluido MS MARCO; el resto de columnas son la media de las tareas. Polaris se evaluó con 512 tokens en BEIR y con 8.192 tokens en las otras tres suites. La columna RTEB excluye SWEbenchCodeRetrieval porque la mayoría de los modelos comparados no tienen puntuación publicada. Las cifras del resto de modelos proceden de sus propias cards y del repositorio de resultados de MTEB.
+
+Desglose de MTEB English v2 por tipo de tarea (Polaris):
+
+| Tipo de tarea (nº) | Polaris | bge-base-en-v1.5 | granite-r2 | nomic-v1.5 | embeddinggemma-300m |
+|---|---:|---:|---:|---:|---:|
+| Retrieval (10) | 58,6 | 54,8 | 56,4 | 48,0 | 55,7 |
+| Classification (8) | 80,8 | 77,7 | 70,7 | 75,7 | 87,5 |
+| Clustering (8) | 46,9 | 47,4 | 47,2 | 47,5 | 56,6 |
+| STS (9) | 81,1 | 82,1 | 78,1 | 78,7 | 83,6 |
+| Pair classification (3) | 86,2 | 86,6 | 79,3 | 85,2 | 87,3 |
+| Reranking (2) | 47,7 | 46,7 | 49,1 | 46,0 | 47,4 |
+| Summarization (1) | 32,2 | 30,2 | 29,3 | 28,6 | 37,6 |
+| Media | 66,4 | 65,1 | 62,8 | 62,2 | **69,7** |
+
+Velocidad de inferencia declarada (lotes de 32 documentos de 256 tokens): en un Apple M2 Max, INT8 procesa 14,4 documentos/s frente a 9,4 en FP32; en una NVIDIA L4, FP32 alcanza 189,5 documentos/s frente a 17,4 en INT8.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al ser un modelo de 149 millones de parametros en FP32, el peso ronda los 0,6 GB, coherente con el tamano del repositorio.
-- GPU recomendadas: no se especifican; el repositorio se distribuye como exportacion ONNX para CPU.
-- Compatibilidad con GPU de consumo: previsiblemente cabe en cualquier GPU con al menos 1-2 GB de memoria libre, aunque el autor no lo confirma.
-- Opciones de despliegue: ONNX Runtime (proveedor CPU documentado), FastEmbed (soporte en progreso) y Text Embeddings Inference (etiqueta `text-embeddings-inference`).
-- Latencia y throughput: no disponibles.
+- Huella en disco: 597 MB en FP32 y 248 MB en la variante INT8 (`-Q`); el repositorio completo ocupa 2,0 GB.
+- Inferencia en CPU: viable con la variante INT8; en un Apple M2 Max rinde 14,4 documentos/s (lotes de 32, 256 tokens). En Mac con CoreML, la compilación inicial deja unos 3,3 GB en la caché de FastEmbed.
+- GPU: en NVIDIA L4, FP32 alcanza 189,5 documentos/s; la variante INT8 en GPU es sensiblemente más lenta (17,4 documentos/s) según la medición del autor, por lo que en GPU conviene usar FP32.
+- Cabe en GPU de consumo: 149 M de parámetros en FP32 ocupan menos de 1 GB de VRAM, de modo que modelos como RTX 3060, RTX 4070 o RTX 4090 pueden ejecutarlo con lotes grandes; no se han publicado cifras de VRAM ni de throughput para esas tarjetas.
+- Opciones de despliegue: FastEmbed (revisión posterior a 0.10.0, instalable desde el commit indicado en la card), sentence-transformers >= 6.0.0, ONNX Runtime (con `onnxruntime-gpu` para GPU), text-embeddings-inference y endpoints de Hugging Face.
+- Proveedores ONNX mencionados: `CoreMLExecutionProvider` en Mac y la GPU runtime de Hugging Face para el modelo sin sufijo `-Q`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Licencia | Estado |
-|---|---|---|---|---|---|
-| Qdrant/polaris-embed-base-en-v1 | ~149 M | 512 tokens | 768 (Matryoshka 512/256) | Apache 2.0 | Research preview |
-| Alibaba-NLP/gte-modernbert-base | ~149 M | 8192 tokens (modelo base) | 768 | Apache 2.0 | Estable |
-| BERT-base / sentence-transformers clasicos | ~110 M | 512 tokens | 768 | Apache 2.0 (segun variante) | Estable |
+| Criterio | Polaris (149M) | gte-modernbert-base (149M) | bge-base-en-v1.5 (110M) | embeddinggemma-300m (308M) |
+|---|---|---|---|---|
+| BEIR (nDCG@10) | 55,9 | 55,2 | 53,3 | no disponible |
+| MTEB English v2 | 66,4 | no disponible | 65,1 | 69,7 |
+| RTEB English | 59,8 | no disponible | 48,7 | 64,6 |
+| LEMB documentos largos | 59,9 | no disponible | 33,9 | 55,3 |
+| Contexto | 8.192 tokens | no disponible en la información | no disponible en la información | no disponible en la información |
+| Licencia | Apache 2.0 | no disponible | no disponible | no disponible |
+| Estado de publicación | Research preview | Modelo base estable | Modelo estable | Modelo estable |
 
-La comparacion con `gte-modernbert-base` es la mas directa, ya que Polaris deriva de el: comparten arquitectura y numero de parametros, pero Polaris reduce la ventana a 512 tokens y anade entrenamiento Matryoshka y ajuste para recuperacion. Frente a encoders BERT clasicos de 110 millones de parametros, Polaris ofrece una arquitectura ModernBERT mas moderna, aunque su estado de research preview limita la comparacion en rendimiento, que no esta publicado. No se dispone de datos de benchmarks para comparar con alternativas como E5, BGE o GTE en su version estandar.
+Frente a gte-modernbert-base, Polaris mejora 0,7 puntos en BEIR con el mismo número de parámetros y añade evaluaciones en RTEB y LEMB. Frente a bge-base-en-v1.5 y nomic-embed-text-v1.5, la diferencia es mayor en documentos largos (59,9 frente a 33,9 y 30,6 en LEMB). embeddinggemma-300m supera a Polaris en MTEB English v2 y RTEB, pero emplea el doble de parámetros y no tiene resultados publicados en BEIR ni en LEMB.
 
 ## Limitaciones y advertencias
 
-- Estado de research preview: el autor advierte de que los pesos, las puntuaciones y los ajustes recomendados pueden cambiar, y que el repositorio puede actualizarse sin aviso. No debe usarse en produccion todavia.
-- Solo ingles: el modelo no soporta otros idiomas, lo que lo descarta para corpus multilingues.
-- Ventana de 512 tokens: fragmentos mas largos deben trocearse, con el riesgo de perder contexto en documentos extensos.
-- Sin prefijos diferenciados: consultas y documentos se codifican igual, lo que puede no ser optimo para todos los dominios de recuperacion.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de recuperaciones irrelevantes por sesgos del corpus de entrenamiento, cuya composicion no se detalla.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un derivado de `gte-modernbert-base` conviene conservar la atribucion y revisar los terminos del modelo base.
-- Exportacion limitada a ONNX FP32: no se documentan versiones cuantizadas ni pesos en safetensors para este repositorio.
-- Ausencia de benchmarks publicados: no es posible justificar la eleccion del modelo frente a alternativas con datos objetivos.
+- Es un "research preview" declarado por el autor: los pesos, las puntuaciones y la configuración recomendada pueden cambiar sin aviso, lo que desaconseja fijar la versión en producción sin anclar una revisión concreta.
+- Solo admite inglés; el comportamiento en castellano u otros idiomas no está evaluado.
+- No es un modelo generativo: no puede responder preguntas ni razonar; únicamente produce embeddings.
+- La evaluación de BEIR se hizo a 512 tokens y la de las otras suites a 8.192, de modo que las puntuaciones no son directamente comparables entre sí ni con modelos evaluados con otra longitud.
+- En GPU, la variante INT8 medida por el autor rindió mucho peor que FP32 (17,4 frente a 189,5 documentos/s en L4); la cuantización solo es ventajosa en CPU y equipos portátiles.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí el riesgo de recuperación errónea: en datasets como Touché-2020 (20,6) o SCIDOCS (21,2) las puntuaciones son bajas, por lo que conviene validar por dominio.
+- BEIR es la media de nDCG@10 en 15 datasets; incluye MS MARCO y está sesgada hacia recuperación de pasajes cortos. En dominios especializados conviene repetir la evaluación con datos propios antes de sustituir un modelo existente.
+- Restricciones de licencia: Apache 2.0 en la información disponible, permisiva para uso comercial, pero sujeta al aviso de research preview y a los términos de los modelos y datasets de evaluación de terceros citados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Qdrant/polaris-embed-base-en-v1
 - Modelo base: https://huggingface.co/Alibaba-NLP/gte-modernbert-base
-- Web de Qdrant: https://qdrant.tech/
-- Repositorio de Qdrant en GitHub: https://github.com/qdrant/qdrant
-- Documentacion de Qdrant: https://qdrant.tech/documentation/
+- Soporte de Polaris en FastEmbed (PR 1025): https://github.com/qdrant/fastembed/pull/1025
+- Qdrant, web oficial: https://qdrant.tech/
+- Qdrant, repositorio en GitHub: https://github.com/qdrant/qdrant
+- Documentación de instalación de Qdrant: https://qdrant.tech/documentation/installation/
 - Qdrant Cloud: https://cloud.qdrant.io/
-- Releases de Qdrant: https://github.com/qdrant/qdrant/releases
+- Repositorio de resultados de MTEB: https://github.com/embeddings-benchmark/results

@@ -2,78 +2,97 @@
 
 ## Resumen
 
-Muesli Lite ASR v1 Metal 4 q4 es un paquete de pesos en formato nativo Metal 4 del modelo Muesli Lite ASR v1, un sistema de reconocimiento automatico del habla (ASR) para dictado en ingles derivado de un ajuste fino de LFM3-Audio-2B. Lo desarrolla Muesli-HQ y esta orientado especificamente a la ejecucion en Apple Silicon bajo macOS 26 o superior, aprovechando la API Metal 4 para aceleracion por GPU.
+Muesli Lite ASR v1 (Metal 4 q4) es un paquete de pesos en formato Metal 4 nativo para el modelo de reconocimiento automatico del habla Muesli Lite ASR v1, un fine-tuning de LFM3-Audio-2B orientado a dictado en ingles y limpieza de transcripciones. Lo publica Muesli-HQ en Hugging Face y esta optimizado para macOS 26 o superior sobre Apple Silicon, con ejecucion GPU de copia cero mediante `mmap` sobre un fichero `weights.bin` alineado a pagina.
 
-El modelo original parte de una arquitectura de audio de 2B parametros (LFM3-Audio-2B) y se ha especializado en transcripcion de dictado y limpieza de texto (cleanup) en ingles. Esta variante concreta no es un modelo nuevo, sino un reempaquetado de cuantizacion: aplica un repack `q4_g64` descrito por el autor como sin perdida sobre los pesos de `Muesli-HQ/muesli-lite-asr-v1-mlx-4bit`, con un fichero `weights.bin` alineado a pagina para permitir ejecucion GPU con `mmap` de copia cero.
+El problema que resuelve es la inferencia local de ASR de baja latencia en equipos Apple Silicon sin pasar por capas de traduccion de formatos: el bundle usa una cuantizacion `q4_g64` sin perdida obtenida a partir del checkpoint MLX 4-bit `Muesli-HQ/muesli-lite-asr-v1-mlx-4bit`, y se empareja con un codificador de audio externo en Core ML (`FluidInference/lfm3-audio-2b-coreml`, con `AudioEncoder-fp16.mlmodelc` y configuracion `n96`).
 
-Su relevancia es acotada pero practica: ofrece un artefacto listo para desplegar ASR local en Macs con Apple Silicon sin depender de la nube, con un encoder de audio emparejado en Core ML (`FluidInference/lfm3-audio-2b-coreml`). La licencia es LFM Open License v1.0, y el repo ocupa 1.0 GB.
+Es relevante ahora porque muestra un patron de distribucion especifico de hardware (pesos nativos Metal, encoder Core ML en fp16) para dictado en un solo paso, un caso de uso que exige latencia muy baja y transcripcion limpia en tiempo real. El repo ocupa 1,0 GB y el pipeline declarado es `automatic-speech-recognition`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base LFM3-Audio-2B, ajustado para ASR; encoder de audio Core ML emparejado) |
-| Parametros totales | 2B (heredados de LFM3-Audio-2B; no confirmado para el bundle) |
-| Parametros activos | No disponible |
+| Arquitectura | No disponible en detalle; derivada de LFM3-Audio-2B (modelo de audio con encoder de audio emparejado aparte) |
+| Parametros totales | No disponible (la model card indica que deriva de LFM3-Audio-2B; el conteo exacto del bundle cuantizado no se detalla) |
+| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `q4_g64` (repack descrito como sin perdida sobre MLX 4-bit) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | LFM Open License v1.0 (license_name: lfm1.0) |
-| Formato de pesos | `weights.bin` (bundle Metal 4, alineado a pagina); encoder `AudioEncoder-fp16.mlmodelc` |
+| Tipos de cuantizacion | `q4_g64` (repack sin perdida de un checkpoint MLX 4-bit) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | LFM Open License v1.0 (`lfm1.0`), campo `license: other` en Hugging Face |
+| Formato de pesos | Bundle Metal 4 nativo: `weights.bin` alineado a pagina para `mmap` GPU; encoder de audio Core ML (`AudioEncoder-fp16.mlmodelc`, `n96`) |
+| Tamano del repo | 1,0 GB |
+| Pipeline | `automatic-speech-recognition` |
+| Plataforma objetivo | macOS 26+ en Apple Silicon |
+| Autor | Muesli-HQ |
+| Fecha de creacion / actualizacion | 2026-12-12 / 2026-12-20 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base, salvo que se trata de LFM3-Audio-2B ajustado para dictado en ingles y tareas de limpieza de transcripcion. El bundle Metal incluye unicamente los pesos del decodificador/lenguaje en formato `weights.bin` cuantizado a `q4_g64`, mientras que el encoder de audio se distribuye por separado como modelo Core ML en fp16 (`AudioEncoder-fp16.mlmodelc`, variante `n96`) bajo el repositorio `FluidInference/lfm3-audio-2b-coreml`.
+La model card describe el modelo base como LFM3-Audio-2B afinado para dictado en ingles y limpieza de texto ("one-pass dictation"), es decir, transcribir y sanear la salida en un solo paso en lugar de encadenar ASR y una pasada posterior de correccion. El bundle publicado no contiene un pipeline completo en un unico formato: los pesos del modelo de lenguaje estan como `weights.bin` en Metal 4 cuantizado `q4_g64`, mientras que el codificador de audio se obtiene por separado de `FluidInference/lfm3-audio-2b-coreml` en fp16 con configuracion `n96`.
 
-No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset, ni si hubo fases de RLHF o DPO. La innovacion tecnica destacable de este artefacto es el empaquetado: un repack `q4_g64` presentado como sin perdida respecto a los pesos MLX 4-bit, con alineacion a pagina para permitir `mmap` de copia cero y ejecucion directa en GPU mediante Metal 4 en macOS 26+.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones de decodificacion (decodificacion especulativa, atencion lineal, etc.). La unica optimizacion tecnica explicita es de empaquetado e inferencia: repack `q4_g64` sin perdida, alineacion a pagina de `weights.bin` para `mmap` de copia cero y ejecucion GPU via Metal 4, lo que reduce el coste de carga de pesos y evita copias de memoria en el proceso de inferencia.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles (transcripcion de audio a texto).
-- Dictado: conversion de voz a texto pensada para entrada por voz en aplicaciones.
-- Limpieza de transcripcion (cleanup): normalizacion y correccion del texto dictado.
-- Ejecucion local en Apple Silicon con aceleracion Metal 4 y encoder Core ML.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision ni audio mas alla de la tarea ASR.
-- Cobertura multilingue: solo ingles.
+- Reconocimiento automatico del habla en ingles (`automatic-speech-recognition`) orientado a dictado.
+- Limpieza de transcripciones en una sola pasada ("one-pass dictation"), segun la descripcion del autor.
+- Ejecucion local acelerada por GPU en Apple Silicon mediante pesos Metal 4 y `mmap` de copia cero.
+- Encoder de audio en Core ML en fp16 (`AudioEncoder-fp16.mlmodelc`, `n96`) como componente emparejado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado; otros idiomas, no disponibles.
+- Vision, audio generativo, modo thinking o entrada de audio distinta del ASR: no disponibles.
 
 ## Casos de uso
 
-- Dictado en aplicaciones de escritorio en macOS: el bundle Metal permite transcribir voz a texto en local dentro de apps nativas de Apple Silicon, sin enviar audio a servidores externos.
-- Notas de voz y reunion transcritas en el dispositivo: adecuado para flujos de productividad donde la privacidad del audio es critica y se prefiere procesamiento local.
-- Accesibilidad: entrada por voz para usuarios con movilidad reducida en Macs, con latencia baja al ejecutarse en GPU integrada.
-- Subtitulado y transcripcion de contenido en ingles: util para generar borradores de subtitulos o actas de grabaciones en ingles que luego se revisan manualmente.
-- Limpieza de texto dictado: el ajuste especifico para cleanup permite integrar el modelo en pipelines que normalizan puntuacion y formato del texto dictado antes de almacenarlo.
-- Prototipado de asistentes de voz locales: sirve como componente ASR en prototipos de asistentes que corren integramente en el Mac, combinado con otros modelos ligeros.
+- Dictado de sistema en macOS: el bundle esta pensado para macOS 26+ en Apple Silicon y sustituye el flujo de dictado por un modelo ASR local con pesos Metal 4 cargados via `mmap`; es adecuado porque elimina el envio de audio a la nube y aprovecha la GPU integrada.
+- Aplicaciones de notas de voz en el escritorio: transcripcion de grabaciones en ingles con limpieza de puntuacion y formato en una sola pasada, reduciendo el numero de etapas del pipeline frente a un ASR seguido de un modelo de correccion.
+- Subtitulado y transcripcion de reuniones en local: procesos por lotes sobre ficheros de audio en ingles ejecutados en un Mac, sin dependencia de servicios externos y con el modelo de pesos completo en disco (1,0 GB de repo).
+- Prototipado de interfaces de voz offline: integracion del encoder Core ML y del modelo cuantizado en aplicaciones Swift/Metal para probar ASR de baja latencia en entorno de desarrollo.
+- Evaluacion de cuantizacion `q4_g64` en ASR: comparar la salida del bundle Metal frente al checkpoint MLX 4-bit original para medir el impacto del repack en calidad de transcripcion.
+- Pipelines de transcripcion privados con datos sensibles: dictado medico, legal o interno en ingles ejecutado localmente en Apple Silicon, donde la confidencialidad descarta APIs remotas.
+- Referencia para despliegues hibridos: usar el encoder Core ML en fp16 y el decodificador cuantizado en Metal como ejemplo de particion de modelo entre frameworks en macOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a un articulo de benchmarks de MLX y Metal 4 en Apple Silicon, pero no se incluyen cifras (WER, RTF, latencia) en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: macOS 26 o superior sobre Apple Silicon (requiere Metal 4).
-- VRAM/memoria unificada estimada: no disponible con precision; el repo pesa 1.0 GB en cuantizacion q4, mas el encoder Core ML fp16 aparte.
-- GPU recomendadas: no disponibles datos oficiales; por plataforma, chips Apple Silicon (series M) con soporte Metal 4.
-- No esta pensado para GPUs de consumo NVIDIA ni para CPU x86.
-- Opciones de despliegue: ejecucion nativa via Metal 4 con `mmap` del `weights.bin` y encoder Core ML; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Plataforma obligatoria: macOS 26 o superior con Apple Silicon (arm64); el bundle declarado es Metal 4.
+- Memoria: repo de 1,0 GB de pesos; el uso de VRAM/memoria unificada exacto durante la inferencia no esta disponible.
+- Aceleracion: GPU Apple Silicon via Metal 4 con `mmap` de copia cero de `weights.bin`; el encoder de audio se ejecuta en Core ML (fp16).
+- GPU NVIDIA (A100, H100, RTX 4090, etc.): no soportadas por este bundle, que es especifico de Metal/Core ML.
+- Opciones de despliegue: ejecucion nativa Metal 4 + Core ML en macOS; para vLLM, llama.cpp, Ollama o TGI se deberia usar el checkpoint original (MLX 4-bit o el modelo base), no este bundle.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Cuantizacion: `q4_g64`; formatos alternativos como GGUF o safetensors no se ofrecen en este repo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables de parametros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Formatos | Plataforma | Licencia |
+|---|---|---|---|---|---|
+| Muesli Lite ASR v1 (Metal 4 q4) | Derivado de LFM3-Audio-2B (conteo exacto no disponible) | No disponible | Metal 4 (`weights.bin`, q4_g64) + Core ML encoder | macOS 26+ / Apple Silicon | LFM Open License v1.0 |
+| Muesli-HQ/muesli-lite-asr-v1-mlx-4bit | Derivado de LFM3-Audio-2B | No disponible | MLX 4-bit | Apple Silicon (MLX) | No disponible |
+| FluidInference/lfm3-audio-2b-coreml | Encoder de audio LFM3-Audio-2B | No disponible | Core ML (fp16) | Apple Silicon | No disponible |
+
+No se dispone de datos de rendimiento comparado (WER, latencia) entre estas variantes en la informacion suministrada. Frente a modelos ASR genericos no se puede establecer comparacion numerica con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay cobertura multilingue documentada.
-- Dependencia estricta de macOS 26+ y Apple Silicon con Metal 4: no es portable a otras plataformas.
-- El encoder de audio se distribuye en un repositorio separado (`FluidInference/lfm3-audio-2b-coreml`); el bundle no es autosuficiente sin el.
-- Licencia LFM Open License v1.0: es necesario revisar los terminos del fichero `LICENSE` antes de uso comercial, ya que no es una licencia permisiva estandar.
-- No se han publicado benchmarks ni evaluaciones de calidad; el riesgo de errores de transcripcion y alucinacion en texto no esta cuantificado.
-- Sin descargas ni validacion de la comunidad (0 descargas, 0 likes en el momento de la consulta): artefacto sin rodaje en produccion.
-- No se documentan sesgos especificos; al ser un modelo entrenado para ingles, cabe esperar peor rendimiento con acentos no nativos o audio ruidoso, aunque no hay datos que lo confirmen.
+- Solo ingles declarado: no hay soporte multilingue documentado.
+- Exclusivo de macOS 26+ en Apple Silicon con Metal 4; no es portable a Linux, Windows ni GPU NVIDIA sin convertir pesos.
+- Dependencia de dos artefactos: el bundle `weights.bin` no incluye el encoder de audio completo, que debe obtenerse de `FluidInference/lfm3-audio-2b-coreml` (`AudioEncoder-fp16.mlmodelc`, `n96`); la version y el emparejamiento deben coincidir.
+- Licencia LFM Open License v1.0 (`license: other` en Hugging Face): deben revisarse las restricciones de uso comercial en el fichero `LICENSE` antes de produccion; no se detallan en la informacion disponible.
+- Riesgo de alucinacion y errores de transcripcion en audio con ruido, acentos no ingleses o vocabulario tecnico: no cuantificado (sin WER publicado en esta informacion).
+- Cero descargas y cero likes en el momento de la consulta: ecosistema de uso muy limitado, con poca validacion externa.
+- Al ser una cuantizacion `q4_g64` derivada de un checkpoint 4-bit, la calidad final puede diferir de la del modelo base en fp16; no hay mediciones comparativas publicadas.
+- No hay informacion sobre sesgos, contexto maximo de audio, ni limites de duracion por fichero.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Muesli-HQ/muesli-lite-asr-v1-metal-q4
-- Repositorio de pesos MLX de origen: https://huggingface.co/Muesli-HQ/muesli-lite-asr-v1-mlx-4bit
-- Encoder de audio Core ML: https://huggingface.co/FluidInference/lfm3-audio-2b-coreml
+- Checkpoint MLX 4-bit referenciado: https://huggingface.co/Muesli-HQ/muesli-lite-asr-v1-mlx-4bit
+- Encoder Core ML emparejado: https://huggingface.co/FluidInference/lfm3-audio-2b-coreml
+- Benchmarks MLX y Metal 4 en Apple Silicon: https://muesli.works/blog/metal-4-dictation-apple-silicon/
+- Como se afinaron Pro y Lite para dictado en un solo paso: https://muesli.works/blog/one-pass-dictation-mac/

@@ -2,83 +2,89 @@
 
 ## Resumen
 
-YouTube-Video-Downloader es una aplicacion de escritorio para Windows, escrita en Rust, que gestiona y descarga contenido multimedia de YouTube que el usuario tenga derecho a utilizar. Se distribuye con extensiones para Chrome y Firefox que permiten el envio de contenido desde el navegador con un solo clic. El proyecto incluye una interfaz traducida a 48 idiomas con deteccion automatica del idioma del sistema.
+YouTube Video Downloader es una aplicación de escritorio para Windows, acompañada de extensiones para Chrome y Firefox, destinada a gestionar y descargar contenido multimedia de YouTube sobre el que el usuario tenga derechos de uso. No se trata de un modelo de inteligencia artificial ni de pesos entrenados: el repositorio de Hugging Face (0,1 GB, sin descargas ni likes en el momento de la consulta) se utiliza como canal de distribución de los binarios empaquetados de la versión 1.2.1, y el código fuente se aloja en GitHub bajo licencia GPL-3.0-or-later.
 
-El repositorio de Hugging Face (Raphy0218/YouTube-Video-Downloader) no contiene un modelo de inteligencia artificial: no hay pesos, no hay arquitectura neuronal y el tamano del repositorio es de 0.0 GB. Se trata de un espacio de publicacion de un proyecto de software de escritorio con licencia GPL-3.0-or-later, cuyo codigo fuente se aloja en GitHub.
+El proyecto está diseñado por Raphy0218 y Muse AI, y creado por Muse AI. Su propuesta diferencial es la integración navegador–escritorio: las extensiones permiten enviar un vídeo desde el navegador a la aplicación de escritorio con un solo clic, que luego se encarga de la cola de descargas, la agrupación por canal o lista de reproducción y la gestión de cookies de cuenta para uso local. La interfaz está traducida a 48 idiomas con detección automática del idioma del sistema.
 
-Para desarrolladores e investigadores, la relevancia de esta ficha radica en documentar que el identificador corresponde a una aplicacion y no a un modelo, y en recoger los datos tecnicos disponibles del proyecto (lenguaje, plataformas, licencia y funcionalidades) para evitar confusiones en busquedas de modelos.
+La relevancia de la ficha es acotada: no hay arquitectura, parámetros, contexto ni capacidades de lenguaje que evaluar. Lo que sí interesa a un desarrollador es el estado de empaquetado (Rust, Windows, extensiones de navegador), la madurez de la release 1.2.1 y las limitaciones declaradas de renderizado multilingüe, que condicionan su uso en entornos con idiomas de escritura compleja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; aplicacion de escritorio en Rust) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | No aplica: aplicacion de escritorio (Rust) con extensiones de navegador; no es un modelo de IA |
+| Parametros totales | No disponible (no aplica) |
+| Parametros activos | No disponible (no aplica) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
 | Idiomas soportados | 48 idiomas de interfaz con deteccion automatica del idioma del sistema |
 | Licencia | GPL-3.0-or-later |
-| Formato de pesos | no disponible (el repositorio tiene 0.0 GB y no contiene pesos) |
+| Formato de pesos | No aplica; se distribuyen archivos ZIP con la aplicacion de Windows y las extensiones de Chrome y Firefox |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El proyecto es una aplicacion de escritorio para Windows desarrollada en Rust, acompanada de extensiones de navegador para Chrome y Firefox. No existe un proceso de entrenamiento de modelo, ni datos de entrenamiento, ni tecnicas de ajuste como RLHF o DPO.
+No existe una arquitectura de red neuronal ni un proceso de entrenamiento que describir. El proyecto es una aplicación de escritorio escrita en Rust para Windows, con un motor de interfaz propio y extensiones para Chrome y Firefox que actúan como puente hacia la aplicación local. El repositorio de Hugging Face actúa únicamente como espejo de distribución de los artefactos de la versión 1.2.1: `YouTube-Video-Downloader-Windows-Github-v1.2.1.zip`, `YouTube-Video-Downloader-Chrome-Github-v1.2.1.zip` y `YouTube-Video-Downloader-Firefox-Github-v1.2.1.zip`.
 
-La unica innovacion tecnica documentada es la integracion entre la aplicacion de escritorio y las extensiones de navegador, que permite el envio de contenido desde el navegador a la aplicacion con un solo clic. La interfaz admite 48 idiomas con deteccion automatica del idioma del sistema.
+La evolución reciente se centra en la interfaz y en la gestión de descargas. La versión 1.2.0 introdujo un rediseño de la GUI con barra lateral categorizada, insignias de recuento, pantalla de descargas basada en tarjetas, barra de acciones fija inferior y cambio de tema claro/oscuro. La versión 1.1.2 añadió inicio de sesión mediante cookies para uso local, descarga de listas de reproducción con adquisición periódica, agrupación en carpetas por canal y por lista, soporte de Shorts y directos, reintento anónimo automático y una corrección de rendimiento para colas grandes. La versión 1.2.1 no añade funcionalidades: corrige el renderizado de texto multilingüe, con prioridad de fuentes por idioma de visualización, reordenación de derecha a izquierda y unión de letras árabes en la capa de visualización para árabe, urdu, persa, pastún y hebreo; se verificaron mediante capturas las 48 lenguas en las pantallas de ajustes y descargas.
 
 ## Capacidades
 
-- Descarga y gestion de contenido multimedia de YouTube que el usuario tenga derecho a utilizar.
-- Extensiones para Chrome y Firefox con envio de contenido desde el navegador con un solo clic.
-- Interfaz de escritorio para Windows.
-- Soporte de 48 idiomas de interfaz con deteccion automatica del idioma del sistema.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No dispone de tool calling ni function calling.
-- No dispone de soporte de agentes ni de razonamiento multi-paso.
-- No dispone de modo de pensamiento ni de capacidades de audio.
+- Descarga de vídeo y audio de YouTube sobre contenido para el que el usuario tenga derechos.
+- Gestión de colas de descarga con corrección de rendimiento específica para colas grandes.
+- Descarga de listas de reproducción y adquisición periódica de las mismas.
+- Agrupación automática en carpetas por canal y por lista de reproducción.
+- Soporte de YouTube Shorts y de transmisiones en directo.
+- Inicio de sesión mediante cookies de cuenta, restringido a uso local.
+- Reintento anónimo automático ante fallos de descarga.
+- Extensión de Chrome y extensión de Firefox para envío de un solo clic del vídeo al escritorio.
+- Interfaz en 48 idiomas con detección automática del idioma del sistema y cambio de tema claro/oscuro.
+- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Descarga de material propio: un creador que sube sus propios videos a YouTube puede recuperar copias locales de sus archivos desde la aplicacion de escritorio, con la extension del navegador como via rapida para enviar la URL.
-- Archivo de contenido con derechos: un usuario que dispone de licencia o permiso expreso sobre un video puede conservar una copia local para consulta sin conexion.
-- Flujo de trabajo desde el navegador: al navegar por YouTube, la extension de Chrome o Firefox envia el contenido a la aplicacion de escritorio con un solo clic, evitando copiar y pegar URL manualmente.
-- Uso en entornos multilingues: la deteccion automatica del idioma del sistema y las 48 traducciones de interfaz permiten desplegar la herramienta en equipos configurados en distintos idiomas sin ajustes manuales.
-- Distribucion y modificacion por terceros: al estar bajo GPL-3.0-or-later, un desarrollador puede estudiar, modificar y redistribuir el codigo fuente desde el repositorio de GitHub, siempre que respete las obligaciones de la licencia.
-- Gestion de biblioteca local en Windows: la aplicacion centraliza la gestion de descargas en un unico programa de escritorio, sin depender de herramientas de linea de comandos.
+- Archivo de material propio: un creador que publica sus propios vídeos puede descargar su catálogo completo agrupado por canal, aprovechando la agrupación automática en carpetas y la adquisición periódica de listas de reproducción para mantener copias locales actualizadas.
+- Descarga puntual desde el navegador: un usuario que localiza un vídeo con licencia de reutilización envía la URL a la aplicación con un clic desde la extensión de Chrome o Firefox, evitando copiar y pegar enlaces entre ventanas.
+- Gestión de material formativo interno: un equipo de formación que publica cursos en listas de reproducción privadas usa el inicio de sesión por cookies para descargar el material al que tiene acceso y organizarlo por lista en el disco local.
+- Captura de emisiones en directo para revisión posterior: el soporte de Live permite grabar una emisión propia y almacenarla localmente, con el reintento anónimo automático cubriendo cortes puntuales de conexión.
+- Revisión de Shorts: el soporte específico de Shorts permite recopilar formatos cortos de un canal propio en una carpeta dedicada sin descargar el resto del catálogo.
+- Flujo de trabajo en escritorio Windows con interfaz localizada: equipos en entornos multilingües (por ejemplo, con usuarios en ruso, griego, árabe o chino) pueden usar la aplicación en su idioma del sistema gracias a la detección automática y a las correcciones de la versión 1.2.1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de IA, no existen metricas como MMLU, HumanEval o GSM8K aplicables.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de lenguaje, no aplican métricas como MMLU, HumanEval o GSM8K. La model card únicamente reporta la corrección de una mejora de rendimiento para colas de descarga grandes en la versión 1.1.2, sin cifras concretas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no requiere GPU; no es un modelo de IA).
+- VRAM estimada para inferencia: no aplica, no es un modelo de IA y no requiere GPU.
 - GPU recomendadas: no aplica.
-- Cabe en consumer GPU: no aplica.
-- Opciones de despliegue: aplicacion de escritorio nativa para Windows, con extensiones para Chrome y Firefox. No procede despliegue mediante vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Equipo objetivo: escritorio con Windows, según la model card y la etiqueta `windows` del repositorio. No se especifican versiones mínimas de Windows ni de arquitectura de CPU.
+- Extensiones: Chrome y Firefox en las versiones empaquetadas para la release 1.2.1.
+- Opciones de despliegue: instalación local a partir del ZIP de Windows y carga de las extensiones en el navegador. No procede vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El tamaño de los artefactos empaquetados no se detalla; el repositorio completo ocupa 0,1 GB.
+- Almacenamiento: adicional al de la aplicación, el necesario para los vídeos descargados, que depende por completo del contenido y de la resolución elegida.
 
 ## Comparativa con modelos similares
 
-No disponible. El proyecto no es un modelo de IA y no se han identificado alternativas comparables en la informacion proporcionada.
+| Proyecto | Categoria | Licencia | Distribucion | Notas |
+|---|---|---|---|---|
+| YouTube Video Downloader (Raphy0218) | Descargador de escritorio con extensiones | GPL-3.0-or-later | Windows, Chrome, Firefox | 48 idiomas de interfaz, cookies locales, Shorts y Live, agrupacion por canal y lista |
+| yt-dlp | Descargador por linea de comandos | Unlicense | Multiplataforma | Sin interfaz grafica ni extensiones; muy amplio en sitios soportados |
+| Otras aplicaciones GUI de descarga | Descargador de escritorio | Variable | Multiplataforma | No disponible en la informacion proporcionada |
 
-| Proyecto | Tipo | Plataforma | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| YouTube-Video-Downloader | Aplicacion de escritorio | Windows, extensiones Chrome y Firefox | 48 idiomas de interfaz | GPL-3.0-or-later | Repositorio en Hugging Face y codigo en GitHub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparación con modelos de IA no tiene sentido en este caso: la ficha describe una aplicación. Frente a yt-dlp, la diferencia principal es la experiencia de escritorio (interfaz gráfica, extensiones de navegador, cola visual), no la cobertura de protocolos ni de sitios, que la model card no detalla.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA: no hay pesos, arquitectura ni parametros. Cualquier busqueda orientada a modelos debe descartar este identificador.
-- El proyecto solo permite descargar contenido sobre el que el usuario tenga derechos; el uso para material protegido sin autorizacion puede infringir derechos de autor y las condiciones de servicio de YouTube.
-- La aplicacion esta orientada exclusivamente a Windows; no se documenta soporte para macOS ni Linux.
-- La licencia GPL-3.0-or-later impone obligaciones de copyleft: cualquier redistribucion o obra derivada debe publicarse bajo la misma licencia y acompanarse del codigo fuente.
-- El repositorio tiene 0.0 GB y 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de adopcion ni de mantenimiento continuado.
-- No se documentan datos de sesgo, alucinacion ni limitaciones de contexto porque no aplican a una aplicacion de escritorio.
-- No se dispone de informacion sobre pruebas de seguridad, auditorias del codigo ni gestion de vulnerabilidades.
+- No es un modelo de lenguaje: cualquier expectativa de inferencia, contexto o parámetros carece de sentido en este repositorio.
+- Repositorio sin tracción verificable: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia pública sobre su uso en producción.
+- Licencia GPL-3.0-or-later: es copyleft, por lo que la redistribución o la integración en productos derivados obliga a liberar el código fuente bajo la misma licencia. Conviene revisarlo antes de un uso comercial o corporativo.
+- Limitación declarada de renderizado: el motor de interfaz no soporta shaping OpenType complejo, de modo que las conjunciones y la posición de marcas vocálicas en idiomas índicos, tailandés y birmano se simplifican, y el diseño permanece alineado a la izquierda en idiomas de derecha a izquierda.
+- El inicio de sesión por cookies está indicado para uso local; su uso en entornos compartidos o automatizados puede entrar en conflicto con los términos de servicio de la plataforma de origen.
+- La aplicación está orientada a contenido sobre el que el usuario tenga derechos; el propio autor lo indica de forma explícita. El uso para descargar material protegido sin autorización queda fuera del ámbito previsto y puede vulnerar derechos de autor.
+- No se documentan requisitos mínimos de sistema, político de actualizaciones ni firma de los binarios.
+- La ficha no dispone de datos sobre seguridad, telemetría ni tratamiento de las cookies almacenadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Raphy0218/YouTube-Video-Downloader
-- Codigo fuente en GitHub: https://github.com/Raphy0218/YouTube-Video-Downloader
+- Código fuente en GitHub: https://github.com/Raphy0218/YouTube-Video-Downloader

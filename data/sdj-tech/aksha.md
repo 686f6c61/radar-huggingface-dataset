@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Aksha es un modelo publicado en Hugging Face por el usuario sdj-tech bajo el identificador `sdj-tech/Aksha`. La model card asociada es mínima: únicamente declara la licencia Apache 2.0, sin descripción del modelo, arquitectura, tamaño, datos de entrenamiento ni capacidades. El repositorio no incluye información sobre el pipeline de inferencia, los idiomas soportados ni los formatos de pesos disponibles.
+Aksha es un modelo publicado por el usuario sdj-tech en Hugging Face, etiquetado con el pipeline `image-feature-extraction` y distribuido bajo licencia Apache 2.0. Por su clasificacion en la plataforma, esta disenado para extraer representaciones o embeddings a partir de imagenes, una tarea propia de la vision por computador que sirve como base para busqueda visual, recuperacion de imagenes o clasificacion mediante cabezas posteriores.
 
-En el momento de la consulta, el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha (19 de diciembre de 2026), lo que sugiere una publicación reciente sin tracción ni validación por parte de la comunidad. No hay evidencia pública de benchmarks, documentación técnica ni casos de uso verificados.
+La model card publicada es practicamente vacia: solo contiene los metadatos de licencia, el pipeline y dos etiquetas (`aksha` y `sdj`). No se documentan arquitectura, numero de parametros, datos de entrenamiento ni resultados de evaluacion, y el repositorio registra 0 descargas y 1 like desde su creacion el 19 de diciembre de 2026.
 
-Dada la ausencia total de especificaciones técnicas en la información disponible, esta ficha se limita a reflejar los datos existentes (identificador, autor, licencia y metadatos del repositorio) e indica explícitamente "no disponible" en todos los apartados que requieren información no publicada. No se debe asumir ninguna capacidad ni rendimiento sin documentación adicional del autor.
+Su relevancia actual es limitada: se trata de un artefacto reciente, sin documentacion tecnica ni adopcion verificable. Cualquier evaluacion en produccion exigiria inspeccionar directamente los ficheros de pesos y el codigo del repositorio, datos que no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
@@ -23,57 +23,55 @@ Dada la ausencia total de especificaciones técnicas en la información disponib
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No hay datos sobre el tipo de red (transformer, MoE, SSM u otro), el número de parámetros, la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos disponibles. El unico indicio tecnico es la etiqueta de pipeline `image-feature-extraction`, que sugiere un codificador de imagenes (posiblemente un backbone tipo ViT o CNN) cuya salida son vectores de caracteristicas, pero no se especifica familia, profundidad, resolucion de entrada ni dimension del embedding.
 
-Tampoco se documentan innovaciones técnicas, métodos de decodificación, estrategias de atención ni detalles sobre el proceso de entrenamiento. Cualquier afirmación sobre estos aspectos sería especulativa y no está respaldada por la información disponible.
+Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens o imagenes procesadas, el uso de tecnicas de ajuste como RLHF o DPO, ni innovaciones tecnicas destacables. Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-No se ha publicado información sobre las capacidades del modelo. No es posible confirmar ninguna de las siguientes:
-
-- Generación de texto, razonamiento, código o matemáticas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingües.
-- Capacidades especiales como modo de razonamiento extendido, visión o audio.
-
-Sin documentación técnica ni ejemplos de uso, no se puede verificar ninguna capacidad funcional del modelo.
+- Extraccion de caracteristicas de imagen segun la etiqueta `image-feature-extraction` del repositorio.
+- Generacion de embeddings potencialmente utilizables para recuperacion o similitud visual, aunque no se documenta la dimension ni la normalizacion de los vectores.
+- Capacidades de generacion de texto, razonamiento, codigo o matematicas: no disponibles.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision adicional, audio): no disponibles.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas porque no se dispone de información sobre las capacidades, el tamaño, el contexto ni el rendimiento del modelo. Cualquier escenario de aplicación sería una suposición sin respaldo documental.
-
-Se recomienda consultar la model card y los archivos del repositorio en Hugging Face para obtener detalles antes de considerar el modelo en cualquier aplicación práctica.
+- Busqueda visual por similitud: si el modelo produce embeddings de imagen, podria indexarse un catalogo de productos o imagenes y recuperar los vecinos mas cercanos mediante un indice vectorial como FAISS o Milvus. La idoneidad es hipotetica, ya que no se documenta la calidad de las representaciones.
+- Clasificacion de imagenes con transferencia: congelar el extractor y entrenar una cabeza lineal o un MLP sobre los embeddings para tareas especificas de dominio. Requiere validar primero la dimension de salida.
+- Deduplicacion de imagenes: calcular embeddings de un conjunto de ficheros y agrupar por distancia coseno para detectar duplicados o variantes cercanas.
+- Filtrado de contenido en pipelines de datos: usar los vectores como entrada a un clasificador ligero que descarte imagenes fuera de dominio antes de entrenar otros modelos.
+- Sistemas de recomendacion visual: combinar el embedding de la imagen consultada con metadatos para rankear articulos similares en un catalogo.
+- Prototipado de recuperacion multimodal: emplear el extractor como rama visual junto a un codificador de texto para experimentos de alineacion, siempre que se verifique que los embeddings son compatibles con la dimensionalidad esperada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No es posible estimar los requisitos de hardware porque se desconocen el tamaño del modelo, la arquitectura y los formatos de pesos disponibles. En concreto, no se puede determinar:
-
-- VRAM estimada para inferencia según cuantización.
-- GPU recomendadas (A100, H100, RTX 4090, etc.).
-- Si cabe en GPU de consumo y en cuáles.
-- Opciones de despliegue compatibles (vLLM, llama.cpp, Ollama, TGI, etc.).
-- Latencia y throughput estimados.
+- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponibles; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con librerias de vision como `transformers` o `timm`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse el tamaño, la arquitectura y las capacidades del modelo, no es posible identificar alternativas comparables de la misma categoría.
+No disponible: la informacion proporcionada no incluye datos de arquitectura, tamano ni rendimiento que permitan comparar Aksha con alternativas de extraccion de caracteristicas de imagen como CLIP, DINOv2 o SigLIP.
 
 ## Limitaciones y advertencias
 
-- No hay información sobre sesgos conocidos del modelo.
-- No hay información sobre el riesgo de alucinación ni sobre evaluaciones de fiabilidad.
-- No se documentan limitaciones de contexto ni de idioma.
-- La licencia Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se conserven los avisos de copyright y licencia correspondientes. Sin embargo, al no existir documentación técnica, no se puede garantizar que el modelo sea apto para producción.
-- El repositorio no registra descargas ni likes, y no hay evidencia de validación por parte de la comunidad.
-- La model card no incluye información sobre el origen de los datos de entrenamiento, lo que impide evaluar riesgos de contaminación, cumplimiento normativo o propiedad intelectual.
-- No se debe asumir ninguna capacidad ni rendimiento sin documentación adicional del autor.
+- Ausencia total de documentacion tecnica: no se puede determinar la arquitectura, el tamano ni el dominio de entrenamiento a partir de la model card.
+- Riesgo de sesgos desconocido: al no publicarse la composicion del dataset, no es posible evaluar sesgos de genero, raza o dominio.
+- Riesgo de alucinacion no aplicable directamente al ser un extractor de caracteristicas, pero si existe riesgo de representaciones poco fiables fuera del dominio de entrenamiento, que se desconoce.
+- Limitaciones de contexto o idioma: no disponibles; no se documenta el rango de resoluciones de imagen soportado ni el preprocesado esperado.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; no obstante, conviene verificar que los ficheros del repositorio no incluyan pesos con licencias adicionales no declaradas.
+- Repositorio sin adopcion: 0 descargas y 1 like en el momento de la consulta, sin pruebas de terceros ni issues que avalen su funcionamiento.
+- Para produccion seria necesario inspeccionar manualmente los ficheros de pesos, el codigo de carga y el preprocesado antes de integrar el modelo en cualquier pipeline.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sdj-tech/Aksha
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de código o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/sdj-tech/Aksha

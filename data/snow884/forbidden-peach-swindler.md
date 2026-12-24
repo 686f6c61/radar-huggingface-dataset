@@ -2,47 +2,48 @@
 
 ## Resumen
 
-`forbidden-peach-swindler` es un LoRA de personaje (character LoRA) entrenado por el usuario snow884 sobre el modelo base Wan-AI/Wan2.2-T2V-A14B, un modelo de generacion de video texto-a-video (T2V) de la familia Wan 2.2. El adaptador esta asociado a la plataforma Forbidden Peach y modela al personaje "The Swindler Who Can't Lie", identificado mediante la palabra de activacion (trigger) `fpchr0swindler`.
+`forbidden-peach-swindler` es un adaptador LoRA publicado por el usuario snow884 sobre el modelo base Wan-AI/Wan2.2-T2V-A14B, un modelo de generacion de video texto-a-video de la familia Wan 2.2. El adaptador esta etiquetado con los terminos "lora", "wan" y "forbidden-peach", y su model card incluye ejemplos de prompt orientados a la generacion de retratos fotorrealistas de un mismo personaje (un estafador maldito) y de videos cortos con ese personaje.
 
-El repositorio ocupa aproximadamente 0,6 GB e incluye los archivos correspondientes a los dos expertos de Wan 2.2 (low-noise y high-noise), un retrato y el video fuente utilizado para el entrenamiento. Se trata de un adaptador de bajo rango (LoRA) que no modifica los pesos del modelo base, sino que se carga sobre el mismo para condicionar la generacion de video hacia la apariencia del personaje.
+El repositorio ocupa 0,6 GB, un tamano coherente con un adaptador LoRA de bajo rango mas que con un modelo completo, y no registra descargas ni likes en el momento de la consulta. El modelo se publico el 19 de diciembre de 2026 y se actualizo el mismo dia.
 
-Por su naturaleza, no es un modelo de lenguaje ni un modelo fundacional, sino un adaptador especializado para generacion de video. Su relevancia es limitada fuera del contexto de la plataforma Forbidden Peach y del ecosistema Wan 2.2: el repositorio no presenta descargas ni likes, y la informacion tecnica publicada es minima.
+Su relevancia es limitada y muy especifica: se trata de un ajuste fino comunitario, sin documentacion tecnica detallada ni resultados de evaluacion, pensado para personalizar el modelo base Wan2.2-T2V-A14B en la generacion de un personaje concreto y de variaciones de plano (perfil, tres cuartos, cuerpo entero) manteniendo la identidad visual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Wan-AI/Wan2.2-T2V-A14B |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Wan2.2-T2V-A14B es de tipo MoE con 14B por experto) |
-| Parametros activos | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Wan-AI/Wan2.2-T2V-A14B (modelo de difusion texto-a-video) |
+| Parametros totales | no disponible (el repo ocupa 0,6 GB; el modelo base Wan2.2-T2V-A14B tiene 14B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | other |
-| Formato de pesos | no disponible (el repo contiene archivos de los expertos low-noise y high-noise de Wan 2.2) |
+| Formato de pesos | no disponible (repo de 0,6 GB; probablemente safetensors, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA entrenado sobre Wan-AI/Wan2.2-T2V-A14B, un modelo texto-a-video de la familia Wan 2.2 que emplea una arquitectura de mezcla de expertos (MoE) con dos expertos diferenciados por nivel de ruido (high-noise y low-noise). El repositorio incluye archivos separados para ambos expertos, lo que indica que el LoRA se aplica de forma coordinada sobre las dos ramas del modelo base.
+El artefacto es un adaptador LoRA, no un modelo completo. Hereda la arquitectura del modelo base Wan-AI/Wan2.2-T2V-A14B, un modelo de generacion de video texto-a-video de la familia Wan 2.2 con 14.000 millones de parametros segun la nomenclatura del propio identificador. La model card no detalla el rango del LoRA, las capas adaptadas, el dataset de entrenamiento, el numero de pasos ni si se emplearon tecnicas como DPO o RLHF.
 
-El entrenamiento se realizo sobre imagenes y video del personaje "The Swindler Who Can't Lie" alojados en la plataforma Forbidden Peach. El repositorio incluye un retrato y el video fuente empleados para el ajuste. No se dispone de informacion sobre el numero de pasos, el rango del LoRA, la tasa de aprendizaje, el dataset exacto ni si se aplicaron tecnicas adicionales de regularizacion o aumento de datos.
+Los ejemplos incluidos en la model card sugieren que el adaptador se entreno para reforzar la consistencia de identidad de un personaje concreto (un "swindler" o estafador) y para producir tomas de camara variadas del mismo sujeto: primeros planos, perfiles, tres cuartos y cuerpo entero. Los prompts de ejemplo insisten en mantener "exactamente el mismo sujeto de la imagen 1" y prohiben sustituirlo por paisajes o anadir otras personas, lo que indica un ajuste orientado a la coherencia de personaje en generacion de imagen y video.
 
 ## Capacidades
 
-- Generacion de video texto-a-video condicionada al personaje "The Swindler Who Can't Lie" mediante la palabra de activacion `fpchr0swindler`.
-- Aplicacion sobre los dos expertos de Wan 2.2 (low-noise y high-noise), lo que permite integrarse en el flujo de inferencia estandar del modelo base.
-- Consistencia de personaje en la generacion de video, al ser un LoRA de caracter entrenado con material visual especifico.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingues, al no ser un modelo de lenguaje.
-- No se documentan capacidades de vision, audio ni modos de razonamiento adicionales.
+- Generacion de video texto-a-video a partir de prompts descriptivos en ingles, heredada del modelo base Wan2.2-T2V-A14B.
+- Generacion de imagenes fijas (retratos y stills) segun los ejemplos de la model card (salidas `portrait.png` y `stills/*.png`).
+- Consistencia de identidad de un personaje concreto a lo largo de diferentes angulos y planos: perfil izquierdo y derecho, tres cuartos, vista trasera, primer plano y cuerpo entero.
+- Control de encuadre y de iluminacion mediante instrucciones textuales (luz de estudio, hora dorada, luz de ventana, contraluz).
+- Instrucciones negativas explicitas en el prompt para evitar sujetos adicionales o fondos vacios.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues.
 
 ## Casos de uso
 
-- Generacion de clips de video con el personaje "The Swindler Who Can't Lie": el LoRA se carga sobre Wan 2.2 y se activa con `fpchr0swindler` para producir escenas coherentes con la apariencia del personaje.
-- Creacion de contenido narrativo en la plataforma Forbidden Peach: el adaptador esta disenado para el ecosistema de la plataforma y su pagina de LoRA asociada, por lo que encaja en flujos de creacion de historias o videos dentro de ese entorno.
-- Prototipado de personajes para proyectos de video generativo: sirve como ejemplo de ajuste de bajo rango sobre Wan 2.2 para quien quiera replicar el proceso con otros personajes.
-- Pruebas de integracion de LoRA en pipelines de Wan 2.2: el repositorio incluye los dos expertos, lo que permite validar la carga coordinada de adaptadores en arquitecturas MoE de difusion de video.
-- Experimentacion en investigacion sobre personalizacion de modelos de video: util como caso de estudio de character LoRA en modelos T2V.
-- Demostraciones y comparativas de fidelidad de personaje: el retrato y el video fuente incluidos permiten evaluar visualmente la fidelidad del adaptador frente al material original.
+- Generacion de hojas de personaje para preproduccion audiovisual: el adaptador mantiene la identidad del sujeto en planos frontales, perfiles y cuerpo entero, lo que permite obtener una bible visual coherente de un personaje antes de rodar o animar.
+- Storyboarding de escenas cortas: los ejemplos de la model card incluyen un clip de un estafador que no puede mentir sin emitir un chillido, util para prototipar escenas narrativas breves con un personaje fijo.
+- Creacion de avatares y retratos consistentes: los prompts de stills con distintos angulos e iluminaciones sirven para generar retratos de un mismo personaje para fichas de juego, novelas visuales o materiales de marketing.
+- Pruebas de concepto para estudios independientes: al ser un LoRA de 0,6 GB sobre un modelo abierto de video, permite experimentar con coherencia de personaje sin entrenar un modelo completo.
+- Prototipado de contenido para redes sociales: generacion de clips cortos con un personaje recurrente a partir de prompts en ingles.
+- Investigacion sobre personalizacion de modelos de video: el adaptador sirve como caso practico para estudiar como los LoRA afectan a la consistencia de identidad en modelos texto-a-video.
 
 ## Benchmarks y rendimiento
 
@@ -50,30 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base Wan-AI/Wan2.2-T2V-A14B, no del LoRA (0,6 GB), que anade una sobrecarga minima.
-- GPU recomendadas: no disponible. La inferencia de Wan 2.2 T2V A14B requiere habitualmente GPU de gama alta (A100, H100 o similares), pero no se documenta en la ficha.
+- El adaptador LoRA ocupa 0,6 GB en disco; el requisito real de VRAM lo marca el modelo base Wan2.2-T2V-A14B (14B parametros), no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponibles para el modelo base en la informacion proporcionada; por el tamano del base (14B) se requiere normalmente una GPU de datacenter, pero no se confirma en los datos.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. El adaptador debe cargarse sobre el modelo base Wan 2.2 mediante el flujo de inferencia que soporte LoRA para dicho modelo.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: no disponibles; el formato de pesos y el pipeline no estan documentados en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre adaptadores LoRA comparables de la misma plataforma ni sobre resultados que permitan una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| forbidden-peach-swindler (este LoRA) | 0,6 GB el adaptador; base 14B | no disponible | no disponible | other | Hugging Face, 0 descargas, 0 likes |
+| Wan-AI/Wan2.2-T2V-A14B (modelo base) | 14B | no disponible | no disponible | no disponible en los datos | Hugging Face |
+| Otros LoRA de personaje sobre Wan 2.2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos comparativos adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other": no se detallan los terminos, por lo que el uso comercial debe verificarse con el autor y con la licencia del modelo base Wan-AI/Wan2.2-T2V-A14B.
-- El adaptador esta ligado a un personaje concreto de la plataforma Forbidden Peach; su uso fuera de ese contexto puede no ser relevante.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma, al no ser un modelo de lenguaje.
-- El repositorio no presenta descargas ni likes, lo que sugiere un uso muy limitado y ausencia de validacion comunitaria.
-- La informacion tecnica publicada es minima: no se especifican rango del LoRA, pasos de entrenamiento, dataset ni formato exacto de los pesos.
-- El uso del adaptador depende de la disponibilidad y de la licencia del modelo base Wan 2.2; sin el, el LoRA no es funcional.
-- La fecha de creacion del repositorio (2026-12-19) y la ausencia de datos de rendimiento impiden confirmar su calidad en produccion.
+- La model card no documenta el dataset de entrenamiento, el metodo de ajuste ni evaluaciones, por lo que el comportamiento fuera de los prompts de ejemplo es impredecible.
+- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de uso o validacion por parte de la comunidad.
+- La licencia es "other" sin terminos detallados en la informacion disponible; es necesario consultar los terminos exactos antes de cualquier uso comercial o de redistribucion.
+- Los prompts de ejemplo estan en ingles y estan muy sesgados hacia un unico personaje; la generalizacion a otros sujetos no esta demostrada.
+- Los prompts de la model card incluyen instrucciones negativas muy largas y repetitivas para evitar que el sujeto desaparezca o se anadan personas, lo que sugiere modos de fallo conocidos en la generacion de personajes con este tipo de modelos.
+- Riesgo de alucinacion visual y de deriva de identidad entre tomas no cuantificado.
+- No hay informacion sobre sesgos, idiomas soportados ni limitaciones de contexto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/snow884/forbidden-peach-swindler
+- Hugging Face: https://huggingface.co/snow884/forbidden-peach-swindler
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
-- Plataforma Forbidden Peach: https://forbiddenpeach.adamland.net
-- Personaje "The Swindler Who Can't Lie": https://forbiddenpeach.adamland.net/browse/v/c9e9fee3-2e1c-4d61-af6a-0689016ae648
-- Pagina del LoRA en Forbidden Peach: https://forbiddenpeach.adamland.net/browse/loras/4c58589b-a759-4cf2-923f-788d6f45cdde
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

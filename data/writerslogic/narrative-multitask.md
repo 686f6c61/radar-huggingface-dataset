@@ -2,101 +2,109 @@
 
 ## Resumen
 
-narrative-multitask (v2) es un modelo encoder multitaréa desarrollado por Writerslogic para el procesamiento de prosa de ficción en inglés. Parte de RoBERTa-base (125 millones de parámetros) y añade cuatro cabezas de predicción especializadas: reconocimiento de entidades de persona, detección de menciones nominales, resolución de correferencia y atribución de citas a hablantes. El resultado es un único encoder que sustituye a varios modelos especializados en tareas de análisis narrativo.
+Writerslogic/narrative-multitask (v2) es un modelo de clasificación de tokens multi-tarea para prosa de ficción en inglés. Lo desarrolla Writerslogic como motor del componente Narrative Lens, el crate open source que alimenta la revisión editorial de StoryLogic, un entorno de escritorio para planificar, escribir y revisar novelas y guiones. El modelo parte de la arquitectura RoBERTa-base y añade cuatro cabezas de salida sobre un único codificador: detección de menciones a personas (spans de nombre propio y menciones nominales), resolución de correferencia y atribución de hablantes a citas.
 
-El modelo se distribuye en formato ONNX con cuantización dinámica a int8 (126 MB), pensado para ser consumido por la crate Rust `narrative-lens`, que lo ejecuta sobre ONNX Runtime nativo y, mediante tract, en WebAssembly. Esto lo hace adecuado para aplicaciones de escritorio y web que necesitan análisis literario sin depender de Python ni de infraestructura de servidor.
+Es relevante ahora porque resuelve un problema específico del análisis literario que los modelos NER convencionales no cubren bien: seguir quién es quién a lo largo de un manuscrito y determinar qué personaje pronuncia cada diálogo. El peso exportado está cuantizado dinámicamente a int8 en formato ONNX (126 MB) y se ejecuta con ONNX Runtime nativo, además de compilarse a WebAssembly mediante tract, lo que permite procesar manuscritos localmente sin enviar texto a servicios externos. Soporta ventanas de hasta 512 tokens (510 de contenido) y está licenciado bajo Apache 2.0.
 
-Su relevancia radica en que aborda tareas de comprensión narrativa (quién habla, a quién se refiere un pronombre, qué menciones son personas) con un modelo compacto y una licencia permisiva Apache-2.0, entrenado con supervisión de un profesor DeBERTa-v3-large y destilación sobre 100 novelas de dominio público. La ventana de contexto es de 512 tokens (510 de contenido), suficiente para pasajes literarios pero no para obras completas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa-base) con cuatro cabezas de predicción |
-| Parametros totales | ~125 millones (RoBERTa-base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (510 tokens de contenido por ventana) |
-| Tipos de cuantizacion | Int8 dinámica (pesos de 126 MB); pesos originales en float32 disponibles en el repo |
+| Arquitectura | RoBERTa-base (encoder transformer) con cuatro cabezas multi-tarea: detección de entidades (BIO sobre 9 etiquetas CoNLL), menciones nominales (O/B-NOM/I-NOM), correferencia y atribución de hablante |
+| Parámetros totales | Base RoBERTa-base (~125 M); el export int8 ocupa 126,0 MB |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens de entrada (ventana de proceso: 510 tokens de contenido; eje de batch fijo en 1) |
+| Tipos de cuantización | Int8 dinámica (exportación ONNX) |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (con `tokenizer.adapted.json` y `manifest.json` con sha256) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (model.onnx), tokenizador en tokenizer.json / tokenizer.adapted.json, manifest.json y SHA256SUMS |
+| Librería | onnx |
+| Pipeline | token-classification |
+| Modelo base | FacebookAI/roberta-base |
+| Tamaño del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder RoBERTa-base con cuatro cabezas sobre la representación contextual: `entity_logits` (BIO sobre el conjunto de etiquetas CoNLL, `[1, L, 9]`), `nominal_logits` (O / B-NOM / I-NOM, `[1, L, 3]`), `coref_scores` (matriz `[m, m]` de puntuaciones de antecedente entre menciones) y `attribution_scores` (matriz `[q, m+1]` de hablante por cita, donde la columna 0 indica hablante fuera de la ventana). Las cabezas de pares incorporan características aprendidas de distancia en tokens. La entrada incluye `input_ids`, `attention_mask`, `mention_starts`, `mention_ends`, `quote_starts` y `quote_ends`; el eje de batch está fijado a 1.
+El modelo emplea un codificador RoBERTa-base compartido del que salen cuatro cabezas. `entity_logits` produce etiquetado BIO sobre el conjunto CoNLL con 9 etiquetas, donde solo PER recibe señal de entrenamiento. `nominal_logits` clasifica menciones nominales con 3 etiquetas (O, B-NOM, I-NOM) para referencias como "her mother" o "the old man". `coref_scores` devuelve una matriz `[m, m]` con la puntuación de antecedente de la mención *j* para la mención *i* (*j* < *i*), reservando la columna 0 como puntuación de "sin antecedente". `attribution_scores` devuelve una matriz `[q, m+1]` con la puntuación de hablante de cada cita frente a las menciones de la ventana, donde la columna 0 indica "hablante fuera de la ventana". La entrada combina `input_ids`, `attention_mask` y posiciones int64 de menciones y citas (`mention_starts`, `mention_ends`, `quote_starts`, `quote_ends`). Las dos cabezas de pares incorporan características aprendidas de distancia entre tokens.
 
-El entrenamiento sigue un esquema de destilación profesor-alumno: un DeBERTa-v3-large se entrena primero sobre los mismos documentos (2 épocas, lr 2e-5) y el alumno RoBERTa-base (3 épocas, lr 3e-5) aprende de las etiquetas gold más las distribuciones del profesor, alineadas por offsets de caracteres. Los datos combinan el split de desarrollo de LitBank (menciones propias, nominales y pronominales, clusters de correferencia, citas con hablantes; CC BY 4.0), 24 novelas del Project Dialogism Novel Corpus (hablantes de citas y menciones alias; CC BY 4.0) y 100 novelas de dominio público de Project Gutenberg (29.214 ventanas) etiquetadas de forma blanda por el profesor. Se excluyeron las cuatro novelas de PDNC cuyo extracto está en el split de holdout de LitBank y todas las novelas fuente de LitBank de la selección de Gutenberg. El script de entrenamiento es `scripts/multitask_train.py` del repositorio narrative-lens, con procedencia en `training.json`.
+El entrenamiento es de destilación con profesor: un DeBERTa-v3-large (2 épocas, lr 2e-5) se entrenó primero sobre los mismos documentos y el estudiante RoBERTa-base (3 épocas, lr 3e-5, ventanas de 510 tokens en dos rejillas desplazadas) aprendió de las etiquetas de oro más las distribuciones del profesor alineadas por offsets de caracteres. Los datos proceden del split de desarrollo de LitBank (menciones propias, nominales y pronominales, clústeres de correferencia y citas con hablante; CC BY 4.0), 24 novelas del Project Dialogism Novel Corpus (hablantes de cita y menciones de alias; CC BY 4.0) más listas de alias barajadas de sus tablas de personajes, y 100 novelas de dominio público de Project Gutenberg sin etiquetar (29 214 ventanas) estructuradas y etiquetadas de forma blanda por el profesor. Se excluyeron cuatro novelas de PDNC cuyo extracto LitBank está en el holdout de LitBank, y todas las novelas fuente de LitBank de la selección Gutenberg.
 
 ## Capacidades
 
-- Reconocimiento de entidades de persona (spans propios) en prosa de ficción, con etiquetado BIO sobre el conjunto CoNLL.
-- Detección de menciones nominales de persona ("her mother", "the old man"), una categoría que los NER convencionales no cubren.
-- Resolución de correferencia dentro de ventana: puntuación de antecedente para menciones propias, nominales y pronombres.
-- Atribución de citas a hablantes, incluyendo la opción explícita de "hablante no presente en la ventana".
-- Procesamiento por ventanas deslizantes de 510 tokens con dos rejillas desplazadas durante el entrenamiento.
-- Ejecución en ONNX Runtime nativo y en WebAssembly mediante tract.
-- Verificación de integridad de pesos y tokenizador mediante manifiesto con sha256.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Detección de menciones a personas mediante spans de nombres propios (F1 exacta 0,822 en autores no vistos) y menciones nominales (F1 exacta 0,708).
+- Resolución de correferencia dentro de la ventana: precisión de antecedente de 0,937 para menciones propias, 0,859 para nominales y 0,935 para pronombres.
+- Atribución de hablante a citas: precisión de 0,854 en autores no vistos, con la opción de señalar "hablante fuera de la ventana" (columna 0).
+- Procesamiento específico de ficción literaria en inglés: nombres de personaje, alias, parentescos y referencias indirectas habituales en novela y guion.
+- Inferencia local y en navegador: ejecución nativa con ONNX Runtime y vía tract en WebAssembly, sin dependencia de API externas para el texto del manuscrito.
+- Integración en el pipeline de narrative-lens como `ModelKind::NarrativeMultitask` (perfil `narrative_multitask_v1`), con heurísticas como respaldo si el modelo no se carga.
+- Verificación de integridad: el crate comprueba hashes sha256 mediante `manifest.json` antes de usar los pesos.
+- No dispone de tool calling, function calling, multimodalidad, modelos de razonamiento con cadena de pensamiento ni soporte multilingüe.
 
 ## Casos de uso
 
-- Análisis literario automatizado: extraer la red de personajes de una novela y sus alias a partir de las menciones propias y nominales, usando la cabeza `entity_logits` y `nominal_logits` sobre ventanas de 510 tokens.
-- Resolución de pronombres en narrativa: determinar a qué personaje se refiere "she" o "he" en un pasaje, con la cabeza `coref_scores`, para construir trazabilidad de personajes a lo largo de un capítulo.
-- Atribución de diálogo en ficción: asignar cada cita textual a su hablante mediante `attribution_scores`, útil para generar audiolibros con voces diferenciadas o para análisis estilométrico del diálogo.
-- Herramientas de escritura para autores: integración en editores que señalan ambigüedades de referente o diálogos sin hablante claro, ejecutándose en WebAssembly en el navegador sin backend.
-- Preparación de corpus para investigación narratológica: estructurar novelas de dominio público en entidades, menciones y citas atribuidas como paso previo a estudios computacionales de estilo o evolución de personajes.
-- Indexación y búsqueda semántica en bibliotecas digitales: enriquecer textos con anotaciones de personajes y hablantes para permitir búsquedas del tipo "diálogos de este personaje" o "escenas donde aparece la madre".
-- Preprocesamiento para pipelines de TTS o doblaje: identificar hablante por intervención antes de sintetizar voz, con la ventaja de que el modelo es pequeño (126 MB int8) y ejecutable localmente.
+- Revisión de continuidad en una novela: el modelo identifica a los personajes y enlaza pronombres y nombres a lo largo de las ventanas de 510 tokens, de modo que una herramienta de edición puede señalar cambios de nombre, apelativos duplicados o referencias ambiguas en el manuscrito completo.
+- Análisis de diálogo en guiones: la cabeza `attribution_scores` asigna cada cita a un personaje de la ventana y marca las no atribuibles, lo que permite auditorías automáticas de formato de guion y de quién habla en escenas con muchos personajes.
+- Soporte para escritores en aplicaciones de escritorio: el formato ONNX int8 de 126 MB permite que StoryLogic ejecute el análisis en el equipo del usuario, con los textos literarios sin salir del ordenador, que es la restricción de privacidad declarada por el fabricante.
+- Subtitulado y escenificación de audiolibros: la atribución de hablante y la correferencia dan la información necesaria para segmentar el texto por voces antes de la síntesis de voz.
+- Investigación literaria y estilometría: el modelo genera anotaciones de menciones y diálogo que se pueden usar para estudios cuantitativos de personajes, redes de interacción o distribución de parlamentos por autor, con resultados comparables entre novelas.
+- Explicación de lectura en navegador: al poder compilar a WebAssembly, se puede desplegar en una web donde el usuario pega un fragmento de ficción y obtiene las menciones y el hablante de cada cita sin subir el texto a un servidor.
+- Creación de datasets anotados de ficción: las salidas de las cuatro cabezas sirven como preetiquetado para revisión humana en proyectos de anotación de Persona y dicurso narrativo, reduciendo el coste de anotación manual.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre autores no vistos (pooled sobre un split de 5 folds disjuntos por autor sobre LitBank, PDNC y los documentos de listas de alias de PDNC):
+Resultados publicados por el autor en autores no vistos (pooled sobre un split de 5 pliegues disjuntos por autor entre LitBank, PDNC y los documentos de listas de alias de PDNC; el profesor de cada pliegue estructuró además unas 29 200 ventanas de las 100 novelas Gutenberg sin etiquetar):
 
-| Métrica | Alumno (pooled) | Profesor (rango entre folds) |
+| Métrica | Estudiante (pooled) | Profesor (rango entre pliegues) |
 |---|---:|---:|
-| Spans de persona propios, F1 exacto | 0.822 | 0.633-0.906 |
-| Menciones nominales, F1 exacto | 0.708 | 0.604-0.686 |
-| Precisión de antecedente, menciones propias (en ventana) | 0.937 | no disponible |
-| Precisión de antecedente, menciones nominales (en ventana) | 0.859 | no disponible |
-| Precisión de antecedente, pronombres (en ventana) | 0.935 | 0.925-0.954 |
-| Precisión de hablante de cita | 0.854 | 0.849-0.898 |
+| Spans de persona propia, F1 exacta | 0,822 | 0,633-0,906 |
+| Menciones nominales, F1 exacta | 0,708 | 0,604-0,686 |
+| Precisión de antecedente, menciones propias (en ventana) | 0,937 | - |
+| Precisión de antecedente, menciones nominales (en ventana) | 0,859 | - |
+| Precisión de antecedente, pronombres (en ventana) | 0,935 | 0,925-0,954 |
+| Precisión de hablante en citas | 0,854 | 0,849-0,898 |
 
-Sobre el split de desarrollo de LitBank a través del pipeline de narrative-lens (el modelo se entrenó con estas obras, por lo que mide integración, no generalización): F1 de resolución de pronombres con reparto de personajes 0.848 (precisión 0.861) y F1 de hablante en modo explícito 0.699 (precisión 0.787), frente a 0.786 y 0.657 de la versión v1.
+Evaluación sobre el split de desarrollo de LitBank a través del pipeline de narrative-lens (el modelo se entrenó con estas obras, por lo que mide la integración y no la generalización): resolución de pronombres con el reparto de personajes aportado, F1 0,848 (precisión 0,861); hablante de citas en modo explícito, F1 0,699 (precisión 0,787), frente a 0,786 y 0,657 de la versión v1.
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB con pesos int8 (126 MB) más activaciones y buffers de la ventana de 512 tokens; en float32, aproximadamente 500 MB solo de pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo es viable en CPU para cargas moderadas.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: ONNX Runtime nativo (vía la crate `narrative-lens`), tract para WebAssembly; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un encoder de 125 M de parámetros sobre ventanas de 510 tokens, se espera latencia de milisegundos por ventana en GPU y decenas de milisegundos en CPU, pero no hay cifras publicadas.
+- Tamaño del modelo: 126 MB en int8; cabe con holgura en cualquier GPU consumer actual. En VRAM, el peso más los estados intermedios para batch 1 y ventanas de 512 tokens es del orden de 0,3-0,6 GB, aunque el autor no publica cifras exactas de VRAM.
+- GPU recomendadas: el modelo está pensado para ejecución local y en CPU con ONNX Runtime; GPU como RTX 4090, A10 o A100 aceleran la inferencia pero no son requisitos. Cualquier GPU con soporte de CUDA y suficiente memoria para el peso int8 sirve.
+- GPU consumer: cabe sin problema en tarjetas con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060 y superiores).
+- Despliegue: ONNX Runtime nativo desde el crate narrative-lens (`cargo run --release --features onnx --example evaluate_literary`), tract para WebAssembly, y cualquier runtime compatible con ONNX. No se mencionan exportaciones GGUF para llama.cpp ni integraciones con vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada. El tamaño (126 MB) y el batch fijo de 1 indican un diseño de procesamiento secuencial por ventanas de 510 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tareas | Licencia | Formato |
-|---|---:|---|---|---|---|
-| narrative-multitask v2 | ~125 M | 512 tokens | NER de persona, menciones nominales, correferencia, atribución de citas | Apache-2.0 | ONNX int8 |
-| RoBERTa-base (base) | ~125 M | 512 tokens | Enmascarado de lenguaje; requiere fine-tuning por tarea | MIT | safetensors, ONNX |
-| DeBERTa-v3-large (profesor) | ~435 M | 512 tokens | NER y correferencia genéricas; usado aquí como profesor | MIT | safetensors |
-| Modelos de correferencia tipo coref-spanbert | ~110-125 M | 512 tokens | Correferencia de spans en texto general | MIT | safetensors |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Writerslogic/narrative-multitask v2 | Base RoBERTa-base (~125 M), int8 126 MB | 512 tokens (510 de contenido) | NER de personas, menciones nominales, correferencia y atribución de hablante en ficción | Apache 2.0 | Hugging Face, export ONNX, crate narrative-lens |
+| DeBERTa-v3-large (profesor del propio modelo) | ~435 M | No disponible en la información | Las mismas cabezas en el entrenamiento de destilación | MIT (licencia del modelo base de Microsoft) | Hugging Face |
+| FacebookAI/roberta-base | ~125 M | 512 tokens | Clasificación de tokens genérica (sin cabezas de correferencia ni atribución) | MIT | Hugging Face |
+| Modelos NER genéricos (p. ej. basados en bert-base) | ~110-125 M | 512 tokens | NER general (PER, ORG, LOC), sin correferencia ni hablante de cita | Variables (MIT, Apache 2.0) | Hugging Face |
 
-La comparación directa con alternativas especializadas en atribución de citas o menciones nominales en ficción no está disponible en la información proporcionada. La ventaja diferencial frente a RoBERTa-base es la multitarea integrada y el formato ONNX cuantizado listo para producción; la desventaja es que no es un modelo generativo y su cobertura se limita al inglés y a prosa de ficción.
+La ventaja diferencial del modelo frente a un NER genérico es que resuelve correferencia y atribución de hablante en un único pase por ventana, con métricas publicadas para autores no vistos. Frente a su profesor DeBERTa-v3-large, el estudiante obtiene puntuaciones iguales o mejores en tres de las cuatro cabezas y queda unos puntos por debajo en precisión de hablante, con un coste de memoria tres veces menor.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte multilingüe documentado.
-- Ventana de 512 tokens (510 de contenido): la correferencia y la atribución de citas solo funcionan dentro de la ventana; referentes fuera de ella no se resuelven.
-- Especializado en prosa de ficción: el rendimiento en otros dominios (noticias, texto técnico, diálogo conversacional) no está medido y probablemente sea inferior.
-- Riesgo de alucinación: al ser un modelo discriminativo (clasificación de spans y puntuaciones), no genera texto, pero puede producir atribuciones de hablante o antecedentes incorrectos con alta confianza; las puntuaciones deben calibrarse por aplicación.
-- Sesgos: el entrenamiento se apoya en LitBank, PDNC y 100 novelas de dominio público, con posibles sesgos de género, época y canon literario; no se documenta ninguna evaluación de sesgo.
-- Restricciones de licencia: los pesos son Apache-2.0, pero los datasets de entrenamiento son CC BY 4.0 y requieren atribución (LitBank y PDNC); el uso comercial de los pesos está permitido, aunque conviene revisar las obligaciones de atribución de los datos si se redistribuyen derivados.
-- En producción: el eje de batch está fijado a 1, lo que limita el throughput en escenarios de alto volumen; no hay soporte documentado para batching dinámico.
-- La evaluación sobre LitBank está contaminada por entrenamiento (el modelo vio esas obras); las cifras de generalización reales son las del split disjunto por autor.
+- Ámbito de aplicación restringido: el fabricante declara explícitamente fuera de alcance las decisiones sobre personas reales y la identificación de personas en textos de no ficción (el texto de la model card se corta en ese punto).
+- Solo inglés: no está entrenado ni validado para castellano ni para otras lenguas, por lo que la detección de menciones y la atribución de hablante en textos españoles no son fiables.
+- Ventana limitada de 512 tokens (510 de contenido) con batch fijo a 1: las correlaciones entre menciones o entre cita y hablante fuera de la ventana quedan fuera del alcance, como reconoce el propio esquema `[q, m+1]` con columna "hablante no está en la ventana".
+- Riesgo de sobreajuste al dominio: el entrenamiento se apoya en LitBank y PDNC, además de novelas de dominio público; el rendimiento puede degradarse en géneros, épocas o estilos narrativos poco representados, y las cifras de integración en el split de desarrollo de LitBank no son una medida de generalización.
+- Sesgos conocidos: no se han publicado evaluaciones de sesgo demográfico, de género ni de sesgo en la atribución de hablante; no hay datos disponibles.
+- Riesgo de alucinación: el modelo es extractivo y asigna puntuaciones a menciones y citas presentes en el texto, por lo que no genera contenido, pero la correferencia y la atribución son predicciones con errores medibles (F1 de hablante 0,854 en autores no vistos; 0,699 en modo explícito dentro de LitBank) y no deben usarse como verdad sin revisión humana.
+- Licencia: Apache 2.0, permite uso comercial. El modelo base roberta-base está bajo y la documentación del modelo no restringe el uso comercial; las condiciones de los corpus de entrenamiento (LitBank y PDNC CC BY 4.0, Gutenberg de dominio público) se declaran en la model card, aunque conviene revisar las atribuciones exigidas por las licencias CC BY.
+- Dependencia del pipeline: el tokenizador se distribuye adaptado (sin padding ni truncation) para cumplir los requisitos del crate; usarlo fuera de narrative-lens exige replicar ese preprocesado y verificar los hashes del `manifest.json`.
+- Producción: el autor no publica cifras de latencia ni throughput, y el eje de batch está fijado en 1, lo que limita el procesado por lotes de varios manuscritos en paralelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Writerslogic/narrative-multitask
-- Repositorio narrative-lens: https://github.com/writerslogic/narrative-lens
-- Modelo base RoBERTa: https://huggingface.co/FacebookAI/roberta-base
-- Dataset LitBank: https://huggingface.co/datasets/dbamman/litbank
-- Dataset Project Dialogism Novel Corpus: https://huggingface.co/datasets/Priya22/project-dialogism-novel-corpus
+- Repositorio de narrative-lens: https://github.com/writerslogic/narrative-lens
+- Producto StoryLogic: https://writerslogic.com/storylogic/
+- Sitio de Writerslogic: https://writerslogic.com
+- Artículo del modelo base: https://huggingface.co/FacebookAI/roberta-base
+- Corpus LitBank (documentado por el autor en la model card; no se incluye enlace directo en la información disponible)
+- Corpus PDNC (documentado por el autor en la model card; no se incluye enlace directo en la información disponible)
+- Project Gutenberg: https://www.gutenberg.org

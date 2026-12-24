@@ -5,7 +5,7 @@
   "author": "nanashix74",
   "url": "https://huggingface.co/nanashix74/Qwen4-35B-A3B-UD-IQ3_XXS-Kquant-experts-GGUF",
   "created_at": "2026-12-05T21:29:14.000Z",
-  "updated_at": "2026-12-21T23:59:16.000Z",
+  "updated_at": "2026-12-24T05:01:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 4085,
+  "downloads_30d": 4146,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

@@ -2,97 +2,97 @@
 
 ## Resumen
 
-ProductMind-NovaTech-Qwen2.5-1.5B-MLX-LoRA es un adaptador LoRA para MLX-LM entrenado sobre el modelo base cuantizado `mlx-community/Qwen2.5-1.5B-Instruct-4bit`. Lo publica el usuario `anirudha533` y está orientado a un caso de uso muy concreto: atención al cliente en inglés para una empresa ficticia llamada NovaTech. No es un modelo independiente ni un adaptador PEFT estándar, sino un adaptador MLX que requiere los pesos base de 4 bits y hardware Apple Silicon para ejecutarse.
+ProductMind NovaTech es un adaptador LoRA en formato MLX-LM entrenado sobre el modelo base `mlx-community/Qwen2.5-1.5B-Instruct-4bit`, publicado por el usuario `anirudha533`. No es un modelo independiente ni un adaptador PEFT: requiere obligatoriamente los pesos cuantizados a 4 bits del modelo base y hardware Apple Silicon para funcionar. Su propósito es un caso de demostración de atención al cliente en inglés, orientado a responder consultas sobre un escenario ficticio llamado NovaTech.
 
-El adaptador se entrenó con 1.526 respuestas del asistente preparadas a partir de 1.200 conversaciones, combinando ejemplos manuales y escenarios sintéticos inspirados en el Customer Support Ticket Dataset de Kaggle. Es un experimento de ajuste fino pequeño (rango 8, cuatro capas) sobre un modelo de 1.5B parámetros, pensado para demostrar un flujo de trabajo de LoRA en local con MLX.
+El adaptador se entrenó con 1.526 respuestas de asistente preparadas a partir de 1.200 conversaciones, combinando ejemplos manuales y escenarios sintéticos informados por el *Customer Support Ticket Dataset* de Kaggle. La versión "Expanded v3" continuó el entrenamiento desde "Clean v2" durante 144 actualizaciones adicionales (batch size 2), incorporando 240 respuestas de 40 diálogos sintéticos nuevos en inglés y 48 ejemplos de replay.
 
-Su relevancia es limitada pero ilustrativa: muestra cómo adaptar un modelo pequeño cuantizado a 4 bits para una tarea vertical concreta en un Mac, con un coste de entrenamiento bajo y un despliegue trivial mediante `mlx-lm`. No obstante, el repositorio no incluye pesos del modelo base, herramientas en vivo ni datos de entrenamiento.
+Su relevancia es limitada y experimental: se trata de un artefacto de demostración con 0 descargas en el momento de redactar esta ficha, sin licencia declarada y con un modelo base de solo 1,5B parámetros cuantizado a 4 bits. Resulta útil como ejemplo reproducible de fine-tuning LoRA con MLX y como componente de una aplicación mayor (ProductMind AI) que añade recuperación de información, memoria conversacional y herramientas externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2.5-1.5B-Instruct) con adaptador LoRA MLX |
-| Parametros totales | 1.5B en el modelo base; rango LoRA 8 en 4 capas |
+| Arquitectura | LoRA sobre Qwen2.5-1.5B-Instruct (transformer decoder-only) en formato MLX; adaptador de rango 8 aplicado en 4 capas |
+| Parametros totales | 1.500 millones en el modelo base (Qwen2.5-1.5B-Instruct); el adaptador LoRA añade un número no especificado de parámetros entrenables |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits en el modelo base (`Qwen2.5-1.5B-Instruct-4bit`) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | No disponible en la información proporcionada (depende del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | El adaptador se distribuye para el base cuantizado a 4 bits; no se especifican otros formatos |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | No disponible |
-| Formato de pesos | Adaptador MLX (requiere pesos base MLX 4-bit) |
+| Formato de pesos | Adaptador MLX-LM (no safetensors ni GGUF); requiere el base `mlx-community/Qwen2.5-1.5B-Instruct-4bit` revisión `8b403126fc14f14cfc99bb4cfa72ecbc129ea677` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `mlx-community/Qwen2.5-1.5B-Instruct-4bit`, un Qwen2.5-1.5B-Instruct cuantizado a 4 bits para ejecución con MLX en Apple Silicon. El ajuste es un LoRA de rango 8 aplicado a cuatro capas del transformer. El entrenamiento utilizó 1.526 respuestas del asistente derivadas de 1.200 conversaciones, con ejemplos preparados manualmente y escenarios sintéticos basados en el Customer Support Ticket Dataset de Kaggle.
+El adaptador emplea LoRA de rango 8 sobre cuatro capas del transformer Qwen2.5-1.5B-Instruct, cargado en MLX con cuantización a 4 bits del modelo base. El entrenamiento se realizó con `mlx-lm==0.32.2` en Apple Silicon. Se generaron 1.526 respuestas de asistente a partir de 1.200 conversaciones, mezclando ejemplos preparados manualmente con escenarios sintéticos derivados del *Customer Support Ticket Dataset*.
 
-La selección de checkpoint se hizo por validación, eligiendo la continuación de 32 pasos con tasa de aprendizaje 0,00002 y tamaño de batch 1. No se menciona RLHF, DPO ni otras técnicas de alineación adicionales. El repositorio incluye un SHA-256 del adaptador (`ca80322b8319c470411771d93f553998bfbb9d8ce4016a271d92ad56404af690`) para verificación de integridad.
+La validación seleccionó la continuación en el paso 32 con una tasa de aprendizaje de 0,00002 y batch size de 2. La variante "Expanded v3" partió de "Clean v2" y realizó 144 actualizaciones adicionales con batch size 2, usando 240 respuestas procedentes de 40 diálogos sintéticos en inglés y 48 ejemplos de replay. No se documenta uso de RLHF o DPO, ni datos sobre el número exacto de tokens vistos durante el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a atención al cliente.
-- Respuesta condicionada a una referencia proporcionada en el mensaje de sistema (modo reference-assisted).
-- Formato de conversación multi-turno mediante plantilla de chat de Qwen2.5.
-- Posible salida en formato JSON de herramientas, según la evaluación del autor (se menciona "tool JSON parsing").
-- No incluye herramientas en vivo, índice de búsqueda ni base de datos de clientes.
-- Capacidad multilingüe limitada al inglés declarado.
-- No se documentan capacidades de visión, audio, razonamiento extendido ni modo de pensamiento.
+- Generación de texto en inglés para consultas de atención al cliente sobre el escenario ficticio NovaTech.
+- Respuesta condicionada a una referencia explícita en el mensaje de sistema (patrón RAG ligero en el *prompt*).
+- Formato de chat conversacional mediante la plantilla del modelo base Qwen2.5-Instruct.
+- Soporte implícito de razonamiento básico y seguimiento de instrucciones heredado del modelo base Qwen2.5-1.5B-Instruct.
+- La evaluación reportada en la model card corresponde a la aplicación ProductMind AI en su conjunto (con recuperación, memoria, cálculos, comprobación de respuestas y seis herramientas), no al adaptador de forma aislada.
 
 ## Casos de uso
 
-- Demostración local de atención al cliente en Apple Silicon: cargar el adaptador con `mlx-lm` y responder consultas de un catálogo o manual de referencia ficticio (por ejemplo, ubicación de un punto de reciclaje) usando solo la referencia del mensaje de sistema.
-- Prototipado de asistentes de soporte con recuperación aumentada (RAG) en Mac: el adaptador puede condicionarse a fragmentos de documentación inyectados en el prompt, útil para validar pipelines antes de pasar a modelos mayores.
-- Evaluación de técnicas LoRA de bajo coste: sirve como referencia reproducible para medir el efecto de un LoRA de rango 8 sobre un modelo de 1.5B cuantizado a 4 bits.
-- Generación de respuestas estructuradas en JSON para integraciones de tickets: el autor reporta parsing de JSON de herramientas en su evaluación, lo que permite probar extracción de campos en un flujo de soporte.
-- Formación y docencia: ejemplo práctico de ajuste fino con MLX y `huggingface_hub` para explicar cuantización, adaptadores y evaluación por coincidencia normalizada.
-- Pruebas de regresión de prompts: banco de pruebas para comparar respuestas antes y después de un ajuste LoRA sobre el mismo modelo base.
+- Demostración reproducible de fine-tuning LoRA con MLX en Apple Silicon: el repositorio sirve como referencia práctica para entrenar y desplegar adaptadores LoRA sobre Qwen2.5-1.5B en un Mac, con hiperparámetros documentados (rango 8, 4 capas, LR 2e-5, batch 2).
+- Atención al cliente interna en inglés sobre información cerrada: el patrón de sistema "Answer in English using only the reference" permite construir bots que responden consultas sobre una base de conocimiento fija (ubicaciones, procedimientos, políticas), siempre que se les inyecte la información relevante en el *prompt*.
+- Base de evaluación de sistemas RAG en entornos de desarrollo: la aplicación asociada ProductMind AI añade recuperación, memoria y comprobación de respuestas, lo que permite medir la contribución del adaptador frente a un pipeline completo.
+- Prototipado de asistentes conversacionales de bajo coste en equipos con Mac: el modelo base 4-bit cabe en memoria unificada de un portátil Apple, con un tiempo medio local caliente de 0,515 segundos por turno en la aplicación evaluada.
+- Conversaciones multi-turno en inglés con memoria gestionada por la aplicación: el adaptador se apoya en la plantilla de chat Qwen2.5 y en la memoria conversacional implementada fuera del modelo.
+- Generación de respuestas con verificación en pipelines de demo: la aplicación reporta "0 replies containing unsupported claims" en el conjunto de 48 turnos evaluados, gracias a capas de comprobación externas.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una evaluación sobre 190 turnos asistidos por referencia procedentes de 150 conversaciones sintéticas de test:
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) para el adaptador en la información disponible. La única evaluación documentada es la de la aplicación ProductMind AI con Qwen2.5 1.5B (Expanded v3):
 
-| Metrica | Resultado |
-|---|---|
-| Coincidencia exacta tras normalizacion o parsing de JSON de herramientas | 178 / 190 |
-| Respuestas juzgadas correctas incluyendo redaccion equivalente | 182 / 190 |
-| Respuestas con afirmaciones no soportadas o totales erroneos | 4 / 190 |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Turnos respondidos correctamente | 46 de 48 (95,8%) | Medido sobre la aplicación completa con recuperación, memoria, cálculos y seis herramientas |
+| Respuestas con afirmaciones no respaldadas | 0 | Revisión manual sobre el conjunto de 48 turnos |
+| Tiempo medio local caliente por turno | 0,515 segundos | Medición local en Apple Silicon con la aplicación |
+| Tamaño del conjunto de evaluación | 48 turnos en inglés | Los primeros 36 se usaron para ajustar; los últimos 12 para selección |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La evaluación reportada usa historial grabado, no una aplicación en vivo.
+La model card advierte explícitamente de que estas cifras incluyen el sistema de recuperación, la memoria conversacional, los cálculos, las comprobaciones de respuesta y las seis herramientas externas, y que una muestra tan pequeña no permite establecer la precisión aislada del modelo ni su rendimiento en producción.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Apple Silicon (MLX no se ejecuta en GPU NVIDIA ni CPU x86 de forma nativa).
-- VRAM unificada estimada: alrededor de 1-2 GB para el modelo base de 1.5B en 4 bits más el adaptador; el consumo real depende de la longitud de contexto y del sistema.
-- Cabe en cualquier Mac con Apple Silicon (M1 o superior) con al menos 8 GB de memoria unificada.
-- Despliegue: `mlx-lm==0.32.2` y `huggingface_hub`, cargando el base con `snapshot_download` en la revisión `8b403126fc14f14cfc99bb4cfa72ecbc129ea677` y el adaptador con `adapter_path`.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma actual, al ser un adaptador MLX.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Hardware mínimo: Apple Silicon (M1 o superior) con suficiente memoria unificada para cargar el base cuantizado a 4 bits más el adaptador. El modelo 1.5B a 4 bits ocupa aproximadamente 1 GB de pesos, más el overhead de contexto y del runtime MLX.
+- No es ejecutable en GPU NVIDIA ni AMD: MLX solo funciona en Apple Silicon.
+- Cabe en Mac con 8 GB de memoria unificada como referencia práctica; se recomiendan 16 GB o más para conversaciones largas con recuperación y memoria.
+- Librería y dependencias: `mlx-lm==0.32.2` y `huggingface_hub`, según el ejemplo de la model card.
+- No se ofrecen alternativas de despliegue con vLLM, llama.cpp, Ollama o TGI para este adaptador, al estar en formato MLX.
+- Latencia reportada: 0,515 segundos por turno en caliente en la aplicación ProductMind AI. No se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento reportado |
 |---|---|---|---|---|---|
-| ProductMind-NovaTech-Qwen2.5-1.5B-MLX-LoRA | 1.5B (base) + LoRA r8 | No disponible | No disponible | Adaptador MLX sobre base 4-bit | Solo Apple Silicon, ingles, demo de soporte |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32K (segun documentacion publica de Qwen2.5) | Apache 2.0 (segun documentacion publica) | safetensors, GGUF, MLX | Modelo generalista, multilingue |
-| mlx-community/Qwen2.5-1.5B-Instruct-4bit | 1.5B | 32K (segun documentacion publica) | Apache 2.0 (segun documentacion publica) | MLX 4-bit | Base exacta del adaptador, sin ajuste de dominio |
-| Llama-3.2-1B-Instruct | 1B | 128K (segun documentacion publica) | Llama 3.2 Community License | safetensors, GGUF | Alternativa generalista en el mismo rango de tamano |
+| ProductMind NovaTech (adaptador MLX LoRA sobre Qwen2.5-1.5B-Instruct-4bit) | 1,5B base + adaptador | No disponible | No disponible | Hugging Face, solo base+adaptador en Apple Silicon | 46/48 turnos en la app completa; 0,515 s/turno |
+| Qwen2.5-1.5B-Instruct (base) | 1,5B | 32K en versión oficial, no confirmado en la información | Apache 2.0 en la versión oficial, no confirmado aquí | Hugging Face, múltiples formatos | No disponible en esta ficha |
+| `mlx-community/Qwen2.5-1.5B-Instruct-4bit` (base cuantizado) | 1,5B (4-bit) | Heredado del base | Heredada del base | Hugging Face | No disponible |
+| Otro LoRA específico para customer support en inglés sobre base 1.5B | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
 
-Los datos de contexto y licencia de los modelos comparables provienen de su documentacion publica y no de la informacion proporcionada en esta ficha; conviene verificarlos antes de usarlos en produccion.
+No se han identificado en la información proporcionada modelos comparables adicionales de la misma categoría (LoRA de atención al cliente sobre modelos pequeños). La comparación con versiones oficiales de Qwen2.5-1.5B-Instruct queda limitada por la ausencia de datos de benchmarks y de licencia en la ficha.
 
 ## Limitaciones y advertencias
 
-- No es un modelo independiente: requiere los pesos base `mlx-community/Qwen2.5-1.5B-Instruct-4bit` en la revision indicada y Apple Silicon.
-- No es un adaptador PEFT estandar; no se puede cargar con `peft` ni con frameworks basados en PyTorch.
-- La licencia no esta declarada en el repositorio; el uso comercial queda sujeto a la licencia del modelo base, que debe verificarse por separado.
-- Entrenado solo en ingles; no hay soporte multilingue documentado.
-- El caso de uso es una demo ficticia (NovaTech); no incluye herramientas en vivo, indice de busqueda ni base de datos de clientes.
-- La evaluacion reportada (182/190 correctas) usa historial grabado y escenarios sinteticos, no trafico real; 4 respuestas contenian afirmaciones no soportadas o totales erroneos.
-- Riesgo de alucinacion en hechos y argumentos de herramientas: el propio autor recomienda verificar antes de usar.
-- No se incluyen ejemplos de entrenamiento en el repositorio, lo que dificulta auditar sesgos o composicion del dataset.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- No es un modelo independiente ni un adaptador PEFT: requiere los pesos base `mlx-community/Qwen2.5-1.5B-Instruct-4bit` en la revisión `8b403126fc14f14cfc99bb4cfa72ecbc129ea677` y obligatoriamente Apple Silicon.
+- Licencia no declarada: no se puede confirmar su uso comercial. La ficha no especifica la licencia ni del adaptador ni la del modelo base en el contenido disponible.
+- Idiomas: solo inglés. No se documenta soporte multilingüe.
+- Escenario ficticio: el adaptador está entrenado sobre datos de un caso de "customer support demo" ficticio (NovaTech). Su utilidad fuera de ese dominio es dudosa.
+- Las métricas de rendimiento (95,8% en 46 de 48 turnos) corresponden a la aplicación completa con recuperación, memoria y herramientas, no al modelo aislado.
+- Tamaño de conjunto de evaluación muy reducido (48 turnos) y con riesgo de sobreajuste: los primeros 36 turnos se usaron para ajustar antes de medir, y solo los últimos 12 quedaron reservados para selección.
+- Riesgo elevado de alucinación del modelo base 1.5B a 4 bits en ausencia de referencia explícita en el *prompt*; la model card sugiere un patrón de "Answer in English using only the reference".
+- Trazabilidad limitada: 0 descargas y una única interacción ("like") en el momento de redactar esta ficha. Es un artefacto experimental no adoptado.
+- El adaptador se entrenó con datos sintéticos y ejemplos manuales del autor; no se han publicado detalles sobre sesgos, composición demográfica del dataset ni auditorías externas.
+- SHA-256 del adaptador: `85e29dbe145d4e42f1c0e960d5c0ccfc051f2205f1a42a0619ce51aebb91a299`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anirudha533/ProductMind-NovaTech-Qwen2.5-1.5B-MLX-LoRA
-- Modelo base: https://huggingface.co/mlx-community/Qwen2.5-1.5B-Instruct-4bit
-- Dataset de referencia citado: https://www.kaggle.com/datasets/suraj520/customer-support-ticket-dataset
-- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
+- Modelo en Hugging Face: https://huggingface.co/anirudha533/ProductMind-NovaTech-Qwen2.5-1.5B-MLX-LoRA
+- Modelo base cuantizado: https://huggingface.co/mlx-community/Qwen2.5-1.5B-Instruct-4bit
+- Aplicación ProductMind AI (código, herramientas y datos de recuperación): https://github.com/anirudha533/Product-Mind-AI
+- Dataset de referencia: https://www.kaggle.com/datasets/suraj520/customer-support-ticket-dataset

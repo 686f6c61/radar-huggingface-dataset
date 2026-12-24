@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Catalyst-Qwen4-35B-A3B-abliterated-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Kahlzarg/Catalyst-Qwen4-35B-A3B-abliterated. Por el nombre se infiere que se trata de una variante "abliterated" (con las capas de rechazo suprimidas) de un modelo Qwen de cuarta generacion con arquitectura MoE de 35B de parametros totales y aproximadamente 3B activos por token. El repositorio contiene unicamente los pesos cuantizados en formato GGUF, pensados para su uso con llama.cpp y derivados.
+Catalyst-Qwen4-35B-A3B-abliterated-i1-GGUF es una coleccion de cuantizaciones GGUF, generadas con imatrix y pesos ponderados por mradermacher, del modelo Kahlzarg/Catalyst-Qwen4-35B-A3B-abliterated. Se trata de un modelo MoE (mezcla de expertos) de la familia Qwen4 con 35 000 millones de parametros nominales y 3 000 millones activos por token, segun la nomenclatura A3B, y con los metadatos del Hub indicando 56.376.690.560 parametros totales en los pesos completos. El autor lo etiqueta como abliterated y uncensored, es decir, con las direcciones de rechazo eliminadas mediante tecnicas de abliteracion, y lo orienta a casos de ciberseguridad y conversacion general.
 
-La relevancia de esta publicacion es practica: ofrece versiones cuantizadas de un modelo MoE grande (el repo ocupa 89,3 GB) en un amplio rango de precisiones, desde IQ1_S hasta Q6_K, ademas de Q4_0 y Q4_1. Las cuantizaciones i1 (weighted/imatrix) suelen preservar mejor la calidad en bits bajos que las cuantizaciones estandar, lo que permite desplegar el modelo en hardware mas modesto.
+El interes practico de este repositorio es que ofrece el modelo en un rango amplio de niveles de cuantizacion, desde i1-IQ1_S (20,1 GB) hasta i1-Q5_K_M (41,6 GB), lo que permite desplegar un MoE de esta escala en hardware de consumo de gama alta y en servidores con una sola GPU. La arquitectura dispersa reduce el coste de inferencia respecto a un denso de parametros totales equivalentes, porque solo se activa una fraccion pequena de los expertos en cada token.
 
-No se dispone de model card detallada ni de informacion sobre entrenamiento, licencia o idiomas; los datos disponibles se limitan a metadatos del Hub y a la lista de cuantizaciones incluidas.
+El modelo se publica bajo licencia Apache 2.0, en formato GGUF y safetensors, con la libreria transformers en los metadatos. La model card indica que es un modelo de vision y que los ficheros mmproj, si existen, se encuentran en el repositorio de cuantizaciones estaticas. El repositorio acumula 5238 descargas y fue creado el 21 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del sufijo A3B; detalles no disponibles) |
-| Parametros totales | 56.376.690.560 (metadatos Hub) |
-| Parametros activos | Aproximadamente 3B (inferido del nombre "A3B"; no confirmado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer MoE (tag qwen4_moe, moe); detalles de capas, numero de expertos y mecanismo de atencion no disponibles |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B nominales segun el nombre |
+| Parametros activos | 3B (segun la nomenclatura A3B del nombre) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1 con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M; tambien se listan variantes estaticas en el repo companion |
+| Idiomas soportados | Ingles (tag en); resto no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizado) y safetensors en el modelo base; repo de 687,6 GB con todos los ficheros |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo indica una arquitectura Mixture of Experts con 35B de parametros totales y aproximadamente 3B activos por token, aunque no se proporcionan detalles sobre numero de expertos, dimensiones de capas, atencion o mecanismos de enrutamiento. El sufijo "abliterated" hace referencia a una tecnica de edicion de pesos que suprime las direcciones de activacion asociadas al rechazo, lo que modifica el comportamiento del modelo respecto al original.
+El modelo base es un transformer de mezcla de expertos de la familia Qwen4, segun los tags qwen4_moe y moe de la model card. La nomenclatura 35B-A3B indica aproximadamente 35 000 millones de parametros totales y 3 000 millones activos por token, con los metadatos del Hub reportando 56,37 mil millones en el checkpoint completo. Este patron disperso hace que el coste de computo por token se acerque al de un modelo denso de 3B mientras la capacidad parametrica almacenada es mucho mayor.
 
-Las cuantizaciones se han generado con el metodo i1 (weighted/imatrix) de llama.cpp, que utiliza una matriz de importancia calculada sobre un corpus de calibracion para asignar bits de forma no uniforme entre tensores. No hay informacion sobre el dataset de calibracion, el numero de tokens de entrenamiento del modelo base ni sobre si se aplico RLHF, DPO u otras tecnicas de alineacion.
+Sobre el entrenamiento no hay informacion en la tarjeta: no se indica numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o entrenamiento por refuerzo. La unica informacion relevante sobre el proceso es que el checkpoint ha sido objeto de abliteration, una tecnica que identifica y sustrae las direcciones de activacion asociadas al rechazo, lo que elimina total o parcialmente las negativas del modelo ante peticiones sensibles. El repositorio de mradermacher aplica cuantizacion i1 con ficheros imatrix generados a partir del modelo base, orientada a preservar la calidad en cuantizaciones de baja precision.
+
+La model card indica que el modelo es multimodal de vision, con ficheros mmproj disponibles en el repositorio de cuantizaciones estaticas. No se detalla la arquitectura del codificador visual ni la resolucion de entrada.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag "conversational").
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Razonamiento y generacion de codigo: no confirmado por la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
-- Al ser una variante abliterated, previsiblemente presenta una tasa reducida de rechazos ante solicitudes que el modelo original rechazaria; no hay evaluaciones publicadas que lo confirmen.
+- Generacion de texto conversacional en ingles, con etiquetas de chat y modo conversacional segun los tags de la tarjeta.
+- Capacidad multimodal de vision segun la model card (requiere el fichero mmproj del repo estatico para el proyector visual en llama.cpp).
+- Comportamiento uncensored y abliterated: reduce el rechazo en dominios sensibles, lo que la tarjeta vincula explicitamente con ciberseguridad.
+- Arquitectura MoE con activacion dispersa: 3B activos sobre 35B nominales, lo que da mas capacidad parametrica almacenada a coste de inferencia reducido.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles; no disponible informacion sobre otros idiomas.
+- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: las cuantizaciones IQ4_XS o Q4_K_M permiten ejecutar un modelo MoE de 35B totales en GPUs consumer con 24 GB de VRAM, aprovechando que solo se activan aproximadamente 3B parametros por token.
-- Despliegue en servidores con llama.cpp: el formato GGUF es directamente compatible con llama.cpp, llama-server y Ollama, lo que facilita la integracion en entornos sin soporte nativo para safetensors.
-- Experimentacion con modelos sin filtros de rechazo: la variante abliterated es adecuada para investigacion sobre comportamiento, seguridad y alineacion en entornos controlados.
-- Chat conversacional de proposito general: el tag "conversational" sugiere uso en dialogos multi-turno, aunque no se especifica la longitud de contexto soportada.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 24 variantes de cuantizacion, lo que permite estudiar el impacto de la precision en la calidad de salida sobre un mismo modelo base.
-- Prototipado de aplicaciones con API compatible con OpenAI: el tag "endpoints_compatible" indica que puede servirse a traves de endpoints compatibles con el formato de OpenAI.
-- Fine-tuning o destilacion sobre el modelo cuantizado: no recomendado en GGUF; seria necesario partir del modelo original en safetensors.
+- Analisis de seguridad ofensiva y auditoria de codigo: el checkpoint esta marcado como cybersecurity y abliterated, por lo que responde a peticiones sobre tecnicas, payloads y analisis de vulnerabilidades que un modelo alineado rechazaria. Se usa como asistente local en laboratorios de pentesting aislados.
+- Evaluacion de robustez y red teaming de modelos: como modelo con los filtros de rechazo eliminados sirve de referencia para medir la eficacia de guardrails y clasificadores de contenido en un pipeline de seguridad.
+- Inferencia local en estaciones de trabajo de gama alta: las cuantizaciones i1-Q4_K_M (36,7 GB) e i1-Q4_K_S (35,3 GB) caben en GPU de 48 GB y permiten ejecutar un MoE de 56B en una sola maquina con llama.cpp o LM Studio, sin depender de la nube.
+- Servicio de chat en ingles con privacidad de datos: al ejecutarse en hardware propio con GGUF, los prompts no salen de la infraestructura, lo que encaja en casos con datos sensibles que no pueden enviarse a APIs externas.
+- Investigacion sobre cuantizacion de MoE: el repositorio publica 22 variantes de cuantizacion con imatrix, lo que permite comparar perdida de calidad frente a tamano en un rango de 20,1 GB a 41,6 GB y validar tecnicas de cuantizacion sobre arquitecturas dispersas.
+- Analisis de imagenes con el proyector visual: la model card indica que es un modelo de vision; con el mmproj correspondiente del repo estatico se pueden procesar imagenes junto con texto en tareas de descripcion y extraccion de informacion.
+- Generacion de texto en entornos con VRAM limitada: con cuantizaciones IQ2 o Q3 (22-31 GB) es viable usar el modelo en GPUs de 24 GB mediante offload parcial de capas, sacrificando calidad para mantener el modelo en memoria.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +56,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun cuantizacion y tamano del repo de 89,3 GB en total):
-  - IQ1_S / IQ2_XXS: aproximadamente 10-14 GB.
-  - Q3_K_M / IQ3_M: aproximadamente 17-20 GB.
-  - Q4_K_M / IQ4_XS: aproximadamente 21-25 GB.
-  - Q5_K_M: aproximadamente 26-30 GB.
-  - Q6_K: aproximadamente 30-35 GB.
-  - Las estimaciones son orientativas; no se proporcionan cifras oficiales.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4; A100 40/80 GB o H100 para Q5/Q6 y contextos largos.
-- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4 o inferiores; en GPUs de 16 GB solo con cuantizaciones IQ2/IQ3.
-- Opciones de despliegue: llama.cpp, llama-server, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. No es compatible con vLLM ni TGI en formato GGUF sin conversion.
-- Latencia y throughput: no disponibles. Al ser MoE con aproximadamente 3B activos, el throughput por token deberia ser sustancialmente mayor que el de un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia, orientativa segun el tamano del fichero GGUF mas el contexto en KV cache:
+  - i1-IQ1_S (20,1 GB) e i1-IQ1_M (20,9 GB): utiles sobre todo con offload parcial en GPUs de 24 GB.
+  - i1-IQ2_XXS a i1-IQ2_M (22,2-24,4 GB): ajustan al limite en RTX 3090/4090 de 24 GB con contexto corto.
+  - i1-Q3_K_S a i1-IQ3_M (27,9-28,2 GB): requieren 32 GB o mas, o particion con offload.
+  - i1-IQ4_XS (31,6 GB) e i1-Q4_0 (32,7 GB): entorno típico de RTX A6000 de 48 GB o dos GPU de 24 GB.
+  - i1-Q4_K_S (35,3 GB) e i1-Q4_K_M (36,7 GB): recomendados por el autor; encajan en GPU de 48 GB y, con offload, en dos de 24 GB.
+  - i1-Q5_K_S (40,8 GB) e i1-Q5_K_M (41,6 GB): requieren 48 GB dedicados o mas.
+- GPU recomendadas: una RTX 4090 o 3090 para las cuantizaciones mas bajas; una RTX A6000 de 48 GB o dos RTX 4090 para Q4_K_M; A100 de 80 GB o H100 para Q5 y contextos largos. El modelo activa solo 3B parametros por token, por lo que el cuello de botella es la memoria, no el computo.
+- Cabe en GPU de consumo: si, en las cuantizaciones IQ1, IQ2 e IQ3 con contexto reducido en tarjetas de 24 GB, y con holgura en la A6000 de 48 GB para los niveles Q4.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio para los GGUF; vLLM y TGI si se usan los safetensors del modelo base. El repo etiqueta endpoints_compatible y llama a transformers en los metadatos del base.
+- Latencia y throughput estimados: no disponible. No hay datos publicados en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Catalyst-Qwen4-35B-A3B-abliterated-i1-GGUF | 56,4B totales (aprox. 3B activos) | No disponible | No disponible | GGUF | Hugging Face |
-| Kahlzarg/Catalyst-Qwen4-35B-A3B-abliterated | No disponible | No disponible | No disponible | safetensors (presumible) | Hugging Face |
-| Modelos Qwen MoE de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible |
+La informacion disponible no incluye benchmarks ni datos de modelos comparables de la misma familia Qwen4. A continuacion se resume la unica comparacion documentada, entre este repo y el checkpoint base y su repo de cuantizaciones estaticas:
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+| Modelo | Tipo | Tamano en disco | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mradermacher/Catalyst-Qwen4-35B-A3B-abliterated-i1-GGUF | MoE 35B-A3B, GGUF cuantizado, vision | 22 variantes de 20,1 a 41,6 GB | apache-2.0 | Hugging Face, 5238 descargas |
+| Kahlzarg/Catalyst-Qwen4-35B-A3B-abliterated | MoE 35B-A3B, checkpoint base en safetensors | no disponible | apache-2.0 | Hugging Face |
+| mradermacher/Catalyst-Qwen4-35B-A3B-abliterated-GGUF | Cuantizaciones estaticas, GGUF | no disponible | apache-2.0 | Hugging Face (repo companion, incluye mmproj) |
+| Otros MoE densos de 30-60B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La variante abliterated elimina mecanismos de rechazo, lo que aumenta el riesgo de generar contenido danino o inapropiado; no es adecuada para aplicaciones de cara al publico sin capas de moderacion adicionales.
-- Riesgo de alucinacion: no evaluado; los modelos cuantizados en bits bajos (IQ1, IQ2) degradan notablemente la calidad y aumentan la incoherencia.
-- Las cuantizaciones IQ1_S e IQ2_XXS pueden producir salidas degeneradas; se recomienda Q4_K_M o superior para uso en produccion.
-- No se especifica la licencia del modelo base ni de las cuantizaciones; antes de un uso comercial es imprescindible verificar la licencia del modelo original Kahlzarg/Catalyst-Qwen4-35B-A3B-abliterated y de la familia Qwen subyacente.
-- No hay informacion sobre sesgos, idiomas soportados ni longitud de contexto; el comportamiento multilingue no esta garantizado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria de la calidad de las cuantizaciones.
-- El modelo base no ha sido publicado por el equipo de Qwen; se trata de un derivado de terceros sin garantias de fidelidad respecto al original.
+- El modelo ha sido abliterated y etiquetado como uncensored y not-for-all-audiences. Es esperable que genere contenido sensible, ofensivo o potencialmente danino que los modelos alineados rechazan; no debe exponerse directamente a usuarios sin filtros y moderacion adicionales.
+- La licencia Apache 2.0 cubre el artefacto publicado, pero la eliminacion de los filtros de rechazo desplaza la responsabilidad legal y etica sobre el contenido generado al despliegue que lo utilice.
+- Solo se declara ingles como idioma soportado; el rendimiento en castellano u otros idiomas no esta documentado y puede degradarse.
+- No hay informacion sobre el dataset de entrenamiento ni sobre el proceso de alineacion original, por lo que no se pueden evaluar sesgos sistematicos ni el impacto de la abliteration sobre tareas benignas.
+- Riesgo de alucinacion: no disponible. No hay benchmarks publicados en la informacion proporcionada.
+- La longitud de contexto no esta documentada; usar contextos largos con las cuantizaciones mas agresivas (IQ1/IQ2) multiplica el consumo de KV cache y acentua la perdida de calidad.
+- Las cuantizaciones de 1 y 2 bits (IQ1_S, IQ1_M, IQ2_*, Q2_K_S) tienen calidad muy reducida segun las propias notas del autor; no se recomiendan para produccion.
+- La model card afirma que es un modelo de vision, pero la arquitectura del codificador visual y los requisitos de los ficheros mmproj no estan documentados en este repo.
+- El repositorio ocupa 687,6 GB por la suma de todas las variantes; descargar el conjunto completo desde este repo es inviable en la mayoria de entornos, por lo que conviene seleccionar una sola cuantizacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Catalyst-Qwen4-35B-A3B-abliterated-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Catalyst-Qwen4-35B-A3B-abliterated-i1-GGUF
 - Modelo base: https://huggingface.co/Kahlzarg/Catalyst-Qwen4-35B-A3B-abliterated
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Catalyst-Qwen4-35B-A3B-abliterated-GGUF
+- Vista general y lista de descargas: https://hf.tst.eu/model#Catalyst-Qwen4-35B-A3B-abliterated-i1-GGUF
+- Guia de uso de GGUF referenciada por el autor: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -1,90 +1,89 @@
 # BrnCorp/wwt-parakeet-v2-en-npu-mediatek
 
 ## Resumen
+wwt-parakeet-v2-en-npu-mediatek es un paquete de reconocimiento automatico del habla (ASR) en ingles derivado del modelo nvidia/parakeet-tdt-0.6b-v2, convertido por BrnCorp.ie para ejecutarse en la NPU de MediaTek mediante LiteRT. Su proposito concreto es servir como motor de transcripcion offline en la aplicacion Android "What was that?" (BrnCorp.ie), orientada a transcribir llamadas y reuniones sin que los datos salgan del telefono.
 
-wwt-parakeet-v2-en-npu-mediatek es un paquete de reconocimiento automatico del habla (ASR) en ingles, empaquetado por BrnCorp.ie para su aplicacion Android "What was that?", orientada a transcripcion offline de llamadas y reuniones. El modelo no es un entrenamiento nuevo: es una conversion del modelo base nvidia/parakeet-tdt-0.6b-v2 (arquitectura FastConformer-TDT de NVIDIA, aproximadamente 0.6 mil millones de parametros) a formato LiteRT para ejecucion en la NPU de MediaTek, con compilacion en el propio telefono en el primer uso.
+No se trata de un modelo nuevo: los pesos son los del modelo base, sin entrenamiento adicional, almacenados en fp16 o int8 y reempaquetados para inferencia en dispositivo con LiteRT/sherpa-onnx. El paquete ocupa 1,28 GB comprimido y va dirigido al entorno de ejecucion MediaTek con SoCs Dimensity 9300, 9400 o 9500 y 8 GB de RAM o mas.
 
-El paquete se distribuye como un ZIP de 1,28 GB que la aplicacion descarga y verifica mediante sha256. Su relevancia radica en que demuestra la viabilidad de ejecutar un modelo ASR de calidad competitiva completamente en local sobre hardware movil, sin enviar audio a la nube, con un rendimiento medido de 26-30 veces tiempo real y un WER del 6,8 % en FLEURS ingles (20 clips) en condiciones limpias.
+La relevancia actual es que ilustra la tendencia de despliegue on-device: un modelo TDT de 0,6 mil millones de parametros ejecutandose en la NPU de un movil a 26-30 veces tiempo real, con 6,8 % de WER en FLEURS en limpio, sin dependencia de la nube.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer-TDT (heredada de nvidia/parakeet-tdt-0.6b-v2) |
-| Parametros totales | ~0,6 mil millones (0.6B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible en detalle; derivada de nvidia/parakeet-tdt-0.6b-v2 (familia Parakeet con decodificacion TDT, Token-and-Duration Transducer) |
+| Parametros totales | 0,6 mil millones (0.6b, segun nombre del modelo base) |
+| Parametros activos | No aplica; no es un modelo MoE |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp16 e int8 (almacenamiento de pesos) |
+| Tipos de cuantizacion | fp16 o int8 (almacenamiento de pesos) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | LiteRT (paquete .zip con artefactos compilados; base en sherpa-onnx) |
+| Formato de pesos | LiteRT / sherpa-onnx, empaquetados en wwt-parakeet-v2-en-npu.zip (1,28 GB) |
+| Runtime | LiteRT en NPU MediaTek; compilacion parcial en el dispositivo en el primer uso |
+| Plataforma | Android, MediaTek Dimensity 9300 / 9400 / 9500, 8 GB de RAM o mas |
+| Modelo base | nvidia/parakeet-tdt-0.6b-v2 |
+| Tamano del repo | 2,6 GB |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura TDT (Token-and-Duration Transducer) de la familia Parakeet de NVIDIA, con 0,6 mil millones de parametros, orientada a transcripcion automatica del habla. La informacion disponible no detalla matriz de atencion, capas ni configuracion interna del encoder, y no se especifican tokens de entrenamiento ni composicion del dataset del modelo original.
 
-El modelo deriva directamente de nvidia/parakeet-tdt-0.6b-v2, un modelo ASR basado en FastConformer con decodificacion TDT (Token-and-Duration Transducer). La conversion realizada por BrnCorp.ie no implica reentrenamiento: los pesos son los del modelo base, almacenados en fp16 o int8, y reempaquetados para inferencia on-device mediante LiteRT y sherpa-onnx. La compilacion para la NPU de MediaTek se realiza en el dispositivo durante el primer uso.
-
-El modelo base fue entrenado por NVIDIA sobre datos en ingles; la model card advierte que la salida puede aparecer en minusculas y sin puntuacion en aquellos casos en que el modelo base fue entrenado con texto normalizado. No se proporcionan detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo fases de RLHF o DPO, por lo que esos datos deben considerarse no disponibles en esta ficha.
+No se realizo entrenamiento adicional: la conversion consistio en adaptar los pesos del modelo base a LiteRT/sherpa-onnx, en fp16 o int8, para ejecucion en dispositivo. Como consecuencia, la salida puede aparecer en minusculas y sin puntuacion cuando el modelo base trabaja con texto normalizado. La innovacion practica del paquete es la compilacion parcial del grafo en la propia NPU del telefono durante el primer uso y el empaquetado verificable por sha256 (`e17dea1a5d872ec3e2681b196521e91c99fbd53e6a724f14f0709d6fa0e477eb`).
 
 ## Capacidades
-
-- Reconocimiento automatico del habla en ingles (transcripcion de audio a texto).
-- Transcripcion offline en el dispositivo, sin conexion a red ni envio de datos a servidores.
-- Ejecucion acelerada en NPU de MediaTek (Dimensity 9300, 9400 y 9500) mediante LiteRT.
-- Rendimiento medido de 26-30 veces tiempo real en hardware compatible.
-- Salida en texto normalizado (posiblemente en minusculas y sin puntuacion).
-- No se documentan capacidades de traduccion, diarizacion de hablantes, tool calling, agentes ni procesamiento multimodal mas alla del audio.
+- Transcripcion de voz a texto en ingles, en modo offline, sobre llamadas y reuniones.
+- Ejecucion en NPU de MediaTek dentro de la aplicacion Android "What was that?".
+- Rendimiento medido de 6,8 % WER en audio limpio y 7,3 % WER en banda telefonica (FLEURS en, 20 clips).
+- Velocidad de 26-30 veces tiempo real en la NPU objetivo.
+- Procesamiento local sin salida de datos del dispositivo.
+- No se documenta soporte de tool calling, agentes, razonamiento multimodal ni otros idiomas distintos del ingles.
 
 ## Casos de uso
-
-- Transcripcion de llamadas telefonicas offline: la aplicacion "What was that?" usa el modelo para convertir grabaciones de llamadas en texto sin salir del dispositivo, lo que es adecuado por la privacidad del contenido y por el rendimiento de 26-30x tiempo real.
-- Actas de reuniones en el movil: el modelo permite transcribir reuniones grabadas con el telefono en ingles directamente en el dispositivo, eliminando la dependencia de servicios en la nube y los costes asociados.
-- Notas de voz personales: transcripcion de grabaciones de voz para convertirlas en texto buscable, aprovechando la ejecucion local y la ausencia de cuota de uso.
-- Accesibilidad para personas con dificultades auditivas: subtitulado diferido de audio grabado en ingles en el propio telefono, sin necesidad de conectividad.
-- Integracion en aplicaciones Android de terceros: el paquete LiteRT puede integrarse en apps que necesiten ASR embebido en dispositivos MediaTek de gama alta con 12 GB de RAM o mas.
-- Procesamiento por lotes en movilidad: transcripcion de archivos de audio almacenados en el dispositivo (entrevistas, clases, podcasts) en entornos sin cobertura.
+- Transcripcion de llamadas telefonicas en Android: el paquete esta pensado para grabar y transcribir llamadas con la calidad de banda telefonica medida (7,3 % WER a 8 kHz aproximados), funcionando sin conexion y con los datos permaneciendo en el telefono.
+- Actas de reuniones en el dispositivo: la aplicacion puede transcribir reuniones en tiempo real gracias a los 26-30x tiempo real en NPU, sin subir audio a servidores externos.
+- Notas de voz privadas: usuarios que graban dictados en ingles pueden obtener transcripciones instantaneas sin dependencias de servicios de terceros.
+- Integracion en aplicaciones Android de terceros con LiteRT: desarrolladores que necesiten un motor ASR ingles de 0,6 B de parametros pueden empaquetar este zip e invocar la NPU MediaTek.
+- Subtitulado o transcripcion de contenido grabado en movil: procesar archivos de audio en lote para generar texto con un WER en torno al 7 % en condiciones limpias.
+- Escenarios sin conectividad (viajes, zonas sin cobertura, entornos con requisitos de confidencialidad): al ser offline y ejecutarse en NPU, no requiere red ni servidor.
 
 ## Benchmarks y rendimiento
+Los unicos datos publicados en la informacion disponible son los del autor, medidos en FLEURS (ingles, 20 clips):
 
-| Benchmark | Resultado | Contexto |
-|---|---|---|
-| FLEURS en (20 clips) | 6,8 % WER | Audio limpio |
-| FLEURS en (20 clips) | 7,3 % WER | Banda telefonica |
-| Velocidad | 26-30x tiempo real | NPU MediaTek Dimensity 9300/9400/9500 |
+| Prueba | Resultado |
+|---|---|
+| FLEURS en, WER audio limpio | 6,8 % |
+| FLEURS en, WER banda telefonica | 7,3 % |
+| Velocidad en NPU MediaTek | 26-30x tiempo real |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+No se han publicado comparativas con otros modelos ni resultados en MMLU, HumanEval o GSM8K (no aplican a un modelo ASR).
 
 ## Requisitos de hardware
-
-- VRAM/RAM: el modelo base tiene ~0,6B parametros; en fp16 ocupa aproximadamente 1,2 GB y en int8 unos 0,6 GB. El paquete ZIP distribuido pesa 1,28 GB.
-- Hardware objetivo: NPU de MediaTek en SoC Dimensity 9300, 9400 y 9500, con 12 GB de RAM o mas en el dispositivo.
-- No esta disenado para GPU de escritorio ni para consumer GPU convencionales; el formato LiteRT y la compilacion para NPU de MediaTek son especificos de Android.
-- Despliegue: mediante LiteRT y sherpa-onnx en Android; la compilacion para la NPU se realiza en el telefono en el primer uso.
-- Latencia y throughput: 26-30 veces tiempo real segun la medicion del autor en FLEURS en.
+- NPU MediaTek en SoC Dimensity 9300, 9400 o 9500 (requisito explicito del autor).
+- Al menos 8 GB de RAM en el dispositivo.
+- 1,28 GB de almacenamiento para el paquete `wwt-parakeet-v2-en-npu.zip`, ademas del espacio temporal para la compilacion en primer uso.
+- Compilacion parcial en la NPU durante el primer uso; no se especifica el tiempo de compilacion.
+- No cabe ni esta soportado en GPU de escritorio ni en consumer GPU de NVIDIA/AMD; el runtime es LiteRT en Android.
+- Opciones de despliegue alternativas: sherpa-onnx (usado en la conversion); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Throughput estimado: 26-30 veces tiempo real; latencia absoluta no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| wwt-parakeet-v2-en-npu-mediatek | ~0,6B | en | LiteRT (NPU MediaTek) | CC-BY-4.0 | Conversion del base para Android |
-| nvidia/parakeet-tdt-0.6b-v2 | ~0,6B | en | safetensors (NeMo) | CC-BY-4.0 | Modelo base original de NVIDIA |
-| Whisper large-v3 (OpenAI) | ~1,55B | Multilingue | safetensors, GGUF | MIT | Mayor tamano y cobertura multilingue |
+| BrnCorp/wwt-parakeet-v2-en-npu-mediatek | 0,6 B | Ingles | No disponible | CC-BY-4.0 | NPU MediaTek, LiteRT |
+| nvidia/parakeet-tdt-0.6b-v2 (base) | 0,6 B | Ingles | No disponible | No disponible en la ficha | GPU NVIDIA / sherpa-onnx |
+| Otros ASR ingleses de 0,5-1 B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa con otros modelos ASR on-device para NPU de MediaTek no esta disponible en la informacion proporcionada.
+La comparativa se limita al modelo base, del que este paquete no modifica los pesos. No hay datos suficientes para comparar con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles; no hay capacidades multilingues.
-- La salida puede aparecer en minusculas y sin puntuacion, lo que puede requerir postprocesado en produccion.
-- Restringido a hardware MediaTek Dimensity 9300/9400/9500 con 12 GB de RAM o mas; no funciona en otros dispositivos.
-- La compilacion para la NPU ocurre en el primer uso, lo que introduce una latencia inicial y requiere espacio de almacenamiento adicional.
-- Al ser una conversion sin reentrenamiento, hereda los sesgos y errores del modelo base nvidia/parakeet-tdt-0.6b-v2.
-- Riesgo de alucinacion en audio con ruido, acentos no representados en el entrenamiento o solapamiento de voces; no se documentan metricas en esas condiciones.
-- La licencia CC-BY-4.0 exige atribucion a los autores del modelo base (NVIDIA) y al conversor (BrnCorp.ie) en usos derivados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopcion o mantenimiento continuado.
+- Solo ingles; no soporta otros idiomas.
+- La salida puede estar en minusculas y sin puntuacion por el texto normalizado del modelo base.
+- La conversion no anade entrenamiento: los errores del modelo base se heredan, y el WER medido (6,8-7,3 %) con solo 20 clips es una muestra pequena y no representativa de todos los dominios.
+- Restriccion fuerte de hardware: solo NPU MediaTek en Dimensity 9300/9400/9500 con 8 GB o mas de RAM; no sirve para otras plataformas.
+- La licencia CC-BY-4.0 exige atribucion a NVIDIA (modelo original) y a BrnCorp.ie (conversion y pruebas).
+- Al ser un paquete personal de un tercero con 0 descargas y 0 likes en el momento de la ficha, la madurez y el soporte de la comunidad no estan contrastados.
+- Requiere compilacion en el primer uso, lo que anade tiempo de arranque y consumo de recursos en el telefono.
+- No se documentan sesgos concretos del modelo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/BrnCorp/wwt-parakeet-v2-en-npu-mediatek
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
 - Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
-- Aplicacion "What was that?" de BrnCorp.ie: no disponible (no se proporciona URL en la informacion).

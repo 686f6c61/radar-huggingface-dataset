@@ -5,7 +5,7 @@
   "author": "Pawanpec",
   "url": "https://huggingface.co/Pawanpec/bge-m3-onnx-int8-ffn",
   "created_at": "2026-12-23T11:29:38.000Z",
-  "updated_at": "2026-12-23T11:41:58.000Z",
+  "updated_at": "2026-12-23T12:49:37.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",

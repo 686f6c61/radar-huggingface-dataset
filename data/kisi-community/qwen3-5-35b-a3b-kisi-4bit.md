@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-35B-A3B-kisi-4bit es una conversion de formato del checkpoint cuantizado a 4 bits `mlx-community/Qwen3.5-35B-A3B-4bit`, que a su vez deriva del modelo base Qwen/Qwen3.5-35B-A3B. El modelo original es un transformer de tipo mixture of experts (MoE) con 35.000 millones de parametros totales, unos 3.000 millones activos por token, 256 expertos y enrutamiento top-8. La conversion la publica kisi-community y empaqueta todos los pesos, el tokenizer, la plantilla de chat, los tokens de fin de turno y la torre de vision en un unico archivo `.kisi4` de 20,4 GB (formato KISI 4.3.2).
+Qwen3.5-35B-A3B-kisi-4bit es una redistribución en formato KISI (`.kisi4`, version 4.3.2) del checkpoint cuantizado en 4 bits de Qwen/Qwen3.5-35B-A3B publicada por la comunidad kisi-community. El modelo base es un mixture of experts de 35.000 millones de parámetros totales con unos 3.000 millones activos por token, 256 expertos y enrutado top-8, con torre de visión incluida. El archivo `.kisi4` pesa 20,4 GB y es una copia byte a byte del checkpoint MLX `mlx-community/Qwen3.5-35B-A3B-4bit` (los 2090 tensores de origen son idénticos, incluidos los 333 tensores de visión).
 
-La relevancia de esta ficha no esta en el modelo en si, sino en el formato: el archivo es una copia byte a byte del checkpoint MLX de 4 bits, con los 2090 tensores identicos (incluidos 333 tensores de vision), pero con cada tensor alineado a un limite de 64 bytes, lo que permite mapear el archivo directamente en memoria de GPU sin copias en tiempo de carga. En las mediciones del autor en un Apple M1 Max de 64 GB con el motor bihaba-serve, el tiempo de carga baja de 3,0-30,6 s a 0,24-0,30 s y la decodificacion mediana pasa de 91,7 a 95,2 tok/s, con salidas identicas en 9 de 9 ejecuciones.
-
-El caso de uso principal es la inferencia local en Apple Silicon con bihaba-serve 1.9.5 o superior. No es un modelo nuevo ni un fine-tuning: es un cambio de contenedor sobre una cuantizacion ya existente.
+Su relevancia es eminentemente de despliegue: empaqueta pesos, escalas, sesgos, tokenizador, plantilla de chat, tokens de fin de turno y torre de visión en un único archivo, con cada tensor alineado a un límite de 64 bytes. Eso permite a bihaba-serve mapear el fichero directamente en memoria de GPU en Apple Silicon, reduciendo la carga de 3,0-30,6 s (carpeta MLX sin alinear) a 0,24-0,30 s, con 0 tensores copiados en carga frente a 1244 de la carpeta MLX. No es un modelo nuevo ni un reentrenamiento: es el mismo modelo con otro contenedor de archivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture of experts (MoE), 256 expertos, top-8 |
-| Parametros totales | 35B |
+| Arquitectura | Mixture of experts (transformer) con torre de visión; 256 expertos, top-8 |
+| Parametros totales | 35B (modelo base); el repositorio indica 35B y ~3B activos |
 | Parametros activos | ~3B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, grupo 64 (QPACK) |
+| Tipos de cuantizacion | 4-bit affine, grupo 64 (QPACK), heredado del checkpoint MLX |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.kisi4` (KISI 4.3.2), archivo unico de 20,4 GB; derivado de safetensors MLX |
-
-Datos adicionales del archivo: SHA-256 `387d152e2779c33187076a3cb07635c6e4a6fa646d7272c41e8e805a200b4b64`; `value_root` `790ced7ad6b2330a2a95b0f1bb9c324a0a4c254c5c9680b18848eb46c916055f`; 2090 tensores copiados byte a byte, de los cuales 333 pertenecen a la torre de vision. No incluye estados de system prompt ni autotest embebido.
+| Licencia | apache-2.0 |
+| Formato de pesos | KISI 4.3.2 (`.kisi4`), archivo único de 20,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-35B-A3B es un transformer de mezcla de expertos con 256 expertos y seleccion top-8, lo que da 35B parametros totales y aproximadamente 3B activos por token. Esta ficha no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo original y no aparecen en la informacion disponible.
+El modelo base Qwen3.5-35B-A3B es un mixture of experts con 256 expertos y selección top-8, con unos 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Incluye una torre de visión, por lo que la pipeline declarada es `image-text-to-text`: acepta texto e imágenes como entrada. Esta publicación concreta no añade entrenamiento: es una conversión de formato desde `mlx-community/Qwen3.5-35B-A3B-4bit`, realizada con `kisi-convert` 0.3.2 el 18 de diciembre de 2026 en un Apple M1 Max de 64 GB, con los flags `--visi bawa --uji-engine`.
 
-La innovacion de esta publicacion es exclusivamente de formato. `kisi-convert` 0.3.2 (con las opciones `--visi bawa --uji-engine`) reempaqueta el checkpoint MLX en un unico `.kisi4`: pesos, escalas, sesgos, tokenizer, plantilla de chat, tokens de fin de turno y torre de vision. Cada tensor queda alineado a 64 bytes, de modo que el motor mapea el archivo directamente en memoria de GPU. El checkpoint MLX original, tal como se descarga, no esta alineado y obliga a copiar 1244 tensores en cada carga; alinear ese directorio una vez con `bihaba-serve align` elimina esas copias tambien en el formato MLX. La verificacion se realiza con `kisi-convert periksa`, que comprueba reglas de formato, SHA-256 de cada tensor, hash raiz y archivos embebidos.
+La innovación es de empaquetado y eficiencia de carga, no de arquitectura: todos los tensores del fichero están alineados a 64 bytes, lo que permite mapear el archivo en la memoria de la GPU sin copias intermedias. Los 2090 tensores de origen se mantienen byte a byte idénticos, incluidos los 333 de la torre de visión, y la cuantización 4-bit affine con grupo 64 es exactamente la del checkpoint MLX. El archivo incluye el tokenizador, la plantilla de chat y los tokens de fin de turno, y no contiene estados de system prompt ni autotest embebidos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con soporte de modo thinking mediante etiquetas think, heredado del modelo base.
-- Razonamiento multi-paso y resolucion de problemas, segun las capacidades del modelo Qwen3.5 original.
-- Generacion de codigo y matematicas, heredada del modelo base; no hay evaluacion especifica en esta ficha.
-- Tool calling y function calling: capacidad del modelo base, no verificada en esta conversion.
-- Capacidades de vision: la torre de vision esta almacenada en el archivo (333 tensores), pero bihaba-serve no la ejecuta todavia desde un `.kisi4`; el uso actual es solo texto.
-- Multilingue: no disponible en la informacion proporcionada.
-- Inferencia local en Apple Silicon con salidas deterministas respecto al checkpoint MLX de origen en los 9 runs medidos (3 prompts x 3 modos: greedy con especulacion, greedy y muestreo con semilla, 64 tokens).
+- Generación de texto y razonamiento con un modelo de clase 35B y ~3B parámetros activos por token.
+- Comprensión de imágenes: la torre de visión está incluida en el archivo `.kisi4` (333 tensores) y requiere bihaba-serve 1.9.7 o superior.
+- Conversión multimodal imagen-texto según la pipeline declarada (`image-text-to-text`).
+- Ejecución en Apple Silicon mediante bihaba-serve 1.9.5 o superior (1.9.7+ para entrada de imágenes).
+- Decodificación especulativa soportada por el motor, usada en las mediciones del autor (modo greedy con especulación).
+- Carga desde archivo único con mapeo directo a memoria de GPU y cero copias de tensores.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling, agentes y reasoning multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: cargar el `.kisi4` con bihaba-serve 1.9.5+ y servir el modelo en el puerto 8090. El arranque de 0,24-0,30 s frente a 3,0-30,6 s del directorio MLX lo hace adecuado para entornos donde el modelo se reinicia con frecuencia.
-- Servidores de desarrollo con arranque rapido: al mapear el archivo directamente en GPU sin copias de tensores, los ciclos de reinicio del servidor en maquinas de 64 GB de memoria unificada son casi instantaneos.
-- Evaluacion reproducible de cuantizaciones: al ser copia byte a byte del checkpoint MLX, permite comparar motores de inferencia (bihaba-serve frente a MLX) sin que las diferencias de formato contaminen los resultados.
-- Despliegue de un MoE de 35B en un unico equipo: con 20,4 GB de archivo y unos 3B parametros activos por token, cabe en un M1 Max de 64 GB con margen para el contexto y el resto del sistema.
-- Pipeline de generacion de texto por lotes en local: 95,2 tok/s medianos en decodificacion sobre M1 Max permiten procesar tareas de resumen, clasificacion o generacion de codigo sin depender de API externa.
-- Archivo y distribucion de modelos: un solo archivo con pesos, tokenizer, plantilla de chat y tokens de fin de turno simplifica la distribucion y la verificacion de integridad mediante SHA-256.
-- Base para futuras capacidades multimodales: la torre de vision ya esta en el archivo, por lo que cuando bihaba-serve la soporte desde `.kisi4` no hara falta reconvertir.
+- Despliegue local multimodal en Apple Silicon: cargar el `.kisi4` con bihaba-serve para ejecutar un MoE de 35B con visión en un equipo de 64 GB de memoria unificada, evitando las copias de 1244 tensores en cada carga de la carpeta MLX sin alinear.
+- Distribución de modelos sin dependencias externas: al empaquetar pesos, tokenizador, plantilla de chat, tokens de fin de turno y torre de visión en un solo fichero, se simplifica la distribución y la verificación de integridad (hash de raíz y SHA-256 de cada tensor mediante `kisi-convert periksa`).
+- Arranque rápido de servidores de inferencia: los tiempos de carga medidos de 0,24-0,30 s frente a 3,0-30,6 s permiten reinicios y reescalados frecuentes del endpoint con un `bihaba-serve serve` en el puerto 8090.
+- Evaluación reproducible de modelos cuantizados: la igualdad de tokens en 9/9 ejecuciones frente al checkpoint MLX permite comparar resultados de cuantización sin ruido derivado del formato de archivo.
+- Inferencia sobre imágenes con el mismo archivo que el texto: al incluir los 333 tensores de visión, un único artefacto cubre flujos texto-image-to-text sin gestionar un segundo repositorio.
+- Benchmarking de motores de inferencia: sirve como referencia para medir throughput de decodificación (95,2 tok/s de mediana en un M1 Max de 64 GB frente a 91,7 tok/s de la carpeta MLX) y comparar motores como MLX y bihaba-serve.
+- Archivo y auditoría de modelos en producción: la exigencia de que el SHA-256 del fichero coincida con el publicado (`387d152e...b4b64`) y la verificación tensor a tensor facilitan controles de integridad en pipelines internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos medidos son de rendimiento del motor en Apple M1 Max (64 GB) con bihaba-serve 1.9.6.dev1 (misma ruta Qwen3.5 que 1.9.5), 3 prompts x 3 modos, 64 tokens:
+No se han publicado resultados de benchmarks en la información disponible (tampoco MMLU, HumanEval ni GSM8K). Las únicas mediciones publicadas son de velocidad y fidelidad de carga/inferencia en un Apple M1 Max de 64 GB, con bihaba-serve 1.9.6.dev1, 3 prompts y 3 modos (greedy con especulación, greedy y muestreo con semilla), 64 tokens generados:
 
-| Metrica | Directorio MLX (descargado) | Este `.kisi4` |
+| Metrica | Carpeta MLX (descargada) | Archivo `.kisi4` |
 |---|---|---|
 | Tokens generados | — | Identicos en 9/9 ejecuciones |
-| Tensores copiados al cargar | 1244 | 0 |
+| Tensores copiados en carga | 1244 | 0 |
 | Tiempo de carga | 3,0-30,6 s | 0,24-0,30 s |
 | Decodificacion (mediana) | 91,7 tok/s | 95,2 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el archivo ocupa 20,4 GB; el autor indica que se necesita memoria para un modelo de 20 GB. En Apple Silicon se usa memoria unificada.
-- GPU recomendadas: Apple M1 Max de 64 GB es la plataforma medida. No hay datos para A100, H100 ni RTX 4090.
-- GPU de consumo: no hay datos de ejecucion en GPU NVIDIA o AMD; el motor bihaba-serve es exclusivo de Apple Silicon.
-- Despliegue: bihaba-serve 1.9.5 o superior en Apple Silicon. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato.
-- Latencia y throughput: carga de 0,24-0,30 s y decodificacion mediana de 95,2 tok/s en M1 Max de 64 GB; no se proporcionan datos de prefill ni de latencia por peticion.
-- Almacenamiento: 20,4 GB para el archivo unico, mas el espacio temporal durante la descarga.
+- Memoria: el autor indica que se necesita espacio para un modelo de 20 GB; medido en Apple M1 Max con 64 GB de memoria unificada.
+- Plataforma soportada: Apple Silicon con bihaba-serve 1.9.5 o superior; la entrada de imágenes exige bihaba-serve 1.9.7 o superior.
+- GPU NVIDIA (A100, H100, RTX 4090): no disponible en la información proporcionada; el motor declarado es específico de Apple Silicon.
+- VRAM estimada: no disponible; el tamaño del archivo es de 20,4 GB.
+- Despliegue: bihaba-serve (servidor en el puerto 8090); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Throughput medido: 95,2 tok/s de mediana en decodificación (M1 Max, 64 GB, 64 tokens generados, media de 3 prompts × 3 modos).
+- Latencia de carga: 0,24-0,30 s por mapeo directo del archivo en memoria de GPU.
+- Herramientas de verificación: `kisi-convert periksa` (chequeo de formato, SHA-256 por tensor, hash de raíz y ficheros embebidos) y `bihaba-serve align`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.5-35B-A3B-kisi-4bit (este) | 35B totales, ~3B activos | no disponible | `.kisi4` unico, 20,4 GB | Apache 2.0 | Solo Apple Silicon con bihaba-serve; vision almacenada pero no ejecutable |
-| mlx-community/Qwen3.5-35B-A3B-4bit | 35B totales, ~3B activos | no disponible | Directorio MLX (safetensors) | Apache 2.0 | Mismos pesos; carga mas lenta si no se alinea; ecosistema MLX |
-| Qwen/Qwen3.5-35B-A3B (base) | 35B totales, ~3B activos | no disponible | Pesos originales | Apache 2.0 | Sin cuantizar; requiere mucho mas hardware |
+| Modelo | Parametros | Formato | Cuantizacion | Contexto | Licencia | Carga e inferencia |
+|---|---|---|---|---|---|---|
+| Qwen3.5-35B-A3B-kisi-4bit | 35B totales, ~3B activos (256 expertos, top-8) | Archivo unico `.kisi4` (KISI 4.3.2) | 4-bit affine, grupo 64 | no disponible | apache-2.0 | 0,24-0,30 s de carga, 0 tensores copiados, 95,2 tok/s en M1 Max 64 GB |
+| mlx-community/Qwen3.5-35B-A3B-4bit | 35B totales, ~3B activos | Carpeta MLX | 4-bit affine, grupo 64 | no disponible | apache-2.0 | 3,0-30,6 s de carga, 1244 tensores copiados, 91,7 tok/s en M1 Max 64 GB |
+| Qwen/Qwen3.5-35B-A3B (base) | 35B totales, ~3B activos | Pesos originales | no especificada en la informacion | no disponible | apache-2.0 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo texto por ahora: la torre de vision esta en el archivo, pero bihaba-serve no la ejecuta desde un `.kisi4`.
-- Dependencia de plataforma: requiere Apple Silicon y bihaba-serve 1.9.5 o superior; no hay ruta de despliegue para GPU NVIDIA, AMD ni CPU.
-- El autotest embebido no cubre este modelo: el autotest del convertidor solo cubre Qwen3.5 densos de hasta 4B parametros.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados en esta ficha; deben consultarse en la model card del modelo base.
-- La licencia Apache 2.0 se hereda del modelo original; los terminos completos estan en Qwen/Qwen3.5-35B-A3B.
-- El modelo no aporta mejoras de calidad respecto al checkpoint MLX: cualquier diferencia de comportamiento debe atribuirse al motor, no a la conversion.
-- La fecha de creacion indicada (18 de diciembre de 2026) y el uso de bihaba-serve 1.9.6.dev1 en las mediciones implican que parte del ecosistema es muy reciente; conviene verificar versiones antes de desplegar en produccion.
-- El archivo debe verificarse con `kisi-convert periksa` y con el SHA-256 indicado antes de usarlo.
+- No es un modelo nuevo: los pesos, escalas y sesgos son byte a byte los del checkpoint `mlx-community/Qwen3.5-35B-A3B-4bit`, incluidos los 333 tensores de visión; cualquier mejora o defecto del modelo base se hereda íntegramente.
+- Plataforma muy restringida: requiere bihaba-serve 1.9.5 o superior en Apple Silicon; no se documenta soporte para CUDA, vLLM, llama.cpp, Ollama ni TGI.
+- La ruta de imágenes no se comparó con la carpeta MLX de origen para este modelo concreto: el autor indica que la verificación de igualdad de tokens con imagen se hizo sobre Qwen4-35B-A3B y Qwen3.8-27B de la misma organización, no sobre este checkpoint.
+- El autotest embebido no existe y el autotest del conversor solo cubre Qwen3.5 denso hasta 4B parámetros, por lo que la validación de este MoE cuantizado se apoya en la comparación de tokens y en `kisi-convert periksa`.
+- La cuantización 4-bit affine con grupo 64 implica las pérdidas habituales de precisión respecto al modelo original de 35B; no hay benchmarks publicados que cuantifiquen esa degradación.
+- Idiomas soportados, longitud de contexto, tool calling y rendimiento en tareas estándar no están documentados en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 18 de diciembre de 2026; la validación por parte de terceros es nula.
+- Riesgo de alucinación y sesgos propios del modelo base no están caracterizados en la información proporcionada.
+- La licencia Apache 2.0 la hereda del modelo original; los términos completos remiten a Qwen/Qwen3.5-35B-A3B.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kisi-community/Qwen3.5-35B-A3B-kisi-4bit
+- Modelo en Hugging Face: https://huggingface.co/kisi-community/Qwen3.5-35B-A3B-kisi-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
 - Checkpoint MLX de origen: https://huggingface.co/mlx-community/Qwen3.5-35B-A3B-4bit
-- Motor bihaba-serve: https://github.com/boybarley/bihaba-serve
-- Convertidor kisi-convert: https://github.com/boybarley/kisi-convert
+- Motor de inferencia bihaba-serve: https://github.com/boybarley/bihaba-serve
+- Herramienta de conversion kisi-convert: https://github.com/boybarley/kisi-convert

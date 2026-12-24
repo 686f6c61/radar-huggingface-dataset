@@ -1,95 +1,94 @@
 # Xylolabs/GLM-4.7-Flash-MLX-8bit
 
 ## Resumen
-GLM-4.7-Flash-MLX-8bit es una cuantización en 8 bits del modelo zai-org/GLM-4.7-Flash, publicada por Xylolabs para su ejecución en Apple Silicon mediante la librería MLX (mlx-lm). Se trata de un modelo de generación de texto de tipo Mixture-of-Experts (la tag `glm4_moe_lite` indica arquitectura MoE variante "lite" de la familia GLM-4), cuantizado con cuantización afín de 8 bits con grupo de 64 y normas/escalas/sesgos en BF16.
 
-El modelo base pertenece a la familia GLM-4.7 de Zhipu AI (zai-org), orientada a conversación y generación de texto, y esta versión cuantizada reduce el peso a 31,8 GB para hacer viable la inferencia en equipos con memoria unificada de 48 GB en adelante, con una ventana de contexto operativa de 32K según la tabla de hardware del autor. La relevancia actual radica en que permite ejecutar localmente en Mac un modelo MoE grande con pérdida de calidad muy contenida: KL media de 0,0307 y acuerdo top-1 del 93,69% en WikiText-2 frente a la referencia BF16.
+GLM-4.7-Flash-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo zai-org/GLM-4.7-Flash, publicada por Xylolabs para su ejecucion en Apple Silicon mediante la libreria ml-explore/mlx-lm. El modelo base es un transformer de tipo MoE (tag de arquitectura `glm4_moe_lite`) orientado a generacion de texto y uso conversacional, y esta version cuantizada ocupa 31.82 GB en el repositorio.
 
-La ficha se basa en la información pública de la model card; los datos no publicados (idiomas, parámetros exactos, benchmarks de tareas) se indican como no disponibles.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamano en Mac equipados con memoria unificada de 48 GB o superior, con una perdida de fidelidad medida frente a la referencia en BF16: una divergencia KL media de 0.030652 y un acuerdo top-1 del 93.69 % en WikiText-2. Xylolabs publica tambien una variante de 4 bits (18.38 GB) con mayor compresion y menor fidelidad.
+
+La cuantizacion se presenta como una alternativa practica para desarrolladores que trabajan en macOS y necesitan inferencia local de un modelo Flash de la familia GLM, con licencia MIT tanto en el modelo base como en la cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo `glm4_moe_lite` (familia GLM-4.7 de zai-org) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer MoE (`glm4_moe_lite`) |
+| Parametros totales | no disponible (el recuento del hub no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32K (según tabla de hardware del autor) |
-| Tipos de cuantizacion | 8-bit affine, grupo g=64, normas/escalas/sesgos en BF16; existe versión 4-bit (OBS) del mismo autor |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
+| Tipos de cuantizacion | 8 bits afina (grupo g=64, normas, escalas y sesgos en BF16); existe variante de 4 bits OBS |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantización del checkpoint `zai-org/GLM-4.7-Flash` (revisión `7dd20894`), identificado en las etiquetas como `glm4_moe_lite`, lo que apunta a una arquitectura Mixture-of-Experts de la familia GLM-4. No se dispone de detalles sobre el número de expertos, la dimensión de las capas, el número total de tokens de entrenamiento ni la composición del dataset, ya que la model card de esta cuantización no los incluye.
 
-El proceso de cuantización aplica cuantización afín de 8 bits con tamaño de grupo 64 y mantiene las normas, escalas y sesgos en BF16. El autor reporta métricas de fidelidad frente a la referencia BF16: divergencia KL media de 0,030652 y acuerdo top-1 del 93,69% en WikiText-2, y KL de 0,051276 con acuerdo top-1 del 94,25% en prosa reservada (held-out). La versión 4-bit (OBS) del mismo autor obtiene KL de 0,0585 y 91,48% top-1 en WikiText-2, y 0,0625 y 92,36% en held-out.
+El modelo base, zai-org/GLM-4.7-Flash, emplea una arquitectura de mezcla de expertos identificada en el hub como `glm4_moe_lite`. La model card de esta cuantizacion no detalla el numero de capas, la dimension de los expertos, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden a la model card del modelo base y no se recogen en la informacion disponible.
+
+La innovacion tecnica de esta ficha es el proceso de cuantizacion: cuantizacion afina de 8 bits con grupo de 64, manteniendo normas, escalas y sesgos en BF16. Frente a la referencia en BF16, la model card reporta una divergencia KL media de 0.030652 y un acuerdo top-1 del 93.69 % en WikiText-2, y de 0.051276 y 94.25 % respectivamente en prosa reservada. La variante de 4 bits OBS alcanza 0.058462 y 91.48 % en WikiText-2.
 
 ## Capacidades
-- Generación de texto y conversación (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y matemáticas: capacidad esperable por la familia GLM-4.7, aunque no se documenta en esta model card (no disponible).
-- Generación de código: no documentada en esta ficha (no disponible).
-- Tool calling / function calling: no documentado en esta model card (no disponible).
-- Soporte de agentes y razonamiento multi-paso: no documentado en esta model card (no disponible).
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- Capacidades especiales (modo thinking, visión, audio): no documentadas en esta model card (no disponible).
-- Ejecución local en Apple Silicon vía MLX (`mlx_lm.generate`).
+
+- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (`text-generation`, `conversational`).
+- Capacidad de razonamiento y resolucion de tareas de lenguaje, heredada del modelo base GLM-4.7-Flash.
+- Ejecucion local en Apple Silicon mediante MLX (comando `mlx_lm.generate`).
+- Compatibilidad con el ecosistema ml-explore/mlx-lm para carga de pesos safetensors cuantizados.
+- Capacidades de tool calling, agentes, vision, audio o modo de razonamiento explicito: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Asistente local en Mac con 48 GB o más de memoria unificada: ejecutar el modelo con `mlx_lm.generate` o `mlx_lm.chat` para conversación general sin depender de la nube, aprovechando que el peso de 31,82 GB cabe en 48 GB con contexto de 32K.
-- Desarrollo y pruebas offline en portátiles Apple Silicon: usar el modelo como banco de pruebas para prompts, evaluación de respuestas y prototipos de aplicaciones conversacionales antes de desplegar en servidor.
-- Generación de texto en documentos largos: la ventana de 32K permite resumir, reescribir o analizar documentos de decenas de miles de tokens en una sola pasada.
-- Evaluación de cuantizaciones: comparar la salida del 8-bit (KL 0,0307) frente al 4-bit (KL 0,0585) para elegir el equilibrio calidad/memoria en un pipeline concreto.
-- Investigación en privacidad y confidencialidad de datos: al ejecutarse localmente, permite procesar texto sensible sin enviarlo a servicios externos.
-- Integración en herramientas de línea de comandos y scripts: la API de mlx-lm permite invocar el modelo desde scripts Python para tareas de generación por lotes.
+
+- Inferencia local en Mac con 48 GB o mas de memoria unificada: el modelo cabe con 32K de contexto segun la tabla de hardware de la model card, lo que permite ejecutar un MoE de gran tamano sin GPU dedicada en un MacBook Pro o Mac mini.
+- Prototipado de aplicaciones conversacionales en macOS: la libreria mlx-lm ofrece una API de generacion directa, adecuada para validar prompts y flujos de chat antes de trasladarlos a entornos de produccion.
+- Asistente de escritura offline con privacidad: al ejecutarse en local, los textos no salen del equipo, lo que resulta util para procesar documentos sensibles con una ventana de 32K.
+- Generacion de resumenes y extraccion de informacion en documentos largos: la ventana de 32K permite procesar informes extensos en una sola pasada si la memoria disponible es suficiente.
+- Evaluacion comparativa de cuantizaciones: la model card proporciona metricas KL y top-1 frente a BF16, lo que permite medir el coste de fidelidad de 8 bits frente a 4 bits antes de elegir una variante.
+- Integracion en pipelines de datos en equipos con Mac: el formato MLX permitiria generar o anotar texto en lotes locales sin depender de servicios en la nube.
+- Uso educativo e investigacion sobre cuantizacion: el repositorio y las graficas de fidelidad sirven para estudiar tecnicas de cuantizacion afina en modelos MoE.
 
 ## Benchmarks y rendimiento
-El autor publica métricas de fidelidad de la cuantización frente a la referencia BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
 
-| Modelo | Tamaño | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card solo incluye metricas de fidelidad de la cuantizacion frente a BF16:
+
+| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL prosa reservada | Top-1 prosa reservada |
 |---|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit (este modelo) | 31,82 GB | 0,030652 | 93,69% | 0,051276 | 94,25% |
-| Xylolabs MLX 4-bit (OBS) | 18,38 GB | 0,058462 | 91,48% | 0,062533 | 92,36% |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| MLX 8 bits (afina, g=64) | 31.82 GB | 0.030652 | 93.69 % | 0.051276 | 94.25 % |
+| MLX 4 bits (OBS) | 18.38 GB | 0.058462 | 91.48 % | 0.062533 | 92.36 % |
 
 ## Requisitos de hardware
-- VRAM/memoria unificada estimada: 31,82 GB de pesos; el autor indica que cabe en equipos con 48 GB de memoria unificada en adelante.
-- GPU recomendadas: Apple Silicon (MacBook Pro, Mac mini, Mac Studio, Mac Studio Ultra); no es un formato para GPU NVIDIA/AMD.
-- Cabe en consumer GPU: no aplica; está pensado para Apple Silicon con memoria unificada de 48 GB o más.
-- Opciones de despliegue: `mlx_lm` (ml-explore/mlx-lm); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput estimados: no disponibles.
-- Tabla de hardware del autor:
 
-| Hardware | Memoria unificada | Modelo | Contexto |
-|---|---:|---|---:|
-| MacBook Pro / Mac mini | 48 GB | GLM-4.7-Flash-MLX-8bit | 32K |
-| MacBook Pro / Mac Studio | 64 GB | GLM-4.7-Flash-MLX-8bit | 32K |
-| Mac Studio | 128 GB | GLM-4.7-Flash-MLX-8bit | 32K |
-| Mac Studio Ultra | 256 GB | GLM-4.7-Flash-MLX-8bit | 32K |
+- Memoria unificada: 48 GB (MacBook Pro / Mac mini), 64 GB (MacBook Pro / Mac Studio), 128 GB (Mac Studio) y 256 GB (Mac Studio Ultra), segun la tabla de la model card, todos con 32K de contexto.
+- El repositorio ocupa 31.82 GB en disco.
+- No cabe en Mac con memoria unificada inferior a 48 GB segun los datos publicados; para esos equipos la model card referencia la variante de 4 bits de 18.38 GB.
+- GPU dedicadas (A100, H100, RTX 4090): no disponibles; el formato MLX esta orientado a Apple Silicon.
+- Despliegue: `mlx_lm` (ml-explore/mlx-lm) mediante `mlx_lm.generate`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Cuantización | KL WikiText-2 | Top-1 WikiText-2 | Licencia | Plataforma |
-|---|---:|---|---:|---:|---|---|
-| GLM-4.7-Flash-MLX-8bit (este) | 31,82 GB | 8-bit affine g=64 | 0,0307 | 93,69% | MIT | Apple Silicon (MLX) |
-| GLM-4.7-Flash-MLX-4bit (Xylolabs) | 18,38 GB | 4-bit OBS | 0,0585 | 91,48% | MIT | Apple Silicon (MLX) |
-| zai-org/GLM-4.7-Flash (BF16) | no disponible | BF16 | referencia | referencia | no disponible en esta ficha | multiplataforma |
+| Modelo | Cuantizacion | Tamano | Contexto | Licencia | Fidelidad frente a BF16 |
+|---|---|---:|---:|---|---|
+| Xylolabs/GLM-4.7-Flash-MLX-8bit | 8 bits MLX | 31.82 GB | 32K | MIT | KL 0.030652 en WikiText-2 |
+| Xylolabs/GLM-4.7-Flash-MLX-4bit | 4 bits OBS MLX | 18.38 GB | no disponible | MIT | KL 0.058462 en WikiText-2 |
+| zai-org/GLM-4.7-Flash | BF16 | no disponible | no disponible | MIT | referencia |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+El mismo autor indica que el repositorio se publica emparejado con la variante de 4 bits; no se dispone de informacion de otras cuantizaciones MLX de terceros para comparar.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados en la model card; al ser una cuantización del modelo base, hereda los sesgos de zai-org/GLM-4.7-Flash, que no se detallan aquí.
-- Riesgo de alucinación: no evaluado en la información disponible; la cuantización introduce una pérdida medible (KL 0,0307 en WikiText-2) que puede afectar a tareas sensibles a la precisión.
-- Limitaciones de contexto o idioma: contexto operativo de 32K según el autor; los idiomas soportados no están especificados.
-- Restricciones de licencia: licencia MIT, permite uso comercial con atribución; conviene verificar la licencia del modelo base zai-org/GLM-4.7-Flash, no incluida en esta ficha.
-- Caveats para producción: formato MLX exclusivo para Apple Silicon; no hay soporte documentado para vLLM, llama.cpp ni TGI. El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- La model card no documenta capacidades de tool calling, agentes, visión ni modo thinking; no asumirlas sin verificar el modelo base.
+
+- Al ser una cuantizacion de 8 bits, introduce una perdida acotada pero medible frente a BF16 (KL 0.030652 en WikiText-2).
+- Las metricas de fidelidad se limitan a WikiText-2 y prosa reservada; no hay datos de rendimiento en tareas de codigo, matematicas o tool calling.
+- El recuento de parametros no esta verificado y no debe inferirse de los tags.
+- Idiomas soportados no disponibles; no se garantiza un comportamiento equivalente en castellano.
+- Restricciones de licencia: licencia MIT segun el hub y la model card; deben cumplirse tambien las condiciones de la licencia del modelo base.
+- El formato MLX y la libreria mlx-lm restringen el despliegue a Apple Silicon; no es directamente compatible con ecosistemas CUDA.
+- La ventana de contexto de 32K depende de la memoria unificada disponible; con 48 GB el margen es reducido frente a los 31.82 GB de pesos.
+- Riesgo de alucinacion y sesgos: no disponibles en la documentacion publicada.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Xylolabs/GLM-4.7-Flash-MLX-8bit
+
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/GLM-4.7-Flash-MLX-8bit
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Versión 4-bit: https://huggingface.co/Xylolabs/GLM-4.7-Flash-MLX-4bit
-- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/glm-4.7-flash-mlx-8bit/
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio de herramientas de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante de 4 bits: https://huggingface.co/Xylolabs/GLM-4.7-Flash-MLX-4bit
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/glm-4.7-flash-mlx-8bit/
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

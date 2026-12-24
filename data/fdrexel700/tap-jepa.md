@@ -2,79 +2,83 @@
 
 ## Resumen
 
-TAP-JEPA es un modelo de aprendizaje auto-supervisado orientado a imagen médica volumétrica, concretamente tomografía computarizada (CT) en 3D. Lo publica el usuario fdrexel700 en Hugging Face bajo el identificador `fdrexel700/TAP-JEPA`, con etiquetas que lo sitúan en la familia de arquitecturas JEPA (Joint Embedding Predictive Architecture) aplicadas a dominios clínicos. El repositorio está asociado al preprint arXiv:2610.13237 y se distribuye con acceso restringido (gated), lo que obliga a aceptar condiciones antes de descargar los pesos.
+TAP-JEPA es un modelo de aprendizaje auto-supervisado para imagen médica en tres dimensiones, concretamente tomografía computarizada (CT), publicado por el usuario fdrexel700 en Hugging Face. Sigue la familia de arquitecturas JEPA (Joint Embedding Predictive Architecture), que entrenan un codificador prediciendo representaciones latentes de partes enmascaradas de la entrada en lugar de reconstruir píxeles o vóxeles. El repositorio se distribuye con la librería PyTorch y ocupa aproximadamente 0,4 GB.
 
-El modelo aborda el problema de aprender representaciones útiles de volúmenes CT sin depender de anotaciones densas, un cuello de botella habitual en imagen médica donde el etiquetado por vóxel o por estudio requiere radiólogos expertos. Al emplear un enfoque predictivo en el espacio latente en lugar de reconstrucción píxel a píxel, JEPA reduce el coste computacional frente a autoencoders 3D y suele producir representaciones más semánticas, transferibles a tareas posteriores como segmentación, clasificación o detección de hallazgos.
+El modelo está orientado a representaciones previas (*pretraining*) que después se adaptan a tareas médicas concretas como segmentación, clasificación o detección de hallazgos en volúmenes CT. Su relevancia radica en que el aprendizaje auto-supervisado reduce la dependencia de anotaciones radiológicas costosas y escasas, un cuello de botella habitual en el desarrollo de modelos clínicos.
 
-La relevancia actual del modelo es limitada pero específica: se trata de un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado y con un tamaño de repositorio de 0.0 GB, lo que sugiere que los pesos pueden no estar publicados en el repositorio o que el paquete es únicamente de configuración/código. No hay información pública sobre parámetros, contexto ni cuantizaciones.
+La información pública disponible es escasa: la model card no detalla el número de parámetros, la longitud de contexto ni los datos de entrenamiento, y el acceso al repositorio está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA (Joint Embedding Predictive Architecture) para imagen médica 3D; detalles internos no disponibles |
+| Arquitectura | JEPA (Joint Embedding Predictive Architecture) para volúmenes 3D; detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en |
-| Licencia | tap-jepa-research-1.0 (licencia personalizada, acceso gated) |
-| Formato de pesos | no disponible (librería declarada: pytorch; tamaño del repo 0.0 GB) |
+| Licencia | tap-jepa-research-1.0 (licencia propia de investigación, catalogada como "other") |
+| Formato de pesos | PyTorch (librería pytorch); formatos concretos de fichero no disponibles |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que TAP-JEPA pertenece a la familia JEPA, un paradigma de aprendizaje auto-supervisado en el que un codificador de contexto predice las representaciones latentes de un codificador objetivo sobre regiones enmascaradas, evitando la reconstrucción explícita de píxeles. Los tags del repositorio confirman que el dominio es imagen médica 3D (computed-tomography, 3d) y que el entrenamiento es self-supervised-learning.
+TAP-JEPA emplea el paradigma JEPA aplicado a imagen médica volumétrica: un codificador transforma parches 3D de tomografía computarizada en representaciones latentes y un módulo predictor estima las representaciones de regiones enmascaradas, evitando la reconstrucción directa de vóxeles. Este enfoque, popularizado por I-JEPA y V-JEPA en imagen y vídeo, busca que el modelo aprenda estructura semántica en lugar de detalles de bajo nivel.
 
-No se han publicado en la información disponible detalles sobre el número de tokens o volúmenes de entrenamiento, la composición del dataset, el uso de técnicas de ajuste fino supervisado o preferencias, ni innovaciones concretas más allá de la propia formulación JEPA. El tag `arxiv:2610.13237` apunta a un preprint asociado, pero su contenido no está incluido en la información proporcionada.
+No se dispone de información sobre el número de tokens o volúmenes de entrenamiento, la composición del conjunto de datos, el uso de RLHF/DPO (poco habitual en modelos de representación visual) ni innovaciones técnicas específicas más allá del marco JEPA. El identificador arXiv asociado en las etiquetas es arXiv:2610.13237, pero el contenido del artículo no está incluido en la información proporcionada.
 
 ## Capacidades
 
-- Aprendizaje de representaciones auto-supervisado sobre volúmenes de tomografía computarizada 3D.
-- Extracción de características latentes para tareas posteriores de imagen médica (clasificación, segmentación, detección), siempre que se añada una cabeza específica.
-- Procesamiento de entrada volumétrica 3D (tag `3d`).
-- Dominio en inglés (`en`) en la documentación y metadatos.
-- No se indica soporte de generación de texto, tool calling, function calling, razonamiento multi-paso, agentes, visión 2D general, audio ni modo de razonamiento extendido.
-- No se declara pipeline de Hugging Face, por lo que no hay una tarea estándar (por ejemplo, `image-segmentation` o `feature-extraction`) asociada automáticamente.
+- Aprendizaje de representaciones auto-supervisado sobre volúmenes de tomografía computarizada en 3D.
+- Extracción de características (*embeddings*) para tareas posteriores de imagen médica: segmentación, clasificación y detección.
+- Procesamiento de entradas volumétricas 3D, no de imágenes 2D aisladas.
+- Sin evidencia de soporte de generación de texto, tool calling, razonamiento multi-paso, visión general fuera del dominio médico ni capacidades de audio.
+- Capacidades multilingües: no aplica; el modelo no es de lenguaje y el único idioma etiquetado es inglés.
 
 ## Casos de uso
 
-- Preentrenamiento de codificadores para segmentación de órganos en CT: el modelo puede usarse como inicialización congelada o ajustable fina para redes de segmentación 3D, aprovechando que las representaciones JEPA se aprenden sin máscaras manuales.
-- Clasificación de estudios CT (por ejemplo, presencia o ausencia de hallazgos): se congelan las características del codificador y se entrena una cabeza ligera sobre un conjunto etiquetado reducido, lo que es habitual cuando el etiquetado por estudio es escaso.
-- Detección de anomalías en volúmenes: al disponer de representaciones latentes densas, se pueden calcular distancias o scores de rareza frente a una distribución de referencia de estudios normales.
-- Recuperación de estudios similares (content-based retrieval): las embeddings por volumen o por parche permiten indexar estudios y recuperar casos parecidos para apoyo diagnóstico o revisión de cohortes.
-- Investigación en métodos JEPA aplicados a dominio clínico: el repositorio sirve como referencia reproducible para estudiar variantes de predicción latente en 3D, comparando con autoencoders y métodos contrastivos.
-- Transferencia a modalidades relacionadas: las representaciones aprendidas sobre CT pueden evaluarse como inicialización para otras tareas volumétricas del mismo dominio anatómico, aunque no hay evidencia publicada en la información disponible de que se haya validado fuera de CT.
+- Segmentación de órganos y lesiones en CT: usar los embeddings del codificador como entrada de una cabeza de segmentación (por ejemplo, U-Net ligera) entrenada con un conjunto anotado reducido, aprovechando que el pretraining auto-supervisado ya captura estructura anatómica.
+- Clasificación de estudios CT: adaptar el modelo con un clasificador lineal o MLP sobre el embedding global para tareas como triaje de estudios con o sin hallazgos relevantes.
+- Detección de anomalías en control de calidad de escáneres: comparar representaciones de volúmenes de prueba frente a la distribución de volúmenes de referencia para señalar adquisiciones atípicas.
+- Preentrenamiento para investigación en radiología: servir como inicialización de modelos experimentales en estudios académicos donde las anotaciones son limitadas.
+- Agrupamiento y búsqueda de casos similares: indexar embeddings de estudios CT para recuperar volúmenes morfológicamente parecidos en un archivo hospitalario.
+- Aprendizaje activo en proyectos clínicos: seleccionar los estudios con mayor incertidumbre representacional para que los radiólogos los anoten primero, reduciendo el coste de etiquetado.
+- Evaluación de métodos JEPA en dominio médico: uso como referencia para comparar estrategias de enmascaramiento y predicción latente en imágenes 3D.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es 0.0 GB y no se declaran parámetros, por lo que no se puede estimar el consumo de memoria.
-- GPU recomendadas: no disponible. Al tratarse de un modelo 3D de imagen médica, en la práctica requeriría GPU con memoria amplia (gama profesional tipo A100/H100 o, como mínimo, GPUs de consumo con suficiente VRAM para volúmenes 3D), pero esto es una consideración general y no un dato publicado del modelo.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. No se declara pipeline de Hugging Face ni compatibilidad con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de visión en PyTorch, el despliegue esperable sería mediante código PyTorch propio, pero no está confirmado en la información.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,4 GB, lo que sugiere un modelo de tamaño moderado, pero no se especifica el número de parámetros ni la memoria necesaria para volúmenes CT completos.
+- GPU recomendadas: no disponibles. Por el tamaño del repositorio, es plausible su ejecución en GPU de consumo con memoria suficiente para parches 3D, pero esta estimación no está respaldada por datos publicados.
+- Compatibilidad con GPU de consumo: no confirmada.
+- Opciones de despliegue: PyTorch como librería principal; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje y no aplicables aquí).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de parámetros, contexto ni rendimiento de TAP-JEPA en la información proporcionada, por lo que no es posible construir una comparativa cuantitativa fiable frente a alternativas de la misma categoría (por ejemplo, otros codificadores auto-supervisados para CT 3D). Los campos comparables disponibles se resumen a continuación:
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TAP-JEPA (fdrexel700) | no disponible | no disponible (visión) | no disponible | tap-jepa-research-1.0 | Gated en Hugging Face, 0 descargas |
-| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| TAP-JEPA | no disponible | volúmenes CT 3D | sin benchmarks publicados | tap-jepa-research-1.0 | gated en Hugging Face |
+| Alternativas JEPA para imagen médica | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado en la información proporcionada modelos comparables concretos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al entrenarse sobre datos clínicos no especificados, existe riesgo general de sesgo por institución, fabricante de escáner y protocolo de adquisición, pero no hay documentación al respecto en la información proporcionada.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto; en tareas derivadas (por ejemplo, informes automáticos) el riesgo dependerá de las cabezas añadidas, no del codificador en sí.
-- Limitaciones de contexto o idioma: el modelo no es de lenguaje; el único idioma declarado es inglés en metadatos y documentación. No hay información sobre resolución de entrada, tamaño de parche ni rango de intensidades soportado.
-- Restricciones de licencia: la licencia `tap-jepa-research-1.0` es personalizada y el acceso es gated, lo que implica que el uso comercial no está garantizado y requiere revisar los términos antes de cualquier despliegue en producción. No se especifican condiciones concretas en la información disponible.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, tamaño 0.0 GB y ningún pipeline declarado; no hay evidencia pública de validación clínica, ni de reproducibilidad de resultados, ni de soporte mantenido. No debe usarse en entornos clínicos sin validación independiente y sin revisar la licencia.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia tap-jepa-research-1.0 (categoría "other"): el uso comercial no está garantizado; debe revisarse el texto completo de la licencia antes de cualquier aplicación clínica o productiva.
+- Documentación insuficiente: faltan parámetros, detalles de entrenamiento, datos de preentrenamiento y evaluación, lo que impide valorar sesgos y rendimiento real.
+- Riesgo de alucinación en el sentido de representaciones erróneas o poco generalizables si el dominio de entrenamiento difiere del hospital o del escáner donde se aplique.
+- Uso clínico no validado: no se ha publicado validación regulatoria ni evaluación en conjuntos clínicos externos; no debe emplearse como herramienta diagnóstica.
+- Sesgos potenciales derivados de los datos de preentrenamiento: no disponibles para su evaluación.
+- Ámbito lingüístico y de dominio limitado a imagen médica etiquetada en inglés; no es un modelo de propósito general.
+- Repositorio con 0 descargas y 1 "like" en el momento de la consulta: comunidad mínima y soporte muy limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fdrexel700/TAP-JEPA
-- Preprint asociado (referencia en tags): arXiv:2610.13237 (no se proporciona URL directa en la información disponible)
+- Artículo asociado (identificador arXiv en etiquetas): arXiv:2610.13237 (enlace no verificado en la información disponible)
+- No se han encontrado otros enlaces (repositorio de código, blog, demo) en la información proporcionada.

@@ -2,87 +2,86 @@
 
 ## Resumen
 
-SmolLM2-360M-Instruct-XENO es un paquete de pesos del modelo SmolLM2-360M-Instruct de HuggingFaceTB, redistribuido por el usuario ichibanm en un contenedor propio denominado XNT1 que aplica compresión sin pérdida (codec XENO) sobre los tensores BF16 originales. No se trata de un modelo nuevo ni de una cuantización: el autor afirma que cada tensor se recupera bit a bit idéntico, con verificación SHA-256 registrada en la cabecera del contenedor.
+SmolLM2-360M-Instruct-XENO es una redistribucion del modelo HuggingFaceTB/SmolLM2-360M-Instruct en la que los pesos BF16 originales se han almacenado mediante el codec de compresion sin perdida XENO, dentro de un contenedor propio con extension `.safetensors.xnt`. No es una cuantizacion: cada tensor BF16 se reconstruye bit a bit identico al original, y el header del contenedor incluye el SHA-256 de los bytes originales de cada tensor para verificarlo en la carga. El autor es el usuario de Hugging Face `ichibanm`, y el codec procede del proyecto `bahira/xeno`.
 
-El interés de esta ficha es doble. Por un lado, describe el modelo base (SmolLM2-360M-Instruct, un transformer decoder-only de 360 millones de parámetros orientado a instrucciones y ejecución en dispositivos con recursos limitados). Por otro, documenta el formato de empaquetado XNT1, que reduce el repositorio a 0,48 GB pero exige un cargador externo (`xnt.py` del repositorio `bahira/xeno`) para reconstruir un `.safetensors` utilizable con `transformers`.
+El modelo subyacente es un transformer decoder-only de 360 millones de parametros con fine-tuning de instrucciones, pensado para generacion de texto en entornos con recursos limitados. La relevancia de esta variante es de infraestructura mas que de modelado: reduce el shard de 0,72 GB a 0,48 GB (ratio del 66,96 %) manteniendo exactitud numerica, lo que resulta util para distribucion de pesos, almacenamiento en repositorios y despliegues con presupuesto de disco ajustado.
 
-Es relevante ahora porque ilustra una línea de trabajo distinta de la cuantización: mantener exactitud numérica completa mientras se reduce el tamaño en disco y en tránsito, algo útil para distribución de artefactos y para pipelines de verificación de integridad. La contrapartida es que no es un formato estándar y depende de código de terceros no integrado en el ecosistema de Hugging Face.
+La licencia es Apache 2.0, heredada del modelo base, y el pipeline declarado es `text-generation` con la libreria `transformers`. El repositorio ocupa 0,5 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base SmolLM2-360M-Instruct) |
-| Parametros totales | 360 millones (según el nombre del modelo base; no se detalla en la información proporcionada) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2-360M-Instruct) |
+| Parametros totales | 360 millones (segun el modelo base) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | No es cuantización: compresión sin pérdida XENO sobre BF16, con verificación SHA-256 por tensor |
-| Idiomas soportados | No disponibles |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No es cuantizacion; pesos BF16 comprimidos sin perdida con XENO (metodos `bf16` y `raw` en el contenedor) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor XNT1 (`model.safetensors.xnt`, 0,48 GB); requiere conversión a `.safetensors` para su uso con `transformers` |
+| Formato de pesos | Contenedor `XNT1` (`.safetensors.xnt`); requiere conversion a safetensors para cargar con transformers |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no aporta información sobre la arquitectura ni el entrenamiento del modelo base; únicamente indica que se trata de los pesos de HuggingFaceTB/SmolLM2-360M-Instruct, un transformer decoder-only de 360 millones de parámetros afinado para instrucciones. Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada y deben consultarse en la model card del modelo base.
+La arquitectura corresponde integramente al modelo base SmolLM2-360M-Instruct: un transformer decoder-only de 360 millones de parametros afinado para seguir instrucciones. Esta variante no modifica pesos ni arquitectura; solo cambia la representacion en disco. El contenedor `XNT1` se estructura como una cabecera de 4 bytes (`XNT1`), un entero de 32 bits little-endian con la longitud del header, un header JSON y los blobs concatenados. Cada entrada JSON describe `name`, `dtype`, `shape`, `method` (`bf16` para tensores comprimidos con XENO, `raw` para los almacenados tal cual), longitudes, `offset` en bytes y el `sha256` de los bytes originales del tensor.
 
-La innovación técnica del repositorio es el contenedor XNT1: una cabecera con la firma `XNT1`, un entero de 32 bits little-endian con la longitud de la cabecera, un JSON de metadatos y los blobs concatenados. Cada entrada del JSON describe `name`, `dtype`, `shape`, `method` (`bf16` para tensores comprimidos con XENO, `raw` para almacenados tal cual), longitudes, `offset` en bytes y el `sha256` de los bytes originales del tensor. Al cargar con `verify=True`, el cargador comprueba la integridad; el autor afirma que la ida y vuelta es bit-exacta. No se documenta en la información disponible la tasa de compresión por tensor ni el algoritmo interno del codec XENO.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si hubo RLHF o DPO en el modelo base dentro de la informacion proporcionada. La innovacion tecnica destacable de esta ficha es el propio esquema de compresion verificable: la carga con `iter_xnt_tensors(..., verify=True)` comprueba el hash de cada tensor, de modo que cualquier corrupcion o discrepancia se detecta antes de instanciar el modelo.
 
 ## Capacidades
 
-- Generación de texto en modo instrucción, heredadas del modelo base SmolLM2-360M-Instruct.
-- Razonamiento básico y respuesta a preguntas de dominio general, limitado por el tamaño de 360 millones de parámetros.
-- Generación de código y matemáticas sencillas, sin datos de benchmark publicados en esta ficha.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidad especial del artefacto: carga con verificación criptográfica de integridad por tensor (`verify=True`) y reconstrucción exacta a BF16.
-- No se mencionan modo de razonamiento extendido, visión ni audio.
+- Generacion de texto autoregresiva y seguimiento de instrucciones, heredadas del fine-tuning de SmolLM2-360M-Instruct.
+- Razonamiento basico y tareas de conocimiento general acotadas al tamano de 360 millones de parametros.
+- Generacion de codigo y matematicas sencillas, con fiabilidad limitada por la escala del modelo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Verificacion de integridad de pesos mediante SHA-256 por tensor en la carga del contenedor `XNT1`.
 
 ## Casos de uso
 
-- Distribución de pesos con verificación de integridad: el contenedor XNT1 incluye el SHA-256 de cada tensor original, lo que permite comprobar en el momento de la carga que el artefacto no ha sido alterado ni corrupto, algo útil en espejos internos y entornos con requisitos de cadena de custodia.
-- Almacenamiento y transferencia de artefactos de modelos pequeños: el repositorio ocupa 0,48 GB frente al tamaño habitual de los pesos BF16 del modelo base; encaja en imágenes de contenedor, cachés de CI o transferencias entre nodos de un clúster.
-- Evaluación reproducible de modelos pequeños: al garantizar que los pesos recuperados son bit-idénticos a los originales, sirve para comparar resultados de inferencia sin la variabilidad que introduce la cuantización.
-- Prototipado de asistentes ligeros en local: tras reconstruir el `.safetensors` y cargarlo con `transformers`, el modelo de 360 millones de parámetros puede ejecutarse en CPU o en GPU de gama baja para tareas de chat simple y clasificación de texto.
-- Docencia y experimentación con formatos de serialización: el formato XNT1, con cabecera JSON y offsets explícitos, es un caso práctico para explicar cómo se empaquetan tensores y cómo se verifica su integridad.
-- Integración en pipelines de conversión: el script de carga (`iter_xnt_tensors`) permite reconstruir el `.safetensors` y continuar con flujos estándar de `safetensors.torch.save_file`, de modo que el resto del pipeline no necesita cambios.
+- Distribucion de pesos en repositorios y artefactos: el contenedor reduce el shard de 0,72 GB a 0,48 GB (66,96 %) sin perdida, lo que abarata el almacenamiento y la transferencia en pipelines de CI/CD que empaquetan modelos.
+- Despliegue en dispositivos con disco limitado: tras descomprimir a safetensors, el modelo de 360 millones de parametros en BF16 ocupa aproximadamente 0,72 GB, adecuado para edge, portatiles y contenedores pequenos.
+- Verificacion de integridad en cadena de suministro de modelos: el hash SHA-256 por tensor permite auditar que los pesos cargados coinciden exactamente con los del modelo base publicado por HuggingFaceTB.
+- Generacion de texto en aplicaciones de bajo coste: respuestas cortas, resumenes y clasificacion textual en entornos donde no es viable un modelo de mayor escala.
+- Prototipado rapido de pipelines de `transformers`: al ser bit-identico al modelo base, sirve como sustituto directo en pruebas de integracion sin cambiar resultados numericos.
+- Educacion e investigacion sobre formatos de compresion: el contenedor `XNT1` y el codec XENO son un caso practico para estudiar compresion sin perdida de tensores BF16 con verificacion criptografica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta el tamaño del contenedor (0,48 GB) y la propiedad de compresión sin pérdida verificada mediante SHA-256; no hay cifras de MMLU, HumanEval, GSM8K ni de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de una copia bit-exacta de SmolLM2-360M-Instruct, el rendimiento esperado coincide con el del modelo base, pero no se aportan cifras en la documentacion consultada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa del modelo base, 360 millones de parámetros en BF16 equivalen a unos 0,72 GB de pesos, a lo que hay que sumar la caché KV y el overhead del runtime; el dato no está confirmado en la documentación del repositorio.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: no confirmado en la información disponible; por tamaño de pesos, el modelo base es candidato a ejecutarse en GPUs de consumo, pero el repositorio no lo documenta.
-- Opciones de despliegue: el artefacto no se carga directamente con `transformers`, `vLLM`, `llama.cpp` ni `Ollama`. Requiere el cargador `xnt.py` de `github.com/bahira/xeno` para extraer los tensores y reconstruir un `.safetensors`; a partir de ahí se puede usar el ecosistema estándar.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 0,72 GB de pesos mas overhead de activaciones y KV cache; en la practica, alrededor de 1 a 1,5 GB para contextos moderados.
+- Almacenamiento: 0,48 GB para el contenedor `.safetensors.xnt`; 0,72 GB tras descomprimir a safetensors.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; el modelo cabe en GTX 1650, RTX 3050, RTX 4060 y superiores. En GPU de datacenter (A100, H100) el modelo queda infrautilizado.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna y tambien en CPU.
+- Opciones de despliegue: carga nativa con `transformers` tras convertir el contenedor `XNT1` a safetensors mediante `iter_xnt_tensors` y `save_file`; tambien es posible la carga en streaming con `load_xnt_into_model(model, shard_dir=...)`. El uso de vLLM, llama.cpp, Ollama o TGI no esta documentado para este contenedor en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato de pesos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SmolLM2-360M-Instruct-XENO | 360 M (base) | No disponible | XNT1 (requiere conversión) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| HuggingFaceTB/SmolLM2-360M-Instruct | 360 M | No disponible en esta ficha | safetensors estándar | Apache 2.0 | Hugging Face (modelo base oficial) |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La comparación relevante es con el modelo base oficial: mismos pesos y misma licencia, pero el artefacto XENO añade una capa de compresión sin pérdida y verificación de integridad a cambio de depender de un cargador externo y de un paso de conversión. No se dispone de datos de benchmarks ni de modelos comparables adicionales en la información proporcionada.
+| SmolLM2-360M-Instruct-XENO | 360 M | No disponible | Apache 2.0 | XNT1 (`.safetensors.xnt`) | Copia bit-exacta comprimida sin perdida; requiere conversion |
+| SmolLM2-360M-Instruct | 360 M | No disponible | Apache 2.0 | safetensors BF16 | Modelo base original; carga directa con transformers |
+| Qwen2.5-0.5B-Instruct | 500 M | No disponible | Apache 2.0 | safetensors | Alternativa de escala similar, no evaluada en esta ficha |
+| Llama-3.2-1B-Instruct | 1 B | No disponible | Llama 3.2 Community License | safetensors | Mayor escala y contexto, licencia con restricciones de uso |
 
 ## Limitaciones y advertencias
 
-- No es un formato estándar: no se puede cargar con `transformers` ni con herramientas habituales sin ejecutar antes el cargador de `bahira/xeno`, un repositorio de terceros cuyo mantenimiento y seguridad no están garantizados por Hugging Face.
-- Dependencia de código externo: la carga implica ejecutar código Python de un repositorio ajeno; conviene revisarlo y fijar una versión concreta antes de usarlo en producción.
-- Riesgo de alucinación: inherente a un modelo de 360 millones de parámetros; no hay evaluaciones publicadas en esta ficha que cuantifiquen la tasa de error.
-- Sesgos conocidos: no disponibles en la información proporcionada; deben consultarse en la model card del modelo base.
-- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del codec XENO y del cargador (`bahira/xeno`) no se detalla en la información disponible y debe verificarse por separado.
-- Adopción nula: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado; no hay evidencia de uso en producción ni de validación independiente de la afirmación de compresión bit-exacta.
-- El autor pide apoyo vía ko-fi para el codec; no afecta a la licencia, pero indica que el proyecto es de un único mantenedor.
+- No es un modelo nuevo: hereda todas las limitaciones de SmolLM2-360M-Instruct, incluida una capacidad de razonamiento y conocimiento limitada por sus 360 millones de parametros.
+- Riesgo de alucinacion elevado en tareas de conocimiento factual y generacion de codigo complejo, propio de su escala.
+- El contenedor `.safetensors.xnt` no se carga directamente con `transformers`: es obligatorio descomprimirlo con el codigo de `bahira/xeno` antes de instanciar el modelo.
+- La dependencia de un codec externo (`bahira/xeno`) introduce un riesgo de mantenimiento y de cadena de suministro adicional respecto al modelo base.
+- No hay informacion sobre sesgos conocidos, idiomas soportados ni comportamiento multilingue en la documentacion consultada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene conservar la atribucion a HuggingFaceTB y al codec XENO.
+- El repositorio no registra descargas ni validacion de la comunidad en el momento de la consulta; el soporte y la evolucion del formato no estan garantizados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ichibanm/SmolLM2-360M-Instruct-XENO
+- Modelo en Hugging Face: https://huggingface.co/ichibanm/SmolLM2-360M-Instruct-XENO
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Codec y cargador XENO: https://github.com/bahira/xeno
+- Codec XENO: https://github.com/bahira/xeno
 - Apoyo al autor del codec: https://ko-fi.com/bahira

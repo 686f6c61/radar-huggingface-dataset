@@ -5,10 +5,10 @@
   "author": "pupang",
   "url": "https://huggingface.co/pupang/CAST",
   "created_at": "2026-12-23T03:29:09.000Z",
-  "updated_at": "2026-12-23T03:33:02.000Z",
+  "updated_at": "2026-12-23T03:53:48.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "other",
   "library": null,
   "languages": [],
   "tags": [
@@ -16,6 +16,7 @@
     "character-animation",
     "computer-vision",
     "arxiv:2610.14856",
+    "other",
     "license:mit",
     "region:us"
   ],

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Hlevetela-0.77B es un modelo de reconocimiento automatico del habla (ASR) desarrollado por StargateAfrica, un ajuste fino (fine-tune) del conocido openai/whisper-medium. El modelo se distribuye a traves de Hugging Face bajo acceso restringido y una licencia propia de caracter investigador y academico (stargate-africa-research-academic-licence). Con aproximadamente 0,77 mil millones de parametros, hereda la arquitectura encoder-decoder transformer de la familia Whisper y esta orientado a tareas de transcripcion de audio a texto.
+Hlevetela-0.77B es un modelo de reconocimiento automático del habla (ASR) desarrollado por StargateAfrica, obtenido mediante fine-tuning de openai/whisper-medium. El nombre indica un tamaño aproximado de 0,77 mil millones de parámetros, coherente con la arquitectura Whisper medium, orientada a transcripción de audio. El repositorio tiene un tamaño de 3,8 GB y se distribuye en formato de pesos compatible con la familia Whisper (safetensors/checkpoint estándar de Hugging Face Transformers).
 
-El modelo parte de la base de Whisper medium, lo que implica un contexto de audio de 30 segundos por segmento procesado y un vocabulario multilingue heredado del modelo original. El ajuste fino por parte de StargateAfrica sugiere una especializacion, presumiblemente orientada a lenguas africanas o a dominios concretos, aunque la informacion publica disponible no detalla la composicion del corpus de entrenamiento ni los idiomas objetivo finales.
+Su relevancia radica en que se trata de un ajuste específico de Whisper orientado a lenguas africanas o contextos de África (según indica el perfil del autor, StargateAfrica), un dominio tradicionalmente poco cubierto por los modelos ASR generalistas de OpenAI. Sin embargo, el repositorio no declara idiomas soportados ni documentación técnica detallada, por lo que la evaluación debe hacerse con cautela.
 
-La relevancia del modelo radica en su caracter de ajuste especializado sobre una base solida y ampliamente validada como Whisper, con un tamano contenido que permite despliegue en infraestructura moderada. No obstante, la ausencia de benchmarks publicados, la falta de documentacion sobre idiomas soportados y las restricciones de licencia limitan seriamente su evaluacion y su uso en produccion comercial.
+El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo. La licencia es una licencia propia del autor, «stargate-africa-research-academic-licence», de uso académico/investigación, lo que condiciona su empleo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper) |
-| Parametros totales | ~0,77 mil millones (0.77B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (Whisper procesa segmentos de audio de 30 s) |
+| Arquitectura | Whisper medium (encoder-decoder transformer para ASR), fine-tuning de openai/whisper-medium |
+| Parametros totales | ~0,77B (según nombre del modelo; no confirmado en la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (para Whisper medium, ventana de audio estándar de 30 segundos, no declarada en la ficha) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | stargate-africa-research-academic-licence (acceso restringido) |
-| Formato de pesos | no disponible (repo de 3.8 GB, presumiblemente safetensors/binarios) |
+| Licencia | stargate-africa-research-academic-licence (licencia personalizada de investigación/académica) |
+| Formato de pesos | safetensors / checkpoint Transformers (no especificado; repo de 3,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Whisper de OpenAI, un transformer encoder-decoder disenado para ASR que procesa espectrogramas Mel de audio en ventanas de 30 segundos y genera transcripciones de forma autorregresiva. Al tratarse de un fine-tune de openai/whisper-medium, conserva la estructura de aproximadamente 0,77 mil millones de parametros del modelo base, incluyendo el encoder de audio y el decoder de texto.
+El modelo parte de openai/whisper-medium, un transformer encoder-decoder de tipo secuencia-a-secuencia entrenado originalmente por OpenAI para transcripción multilingüe y traducción de voz. El fine-tuning realizado por StargateAfrica se ha publicado como un checkpoint con la librería Transformers (`automatic-speech-recognition`) y está etiquetado como `base_model:finetune:openai/whisper-medium`.
 
-No se dispone de informacion publica sobre el corpus de entrenamiento del ajuste fino: no se especifican el numero de horas de audio, la composicion del dataset, los idiomas cubiertos ni si se aplicaron tecnicas de aumentacion de datos, destilacion o ajuste con RLHF. Tampoco se documentan innovaciones tecnicas adicionales mas alla de las inherentes al modelo Whisper original (multitarea de transcripcion y traduccion, tokens especiales de idioma, timestamps aproximados). La falta de una model card detallada impide verificar la naturaleza exacta de la especializacion.
+No se dispone de información sobre los datos de entrenamiento utilizados en el fine-tuning (volumen de horas de audio, idiomas o acentos concretos, composición del dataset), ni sobre técnicas de optimización (RLHF, DPO, decodificación especulativa, etc.). Tampoco se documentan innovaciones técnicas específicas más allá del propio ajuste sobre el modelo base. Cualquier afirmación sobre el dominio concreto (presumiblemente lenguas africanas, por el nombre del autor y la licencia) es una inferencia a partir de los metadatos, no un dato confirmado en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto), capacidad heredada de Whisper medium.
-- Procesamiento de segmentos de audio de hasta 30 segundos por inferencia, con la posibilidad de encadenar segmentos para audios largos.
-- Posible soporte multilingue heredado del modelo base, aunque los idiomas efectivamente cubiertos tras el ajuste fino no estan documentados.
-- Capacidad potencial de traduccion de voz a texto (speech translation), si el ajuste fino no la ha degradado, si bien no se confirma en la informacion disponible.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso, al tratarse de un modelo ASR.
-- No se documentan capacidades de vision, audio generativo ni modo "thinking".
+- Reconocimiento automático del habla (transcripción de audio a texto) como tarea principal, según la etiqueta `automatic-speech-recognition`.
+- Hereda las capacidades del modelo base Whisper medium: transcripción multilingüe y posible traducción de voz, aunque los idiomas concretos del fine-tuning no están declarados.
+- Procesamiento de audio mediante la pipeline estándar de Transformers (`pipeline("automatic-speech-recognition")`).
+- Soporte de tool calling / function calling: no disponible (no es una capacidad inherente a Whisper).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados en el repositorio).
+- Capacidades especiales (modo de razonamiento, visión, etc.): no disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo puede convertir grabaciones de audio en texto para generar actas automaticas, aprovechando la base Whisper para manejar audio conversacional con ruido moderado.
-- Subtitulado de contenido audiovisual: integrado en pipelines de postproduccion, permite generar subtitulos a partir de pistas de audio, segmentando el audio en ventanas de 30 segundos.
-- Accesibilidad para personas con discapacidad auditiva: transcripcion en tiempo casi real de conferencias o clases grabadas, siempre que la latencia del despliegue lo permita.
-- Analisis de llamadas de atencion al cliente: conversion de grabaciones telefonicas a texto para su posterior analisis de sentimiento o cumplimiento, en entornos donde la licencia investigadora lo permita.
-- Investigacion linguistica: transcripcion de corpus orales para estudios de linguistica, especialmente si el ajuste fino esta orientado a lenguas africanas, aunque esto no esta confirmado.
-- Archivado y busqueda de contenido hablado: indexacion de archivos de audio historicos o periodisticos mediante transcripcion, habilitando busqueda textual sobre el contenido.
+- Transcripción de audio en contextos africanos: el modelo, finetuneado por StargateAfrica, está presumiblemente orientado a variedades lingüísticas africanas, un nicho poco cubierto por Whisper generalista; se usaría como paso previo a pipelines de subtitulado o indexación de contenido.
+- Servicios de subtitulado y accesibilidad: transcripción de grabaciones (podcasts, reuniones, material educativo) a texto mediante la pipeline de ASR de Hugging Face Transformers, con la ventaja de ser un modelo ligero de ~0,77B parámetros desplegable en hardware modesto.
+- Documentación de testimonios y entrevistas de campo: proyectos de investigación etnográfica o lingüística que necesitan convertir horas de audio en texto, con la salvedad de que la licencia académica encaja con este tipo de uso.
+- Evaluación comparativa de ASR en lenguas de bajos recursos: el modelo sirve como punto de partida para investigación sobre fine-tuning de Whisper en lenguas africanas, permitiendo medir mejoras de WER frente al modelo base.
+- Prototipado rápido de transcripción: al ser un modelo de tamaño medio, puede ejecutarse en una GPU de consumo con cuantización o en CPU para volúmenes bajos, útil para validar pipelines ASR antes de escalar a modelos mayores.
+- Integración en aplicaciones de dictado o asistentes de voz locales: el modelo puede alojarse on-premise y usarse como componente de reconocimiento de voz en aplicaciones que requieran privacidad de datos, siempre respetando las restricciones de la licencia de investigación.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~0,77B parametros, en precision FP16 requiere aproximadamente 1,5-2 GB de VRAM; en cuantizacion de 8 bits, en torno a 1 GB; en 4 bits, por debajo de 1 GB (estimaciones teoricas, no verificadas para este modelo concreto).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como RTX 3060, RTX 4060 o superiores; para despliegues de mayor throughput, A10, L4, A100 o H100.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: al ser compatible con la arquitectura Whisper, puede servirse con transformers, faster-whisper (CTranslate2), WhisperX, vLLM (con soporte de audio), o convertirse a otros formatos, aunque la conversion no esta documentada para este checkpoint.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y del backend, pero al ser un modelo de 0,77B se espera un rendimiento en tiempo real o superior en GPU modernas.
+- VRAM estimada para inferencia: para ~0,77B parámetros en precisión FP32 se requieren del orden de 3 GB de VRAM; en FP16/BF16 aproximadamente 1,5-2 GB; en cuantizaciones de 8 bits o 4 bits (si se generan, no distribuidas) alrededor de 1 GB o menos. Estas cifras son estimaciones genéricas para un modelo de ese tamaño, no valores publicados.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; modelos como RTX 3060/4060, RTX 4090, A100 o H100 pueden ejecutarlo sobradamente (las GPU de datacenter están sobre/dimensionadas para este tamaño).
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas consumer actuales (RTX 3050 en adelante, incluso iGPU modernas para volúmenes bajos).
+- Opciones de despliegue: pipeline de Hugging Face Transformers; exportación a ONNX; potencialmente soporte vía Whisper.cpp / faster-whisper si el checkpoint es compatible con la conversión (no confirmado); el despliegue en vLLM o TGI no es el camino natural para Whisper, aunque TGI tiene soporte experimental para ASR en algunas versiones (no confirmado para este modelo).
+- Latencia y throughput estimados: no disponible; dependerá del hardware y de la duración de los audios (Whisper procesa ventanas de 30 s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Acceso |
+| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hlevetela-0.77B | ~0,77B | 30 s por segmento | no disponible | stargate-africa-research-academic-licence | Restringido |
-| openai/whisper-medium | ~0,77B | 30 s por segmento | ~99 idiomas | MIT | Abierto |
-| openai/whisper-small | ~0,24B | 30 s por segmento | ~99 idiomas | MIT | Abierto |
-| openai/whisper-large-v3 | ~1,55B | 30 s por segmento | ~99 idiomas | MIT | Abierto |
+| Hlevetela-0.77B | ~0,77B | no disponible | no disponible | stargate-africa-research-academic-licence | Gated en HF |
+| openai/whisper-medium | 769M | ventanas de 30 s | ~99 idiomas (según OpenAI) | MIT (según repositorio de OpenAI) | Abierto en HF |
+| openai/whisper-small | 244M | ventanas de 30 s | ~99 idiomas | MIT | Abierto en HF |
+| openai/whisper-large-v3 | 1,55B | ventanas de 30 s | ~99 idiomas | MIT | Abierto en HF |
 
-La comparativa se limita a la familia Whisper por ser la base directa del modelo; no se dispone de datos de rendimiento comparado para Hlevetela-0.77B.
+La comparación directa más relevante es con openai/whisper-medium, del que deriva: el finetune puede mejorar el rendimiento en dominios específicos, pero no hay benchmarks publicados que lo confirmen, y su licencia restrictiva (solo investigación/académica) contrasta con la licencia MIT del modelo original. Frente a whisper-small o whisper-large-v3, Hlevetela-0.77B ocupa una posición intermedia en tamaño, pero no hay datos que permitan comparar precisión.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible verificar la calidad del ajuste fino ni compararlo objetivamente con el modelo base.
-- Idiomas soportados no documentados: se desconoce si el ajuste fino ha degradado el multilingüismo original de Whisper o si lo ha especializado en un subconjunto.
-- Licencia restrictiva: la stargate-africa-research-academic-licence limita el uso a fines de investigacion y academicos; el uso comercial no esta permitido salvo autorizacion expresa, lo que restringe su adopcion en produccion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la evaluacion y al despliegue automatizado.
-- Riesgo de alucinacion: como todo modelo ASR basado en Whisper, puede generar transcripciones plausibles pero incorrectas en audio con ruido, acentos no representados o silencios prolongados.
-- Sesgos potenciales: al desconocerse el corpus de entrenamiento, no se pueden evaluar sesgos de dominio, dialecto o genero.
-- Ventana de 30 segundos: la arquitectura Whisper impone segmentacion, lo que puede afectar la coherencia en audios largos si no se gestiona adecuadamente el encadenamiento.
-- Documentacion insuficiente: la ausencia de model card detallada dificulta la reproducibilidad y la evaluacion de riesgos en entornos de produccion.
+- Licencia restrictiva: la «stargate-africa-research-academic-licence» limita el uso a investigación y ámbito académico; no se debe asumir uso comercial sin revisar las condiciones completas.
+- Acceso gated: requiere aceptar términos en Hugging Face, lo que puede impedir automatizaciones de descarga.
+- Idiomas no declarados: no hay documentación sobre qué lenguas o acentos cubre el fine-tuning, un riesgo importante si se asume cobertura específica.
+- Riesgo de alucinación: los modelos Whisper pueden generar texto plausible en tramos de silencio o ruido (alucinaciones de transcripción), riesgo que se hereda del modelo base.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora sobre whisper-medium; conviene validar en el dominio objetivo antes de usar en producción.
+- Sesgos: los sesgos del corpus de entrenamiento de Whisper (predominantemente no africano) pueden persistir tras un fine-tuning no documentado.
+- Poca tracción: 0 descargas y 1 like en el repositorio; no existe una comunidad que haya validado el modelo.
+- Actualización reciente (diciembre de 2026) sin historial de versiones visible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/StargateAfrica/Hlevetela-0.77B
-- Modelo base (openai/whisper-medium): https://huggingface.co/openai/whisper-medium
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Repositorio oficial de Whisper en GitHub: https://github.com/openai/whisper
-- Perfil del autor en Hugging Face: https://huggingface.co/StargateAfrica
+- Modelo base: https://huggingface.co/openai/whisper-medium
+- Perfil del autor: https://huggingface.co/StargateAfrica

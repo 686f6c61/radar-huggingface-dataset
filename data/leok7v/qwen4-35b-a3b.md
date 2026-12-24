@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje y vision de tipo mezcla de expertos (MoE) desarrollado por Qwen (Alibaba Cloud). La ficha describe una re-hospedacion comunitaria publicada por el usuario leok7v en Hugging Face: un unico archivo GGUF de 36,5 GB que empaqueta la cuantizacion `UD-Q4_K_M` de Unsloth junto con la tabla de n-gramas, la cabeza de borrador DFlash y el codificador de vision, todo bajo licencia Apache 2.0.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Qwen (Alibaba Cloud), aquí redistribuido por el usuario leok7v como un único fichero GGUF empaquetado con extensión propia `.ggxf`. El modelo combina un tronco híbrido de 40 bloques con un brazo de visión (image-text-to-text) y una tabla de n-gramas de 160 millones de filas, lo que lo sitúa como una propuesta multimodal orientada a inferencia en dispositivo.
 
-El modelo combina un tronco hibrido de 40 bloques: grupos de bloques Gated DeltaNet y bloques de atencion dispersa, con enrutamiento de cada token a 8 de 256 expertos mas un experto compartido. El contexto entrenado es de 1.048.576 tokens y el vocabulario de 248.320 tokens. Su relevancia radica en que permite ejecutar un MoE de gran tamano en hardware de consumo (por ejemplo, un MacBook Pro con 48 GB de memoria unificada) mediante cuantizacion agresiva y decodificacion especulativa con la cabeza DFlash.
+La relevancia de este repositorio no está en el modelo en sí (sigue siendo el mismo Qwen4-35B-A3B de Alibaba, sin conversiones), sino en el formato de empaquetado: el autor fusiona en un solo fichero la red cuantizada, la tabla de n-gramas, la cabeza borrador DFlash para decodificación especulativa y el codificador de visión, con alineación de 16 KB pensada para Apple Silicon. Esto facilita despliegues reproducibles en macOS e iOS a través de su aplicación ChatOKF, escrita en Swift sobre Metal.
+
+Con 35.000 millones de parámetros totales y 3.000 millones activos por token, una ventana de contexto entrenada de 1.048.576 tokens y licencia Apache 2.0, el modelo es relevante para desarrolladores que necesitan capacidades multimodales de contexto largo sin depender de infraestructura en la nube. Esta ficha documenta el re-host porque condiciona el formato de pesos, las cifras de rendimiento y las opciones de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con tronco hibrido: 40 bloques (Gated DeltaNet + atencion dispersa), `general.architecture = qwen4exp` |
-| Parametros totales | 35B (segun el nombre del modelo; no se detalla el desglose en la informacion disponible) |
-| Parametros activos | 3B (segun el sufijo A3B del nombre; no se detalla en la informacion disponible) |
-| Longitud de contexto | 1.048.576 tokens (contexto entrenado) |
-| Tipos de cuantizacion | F32 (591 tensores), Q8_0 (462), BF16 (134), Q5_K (66), Q4_K (48), IQ4_XS (16), Q6_K (8), F16 (1), IQ4_NL (1, tabla de n-gramas) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer MoE híbrido (`general.architecture = qwen4exp`): 40 bloques, oculto 2048, grupos de 3 bloques Gated DeltaNet + 1 bloque de atención dispersa; residual de 4 streams (hyper-connections de rango 256) |
+| Parametros totales | 35B (35.000 millones, denominación del modelo) |
+| Parametros activos | 3B (3.000 millones, denominación del modelo); 8 de 256 expertos por token más 1 experto compartido |
+| Longitud de contexto | 1.048.576 tokens (entrenada); la atención dispersa lee los 512 mejores bloques de 4 claves a partir de la posición 2051 |
+| Tipos de cuantizacion | UD-Q4_K_M: 591 tensores F32, 462 Q8_0, 134 BF16, 66 Q5_K, 48 Q4_K, 16 IQ4_XS, 8 Q6_K, 1 F16, 1 IQ4_NL (tabla de n-gramas). Variante adicional Q8_0 |
+| Idiomas soportados | Inglés (`en`) únicamente según la metadata de la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF empaquetado en `.ggxf` (extension propia de ChatOKF); el upstream usa GGUF estandar |
+| Formato de pesos | GGUF empaquetado como `.ggxf` (GGUF + tensores extra `dflash.*` y `clip.*`, alineación `general.alignment = 16384`); incompatibilidad con llama.cpp en este formato |
+| Vocabulario | 248.320 tokens |
+| Tamano de fichero | 36,51 GB (UD-Q4_K_M) / 61,32 GB (Q8_0) |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos con un tronco hibrido de 40 bloques de dimension oculta 2048, organizados en diez grupos de tres bloques Gated DeltaNet y un bloque de atencion dispersa. Cada bloque enruta cada token a 8 de 256 expertos, ademas de un experto compartido. El residual tiene 4 flujos (hyper-connections de rango 256). A partir de la posicion 2051, un bloque de atencion lee solo los 512 mejores bloques de 4 claves seleccionados por un indexador.
+La arquitectura es un MoE con tronco híbrido que alterna bloques de Gated DeltaNet (atención lineal recurrente) y bloques de atención dispersa: 10 grupos compuestos por 3 bloques Gated DeltaNet y 1 bloque de atención. Cada bloque enruta el token a 8 de 256 expertos, más un experto compartido, sobre un estado residual de 4 streams mediante hyper-connections de rango 256. A partir de la posición 2051, un indexador selecciona los 512 mejores bloques de 4 claves, reduciendo el coste cuadrático en secuencias muy largas. El bloque 40 actúa como capa MTP (multi-token prediction) integrada, y la cabeza de borrador DFlash añadida en el fichero soporta decodificación especulativa.
 
-En la capa 1 el modelo suma filas de una tabla de n-gramas de 160 millones de filas, con hash de los ultimos tokens a traves de 16 cabezas de unos 10 millones de filas cada una. El bloque 40 es la capa MTP integrada del modelo. La tabla de n-gramas es imprescindible: segun la ficha, sin ella la perplejidad de un texto de prueba pasa de 4,60 a 30,78. El archivo incluye tambien una cabeza de borrador DFlash (81 tensores, Q8_0) para decodificacion especulativa y un codificador de vision (334 tensores, BF16). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+En la capa 1 el modelo suma filas de una tabla de n-gramas de 160 millones de filas, particionada en 16 cabezas de unos 10 millones de filas cada una y alimentada por hash de los últimos tokens. La cuantización UD-Q4_K_M y Q8_0 proviene de Unsloth y se ha portado byte a byte sin conversión. No hay en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. Sí contiene un codificador de visión de 334 tensores en BF16 (prefijo `clip.*`) y la cabeza DFlash de 81 tensores en Q8_0, valores de muestreo heredados de upstream (temperature 1.0, top_p 0.95, top_k 20).
 
 ## Capacidades
 
-- Generacion de texto y conversacion (pipeline `image-text-to-text`, tag `chat`).
-- Procesamiento de imagenes mediante el codificador de vision incluido en el archivo.
-- Razonamiento y generacion de codigo (capacidades implicitamente asociadas a la familia Qwen; no se detallan evaluaciones en la informacion disponible).
-- Decodificacion especulativa mediante la cabeza DFlash, con la que ChatOKF decodifica texto real a unos 100 tokens por segundo tras un prompt corto y unos 75 tras un prompt de 8940 tokens.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generación de texto en inglés y razonamiento de contexto largo (hasta 1.048.576 tokens entrenados).
+- Procesamiento de imagen-texto (`image-text-to-text`) gracias al codificador de visión BF16 incluido.
+- Mezcla de expertos con 256 expertos y 8 activos por token, más expertos compartidos.
+- Predictivo multi-token (capa MTP) y decodificación especulativa con cabeza DFlash para reducir latencia en decodificación.
+- Atención dispersa indexada a partir de 2051 tokens para mantener viabilidad computacional en secuencias muy largas.
+- Uso de tabla de n-gramas para refuerzo de predicción de tokens; estructuralmente funciona como memoria estadística externa.
+- Ejecución en dispositivo (tags `on-device`, `quantized`, `gguf`, `mixture-of-experts`).
+- Capacidad de salida en formato de chat (pipeline chat), aunque no consta explícitamente tool calling ni function calling en la model card.
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS e iOS: la aplicacion ChatOKF (Swift puro sobre Metal) ofrece este archivo como "Qwen4 35B", de modo que un usuario puede ejecutar un MoE de 35B en un portatil Apple Silicon con 48 GB de memoria unificada sin depender de la nube.
-- Analisis de imagenes en dispositivo: el codificador de vision BF16 incluido permite describir o consultar imagenes localmente, util en entornos con requisitos de privacidad.
-- Procesamiento de documentos largos: con 1.048.576 tokens de contexto, el modelo puede ingerir libros, expedientes o bases de codigo completas en una sola pasada, aunque la memoria disponible limita la profundidad practica.
-- Generacion asistida de codigo en local: integrable en editores o scripts mediante llama.cpp o ChatOKF para autocompletado y explicacion de codigo sin salida a internet.
-- Prototipado de agentes con contexto extenso: la ventana de un millon de tokens permite mantener historiales largos de herramientas y observaciones en bucles multi-paso (el soporte de function calling no esta confirmado en la informacion disponible).
-- Investigacion sobre atencion dispersa y Gated DeltaNet: el modelo sirve como caso de estudio reproducible de arquitecturas hibridas con indexador de claves y tabla de n-gramas.
-- Archivado reproducible: al ser una instantanea fijada con hashes SHA-256 por tensor, es util para equipos que necesitan garantizar que la cuantizacion sobrevive si el repositorio upstream se mueve o se elimina.
+- Atención al cliente y chat multi-turno: la ventana de 1.048.576 tokens permite arrastrar historiales extensos e información de soporte sin truncar, y el formato chat de la model card cubre el diálogo por turnos.
+- Razonamiento sobre documentos largos en un único fichero: al empaquetar red, tabla de n-gramas y visión en un solo `.ggxf` se simplifica la carga en entornos controlados (por ejemplo, auditoría interna o procesos reproducibles con hash verificable).
+- Aplicaciones móviles con inferencia local: el repack está orientado a Metal/Apple Silicon (alineación de 16 KB), por lo que encaja en apps macOS/iOS como ChatOKF que no quieren depender de red ni de APIs externas.
+- Descripción y clasificación de imágenes: el codificador de visión BF16 permite etiquetar o resumir imágenes en pipelines de archivado, control de calidad o accesibilidad sin salir del dispositivo.
+- Decodificación especulativa en producción embebida: la cabeza DFlash Q8_0 incluida en el fichero permite acelerar la generación con predicción multi-token en entornos donde llama.cpp no está disponible (por ejemplo, bindings propios como ChatOKF).
+- Experimentación con MoE cuantizado (Q4_K_M vs Q8_0): el repositorio publica ambos ficheros con hashes, lo que permite comparar calidad y velocidad antes de fijar una cuantización en un producto.
+- Investigación reproducible: los 1327 tensores se verificaron byte a byte contra los repositorios upstream y los hashes SHA-256 se publican por fuente, útil para trabajos que requieran trazabilidad de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La ficha solo incluye mediciones de velocidad de inferencia en un MacBook Pro M5 Max con 48 GB (2026-12-11), con prompt de 512 tokens y generacion de 128 tokens, tres rondas, comparando ChatOKF frente a `llama-bench` de llama.cpp con Metal:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí incluye una medición de rendimiento de inferencia en un MacBook Pro M5 Max de 48 GB (una ejecución por punto):
 
-| Profundidad (tokens) | ChatOKF prompt (tok/s) | llama.cpp prompt (tok/s) | ChatOKF decode (tok/s) | llama.cpp decode (tok/s) |
-|---|---|---|---|---|
-| 512 | 2915 | 1843 | 84,1 | 87,7 |
-| 1024 | 2810 | 2142 | 84,4 | 85,7 |
-| 2048 | 2511 | 1852 | 75,6 | 86,7 |
-| 4096 | 2101 | 1671 | 75,5 | 86,3 |
-| 8192 | 1615 | 1646 | 75,3 | 85,9 |
+| Profundidad (tokens) | Prompt Q8_0 (tok/s) | Prompt UD-Q4_K_M (tok/s) | Decode Q8_0 (tok/s) | Decode UD-Q4_K_M (tok/s) |
+|---|---:|---:|---:|---:|
+| 512 | 1728 | 2069 | 83,6 | 86,8 |
+| 4096 | 2633 | 2905 | 11,1 | 76,2 |
 
-Con la cabeza de borrador DFlash, ChatOKF alcanza unos 100 tokens por segundo tras un prompt corto y unos 75 tras un prompt de 8940 tokens, en modo greedy y con los mismos tokens que la decodificacion simple.
+La caída de decodificación de Q8_0 a 4096 tokens (11,1 frente a 76,2 tok/s de UD-Q4_K_M) se atribuye a que la red sola ocupa 38 GB y la GPU no puede retener todo sin paginar.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo completo ocupa 36,5 GB; se ha ejecutado con exito en un MacBook Pro M5 Max con 48 GB de memoria unificada.
-- La tabla de n-gramas pesa 11,5 GB y cada token lee 16 filas, por lo que la mayor parte permanece en disco; esto reduce la memoria residente necesaria frente al tamano total del archivo.
-- GPU recomendadas: no se especifican en la informacion disponible; el entorno medido es Apple Silicon (Metal). Para CUDA no hay datos.
-- Cabe en GPU de consumo: no confirmado para tarjetas con menos de 48 GB; el tamano del archivo (36,5 GB) sugiere que requiere al menos 40 GB de memoria para cargarlo completo.
-- Opciones de despliegue: ChatOKF (macOS e iOS, Swift sobre Metal) para el archivo `.ggxf`; llama.cpp con los archivos GGUF upstream (el `.ggxf` no carga en llama.cpp por los tensores extra). vLLM, Ollama y TGI: no disponible en la informacion proporcionada.
-- Latencia y throughput: prompt de 1615 a 2915 tokens por segundo y decodificacion de 75 a 84 tokens por segundo en ChatOKF en M5 Max; con DFlash, hasta unos 100 tokens por segundo en prompts cortos.
+- VRAM/RAM para inferencia: el fichero UD-Q4_K_M ocupa 36,51 GB y el Q8_0 61,32 GB. En un Mac de 48 GB, Q8_0 apenas deja margen; UD-Q4_K_M es la opción viable en esa configuración.
+- GPU recomendadas: el repositorio se orienta explícitamente a Apple silicon (página de 16 KB, Metal). No se documentan estimaciones para A100, H100 ni RTX.
+- ¿Cabe en una GPU de consumo? No hay datos; por tamaño (36,5 GB en Q4_K_M), requeriría tarjetas con al menos ~40 GB de VRAM o paginación por capas.
+- Opciones de despliegue:
+  - ChatOKF (app en Swift sobre Metal, macOS/iOS), única ruta documentada para el formato `.ggxf`.
+  - llama.cpp no carga `.ggxf` por los tensores extra (`dflash.*`, `clip.*`); el autor remite a los ficheros originales de Unsloth para ese runtime.
+  - vLLM, TGI y Ollama no se mencionan en la información disponible para este repack.
+- Latencia y throughput: los únicos datos disponibles son los de la tabla de benchmarks (83,6-86,8 tok/s de decodificación a 512 tokens y 11,1-76,2 a 4096 en M5 Max de 48 GB).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio modelo base Qwen/Qwen4-35B-A3B y la cuantizacion unsloth/Qwen4-35B-A3B-GGUF son las fuentes autorizadas, pero no se incluyen sus cifras de rendimiento en esta ficha.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (re-host `leok7v`) | 35B total / 3B activos | 1.048.576 | Apache 2.0 | `.ggxf` único (Q4_K_M / Q8_0) | Incluye tabla n-gramas, MTP DFlash y visión; no carga en llama.cpp |
+| `Qwen/Qwen4-35B-A3B` (upstream) | 35B total / 3B activos | 1.048.576 | Apache 2.0 | Safetensors | Fuente autorizada; documentación completa y evaluaciones |
+| `unsloth/Qwen4-35B-A3B-GGUF` | 35B total / 3B activos | 1.048.576 | Apache 2.0 | GGUF multi-fichero (UD-Q4_K_M, Q8_0) | Compatible con llama.cpp; la cuantización de este repack procede de aquí |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| leok7v/Qwen4-35B-A3B (esta ficha) | 35B (MoE, 3B activos segun nombre) | 1.048.576 | Apache 2.0 | GGUF en `.ggxf`, un archivo |
-| Qwen/Qwen4-35B-A3B | 35B (MoE) | 1.048.576 | Apache 2.0 | Repositorio oficial |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B (MoE) | 1.048.576 | Apache 2.0 | GGUF en varios archivos |
+No se proporcionan datos de benchmarks para comparar rendimiento con otros modelos de tamaño o tarea similar; esa parte de la comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El archivo `.ggxf` no carga en llama.cpp: contiene 1327 tensores (red, tabla de n-gramas, cabeza DFlash y codificador de vision) y llama.cpp rechaza archivos con tensores extra; para llama.cpp hay que usar los archivos upstream.
-- La tabla de n-gramas no puede omitirse: sin ella la perplejidad pasa de 4,60 a 30,78 en la prueba del autor.
-- Solo ingles declarado; el rendimiento en castellano no esta documentado.
-- Es una re-hospedacion no autoritativa: el autor no ha convertido ningun tensor y remite a los repositorios originales para la model card completa y las evaluaciones.
-- La decodificacion simple de ChatOKF es mas lenta que la de llama.cpp en todas las profundidades medidas (75-84 frente a 85-88 tokens por segundo).
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base upstream.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del archivo.
+- Idioma: la model card solo declara inglés (`en`); no se garantiza calidad fuera de ese idioma, incluido español.
+- Formato propietario: el fichero `.ggxf` no es compatible con llama.cpp (los tensores de la cabeza DFlash y del codificador de visión harían fallar la carga). Para llama.cpp hay que usar los ficheros originales de Unsloth.
+- Autoridad de la fuente: el repositorio es un re-host no oficial de una cuantización ajena; se remite de forma explícita a `Qwen/Qwen4-35B-A3B` y `unsloth/Qwen4-35B-A3B-GGUF` para la model card completa y las evaluaciones.
+- El fichero Q8_0 es experimental; el propio autor advierte de que la degradación en decodificación a partir de pocos miles de tokens lo hace lento en Mac de 48 GB, y no ha medido si la calidad mejora respecto a UD-Q4_K_M.
+- No hay datos de evaluación publicados en esta información, por lo que no es posible estimar riesgo de alucinación ni sesgos conocidos.
+- Sin detalles de entrenamiento (tokens, composición de datos, alineación con RLHF/DPO), lo que dificulta auditar el modelo para producción.
+- Aunque la licencia es Apache 2.0, la disponibilidad de la fuente autorizada y las condiciones de uso dependen de Qwen y Unsloth como fuentes originales.
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, con última actualización el 2026-12-20; sin evidencia de uso en producción.
 
 ## Enlaces
 
 - Repositorio de esta ficha: https://huggingface.co/leok7v/Qwen4-35B-A3B
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion upstream: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Aplicacion ChatOKF: https://github.com/leok7v/ChatOKF
+- Modelo original (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Aplicación ChatOKF (repositorio en GitHub): https://github.com/leok7v/ChatOKF

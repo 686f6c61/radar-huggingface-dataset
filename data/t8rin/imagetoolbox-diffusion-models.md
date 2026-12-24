@@ -2,84 +2,138 @@
 
 ## Resumen
 
-Repositorio de modelos de difusion empaquetados en formato ONNX e INT8 para la aplicacion Android Image Toolbox (desarrollada por T8RIN). No es un modelo propio, sino una coleccion curada de checkpoints de terceros (principalmente derivados de Stable Diffusion 1.5 y SDXL) convertidos a ONNX y cuantizados a INT8 para su ejecucion en dispositivos moviles mediante ONNX Runtime.
+`T8RIN/imagetoolbox-diffusion-models` es un repositorio de empaquetado y distribucion de modelos de difusion para texto-a-imagen convertidos a ONNX y cuantizados en INT8 e INT4, pensados para su ejecucion local en Android mediante la aplicacion Image Toolbox y el runtime de ONNX. No contiene un modelo entrenado por el autor: agrupa adaptaciones de pesos abiertos de terceros (familia SD 1.5, SDXL, modelos DiT como FLUX, Z-Image, Krea y Qwen-Image) reorganizadas como archivos ZIP listos para importar desde la aplicacion.
 
-El repositorio cubre tres tareas: generacion texto-a-imagen, imagen-a-imagen y outpainting/inpainting. Incluye modelos SD 1.5 populares (Realistic Vision 5.1, epiCRealism, DreamShaper 8, AbsoluteReality 1.8.1, Anything V5, ChilloutMix Ni, QteaMix Omega, CuteYukiMix), dos modelos SDXL (SDXL-Lightning 4-step y SDXL Inpainting 0.1) y los complementos PowerPaint v1 y v2.1 (BrushNet). El repositorio ocupa 17,4 GB en total, con archivos ZIP individuales que van de 743 MB a 3,67 GB.
+El repositorio resuelve un problema operativo concreto: llevar generacion e edicion de imagenes de calidad a dispositivos moviles sin dependencia de servidores, reduciendo los pesos a formatos cuantizados de entre 848 MB (SD 1.5 INT8) y 11,39 GB (FLUX.2 [klein] 9B INT4). La seleccion cubre text-to-image, image-to-image, inpainting, outpainting y edicion por instrucciones, ademas de un clasificador NSFW opcional y un complemento BrushNet (PowerPaint v2.1).
 
-Su relevancia es practica: permite ejecutar difusion de forma local en Android sin depender de servicios en la nube, con un formato de importacion sencillo (ZIP sin descomprimir) y cuantizacion INT8 que reduce el peso a la mitad aproximadamente respecto a FP16.
+Publicado el 20 de diciembre de 2026, el repositorio ocupa 78,1 GB y acumula 2 likes y 0 descargas en el momento de la consulta. Su relevancia es practica: documenta un catalogo ordenado de modelos con su base arquitectonica, tamano de descarga y numero de pasos de muestreo, algo poco habitual en integraciones ONNX para movil. Las licencias no se detallan de forma global, sino dentro de cada archivo ZIP y en carpetas `licences/` del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusion (SD 1.5 y SDXL) con VAE y text encoder CLIP; PowerPaint v2.1 usa BrushNet como add-on |
-| Parametros totales | No disponible (depende de cada checkpoint; SD 1.5 ~860M en UNet, SDXL ~2,6B en UNet) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de difusion; ventana de prompt limitada por el text encoder CLIP, 77 tokens en SD 1.5) |
-| Tipos de cuantizacion | INT8 (ONNX) |
-| Idiomas soportados | No disponible (prompts en ingles por el text encoder CLIP) |
-| Licencia | No disponible en el repo; cada modelo mantiene su licencia original (ver model-sources.md) |
-| Formato de pesos | ONNX (INT8), empaquetado en ZIP para importacion en la app |
+| Arquitectura | Difusion: UNet (SD 1.5, SDXL) y DiT (FLUX, Z-Image, Krea, Qwen-Image), exportados a grafos ONNX |
+| Parametros totales | No disponible de forma agregada; los paquetes se identifican por base (SD 1.5, SDXL, BrushNet, DiT) y por tamano de archivo entre 848 MB y 11,39 GB |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica; el prompt se limita a la longitud del tokenizador incluido en cada ZIP (no se especifica) |
+| Tipos de cuantizacion | INT8 (familia SD 1.5/SDXL) e INT4 (paquetes DiT para Android) |
+| Idiomas soportados | No disponibles a nivel de modelo; los prompts de los modelos base son predominantemente en ingles |
+| Licencia | No disponible como licencia unica del repositorio. Licencias por modelo dentro de cada ZIP: Qwen-Image 2.1 solo para investigacion y evaluacion no comercial; Krea 2 bajo Krea 2 Community License; FLUX bajo las licencias de Black Forest Labs incluidas en cada ZIP |
+| Formato de pesos | ONNX con pesos externos y tokenizador incluido; distribucion en archivos ZIP con la estructura esperada por Image Toolbox |
+
+Catalogo de paquetes incluido en la model card:
+
+| Modelo | Base | Cuantizacion | Tamano | Pasos |
+|---|---|---|---|---|
+| Realistic Vision 5.1 Inpainting | SD 1.5 | INT8 | 848 MB | no disponible |
+| epiCRealism | SD 1.5 | INT8 | 849 MB | no disponible |
+| DreamShaper 8 | SD 1.5 | INT8 | 851 MB | no disponible |
+| Anything V5 | SD 1.5 | INT8 | 853 MB | no disponible |
+| AbsoluteReality 1.8.1 | SD 1.5 | INT8 | 846 MB | no disponible |
+| ChilloutMix Ni | SD 1.5 | INT8 | 952 MB | no disponible |
+| QteaMix Omega | SD 1.5 | INT8 | 850 MB | no disponible |
+| CuteYukiMix Kemiaomiao | SD 1.5 | INT8 | 848 MB | no disponible |
+| SDXL-Lightning 4-step | SDXL | INT8 | 3,67 GB | 4 |
+| SDXL Inpainting 0.1 | SDXL | INT8 | 3,67 GB | no disponible |
+| PowerPaint v1 | SD 1.5 | INT8 | 851 MB | no disponible |
+| PowerPaint v2.1 | BrushNet add-on | INT8 | 743 MB | no disponible |
+| FLUX.2 [klein] 4B | DiT | INT4 | 5,03 GB | 4 |
+| FLUX.2 [klein] 9B | DiT | INT4 | 11,39 GB | 4 |
+| FLUX.3 Image [klein] | DiT | INT4 | 7,48 GB | 16 |
+| Z-Image Turbo | DiT | INT4 | 6,59 GB | 8 |
+| Krea 2 Turbo | DiT | INT4 | 11,28 GB | 8 |
+| Qwen-Image 2.1 | DiT | INT4 | 9,47 GB | 20 |
+| Qwen-Image 2.1 Turbo | DiT | INT4 | 9,47 GB | 8 |
+
+Ademas, el repositorio distribuye un filtro NSFW independiente en ONNX (`nsfw_vit_tiny_384_int8.onnx`) para la variante Market de la aplicacion.
 
 ## Arquitectura y entrenamiento
 
-Cada modelo del repositorio es un checkpoint de difusion de terceros convertido a ONNX y cuantizado a INT8. Los SD 1.5 usan la arquitectura UNet clasica con text encoder CLIP ViT-L/14 y VAE; los SDXL emplean una UNet de mayor resolucion con dos text encoders (CLIP ViT-L y OpenCLIP ViT-bigG). PowerPaint v1 es un modelo SD 1.5 afinado para outpainting; PowerPaint v2.1 es un add-on BrushNet que se acopla a los siete modelos SD 1.5 del repositorio para inpainting/outpainting guiado por mascara.
+No hay entrenamiento propio: los pesos provienen de los modelos base citados y el trabajo del repositorio es la conversion a ONNX, la cuantizacion a INT8 o INT4 y el empaquetado de grafo, pesos externos y tokenizador en un ZIP importable. El catalogo mezcla dos familias arquitectonicas. La primera son modelos de difusion con UNet latente clasicos: ocho variantes SD 1.5 (incluidas las especializadas en inpainting y outpainting, y el modelo Realistic Vision 5.1 Inpainting) y dos variantes SDXL, entre ellas SDXL-Lightning de 4 pasos y SDXL Inpainting 0.1. La segunda son modelos de difusion con backbone DiT, todos en INT4: FLUX.2 [klein] en versiones de 4B y 9B, FLUX.3 Image [klein], Z-Image Turbo, Krea 2 Turbo y Qwen-Image 2.1 en versiones estandar y Turbo.
 
-No se proporcionan datos de entrenamiento propios: el repositorio no entrena modelos, solo los convierte y cuantiza. Los detalles de entrenamiento (tokens, dataset, RLHF/DPO) corresponden a cada modelo original y no estan documentados en este repo. La innovacion tecnica destacable es la cuantizacion INT8 para ONNX Runtime en Android, que permite cargar checkpoints de ~850 MB (SD 1.5) o ~3,67 GB (SDXL) en dispositivos moviles.
+Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO, preferencias) no se detallan en la informacion disponible y corresponden, en todo caso, a las fichas originales de cada modelo base. La innovacion tecnica destacable es la reduccion del coste de inferencia: SDXL-Lightning y FLUX.2 [klein] operan con 4 pasos, Z-Image Turbo y Krea 2 Turbo con 8 y Qwen-Image 2.1 Turbo con 8 (frente a 20 en la version no turbo). PowerPaint v2.1 actua como complemento BrushNet que se anade a siete de los modelos SD 1.5 (de epiCRealism a CuteYukiMix), lo que permite reutilizar un mismo backbone con distintas cabeceras de edicion.
 
 ## Capacidades
 
-- Generacion texto-a-imagen (pipeline `text-to-image`).
-- Imagen-a-imagen con foto de referencia.
-- Inpainting y outpainting mediante mascara (PowerPaint v1, PowerPaint v2.1 con BrushNet, SDXL Inpainting 0.1, Realistic Vision 5.1 Inpainting).
-- SDXL-Lightning 4-step: generacion en 4 pasos de difusion, pensada para latencia baja en movil.
-- Filtro NSFW opcional (NSFW ViT tiny 384 INT8) como descarga separada para la build Market.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues mas alla del prompt en ingles del text encoder.
+- Text-to-image a partir de un prompt, en los paquetes SD 1.5, SDXL y DiT.
+- Image-to-image con imagen de referencia, disponible en los paquetes DiT (Z-Image Turbo, Krea 2 Turbo) y en el flujo de creacion de imagen de la aplicacion.
+- Edicion por instrucciones sobre una foto de entrada, soportada por FLUX.2 [klein] 4B y 9B, FLUX.3 Image [klein], Qwen-Image 2.1 y Qwen-Image 2.1 Turbo.
+- Inpainting: Realistic Vision 5.1 Inpainting (SD 1.5) y SDXL Inpainting 0.1.
+- Outpainting (extension de imagen): PowerPaint v1 y SDXL Inpainting 0.1, importados desde la seccion Process images.
+- Edicion con mascara mediante BrushNet: PowerPaint v2.1 como complemento sobre los modelos SD 1.5 de epiCRealism a CuteYukiMix.
+- Filtrado de contenido NSFW opcional mediante un clasificador ViT independiente en ONNX INT8 para la build Market.
+- Ejecucion local en Android con ONNX Runtime, sin llamadas a red.
+- Generacion de baja latencia por numero reducido de pasos: 4 pasos en SDXL-Lightning 4-step y FLUX.2 [klein]; 8 pasos en Z-Image Turbo, Krea 2 Turbo y Qwen-Image 2.1 Turbo.
+- No hay soporte de tool calling, agentes, razonamiento multi-paso ni audio.
 
 ## Casos de uso
 
-- Generacion de imagenes en Android sin conexion: el usuario importa un ZIP INT8 y genera imagenes desde la app con ONNX Runtime, sin enviar prompts a la nube.
-- Edicion fotografica local con inpainting: Realistic Vision 5.1 Inpainting o SDXL Inpainting 0.1 permiten borrar o reemplazar objetos en una foto usando una mascara.
-- Outpainting para ampliar encuadres: PowerPaint v1 extiende una foto por los bordes, util para corregir recortes o crear fondos.
-- Prototipado rapido en movil con SDXL-Lightning 4-step: al requerir solo 4 pasos, reduce el tiempo de generacion en GPUs moviles integradas.
-- Estilizado de fotos personales: epiCRealism, DreamShaper 8 o AbsoluteReality 1.8.1 para imagen-a-imagen con prompts en ingles.
-- Generacion de avatares o ilustracion anime: Anything V5, CuteYukiMix o QteaMix Omega estan afinados para ese estilo.
-- Integracion en pipelines de edicion por lotes: los ZIP se pueden importar en la app y automatizar el procesado de imagenes con el flujo "Process images".
+- Edicion de fotos en el propio dispositivo: la aplicacion importa un paquete INT8 de SD 1.5 (848-853 MB) y permite reescribir una imagen a partir de una instruccion o de un prompt, sin enviar la foto a un servidor, algo relevante para fotos personales.
+- Retoque y eliminacion de objetos: Realistic Vision 5.1 Inpainting (848 MB) o SDXL Inpainting 0.1 (3,67 GB) permiten reconstruir zonas enmascaradas con coherencia de iluminacion, sin salir del telefono.
+- Ampliacion de encuadre (outpainting): PowerPaint v1 (851 MB) y SDXL Inpainting 0.1 extienden la imagen mas alla de los bordes originales, util para adaptar una foto a formatos de redes sociales.
+- Edicion guiada por instrucciones en lenguaje natural: los paquetes FLUX.2 [klein] 4B (5,03 GB, 4 pasos) y Qwen-Image 2.1 Turbo (9,47 GB, 8 pasos) aceptan una foto y una orden de edicion, lo que evita construir mascaras manuales.
+- Generacion rapida de borradores de imagen publicitaria o de concepto: SDXL-Lightning 4-step (3,67 GB) produce una imagen en 4 pasos, adecuado para iterar bocetos en un dispositivo de gama alta.
+- Generacion de fondos, texturas y material grafico para apps o presentaciones: los paquetes SDXL para estilos realistas; los DiT (FLUX, Z-Image) para mayor fidelidad en prompts complejos y capacidad de seguimiento de instrucciones.
+- Flujos de edicion en dos fases con PowerPaint v2.1: seleccionar un modelo SD 1.5 en Process images activar PowerPaint e importar el complemento BrushNet de 743 MB, lo que permite reutilizar un backbone ya descargado en lugar de almacenar otro paquete completo.
+- Moderacion previa en entornos gestionados: el clasificador `nsfw_vit_tiny_384_int8.onnx` se usa como filtro independiente en la variante Market.
+- Evaluacion y pruebas en CI o pipelines de investigacion: los grafos ONNX con pesos externos permiten ejecutar inferencia reproducible (la model card documenta muestras generadas con semilla fija `415` y el mismo prompt) usando ONNX Runtime en escritorio o Android.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card anuncia una seccion de "Prompt and Android benchmarks" con muestras generadas usando la semilla `415` y el mismo prompt, pero en la informacion disponible solo aparece el inicio del prompt y no se publican tablas de metricas ni de rendimiento. Por tanto:
+
+No se han publicado resultados de benchmarks numericos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los SD 1.5 INT8 (~850 MB) requieren aproximadamente 1,5-2 GB de RAM en inferencia; los SDXL INT8 (~3,67 GB) requieren aproximadamente 5-6 GB. Los valores exactos no estan documentados en el repo.
-- GPU recomendadas: disenado para GPUs integradas de Android (Adreno, Mali) via ONNX Runtime; en escritorio se puede ejecutar con ONNX Runtime en CPU o GPU, aunque no es el objetivo.
-- Cabe en GPU consumer: si, los SD 1.5 INT8 caben en cualquier GPU con 4 GB o mas; los SDXL INT8 necesitan 8 GB o mas (RTX 3060, RTX 4060, RTX 4070).
-- Opciones de despliegue: ONNX Runtime (Android y escritorio), importacion directa en la app Image Toolbox; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion).
-- Latencia y throughput: no disponibles; SDXL-Lightning 4-step esta pensado para reducir pasos de difusion y por tanto latencia, pero no se publican cifras.
+- VRAM/RAM estimada: no disponible como cifra oficial. Como orden de magnitud, los paquetes INT8 de SD 1.5 ocupan entre 846 MB y 952 MB de pesos, los SDXL INT8 3,67 GB y los DiT INT4 entre 5,03 GB (FLUX.2 [klein] 4B) y 11,39 GB (FLUX.2 [klein] 9B); la memoria en ejecucion debe cubrir ademas las activaciones y la carga de pesos externos.
+- Destino principal: dispositivos Android con ONNX Runtime; el repositorio etiqueta los paquetes DiT INT4 explicitamente como "for Android". No se detalla el minimo de RAM por dispositivo.
+- GPU de escritorio: no se especifican modelos recomendados. Los paquetes ONNX son ejecutables sobre ONNX Runtime, pero la informacion no documenta proveedores de ejecucion ni optimizaciones CUDA/TensorRT concretas.
+- Posibilidad en GPU de consumo: probable para los paquetes SD 1.5 INT8 y SDXL INT8 por tamano de pesos (por debajo de 4 GB), y ajustada para los DiT INT4 a partir de 9 GB; no hay datos oficiales de consumo real que lo confirmen.
+- Opciones de despliegue: la aplicacion Image Toolbox (importacion de ZIP desde "Import model" en la lista de modelos) es el flujo documentado. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, habituales en modelos de texto pero no aplicables aqui; si se asume ejecucion fuera de la app, el formato ONNX permite usar ONNX Runtime.
+- Latencia y throughput: no disponibles. Solo se documenta el numero de pasos de muestreo (4 para SDXL-Lightning 4-step y FLUX.2 [klein]; 8 para Z-Image Turbo, Krea 2 Turbo y Qwen-Image 2.1 Turbo; 16 para FLUX.3 Image [klein]; 20 para Qwen-Image 2.1), dato relacionado con el coste pero sin tiempos medidos.
+- Almacenamiento: el repositorio completo ocupa 78,1 GB, por lo que la descarga selectiva de ZIP individuales es imprescindible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| T8RIN/imagetoolbox-diffusion-models (este repo) | SD 1.5 (~860M UNet) y SDXL (~2,6B UNet), INT8 | No aplica (CLIP 77 tokens en SD 1.5) | Sin benchmarks publicados | No disponible en el repo; hereda licencias originales | ONNX INT8 en ZIP, Android |
-| Stable Diffusion 1.5 original | ~860M UNet | CLIP 77 tokens | Benchmarks publicos en FID/CLIP score | CreativeML OpenRAIL-M | PyTorch safetensors/ckpt |
-| SDXL 1.0 original | ~2,6B UNet | CLIP 77 tokens x2 | Benchmarks publicos | CreativeML OpenRAIL++-M | PyTorch safetensors |
-| SDXL-Lightning 4-step | ~2,6B UNet | CLIP 77 tokens x2 | 4 pasos de difusion | Apache 2.0 (segun el modelo original) | PyTorch y ONNX |
+| Aspecto | Este repositorio (T8RIN/imagetoolbox-diffusion-models) | Modelos base originales (PU, solo texto/imagen, no disponible) | [T8RIN/imagetoolbox-models](https://huggingface.co/T8RIN/imagetoolbox-models) |
+|---|---|---|---|
+| Funcion | Difusion texto-a-imagen, edicion, inpainting y outpainting en ONNX | Difusion texto-a-imagen y edicion con pesos originales | Upscaling, eliminacion de fondo, OCR y otras herramientas |
+| Formato | ONNX INT8 / INT4 empaquetado en ZIP | Safetensors / diffsusers, segun el modelo base | ONNX para herramientas de imagen |
+| Tamano | 78,1 GB de repositorio; paquetes de 846 MB a 11,39 GB | No disponible en esta ficha | No disponible en la informacion proporcionada |
+| Contexto | No aplica (prompt limitado por el tokenizador) | No aplica | No aplica |
+| Rendimiento | Sin benchmarks numericos publicados | No recogido como ficha independiente en esta fuente | No disponible en la informacion proporcionada |
+| Licencia | Variable por modelo base, no unificada | Aqui solo: Qwen-Image 2.1 no comercial; Krea 2 Community License; FLUX segun BFL | No disponible en esta fuente |
+| Disponibilidad | Hugging Face, 0 descargas y 2 likes (consulta) | No aplica | En Hugging Face, referencia de la propia model card |
+
+No se dispone de datos comparativos de rendimiento entre estos paquetes y las versiones originales en este conjunto de informacion; las comparaciones por licencia y por formato son las unicas verificables.
 
 ## Limitaciones y advertencias
 
-- La licencia del repositorio no esta declarada; cada checkpoint conserva su licencia original (CreativeML OpenRAIL, Apache 2.0, etc.), lo que condiciona el uso comercial. Revisar model-sources.md antes de usar en produccion.
-- Los prompts deben ir en ingles porque el text encoder es CLIP; no hay soporte multilingue documentado.
-- La cuantizacion INT8 introduce perdida de calidad respecto a FP16; no se documenta el impacto cuantitativo.
-- El repositorio no incluye benchmarks ni evaluaciones de calidad; no hay garantia de rendimiento frente a los modelos originales.
-- Los modelos SD 1.5 y SDXL pueden generar contenido sesgado o inapropiado; el filtro NSFW es opcional y solo para la build Market.
-- No hay garantia de que la app Android ejecute todos los modelos en todos los dispositivos; los requisitos de RAM para SDXL (~5-6 GB) excluyen muchos moviles de gama media.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- Licencias heterogeneas y no unificadas: los paquetes Qwen-Image 2.1 se limitan a investigacion y evaluacion no comercial; Krea 2 exige aceptar la Krea 2 Community License; los modelos FLUX quedan sujetos a las licencias de Black Forest Labs incluidas en cada ZIP. No hay licencia global del repositorio, por lo que hay que revisar la del paquete concreto antes de uso comercial.
+- Los paquetes agregan modelos de terceros: el autor no publica datos de entrenamiento, conjuntos de datos ni procedencia de los pesos originales, por lo que la trazabilidad depende de las fichas base.
+- Calidad de salida limitada por cuantizacion: todos los paquetes consultados son INT8 o INT4, lo que introduce degradacion frente a los pesos originales en precision completa; no se documenta cuantizacion de los errores ni evaluaciones comparativas.
+- Resolucion reducida en los ejemplos de los paquetes DiT: las muestras publicadas van de 320 x 224 a 512 x 352, lo que indica compromisos de calidad y memoria en movil.
+- Alucinacion y artefactos: no hay metricas de fidelidad al prompt ni de tasa de fallos; los modelos de difusion pueden generar anatomias, manos y textos incorrectos, y los especializados en estilos realistas (Realistic Vision, epiCRealism, ChilloutMix Ni) pueden reproducir sesgos presentes en sus datos originales.
+- Contenido sensible: el conjunto incluye modelos propensos a contenido suave/NSFW (ChilloutMix Ni entre otros) y el filtro NSFW es una descarga separada solo en la build Market; sin ese filtro no hay moderacion integrada documentada.
+- Idioma: los prompts no constan como multilingues; la informacion no confirma soporte de castellano en los modelos SD/SDXL ni en los DiT, y los prompts de ejemplo de la model card estan en ingles.
+- Recurso de almacenamiento: el repositorio completo suma 78,1 GB; en dispositivos moviles es necesario seleccionar ZIP concretos y prever espacio adicional para la app.
+- Compatibilidad: los paquetes estan atados al formato esperado por Image Toolbox y a ONNX Runtime; no se documenta funcionamiento con otros frontales de difusion.
+- Datos de la consulta muy recientes: 0 descargas y 2 likes; no hay validacion comunitaria significativa ni benchmarks independientes.
+- Cifras de VRAM y latencia no documentadas: cualquier dimensionamiento en produccion exige medicion propia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/T8RIN/imagetoolbox-diffusion-models
-- Repositorio de modelos auxiliares (upscaling, background removal, OCR): https://huggingface.co/T8RIN/imagetoolbox-models
-- Fuentes y creditos de los modelos: https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/blob/main/model-sources.md
+- Repositorio principal: https://huggingface.co/T8RIN/imagetoolbox-diffusion-models
+- Repositorio de herramientas relacionadas: https://huggingface.co/T8RIN/imagetoolbox-models
 - Filtro NSFW: https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/resolve/main/diffusion/nsfw_vit_tiny_384_int8.onnx
+- Licencia Qwen-Image 2.1 (no comercial): https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/blob/main/licences/qwen-image-2.1/LICENSE
+- Licencia Krea 2 Community License: https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/blob/main/licences/krea-2/LICENSE.pdf
+- Ejemplos de los paquetes DiT:
+  - https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/resolve/main/samples/flux-2-klein-4b.png
+  - https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/resolve/main/samples/flux-2-klein-9b.png
+  - https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/resolve/main/samples/flux-3-image-klein.png
+  - https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/resolve/main/samples/z-image-turbo.png
+  - https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/resolve/main/samples/krea-2-turbo.png
+  - https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/resolve/main/samples/imagetoolbox-qwen-image-2.1.png
+  - https://huggingface.co/T8RIN/imagetoolbox-diffusion-models/resolve/main/samples/imagetoolbox-qwen-image-2.1-turbo.png

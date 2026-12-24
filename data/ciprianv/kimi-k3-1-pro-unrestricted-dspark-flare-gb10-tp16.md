@@ -2,94 +2,85 @@
 
 ## Resumen
 
-`ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16` es un repositorio de pesos publicado en Hugging Face por el usuario `ciprianv` que contiene una variante "unrestricted" (etiquetada como *abliterated* y *uncensored*) del modelo MoE `moonshotai/Kimi-K3.1-Pro` de Moonshot AI, obtenida mediante un fine-tune sobre `audnai/penclaw-Kimi-K3.1-pro-unrestricted`. El paquete está orientado a un despliegue muy concreto: un nodo DGX Spark con GPUs GB10 (arquitectura SM121), tensor parallel de 16 vías y transporte RoCE, todo ello empaquetado con la librería `flare`.
+`ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16` es una versión derivada y "desrestringida" (uncensored/abliterated) de Kimi-K3.1-Pro, el modelo de lenguaje de gran escala de Moonshot AI. La ficha corresponde a un fine-tune publicado por el usuario `ciprianv` sobre el modelo intermedio `audnai/penclaw-Kimi-K3.1-pro-unrestricted`, y su objetivo es eliminar total o parcialmente los filtros de contenido del modelo original para usos de investigación y generación de texto sin restricciones de contenido editorial.
 
-La relevancia de esta ficha es fundamentalmente operativa: se trata de un artefacto de despliegue especializado, no de un modelo nuevo con benchmarks propios. El repositorio ocupa 1504,3 GB y está almacenado en formato safetensors con cuantización de 8 bits, lo que confirma que el objetivo es servir un modelo de gran tamaño en hardware de escritorio o de borde con memoria unificada y comunicación entre nodos.
+El repositorio se distribuye en formato safetensors de 8 bits, con un tamaño total de aproximadamente 1.504 GB, y está empaquetado específicamente para despliegues multi-nodo basados en DGX Spark ("gb10"), con paralelismo tensor de 16 vías (TP16) y comunicación de red tipo RoCE (RDMA over Converged Ethernet) para el backend `sm121` (arquitectura Blackwell). La librería de inferencia utilizada es `flare`, no estándar en el ecosistema habitual.
 
-El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es `kimi-k3.1-pro` (categoría `other`), lo que obliga a revisar los términos del modelo base antes de cualquier uso comercial.
+El acceso está restringido (gated), por lo que cualquier uso requiere aceptar las condiciones en Hugging Face. Al tratarse de un modelo abliterated y de un fine-tune de terceros sobre una base propia de Moonshot, la publicación tiene interés para quien investigue técnicas de eliminación de alineamiento o necesite infraestructura de despliegue para modelos Kimi de gran tamaño en clusters Spark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), según las etiquetas del repositorio; detalles de capas y atención no disponibles |
-| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
+| Arquitectura | no disponible (el modelo base pertenece a la familia Kimi; etiquetado como MoE en los tags del repo) |
+| Parametros totales | no disponible (el recuento no se ha verificado y no se debe inferir del tamaño del repo) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (según la etiqueta `8-bit`); no se detallan esquemas concretos (INT8, FP8, etc.) |
+| Tipos de cuantizacion | 8-bit (formato indicado en los tags del repositorio) |
 | Idiomas soportados | no disponible |
-| Licencia | `kimi-k3.1-pro` (categoría `other`) |
+| Licencia | kimi-k3.1-pro (etiquetada como `other` en la plataforma, con acceso restringido) |
 | Formato de pesos | safetensors |
-| Libreria de despliegue | flare |
-| Tamano del repositorio | 1504,3 GB |
-| Modelo base | moonshotai/Kimi-K3.1-Pro; fine-tune de audnai/penclaw-Kimi-K3.1-pro-unrestricted |
-| Acceso | restringido (gated) |
-| Topologia prevista | DGX Spark, GB10 (SM121), tensor parallel 16, RoCE |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `moonshotai/Kimi-K3.1-Pro`, descrito en las etiquetas como una arquitectura MoE. El repositorio no documenta el número de capas, la dimensión oculta, el número de expertos, la proporción de expertos activos ni la longitud de contexto, por lo que no es posible caracterizar la arquitectura más allá de la familia MoE indicada por el autor.
+No se ha publicado información detallada sobre la arquitectura en la ficha del repositorio. Los tags indican que el modelo pertenece a la familia Kimi (MoE) y que se distribuye en pesos safetensors cuantizados a 8 bits. El repositorio incluye configuración orientada a paralelismo tensor de 16 vías (TP16) y a comunicación RoCE sobre nodos DGX Spark con arquitectura `sm121` (Blackwell), lo que sugiere un diseño de inferencia distribuida más que una modificación arquitectónica.
 
-Sobre el proceso de entrenamiento tampoco hay información: no se especifican tokens de entrenamiento, composición del dataset, ni si hubo fases de RLHF o DPO. Lo que sí se explicita es la cadena de derivación: el modelo parte de `moonshotai/Kimi-K3.1-Pro`, pasa por `audnai/penclaw-Kimi-K3.1-pro-unrestricted` (una variante descrita como *uncensored*) y sobre esa base se aplica el ajuste que da lugar a este repositorio, etiquetado como *abliterated*, es decir, con las direcciones de rechazo del modelo suprimidas o reducidas.
-
-La innovación técnica del paquete no está en el modelo sino en el empaquetado: la librería `flare` junto con las etiquetas `gb10`, `sm121`, `tp16` y `roce` indica que los pesos están preparados para ejecutarse con tensor parallel de 16 vías sobre GPUs GB10 conectadas por RoCE, un perfil típico de clúster de DGX Spark. En la información disponible no se detalla si se emplea decodificación especulativa, atención lineal u otras optimizaciones de inferencia.
+El entrenamiento específico de este fine-tune no está documentado. La cadena de procedencia es `moonshotai/Kimi-K3.1-Pro` → `audnai/penclaw-Kimi-K3.1-pro-unrestricted` → este repositorio. El término "abliterated" en los tags alude a una técnica de edición de pesos que reduce la tendencia del modelo a rechazar peticiones, pero no se aportan detalles sobre el método (direcciones de rechazo eliminadas, datasets de calibración, o si hubo entrenamiento adicional con DPO/RLHF). Tampoco se especifica el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generación de texto en pipeline `text-generation`.
-- Razonamiento y generación de código: capacidades heredadas del modelo base `moonshotai/Kimi-K3.1-Pro`, aunque no se documentan resultados que las cuantifiquen.
-- Comportamiento "unrestricted": el ajuste *abliterated*/*uncensored* reduce los mecanismos de rechazo del modelo base, lo que cambia el perfil de respuestas ante peticiones sensibles.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el repositorio no declara idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generación de texto en formato de chat y completado, orientada a usos sin filtros editoriales ("unrestricted").
+- Hereda, en principio, las capacidades del modelo base Kimi-K3.1-Pro (razonamiento, código, matemáticas, agentes), aunque no se documenta ninguna evaluación que lo confirme tras la ablación.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta soporte multimodal (visión, audio).
+- Multilingüismo: no disponible (no hay lista de idiomas en la ficha).
+- Despliegue específico para clusters DGX Spark con paralelismo TP16 y comunicación RoCE, integrado en la librería `flare`.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineamiento: el ajuste *abliterated* permite estudiar cómo se comporta un MoE de gran escala cuando se eliminan las direcciones de rechazo, comparando respuestas frente al modelo base original en un entorno controlado de laboratorio.
-- Evaluación de despliegue en clúster DGX Spark: el repositorio está empaquetado para GB10 con tensor parallel 16 y RoCE, por lo que sirve como referencia para validar topologías de inferencia distribuida en hardware de memoria unificada.
-- Pruebas de cuantización 8-bit a gran escala: con 1504,3 GB de pesos en safetensors, el artefacto permite medir pérdida de calidad y throughput de esquemas de 8 bits sobre un MoE de gran tamaño.
-- Benchmarking de la librería `flare`: al ser un paquete específico de esa librería, es un caso de prueba para medir latencia, escalado de tensor parallel y estabilidad de la comunicación RoCE.
-- Generación de texto en pipelines internos sin filtros corporativos: en entornos donde se requiere control editorial propio y no se desea el filtrado por defecto del modelo base, el ajuste *uncensored* evita rechazos que interrumpen flujos de trabajo.
-- Reproducción de experimentos de fine-tuning: al estar documentada la cadena `moonshotai/Kimi-K3.1-Pro` → `audnai/penclaw-Kimi-K3.1-pro-unrestricted` → este repositorio, sirve para reproducir y auditar el efecto de cada etapa de ajuste.
+- Investigación sobre alineamiento y seguridad: uso del modelo para estudiar la eficacia de técnicas abliteration comparando respuestas con y sin ablación sobre las mismas entradas.
+- Evaluación de robustez de filtros: probar red-teaming controlado sobre un modelo sin restricciones para medir cómo recuperan comportamientos tras ajustes de sistema.
+- Despliegue en infraestructura DGX Spark: el repo está empaquetado con TP16 y RoCE, por lo que encaja en clústeres de nodos Spark para servir modelos de gran tamaño de forma distribuida.
+- Generación de texto creativo sin restricciones editoriales en entornos de laboratorio aislados.
+- Desarrollo de pipelines de inferencia con `flare` como alternativa específica para hardware Blackwell `sm121` en escenarios de alta concurrencia interna.
+- Benchmarking de cuantización 8-bit: comparar la calidad de salida de esta versión 8-bit frente a los pesos originales del modelo base en tareas de razonamiento y código.
+- Fine-tuning posterior: usar este modelo como punto de partida para experimentos de destilación o ajuste sobre dominios específicos, dado que el acceso es restringido y requiere aceptar condiciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (1504,3 GB) es el tamaño de los ficheros en disco, no una medida directa de memoria de inferencia; el recuento de parámetros no está verificado y no debe inferirse de él.
-- GPU recomendadas: el repositorio está etiquetado para GB10 (SM121) en nodos DGX Spark con tensor parallel 16 y RoCE. No se documentan otras configuraciones.
-- GPU de consumo: no hay información que confirme que el modelo quepa en una GPU de consumo (RTX 4090, etc.); el tamaño del artefacto hace improbable su ejecución en una única GPU consumer.
-- Opciones de despliegue: librería `flare` (según el campo `library` del repositorio). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible. El repositorio ocupa ~1.504 GB en disco en formato 8-bit, por lo que la inferencia distribuida requiere varios nodos; no se debe inferir el tamaño a partir del recuento de parámetros, que no está verificado.
+- GPU recomendadas: arquitectura `sm121` (Blackwell de DGX Spark), por los tags del repositorio; no se documentan otras GPU compatibles.
+- Cabe en GPU de consumo: no disponible para decorrer completo en una sola GPU; el despliegue previsto es multi-nodo.
+- Opciones de despliegue: backend `flare` con paralelismo tensor TP16 y interconexión RoCE. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16 | no disponible | no disponible | sin benchmarks publicados | kimi-k3.1-pro (`other`) | restringida (gated) |
-| moonshotai/Kimi-K3.1-Pro | no disponible | no disponible | no disponible en esta ficha | no disponible | modelo base de referencia |
-| audnai/penclaw-Kimi-K3.1-pro-unrestricted | no disponible | no disponible | no disponible | no disponible | modelo intermedio de la cadena de fine-tune |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16 | no disponible | no disponible | kimi-k3.1-pro (otra, gated) | Acceso restringido en HF |
+| audnai/penclaw-Kimi-K3.1-pro-unrestricted (base directa) | no disponible | no disponible | no disponible | no disponible |
+| moonshotai/Kimi-K3.1-Pro (modelo base) | no disponible | no disponible | kimi-k3.1-pro | Público en HF (según origen del autor) |
 
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría.
+No hay datos suficientes para comparar rendimiento ni parámetros entre estos modelos; la comparativa se limita a la relación de procedencia y la cadena de fine-tune.
 
 ## Limitaciones y advertencias
 
-- El ajuste *abliterated*/*uncensored* reduce los mecanismos de rechazo: el modelo puede producir contenido que el modelo base bloquearía, con implicaciones legales y de seguridad en producción.
-- Riesgo de alucinación: no evaluado; no hay benchmarks publicados que permitan estimarlo.
-- Sesgos conocidos: no documentados en el repositorio.
-- Idiomas soportados: no declarados, por lo que no se garantiza cobertura multilingüe.
-- Licencia `kimi-k3.1-pro` (categoría `other`): es obligatorio revisar los términos del modelo base y del fine-tune intermedio antes de cualquier uso comercial; la licencia no es estándar y puede imponer restricciones adicionales.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatización de descargas en CI/CD.
-- Dependencia de hardware específico: el empaquetado está pensado para GB10/SM121 con tensor parallel 16 y RoCE; su portabilidad a otras topologías no está documentada.
-- El recuento de parámetros del repositorio no está verificado; no deben extraerse conclusiones de tamaño o VRAM a partir de él.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia comunitaria de validación ni de estabilidad en producción.
-- Fecha de creación y actualización (diciembre de 2026) corresponden a los metadatos del repositorio; no hay historial de versiones documentado.
+- Modelo abliterated/uncensored: eliminar los mecanismos de rechazo puede aumentar la probabilidad de generar contenido dañino, sesgado o inapropiado. Requiere moderación aguas abajo antes de cualquier uso en producción.
+- Acceso restringido: la descarga exige aceptar las condiciones de la licencia `kimi-k3.1-pro` en Hugging Face; verificar antes de integrar en pipelines automáticos.
+- Licencia `other`: se debe revisar el texto del repositorio y de Moonshot AI para confirmar si el uso comercial está permitido; no se indica expresamente en la información disponible.
+- Tamaño de repo de ~1.504 GB y despliegue en TP16: no es viable en una sola GPU de consumo ni en estaciones de trabajo estándar.
+- Dependencia de la librería `flare` y de arquitectura `sm121`: el soporte puede estar limitado a entornos muy específicos; no hay garantía de portabilidad a frameworks habituales.
+- Riesgo de alucinación propio de los LLM de gran escala, no mitigado por el proceso de ablación; puede incluso aumentar si las ediciones de pesos degradan la coherencia.
+- No hay lista de idiomas ni benchmarks publicados, por lo que no se puede verificar ni la cobertura multilingüe ni el impacto de la cuantización 8-bit en la calidad.
+- Etiquetas `think`: no aplica; no se mencionan etiquetas de razonamiento en la ficha del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16
-- Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Fine-tune intermedio: https://huggingface.co/audnai/penclaw-Kimi-K3.1-pro-unrestricted
+- Hugging Face: https://huggingface.co/ciprianv/kimi-k3.1-pro-unrestricted-dspark-flare-gb10-tp16
+- Modelo base intermedio: https://huggingface.co/audnai/penclaw-Kimi-K3.1-pro-unrestricted
+- Modelo base original: https://huggingface.co/moonshotai/Kimi-K3.1-Pro

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Cyberdonia-24B-v13-GGUF",
+  "slug": "mradermacher-cyberdonia-24b-v13-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Cyberdonia-24B-v13-GGUF",
+  "created_at": "2026-12-24T07:20:00.000Z",
+  "updated_at": "2026-12-24T08:45:54.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:24B-Suite/Cyberdonia-24B-v13",
+    "base_model:quantized:24B-Suite/Cyberdonia-24B-v13",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 23572403200,
+  "parameters_human": "23.57B",
+  "storage_bytes": 161407820416,
+  "storage_human": "161.4 GB",
+  "context_length": 131072,
+  "base_model": "24B-Suite/Cyberdonia-24B-v13",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

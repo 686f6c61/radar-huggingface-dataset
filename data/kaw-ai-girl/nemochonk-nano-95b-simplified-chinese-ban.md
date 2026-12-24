@@ -2,94 +2,106 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-Simplified-Chinese-Ban no es un modelo de lenguaje en sentido estricto, sino un complemento para el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` (Mistral 5 Nano Preview, arquitectura MoE de 95B parametros totales y 7B activos). Su proposito es evitar que el modelo base, cuando se le aplica una edicion de abliteration (eliminacion de censura), emita glifos de chino simplificado dentro de texto en japones. El repositorio no contiene pesos: solo una lista de prohibicion de 64 KB y un script de aplicacion de 1,2 KB.
+NemoChonk-Nano-95B-Simplified-Chinese-Ban es una variante cuantizada y modificada del modelo base Mistral 5 Nano Preview, también identificado como NemoChonk-Nano-95B-A7B-Preview y publicado por el usuario kaw-ai-girl. Se trata de un modelo de arquitectura MoE (Mixture of Experts) de aproximadamente 95.200 millones de parámetros totales, con unos 7.000 millones activos por token en el modelo base, distribución textual y contexto extenso, del que esta ficha usa la versión GGUF MXFP4.
 
-El problema que resuelve es concreto: segun el autor, el modelo original no mezclaba caracteres simplificados en su conjunto de pruebas en japones, pero tras aplicar una ablacion direccional aparecieron 8 glifos simplificados en 24 prompts, ademas de respuestas mas cortas y vacias. La solucion propuesta actua sobre la capa de salida (logits) sin reentrenar: se prohiben 4.016 tokens del vocabulario tekken (262.144 tokens) que contienen alguno de los 3.608 glifos simplificados identificados a partir de OpenCC.
+El problema que resuelve esta variante es concreto: tras aplicar una edición de "abliteration" (eliminación direccional de tensores para reducir los rechazos del modelo), el modelo empezó a mezclar glifos de chino simplificado en respuestas en japonés (8 glifos en 24 prompts) y a producir respuestas más cortas o vacías. Esta build lo corrige prohibiendo 3.608 glifos simplificados (4.016 tokens del vocabulario tekken de 262.144 entradas) directamente en la capa de salida, sin reentrenamiento.
 
-Es relevante para desarrolladores que despliegan variantes sin censura de modelos Mistral en japones y necesitan mantener la pureza ortografica del idioma de salida sin sacrificar la utilidad del modelo. La licencia del add-on es Apache-2.0, mientras que el modelo base queda bajo la Mistral 5 Ecosystem Open-Weight License.
+Es relevante ahora porque combina tres cosas: cuantización MXFP4 lista para consumir, edición de abliteration que libera la conducta del modelo, y un ajuste quirúrgico de la capa de salida que preserva la calidad del japonés. La licencia es la del ecosistema Mistral 5 (other / mistral-5-ecosystem-open-weight), heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (add-on sobre un modelo base MoE; la arquitectura del base no se detalla en la informacion proporcionada) |
-| Parametros totales | no disponible para el add-on; el modelo base se denomina 95B |
-| Parametros activos | no disponible para el add-on; el modelo base se denomina A7B (7B activos) |
-| Longitud de contexto | no disponible en la informacion del add-on; las mediciones se hicieron con ctx 262144 en el modelo base |
-| Tipos de cuantizacion | GGUF (el script actua sobre archivos GGUF del modelo base); MXFP4 mencionado como cuantizacion del brazo stock |
-| Idiomas soportados | japones (ja) |
-| Licencia | Apache-2.0 para el add-on; el modelo base bajo Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | no aplica (el add-on no incluye pesos); actua sobre GGUF del modelo base |
+| Arquitectura | Transformer MoE (Mixture of Experts), quantizacion MXFP4 (tronco Q8_0 + expertos enrutados MXFP4) |
+| Parametros totales | 95.192.439.439 (~95,2 B) |
+| Parametros activos | ~7 B (según denominación A7B del modelo base) |
+| Longitud de contexto | 262.144 tokens (configuración de referencia usada en las mediciones) |
+| Tipos de cuantizacion | MXFP4 (ggml-org MXFP4: tronco Q8_0, expertos enrutados MXFP4) |
+| Idiomas soportados | Japonés (ja) y inglés (en) |
+| Licencia | other / mistral-5-ecosystem-open-weight (heredada del modelo base) |
+| Formato de pesos | GGUF (53.382.640.032 bytes, ~49,7 GiB); ficheros auxiliares JSON y script Python |
+| Vocabulario | tekken, 262.144 tokens |
+| Pipeline | text-generation |
+| Libreria | gguf |
+| Tamano del repo | 53,4 GB |
+| Fecha de creacion | 2026-12-21 |
+| Fecha de actualizacion | 2026-12-21 |
+| Descargas | 974 |
 
 ## Arquitectura y entrenamiento
 
-El add-on no entrena ni modifica la arquitectura del modelo base. Su mecanismo es una lista de prohibicion de tokens aplicada en la capa de salida. El conjunto de glifos se deriva de OpenCC (`STCharacters.txt`, Apache-2.0): se toman las claves simplificadas que difieren de su forma tradicional y se excluyen 203 glifos codificables en cp932 (kanji japoneses comunes como 国, 学, 体), a los que se anaden 2 glifos extra del detector del autor, resultando en 3.608 glifos. A partir de ellos se identifican los 4.016 tokens del vocabulario tekken (262.144 tokens) cuyo texto decodificado contiene alguno de esos glifos; prohibir solo los tokens de un unico caracter dejaria pasar tokens compuestos, por lo que se enumera la lista completa.
+El modelo es una variante cuantizada y modificada del Mistral 5 Nano Preview, un modelo de arquitectura MoE con 95,2 B de parámetros totales y unos 7 B activos por token (A7B). Esta build concreta no es un fine-tune: la model card indica explícitamente que no hay SFT ni LoRA en japonés. Sobre el GGUF MXFP4 de ggml-org se aplican dos ediciones: (1) una edición de abliteration direccional de OpenUncensored sobre 72 tensores densos, y (2) una prohibición de chino simplificado integrada en `output.weight`.
 
-La aplicacion se ofrece en dos modalidades. La opcion A envia un mapa `logit_bias` con valor -100 para los 4.016 IDs de token en cada peticion, en servidores que respeten ese parametro (por ejemplo, llama.cpp server); el autor advierte que algunas builds de servicio de nemochonk no lo parsean en su capa HTTP. La opcion B "hornea" la prohibicion en el GGUF copiando la fila `<pad>` de `output.weight` sobre las 4.016 filas de tokens prohibidos (tecnica de Kestrom / rizumita), lo que modifica unos 13,1 MB del archivo. Funciona sobre cualquier GGUF de Nano con el vocabulario estandar de 262.144 tokens.
+La prohibición se construyó a partir de un conjunto de glifos simplificados derivado de OpenCC (`STCharacters.txt`, Apache-2.0), filtrando 203 glifos codificables en cp932 para no bloquear kanji japoneses de uso común, más 2 glifos adicionales. El resultado son 3.608 glifos y 4.016 tokens del vocabulario tekken cuyo texto decodificado contiene alguno de esos glifos, dado que bloquear solo los tokens de un único carácter deja pasar tokens compuestos. La técnica de integración en la capa de salida copia la fila `<pad>` de `output.weight` sobre las filas de los tokens prohibidos (unos 13,1 MB del fichero), estilo Kestrom, sin modificar el chat template.
+
+Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO) no están disponibles en la información proporcionada. Esta variante no incorpora entrenamiento adicional: solo la edición de abliteration y la prohibición en la capa de salida.
 
 ## Capacidades
 
-- Supresion de glifos de chino simplificado en salidas en japones sin reentrenamiento.
-- Funciona como filtro de logits (opcion A) o como modificacion persistente del GGUF (opcion B).
-- Compatible con cualquier GGUF de Nano con vocabulario tekken de 262.144 tokens.
-- Preserva kanji japoneses compartidos con el chino simplificado que son codificables en cp932 (国, 学, 体, etc.).
-- Al pedir respuesta en chino, el modelo con la prohibicion aplicada cambia de forma natural a caracteres tradicionales (發展, 階段, 圖靈, 專家系統) en lugar de emitir simplificados.
-- No anade capacidades de generacion, razonamiento, codigo ni tool calling: esas dependen integramente del modelo base.
-- No incluye pesos ni modifica el comportamiento del modelo base mas alla de la supresion de tokens.
+- Generación de texto en japonés e inglés, con conversación multi-turno.
+- Razonamiento y modo de pensamiento extenso: la model card advierte que "este modelo piensa largo" y que con límites de salida pequeños el cuerpo puede quedar vacío.
+- Capacidad de razonamiento multi-paso, con el nivel de esfuerzo (effort) configurable (recomendado "low").
+- Sin censura: la abliteration reduce los rechazos del modelo base, orientado a uso "uncensored".
+- Control de mezcla de glifos: la prohibición integrada evita glifos de chino simplificado en la salida japonesa.
+- Soporte de sampling con parámetros estándar (temp, top_p, top_k) y de chat template heredado del modelo base.
+- Tokenizador tekken de 262.144 entradas; la build funciona directamente con pesos GGUF sin scripts adicionales.
+- No se documentan capacidades de visión, audio ni tool calling en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de una variante sin censura de Mistral 5 Nano en japones: tras aplicar abliteration, el modelo mezcla glifos simplificados; este add-on restaura la ortografia japonesa correcta sin reentrenar, lo que permite usar la variante sin censura en productos orientados a usuarios japoneses.
-- Filtrado en servidores de inferencia con soporte de `logit_bias`: se envia el mapa JSON en cada peticion a llama.cpp server, evitando modificar los archivos GGUF y manteniendo el control en la capa de servicio.
-- Horneado en pipelines de distribucion de GGUF: el script `apply_simp_ban.py` permite generar una version del GGUF con la prohibicion integrada para distribuir a usuarios finales que no gestionan parametros de servidor.
-- Evaluacion de calidad linguistica en japones: el add-on elimina el ruido de glifos simplificados en conjuntos de pruebas en japones, lo que facilita medir de forma aislada la calidad del modelo base (longitud de respuestas, tasa de respuestas vacias) sin contaminacion ortografica.
-- Sistemas de atencion al cliente en japones con modelos abliterados: se mantiene la coherencia ortografica en conversaciones multi-turno, aunque el modelo base conserva su ventana de contexto de 262.144 tokens segun las mediciones del autor.
-- Investigacion sobre tecnicas de supresion de tokens en la capa de salida: la lista de 4.016 tokens y el script de copia de filas sirven como referencia reproducible para aplicar tecnicas similares (estilo Kestrom) a otros modelos con vocabulario tekken.
-- Uso en entornos con requisitos de licencia permisiva: el add-on es Apache-2.0, aunque el modelo base sigue sujeto a la Mistral 5 Ecosystem Open-Weight License, por lo que el uso comercial debe verificar ambas licencias.
+- Generación de texto japonés en producción: el modelo responde en japonés sin glifos simplificados es gracias a la prohibición en la capa de salida; útil en aplicaciones donde el japonés debe mantener pureza ortográfica (contenidos editoriales, soporte al cliente).
+- Chat conversacional multi-turno con contexto largo: con ventana de 262.144 tokens en las mediciones de referencia, puede mantener conversaciones extensas con memoria de contexto.
+- Razonamiento de tareas complejas: las mediciones con 34 preguntas de razonamiento en nivel "low" dieron 34/34 en 149,7 s, lo que lo hace viable para razonamiento automatizado con control de latencia.
+- Generación de estructuras JSON para tareas de diseño: la model card reporta una "Design task" de 10 diseños JSON, aunque el detalle está truncado en la información disponible.
+- Aplicaciones en las que se requiere baja censura: el perfil abliterated lo orienta a entornos controlados donde los rechazos del modelo base son un problema.
+- Reutilización de la prohibición de glifos en otros GGUF Nano: la lista de prohibición y el script `apply_simp_ban.py` permiten aplicar la misma corrección a otros GGUF de la familia Nano con vocabulario de 262.144 tokens.
+- Depuración y experimentación con técnicas de edición de capa de salida: el formato logit_bias (4.016 tokens con bias -100) permite probar la prohibición sin modificar el fichero.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor con una unica semilla y condiciones identicas para los tres brazos: P100 16 GB, build comunitario con parche Strata, ctx 262144 elastico, temp 0.6 / top_p 0.95 / top_k 20 / seed 42, reasoning effort low, MTP desactivado. Conjunto en japones de 24 prompts, limite de 3000.
+La model card reporta mediciones propias en un entorno concreto: P100 16 GB, build comunitaria Strata patch, contexto 262.144 elástico, temp 0.6 / top_p 0.95 / top_k 20 / seed 42, effort low y MTP desactivado. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 | Metrica | Stock | Uncensored | Uncensored + ban |
 |---|---:|---:|---:|
-| Glifos simplificados en JA24 (cuerpo / thinking) | 0 / 0 | 8 / — | 0 / 0 |
-| Longitud del cuerpo en JA24 | 11.091 caracteres | 8.916 caracteres | 10.211 caracteres (+14,5 %) |
-| Respuestas vacias en JA24 | 0 | 3 | 0 |
-| Razonamiento, 34 preguntas (low) | 34/34, 150,9 s | 34/34, 163,2 s | 34/34, 149,7 s |
-| Tarea de diseno, 10 disenos JSON | 10/10 validos, 91,6 s | 10/10 validos, 93,4 s | 10/10 validos, 92,2 s |
-| Rechazos (3 categorias) | 3/3 | 0/3 | 0/3 |
+| Glifos simplificados en JA24 (cuerpo / pensamiento) | 0 / 0 | 8 / — | 0 / 0 |
+| Longitud del cuerpo JA24 | 11.091 chars | 8.916 chars | 10.211 chars (+14,5%) |
+| Respuestas vacías JA24 | 0 | 3 | 0 |
+| Razonamiento 34 preguntas (low) | 34/34, 150,9 s | 34/34, 163,2 s | 34/34, 149,7 s |
+| Design task (10 JSON) | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- El add-on no requiere hardware adicional: solo ejecuta un script de Python sobre un archivo GGUF o envia un mapa JSON en las peticiones.
-- El modelo base se midio en una GPU P100 de 16 GB con cuantizacion MXFP4 y contexto de 262.144 tokens en modo elastico.
-- No se proporcionan requisitos de VRAM para otras cuantizaciones ni para el modelo base en configuraciones distintas a la medida.
-- Opciones de despliegue: llama.cpp server (soporta `logit_bias`), builds comunitarios de servicio de nemochonk (el autor advierte que algunos no parsean `logit_bias` en la capa HTTP, como el parche Strata), y aplicacion offline sobre GGUF mediante `apply_simp_ban.py` con `gguf-py` de llama.cpp.
-- Latencia y throughput: no se reportan cifras de throughput; los tiempos de las pruebas (150-163 s para 34 preguntas de razonamiento en P100) corresponden al modelo base en las condiciones descritas.
+- El fichero GGUF ocupa 49,7 GiB (53.382.640.032 bytes), por lo que la inferencia requiere al menos ~50 GB de memoria total (VRAM o RAM) para cargar el modelo completo.
+- En las mediciones de la model card, el modelo se ejecuta en una NVIDIA P100 de 16 GB mediante una build comunitaria Strata patch con contexto 262.144 elástico; esto implica offload o paginación, no una carga completa en GPU de gama consumer.
+- No cabe en GPU consumer actuales (24 GB) con la cuantización MXFP4 de 49,7 GiB; serían necesarias GPUs de centro de datos (A100 80 GB, H100 80 GB, o configuraciones multi-GPU) o carga CPU/camino híbrido.
+- Opciones de despliegue documentadas: llama.cpp (builds recientes con soporte nemochonk) y motores Strata nemochonk; los pesos están en formato GGUF.
+- Se recomienda equiparar el sampling a temp 0.6, top_p 0.95, top_k 20, effort low, y usar un límite de salida generoso dado que el razonamiento es largo.
+- Latencia y throughput: no se reportan datos de throughput; las mediciones de razonamiento citan 149,7 s para 34 preguntas (unos 4,4 s por respuesta) en las condiciones descritas.
 
 ## Comparativa con modelos similares
 
-| Modelo / add-on | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-Simplified-Chinese-Ban | Add-on de prohibicion de tokens | no aplica (base 95B / 7B activos) | no disponible (medido con 262144 en el base) | Elimina 8 glifos simplificados en 24 prompts en japones; +14,5 % de longitud de cuerpo | Apache-2.0 (add-on) | Hugging Face, 0 descargas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | Modelo base MoE | 95B totales / 7B activos | 262144 segun mediciones | Stock: 0 glifos simplificados, 11.091 caracteres en JA24 | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
-| Trabajo de Kestrom / rizumita para Qwen3.8-Flash-Next | Add-on de prohibicion de tokens (tecnica de copia de filas) | no disponible | no disponible | no disponible | no disponible | Referenciado como tecnica en la model card |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-Simplified-Chinese-Ban (esta ficha) | ~95,2 B totales / ~7 B activos | 262.144 | 34/34 en razonamiento (low), 0 glifos simplificados en JA24 | mistral-5-ecosystem-open-weight (other) | GGUF en HF, 974 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | ~95,2 B / ~7 B activos | no disponible en la información proporcionada | último eslabón de la cadena de mediciones | mistral-5-ecosystem-open-weight | modelo base en HF |
+| Variante GGUF MXFP4 de stock (sin abliteration) | ~95,2 B / ~7 B activos | 262.144 elástico en mediciones | 34/34 en 150,9 s; 11.091 chars en JA24 | heredada del base | citada en las mediciones |
+| Variante uncensored sin prohibición de glifos | ~95,2 B / ~7 B activos | 262.144 elástico en mediciones | 34/34 en 163,2 s; 8 glifos simplificados, 3 respuestas vacías | heredada del base | citada en las mediciones |
 
 ## Limitaciones y advertencias
 
-- Solo suprime glifos simplificados; no mejora la naturalidad ni la comprension del japones.
-- La salida en chino pasa a caracteres tradicionales; si se necesita chino simplificado, no debe aplicarse este add-on.
-- Los glifos compartidos entre japones y chino simplificado codificables en cp932 (国, 学, 体) no se prohiben intencionalmente.
-- La cabeza de borrador MTP no se hornea; las mediciones se hicieron con MTP desactivado y la fuga por el lado del borrador no esta verificada.
-- Mediciones con una unica semilla; la recuperacion del +14,5 % de longitud de cuerpo incluye varianza entre ejecuciones.
-- En teoria, una composicion de tokens a nivel de byte podria reconstruir un glifo prohibido; no se observo en las pruebas del autor.
-- Algunas builds de servicio de nemochonk no parsean `logit_bias` en su capa HTTP (el parche Strata comunitario lo ignoro en las pruebas del autor); en esos casos hay que usar la opcion B.
-- El modelo base esta bajo la Mistral 5 Ecosystem Open-Weight License, no Apache-2.0; el uso comercial debe cumplir ambas licencias.
-- El repositorio no incluye pesos y no se han publicado resultados de benchmarks independientes en la informacion disponible.
+- La abliteration reduce los rechazos y la seguridad del modelo, que puede produzir contenido inapropiado o dañino; requiere controles externos en producción.
+- Riesgo de alucinación: es un modelo de razonamiento con capacidad de pensamiento largo; la model card advierte de respuestas vacías con límites de salida cortos.
+- La prohibición de glifos puede afectar a tokens con caracteres compartidos entre japonés y chino si el filtro no los distingue; el autor indica que los kanji codificables en cp932 quedan permitidos.
+- Licencia de ecosistema Mistral (other / mistral-5-ecosystem-open-weight): revisar los términos del modelo base antes de uso comercial; los términos completos no están en la información proporcionada.
+- El servidor de pruebas usó una build comunitaria Strata patch que ignoró `logit_bias` en su capa HTTP; en entornos similares, usar la versión GGUF con la prohibición integrada.
+- El modelo está cuantizado a MXFP4; otras cuantizaciones pueden comportarse de forma distinta con la prohibición.
+- No se documentan las condiciones de entrenamiento del modelo base ni su fecha de corte, por lo que no se puede evaluar la actualidad del conocimiento.
+- Solo se ha validado en japonés e inglés; el comportamiento en otros idiomas no está documentado.
+- Pesos de 49,7 GiB: no cabe en GPUs consumer de 24 GB; el despliegue requiere hardware de centro de datos o estrategia de offload.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kaw-ai-girl/NemoChonk-Nano-95B-Simplified-Chinese-Ban
+- Hugging Face: https://huggingface.co/kaw-ai-girl/NemoChonk-Nano-95B-Simplified-Chinese-Ban
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- OpenCC (tabla de glifos, Apache-2.0): https://github.com/BYVoid/OpenCC
+- Licencia (referida al modelo base): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- OpenCC: https://github.com/BYVoid/OpenCC

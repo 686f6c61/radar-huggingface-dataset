@@ -2,88 +2,99 @@
 
 ## Resumen
 
-ProductMind AI · NovaTech es un adaptador LoRA para MLX-LM entrenado sobre SmolLM2-1.7B-Instruct en su variante cuantizada a 4 bits, orientado a un caso de uso de atencion al cliente en ingles. Lo publica el usuario anirudha533 como demostracion ficticia de un asistente de soporte para la empresa inventada NovaTech. No es un modelo autonomo ni un adaptador PEFT: requiere los pesos base de Irfanuruchi/SmolLM2-1.7B-Instruct-MLX-4bit y hardware Apple Silicon para ejecutarse.
+ProductMind AI · NovaTech es un adaptador LoRA entrenado con MLX-LM sobre el modelo base Irfanuruchi/SmolLM2-1.7B-Instruct-MLX-4bit. Lo publica el usuario anirudha533 (19 de diciembre de 2026) como parte de una demo de atencion al cliente en ingles para una empresa ficticia llamada NovaTech. No es un modelo independiente ni un adaptador PEFT: requiere los pesos base de 4 bits y hardware Apple Silicon para funcionar.
 
-El adaptador se entreno con 1.526 respuestas de asistente derivadas de 1.200 conversaciones, combinando ejemplos preparados manualmente y escenarios sinteticos inspirados en el Customer Support Ticket Dataset de Kaggle. La configuracion es LoRA de rango 8 sobre cuatro capas, con un checkpoint seleccionado por validacion tras 32 pasos de continuacion a learning rate 0,00002 y batch size 1. Su relevancia es acotada: sirve como ejemplo reproducible de ajuste fino eficiente en parametros sobre un modelo pequeno de 1,7B para despliegue local en Mac.
+El modelo hereda la arquitectura SmolLM2 de 1.7.000 millones de parametros en su variante Instruct cuantizada a 4 bits, con un adaptador LoRA de rango 8 aplicado en cuatro capas (32 pasos de entrenamiento final, learning rate 0.00002, batch size 2). Se entreno con 1.526 respuestas de asistente extraidas de 1.200 conversaciones, combinando ejemplos preparados manualmente y escenarios sinteticos basados en el Customer Support Ticket Dataset de Kaggle.
+
+Su relevancia es limitada pero ilustrativa: demuestra un flujo completo de ajuste fino en Apple Silicon (MLX) para un dominio estrecho de soporte al cliente con respuestas ancladas a una referencia. El autor reporta un 95,8 % de aciertos (46 de 48 turnos) en la aplicacion ProductMind, aunque esas cifras incluyen el sistema de recuperacion, memoria de conversacion y herramientas, y no miden la precision del adaptador de forma aislada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base SmolLM2-1.7B-Instruct) con adaptador LoRA de rango 8 en cuatro capas |
-| Parametros totales | 1,7B en el modelo base; el adaptador LoRA anade un numero reducido de parametros entrenables (no se especifica la cifra exacta) |
+| Arquitectura | Transformer (SmolLM2) con adaptador LoRA sobre pesos base MLX 4-bit |
+| Parametros totales | 1.700 millones (modelo base SmolLM2-1.7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de SmolLM2-1.7B-Instruct) |
-| Tipos de cuantizacion | 4 bits (pesos base en formato MLX 4-bit); el adaptador se aplica sobre esos pesos |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (pesos base MLX-4bit); el adaptador LoRA se aplica sobre ellos |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | MLX (adaptador LoRA para mlx-lm); requiere pesos base MLX 4-bit |
+| Formato de pesos | MLX (adaptador LoRA MLX; no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre SmolLM2-1.7B-Instruct, un transformer decoder-only de 1,7B parametros de la familia SmolLM2 de Hugging Face, en su version cuantizada a 4 bits para MLX. El ajuste fino se realizo con LoRA de rango 8 sobre cuatro capas, lo que reduce drasticamente el numero de parametros entrenables y permite entrenar en equipos con recursos limitados. No se documenta en la informacion disponible si hubo RLHF, DPO u otras fases de alineamiento adicionales mas alla del ajuste supervisado con pares de conversacion.
+El adaptador se construye sobre SmolLM2-1.7B-Instruct en su conversion MLX a 4 bits (base_model: Irfanuruchi/SmolLM2-1.7B-Instruct-MLX-4bit, revision 8804903a4d9dc29fd7edf893168988760f4e73a6). El ajuste es un LoRA de rango 8 aplicado a cuatro capas, con una fase de continuacion de 32 pasos y learning rate 0.00002, batch size 2, seleccionada por validacion. El corpus de entrenamiento consta de 1.526 respuestas de asistente derivadas de 1.200 conversaciones, con ejemplos manuales y escenarios sinteticos informados por el Customer Support Ticket Dataset de Kaggle.
 
-El conjunto de entrenamiento consta de 1.526 respuestas de asistente extraidas de 1.200 conversaciones, con ejemplos manuales y escenarios sinteticos basados en el Customer Support Ticket Dataset. La seleccion del checkpoint se hizo por validacion, eligiendo la continuacion de 32 pasos con learning rate 0,00002 y batch size 1. El adaptador tiene un SHA-256 publicado (`5dc2c33e9b5c0701ddc474669de72173c70ac4204c4ccdd40fb4c1319ab8a0e6`), lo que permite verificar integridad en despliegues.
+No se detallan datos sobre numero total de tokens de entrenamiento, composicion exacta del dataset, temperatura de muestreo, ni si hubo fases de RLHF o DPO adicionales. Tampoco se especifica la ventana de contexto efectiva ni se describe ninguna innovacion tecnica mas alla del propio flujo de ajuste en MLX. El adaptador tiene SHA-256 `06ec6a7f6206df99b2c830e4e3ed46351c17382fa35a2f4937fe53a4ca4bf5ef`.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a conversaciones de soporte al cliente.
-- Respuestas asistidas por referencia: el prompt de sistema indica al modelo que responda usando solo una referencia proporcionada.
-- Soporte de plantilla de chat (chat template) via `apply_chat_template` de mlx-lm.
-- Posible generacion de argumentos de herramienta en formato JSON, segun se menciona en la evaluacion del autor (tool JSON parsing).
-- Capacidades multilingues limitadas al ingles.
-- No se documentan capacidades de vision, audio, modo thinking ni razonamiento multi-paso avanzado.
+- Generacion de texto en ingles orientada a soporte al cliente y preguntas tecnicas sencillas.
+- Respuestas ancladas a una referencia proporcionada en el prompt del sistema (modo RAG manual).
+- Conversaciones multi-turno dentro de la aplicacion ProductMind (gestionadas por el sistema anfitrion, no por el adaptador).
+- Integracion con seis herramientas y comprobaciones de respuesta (las gestiona la aplicacion ProductMind, no el adaptador).
+- Uso de plantilla de chat (apply_chat_template) con roles system, user y assistant.
+- No dispone, segun la informacion disponible, de capacidades de vision, audio, tool calling nativo ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en ingles: el adaptador responde consultas frecuentes usando una referencia de contexto incluida en el prompt de sistema (por ejemplo, ubicaciones, politicas o datos de producto), lo que reduce alucinaciones cuando la respuesta esta en la referencia.
-- Demostracion local en Mac con Apple Silicon: al estar en formato MLX y sobre un base de 1,7B en 4 bits, se puede ejecutar en un portatil Apple sin GPU dedicada, util para prototipos y pruebas de concepto.
-- Generacion de respuestas de soporte para bases de conocimiento: dado un fragmento de documentacion como referencia, el modelo produce respuestas concisas en ingles para agentes humanos o chatbots.
-- Evaluacion academica de LoRA en modelos pequenos: el repositorio documenta hiperparametros, dataset y metrica de validacion, lo que lo hace util como ejemplo reproducible de ajuste fino eficiente.
-- Clasificacion o enrutado de tickets: con prompts adecuados, el modelo puede generar respuestas estructuradas (incluido JSON) que alimenten un sistema de ticketing, aunque el autor advierte de verificar los argumentos de herramienta.
-- Pruebas de integracion de pipelines MLX: sirve para validar flujos de carga de adaptadores con `mlx_lm.load(base, adapter_path=adapter)` antes de pasar a modelos mayores.
+- Demo de atencion al cliente en ingles: el adaptador responde preguntas sobre datos ficticios de NovaTech (ubicaciones, procedimientos, politicas) usando una referencia inyectada en el system prompt, tal como se muestra en el ejemplo de la model card.
+- Integracion en un pipeline RAG prototipico: sirve como generador de respuestas finales tras la recuperacion de documentos, con la ventaja de ejecutarse completamente en local sobre Apple Silicon.
+- Evaluacion comparativa de ajuste fino en MLX: util como punto de partida para medir coste, latencia y calidad de un LoRA rango 8 en un modelo de 1.7B antes de escalar a base models mayores.
+- Prototipado rapido de asistentes sectoriales: permite sustituir el dominio (salud, banca, telecos) retocando el corpus y reentrenando un LoRA similar sin recurrir a GPU dedicada.
+- Inferencia en portatiles Mac: con base 4-bit y LoRA cabe en memoria unificada de equipos Apple Silicon de gama media, adecuado para demos offline y pruebas de latencia (el autor reporta 0,699 s por turno en su setup).
+- Banco de pruebas para alucinaciones con anclaje: util en investigacion sobre verificacion de respuestas contra una referencia y conteo de afirmaciones no soportadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Coincidencia exacta tras normalizacion o parseo de JSON de herramienta | 151 de 190 turnos | 190 turnos asistidos por referencia de 150 conversaciones sinteticas de test |
-| Correccion juzgada incluyendo redaccion equivalente | 162 de 190 turnos | Misma evaluacion |
-| Turnos con afirmaciones no soportadas o totales incorrectos | 20 de 190 turnos | Misma evaluacion |
+La informacion disponible solo incluye la evaluacion interna de la aplicacion completa ProductMind con SmolLM2 1.7B (Clean v2), no del adaptador aislado:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La evaluacion del autor usa historial registrado, no una aplicacion en vivo, y advierte de verificar hechos y argumentos de herramienta antes de usar en produccion.
+| Metrica | Valor |
+|---|---|
+| Turnos correctos en ingles | 46 de 48 (95,8 %) |
+| Respuestas con afirmaciones no soportadas | 1 |
+| Tiempo medio local (warm) por turno | 0,699 s |
+| Tamano de muestra | 36 preguntas para ajustes + 12 finales |
+| Ambito de la metrica | Sistema completo (recuperacion, memoria, calculos, comprobaciones y 6 herramientas) |
+
+El propio autor advierte que la muestra es pequena y que estas cifras no permiten establecer la precision del adaptador de forma independiente ni su comportamiento en produccion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 1,7B en 4 bits, el peso ocupa aproximadamente 1 GB; con overhead de MLX y contexto, el consumo de memoria unificada se situa en torno a 1,5-2,5 GB.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada; no esta pensado para CUDA.
-- Cabe en consumer GPU: si, en equipos Apple Silicon de gama de entrada; no es directamente ejecutable en GPUs NVIDIA sin reconvertir el adaptador a otro formato.
-- Opciones de despliegue: mlx-lm (version 0.32.2 segun el autor) y huggingface_hub para descarga; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador concreto.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Requiere Apple Silicon (MLX no se ejecuta en CUDA ni en CPU x86 de forma práctica con esta libreria).
+- Memoria: el modelo base es de 1.7B en 4 bits; se estima un uso de entre 2 y 3 GB de memoria unificada para el base y el adaptador, pero no hay una cifra oficial en la informacion disponible.
+- GPU recomendadas: portatiles con chip M1, M2, M3 o M4 (base, Pro o Max) de Apple; no aplica para A100, H100 ni RTX 4090 con este formato.
+- Cabe en consumer GPU Apple Silicon de entrada, siempre que el equipo tenga al menos 8 GB de memoria unificada.
+- Opciones de despliegue: mlx-lm (version 0.32.2 usada por el autor) y huggingface_hub para descarga; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia reportada: 0,699 s por turno en modo chat caliente dentro de la aplicacion ProductMind; no se han publicado cifras de throughput tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Adaptacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProductMind-NovaTech-SmolLM2-1.7B-MLX-LoRA | 1,7B base + LoRA rango 8 | no disponible | Adaptador LoRA para soporte al cliente en ingles sobre MLX 4-bit | no disponible | Hugging Face (0 descargas, 0 likes) |
-| SmolLM2-1.7B-Instruct (base) | 1,7B | no disponible en esta ficha | Modelo instructivo generalista de Hugging Face | no disponible en esta ficha | Hugging Face |
-| SmolLM2-360M-Instruct | 360M | no disponible en esta ficha | Version mas pequena de la familia SmolLM2 | no disponible en esta ficha | Hugging Face |
+| ProductMind-NovaTech-SmolLM2-1.7B-MLX-LoRA (este) | 1.7B (base) + LoRA rango 8 | no disponible | LoRA MLX sobre base 4-bit | no disponible | HF, 0 descargas, 0 likes |
+| SmolLM2-1.7B-Instruct (base oficial) | 1.7B | 8.192 tokens (segun documentacion oficial, no en la informacion proporcionada) | Modelo Instruct completo | Apache 2.0 (segun documentacion oficial) | Amplia distribucion en HF |
+| Irfanuruchi/SmolLM2-1.7B-Instruct-MLX-4bit | 1.7B | no disponible | Conversion MLX 4-bit | no disponible | HF (base del adaptador) |
+| Qwen2.5-1.5B-Instruct (alternativa de tamano) | 1.5B | 32.768 tokens (oficial) | Modelo Instruct completo | Apache 2.0 (oficial) | Amplia distribucion en HF |
 
-La comparativa se limita a variantes de la misma familia porque no se dispone de datos de rendimiento de alternativas especificas de soporte al cliente en la informacion proporcionada.
+Las cifras de los modelos comparativos distintos del propio adaptador provienen de la documentacion oficial publica y no de la informacion proporcionada, por lo que deben verificarse antes de su uso en produccion. No hay datos de rendimiento comparativo del adaptador en benchmarks estandar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo ni un adaptador PEFT: requiere los pesos base exactos de Irfanuruchi/SmolLM2-1.7B-Instruct-MLX-4bit (revision `8804903a4d9dc29fd7edf893168988760f4e73a6`) y hardware Apple Silicon.
-- Solo soporta ingles; no se documenta cobertura multilingue.
-- Riesgo de alucinacion: en la evaluacion del autor, 20 de 190 turnos contenian afirmaciones no soportadas o totales incorrectos. El autor recomienda verificar hechos y argumentos de herramienta antes de usar en produccion.
-- La evaluacion se realizo con historial registrado, no en una aplicacion en vivo, por lo que el rendimiento real en produccion puede diferir.
-- No incluye herramientas en vivo, indice de busqueda, base de datos de clientes ni ejemplos de entrenamiento en el repositorio.
-- Licencia no disponible: no se puede confirmar si permite uso comercial; conviene consultar con el autor antes de desplegar.
-- Repositorio con 0 descargas y 0 likes y creado en 2026-12-19: no hay evidencia de uso comunitario ni mantenimiento.
-- El caso de uso es una demostracion ficticia (NovaTech), no un sistema de soporte real; los datos y escenarios son sinteticos.
+- No es un modelo autonomo: exige cargar el base_model Irfanuruchi/SmolLM2-1.7B-Instruct-MLX-4bit en la revision 8804903a4d9dc29fd7edf893168988760f4e73a6; sin el base no funciona.
+- No es un adaptador PEFT: es MLX y no se puede cargar con transformers/PEFT estandar.
+- Solo admite ingles y no documenta ventana de contexto; en el ejemplo del autor se limita a 64 tokens de generacion.
+- Riesgo de alucinacion: el propio autor detecto 1 respuesta con afirmaciones no soportadas sobre 48 turnos, y esas cifras incluyen el sistema de recuperacion; sin ese anclaje el comportamiento es desconocido.
+- La licencia no esta declarada en la model card ni en los metadatos; no hay garantia explicita de uso comercial, por lo que conviene consultar con el autor antes de produccion.
+- Entrenado sobre un dominio ficticio (NovaTech) y con corpus reducido (1.200 conversaciones): la generalizacion a dominios reales es dudosa.
+- La evaluacion (95,8 %) se hizo sobre 48 turnos, de los cuales 36 se usaron para iterar sobre el modelo: no es una medida independiente.
+- Compatibilidad hardware muy restringida (solo Apple Silicon con MLX); no hay ruta documentada para servidores CUDA ni despliegue en contenedores Linux sin Mac.
+- Fecha de publicacion muy reciente (diciembre de 2026) y 0 descargas: no existe evidencia comunitaria de robustez o estabilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anirudha533/ProductMind-NovaTech-SmolLM2-1.7B-MLX-LoRA
+- Modelo en Hugging Face: https://huggingface.co/anirudha533/ProductMind-NovaTech-SmolLM2-1.7B-MLX-LoRA
 - Modelo base: https://huggingface.co/Irfanuruchi/SmolLM2-1.7B-Instruct-MLX-4bit
-- Dataset de referencia: https://www.kaggle.com/datasets/suraj520/customer-support-ticket-dataset
+- Aplicacion y herramientas del autor: https://github.com/anirudha533/Product-Mind-AI
+- Dataset de referencia (Kaggle): https://www.kaggle.com/datasets/suraj520/customer-support-ticket-dataset
+- Libreria MLX-LM (referenciada por la model card): no enlazada directamente en la informacion disponible

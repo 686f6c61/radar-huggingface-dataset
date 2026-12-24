@@ -2,101 +2,85 @@
 
 ## Resumen
 
-fovi-dinov3-splus_a-2.78_res-64_in1k es un modelo de visión por computador preentrenado que adapta un backbone DINOv3 ViT a entradas con visión foveada (foveated vision). Lo publica la organización fovi-pytorch dentro de la librería fovi, desarrollada por Nicholas M. Blauch, George A. Alvarez y Talia Konkle, y se distribuye bajo licencia Apache 2.0. No es un modelo de lenguaje: es un codificador de imágenes pensado para extraer representaciones visuales cuando la resolución del sensor está fuertemente limitada.
+fovi-dinov3-splus_a-2.78_res-64_in1k es un modelo de extraccion de caracteristicas visuales desarrollado por fovi-pytorch (proyecto FOVI, liderado por Nicholas M. Blauch) que adapta el backbone DINOv3 ViT-S/16+ de Meta para aceptar entradas foveadas. La idea central es reproducir el muestreo no uniforme de la retina humana: un sensor de baja resolucion (res=64) combinado con una funcion de magnificacion cortical parametrizada por a=2.78 extrae informacion densa en la region central del campo visual y cada vez mas dispersa en la periferia, manteniendo un coste computacional reducido.
 
-La propuesta técnica consiste en aplicar una función de magnificación cortical (con hiperparámetro a = 2,78) sobre un sensor de resolución 64, de modo que la muestra espacial de la imagen se concentra en el centro del campo visual y se degrada hacia la periferia, imitando la distribución de fotorreceptores de la retina humana. El backbone es la variante pequeña ViT-S/16+, derivada de facebook/dinov3-vits16plus-pretrain-lvd1689m, y el modelo se ha preentrenado sobre ImageNet-1k.
+El modelo parte de facebook/dinov3-vits16plus-pretrain-lvd1689m y se ha entrenado o adaptado sobre ImageNet-1k (ILSVRC/imagenet-1k) para la tarea de image-feature-extraction. Su relevancia actual es metodologica: ofrece una alternativa de bajo coste y biologicamente inspirada para tareas de vision por computador en las que procesar la imagen completa a alta resolucion no es viable, permitiendo alimentar las caracteristicas extraidas a clasificadores, sistemas de recuperacion o pipelines de deteccion.
 
-Su relevancia actual está en el nicho de visión eficiente: permite obtener representaciones de calidad con sensores de muy baja resolución y cómputo reducido, algo útil en robótica, drones, dispositivos embebidos y sistemas de visión activa donde no es viable alimentar un ViT estándar a 224x224 o más. El repositorio pesa 0,1 GB y acumula 118 descargas con 0 likes en el momento de redactar esta ficha.
+Es un modelo muy especializado y de nicho (27 descargas en Hugging Face, 0 likes en el momento de la consulta), orientado a investigadores en vision computacional y neurociencia computacional mas que a aplicaciones generalistas. El tamano del repositorio es de unos 0,1 GB y se distribuye a traves de la libreria propia `fovi` en lugar de transformers o timm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone DINOv3 ViT adaptado a entradas foveadas (variante ViT-S/16+, small) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no procesa secuencias de texto) |
+| Arquitectura | DINOv3 ViT-S/16+ (Vision Transformer small, patch 16) adaptado para entradas foveadas |
+| Parametros totales | no disponible (variante ViT-S/16+, cifra exacta no publicada en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; resolucion de sensor 64) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades linguisticas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 0,1 GB; la model card no especifica el formato) |
-
-Otros datos declarados por el autor:
-
-| Parametro | Valor |
-|---|---|
-| Modelo base | facebook/dinov3-vits16plus-pretrain-lvd1689m |
-| Dataset de preentrenamiento | ImageNet-1k |
-| Hiperparametro de magnificacion cortical (a) | 2,78 |
-| Resolucion del sensor | 64 |
-| Libreria | fovi (PyTorch) |
-| Pipeline en Hugging Face | no disponible |
-| Descargas / likes | 118 / 0 |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades de texto o idioma) |
+| Licencia | dinov3-license (pesos derivados de DINOv3); codigo de FOVI bajo MIT |
+| Formato de pesos | no disponible en la informacion proporcionada (repositorio ~0,1 GB, proceso de carga via libreria fovi) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un Vision Transformer de la familia DINOv3 en su variante pequeña ViT-S/16+ y sustituye la entrada estándar de imagen por una interfaz foveada: la imagen se muestrea sobre una rejilla cuya densidad decrece desde el centro hacia la periferia siguiendo una función de magnificación cortical. El hiperparámetro a = 2,78 controla la intensidad de esa deformación y la resolución del sensor se fija en 64, de modo que el modelo trabaja con entradas de muy baja resolución efectiva en lugar de imágenes completas a alta resolución. Esta estrategia reduce el número de píxeles necesarios para tareas de reconocimiento y desplaza la capacidad del modelo hacia la zona central del campo visual, donde se concentra el detalle.
+El modelo se construye sobre el backbone DINOv3 ViT-S/16+ de Meta (facebook/dinov3-vits16plus-pretrain-lvd1689m), un Vision Transformer de tipo small con patch de 16 pixeles. Sobre esa base, el proyecto FOVI introduce una interfaz de vision foveada biologicamente inspirada: un sensor de resolucion 64 y una funcion de magnificacion cortical con hiperparametro a=2.78 determinan como se muestrea la imagen, concentrando la resolucion espacial en el centro del campo visual y reduciendola de forma gradual hacia la periferia. Este esquema reduce drasticamente el numero de tokens de entrada frente a una imagen de alta resolucion procesada de forma uniforme.
 
-El backbone se inicializa desde facebook/dinov3-vits16plus-pretrain-lvd1689m y se entrena sobre ImageNet-1k. La model card no detalla el número de tokens vistos, la composición exacta del dataset, el uso de RLHF/DPO (no aplicable a un codificador visual) ni innovaciones adicionales como decodificación especulativa o atención lineal. La referencia técnica del método es el artículo FOVI: A biologically-inspired foveated interface for deep vision models (Blauch, Alvarez y Konkle, arXiv, 2026), citado en la propia model card.
+En cuanto a datos, se indica ImageNet-1k (ILSVRC/imagenet-1k) como dataset asociado, y el modelo se presenta como adaptado o entrenado sobre esa base a partir del DINOv3 pretrain-lvd1689m. No se publican en la model card detalles sobre numero de tokens de entrenamiento, composicion exacta del dataset, ni si hubo ajuste con RLHF/DPO (no aplica en un modelo de vision). La innovacion tecnica destacable es precisamente la interfaz foveada y su integracion en un backbone DINOv3 reutilizable.
 
 ## Capacidades
 
-- Extracción de características visuales (embeddings) a partir de imágenes foveadas de baja resolución, aptas para clasificación, recuperación y transferencia.
-- Clasificación de imágenes: el modelo se ha preentrenado sobre ImageNet-1k, por lo que sirve como base para cabezales de clasificación.
-- Backbone para aprendizaje por transferencia en tareas downstream con pocos datos y bajo coste computacional.
-- Procesamiento de entradas con un sensor de resolución 64, lo que habilita inferencia en hardware muy limitado.
-- Modelado de atención espacial sesgada al centro del campo visual, útil para visión activa y control de mirada.
-- Codificación de representaciones auto-supervisadas heredadas de DINOv3 (la model card no detalla qué cabezales o tareas auxiliares se conservan).
-- No dispone de generación de texto, tool calling, function calling, soporte de agentes, capacidades multilingües, visión generativa, audio ni modo de razonamiento explícito: es exclusivamente un codificador visual.
+- Extraccion de caracteristicas de imagenes (pipeline image-feature-extraction).
+- Procesamiento de entradas foveadas mediante sensor de resolucion 64 y magnificacion cortical a=2.78.
+- Aprendizaje auto-supervisado heredado de DINOv3 (caracteristicas utiles para clasificacion, recuperacion y transferencia).
+- Integracion como backbone para tareas descendentes (clasificacion, deteccion, segmentacion) mediante cabezas externas.
+- Uso como base para experimentos de vision biologicamente inspirada o eficiencia en el muestreo.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No tiene capacidades multilingues ni de generacion de texto.
 
 ## Casos de uso
 
-- Clasificación de imágenes en entornos embebidos: al trabajar con un sensor de resolución 64, el modelo puede ejecutarse en microcontroladores con acelerador o en GPUs integradas para tareas de reconocimiento en tiempo real donde no cabe un ViT a resolución estándar.
-- Extracción de embeddings para búsqueda visual y deduplicación: los vectores producidos por el backbone pueden indexarse en una base vectorial para recuperar imágenes similares o agrupar colecciones sin necesidad de un codificador de mayor tamaño.
-- Visión activa en robótica: un brazo o una plataforma móvil pueden usar el sesgo foveado del modelo para decidir dónde fijar la atención y refinar el detalle solo en la región relevante, reduciendo el coste de captura y de cómputo.
-- Percepción en drones y cámaras de bajo consumo: la combinación de baja resolución de sensor y backbone small permite mantener la inferencia dentro de presupuestos de energía y ancho de banda estrictos.
-- Preentrenamiento y ajuste fino para dominios específicos: sirve como inicialización en tareas de inspección industrial, teledetección o imagen médica cuando se dispone de pocos datos etiquetados y se quiere evitar entrenar desde cero.
-- Investigación en visión biológicamente inspirada: permite reproducir y comparar variantes de magnificación cortical (distintos valores de a y de resolución de sensor) frente a backbones sin foveación bajo el mismo backbone DINOv3.
-- Componente de preprocesado para sistemas multimodales: los embeddings pueden alimentar etapas posteriores de un pipeline (por ejemplo, un clasificador ligero o un módulo de decisión) sin recurrir a un codificador visual de gran tamaño.
+- Investigacion en vision foveada y neurociencia computacional: el modelo permite comparar el rendimiento de representaciones foveadas frente a representaciones uniformes sobre DINOv3, reutilizando la libreria `fovi` y el backbone ViT-S/16+.
+- Clasificacion de imagenes con coste reducido: al procesar entradas de baja resolucion (sensor 64) se disminuye el numero de tokens y el coste de inferencia, lo que resulta adecuado para entornos con GPU limitada.
+- Recuperacion de imagenes (image retrieval): las caracteristicas extraidas del modelo pueden indexarse para busca por similitud, aprovechando que el foco central preserva detalle en el objeto principal.
+- Prototipado academico y reproduccion de resultados: la carga via `get_model_from_base_fn` o `get_trainer_from_base_fn` facilita integrar el modelo en scripts de entrenamiento existentes.
+- Sistemas con restricciones de sensores de bajo coste: escenarios donde el sensor de captura ya es de baja resolucion y no tiene sentido reescalar la imagen completa.
+- Benchmarking de arquitecturas hibridas fovea/global: usar este checkpoint como linea base en experimentos que comparen distintas funciones de magnificacion cortical (a) o resoluciones de sensor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de exactitud, mAP ni comparaciones cuantitativas con otros backbones, y los resultados de la búsqueda web no aportan datos adicionales sobre el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 0,1 GB, coherente con un backbone de la familia ViT-S y una entrada de resolución 64, por lo que se espera un consumo muy inferior al de un ViT de resolución estándar; no se publican cifras oficiales.
-- GPU recomendadas: no disponibles. Por el tamaño del repositorio, cualquier GPU con al menos unos pocos GB de memoria debería ser suficiente; se trata de una estimación derivada del tamaño de los pesos, no de una especificación del autor.
-- Cabe en GPU de consumo: previsiblemente sí, incluidas tarjetas de gama media y GPUs integradas, dado el tamaño del repositorio y la baja resolución de entrada. No hay confirmación oficial.
-- Opciones de despliegue: la vía documentada es la librería fovi sobre PyTorch, instalable con pip install git+https://github.com/nblauch/fovi.git, usando get_model_from_base_fn o get_trainer_from_base_fn. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no aplican a un codificador visual de este tipo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita. Por la variante ViT-S/16+ (repo ~0,1 GB) la inferencia a `res=64` deberia ser muy ligera y cabe sin problemas en GPUs de consumo; no se dan cifras concretas.
+- GPU recomendadas: no disponibles en la model card; por tamano del backbone, cualquier GPU con unos pocos GB de VRAM resulta suficiente.
+- Cabe en consumer GPU: si, previsiblemente en GPUs de gama media y baja con varios GB de VRAM, aunque no hay cifras publicadas.
+- Opciones de despliegue: la libreria `fovi` (pip install desde GitHub `nblauch/fovi`), con carga automatica desde Hugging Face Hub via `get_model_from_base_fn` y uso en entrenamiento via `get_trainer_from_base_fn`. No se documentan otros runtimes (vLLM, llama.cpp, Ollama, TGI no aplican a un modelo de vision).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Resolucion de entrada | Licencia | Datos de rendimiento |
+| Modelo | Parametros | Contexto/Resolucion | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fovi-dinov3-splus_a-2.78_res-64_in1k | DINOv3 ViT-S/16+ con entrada foveada | no disponible | Sensor de 64 con magnificacion cortical a = 2,78 | Apache 2.0 | No publicados |
-| facebook/dinov3-vits16plus-pretrain-lvd1689m | DINOv3 ViT-S/16+ sin foveacion | no disponible en la informacion proporcionada | Resolucion estandar (no especificada aqui) | no disponible en la informacion proporcionada | No publicados en esta informacion |
-| Otras variantes de la familia fovi (distintos valores de a y resolucion de sensor) | DINOv3 ViT con entrada foveada | no disponible | Sensor variable | Apache 2.0 | No publicados |
+| fovi-dinov3-splus_a-2.78_res-64_in1k | ViT-S/16+ (cifra no disponible) | Sensor 64, entrada foveada (a=2.78) | Image feature extraction | dinov3-license | Hugging Face + libreria fovi |
+| facebook/dinov3-vits16plus-pretrain-lvd1689m | ViT-S/16+ | Entrada uniforme estandar | Image feature extraction | DINOv3 license | Hugging Face |
+| Otros backbones DINOv3 foveados del proyecto FOVI | Variantes (no especificadas) | Distintas a y resoluciones | Image feature extraction | dinov3-license | Hugging Face (fovi-pytorch) |
 
-No se dispone de datos cuantitativos que permitan comparar el rendimiento de este modelo con alternativas de la misma categoría.
+La diferencia principal frente al DINOv3 ViT-S/16+ original es la interfaz de entrada foveada y la resolucion de sensor reducida (64), no el backbone subyacente. No se dispone de comparativas cuantitativas de rendimiento publicadas.
 
 ## Limitaciones y advertencias
 
-- Es un codificador visual, no un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso, y no debe evaluarse con benchmarks de lenguaje.
-- La model card no documenta sesgos concretos, pero al haberse preentrenado sobre ImageNet-1k hereda los sesgos de representación y de vocabulario visual de ese dataset.
-- Riesgo de alucinación no aplica en el sentido habitual; el riesgo equivalente es la producción de embeddings poco fiables en dominios alejados de ImageNet-1k.
-- La entrada está restringida a un sensor de resolución 64 con magnificación cortical a = 2,78: usar otra configuración de muestreo sin reentrenar degrada las representaciones.
-- La limitación de idioma no aplica, pero tampoco hay capacidades multilingües ni multimodales.
-- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar el aviso de licencia y el archivo NOTICE si existe; conviene verificar las condiciones del modelo base DINOv3 del que deriva.
-- El modelo tiene 118 descargas y 0 likes, y no se han publicado métricas ni validaciones externas: para producción conviene ejecutar una evaluación propia antes de adoptarlo.
-- No se especifican formatos de pesos ni rutas de exportación (ONNX, TensorRT), lo que puede complicar su integración fuera de la librería fovi.
-- Los resultados de la búsqueda web realizada no contienen información relevante sobre el modelo; todos los enlaces devueltos corresponden a páginas de soporte de Microsoft ajenas al tema.
+- Sesgos conocidos: al entrenarse sobre ImageNet-1k hereda los sesgos de ese dataset; no se documentan analisis de sesgo.
+- Riesgo de alucinacion: no aplica en sentido estricto (es un extractor de caracteristicas, no genera texto); si se usa como base para tareas generativas debe anadirse una cabeza adecuada.
+- Limitaciones de contexto o idioma: al ser un modelo de vision no tiene idiomas ni contexto textual; la resolucion de entrada es baja (sensor 64), lo que puede penalizar tareas que requieran detalle fino fuera del foco.
+- Restricciones de licencia: los pesos derivan de DINOv3 y se distribuyen bajo la `dinov3-license` (no es una licencia permisiva tipo MIT); hay que revisar el archivo LICENSE.md antes de uso comercial. El codigo de la libreria FOVI si es MIT.
+- Caveats para produccion: la carga depende de la libreria `fovi` instalada desde GitHub (no de un paquete estable en PyPI), el modelo tiene una adopcion muy baja (27 descargas) y no se publican metricas de rendimiento ni guias de despliegue escalable.
+- Dependencia del backbone base: cualquier limitacion del DINOv3 ViT-S/16+ se traslada a este checkpoint.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fovi-pytorch/fovi-dinov3-splus_a-2.78_res-64_in1k
-- Repositorio de la librería fovi: https://github.com/nblauch/fovi
-- Modelo base: https://huggingface.co/facebook/dinov3-vits16plus-pretrain-lvd1689m
-- Articulo de referencia: Blauch, N. M., Alvarez, G. A. y Konkle, T., FOVI: A biologically-inspired foveated interface for deep vision models, arXiv, 2026 (sin URL directa en la informacion proporcionada)
-- Resultados de busqueda web: sin enlaces relevantes al modelo (solo páginas de soporte de Microsoft)
+- Repositorio FOVI (GitHub): https://github.com/nblauch/fovi
+- Licencia de la libreria FOVI (MIT): https://github.com/nblauch/fovi/blob/main/LICENSE
+- Modelo base DINOv3 ViT-S/16+: https://huggingface.co/facebook/dinov3-vits16plus-pretrain-lvd1689m
+- Cita (paper FOVI, arXiv 2026): Blauch, N. M., Alvarez, G. A. y Konkle, T., "FOVI: A biologically-inspired foveated interface for deep vision models" (referencia arXiv; enlace directo no disponible en la informacion proporcionada)

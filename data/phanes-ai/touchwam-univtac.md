@@ -2,79 +2,87 @@
 
 ## Resumen
 
-TouchWAM UniVTAC es un conjunto de ocho checkpoints especializados por tarea del modelo fundacional TouchWAM (World-Action Model visuotactil), desarrollado por PHANES-AI y publicado bajo licencia Apache 2.0. El modelo resuelve el problema de la manipulación robótica de precisión con retroalimentación táctil: combina observaciones RGB multivista, imágenes táctiles ópticas simuladas y acciones delta del efector final de un brazo Franka Panda para predecir secuencias de acción de 32 pasos.
+TouchWAM UniVTAC es un conjunto de ocho checkpoints de la familia TouchWAM, un world-action model (WAM) para manipulación robótica visuotáctil desarrollado por PHANES-AI. Cada checkpoint está especializado en una tarea de simulación del benchmark UniVTAC (grasp_classify, insert_HDMI, insert_hole, insert_tube, lift_bottle, lift_can, pull_out_key_clean, put_bottle_in_shelf) y une un DiT de vídeo Wan2.2-TI2V-5B, un Action DiT de 1024 dimensiones y un flujo táctil regional de 6 capas junto con un encoder táctil unificado congelado que procesa imágenes táctiles ópticas simuladas (UniVTACSim).
 
-Cada checkpoint integra un DiT de vídeo Wan2.2-TI2V-5B, un Action DiT de 1024 dimensiones y un flujo táctil regional de 6 capas, junto con el encoder táctil unificado congelado de TouchWAM (UniVTACSim). El modelo base es TouchWAM-Pretrain y cada subdirectorio se ha afinado sobre demostraciones de simulación UniVTAC en la modalidad `video_action_tactile`.
+El modelo parte del foundation model TouchWAM-Pretrain y se afina por tarea sobre demostraciones simuladas con observaciones RGB multivista de 384x448 y acciones delta de efector final de un Franka Panda con horizonte de 32 pasos. Su relevancia radica en la unificación de modalidades (vídeo, acción y tacto) en una única arquitectura que escala a tareas de manipulación de precisión, un campo donde los modelos puramente visuales tienen dificultades para cerrar el lazo de contacto.
 
-Su relevancia actual radica en que unifica modalidades táctiles y visuales en un único modelo de acción-mundo, lo que permite evaluar políticas de manipulación con contacto físico en ocho benchmarks de simulación. El repositorio ocupa 199,9 GB en total (unos 23,26 GiB por checkpoint) y no está pensado para transferencia directa a robots reales sin afinamiento adicional.
+La ficha corresponde a la versión publicada en diciembre de 2026; el repositorio pesa 199,9 GB porque agrupa los ocho checkpoints (unos 23,26 GiB cada uno). La licencia es CC BY-NC 4.0, por lo que su uso es de investigación y no comercial sin permiso expreso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World-Action Model multimodal: DiT de vídeo Wan2.2-TI2V-5B + Action DiT (1024-d) + flujo táctil regional de 6 capas |
-| Parametros totales | no disponible (pesos de 23,26 GiB por checkpoint) |
+| Arquitectura | World-action model híbrido: DiT de vídeo Wan2.2-TI2V-5B + Action DiT (1024-d) + flujo táctil regional de 6 capas + encoder táctil unificado congelado |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible (horizonte de acción de 32 pasos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo robótico, sin capacidades de lenguaje natural) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), con `config.yaml`, `model_manifest.json`, `normalization_stats.json`, tokenizer UMT5-XXL y encoder táctil congelado |
+| Idiomas soportados | no disponible (tokenizador UMT5-XXL incluido) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | safetensors (bundle `touchwam-checkpoint-dir-v1`, `model.safetensors` de 23,26 GiB por tarea) |
 
 ## Arquitectura y entrenamiento
 
-TouchWAM UniVTAC emplea una arquitectura híbrida de world-action model compuesta por tres flujos acoplados: un DiT de vídeo Wan2.2-TI2V-5B que modela la dinámica visual, un Action DiT de 1024 dimensiones que genera las acciones del efector final y un flujo táctil regional de 6 capas que procesa las señales de contacto. La entrada táctil se codifica mediante el encoder unificado congelado de TouchWAM (`UniVTACSim`), que convierte imágenes táctiles ópticas simuladas en representaciones latentes.
+TouchWAM combina un backbone de generación de vídeo (Wan2.2-TI2V-5B, un DiT de 5B) con un Action DiT de dimensión 1024 dedicado a predecir acciones, y un flujo táctil regional de 6 capas que incorpora información de contacto. La entrada táctil se procesa mediante un encoder unificado congelado (UniVTACSim) entrenado previamente, cuyas estadísticas latentes se distribuyen junto al checkpoint. Las acciones se representan como deltas de efector final (`eef_base_delta`) relativos al inicio del chunk, con un horizonte de 32 pasos.
 
-Cada checkpoint se ha afinado desde el modelo fundacional TouchWAM-Pretrain sobre demostraciones de manipulación en simulación UniVTAC con observaciones RGB multivista de 384x448 píxeles, imágenes táctiles simuladas y acciones `eef_base_delta` del brazo Franka Panda con horizonte de 32 pasos. El checkpoint es autocontenido: incluye el DiT, el VAE y el encoder de texto UMT5 en `model.safetensors`, el tokenizador UMT5-XXL y el encoder táctil congelado, por lo que no requiere descargar Wan2.2-TI2V-5B por separado para inferencia.
+El entrenamiento parte del modelo base TouchWAM-Pretrain y aplica fine-tuning supervisado por tarea sobre demostraciones de simulación UniVTAC en la modalidad `video_action_tactile`, con observaciones RGB multivista a 384x448, imágenes táctiles ópticas simuladas y cinemática de Franka Panda. La model card no detalla el número de tokens, la composición exacta del dataset ni si se usó RLHF o DPO. Cada checkpoint es autocontenido: incluye pesos, tokenizador UMT5-XXL, encoder táctil y estadísticas de normalización cuantílica por paso.
 
 ## Capacidades
 
-- Predicción de secuencias de acción robótica (horizonte de 32 pasos) para un brazo Franka Panda en espacio de acciones delta del efector final.
-- Percepción visuotactil: procesa observaciones RGB multivista (384x448) junto con imágenes táctiles ópticas simuladas.
-- Modelado de dinámica visual y de contacto mediante el DiT de vídeo Wan2.2-TI2V-5B.
-- Especialización por tarea en 8 benchmarks de simulación: `grasp_classify`, `insert_HDMI`, `insert_hole`, `insert_tube`, `lift_bottle`, `lift_can`, `pull_out_key_clean` y `put_bottle_in_shelf`.
-- No dispone de generación de texto, razonamiento lingüístico, tool calling, capacidades de agente ni soporte multilingüe; es un modelo puramente robótico.
+- Generación de acciones de manipulación robótica en el espacio de efector final (`eef_base_delta`) con horizonte de 32 pasos.
+- Predicción de vídeo y acción condicionada conjuntamente (world-action model).
+- Integración de percepción visuotáctil: procesa RGB multivista y tacto óptico simulado para tareas de contacto e inserción.
+- Condicionamiento textual mediante el tokenizador UMT5-XXL incluido.
+- Especialización en 8 tareas UniVTAC: clasificación de agarre, inserción de HDMI, agujero, tubo, levantar botella, levantar lata, sacar llave y colocar botella en estantería.
+- No se documentan capacidades de tool calling, agentes multi-paso, razonamiento general ni generación de código: es un modelo específico de robótica.
 
 ## Casos de uso
 
-- Evaluación de políticas de manipulación con contacto en simulación: usar cada checkpoint para medir el rendimiento de una política visuotactil en su tarea UniVTAC correspondiente (por ejemplo, `insert_HDMI` o `lift_can`) bajo la misma configuración de cámara y normalización.
-- Investigación en world-action models: emplear el modelo como referencia para estudiar la unificación de modalidades táctiles y visuales en la predicción de acciones.
-- Benchmarking de encoders táctiles: aprovechar el encoder táctil congelado y las estadísticas latentes incluidas para comparar representaciones táctiles en tareas de inserción y agarre.
-- Desarrollo de pipelines de imitación robótica: integrar el checkpoint en un bucle de control de simulación para generar trayectorias delta del efector final a partir de observaciones RGB y táctiles.
-- Estudio de transferencia sim-to-real: usar los checkpoints como punto de partida para afinamiento con datos reales, sabiendo que requiere reentrenamiento y precauciones de seguridad.
-- Análisis de normalización y cinemática: reutilizar `normalization_stats.json` y los metadatos de cinemática para reproducir la distribución de acciones de cada tarea en experimentos propios.
+- Evaluación de benchmarks de manipulación visuotáctil: usar cada checkpoint como referencia para comparar métodos en las 8 tareas UniVTAC con métricas de éxito reproducibles.
+- Investigación en control de inserción de precisión (insert_HDMI, insert_tube, insert_hole): el flujo táctil aporta señal de contacto crítica para cerrar el lazo en tareas de tolerancia estrecha.
+- Estudio de world-action models para planificación: el componente de vídeo permite generar rollouts visuales junto a las acciones, útil para análisis de predictibilidad en simulación.
+- Base para fine-tuning en nuevas tareas: partir de TouchWAM-Pretrain o de un checkpoint afinado y adaptar a configuraciones de cámara o objetos distintos.
+- Benchmarking de encoders táctiles: el encoder unificado congelado actúa como componente reutilizable para comparar representaciones táctiles en manipulación.
+- Docencia e investigación en robótica de contacto: el paquete autocontenido (pesos, tokenizador, y normalización) facilita reproducibilidad en laboratorio.
+- Estudio de transferencia sim-to-real como línea de trabajo: los checkpoints sirven de punto de partida para experimentos de adaptación, siempre con medidas de seguridad hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: cada checkpoint pesa 23,26 GiB en safetensors, por lo que se requiere al menos ~24 GB de VRAM para cargar los pesos en precisión nativa; no se especifican requisitos de cuantización.
-- GPU recomendadas: no disponible en la documentación; por tamaño de pesos, son necesarias GPUs de gama alta con 24 GB o más (por ejemplo, A100, H100 o RTX 4090).
-- Cabida en GPU de consumo: posible en RTX 4090 (24 GB) en el límite, aunque no confirmado por el autor.
-- Opciones de despliegue: carga mediante `touchwam.serving.model_loader.load_from_checkpoint_dir` con `device="cuda"`; descarga con `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Tamaño por checkpoint: 23,26 GiB en `model.safetensors` (8 checkpoints del repositorio suman unos 187 GiB; tamaño total del repo 199,9 GB).
+- Inferencia en precisión completa requiere en torno a los 46-48 GB de VRAM; con cuantización (no documentada) podría reducirse.
+- GPU recomendadas: A100 80 GB, H100 80 GB o A6000 48 GB. Con 23,26 GiB en BF16 no cabe en GPUs de 24 GB sin cuantización.
+- Con cuantización a 8 bits (no documentada) podría encajar en GPUs de 32-40 GB; no hay cuantizaciones oficiales publicadas.
+- Despliegue: la model card indica `touchwam.serving.model_loader.load_from_checkpoint_dir` con `device="cuda"`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado modelos comparables en la información disponible. El modelo pertenece a la categoría de world-action models visuotactiles y no se dispone de datos de rendimiento de alternativas para establecer una comparación cuantitativa.
+No se dispone de datos comparativos dentro de la información proporcionada. Cabe mencionar únicamente que TouchWAM se apoya en Wan2.2-TI2V-5B como backbone de vídeo, y que su propuesta se diferencia por el flujo táctil regional y el encoder unificado de tacto, pero sin cifras publicadas para contrastar.
 
 ## Limitaciones y advertencias
 
-- Cada subdirectorio está especializado en una única tarea UniVTAC, con disposición de cámara y estadísticas de normalización propias; no es intercambiable entre tareas sin afinamiento.
-- La transferencia directa de simulación a robot real (sim-to-real) requiere afinamiento adicional y precauciones de seguridad en el hardware.
-- El modelo está diseñado para evaluación e investigación en simulación, no para despliegue en producción robótica real.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni comportamiento fuera de la distribución de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantías de seguridad física en entornos reales.
-- El tamaño del repositorio completo (199,9 GB) y de cada checkpoint (23,26 GiB) implica requisitos de almacenamiento y VRAM elevados.
+- Licencia CC BY-NC 4.0: uso no comercial; cualquier uso comercial requiere permiso de PHANES-AI. Los componentes Wan2.2-TI2V-5B y UMT5-XXL conservan sus licencias originales (ver `THIRD_PARTY_LICENSE.txt`).
+- Cada checkpoint está especializado en una tarea concreta, con configuración de cámaras y estadísticas de normalización propias; el uso fuera de esa tarea requiere fine-tuning.
+- La transferencia sim-to-real no está demostrada y exige fine-tuning y precauciones de seguridad en robot físico.
+- El encoder táctil está congelado y entrenado sobre tacto óptico simulado (`UniVTACSim`); puede generalizar mal a sensores reales de otra naturaleza.
+- No hay idiomas, benchmarks ni datos de cuantización publicados; la evaluación de robustez queda pendiente.
+- Riesgo de alucinación en la generación de vídeo del backbone de mundo; las acciones dependen de la calidad de la representación visual y táctil.
+- El repositorio pesa 199,9 GB; la descarga por tarea (`--include`) es necesaria para evitar descargar todo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PHANES-AI/TouchWAM-UniVTAC
-- Colección TouchWAM Models: https://huggingface.co/collections/PHANES-AI/touchwam-models-6b14d2541caa2fabe363554b
-- Colección TouchWAM Datasets: https://huggingface.co/collections/PHANES-AI/touchwam-datasets-6b14d259033bd05fdde3c6ca
+- Modelo en Hugging Face: https://huggingface.co/PHANES-AI/TouchWAM-UniVTAC
+- Paper: https://arxiv.org/abs/2612.09653
 - Código: https://github.com/PhanesAI/TouchWAM
 - Página del proyecto: https://touchwam.phanes-ai.com/
-- Paper: https://arxiv.org/abs/2612.09653
+- Colección de modelos TouchWAM: https://huggingface.co/collections/PHANES-AI/touchwam-models-6b14d2541caa2fabe363554b
+- Colección de datasets TouchWAM: https://huggingface.co/collections/PHANES-AI/touchwam-datasets-6b14d259033bd05fdde3c6ca
 - Modelo base: https://huggingface.co/PHANES-AI/TouchWAM-Pretrain
+- Componente upstream Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Componente upstream UMT5-XXL: https://huggingface.co/google/umt5-xxl
+- Licencia: https://huggingface.co/PHANES-AI/TouchWAM-UniVTAC/blob/main/LICENSE
+- Licencias de terceros: https://huggingface.co/PHANES-AI/TouchWAM-UniVTAC/blob/main/THIRD_PARTY_LICENSE.txt

@@ -1,95 +1,112 @@
 # Tileward-Inc/Tileward-Muse-Spark-Open-816B-A42B
 
 ## Resumen
-Tileward-Muse-Spark-Open-816B-A42B es una compresión del modelo Muse Spark Open de Meta (816B parámetros totales, 42B activos), publicada por Tileward en dos variantes de cuantización propietarias denominadas TWX3 y TWX2.5. El objetivo declarado es reducir el espacio en disco y el número de GPUs necesarias para servir el modelo: según la model card, ambas variantes caben en dos tarjetas B300, frente a las cuatro que requiere la build NVFP4 de Meta y las ocho de los pesos originales en 16 bits.
 
-La relevancia de esta ficha es acotada: no se distribuyen pesos. El repositorio de Hugging Face ocupa 0,0 GB y la model card indica explícitamente que el modelo se ofrece bajo petición previa cita con un ingeniero. Se trata, por tanto, de una ficha de evaluación de una oferta comercial de compresión, no de un modelo descargable.
+Tileward-Muse-Spark-Open-816B-A42B es una version cuantizada del modelo base meta-models/Muse-Spark-Open-816B-A42B de Meta, publicada por Tileward con el objetivo de reducir el coste de despliegue. La nomenclatura 816B-A42B indica un modelo de tipo mezcla de expertos (MoE) con 816.000 millones de parametros totales y 42.000 millones activos por token, aunque la ficha no detalla la arquitectura interna.
 
-Los datos de rendimiento disponibles son los declarados por el autor (no verificados de forma independiente): MMLU 5-shot de 90,1 para TWX3 y 89,8 para TWX2.5, frente a 90,3 del original en 16 bits y 90,2 de la build NVFP4 de Meta. La licencia heredada es la Muse Model License de Meta, con la etiqueta "other" en el Hub.
+Tileward publica dos variantes de compresion, TWX3 y TWX2.5, que ocupan 436,4 GB y 388,1 GB en disco respectivamente, frente a los 533,0 GB de la compilacion NVFP4 de Meta y los 1.644,3 GB del modelo en 16 bits. La propuesta de valor es ejecutar el modelo en dos tarjetas B300 en lugar de cuatro (NVFP4) u ocho (16 bits), manteniendo una ventana de contexto de 1.048.576 tokens en la variante TWX2.5 con solo dos tarjetas.
+
+El punto critico es que los pesos no estan publicados en el repositorio de Hugging Face: el modelo se distribuye bajo peticion, lo que limita su evaluacion independiente y su adopcion por parte de la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: Muse Spark Open de Meta, 816B totales / 42B activos, presumiblemente MoE por el ratio de parámetros) |
-| Parametros totales | 816B (heredados del modelo base) |
-| Parametros activos | 42B (heredados del modelo base) |
-| Longitud de contexto | 1.048.576 tokens (ventana completa declarada; TWX3 la mantiene solo con 4 tarjetas B300, TWX2.5 con 2) |
-| Tipos de cuantizacion | TWX3 (436,4 GB) y TWX2.5 (388,1 GB); formatos propietarios de Tileward, sin detalle de esquema publicado |
+| Arquitectura | Mezcla de expertos (MoE) segun la nomenclatura 816B-A42B; detalles de arquitectura no disponibles |
+| Parametros totales | 816.000 millones (816B) |
+| Parametros activos | 42.000 millones (42B) |
+| Longitud de contexto | 1.048.576 tokens (ventana completa en TWX2.5; TWX3 requiere 4 tarjetas B300 para la ventana completa) |
+| Tipos de cuantizacion | Formato propietario de Tileward: TWX3 (436,4 GB) y TWX2.5 (388,1 GB); el modelo base se publica en 16 bits y en NVFP4 |
 | Idiomas soportados | no disponible |
-| Licencia | muse-model-license (Muse Model License de Meta, etiqueta "other" en el Hub) |
-| Formato de pesos | no disponible; los pesos no se publican en el repositorio |
+| Licencia | muse-model-license (license: other, con enlace al texto de la licencia del modelo base de Meta) |
+| Formato de pesos | no disponible (pesos no publicados en el repositorio; distribucion bajo peticion) |
 
 ## Arquitectura y entrenamiento
-No se dispone de información sobre la arquitectura interna del modelo base más allá de su escala (816B parámetros totales, 42B activos), lo que sugiere un diseño de mezcla de expertos. Tileward no documenta en la model card ni el esquema de cuantización de TWX3 y TWX2.5, ni el proceso de calibración, ni los datos empleados para comprimir. Tampoco se detalla el entrenamiento original de Muse Spark Open: número de tokens, composición del corpus, fases de RLHF o DPO y posibles innovaciones de atención quedan como "no disponible".
 
-Lo único verificable en la documentación es el resultado del proceso de compresión: reducción de tamaño frente a la build NVFP4 de Meta (533,0 GB) hasta 436,4 GB en TWX3 (-18%) y 388,1 GB en TWX2.5 (-27%), con una caída declarada en MMLU de 0,2 y 0,5 puntos respectivamente respecto al original en 16 bits. La model card también reporta métricas de fidelidad: acuerdo de siguiente token con el original del 92,0% (TWX3) y 89,2% (TWX2.5), y capacidad de caché KV en ocho tarjetas de 20,0 y 20,7 millones de tokens, frente a 3,5 millones del original y 18,9 millones de la build NVFP4.
+El modelo base es meta-models/Muse-Spark-Open-816B-A42B, de Meta, y esta ficha corresponde a una compresion realizada por Tileward, no a un entrenamiento nuevo. La nomenclatura indica una arquitectura de mezcla de expertos con 816.000 millones de parametros totales y 42.000 millones activos, pero la informacion proporcionada no especifica numero de capas, numero de expertos, mecanismo de atencion ni detalles del preentrenamiento del modelo original.
+
+Tileward aplica dos esquemas de compresion propietarios, TWX3 y TWX2.5, que reducen el peso en disco a 436,4 GB y 388,1 GB respectivamente. Segun sus mediciones, TWX2.5 ocupa un 27% menos que la compilacion NVFP4 de Meta y la fidelidad medida por acuerdo de siguiente palabra respecto al original es del 92,0% en TWX3 y del 89,2% en TWX2.5, frente al 95,0% de NVFP4. No se detalla la tecnica concreta de cuantizacion (precision de pesos, activaciones o clave-valor) ni si hubo calibracion o ajuste posterior.
 
 ## Capacidades
-- Generación de texto a gran escala, con un MMLU 5-shot declarado de 90,1 (TWX3) y 89,8 (TWX2.5).
-- Ventana de contexto de 1.048.576 tokens; la model card declara 80 de 80 hechos ocultos recuperados hasta 1.040.000 tokens en las cuatro builds comparadas.
-- Tool calling: 1.196 llamadas correctas de 1.200 en TWX3 y 1.200 de 1.200 en TWX2.5, según el autor.
-- Reducción de alucinación en escritura de hechos documentales: 0,6% de hechos inventados en ambas variantes, frente a 0,4% del original y 0,6% de la build NVFP4.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido, visión, audio o agentes multi-paso: no disponible en la documentación.
+
+- Generacion de texto autoregresiva con ventana de contexto de hasta 1.048.576 tokens, segun la model card.
+- Llamada a herramientas (tool calling): la model card reporta 1.196 llamadas correctas sobre 1.200 en TWX3 y 1.200 sobre 1.200 en TWX2.5.
+- Recuperacion de hechos en contextos largos: la model card reporta 80 de 80 hechos ocultos encontrados hasta 1.040.000 tokens en ambos builds.
+- Escritura de documentos con baja tasa de hechos inventados: 0,6% medido por Tileward, frente al 0,4% del modelo original.
+- Capacidades multilingues: no disponible.
+- Vision, audio y modo de razonamiento explicito: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Procesamiento de corpus documentales largos: con una ventana de 1.048.576 tokens y recuperación declarada de hechos hasta 1.040.000 tokens, encaja en análisis de expedientes, contratos o bases de conocimiento completas sin trocear.
-- Agentes con tool calling en producción: el ratio declarado de 1.200/1.200 llamadas correctas en TWX2.5 lo hace apto para orquestación de herramientas, siempre que se valide con la propia batería de pruebas.
-- Despliegue en infraestructura reducida: al caber en dos B300 (TWX2.5 con ventana completa), permite servir un modelo de 816B en entornos con menos GPUs de las que exige la build NVFP4 de Meta.
-- Generación de documentación técnica con control de alucinación: el 0,6% de hechos inventados declarado es relevante para informes y resúmenes donde la fidelidad factual es crítica.
-- Evaluación comparativa de técnicas de compresión: útil para equipos que investigan cuantización extrema y quieren contrastar TWX frente a NVFP4 con las métricas publicadas.
-- Sustitución de la build NVFP4 en clústeres con restricciones de memoria: el ahorro de 145 GB (TWX2.5 frente a NVFP4) libera espacio para caché KV, que la model card cifra en más de 20 millones de tokens en ocho tarjetas.
+
+- Atencion al cliente con historial extenso: la ventana de 1.048.576 tokens permite cargar conversaciones y documentacion de producto completas sin troceado agresivo, manteniendo coherencia en interacciones multi-turno.
+- Analisis de repositorios y bases de codigo extensas: el modelo puede recibir ficheros y contexto de proyecto de cientos de miles de tokens en una sola pasada, util para revision de cambios y explicacion de arquitecturas.
+- Agentes automatizados con herramientas: con tool calling fiable (1.200 de 1.200 llamadas correctas en TWX2.5 segun Tileward), es adecuado para agentes que encadenan busquedas, consultas a API y ejecucion de tareas en varios pasos.
+- Sintesis de documentacion tecnica y normativa: el bajo porcentaje de hechos inventados (0,6%) en tareas de redaccion lo hace apto para generar borradores de informes que luego se revisan.
+- Analisis de contratos y registros legales: la combinacion de contexto muy largo y recuperacion de hechos a 1 millon de tokens encaja en tareas de extraccion de clausulas y comparacion entre documentos.
+- Investigacion sobre cuantizacion: el material comparativo publicado por Tileward (TWX3, TWX2.5, NVFP4 y 16 bits) sirve como referencia para estudiar el impacto de la compresion en tareas de generacion y tool calling.
+- Despliegue en infraestructura reducida: al caber en dos tarjetas B300 en lugar de cuatro u ocho, es una opcion para equipos que quieren servir un modelo de esta escala con presupuesto de GPU limitado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor, no verificados de forma independiente.
+Datos declarados por el autor en la model card y en el model-index. La metrica de MMLU 5-shot del model-index esta marcada como no verificada (verified: false).
 
-| Metrica | Muse Spark Open (16 bits) | Meta NVFP4 | TWX3 | TWX2.5 |
+| Modelo / build | Tamano en disco | Tarjetas B300 minimas | MMLU (5-shot) |
+|---|---|---|---|
+| Muse Spark Open (Meta, 16 bits) | 1.644,3 GB | 8 | 90,3 |
+| Compilacion NVFP4 de Meta | 533,0 GB | 4 | 90,2 |
+| Tileward TWX3 | 436,4 GB | 2 (4 para ventana completa) | 90,1 |
+| Tileward TWX2.5 | 388,1 GB | 2 | 89,8 |
+
+Metricas adicionales publicadas por Tileward en una sesion con ocho tarjetas:
+
+| Metrica | Muse Spark Open | Meta NVFP4 | TWX3 | TWX2.5 |
 |---|---|---|---|---|
-| Tamano en disco | 1.644,3 GB | 533,0 GB | 436,4 GB | 388,1 GB |
-| Minimo de tarjetas B300 | 8 | 4 | 2 (4 para ventana completa) | 2 |
-| MMLU (5-shot) | 90,3 | 90,2 | 90,1 | 89,8 |
-| Hechos inventados al escribir documentos (menor es mejor) | 0,4% | 0,6% | 0,6% | 0,6% |
-| Llamadas de herramienta correctas (de 1.200) | 1.197 | 1.199 | 1.196 | 1.200 |
-| Hechos ocultos recuperados (de 80, hasta 1.040.000 tokens) | 80 | 80 | 80 | 80 |
-| Acuerdo de siguiente token con el original | – | 95,0% | 92,0% | 89,2% |
-| Tokens de cache KV en ocho tarjetas | 3.515.775 | 18.904.744 | 20.048.116 | 20.718.497 |
+| Hechos inventados al redactar (menor es mejor) | 0,4% | 0,6% | 0,6% | 0,6% |
+| Llamadas a herramientas correctas (de 1.200) | 1.197 | 1.199 | 1.196 | 1.200 |
+| Hechos ocultos encontrados hasta 1.040.000 tokens (de 80) | 80 | 80 | 80 | 80 |
+| Acuerdo de siguiente palabra con el original | – | 95,0% | 92,0% | 89,2% |
+| Tokens que caben en cache con ocho tarjetas | 3.515.775 | 18.904.744 | 20.048.116 | 20.718.497 |
+
+No se han publicado en la informacion disponible resultados de benchmarks en MMLU-Pro, HumanEval, GSM8K, GPQA ni en tareas multimodales. Los datos de la tabla estan declarados por el autor y no cuentan con verificacion independiente.
 
 ## Requisitos de hardware
-- VRAM estimada: 436,4 GB para TWX3 y 388,1 GB para TWX2.5 en pesos; hay que sumar la caché KV, que la model card mide en más de 20 millones de tokens sobre ocho tarjetas.
-- GPU recomendadas: NVIDIA B300. TWX3 requiere dos tarjetas para el modelo y cuatro para la ventana completa de 1.048.576 tokens; TWX2.5 funciona con dos tarjetas manteniendo la ventana completa.
-- GPU de consumo: no cabe en ninguna GPU consumer actual; 388 GB exceden con holgura los 24-32 GB de las RTX 4090/5090 y los 80-141 GB de las aceleradoras de un solo nodo.
-- Opciones de despliegue: no disponible; los formatos TWX son propietarios y no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada: aproximadamente 436,4 GB para TWX3 y 388,1 GB para TWX2.5 en disco, segun la model card; el modelo base en 16 bits ocupa 1.644,3 GB y la compilacion NVFP4 de Meta 533,0 GB.
+- GPU recomendadas: dos tarjetas B300 para TWX2.5 con ventana completa; dos tarjetas B300 para TWX3, aunque la ventana de 1.048.576 tokens exige cuatro tarjetas B300 en TWX3 segun la tabla comparativa.
+- GPU de consumo: no cabe en tarjetas consumer (RTX 4090, etc.) por la escala del modelo, incluso en los formatos comprimidos.
+- Opciones de despliegue: la informacion disponible no menciona soporte para vLLM, llama.cpp, Ollama ni TGI; los pesos no estan publicados y se distribuyen bajo peticion.
+- Latencia y throughput: no disponibles. La model card solo aporta el numero de tarjetas necessarias para cargar cada build y la capacidad de cache de tokens con ocho tarjetas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MMLU (5-shot) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tileward Muse Spark Open TWX3 | 816B totales / 42B activos | 1.048.576 | 90,1 | muse-model-license | Bajo petición |
-| Tileward Muse Spark Open TWX2.5 | 816B totales / 42B activos | 1.048.576 | 89,8 | muse-model-license | Bajo petición |
-| Muse Spark Open (Meta, 16 bits) | 816B totales / 42B activos | 1.048.576 | 90,3 | muse-model-license | Pesos publicados por Meta |
-| Muse Spark Open NVFP4 (Meta) | 816B totales / 42B activos | 1.048.576 | 90,2 | muse-model-license | Pesos publicados por Meta |
+| Muse Spark Open (Meta, 16 bits) | 816B totales / 42B activos | 1.048.576 tokens | 90,3 | muse-model-license | Pesos del modelo base publicados por Meta |
+| Compilacion NVFP4 de Meta | 816B totales / 42B activos | no disponible en la informacion | 90,2 | muse-model-license | Build de Meta |
+| Tileward TWX3 | 816B totales / 42B activos | 1.048.576 tokens (4 tarjetas B300) | 90,1 | muse-model-license | Bajo peticion, pesos no publicados |
+| Tileward TWX2.5 | 816B totales / 42B activos | 1.048.576 tokens (2 tarjetas B300) | 89,8 | muse-model-license | Bajo peticion, pesos no publicados |
 
-La comparación se limita a variantes del mismo modelo base, que es la única referencia aportada por la documentación. No se dispone de datos para contrastar con otros modelos de escala comparable.
+No se dispone de datos de benchmarks para comparar con modelos de otros fabricantes de escala similar (por ejemplo, familias MoE de varios cientos de miles de millones de parametros) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Los pesos no se publican: el repositorio ocupa 0,0 GB y el acceso requiere solicitar una reunión con un ingeniero de Tileward. No es un modelo descargable ni reproducible de forma autónoma.
-- Los formatos TWX3 y TWX2.5 son propietarios y no se documenta el esquema de cuantización, lo que impide auditar la compresión o reproducirla.
-- Todas las métricas proceden del autor y están marcadas como no verificadas (`verified: false`); no hay evaluación independiente.
-- La licencia Muse Model License es de tipo "other": conviene revisar sus términos antes de cualquier uso comercial, ya que puede imponer restricciones adicionales a las habituales en modelos abiertos.
-- El acuerdo de siguiente token cae al 89,2% en TWX2.5, lo que implica divergencias medibles respecto al original en generación libre.
-- El 0,6% de hechos inventados al escribir documentos es ligeramente superior al 0,4% del modelo original en 16 bits.
-- Idiomas soportados, sesgos conocidos y comportamiento fuera de inglés no están documentados.
-- El modelo base es de noviembre de 2026 según la fecha de creación del repositorio; la información sobre su entrenamiento y arquitectura no está disponible en esta ficha.
+
+- Los pesos no estan publicados en el repositorio de Hugging Face: el modelo se ofrece bajo peticion mediante una reunion con un ingeniero de Tileward, lo que impide descarga directa, auditoria y reproducibilidad.
+- El repositorio figura con un tamano de 0,0 GB, coherente con la falta de pesos publicados.
+- La licencia es muse-model-license (license: other), heredada del modelo base de Meta; deben revisarse las restricciones de uso comercial en el texto de la licencia antes de cualquier despliegue en produccion.
+- Los resultados de MMLU del model-index estan marcados como no verificados, y todas las metricas proceden del propio autor del modelo.
+- La fidelidad respecto al original medida por acuerdo de siguiente palabra cae al 89,2% en TWX2.5, lo que implica divergencias acumulativas en generaciones largas.
+- El porcentaje de hechos inventados sube del 0,4% del original al 0,6% en ambos builds de Tileward.
+- Los idiomas soportados no se detallan, por lo que el rendimiento en castellano no esta documentado.
+- TWX3 no sostiene la ventana completa de 1.048.576 tokens en dos tarjetas B300; requiere cuatro, lo que reduce la ventaja de hardware.
+- El modelo base es de Meta y la compresion es de un tercero; la model card no documenta el metodo de cuantizacion ni los datos de calibracion.
+- No se especifica el formato de pesos ni si existen variantes en GGUF o safetensors para su uso con herramientas habituales.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Muse-Spark-Open-816B-A42B
-- Modelo base: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B
-- Licencia Muse Model License: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/blob/main/LICENSE.md
-- Investigación de Tileward: https://tileward.com/research/a-smaller-muse-spark/
-- Metodología de evaluación: https://tileward.com/evals/#compressed-model-muse-spark
-- Todas las investigaciones de Tileward: https://tileward.com/research/
-- Sitio de Tileward: https://tileward.com
-- Reserva de reunión con ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19
+
+- [Hugging Face: Tileward-Inc/Tileward-Muse-Spark-Open-816B-A42B](https://huggingface.co/Tileward-Inc/Tileward-Muse-Spark-Open-816B-A42B)
+- [Modelo base: meta-models/Muse-Spark-Open-816B-A42B](https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B)
+- [Licencia del modelo base (Muse Model License)](https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/blob/main/LICENSE.md)
+- [Tileward](https://tileward.com)
+- [Tileward Research: We fit Muse Spark Open on two B300 cards](https://tileward.com/research/a-smaller-muse-spark/)
+- [Tileward Research (indice)](https://tileward.com/research/)
+- [Reserva de reunion para solicitar acceso](https://calendar.app.google/hg2DzFTxKJgwFWm19)

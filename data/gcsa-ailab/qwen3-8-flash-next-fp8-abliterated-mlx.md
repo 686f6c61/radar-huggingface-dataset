@@ -1,100 +1,82 @@
 # GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX
 
 ## Resumen
+Qwen3.8-Flash-Next-FP8-Abliterated-MLX es una derivación comunitaria no oficial del modelo multimodal Qwen/Qwen3.8-Flash-Next, publicada por GCSA-AiLab. Se trata de una colección archivada de pesos cuantizados en FP8 y convertidos al formato nativo de Apple MLX, con modificaciones experimentales de "abliteración" (alteración del comportamiento de rechazo). El modelo base es una arquitectura MoE multimodal experimental que anticipa la arquitectura de Qwen4 para la comunidad de Apple Silicon.
 
-Qwen3.8-Flash-Next-FP8-Abliterated-MLX es un derivado comunitario no oficial de Qwen/Qwen3.8-Flash-Next, publicado por GCSA-AiLab. Se trata de un modelo multimodal de tipo vision-language (pipeline image-text-to-text) con arquitectura Mixture-of-Experts (MoE), distribuido en formato MLX y en tres precisiones cuantizadas (4, 6 y 8 bits) dentro de un mismo repositorio de 424,1 GB. El modelo base es Qwen/Qwen3.8-Flash-Next-FP8, del que hereda la licencia Qwen Community License 1.0.
+El modelo está pensado para inferencia multimodal (texto, imagen y vídeo hacia texto, código o llamadas a herramientas) sobre macOS con MLX. Por su tamaño de ~176B parámetros activando 6B y un contexto nativo de 262.144 tokens, es un modelo de gran envergadura cuyo despliegue práctico requiere Apple Silicon con gran cantidad de memoria unificada.
 
-La particularidad del repositorio es doble: por un lado, está adaptado al ecosistema MLX (Apple Silicon) mediante mlx-vlm; por otro, incorpora una modificación experimental de "abliteration" (etiqueta abliterix) que altera el comportamiento de rechazo del modelo base. El autor advierte explícitamente de que estos cambios pueden modificar las salvaguardas de seguridad y recomienda validar las salidas antes de usarlo.
-
-Es relevante para desarrolladores que trabajan en Mac con Apple Silicon y necesitan un modelo multimodal MoE cuantizado, con soporte opcional de MTP (multi-token prediction), aunque su naturaleza de derivado comunitario sin métricas publicadas exige cautela en entornos de producción.
+La relevancia de esta ficha radica en documentar una variante experimental publicada doce semanas atrás, aún en fase de archivo comunitario, con solo fines de evaluación técnica y con advertencias explícitas sobre la alteración de las salvaguardas de seguridad.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, vision-language |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | MLX 4bit, MLX 6bit, MLX 8bit (FP8 en el modelo base) |
-| Idiomas soportados | Multilingüe (sin listado explícito) |
-| Licencia | qwen-community-license-1.0 (licencia "other") |
-| Formato de pesos | safetensors (formato MLX) |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen3.8-Flash-Next-FP8 |
-| Tamaño del repositorio | 424,1 GB (colección con las tres precisiones) |
-| MTP | Opcional (multi-token prediction) |
+| Arquitectura | Mixture-of-Experts multimodal, 48 capas, con atención dispersa (sparse attention) |
+| Parámetros totales | 125B (backbone de lenguaje) + 51B (n-gram embeddings) + 4B (MTP) ≈ 176B |
+| Parámetros activos | 6B por token (MoE) |
+| Longitud de contexto | 262.144 tokens nativos, hasta 1.000.000 con YaRN |
+| Tipos de cuantización | FP8 (fuente), 4-bit, 6-bit y 8-bit en MLX |
+| Idiomas soportados | Multilingüe (language: multilingual) |
+| Licencia | Qwen Community License 1.0 (license: other) |
+| Formato de pesos | MLX (formato nativo de Apple MLX / safetensors) |
 
 ## Arquitectura y entrenamiento
+El modelo base (Qwen3.8-Flash-Next-FP8) es una arquitectura de mezcla de expertos con 48 capas: 125B parámetros en el backbone de lenguaje, de los que se activan 6B por token; 51B adicionales para embeddings n-gram; y 4B para el módulo de multi-token prediction (MTP). Su innovación principal es un mecanismo de atención dispersa que selecciona pasajes relevantes por bloques pequeños para reducir el coste de procesar entradas largas, lo que anticipa rasgos de la arquitectura Qwen4. El modelo soporta ajuste del "esfuerzo de razonamiento".
 
-El modelo es un derivado de Qwen3.8-Flash-Next, descrito en la model card como un "multimodal Mixture-of-Experts derivative with optional MTP". Esto implica una arquitectura MoE con capacidad de procesamiento de imagen y texto, y la posibilidad de activar multi-token prediction para acelerar la decodificación. El repositorio está orientado a MLX (mlx-vlm), el framework de Apple para inferencia en chips Apple Silicon.
-
-No se dispone de información sobre el número de parámetros totales o activos, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO. La modificación "abliterated" (etiqueta abliterix) es una técnica de edición de pesos que suprime direcciones asociadas al rechazo en el espacio de activaciones; el autor no detalla la metodología aplicada ni el grado de alteración. El repositorio incluye documentación técnica en inglés y chino (docs/technical-en.md y docs/technical-zh-CN.md) que no se ha podido consultar en la información proporcionada.
+La versión distribuida por GCSA-AiLab añade dos transformaciones respecto al base: (1) conversión a formato MLX para ejecución sobre Apple Silicon, y (2) "abliteración", es decir, una alteración experimental del comportamiento de rechazo del modelo. No se ha publicado información sobre datasets, número de tokens de entrenamiento ni sobre el proceso de RLHF/DPO del base en la información disponible.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto).
-- Comprensión de imágenes: pipeline image-text-to-text, con soporte vision-language.
-- Capacidades multilingües (etiqueta "multilingual", sin listado de idiomas).
-- Soporte opcional de MTP (multi-token prediction) para decodificación acelerada.
-- Cuantización en 4, 6 y 8 bits para MLX, lo que permite ejecución en Apple Silicon.
-- Comportamiento de rechazo modificado experimentalmente (abliteration): el modelo puede responder a solicitudes que el modelo base rechazaría.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Modo de razonamiento (thinking): no disponible en la información proporcionada.
+- Generación de texto y razonamiento.
+- Generación de código y análisis de código a través de documentos.
+- Comprensión multimodal: entrada de imágenes y vídeo, salida de texto, código o llamadas a herramientas.
+- Interpretación de gráficos y vídeos.
+- Llamadas a herramientas (tool calling / function calling), según la model card oficial del base.
+- Chat multi-turno con ventana de contexto muy extensa (262.144 tokens nativos; 1M con YaRN).
+- Multilingüe.
+- Módulo opcional de multi-token prediction (MTP) para decodificación especulativa (componente separado; el loader MLX `qwen4_exp` aún no lo utiliza).
+- Modo de esfuerzo de razonamiento ajustable (según la model card del base).
 
 ## Casos de uso
-
-- Inferencia local en Mac con Apple Silicon: el modelo está empaquetado en formato MLX con cuantizaciones de 4, 6 y 8 bits, lo que permite ejecutarlo con mlx-vlm en equipos con memoria unificada, sin necesidad de GPU dedicada.
-- Análisis de imágenes en flujos de trabajo de escritorio: al ser image-text-to-text, puede describir, clasificar o extraer información de imágenes en aplicaciones locales de macOS.
-- Prototipado de asistentes multimodales: útil para desarrolladores que quieren evaluar un MoE multimodal cuantizado antes de comprometerse con infraestructura cloud.
-- Investigación sobre abliteration: el repositorio sirve como caso de estudio de cómo la edición de pesos afecta al comportamiento de rechazo en modelos MoE multimodales.
-- Evaluación de MTP en MLX: la opción de multi-token prediction permite medir ganancias de throughput en decodificación sobre hardware Apple.
-- Experimentación con cuantización agresiva: las variantes 4bit y 6bit permiten estudiar el compromiso entre tamaño, latencia y calidad en un modelo multimodal de gran tamaño.
-- Despliegue en entornos con requisitos de privacidad: la ejecución local en MLX evita enviar imágenes o texto a servicios externos.
+- **Análisis de código en grandes repositorios sobre macOS**: aprovecha el contexto de 262K tokens (hasta 1M con YaRN) para cargar múltiples ficheros y analizar cambios entre documentos en un entorno MLX.
+- **Procesamiento de vídeo y gráficos en local en Apple Silicon**: el modelo admite entrada de vídeo e imagen, útil para pipelines de análisis de contenido audiovisual sin depender de la nube.
+- **Asistente de ingeniería con tool calling**: las llamadas a herramientas del base permiten integrar el modelo en agentes que ejecutan funciones externas (búsqueda, acceso a ficheros, cálculo).
+- **Generación de código en entornos de desarrollo para macOS**: ejecutable localmente sobre Apple Silicon, útil para autocompletado y refactorización con contexto de múltiples ficheros.
+- **Investigación de salvaguardas y red-teaming**: al ser una variante "abliterated", resulta adecuada para estudios sobre comportamiento de rechazo y análisis de riesgos, con las advertencias correspondientes.
+- **Prototipado multimodal de agentes**: combinación de visión, vídeo, texto y llamadas a herramientas en una máquina local de desarrollador para experimentación con pipelines multimodales.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada: no disponible de forma exacta. El repositorio completo ocupa 424,1 GB, pero incluye las tres precisiones; el autor recomienda descargar solo una variante (4bit, 6bit u 8bit) para evitar el repositorio completo.
-- Hardware objetivo: Apple Silicon (MLX), dado el formato de pesos y la dependencia de mlx-vlm. No está pensado para GPU NVIDIA en su formato actual.
-- GPU recomendadas: no disponible; el formato MLX no es directamente compatible con CUDA.
-- Cabida en GPU de consumo: no disponible para GPU NVIDIA; en Apple Silicon depende de la memoria unificada del chip y de la precisión elegida.
-- Opciones de despliegue: mlx-vlm (framework MLX). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
-- Latencia y throughput: no disponible.
+- **Memoria**: el repo completo ocupa 424,1 GB. Hay que descargar solo la carpeta correspondiente a la cuantización deseada (4bit, 6bit u 8bit) para evitar arrastrar toda la colección.
+- **Plataforma**: exclusivo para Apple Silicon (MLX). No funcional sobre CUDA sin reconversión.
+- **GPU recomendadas**: Mac con chip Apple Silicon y memoria unificada elevada (M2/M3/M4 Max o Ultra en configuraciones de 64 GB o superiores para cuantizaciones bajas; 128 GB o más para mayor holgura, dependiendo de la versión 4/6/8-bit elegida). No se dispone de cifras exactas de VRAM por cuantización en la información proporcionada.
+- **Opción consumer**: sí, sobre Mac de gama alta con memoria unificada alta; no sobre GPUs de consumo convencionales.
+- **Opciones de despliegue**: loaders MLX (`mlx-vlm` y `qwen4_exp`). El loader `qwen4_exp` todavía no soporta el módulo MTP separado.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Arquitectura | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX | MoE multimodal (derivado) | no disponible | qwen-community-license-1.0 | MLX safetensors (4/6/8bit) | Hugging Face, 0 descargas |
-| Qwen/Qwen3.8-Flash-Next-FP8 (base) | MoE multimodal | no disponible | qwen-community-license-1.0 | safetensors FP8 | Hugging Face (oficial) |
-| Qwen/Qwen3.8-Flash-Next (base original) | MoE multimodal | no disponible | qwen-community-license-1.0 | safetensors | Hugging Face (oficial) |
-
-No se dispone de datos de rendimiento ni de parámetros para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de modelos comparables documentados en la información proporcionada. Como referencia cualitativa, este derivado compite con otras variantes comunitarias de Qwen3.8-Flash-Next (formato GGUF o cuantizaciones estándar), pero no se aportan datos de rendimiento.
 
 ## Limitaciones y advertencias
-
-- Derivado comunitario no oficial: no está respaldado por el equipo de Qwen; la calidad y el comportamiento pueden diferir del modelo base.
-- Abliteration experimental: el autor advierte de que los cambios en el comportamiento de rechazo pueden alterar las salvaguardas de seguridad. Es imprescindible validar salidas y medidas de seguridad antes de usar el modelo.
-- Sin benchmarks publicados: no hay métricas que respalden el rendimiento ni el impacto de la cuantización o de la abliteration.
-- Licencia Qwen Community License 1.0: existen términos y restricciones de uso comercial que deben revisarse en el enlace de licencia del modelo base.
-- Formato MLX: no es directamente desplegable en infraestructura CUDA; requiere Apple Silicon o conversión.
-- Tamaño del repositorio: 424,1 GB si se descarga completo; es necesario seleccionar una única precisión.
-- Idiomas: etiqueta "multilingual" sin listado explícito; no se garantiza cobertura de todos los idiomas.
-- Contexto: longitud no disponible, lo que impide evaluar su idoneidad para tareas de contexto largo.
-- Sin datos de sesgos, alucinación ni evaluaciones de seguridad publicadas.
+- **Alteración de salvaguardas**: la "abliteración" modifica el comportamiento de rechazo del modelo; pueden aparecer respuestas no alineadas con las salvaguardas originales. Validar exhaustivamente en producción.
+- **Derivado no oficial**: publicado por GCSA-AiLab, no por el equipo de Qwen. Sin garantías de soporte ni mantenimiento.
+- **Licencia**: Qwen Community License 1.0 (upstream). Verificar términos de uso comercial aplicables antes de desplegar.
+- **Estado de archivo**: se trata de una colección archivada con versiones por cuantización. Descargar solo la carpeta correspondiente para evitar arrastrar 424 GB.
+- **MTP no operativo**: el componente MTP existe pero el loader MLX `qwen4_exp` no lo integra todavía; no se obtiene decodificación especulativa.
+- **Solo MLX**: no hay soporte para vLLM, llama.cpp, TGI u Ollama documentado en esta versión.
+- **Riesgo de alucinación**: como todo LLM grande sin benchmarks publicados y con comportamiento alterado, requiere validación intensiva.
+- **Datos de entrenamiento y evaluación**: no disponibles; imposible auditar sobreajustes o sesgos concretos.
+- **Idiomas**: la etiqueta indica "multilingual" pero no hay desglose de idiomas ni evaluaciones por lengua.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX
+- Repositorio principal: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX
+- Variante 4-bit: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-4bit
+- Variante 6-bit: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-6bit
+- Variante 8-bit: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit
+- Componente MTP: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-MTP
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Variante MLX 4bit: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-4bit
-- Variante MLX 6bit: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-6bit
-- Variante MLX 8bit: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-8bit
-- Documentación técnica (inglés): https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX/blob/main/docs/technical-en.md
-- Documentación técnica (chino simplificado): https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX/blob/main/docs/technical-zh-CN.md
+- Configuración oficial del base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/main/config.json
+- Licencia upstream: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Documentación en inglés: https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/blob/main/docs/en.md
+- Documentación técnica (inglés): https://huggingface.co/GCSA-AiLab/Qwen3.8-Flash-Next-FP8-Abliterated-MLX-Archive/blob/main/docs/technical-en.md

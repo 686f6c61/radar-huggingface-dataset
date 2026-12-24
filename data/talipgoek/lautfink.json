@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "talipgoek/lautfink",
+  "slug": "talipgoek-lautfink",
+  "author": "talipgoek",
+  "url": "https://huggingface.co/talipgoek/lautfink",
+  "created_at": "2026-12-24T07:15:31.000Z",
+  "updated_at": "2026-12-24T07:21:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "offline",
+    "on-device",
+    "rust",
+    "cpu",
+    "quantized",
+    "automatic-speech-recognition",
+    "de",
+    "dataset:facebook/multilingual_librispeech",
+    "base_model:freyavoice/miskal-en",
+    "base_model:finetune:freyavoice/miskal-en",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6429749,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": "freyavoice/miskal-en",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Multilingual LibriSpeech German",
+      "metric": "Word error rate (%)",
+      "value": 14.61
+    },
+    {
+      "task": null,
+      "dataset": "Multilingual LibriSpeech German",
+      "metric": "Character error rate (%)",
+      "value": 5.94
+    }
+  ],
+  "sources": []
+}

@@ -2,107 +2,104 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3-Nano-4B-QC es una version cuantizada y empaquetada para NPU de Qualcomm Hexagon del modelo NVIDIA-Nemotron-3-Nano-4B-BF16, desarrollado originalmente por NVIDIA Corporation. El modelo base es un SLM (small language model) de 4.000 millones de parametros entrenado desde cero, disenado como modelo unificado para tareas de razonamiento y no razonamiento, con arquitectura hibrida compuesta principalmente por capas Mamba-2 y MLP, complementadas con solo cuatro capas de atencion.
+NVIDIA-Nemotron-3-Nano-4B-QC es una cuantización en formato QNN context binary del modelo NVIDIA-Nemotron-3-Nano-4B-BF16 de NVIDIA, preparada por Xylolabs para su ejecución en la NPU Hexagon de Qualcomm. El modelo base es un language model pequeño (4B parámetros) de arquitectura híbrida Mamba-2 con capas de atención y MLP con activación ReLU al cuadrado, entrenado desde cero por NVIDIA para tareas de razonamiento y no razonamiento con trazas de razonamiento controlables mediante system prompt.
 
-Xylolabs ha realizado la conversion a binarios de contexto QNN en precision W8A16, particionados en 6 binarios de contexto mas una cabeza LM, distribuidos en 3 dominios de proteccion FastRPC para ejecucion en la NPU Hexagon de Qualcomm. El resultado es un paquete de 4,5 GB en el repositorio, con un contexto de 1024 tokens y un consumo de memoria RSS de 507 MB durante la inferencia.
+Esta versión concreta ha sido particionada en 6 context binaries W8A16 (estados Mamba-2 en UINT16, KV cache de atención en UINT8) más una LM head W8A16 repartida en 3 dominios de protección FastRPC, con una longitud de contexto de 1024 tokens. Está pensada para despliegue en dispositivos con Qualcomm Hexagon NPU (como la plataforma QCS6490 DragonWing) usando onnxruntime-qnn, lo que permite ejecutar un modelo de 4B en hardware edge con aproximadamente 3,7 GB de binarios y 507 MB de RSS.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 4B con arquitectura Mamba-2 hibrida directamente sobre hardware Qualcomm DragonWing (QCS6490), un escenario de despliegue en el borde (edge) donde las opciones de modelos cuantizados para NPU son escasas. El modelo base fue comprimido desde NVIDIA-Nemotron-Nano-9B-v2 mediante el framework Nemotron Elastic.
+Su relevancia radica en que demuestra la viabilidad de ejecutar modelos híbridos Mamba-2/atención en NPUs de Qualcomm mediante cuantización W8A16 y particionado en dominios FastRPC, un nicho poco cubierto por las herramientas de despliegue habituales (vLLM, llama.cpp) orientadas a GPU y CPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 + MLP con 4 capas de atencion (NoPE GQA), 42 capas en total |
-| Parametros totales | 4.000 millones (4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (ctx_len=1024 en los binarios QNN) |
-| Tipos de cuantizacion | W8A16 (UINT16 para estados Mamba-2, UINT8 para KV cache de atencion) |
-| Idiomas soportados | Ingles, coreano, multilingue |
+| Arquitectura | Híbrida Mamba-2 + atención (NoPE GQA) + MLP ReLU², 42 capas, 4 capas de atención |
+| Parametros totales | 4B (denominación del modelo base; no se detalla desglose en la información disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens en esta cuantización QNN |
+| Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits); estados Mamba-2 en UINT16, KV cache en UINT8 |
+| Idiomas soportados | Inglés, coreano y multilingüe (según etiquetas del repo) |
 | Licencia | NVIDIA Nemotron Open Model License |
-| Formato de pesos | Binarios de contexto QNN (ONNX Runtime QNN), 6 shards + LM head |
-| Tamano del repo | 4,5 GB |
-| Libreria | onnxruntime (onnxruntime-qnn) |
-| Modelo base | nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 (commit dfaf35de3e30) |
+| Formato de pesos | QNN context binaries (ONNX/ONNX Runtime QNN), 3,692.2 MB en 6 shards + LM head |
 
 ## Arquitectura y entrenamiento
 
-El modelo base NVIDIA-Nemotron-3-Nano-4B-BF16 fue entrenado desde cero por NVIDIA con fecha de corte de datos en septiembre de 2024, y fechas de modelo entre diciembre de 2025 y enero de 2026. Su arquitectura es hibrida: 42 capas compuestas principalmente por bloques Mamba-2 y capas MLP con activacion ReLU-squared, mas cuatro capas de atencion con GQA sin codificacion posicional (NoPE GQA). Esta combinacion busca reducir el coste computacional de la atencion cuadratica manteniendo capacidad de modelado de secuencias.
+El modelo base NVIDIA-Nemotron-3-Nano-4B-BF16 es un SLM entrenado desde cero por NVIDIA, comprimido desde NVIDIA-Nemotron-Nano-9B-v2 mediante el framework Nemotron Elastic (arXiv:2511.16664). Utiliza una arquitectura híbrida compuesta principalmente por capas Mamba-2 y MLP, combinadas con solo cuatro capas de atención NoPE GQA. El MLP emplea activación ReLU al cuadrado. La fecha de corte de los datos de preentrenamiento es septiembre de 2024.
 
-El modelo fue comprimido desde el modelo padre NVIDIA-Nemotron-Nano-9B-v2 mediante el framework Nemotron Elastic (arXiv:2511.16664), que permite reducir el tamano del modelo preservando capacidades. El modelo base soporta un modo de razonamiento controlable mediante system prompt: puede generar una traza de razonamiento antes de la respuesta final, o responder directamente sin traza (con ligera perdida de precision en prompts dificiles). La version QC de Xylolabs no modifica el entrenamiento, solo el formato de despliegue: particiona el modelo en 6 binarios de contexto W8A16 y una cabeza LM W8A16, con estados Mamba-2 en UINT16 y KV cache en UINT8, distribuidos en 3 dominios de proteccion FastRPC para la NPU Hexagon.
+El modelo está diseñado como modelo unificado para tareas de razonamiento y no razonamiento: genera primero una traza de razonamiento y después la respuesta final, y este comportamiento puede controlarse mediante system prompt. La model card del modelo base menciona etiquetas think para delimitar las trazas de razonamiento. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Los datasets de preentrenamiento y post-entrenamiento de la familia Nemotron están publicados en colecciones de Hugging Face.
+
+La cuantización QC de Xylolabs particiona el modelo en 6 context binaries W8A16 más una LM head W8A16, distribuidos en 3 dominios de protección FastRPC para su ejecución en la NPU Hexagon de Qualcomm.
 
 ## Capacidades
 
-- Generacion de texto en ingles, coreano y multilingue.
-- Razonamiento controlable: modo con traza de razonamiento (etiquetas think) o modo directo sin traza, configurable via system prompt.
-- Tareas de razonamiento y no razonamiento en un unico modelo unificado.
-- Generacion de codigo y matematicas (capacidades inferidas del modelo base, no verificadas en la informacion disponible).
-- Ejecucion en NPU Qualcomm Hexagon mediante ONNX Runtime QNN.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto en inglés, coreano y multilingüe.
+- Razonamiento con trazas explícitas controlables mediante system prompt (etiquetas think).
+- Modo de respuesta directa sin traza de razonamiento (con ligera pérdida de precisión en prompts difíciles).
+- Ejecución en NPU Qualcomm Hexagon mediante onnxruntime-qnn.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia en el borde sobre hardware Qualcomm DragonWing (QCS6490): el modelo esta empaquetado especificamente para la NPU Hexagon HTP v68, con 507 MB de RSS y 50,4 °C de temperatura en modo burst, lo que lo hace adecuado para dispositivos embebidos con restricciones termicas y de memoria.
-- Asistentes locales en dispositivos IoT o industriales: con 4B de parametros y contexto de 1024 tokens, el modelo puede gestionar conversaciones cortas y tareas de clasificacion o extraccion en dispositivos sin GPU dedicada.
-- Razonamiento ligero en produccion: el modo de razonamiento controlable permite activar trazas de razonamiento solo en prompts que lo requieran, optimizando latencia en el resto de casos.
-- Prototipado de pipelines ONNX Runtime QNN: el repositorio incluye un script de ejecucion (`run_nemotron_h_qcs6490.py`) y un modo de benchmark, util para validar despliegues QNN antes de integrarlos en aplicaciones mayores.
-- Evaluacion de modelos hibridos Mamba-2 en hardware NPU: sirve como referencia para medir el rendimiento de arquitecturas Mamba-2 cuantizadas en Hexagon, con datos publicados de prefill (2,67 tok/s) y decode (2,49 tok/s).
-- Aplicaciones multilingues ligeras en ingles y coreano: el modelo soporta ambos idiomas, adecuado para tareas de traduccion o generacion de texto en dispositivos con recursos limitados.
-- Benchmarking de NPU: el repositorio XylolabsInc/npu-benchmarks y el Model Zoo run guide permiten reproducir y comparar resultados en hardware Qualcomm.
+- Inferencia edge en dispositivos Qualcomm: el modelo está empaquetado como context binaries QNN para ejecutarse en la NPU Hexagon de plataformas como QCS6490 DragonWing, lo que permite generar texto en dispositivos embebidos sin GPU dedicada, con 507 MB de RSS y unos 2,5 tok/s de decodificación.
+- Asistentes locales de bajo consumo: al ejecutarse en NPU con W8A16 y contexto de 1024 tokens, es adecuado para asistentes de voz o texto en dispositivos IoT que requieren respuestas cortas y privacidad local.
+- Evaluación y benchmarking de NPUs: el repo incluye scripts de benchmark (`run_nemotron_h_qcs6490.py --bench`) y resultados verificados, útil para medir rendimiento de NPUs en tareas de generación de texto.
+- Prototipado de modelos híbridos Mamba-2 en edge: sirve como referencia para desarrolladores que quieran desplegar arquitecturas híbridas Mamba-2/atención en hardware Qualcomm con onnxruntime-qnn.
+- Razonamiento controlable en entornos con recursos limitados: la posibilidad de activar o desactivar trazas de razonamiento mediante system prompt permite ajustar latencia y precisión según la tarea, útil en aplicaciones edge donde el presupuesto de cómputo es escaso.
+- Clasificación y generación de texto corto en coreano e inglés: para aplicaciones multilingües en dispositivos con NPU Qualcomm, por ejemplo etiquetado o resúmenes breves dentro de la ventana de 1024 tokens.
+- Integración en pipelines de CI/CD para validación de cuantizaciones: el script de benchmark y las instrucciones de descarga permiten automatizar la verificación de binarios QNN tras cambios en el proceso de cuantización.
 
 ## Benchmarks y rendimiento
 
-Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo burst, pp128 / tg32, ctx_len=1024, 3-PD AR=1):
+Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `pp128` / `tg32`, `ctx_len=1024`, 3-PD `AR=1`):
 
-| Hardware | Precision | Binarios (shards+head) | Prefill (pp128) | Decode (tg32) | RSS / Temp |
-|---|---|---|---|---|---|
-| QCS6490 DragonWing | W8A16 | 3.692,2 MB | 2,67 tok/s | 2,49 tok/s | 507 MB / 50,4 °C |
+| Hardware | Precision | Binaries (shards+head) | Prefill (`pp128`) | Decode (`tg32`) | RSS / Temp |
+|---|---:|---:|---:|---:|---|
+| QCS6490 DragonWing | W8A16 | 3,692.2 MB | 2.67 tok/s | 2.49 tok/s | 507 MB / 50.4 °C |
 
-No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 507 MB de RSS en QCS6490 con los binarios W8A16 (3.692,2 MB de binarios en disco).
-- GPU recomendadas: no aplica; el paquete esta disenado para NPU Qualcomm Hexagon HTP v68 (QCS6490 DragonWing). No se proporcionan requisitos para GPU NVIDIA o AMD.
-- Cabe en consumer GPU: no disponible (el formato QNN es especifico de NPU Qualcomm).
-- Opciones de despliegue: ONNX Runtime con backend QNN (`onnxruntime-qnn`), script `run_nemotron_h_qcs6490.py` incluido en el repositorio.
-- Latencia y throughput: prefill 2,67 tok/s y decode 2,49 tok/s en QCS6490 en modo burst con ctx_len=1024.
+- VRAM/almacenamiento: 3,692.2 MB de binarios QNN (6 shards + LM head); RSS en ejecución de 507 MB en QCS6490.
+- Hardware objetivo: NPU Qualcomm Hexagon HTP v68 (plataforma QCS6490 DragonWing) con onnxruntime-qnn.
+- GPU dedicadas (A100, H100, RTX 4090, etc.): no disponible; esta cuantización está orientada a NPU Qualcomm, no a GPU.
+- Consumer GPU: no aplica para esta cuantización; para el modelo base BF16 de 4B se necesitaría aproximadamente 8-10 GB de VRAM, pero no se proporcionan datos de despliegue en GPU en la información disponible.
+- Opciones de despliegue: onnxruntime con onnxruntime-qnn; se requieren `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1` y `huggingface-hub`. vLLM, llama.cpp, Ollama y TGI no se mencionan como soportados para esta cuantización.
+- Latencia y throughput: prefill 2.67 tok/s y decode 2.49 tok/s en QCS6490 con `ctx_len=1024`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NVIDIA-Nemotron-3-Nano-4B-QC (este) | 4B | 1024 | QNN (W8A16) | NVIDIA Nemotron Open Model License | Hugging Face (Xylolabs) |
-| NVIDIA-Nemotron-3-Nano-4B-BF16 | 4B | no disponible | BF16 (safetensors) | NVIDIA Nemotron Open Model License | Hugging Face (nvidia) |
-| NVIDIA-Nemotron-Nano-9B-v2 | 9B | no disponible | no disponible | NVIDIA Nemotron Open Model License | Hugging Face (nvidia) |
+| NVIDIA-Nemotron-3-Nano-4B-QC (este) | 4B | 1024 (QNN) | 2.67 tok/s prefill, 2.49 tok/s decode en QCS6490 | NVIDIA Nemotron Open Model License | Hugging Face (repo comunitario Xylolabs) |
+| NVIDIA-Nemotron-3-Nano-4B-BF16 (base) | 4B | no disponible | no disponible | NVIDIA Nemotron Open Model License | Hugging Face (nvidia) |
+| NVIDIA-Nemotron-Nano-9B-v2 (modelo padre) | 9B | no disponible | no disponible | no disponible | Hugging Face (nvidia) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. La diferencia principal entre la version QC y la BF16 es el formato de despliegue (QNN para NPU frente a BF16 para GPU/CPU) y la cuantizacion W8A16.
+No se dispone en la información proporcionada de datos de rendimiento de los modelos comparables ni de alternativas cuantizadas para NPU Qualcomm.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 1024 tokens en los binarios QNN, muy inferior al contexto tipico de modelos de 4B en GPU.
-- Rendimiento bajo en terminos absolutos: 2,67 tok/s de prefill y 2,49 tok/s de decode en QCS6490, adecuado solo para aplicaciones de baja latencia exigida.
-- La cuantizacion W8A16 puede degradar la precision respecto al modelo base BF16; no se han publicado metricas de degradacion.
-- El modelo base tiene fecha de corte de datos en septiembre de 2024, por lo que no conoce eventos posteriores.
-- Idiomas soportados limitados a ingles, coreano y multilingue generico; no se detalla la calidad por idioma.
-- Licencia NVIDIA Nemotron Open Model License: es necesario revisar los terminos completos para uso comercial y redistribucion; no es una licencia permisiva tipo Apache 2.0.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Qualcomm Incorporated. Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
-- El paquete QNN es especifico de la NPU Hexagon HTP v68 (QCS6490); no es portable a otras NPU o GPU sin reconversion.
-- Riesgo de alucinacion inherente a modelos de 4B; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- No se dispone de informacion sobre tool calling, agentes o multi-step reasoning en esta variante.
+- Contexto limitado a 1024 tokens en esta cuantización QNN, muy inferior al de modelos de propósito general; no apta para conversaciones o documentos largos.
+- Rendimiento de decodificación bajo (2.49 tok/s en QCS6490), lo que restringe su uso a aplicaciones donde la latencia no es crítica.
+- La cuantización W8A16 puede degradar la precisión respecto al modelo base BF16; no se publican métricas de calidad comparativas en la información disponible.
+- Riesgo de alucinación inherente a un SLM de 4B; no se documentan evaluaciones de fidelidad.
+- Idiomas soportados limitados a inglés, coreano y multilingüe según etiquetas; el modelo base indica inglés como idioma principal con mejora no detallada.
+- Restricciones de licencia: NVIDIA Nemotron Open Model License; es necesario revisar los términos de uso comercial en el enlace de licencia antes de producción.
+- Proyecto comunitario de Xylolabs no afiliado ni respaldado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
+- Los binarios están atados a la NPU Hexagon HTP v68 (QCS6490); no son portables a otras plataformas sin reprocesado.
+- El modelo base tiene fecha de corte de datos en septiembre de 2024; no conoce eventos posteriores.
+- No se documenta soporte de tool calling, agentes ni visión en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-4B-QC
+- Repo Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-4B-QC
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/nvidia-nemotron-3-nano-4b-qc/
-- Repositorio de benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guía de ejecución: https://modelzoo.xylolabs.com/m/nvidia-nemotron-3-nano-4b-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
 - Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
-- Nemotron Developer Page: https://developer.nvidia.com/nemotron
 - Paper Nemotron Elastic: https://arxiv.org/pdf/2511.16664
-- Paper Nemotron-H tech report: https://arxiv.org/abs/2504.03624
-- Coleccion de datasets de pre-entrenamiento: https://huggingface.co/collections/nvidia/nemotron-pre-training-datasets
-- Coleccion de datasets de post-entrenamiento: https://huggingface.co/collections/nvidia/nemotron-post-training-v3
-- Discord NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
+- Paper Nemotron-H: https://arxiv.org/abs/2504.03624
+- Página de desarrollo Nemotron: https://developer.nvidia.com/nemotron
+- Colección de datasets de preentrenamiento: https://huggingface.co/collections/nvidia/nemotron-pre-training-datasets
+- Colección de datasets de post-entrenamiento: https://huggingface.co/collections/nvidia/nemotron-post-training-v3

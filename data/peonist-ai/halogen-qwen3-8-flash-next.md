@@ -2,88 +2,92 @@
 
 ## Resumen
 
-`peonist-ai/halogen-qwen3.8-flash-next` es una cuantizacion a 4 bits del modelo Qwen3.8-Flash-Next, una arquitectura MoE (mixture-of-experts) de Qwen orientada a contexto largo, empaquetada en el formato propietario `.hgn` del motor de inferencia halogen-flash-server. El autor, peonist-ai, no distribuye pesos universales: los ficheros estan escritos especificamente para las GPU integradas AMD Strix Halo (gfx1151) y solo se cargan dentro del contenedor de ese servidor.
+`halogen-qwen3.8-flash-next` es una cuantización de 4 bits del modelo Qwen3.8-Flash-Next (arquitectura Mixture-of-Experts, propiedad de Qwen) publicada por el usuario `peonist-ai` en formato propietario `.hgn`. No es un modelo entrenado desde cero: es un checkpoint convertido y optimizado específicamente para ejecutarse en GPU AMD Strix Halo (gfx1151) mediante el motor de inferencia `halogen-flash-server`, desarrollado por el mismo autor. El repositorio incluye pesos principales, tablas de búsqueda n-gram, cabezas de borrador para decodificación especulativa, un checkpoint alternativo más pequeño, un tower de visión opcional y un directorio de tokenizador.
 
-El repositorio ocupa 317,9 GB e incluye el checkpoint principal (62,1 GiB residentes en memoria), una tabla de lookup de n-gramas de 47,7 GiB, cabezas de borrador para decodificacion especulativa, un checkpoint alternativo mas pequeno (ht43, 53,7 GiB) y un fichero opcional de vision de 0,84 GiB. La relevancia actual radica en que permite ejecutar un modelo MoE de gran tamano en local sobre hardware AMD de consumo profesional (Ryzen AI Max / Radeon Strix Halo) con kernels escritos a medida para esa silicion, algo poco habitual en el ecosistema, dominado por CUDA.
+Su relevancia radica en que cubre un nicho poco atendido: inferencia local de un MoE de gran tamaño sobre hardware AMD integrado (Ryzen AI / Radeon Strix Halo) con kernels escritos a medida para esa arquitectura. El repositorio ocupa 317.9 GB por la coexistencia de varias versiones de checkpoint (v2, w4b, ht43) y sus sidecars. Con 233 likes y 0 descargas en el momento de la consulta, el modelo está recién publicado (creado el 1 de septiembre de 2026, actualizado el 23 de diciembre de 2026).
 
-La licencia declarada es Apache 2.0, heredada del modelo base Qwen/Qwen3.8-Flash-Next, y el pipeline es text-generation. No hay datos publicados de idiomas soportados ni de benchmarks en la informacion disponible.
+Los pesos en `.hgn` no cargan en transformers, vLLM ni llama.cpp: solo funcionan dentro del contenedor `halogen-flash-server`. Existe una ruta alternativa para usar un GGUF externo (por ejemplo, el `UD-IQ4_XS` de unsloth) con este motor, repackeado en RAM al arranque.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture-of-experts), transformer; detalles de capas no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (etiquetado como long-context en los tags) |
-| Tipos de cuantizacion | 4-bit (checkpoint v2 y w4b); variante ht43 con expertos en menos bits; GGUF externo con expertos IQ4_NL / IQ4_XS / IQ3_S / Q4_0 y capas densas Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (heredada de Qwen3.8-Flash-Next) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (etiquetado como long-context en los tags) |
+| Tipos de cuantizacion | 4 bits (checkpoint v2 principal); expertos en menos bits en ht43; GGUF IQ4_XS, IQ4_NL, IQ3_S o Q4_0 admitidos para la ruta GGUF |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.hgn` propietario (halogen); admite GGUF de llama.cpp repackado en RAM al arrancar |
+| Formato de pesos | `.hgn` (formato propietario de halogen); admite GGUF de llama.cpp repackeado en RAM |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.8-Flash-Next, un transformer con mezcla de expertos (MoE) disenado para contexto largo. Esta ficha no dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO; la model card del autor no los incluye.
+El modelo base es Qwen3.8-Flash-Next, un transformer Mixture-of-Experts de Qwen. Este repositorio no contiene ningún entrenamiento nuevo: es una cuantización y conversión al formato `.hgn` del autor, orientada a gfx1151. No hay información pública en la model card sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre fases de RLHF o DPO del modelo base.
 
-La innovacion tecnica del repositorio no esta en el entrenamiento sino en el runtime: halogen-flash-server es un motor de inferencia dedicado a gfx1151 con kernels propios. Incorpora decodificacion especulativa mediante cabezas de borrador (`drafter-r2-ht4.hgn`, 1,39 GiB; `drafter-r2.hgn`, 1,42 GiB) y una tabla de lookup de n-gramas (`ngram.hgn`, 47,7 GiB) que acelera la generacion; segun la model card, las respuestas no cambian con o sin la cabeza de borrador. Tambien soporta apertura directa de GGUF de llama.cpp (por ejemplo `UD-IQ4_XS` de unsloth) repackeandolo sin perdida en RAM, usando en ese caso `mtp.hgn` (1,42 GiB, 31 tensores de cabeza con 18 proyecciones densas a 8 bits) como cabeza de borrador.
+Las innovaciones técnicas del repositorio se sitúan en el plano del motor y de la cuantización: decodificación especulativa con cabeza de borrador propia (`qwen38-flash-next-drafter-r2-ht4.hgn`, 1.39 GiB), una tabla de búsqueda n-gram de 47.7 GiB (`qwen38-flash-next-ngram.hgn`) que debe acompañar al checkpoint v2, un sidecar de calidad y un brazo de velocidad para el checkpoint w4b (2.40 GiB y 2.31 GiB respectivamente), y un checkpoint opcional `ht43` que almacena los expertos en menos bits y reduce el uso de memoria en torno a 8 GiB con la misma tabla de búsqueda. La decodificación especulativa no altera las respuestas generadas; si el borrador no está presente, el propio checkpoint actúa como borrador. También se incluye un tower de visión opcional (0.84 GiB) que habilita lectura de imágenes, y una cabeza MTP (1.42 GiB) para alimentar la ruta GGUF.
 
 ## Capacidades
 
-- Generacion de texto con arquitectura MoE y ventana de contexto larga (etiquetada como long-context).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen3.8-Flash-Next, aunque no se detallan en la informacion disponible.
-- Vision opcional: el fichero `qwen38-flash-next-vision.hgn` (0,84 GiB) habilita la lectura de imagenes (por ejemplo, capturas de pantalla) activando `HALOGEN_VISION_TOWER=1`; sin el, el servidor es solo texto y rechaza imagenes con un mensaje explicativo.
-- Decodificacion especulativa con cabezas de borrador para reducir latencia de generacion.
-- Compatibilidad con GGUF de llama.cpp (expertos IQ4_NL, IQ4_XS, IQ3_S o Q4_0; capas densas Q8_0).
-- Tool calling, function calling y modo agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no declarados en la model card).
+- Generación de texto autoregresiva en modo experto-mixto, orientada a inferencia local.
+- Contexto largo (según los tags del repositorio; la longitud exacta no se detalla).
+- Decodificación especulativa con cabeza de borrador dedicada para acelerar la generación.
+- Lectura de imágenes opcional mediante el archivo `qwen38-flash-next-vision.hgn` y la variable `HALOGEN_VISION_TOWER=1`; sin ese archivo el modelo es solo texto.
+- Compatibilidad con GGUF externos de llama.cpp (unsloth `UD-IQ4_XS` u otras cuantizaciones con expertos `IQ4_NL`, `IQ4_XS`, `IQ3_S` o `Q4_0` y capas densas `Q8_0`), repackeados sin pérdida en RAM al arrancar.
+- Capacidades de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en AMD Strix Halo: montar el contenedor `ghcr.io/peonist-ai/halogen-flash-server` con los dispositivos `/dev/kfd` y `/dev/dri` permite servir un MoE de gran tamano en una maquina Ryzen AI Max de 128 GB sin depender de CUDA ni de la nube.
-- Asistente de codigo en estacion de trabajo: con contexto largo y decodificacion especulativa, el modelo puede mantener conversaciones sobre repositorios extensos y generar parches en local, manteniendo el codigo fuera de servicios externos.
-- Analisis de capturas de pantalla: activando el fichero de vision y `HALOGEN_VISION_TOWER=1`, el servidor procesa imagenes para tareas como revision de interfaces o extraccion de texto de capturas.
-- Prototipado de agentes con contexto largo: la ventana long-context permite alimentar documentos completos o trazas de ejecucion extensas en un unico prompt.
-- Evaluacion y experimentacion con cuantizacion 4-bit: comparar los checkpoints v2 (62,1 GiB), ht43 (53,7 GiB, unos 8 GiB menos de memoria) y w4b (115,55 GiB) permite medir el compromiso entre calidad, memoria y velocidad en el mismo hardware.
-- Despliegue de servidor compatible con GGUF: si ya se dispone de un GGUF de Qwen3.8-Flash-Next (por ejemplo `UD-IQ4_XS`), halogen-flash-server lo repackea en RAM al arrancar usando solo `mtp.hgn` y el tokenizador, sin necesidad del checkpoint `.hgn`.
-- Ahorro energetico o entornos sin GPU NVIDIA: el motor esta escrito para la GPU integrada de Strix Halo, lo que permite ejecutar el modelo en un equipo compacto de bajo consumo frente a servidores con A100 o H100.
+- Asistente local en estación de trabajo AMD: el modelo está pensado para correr en un Ryzen AI / Radeon Strix Halo con 128 GB de memoria unificada; adecuado para desarrolladores que no quieren GPU NVIDIA ni servicios en la nube.
+- Experimentación con decodificación especulativa: la cabeza de borrador incluida permite medir ganancias de throughput frente al modo sin borrador en el mismo motor.
+- Pipeline de lectura de documentación con imágenes: activando el tower de visión opcional se pueden enviar capturas de pantalla o diagramas junto con consultas de texto.
+- Inferencia sobre GGUF preexistente: si el usuario ya dispone de un `UD-IQ4_XS` de unsloth, puede reutilizarlo con este motor cargando solo el archivo MTP y el tokenizador, sin descargar los 317 GB del repositorio completo.
+- Investigación sobre cuantización 4 bits en MoE: los checkpoints v2, ht43 y w4b con sus sidecars permiten comparar calidad, velocidad y memoria residente en el mismo hardware.
+- Despliegue en contenedor Podman o Docker con portada a la API en el puerto 8731, integrable en servicios internos de una organización que requiera inferencia local sin salida a Internet.
+- Ajuste de memoria en hosts compartidos: la documentación describe cómo el servidor informa de la memoria libre tras el arranque y ofrece variables para reducir el consumo residente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones propias en el repositorio del servidor y en el Discord del proyecto, pero no incluye cifras de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card no aporta cifras de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos, y remite a la comunidad de Discord para reportar mediciones propias.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el checkpoint v2 necesita unos 62 GiB residentes mas la tabla de n-gramas mapeada en memoria (47,7 GiB en disco); la descarga completa ronda los 110 GiB. La variante ht43 reduce el uso en unos 8 GiB. El checkpoint antiguo w4b ocupa 115,55 GiB.
-- GPU: exclusivamente AMD Strix Halo (gfx1151, Ryzen AI Max / Radeon). No se soportan A100, H100 ni RTX 4090 con estos pesos.
-- Memoria del sistema: la model card recomienda planificar sobre una maquina de 128 GB dedicada; el servidor con los valores por defecto ocupa la mayor parte del host y puede competir con otros contenedores o modelos, con pausas de minutos a CPU plena si se agota la memoria.
-- Despliegue: contenedor `ghcr.io/peonist-ai/halogen-flash-server` (version 0.23.8 en el ejemplo) con Podman o Docker, pasando `/dev/kfd` y `/dev/dri`; en Docker usar `--group-add video --group-add render` en lugar de `keep-groups`.
-- Formatos no soportados: transformers, vLLM y llama.cpp no pueden cargar los ficheros `.hgn`; solo el servidor halogen puede hacerlo. Como alternativa, el servidor puede abrir un GGUF de llama.cpp de este modelo.
-- Latencia y throughput: no disponibles; la model card indica que las mediciones estan en el repositorio del servidor.
+- Memoria: el checkpoint v2 ocupa 62.1 GiB residentes más la tabla n-gram de 47.7 GiB mapeada en memoria; descarga conjunta aproximada de 110 GiB. La model card recomienda un host de 128 GB por la fragmentación típica del resto de procesos.
+- Alternativa menor: `qwen38-flash-next-ht43.hgn` (53.7 GiB) ahorra unos 8 GiB de memoria residente con la misma tabla; la lectura de prompts es algo más lenta y la decodificación con borrador unas pocas por ciento más lenta.
+- Checkpoint antiguo: la variante `w4b` ocupa 115.55 GiB y necesita sus dos sidecars (2.40 y 2.31 GiB).
+- GPU: solo AMD Radeon Strix Halo (gfx1151) vía ROCm; el contenedor requiere `/dev/kfd`, `/dev/dri` y los grupos de usuario adecuados (`keep-groups` en Podman; `video` y `render` en Docker). No hay soporte documentado para NVIDIA, A100, H100 ni RTX 4090.
+- No entra en GPUs de consumo con VRAM discreta: el modelo está diseñado para memoria unificada de un APU con 128 GB de RAM.
+- Despliegue: únicamente `halogen-flash-server` (imagen `ghcr.io/peonist-ai/halogen-flash-server:0.24.1` en el ejemplo), en contenedor Podman o Docker. No es compatible con vLLM, llama.cpp, TGI ni Ollama de forma directa, salvo la ruta de repacking de GGUF externo dentro de este mismo motor.
+- Latencia y throughput: no disponible; la model card no publica cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Formato | Cuantizacion | Hardware objetivo | Licencia | Compatible con ecosistema estandar |
 |---|---|---|---|---|---|
-| halogen-qwen3.8-flash-next (este) | no disponible (MoE) | no disponible (long-context) | `.hgn` propietario; admite GGUF | Apache 2.0 | AMD Strix Halo (gfx1151) |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | safetensors (no confirmado en la informacion) | Apache 2.0 | GPU generica |
-| GGUF de Qwen3.8-Flash-Next (p. ej. UD-IQ4_XS de unsloth) | no disponible | no disponible | GGUF | Apache 2.0 | llama.cpp en CPU/GPU variada |
+| halogen-qwen3.8-flash-next (este) | `.hgn` (propietario) | 4 bits principal; admite GGUF externo | AMD Strix Halo (gfx1151) | Apache 2.0 | No (solo halogen-flash-server) |
+| Qwen3.8-Flash-Next (base) | safetensors, GGUF segun terceros | No disponible | GPU NVIDIA/AMD genericas | Apache 2.0 (segun el repo derivado) | Si (transformers, vLLM, llama.cpp segun cuantizacion) |
+| GGUF 4 bits de terceros (por ejemplo, unsloth `UD-IQ4_XS`) | GGUF | IQ4_XS | GPU con VRAM suficiente o CPU | Herencia de Qwen | Si (llama.cpp y derivados) |
 
-La comparativa se limita al modelo base y a su variante GGUF porque la informacion disponible no describe otros modelos de la misma categoria con datos verificables. Este repositorio se diferencia por el formato `.hgn`, el motor dedicado y la optimizacion para gfx1151; no es un sustituto directo de los pesos originales en entornos CUDA.
+No se dispone de datos numéricos de rendimiento para hacer una comparativa cuantitativa. La diferencia clave de este paquete frente a las alternativas es el binario de inferencia: el modelo solo es operativo junto a `halogen-flash-server` y el hardware gfx1151.
 
 ## Limitaciones y advertencias
 
-- Los pesos `.hgn` no cargan en transformers, vLLM ni llama.cpp; solo funcionan dentro del contenedor halogen-flash-server.
-- Dependencia de hardware: el motor esta escrito para AMD Strix Halo (gfx1151); no hay soporte para NVIDIA ni para otras GPU AMD.
-- Consumo de memoria elevado: el servidor ocupa la mayor parte de un host de 128 GB; ejecutar otros contenedores o modelos en paralelo puede provocar pausas prolongadas a CPU plena sin salida (no es un cuelgue y no requiere reinicio).
-- Vision desactivada por defecto: sin el fichero `vision.hgn` y `HALOGEN_VISION_TOWER=1`, el servidor rechaza imagenes.
-- La variante ht43 reduce memoria (unos 8 GiB) a costa de lectura de prompts algo mas lenta y decodificacion unos pocos por ciento mas lenta con la cabeza de borrador.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada; al ser una cuantizacion 4-bit del modelo base, cabe esperar la degradacion propia de la cuantizacion, aunque no se cuantifica.
-- Idiomas soportados: no declarados; no se puede garantizar cobertura multilingue concreta.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-Flash-Next y del motor halogen-flash-server antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y fue creado en septiembre de 2026; el ecosistema de terceros (documentacion, ejemplos, soporte) es limitado y el soporte se canaliza por Discord y las issues del servidor.
+- Los pesos en `.hgn` no cargan en transformers, vLLM ni llama.cpp; la ruta estándar de Hugging Face Hub no puede servirlos y el widget está desactivado a propósito.
+- El formato `.hgn` y el motor son mantenidos por un único autor; el versionado del servidor y del formato está acoplado (archivos v2, w4b, ht43 con requisitos de versión distintos).
+- El nombre del modelo base (`Qwen3.8-Flash-Next`) no permite consultar información pública independiente en esta ficha; los datos de arquitectura, parámetros, contexto y rendimiento no están disponibles.
+- Riesgo de alucinación, sesgos y limitaciones idiomáticas: no se han documentado en la model card; se desconocen herencia exacta del modelo base.
+- En hosts de 128 GB con cargas concurrentes se recomienda planificar memoria: la documentación advierte de que la escasez de memoria continua puede provocar pausas de minutos a plena CPU sin salida, sin ser un cuelgue del servidor.
+- La licencia Apache 2.0 del repositorio no necesariamente alcanza a los términos de uso del modelo base; conviene verificar la licencia aplicable en la ficha del modelo original antes de su uso comercial.
+- El soporte de visión requiere activar la variable de entorno y descargar un archivo adicional; sin ella, el pipeline falla con un mensaje indicando la variable.
+- Dependencia hardware estricta: ROCm y gfx1151; el contenedor requiere `/dev/kfd`, `/dev/dri` y los grupos de permisos correctos; no hay soporte documentado para otras GPU.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next
-- Repositorio del servidor: https://github.com/peonist-ai/halogen-flash-server
-- Discord del proyecto: https://discord.gg/bcm6QknaV6
+- Motor de inferencia (GitHub): https://github.com/peonist-ai/halogen-flash-server
+- Comunidad (Discord): https://discord.gg/bcm6QknaV6
+- Imagen de contenedor: `ghcr.io/peonist-ai/halogen-flash-server:0.24.1`
+- Pagina del modelo base (no verificada en esta busqueda): https://huggingface.co/Qwen/Qwen3.8-Flash-Next

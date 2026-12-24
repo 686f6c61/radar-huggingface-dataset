@@ -2,84 +2,86 @@
 
 ## Resumen
 
-salad-chaski-frontier-9b-narrow1 es un adaptador PEFT (LoRA) alojado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-9B. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion que debe cargarse junto al modelo base para funcionar. El repositorio tiene un tamano de 0,1 GB, lo que es coherente con un adaptador y no con un modelo de 9.000 millones de parametros.
+`salad-chaski-frontier-9b-narrow1` es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS que se aplica sobre el modelo base Qwen/Qwen3.5-9B, un transformador denso de 9.000 millones de parametros. El repositorio no contiene pesos completos, sino unicamente los ficheros del adaptador (0,1 GB en total, 32 ficheros y un unico fichero de pesos), lo que permite aplicar el ajuste encima del modelo base sin duplicar el coste de almacenamiento ni de descarga.
 
-El propio autor lo etiqueta como artefacto historico sustituido ("historical/superseded frontier artifact"), es decir, una version antigua de su linea de modelos frontier que ya ha sido reemplazada. La model card indica que se verifico su funcionamiento en CPU (carga del adaptador y del tokenizador, y una generacion de ejemplo), con trazas de auditoria en el repositorio SZLHOLDINGS/wave-logs.
+El autor lo describe como un artefacto historico de su linea "frontier", ya superado por una linea posterior, y como un activo interno del "estate" de SZL Holdings con cero descargas publicas en el momento de la auditoria. La model card documenta una verificacion operativa ejecutada en CPU el 8 de diciembre de 2026: carga del adaptador y del tokenizador desde el subfolder `final/` y generacion de texto, con una salida de ejemplo que comienza con un bloque de razonamiento etiquetado como "Thinking Process".
 
-La relevancia practica es limitada: cero descargas, cero likes, sin datos de benchmarks, sin idiomas declarados y sin documentacion sobre el dataset de entrenamiento o el objetivo del ajuste. Se desconoce que capacidades especificas anade el adaptador sobre el modelo base Qwen3.5-9B.
+Su relevancia practica es limitada fuera del ecosistema del autor: no hay datos publicados de entrenamiento, benchmarks ni evaluaciones de calidad, la licencia declarada es Apache 2.0 y el unico uso documentado es la carga mediante `peft` junto con `transformers`. Para cualquier evaluacion seria conviene tratarlo como un adaptador experimental de procedencia interna mas que como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder-only (Qwen/Qwen3.5-9B) |
-| Parametros totales | No disponible (adaptador; el base es de 9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del base Qwen3.5-9B; no declarada) |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; cuantizacion del base no especificada) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Adaptador PEFT (LoRA) sobre un transformer denso; modelo base Qwen/Qwen3.5-9B |
+| Parametros totales | No disponible para el adaptador; el modelo base declara 9B en su identificador |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base) |
+| Tipos de cuantizacion | No disponible; la verificacion documentada usa bfloat16 en el modelo base |
+| Idiomas soportados | No disponibles (el campo `language` no aparece en los metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT, subcarpeta `final/`) |
+| Formato de pesos | safetensors (adaptador PEFT) en el subfolder `final/` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT que se inyecta en el modelo base Qwen/Qwen3.5-9B mediante la libreria `peft`. El quickstart de la model card muestra la carga con `PeftModel.from_pretrained` sobre el base en bfloat16 y la carga del tokenizador desde la subcarpeta `final/` del repositorio. El repositorio contiene 32 ficheros y un unico fichero de pesos segun la auditoria del autor.
+El artefacto es un adaptador de ajuste fino eficiente en parametros (PEFT) que se carga con `PeftModel.from_pretrained` sobre `Qwen/Qwen3.5-9B`. El modelo base es un transformer denso de la familia Qwen3.5 con 9.000 millones de parametros; el adaptador anade matrices de bajo rango sobre las proyecciones del modelo base, de modo que el repositorio ocupa 0,1 GB frente a los aproximadamente 18 GB en bfloat16 que requeriria el modelo completo.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, el rango o los hiperparametros del LoRA, ni sobre si hubo RLHF, DPO o cualquier otra fase de alineamiento. Tampoco se documenta ninguna innovacion tecnica propia. El autor menciona un escaneo de secretos sobre todos los ficheros de texto y el historial git completo, con cero hallazgos.
+No se publica informacion sobre el conjunto de datos de entrenamiento, el numero de tokens, la composicion del dataset, el rango y el alpha del adaptador, ni si hubo etapas de RLHF o DPO. La model card solo aporta procedencia y trazabilidad: carpeta `final/`, modelo base registrado en `adapter_config.json`, escaneo de secretos sobre todos los ficheros de texto y el historial completo de git con cero coincidencias (lap108), y una auditoria de modelo a nivel de estate (lap105, 6 de diciembre de 2026). La generacion de ejemplo de la verificacion en CPU muestra una salida con etiquetas think, lo que sugiere que el ajuste preserva el modo de razonamiento del modelo base, aunque no se documenta de forma explicita.
 
 ## Capacidades
 
-- Generacion de texto: hereda las capacidades del modelo base Qwen3.5-9B, si bien no se documenta que el adaptador las modifique de forma concreta.
-- Razonamiento y modo thinking: la generacion de ejemplo de la model card reproduce el inicio de un proceso de razonamiento ("Thinking Process"), lo que sugiere que el adaptador opera sobre un base con etiquetas think.
-- Tool calling / function calling: no disponible como capacidad documentada del adaptador.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (sin idiomas declarados).
-- Capacidades especiales (vision, audio): no disponibles.
+- Generacion de texto autoregresiva mediante la libreria `transformers` y el pipeline `text-generation`.
+- Razonamiento en modo "thinking": la salida de ejemplo de la verificacion arranca con un bloque "Thinking Process", coherente con el comportamiento por defecto de la familia Qwen3.5; no se confirma si el adaptador refuerza o modifica este modo.
+- Carga y ejecucion verificadas en CPU con el modelo base en bfloat16, lo que permite probar el adaptador sin GPU.
+- Capacidades heredadas del modelo base (codigo, matematicas, multilingue, tool calling): no documentadas ni verificadas para este adaptador en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion de linaje de adaptadores: util para estudiar como se construyo la linea de artefactos "frontier" de SZLHOLDINGS comparando este adaptador historico con versiones posteriores.
-- Reproduccion de auditorias: permite reproducir la verificacion de carga y generacion descrita en la model card (carga en CPU con peft y transformers) como parte de un proceso de validacion de artefactos.
-- Base para experimentos de fine-tuning: al ser un adaptador LoRA sobre Qwen3.5-9B, puede servir como punto de partida para estudiar el efecto de distintos adaptadores sobre el mismo base.
-- Pruebas de pipelines de carga PEFT: util como caso de prueba en herramientas que gestionan adaptadores con subcarpetas (`final/`) y tokenizadores separados del base.
-- Docencia sobre ecosistema PEFT: ejemplo real de como se empaqueta y publica un adaptador LoRA con su model card y sus trazas de auditoria.
-- Archivo historico: conservacion del artefacto como referencia de una version sustituida de la linea frontier del autor.
+- Evaluacion de adaptadores LoRA en investigacion: cargar el adaptador sobre Qwen/Qwen3.5-9B con `peft` permite comparar la salida base frente a la ajustada con un coste de almacenamiento de 0,1 GB, util para estudios de ablation sobre ajuste fino eficiente.
+- Reproduccion de artefactos de procedencia: el repositorio incluye trazabilidad de auditoria (lap105, lap108) y un quickstart ejecutado literalmente, lo que lo convierte en un caso de estudio de gobernanza de modelos y cadenas de custodia.
+- Pruebas de humo en CPU: el flujo documentado (carga en bfloat16 y generacion en CPU) sirve para validar infraestructura de inferencia y pipelines de carga de PEFT sin aprovisionar GPU.
+- Integracion en pipelines de ajuste fino interno: al ser un adaptador sobre un base de 9B, puede combinarse o sustituirse por otros adaptadores en un mismo servicio de inferencia, reduciendo el coste de servir variantes especializadas.
+- Docencia y demostraciones de PEFT: la necesidad de cargar desde el subfolder `final/` y de usar `PeftModel.from_pretrained` lo convierte en un ejemplo practico de los errores tipicos al servir adaptadores (llamada a la raiz del repo, gestion del tokenizador).
+- Base para experimentos de razonamiento: la presencia de etiquetas think en la generacion de ejemplo permite estudiar como el ajuste afecta al modo de razonamiento del modelo base, siempre que se validen las salidas con evaluaciones propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evidencia de funcionamiento es una verificacion en CPU del 8 de diciembre de 2026 que confirma la carga del adaptador y del tokenizador y una generacion de texto, sin metricas de calidad, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador en si ocupa aproximadamente 0,1 GB; el consumo real lo determina el modelo base Qwen3.5-9B. En bfloat16, un modelo de 9B requiere del orden de 18 GB solo para pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: para el base en bf16, GPU con 24 GB o mas (RTX 4090, L40S, A100 40/80 GB, H100). El adaptador puede cargarse en CPU, como demuestra la verificacion del autor.
-- Cabe en GPU consumer: si, con cuantizacion del base (por ejemplo, 4 bits) en GPUs de 12-24 GB; el adaptador no anade requisitos significativos.
-- Opciones de despliegue: transformers + peft (ruta documentada por el autor); el base puede servirse con vLLM, TGI o llama.cpp si se fusiona o se gestiona el adaptador segun el soporte de cada herramienta.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: el adaptador en si ocupa 0,1 GB; el requisito real lo marca el modelo base Qwen/Qwen3.5-9B. En bfloat16, el peso completo ronda los 18 GB, por lo que se necesitan aproximadamente 20-24 GB de VRAM para inferencia con margen para la cache KV.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para servicio en bfloat16. En consumer, una RTX 4090 (24 GB) es el minimo razonable en bfloat16 sin cuantizar.
+- Opciones en consumer GPU de menor VRAM: cuantizacion del modelo base a 8 bits (unos 10 GB) o 4 bits (unos 5-6 GB) mediante bitsandbytes o GGUF, siempre cargando el adaptador PEFT encima; el autor no documenta ninguna de estas rutas.
+- Despliegue: el flujo documentado es `transformers` + `peft` (carga desde el subfolder `final/`). vLLM, TGI, llama.cpp u Ollama no estan documentados para este adaptador; la conversion a GGUF requeriria fusionar previamente el adaptador con el modelo base.
+- Latencia y throughput: no disponibles. La verificacion en CPU confirma ejecucion, no rendimiento.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| salad-chaski-frontier-9b-narrow1 | Adaptador sobre base 9B | No disponible | Apache 2.0 | Repositorio publico, 0 descargas | Artefacto historico sustituido |
-| Qwen/Qwen3.5-9B (base) | 9B | No disponible en esta informacion | No disponible en esta informacion | Publico | Modelo base sobre el que se aplica el adaptador |
-| Otros adaptadores de la linea SZLHOLDINGS | No disponible | No disponible | Apache 2.0 | Publicos | Versiones posteriores que sustituyen a este artefacto |
+| salad-chaski-frontier-9b-narrow1 (este) | Adaptador sobre 9B | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Artefacto historico interno, sin benchmarks |
+| Qwen/Qwen3.5-9B | 9B | No disponible en esta ficha | Segun el modelo base | Hugging Face | Modelo base denso; el adaptador se aplica sobre el |
+| Otros adaptadores PEFT sobre Qwen3.5 | Variable | Depende del base | Variable | Hugging Face | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria.
+No se dispone de modelos comparables con datos publicados de rendimiento para este adaptador; la comparativa relevante es frente a su propio modelo base, y no hay evaluaciones que cuantifiquen la mejora o el deterioro introducidos.
 
 ## Limitaciones y advertencias
 
-- Artefacto historico: el propio autor lo declara sustituido por la linea frontier actual; no deberia usarse como version de referencia.
-- Sin datos de entrenamiento: se desconoce el dataset, el objetivo del ajuste y los hiperparametros, lo que impide evaluar su comportamiento esperado.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia cuantitativa de calidad.
-- Sin idiomas declarados: no puede confirmarse el soporte multilingue real del adaptador.
-- Dependencia del base: requiere cargar Qwen/Qwen3.5-9B; cualquier limitacion, sesgo o riesgo de alucinacion del base se hereda.
-- Riesgo de alucinacion: no evaluado para este adaptador.
-- Uso comercial: la licencia Apache 2.0 del adaptador no exime de verificar la licencia y condiciones del modelo base.
-- Cero descargas y cero likes: no hay validacion por parte de la comunidad; la unica verificacion documentada es la carga y generacion en CPU del propio autor.
+- Estado declarado por el autor: artefacto historico y superado por una linea frontier posterior; no deberia adoptarse como modelo de referencia actual.
+- Cero descargas publicas y procedencia interna: no hay evidencia externa de calidad, y los benchmarks brillan por su ausencia.
+- Riesgo de alucinacion: inherente a un modelo generativo de 9B sin evaluaciones publicadas que lo acoten; la salida de ejemplo es un unico fragmento truncado.
+- Idiomas no declarados en los metadatos: no se puede asumir soporte multilingue verificado para el adaptador.
+- Carga desde subfolder: una llamada `from_pretrained` sobre la raiz del repositorio falla; hay que indicar `subfolder="final"` tanto en el adaptador como en el tokenizador.
+- Licencia Apache 2.0 declarada en el adaptador, pero el uso comercial depende tambien de la licencia y condiciones del modelo base Qwen/Qwen3.5-9B, que deben verificarse por separado.
+- El campo `base_model` de los tags apunta a `Qwen/Qwen3.5-9B`; si el identificador del base cambia o se retira, el adaptador queda inutilizable.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad; en produccion requeriria una evaluacion propia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-chaski-frontier-9b-narrow1
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-chaski-frontier-9b-narrow1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de trazas de auditoria citado por el autor: SZLHOLDINGS/wave-logs (referenciado en la model card; no se proporciona URL directa)
+- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Organizacion en GitHub: https://github.com/szl-holdings
+- Registro de auditoria citado en la model card: SZLHOLDINGS/wave-logs (no se proporciona URL directa)

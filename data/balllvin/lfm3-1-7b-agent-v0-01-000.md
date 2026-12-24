@@ -2,51 +2,50 @@
 
 ## Resumen
 
-LFM3-1.7B-Agent-v0.01.000 es un ajuste fino (SFT) del modelo orcarouter/LFM3-1.7B-abliterated, publicado por el usuario balllvin en Hugging Face. Se trata de un modelo de generacion de texto de aproximadamente 1.730 millones de parametros, orientado especificamente a tareas de agente y tool calling, entrenado sobre el dataset nvidia/Nemotron-SFT-Agentic-v4. El prefijo "LFM3" lo vincula a la familia Liquid Foundation Models de Liquid AI, si bien esta ficha solo puede confirmar lo que figura en la informacion disponible del repositorio.
+LFM3-1.7B-Agent-v0.01.000 es un ajuste fino (SFT) del modelo orcarouter/LFM3-1.7B-abliterated, publicado por el usuario balllvin en Hugging Face. Se trata de un modelo de generacion de texto de 1.728.801.536 parametros (aproximadamente 1,73 mil millones) orientado a tareas de agente y tool calling, entrenado sobre el dataset nvidia/Nemotron-SFT-Agentic-v4. El modelo parte de la familia LFM3 (base arquitectonica no documentada en la informacion disponible) y conserva la caracteristica "abliterated" de su modelo base, es decir, un ajuste destinado a reducir los mecanismos de rechazo del modelo original.
 
-El modelo parte de una variante "abliterated", es decir, una version del modelo base a la que se le ha eliminado (o atenuado) el mecanismo de rechazo, lo que condiciona fuertemente su comportamiento y sus riesgos. Sobre esa base se aplica un ajuste supervisado con datos agenticos, buscando mejorar la capacidad de invocar herramientas y ejecutar razonamientos de varios pasos en entornos automatizados.
+El modelo se distribuye en formato safetensors para la libreria transformers, con codigo personalizado (custom_code) y compatibilidad con endpoints. Su licencia es lfm1.0, lo que condiciona su uso comercial. Se trata de una version experimental temprana (v0.01.000) con muy poca traccion en el Hub (6 descargas, 0 likes en el momento de la consulta) y acceso restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de su descarga.
 
-Su relevancia actual radica en el interes creciente por modelos pequenos (sub-2B) capaces de actuar como agentes ligeros desplegables en hardware modesto. No obstante, se trata de una version v0.01.000 de un autor individual, con acceso restringido (gated) y escasa validacion publica: no hay benchmarks publicados ni datos de rendimiento en la informacion disponible.
+Su relevancia radica en ser un ejemplo de modelo pequeno especializado en agentes y llamadas a herramientas, una categoria en crecimiento para despliegues en entornos con recursos limitados, aunque su caracter experimental y la ausencia de benchmarks publicados exigen cautela antes de considerarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetada como "lfm3" con codigo personalizado, custom_code) |
-| Parametros totales | 1.728.801.536 (~1,73 mil millones) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiqueta "lfm3"; transformer segun pipeline text-generation) |
+| Parametros totales | 1.728.801.536 |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo con safetensors; se menciona compatibilidad MLX) |
-| Idiomas soportados | en (segun tags del repositorio; no se detallan mas idiomas) |
-| Licencia | lfm1.0 (etiquetada como "other" en los tags) |
-| Formato de pesos | safetensors (libreria transformers, con custom_code; menciones a MLX) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras) |
+| Idiomas soportados | no disponible (tag de idioma: en) |
+| Licencia | lfm1.0 (tag "license:other") |
+| Formato de pesos | safetensors |
+
+Otros datos del Hub: tamano del repositorio 3,5 GB; acceso restringido (gated); libreria transformers con custom_code; pipeline text-generation; fecha de creacion 2026-11-06; ultima actualizacion 2026-12-19.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio: se identifica como "lfm3", requiere codigo personalizado (custom_code) para cargarse con transformers y deriva de orcarouter/LFM3-1.7B-abliterated, que a su vez procede de la familia Liquid Foundation Models. No se especifica si emplea atencion estandar, atencion lineal u otro esquema hibrido, ni la composicion exacta de capas. El numero de parametros (1.728.801.536) es el unico dato estructural confirmado.
+No se dispone de documentacion detallada de la arquitectura en la informacion proporcionada. Las etiquetas del Hub indican que el modelo pertenece a la familia LFM3 y que se ejecuta bajo el pipeline text-generation de transformers con codigo personalizado, lo que sugiere una arquitectura no estandar que requiere confiar en el codigo remoto del repositorio. La cifra de parametros totales (1.728.801.536) procede de los metadatos del Hub y no se indica si existe componente MoE.
 
-En cuanto al entrenamiento, el modelo se ha sometido a un ajuste supervisado (SFT) sobre el dataset nvidia/Nemotron-SFT-Agentic-v4, orientado a comportamiento agentico y tool calling. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni hiperparametros. La base "abliterated" implica una modificacion previa del modelo original para reducir los comportamientos de rechazo, lo que constituye una innovacion tecnica relevante pero tambien una fuente de riesgo.
+El entrenamiento consiste en un ajuste supervisado (SFT, segun la etiqueta "sft") sobre el dataset nvidia/Nemotron-SFT-Agentic-v4, partiendo del modelo base orcarouter/LFM3-1.7B-abliterated. No se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Existe ademas una etiqueta "mlx" que sugiere compatibilidad o conversion para Apple MLX, sin mas detalles disponibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (tag "conversational", idioma "en").
-- Tool calling / function calling, reforzado por el ajuste sobre datos agenticos (Nemotron-SFT-Agentic-v4).
-- Razonamiento multi-paso orientado a agentes, segun la finalidad declarada del ajuste.
-- Capacidad de ejecucion como agente en pipelines automatizados (tags "agent", "tool-calling").
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Soporte de inferencia en MLX (tag "mlx"), orientado a hardware Apple Silicon.
-- Comportamiento "abliterated": ausencia o atenuacion de rechazos, lo que amplia el rango de respuestas pero elimina salvaguardas.
-- Capacidades de vision, audio o thinking mode: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Tool calling / function calling (etiqueta "tool-calling").
+- Comportamiento orientado a agentes, segun el ajuste SFT sobre un dataset agentico.
+- Herencia del ajuste "abliterated" del modelo base, que reduce rechazos del modelo original.
+- Capacidades multilingues: no documentadas; unico idioma etiquetado: ingles (en).
+- Razonamiento, codigo, matematicas, vision, audio o modo "thinking": no documentados en la informacion disponible.
 
 ## Casos de uso
 
-- Automatizacion de agentes ligeros en local: con ~1,73B de parametros, el modelo puede desplegarse en equipos de consumo y ejecutar bucles de razonamiento con invocacion de herramientas en tareas de automatizacion domestica o de laboratorio.
-- Prototipado de pipelines de tool calling: util para validar rapidamente esquemas de function calling en entornos de desarrollo antes de migrar a modelos mayores, gracias a su tamano reducido y su ajuste especifico en datos agenticos.
-- Asistentes de linea de comandos: integrable como motor de un CLI que traduzca instrucciones en lenguaje natural a llamadas a herramientas del sistema (ficheros, APIs, shell), con latencia baja por su tamano.
-- Investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve como caso de estudio para analizar el efecto de eliminar los rechazos en modelos pequenos y su impacto en tareas agenticas.
-- Evaluacion de datasets agenticos: permite reproducir y comparar el efecto del dataset Nemotron-SFT-Agentic-v4 sobre una base LFM3, como referencia para experimentos de SFT.
-- Despliegue en Apple Silicon: gracias al tag MLX, puede ejecutarse en Macs con memoria unificada para tareas de generacion y agentes sin GPU dedicada.
-- Generacion de texto en ingles para tareas de extraccion y clasificacion: su tamano permite procesar lotes en CPU/GPU modestas, aunque sin datos de contexto confirmados.
+- Agentes de automatizacion de tareas con herramientas: el modelo esta ajustado especificamente para tool calling, por lo que puede invocar APIs y funciones en flujos multi-paso; su tamano reducido facilita despliegues locales.
+- Asistentes de desarrollo integrados en editores: puede gestionar invocaciones a herramientas (busqueda en codigo, ejecucion de comandos) en un modelo de 1,7B parametros que cabe en hardware de consumo.
+- Prototipado rapido de pipelines de agentes: util como modelo de bajo coste para validar arquitecturas de orquestacion antes de escalar a modelos mayores.
+- Automatizacion de soporte tecnico con llamadas a sistemas internos: puede seleccionar funciones de consulta de estado o creacion de tickets, siempre que se valide el comportamiento agentico con pruebas propias.
+- Ejecucion en entornos con recursos muy limitados (edge, portatiles, Apple Silicon via MLX): su tamano permite inferencia local sin GPU dedicada de gama alta.
+- Investigacion sobre ajustes "abliterated": util como referencia para estudiar el efecto de eliminar mecanismos de rechazo combinado con SFT agentico, aunque con las advertencias de seguridad correspondientes.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 3,5 GB solo para pesos (1,73B x 2 bytes); en cuantizacion de 8 bits, ~1,7 GB; en 4 bits, ~0,9 GB, mas overhead de contexto y runtime.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 con contexto moderado (RTX 3060/4060, RTX 4090, A100, H100). Para cuantizaciones de 4-8 bits, GPUs de 4-8 GB pueden ser suficientes.
-- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y similares; tambien en Apple Silicon via MLX.
-- Opciones de despliegue: transformers (requiere custom_code), potencialmente llama.cpp/Ollama si se generan pesos GGUF (no confirmado), vLLM/TGI no confirmados; MLX para Apple Silicon; endpoints compatibles segun tag.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,5 GB solo de pesos (1,73B parametros x 2 bytes), mas overhead de activaciones y KV cache.
+- Con cuantizacion de 4 bits (si se genera o convierte a GGUF, no hay version oficial documentada): alrededor de 1 GB de pesos, aunque los tipos de cuantizacion no estan documentados.
+- GPU recomendadas: cualquier GPU consumer moderna con 6-8 GB de VRAM deberia bastar en FP16 (RTX 3060 12 GB, RTX 4070, RTX 4090); en datacenter, A100 o H100 son sobredimensionadas para este tamano.
+- Cabe en GPU de consumo y probablemente en Apple Silicon via MLX (etiqueta "mlx").
+- Opciones de despliegue: transformers (unica libreria oficialmente etiquetada, con custom_code); vLLM, llama.cpp, Ollama o TGI no estan documentados como soportados.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Agent-v0.01.000 | ~1,73B | no disponible | Agente / tool calling (SFT) | lfm1.0 | Gated en HF |
-| orcarouter/LFM3-1.7B-abliterated (base) | ~1,73B | no disponible | Base abliterated | no disponible | HF |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32K (segun documentacion publica del modelo) | Instruct general | Apache 2.0 (segun su publicacion) | Abierto en HF |
-| SmolLM2-1.7B-Instruct | ~1,7B | 8K (segun documentacion publica del modelo) | Instruct general | Apache 2.0 (segun su publicacion) | Abierto en HF |
+| LFM3-1.7B-Agent-v0.01.000 | 1,73B | no disponible | no publicados | lfm1.0 | Gated, 6 descargas |
+| orcarouter/LFM3-1.7B-abliterated (base) | ~1,7B (inferido del nombre) | no disponible | no disponible | no disponible | no disponible |
+| No se dispone de datos de otros modelos comparables en la informacion proporcionada | | | | | |
 
-Nota: los datos de contexto y licencia de los modelos comparativos corresponden a su documentacion publica habitual; los del modelo objeto de esta ficha se limitan a lo indicado en la informacion disponible. No se dispone de comparativas de rendimiento por ausencia de benchmarks.
+No es posible establecer una comparativa cuantitativa con alternativas de la misma categoria (modelos de 1-2B ajustados para agentes) sin datos de referencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": la eliminacion de rechazos implica ausencia de salvaguardas de seguridad, con riesgo de generar contenido danino, ilegal o inseguro sin filtros.
-- Riesgo elevado de alucinacion por su tamano reducido (~1,73B) y por la falta de validacion publica.
-- Idiomas: solo se declara ingles ("en"); el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Longitud de contexto desconocida: no apto para tareas que requieran ventanas largas sin verificacion previa.
-- Licencia "lfm1.0" (etiquetada como "other"): es necesario revisar los terminos exactos antes de cualquier uso comercial; pueden existir restricciones derivadas de la familia LFM.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su distribucion automatica.
-- Version v0.01.000 de un autor individual: sin garantias de mantenimiento, soporte ni reproducibilidad; los resultados pueden diferir de lo esperado.
-- Requiere custom_code para cargarse en transformers, lo que anade complejidad y posibles incompatibilidades con herramientas de despliegue estandar.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su calidad en tool calling ni en razonamiento multi-paso.
+- Modelo experimental en version muy temprana (v0.01.000), con 6 descargas y 0 likes: no hay evidencia de calidad validada por la comunidad.
+- Carece de benchmarks publicados; no se puede inferir su rendimiento en MMLU, HumanEval, GSM8K ni en tareas agenticas estandar.
+- Hereda el ajuste "abliterated" del modelo base, que reduce los mecanismos de rechazo: mayor riesgo de generar contenido inapropiado o de ignorar instrucciones de seguridad.
+- Riesgo de alucinacion no cuantificado; como modelo SFT sobre un dataset agentico, puede invocar herramientas de forma incorrecta o con argumentos inventados.
+- Idioma: solo se etiqueta ingles; el soporte multilingue no esta documentado.
+- Licencia lfm1.0: sus terminos condicionan el uso comercial (el Hub la clasifica como "other"); es necesario revisar las condiciones antes de cualquier despliegue en produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face.
+- Requiere custom_code: implica ejecutar codigo remoto del repositorio con la confianza que ello conlleva.
+- Longitud de contexto desconocida; no apto para tareas que exijan ventanas largas sin verificacion previa.
+- No hay informacion sobre sesgos conocidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-Agent-v0.01.000
+- Hugging Face: https://huggingface.co/balllvin/LFM3-1.7B-Agent-v0.01.000
 - Modelo base: https://huggingface.co/orcarouter/LFM3-1.7B-abliterated
 - Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Agentic-v4
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.

@@ -5,7 +5,7 @@
   "author": "oblitai",
   "url": "https://huggingface.co/oblitai/Oblit-Qwen4-35B-A3B-v1.1-Uncensored-GGUF",
   "created_at": "2026-12-22T23:19:34.000Z",
-  "updated_at": "2026-12-23T03:31:01.000Z",
+  "updated_at": "2026-12-23T19:07:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 3885,
+  "downloads_30d": 12005,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

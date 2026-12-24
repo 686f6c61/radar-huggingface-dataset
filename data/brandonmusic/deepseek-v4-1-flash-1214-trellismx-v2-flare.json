@@ -1,0 +1,200 @@
+{
+  "schema": 2,
+  "id": "brandonmusic/DeepSeek-V4.1-Flash-1214-TrellisMX-v2-Flare",
+  "slug": "brandonmusic-deepseek-v4-1-flash-1214-trellismx-v2-flare",
+  "author": "brandonmusic",
+  "url": "https://huggingface.co/brandonmusic/DeepSeek-V4.1-Flash-1214-TrellisMX-v2-Flare",
+  "created_at": "2026-12-24T12:05:43.000Z",
+  "updated_at": "2026-12-24T12:05:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "flare",
+    "hyperflare",
+    "trellismx",
+    "trellismx-v2",
+    "procedural-npk2",
+    "utcvq2-direct-u4096",
+    "mxfp8",
+    "nvfp4",
+    "fp8",
+    "moe",
+    "quantization",
+    "deepseek",
+    "deepseek-v4.1",
+    "tensor-parallel",
+    "tp2",
+    "dcp2",
+    "gb202",
+    "sm120",
+    "vision",
+    "image-text-to-text",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4561320,
+  "storage_human": "5 MB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 2K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_2k_all.safetensors (88 windows, 11 domains equal weight 1/11, 180,136 scored positions)",
+      "metric": "Equal-domain mean tokenwise KLD (reference || candidate), Step-0 PTQ zero-floor, Equal-11 2K, nats",
+      "value": 0.07043202202698844
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 2K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_2k_all.safetensors (88 windows, 11 domains equal weight 1/11, 180,136 scored positions)",
+      "metric": "Top-1 agreement vs reference, Step-0 PTQ zero-floor, Equal-11 2K",
+      "value": 0.9138872851623218
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 2K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_2k_all.safetensors (88 windows, 11 domains equal weight 1/11, 180,136 scored positions)",
+      "metric": "Student/teacher perplexity ratio, Step-0 PTQ zero-floor, Equal-11 2K",
+      "value": 1.0263936306739498
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 8K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_8k_all.safetensors (44 windows, 11 domains equal weight 1/11, 360,404 scored positions)",
+      "metric": "Equal-domain mean tokenwise KLD (reference || candidate), Step-0 PTQ zero-floor, Equal-11 8K, nats",
+      "value": 0.06231823811043647
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 8K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_8k_all.safetensors (44 windows, 11 domains equal weight 1/11, 360,404 scored positions)",
+      "metric": "Top-1 agreement vs reference, Step-0 PTQ zero-floor, Equal-11 8K",
+      "value": 0.9115326134005171
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, Equal-11 8K)",
+      "dataset": "sealed_eval_v2/equal11/equal11_8k_all.safetensors (44 windows, 11 domains equal weight 1/11, 360,404 scored positions)",
+      "metric": "Student/teacher perplexity ratio, Step-0 PTQ zero-floor, Equal-11 8K",
+      "value": 1.025685067287482
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, OOD-15 2K)",
+      "dataset": "sealed_eval_v2/ood15/ood15_all.safetensors (30 windows, 15 out-of-domain raw text domains equal weight 1/15, 61,410 scored positions)",
+      "metric": "Equal-domain mean tokenwise KLD (reference || candidate), Step-0 PTQ zero-floor, OOD-15 2K, nats",
+      "value": 0.09120172272504114
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, OOD-15 2K)",
+      "dataset": "sealed_eval_v2/ood15/ood15_all.safetensors (30 windows, 15 out-of-domain raw text domains equal weight 1/15, 61,410 scored positions)",
+      "metric": "Top-1 agreement vs reference, Step-0 PTQ zero-floor, OOD-15 2K",
+      "value": 0.8866634098680997
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ KL divergence vs DeepSeek-V4.1-Flash-1214, OOD-15 2K)",
+      "dataset": "sealed_eval_v2/ood15/ood15_all.safetensors (30 windows, 15 out-of-domain raw text domains equal weight 1/15, 61,410 scored positions)",
+      "metric": "Student/teacher perplexity ratio, Step-0 PTQ zero-floor, OOD-15 2K",
+      "value": 1.047267599943415
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), same-engine full-vocab FP64, 2k_prefill_s16, nats",
+      "value": 0.1467145687270094
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), same-engine top-128 lumped-tail, 2k_prefill_s16, nats",
+      "value": 0.13333184813584428
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Mean tokenwise KLD vs packed B200 teacher, top-128 lumped-tail, 2k_prefill_s16, nats",
+      "value": 0.11763459517547287
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Mean tokenwise KLD vs native SM120 Flare TP4, top-128 lumped-tail, 2k_prefill_s16, nats",
+      "value": 0.10706922098946185
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 2k_prefill_s16)",
+      "dataset": "ref_1214_eval_pack.pt (2k_prefill_s16, 16 docs, stride 16, 2,032 scored positions)",
+      "metric": "Top-1 agreement vs same-engine reference, 2k_prefill_s16",
+      "value": 0.8789370078740157
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), same-engine full-vocab FP64, 8k_prefill_s64, nats",
+      "value": 0.11554472734777602
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), same-engine top-128 lumped-tail, 8k_prefill_s64, nats",
+      "value": 0.1086979336202504
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Mean tokenwise KLD vs packed B200 teacher, top-128 lumped-tail, 8k_prefill_s64, nats",
+      "value": 0.1141389371499687
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Mean tokenwise KLD vs native SM120 Flare TP4, top-128 lumped-tail, 8k_prefill_s64, nats",
+      "value": 0.10565652905860044
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick 8k_prefill_s64)",
+      "dataset": "ref_1214_eval_pack.pt (8k_prefill_s64, 8 docs, stride 64, 1,016 scored positions)",
+      "metric": "Top-1 agreement vs same-engine reference, 8k_prefill_s64",
+      "value": 0.8828740157480314
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick ood_raw_text)",
+      "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), same-engine full-vocab FP64, ood_raw_text, nats",
+      "value": 0.04812104407349396
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick ood_raw_text)",
+      "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
+      "metric": "Mean tokenwise KLD (reference || candidate), same-engine top-128 lumped-tail, ood_raw_text, nats",
+      "value": 0.04573829904624405
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick ood_raw_text)",
+      "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
+      "metric": "Mean tokenwise KLD vs packed B200 teacher, top-128 lumped-tail, ood_raw_text, nats",
+      "value": 0.04729917329683731
+    },
+    {
+      "task": "Distribution fidelity (Step-0 PTQ LIL-yardstick ood_raw_text)",
+      "dataset": "ood_raw_text_15doc_pack.pt (ood_raw_text, 15 unseen raw prose/docs/Python/Rust docs, 960 scored positions)",
+      "metric": "Top-1 agreement vs same-engine reference, ood_raw_text",
+      "value": 0.9208333333333333
+    }
+  ],
+  "sources": []
+}

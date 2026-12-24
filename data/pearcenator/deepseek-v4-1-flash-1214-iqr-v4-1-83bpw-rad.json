@@ -5,7 +5,7 @@
   "author": "Pearcenator",
   "url": "https://huggingface.co/Pearcenator/DeepSeek-V4.1-Flash-1214-IQR-V4-1.83bpw-RAD",
   "created_at": "2026-12-21T01:37:00.000Z",
-  "updated_at": "2026-12-22T05:51:59.000Z",
+  "updated_at": "2026-12-23T17:41:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 2,
+  "likes": 3,
   "downloads_30d": 11229,
   "trending_score": 0,
   "parameters": null,
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Pearcenator/DeepSeek-V4.1-Flash-1214-V2-IQR-V4-1.83bpw-RAD",
+  "renamed_at": "2026-12-24T05:02:52.534Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,100 +2,112 @@
 
 ## Resumen
 
-Tamarillo/prompt-complexity-router-tiny-en (v3) es un clasificador de complejidad de prompts y enrutamiento de coste para LLM, desarrollado por Tamarillo. Su funcion es estimar, antes de invocar un modelo grande, si una consulta en ingles requiere un modelo de frontera o basta con uno rapido y barato, devolviendo una puntuacion de tres clases (fuerte, empate, debil) compatible con el `BERTRouter` de lm-sys/RouteLLM. Con 32,0 millones de parametros y una arquitectura ModernBERT (backbone `jhu-clsp/ettin-encoder-32m`), resuelve el problema del coste de inferencia en pipelines de agentes y aplicaciones con trafico mixto: permite derivar la mayoria de las peticiones a modelos pequenos sin degradar la calidad percibida.
+Tamarillo/prompt-complexity-router-tiny-en (v3) es un clasificador de texto de 32 millones de parametros desarrollado por Tamarillo que estima la complejidad de un prompt en ingles para decidir a que modelo LLM conviene enrutar cada peticion. Se construye sobre el encoder jhu-clsp/ettin-encoder-32m y usa una cabeza de clasificacion de tres clases (fuerte, empate y debil) compatible con la interfaz BERTRouter de lm-sys/RouteLLM, lo que permite sustituir ese router sin modificar codigo.
 
-El modelo se ha entrenado mediante destilacion de un ensamble de dos profesores sobre un corpus propio de prompts y datasets publicos de preferencias y benchmarks. Su relevancia actual radica en que cabe en una CPU o en un navegador (61,3 MB en FP16, 9,18 ms en CPU con INT8 a 64 tokens), no requiere `trust_remote_code` y se distribuye con licencia Apache-2.0, lo que lo hace apto para produccion y para ejecucion en el cliente. La longitud de contexto entrenada es de 2.048 tokens (8.192 nativos por RoPE), cuatro veces la del router BERT de RouteLLM, lo que permite enrutar conversaciones multi-turno largas.
+Su relevancia practica viene de la combinacion de tamano reducido, licencia Apache-2.0 y latencia inferior a 10 ms en CPU: se puede ejecutar en el mismo proceso de un gateway de inferencia, en edge o incluso en navegador via Transformers.js, para decidir entre un modelo frontier y un modelo rapido con presupuesto de coste controlado. La v3 se ha calibrado con destilacion de un ensamble de dos profesores y alcanza 0.805 de ROC-AUC media en las tres suites publicas de evaluacion fuera de distribucion declaradas en la model card, con un contexto de entrenamiento de 2048 tokens sobre un RoPE nativo de 8192.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder, backbone `jhu-clsp/ettin-encoder-32m`) |
-| Parametros totales | 32.032.131 (32,0 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens entrenados (8.192 nativos por RoPE) |
-| Tipos de cuantizacion | ONNX Gather-INT8 (67,2 MB), FP16 (61,3 MB), q8 (67,2 MB), FP32 en PyTorch |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer encoder (ModernBERT, backbone jhu-clsp/ettin-encoder-32m) con cabeza de clasificacion de secuencia de 3 clases |
+| Parametros totales | 32.032.131 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entrenado a 2048 tokens; RoPE nativo hasta 8192 |
+| Tipos de cuantizacion | ONNX Gather-INT8 (q8) y FP16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors, ONNX; tambien compatible con transformers.js |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT con 32,0 millones de parametros, derivado del backbone `jhu-clsp/ettin-encoder-32m` y adaptado como `AutoModelForSequenceClassification` de tres clases. La cabeza de clasificacion produce logits para las etiquetas 0 (se necesita modelo fuerte), 1 (empate o moderado) y 2 (suficiente modelo debil), de modo que la probabilidad de la clase 0 reproduce exactamente la puntuacion del `BERTRouter` de RouteLLM (`1 - (softmax[1] + softmax[2])`). No emplea `trust_remote_code` ni componentes personalizados.
+El modelo hereda el backbone jhu-clsp/ettin-encoder-32m (encoder moderno con RoPE) y anade una cabeza de clasificacion en tres etiquetas: 0 (necesita modelo fuerte), 1 (empate o complejidad moderada) y 2 (basta modelo debil). La puntuacion exacta de RouteLLM se obtiene como `1 - (softmax[1] + softmax[2])`, equivalente a `softmax[0]`, y adicionalmente se define una puntuacion continua de complejidad como `softmax[0] + 0.5 * softmax[1]`. Requiere `transformers>=4.48,<5` y no usa `trust_remote_code`.
 
-El entrenamiento combina destilacion de un ensamble de dos profesores con datos de varios corpus: el dataset propio `Tamarillo/prompt-routing-complexity-2026` (3.639 prompts de entrenamiento generados con Qwen3-8B y 600 prompts de test OOD disjuntos generados con Phi-4-mini-instruct, en 8 idiomas y 5 estratos ortogonales a la longitud), junto con `lmarena-ai/arena-human-preference-140k`, `arena-human-preference-55k`, `routellm/gpt4_judge_battles`, `withmartian/routerbench`, `qwedsacf/competition_math`, `google-research-datasets/mbpp` y `FiscalNote/billsum`. La version v3 se obtiene por warm-start sobre la v2 con destilacion de ensamble de dos profesores, y se distribuye tambien en ONNX con paridad del 100% en las tres variantes publicadas.
+El entrenamiento de la v3 parte de un calentamiento (warm-start) sobre la v2 y aplica destilacion de un ensamble de dos profesores. Las fuentes de datos listadas en la model card incluyen el corpus propio Tamarillo/prompt-routing-complexity-2026 (3639 prompts de entrenamiento generados con Qwen3-8B y 600 prompts de test fuera de distribucion generados con Phi-4-mini-instruct, en 8 idiomas y 5 estratos de longitud), junto con lmarena-ai/arena-human-preference-140k y 55k, routellm/gpt4_judge_battles, withmartian/routerbench, qwedsacf/competition_math, google-research-datasets/mbpp y FiscalNote/billsum. Para el test fuera de distribucion se separan deliberadamente los generadores de train y test y se incluye una suite "length-inverted" para evitar que el clasificador aprenda a enrutar solo a partir de la longitud del prompt. El umbral de referencia publicado en calibration.json para repartir 50% del presupuesto al modelo fuerte es 0.320.
 
 ## Capacidades
 
-- Clasificacion de complejidad de prompts en tres clases y puntuacion continua en [0, 1] (`p[0] + 0.5 * p[1]`).
-- Enrutamiento de coste compatible con RouteLLM `BERTRouter` como reemplazo directo de una linea.
-- Decision de tier con umbral calibrado (`0.32` para un presupuesto de ~50% de trafico fuerte en la validacion).
-- Manejo de prompts multi-turno de hasta 2.048 tokens, cuatro veces el contexto del router BERT de RouteLLM.
-- Ejecucion en navegador via Transformers.js (WASM FP16/q8) y en CPU con ONNX INT8.
-- Observabilidad de agentes: registro de decisiones de enrutamiento y estimacion de coste por peticion.
-- No realiza generacion de texto, razonamiento, codigo, matematicas ni vision: es exclusivamente un clasificador.
+- Clasificacion binaria y de tres clases de un prompt en ingles segun la probabilidad de requerir un modelo fuerte.
+- Puntuacion continua de complejidad en el rango [0, 1] para umbrales ajustables por presupuesto.
+- Interfaz compatible con RouteLLM `BERTRouter` (3 clases, softmax sobre logits, respeto de `model_max_length`).
+- Alternativa ligera a nvidia/prompt-task-and-complexity-classifier como `AutoModelForSequenceClassification` estandar.
+- Ejecucion en navegador via Transformers.js y ONNX Runtime Web (FP16 y q8).
+- Inferencia CPU sub-10 ms con ONNX Gather-INT8 a 64 tokens.
+- No realiza generacion de texto, tool calling, razonamiento multi-paso ni vision: es un clasificador de una sola pasada.
 
 ## Casos de uso
 
-- Enrutamiento de coste en produccion: antes de cada llamada a un LLM, el router puntua el prompt y decide entre un modelo de frontera y uno rapido; con el umbral 0.32 se deriva aproximadamente la mitad del trafico al tier barato, reduciendo el coste sin cambiar la API del cliente.
-- Sustitucion directa en pipelines de RouteLLM: el modelo reemplaza a `routellm/bert_gpt4_augmented` (278 M) con 8,7 veces menos parametros y contexto 4 veces mayor, manteniendo la misma interfaz de tres clases y la misma formula de puntuacion.
-- Agentes conversacionales multi-turno: con 2.048 tokens de contexto entrenado puede clasificar hilos largos de herramienta y usuario, decidiendo si la siguiente iteracion del agente necesita un modelo fuerte o puede resolverse con uno pequeno.
-- Ejecucion en el cliente (navegador): con 61,3 MB en FP16 y Transformers.js, la clasificacion se hace localmente en WASM (9,18 ms en CPU a 64 tokens con INT8), lo que permite enrutar peticiones antes de enviarlas a un backend y evitar coste de red.
-- Observabilidad y control de gasto en plataformas de agentes: el score continuo de complejidad se registra por peticion para auditar que porcentaje del trafico se envia a modelos caros y detectar derivas en la distribucion de prompts.
-- Filtrado previo en sistemas de evaluacion o benchmarking: clasificar prompts de un conjunto de test por complejidad para construir subconjuntos estratificados o comparar modelos solo en la franja de alta complejidad.
-- Puerta de admision en APIs multi-tenant: decidir por peticion si el cliente tiene derecho a un modelo de frontera segun la complejidad estimada, aplicando cuotas de presupuesto de forma automatica.
+- Gateway de inferencia con doble tier: el clasificador se ejecuta antes de reenviar la peticion y decide entre un modelo frontier y uno rapido segun el umbral de presupuesto; al evaluarse en menos de 10 ms en CPU no anade latencia apreciable al camino critico.
+- Reduccion de coste en produccion: para trafico mayoritariamente sencillo (por ejemplo preguntas de FAQ o resumenes cortos) la tasa de envio al modelo fuerte baja del 50%, con una penalizacion medible en calidad acotada por la AUC de la suite de calibracion.
+- Observabilidad de agentes: clasificar en tiempo real el historial de prompts de un agente para detectar peticiones que se han derivado hacia modelos rapidos cuando deberian haber ido a modelos fuertes, como metrica de calidad del router.
+- Enrutado en navegador o edge: con el ONNX FP16 de 61.3 MB se puede ejecutar en un worker WASM antes de llamar a la API, de modo que el cliente decide el modelo sin enviar el prompt a un servicio intermedio.
+- Control de presupuesto multiusuario: aplicar el umbral por tenant o por API key (0.32 para reparto 50/50, otros valores para reservas mas generosas) sin reentrenar el modelo.
+- Filtros de priorizacion de cola: usar la puntuacion continua de complejidad para ordenar peticiones asincronas y asignar GPU de mayor capacidad a las mas complejas dentro de un mismo lote.
 
 ## Benchmarks y rendimiento
 
-| Metrica | tiny-en v3 | small v3 (140,6 M) | base v2 (307,5 M) |
-|---|---|---|---|
-| TwinRouterBench-2026 AUC | 0,868 | 0,863 | 0,914 |
-| TwinRouterBench-2026 TPR@5%FPR | 0,036 | 0,283 | 0,365 |
-| Length-Inverted OOD AUC | 0,879 | 0,861 | 0,874 |
-| Length-Inverted OOD TPR@5%FPR | 0,747 | 0,738 | 0,768 |
-| Multilingual OOD AUC | 0,666 | 0,968 | 0,980 |
-| Public OOD-3 Mean | 0,805 | 0,897 | 0,923 |
-| Prompt-Routing-2026 AUC | 0,990 | no disponible | no disponible |
-| Arena-140K Non-EN AUC | 0,846 | no disponible | no disponible |
-| Latencia A100 @ 64 tok | 12,2 ms | 25,8 ms | 22,3 ms |
-| Latencia CPU @ 64 tok | 9,18 ms (INT8) | 27,29 ms (INT8) | 53,04 ms (FP32) |
+Datos extraidos de la model card (v3, comparados con la v2 del mismo modelo y con otros routers de la familia):
 
-Segun la model card, el modelo supera en +12,5 puntos porcentuales al router de RouteLLM (278 M, 8,7 veces mas grande) y en +8,3 puntos al clasificador de nvidia (184 M, 5,7 veces mas grande) en la media OOD en ingles. En comparacion con la v2, TwinRouterBench-2026 sube de 0,863 a 0,868, Length-Inverted de 0,873 a 0,879, Prompt-Routing-2026 de 0,984 a 0,990 y Arena-140K Non-EN de 0,836 a 0,846. En cambio, el F1@0.50 de Long Multi-Turn 2K baja de 0,852 a 0,820 y el APGR de Arena-55k cae 0,45 puntos (0,442 a 0,438).
+| Suite / metrica | tiny-en v3 | tiny-en v2 | small v3 (140.6M) | base v2 (307.5M) |
+|---|---:|---:|---:|---:|
+| TwinRouter-2026 AUC | 0.868 | 0.863 | 0.863 | 0.914 |
+| TwinRouter-2026 TPR@5%FPR | 0.036 | 0.000 | 0.283 | 0.365 |
+| Length-Inverted OOD AUC | 0.879 | 0.873 | 0.861 | 0.874 |
+| Length-Inverted OOD TPR@5%FPR | 0.747 | no disponible | 0.738 | 0.768 |
+| Prompt-Routing-2026 AUC | 0.990 | 0.984 | no disponible | no disponible |
+| Arena-140K Non-EN AUC | 0.846 | 0.836 | no disponible | no disponible |
+| Multilingual OOD (mgsm/aya) AUC | 0.666 | no disponible | 0.968 | 0.980 |
+| Media OOD-3 publica | 0.805 | 0.801 | 0.897 | 0.923 |
+| Media EN-OOD2 (TwinRouter + Length-Inverted) | 0.874 | 0.868 | no disponible | no disponible |
+| Long Multi-Turn 2K F1@0.50 | 0.820 | 0.852 | no disponible | no disponible |
+| Arena-55k APGR | 0.438 | 0.442 | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K y similares) porque el modelo es un clasificador y no un generador.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: 9,18 ms por lote de 64 tokens con ONNX Gather-INT8; el modelo completo ocupa 67,2 MB en disco.
-- Inferencia en GPU: 12,2 ms en A100 a 64 tokens; cualquier GPU consumer (RTX 3060, RTX 4090) ejecuta el modelo con holgura, ya que 32 M de parametros ocupan ~64 MB en FP16.
-- Navegador: 61,3 MB en FP16 y 67,2 MB en q8, ejecutable en WASM via Transformers.js.
-- Despliegue: transformers (>=4.48,<5), ONNX Runtime, Transformers.js, text-embeddings-inference y endpoints compatibles; no requiere vLLM ni TGI por ser un clasificador.
-- Memoria: inferior a 1 GB en cualquier configuracion; el repo completo pesa 1,2 GB por incluir todas las variantes.
+- Inferencia en CPU: 9.18 ms a 64 tokens con ONNX Gather-INT8 (67.2 MB); es el modo recomendado para gateways y edge.
+- Inference con PyTorch en FP32: perfil de pesos de unos 128 MB en memoria; el repo ocupa 1.2 GB en total por incluir todos los artefactos (safetensors, ONNX FP16, ONNX q8, activos).
+- GPU aconsejadas: A100 a 64 tokens en 12.2 ms por la columna de la model card; practicamente cualquier GPU consumer (RTX 3060 o superior) es suficiente. El modelo cabe en CPU, en portatiles y en dispositivos embebidos con ONNX Runtime.
+- Despliegue: transformers (`AutoModelForSequenceClassification`), Transformers.js, ONNX Runtime (CPU y WASM), Text Embeddings Inference (etiqueta `text-embeddings-inference` en la model card) y endpoints compatibles.
+- Throughput: no publicado como peticiones por segundo; con 9.18 ms por prompt a 64 tokens en CPU el techo teorico por nucleo ronda las 100 peticiones por segundo, sin contar colas y tokenizacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | TwinRouter-2026 AUC | Licencia |
-|---|---|---|---|---|---|
-| Tamarillo/prompt-complexity-router-tiny-en v3 | 32,0 M | 2.048 | EN | 0,868 | Apache-2.0 |
-| Tamarillo/prompt-complexity-router-small v3 | 140,6 M | no disponible | Multi | 0,863 | Apache-2.0 |
-| Tamarillo/prompt-complexity-router-base v2 | 307,5 M | no disponible | Multi | 0,914 | Apache-2.0 |
-| routellm/bert_gpt4_augmented | 278 M | no disponible | EN | no disponible (inferior segun la model card) | no disponible |
-| nvidia/prompt-task-and-complexity-classifier | 184 M | no disponible | EN | no disponible (inferior segun la model card) | no disponible |
+| Modelo | Backbone | Parametros | Idiomas | TwinRouter-2026 AUC | OOD-3 publica | Licencia |
+|---|---|---:|---|---:|---:|---|
+| Tamarillo/prompt-complexity-router-tiny-en v3 | jhu-clsp/ettin-encoder-32m | 32.0M | EN | 0.868 | 0.805 | Apache-2.0 |
+| Tamarillo/prompt-complexity-router-small v3 | jhu-clsp/mmBERT-small | 140.6M | Multi | 0.863 | 0.897 | Apache-2.0 |
+| Tamarillo/prompt-complexity-router-base v2 | jhu-clsp/mmBERT-base | 307.5M | Multi | 0.914 | 0.923 | Apache-2.0 |
+| routellm/bert_gpt4_augmented | BERT | 278M | EN | no disponible (Diferencia de -12.5 pp declarada en EN-OOD2) | no disponible | no disponible en la informacion proporcionada |
+| nvidia/prompt-task-and-complexity-classifier | no disponible | 184M | EN | no disponible (Diferencia de -8.3 pp declarada en EN-OOD2) | no disponible | no disponible en la informacion proporcionada |
+
+La eleccion entre tiers de la familia es clara: tiny-en es la opcion para trafico ingles con presupuesto de latencia minimo; small y base aportan el soporte multilingue (0.968 y 0.980 de AUC en la suite mgsm/aya frente a 0.666 del tiny) y mejor TPR@5%FPR, a cambio de mayoria de parametros y latencias de CPU entre 3 y 6 veces mayores.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el backbone `en` obtiene 0,666 de AUC en el test multilingue OOD; para trafico no ingles la model card recomienda `small` v3 o `base` v2.
-- TPR@5%FPR bajo en TwinRouterBench-2026 (0,036), muy inferior al de los tiers superiores (0,283 y 0,365); en escenarios donde los falsos positivos de enrutamiento a modelo fuerte son criticos, el modelo puede no ser suficiente.
-- El F1@0.50 en conversaciones multi-turno de 2K tokens ha bajado de 0,852 a 0,820 respecto a la v2; el AUC sin umbral se mantiene practicamente plano (0,888 a 0,886).
-- El umbral 0.32 esta calibrado para un presupuesto de ~50% de trafico fuerte; cambiarlo requiere recalibracion con `calibration.json`.
-- Riesgo de deriva si la distribucion de prompts en produccion difiere de los corpus de entrenamiento (Arena, RouteLLM, RouterBench, matematicas, codigo, resumen legal).
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; no hay restricciones de uso adicionales conocidas.
-- Es un clasificador, no un generador: no debe usarse para responder prompts ni para tareas que requieran comprension profunda del contenido.
+- Solo ingles: la AUC multilingue en mgsm/aya es 0.666, frente a 0.968 de la variante small. Para trafico no ingles hay que usar small v3 o base v2.
+- El modelo clasifica complejidad, no calidad: una AUC alta no garantiza que el modelo enrutado acierte; el umbral 0.320 es una referencia para reparto 50/50 y debe recalibrarse con trafico propio.
+- En la suite Long Multi-Turn 2K el F1@0.50 con umbral por defecto bajo de 0.852 (v2) a 0.820 (v3), aunque la AUC sin umbral se mantuvo estable (0.888 a 0.886). Conviene revalidar el umbral si el trafico es de conversaciones largas.
+- La deteccion de casos que requieren modelo fuerte con muy pocos falsos positivos es debil: TPR@5%FPR de 0.036 en TwinRouter-2026, frente a 0.283 y 0.365 en small y base. No sirve para politicas agresivas de "solo llamar al frontier cuando sea seguro".
+- Riesgo de sobreajuste al dominio: los datos de entrenamiento son mayoritariamente enrutado de LLM y benchmarks similares; prompts legales o medicos con jerga propia pueden quedar fuera de distribucion.
+- Sesgos de generador: parte del corpus procede de salidas de Qwen3-8B y el test OOD de Phi-4-mini-instruct; hay que verificar en el propio trafico del producto.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base jhu-clsp/ettin-encoder-32m y los datasets de origen tienen sus propias condiciones que deben revisarse antes de redistribuir el checkpoint.
+- El repositorio ocupa 1.2 GB y las etiquetas de la model card contradicen el tamaño de los artefactos (61.3 MB FP16, 67.2 MB q8); verificar el fichero descargado antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tamarillo/prompt-complexity-router-tiny-en
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- Datos de entrenamiento y evaluacion: https://huggingface.co/datasets/Tamarillo/prompt-routing-complexity-2026
 - Demo en navegador: https://huggingface.co/spaces/Tamarillo/prompt-complexity-router-demo
-- Dataset companero: https://huggingface.co/datasets/Tamarillo/prompt-routing-complexity-2026
-- Modelo small v3: https://huggingface.co/Tamarillo/prompt-complexity-router-small
-- Modelo base v2: https://huggingface.co/Tamarillo/prompt-complexity-router-base
-- Repositorio RouteLLM: https://github.com/lm-sys/RouteLLM
-- Backbone: https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- Variante multilingue (small v3): https://huggingface.co/Tamarillo/prompt-complexity-router-small
+- Variante multilingue (base v2): https://huggingface.co/Tamarillo/prompt-complexity-router-base
+- Repositorio RouteLLM (BERTRouter): https://github.com/lm-sys/RouteLLM
+- Dataset lmarena-ai/arena-human-preference-140k: https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k
+- Dataset lmarena-ai/arena-human-preference-55k: https://huggingface.co/datasets/lmarena-ai/arena-human-preference-55k
+- Dataset routellm/gpt4_judge_battles: https://huggingface.co/datasets/routellm/gpt4_judge_battles
+- Dataset withmartian/routerbench: https://huggingface.co/datasets/withmartian/routerbench
+- Dataset qwedsacf/competition_math: https://huggingface.co/datasets/qwedsacf/competition_math
+- Dataset google-research-datasets/mbpp: https://huggingface.co/datasets/google-research-datasets/mbpp
+- Dataset FiscalNote/billsum: https://huggingface.co/datasets/FiscalNote/billsum

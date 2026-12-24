@@ -2,115 +2,123 @@
 
 ## Resumen
 
-PharmaCopilot es una aplicación de generación aumentada por recuperación (RAG) publicada en Hugging Face bajo el identificador `suato/pharmacopilot`, desarrollada por Suatowijaya como proyecto final del AI Engineering Bootcamp Batch 14 de Ruangguru. No es un modelo de pesos entrenado por el autor, sino un asistente conversacional en indonesio especializado en CPOB (Cara Pembuatan Obat yang Baik, equivalente a las Buenas Prácticas de Fabricación de medicamentos) que responde preguntas de los departamentos de QA, QC, Producción, Almacén, Ingeniería, I+D y Asuntos Regulatorios.
+PharmaCopilot es un sistema de generacion aumentada por recuperacion (RAG) con arquitectura agentica orientado a asesoramiento regulatorio farmaceutico, concretamente en el ambito de las Buenas Practicas de Fabricacion (CPOB/GMP) y de las guias ICH. Lo desarrolla el usuario `suato` como proyecto final del AI Engineering Bootcamp Batch 14 de Ruangguru, con una iteracion fechada el 19 de diciembre de 2026 que anade ingestion automatica de documentos nuevos y consulta mediante un agente.
 
-El sistema combina un índice vectorial FAISS construido sobre documentos regulatorios públicos con un modelo de lenguaje externo de Google Gemini, orquestado mediante LangChain y expuesto a través de una interfaz Gradio. Cada respuesta cita el documento y la página de origen, y el asistente declara explícitamente cuando la documentación no cubre la pregunta. Incluye además dos funcionalidades diferenciales: una simulación de auditoría de la agencia BPOM y una pestaña para subir documentos propios (por ejemplo, USP o la Farmacopea de Indonesia) que se indexan de forma aislada durante la sesión.
+No se trata de un modelo de pesos publicados, sino de un pipeline de codigo: extrae texto de PDF con pymupdf4llm, trocea por encabezados Markdown, genera embeddings con NVIDIA llama-text-embed-v2 (1024 dimensiones, similitud coseno) servidos de forma integrada por Pinecone y responde con Gemini 3.1 Flash-Lite a temperatura 0.1, citando fuente y pagina. El repositorio no contiene ningun archivo de pesos (tamano de 0.0 GB), por lo que no hay parametros, contexto ni cuantizaciones propias que reportar.
 
-Su relevancia radica en que demuestra un patrón de despliegue típico de asistentes regulatorios de dominio restringido: corpus cerrado, trazabilidad de citas y evaluación cuantitativa del recuperador, con una licencia MIT sobre el código y sin exponer datos internos de ninguna empresa.
+Su relevancia es practica: demuestra un patron completo de ingestion automatica de documentos regulatorios hacia una base vectorial y consulta agentica con citas trazables, un requisito habitual en entornos de calidad farmaceutica donde cada afirmacion debe poder auditarse contra el documento original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: aplicación RAG (LangChain + FAISS + LLM externo Gemini), no un modelo de pesos propio |
-| Parametros totales | No disponible (el LLM subyacente es `gemini-3.5-flash-lite`, configurable mediante la variable de entorno `GEMINI_MODEL`) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No aplica (inferencia vía API de Gemini) |
-| Idiomas soportados | Indonesio (según la model card); el resto no disponible |
+| Arquitectura | No es un modelo de lenguaje propio: pipeline RAG agentico (extraccion PDF, chunking por encabezados, embeddings y agente sobre LLM externo) |
+| Parametros totales | No disponible (el repo no publica pesos; tamano del repositorio: 0.0 GB) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible para el sistema; depende del modelo Gemini 3.1 Flash-Lite empleado como generador |
+| Tipos de cuantizacion | No disponible (el LLM se consume via API, no se distribuye cuantizado) |
+| Idiomas soportados | Indonesia (id) e ingles (en), segun los metadatos de la model card |
 | Licencia | MIT |
-| Formato de pesos | No aplica: el repositorio contiene índice `faiss_index/` y PDF en `docs/`, sin pesos de modelo |
+| Formato de pesos | No disponible (no se distribuyen pesos; el codigo usa Python, requirements.txt y documentos PDF/Markdown) |
 
-Especificaciones adicionales del pipeline:
+Configuracion tecnica del pipeline, segun la model card:
 
 | Componente | Valor |
 |---|---|
-| Orquestación | LangChain |
-| Embeddings | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` |
-| Vector store | FAISS |
-| LLM | Google Gemini (`gemini-3.5-flash-lite`, sustituible por `GEMINI_MODEL`) |
-| Interfaz | Gradio (demo ejecutable desde Google Colab o Hugging Face Spaces) |
-| Chunking | 1.000 caracteres con solapamiento de 150, extracción por página con pypdf |
-| Recuperación | 5 chunks más similares por consulta |
-| Corpus público | 5 documentos, 576 páginas, 1.780 chunks |
+| Extraccion | pymupdf4llm, conversion de PDF a Markdown por pagina |
+| Chunking | Por encabezado Markdown; corte adicional a 1500 caracteres con solapamiento de 150; secciones menores de 200 caracteres se fusionan con la siguiente; se conservan titulo de seccion y numero de pagina |
+| Embedding | NVIDIA llama-text-embed-v2, 1024 dimensiones, metrica coseno, ejecutado por Pinecone |
+| Indice | `pharmacopilot-knowledge-base` en Pinecone (debe existir previamente; el codigo no crea, modifica ni borra indices) |
+| Metadatos almacenados | Nombre de archivo, tamano de archivo y tipo de archivo |
+| Generador | Gemini 3.1 Flash-Lite, temperature 0.1 |
+| Patron de recuperacion | Busqueda iterativa por parte del agente, con posibilidad de varias consultas |
+| Interfaz | Aplicacion Gradio con dos pestanas: consulta y gestion de documentos |
+| Corpus inicial | ICH Q1A(R2), 23 paginas, 82 chunks, 18 s; ICH Q2(R2), 35 paginas, 125 chunks, 22 s; total 207 vectores |
 
 ## Arquitectura y entrenamiento
 
-PharmaCopilot no entrena ningún modelo. La arquitectura es un pipeline RAG en tres fases: indexación, recuperación y generación. En la indexación, los PDF regulatorios se convierten a texto página a página con pypdf, se trocean en fragmentos de 1.000 caracteres con 150 de solapamiento y se vectorizan con el modelo de embeddings multilingüe `paraphrase-multilingual-MiniLM-L12-v2`, almacenándose en un índice FAISS. En la recuperación, la consulta del usuario —opcionalmente enriquecida con palabras clave del departamento— devuelve los 5 fragmentos más similares. En la generación, Gemini responde únicamente a partir de esos fragmentos, obligado a citar la fuente con la notación `[n]` y a reconocer cuando el corpus no contiene la respuesta.
+La arquitectura es un flujo de dos procesos desacoplados. El primero, en `ingest.py`, convierte cada PDF a Markdown pagina a pagina, divide el texto respetando la jerarquia de encabezados con reglas de tamano (1500 caracteres maximos por fragmento con solapamiento de 150, fusion de fragmentos inferiores a 200 caracteres), genera embeddings de 1024 dimensiones mediante la integracion de Pinecone con llama-text-embed-v2 y hace upsert en el indice, omitiendo los archivos ya procesados. El segundo, en `agent.py`, expone una herramienta de busqueda en Pinecone a Gemini 3.1 Flash-Lite, que decide por si mismo cuantas consultas realizar y devuelve la respuesta con citas numeradas `[n]` y el numero de pagina asociado.
 
-El corpus público está formado por cinco documentos: Peraturan BPOM No. 7 Tahun 2024 sobre el estándar CPOB, Peraturan BPOM No. 7 Tahun 2025 con su modificación (Anexo 1, productos estériles), ICH Q7 (GMP para principios activos), ICH Q9(R1) (gestión de riesgos de calidad) e ICH Q10 (sistema de calidad farmacéutico). Las guías ICH se reutilizan conforme a las condiciones de ICH, que permiten el uso con atribución de derechos de autor. No se emplean datos internos de ninguna compañía. La función «Dokumen Saya» permite subir PDF propios que se indexan de forma separada y efímera durante la sesión, incorporándose a la búsqueda junto con los documentos públicos.
+No hay entrenamiento ni ajuste fino: no se publican tokens de entrenamiento, composicion de dataset, RLHF ni DPO, porque el sistema delega toda la capacidad linguistica en el modelo Gemini servido como API. La innovacion tecnica destacable es de ingenieria mas que de modelado: la ingestion automatica disparada al subir un documento en la pestana de Gradio, la chunking guiada por estructura de encabezados (adecuada para guias regulatorias densamente seccionadas) y la inclusion de pagina y seccion como metadatos, lo que permite citar con precision. El repositorio incluye ademas `v1_faiss/`, un archivo de la primera version basada en FAISS con cinco documentos regulatorios.
 
-El repositorio incluye el índice `faiss_index/` y los PDF en `docs/`, por lo que no es necesario reconstruir el índice. La ejecución local requiere instalar `requirements.txt`, exportar `GOOGLE_API_KEY` y lanzar `app.py`; en Hugging Face Spaces la clave se configura como Secret en Settings > Variables and secrets.
+Datos de evaluacion publicados: una prueba manual con la pregunta "Apa saja karakteristik validasi prosedur analitik menurut ICH Q2(R2)?" devolvio especificidad/selectividad, exactitud, precision, rango reportable, linealidad, DL y QL, con citas a ICH Q2(R2) paginas 5, 7, 8, 29 y 34. Hit@5 y MRR no se han recalculado para la version Pinecone porque el conjunto de 30 preguntas de evaluacion se construyo para la version FAISS.
 
 ## Capacidades
 
-- Respuesta a preguntas sobre CPOB en indonesio para los departamentos de QA, QC, Producción, Almacén, Ingeniería, I+D y Asuntos Regulatorios.
-- Generación con citas obligatorias: cada afirmación debe indicar el documento y la página de origen mediante la notación `[n]`.
-- Reconocimiento explícito de desconocimiento cuando el corpus no cubre la consulta, evitando respuestas inventadas fuera de la documentación.
-- Simulación de auditoría BPOM: genera preguntas al estilo de un inspector y evalúa las respuestas del usuario.
-- «Dokumen Saya»: indexación aislada de PDF subidos por el usuario (por ejemplo, USP o Farmacopea de Indonesia) durante la sesión, consultables junto con el corpus público.
-- Recuperación con enriquecimiento opcional de consulta mediante palabras clave de departamento.
-- Búsqueda semántica multilingüe gracias al modelo de embeddings `paraphrase-multilingual-MiniLM-L12-v2`.
-- No dispone de tool calling, modo de razonamiento extendido, visión, audio ni capacidades de agente multi-paso más allá del flujo RAG descrito.
+- Extraccion automatica de texto desde PDF regulatorios a Markdown estructurado por paginas.
+- Troceado guiado por encabezados, pensado para guias ICH y documentos normativos.
+- Ingestion incremental a Pinecone con omision de archivos ya cargados y metadatos de archivo.
+- Recuperacion iterativa: el agente puede lanzar varias consultas de busqueda antes de responder.
+- Respuesta citada con numero de fuente y pagina para cada afirmacion relevante.
+- Interfaz web con pestana de consulta y pestana de carga de documentos con ingestion automatica.
+- Vigilancia de carpeta local (`ingest.ingest_folder`) para procesar documentos nuevos por lotes.
+- Multilingue en indonesio e ingles a nivel de corpus y metadatos.
+- No dispone de tool calling generico fuera del buscador de Pinecone, ni de capacidades de vision, audio o ejecucion de codigo.
 
 ## Casos de uso
 
-- Consulta regulatoria interna para QA: un responsable de calidad pregunta por requisitos de validación de procesos o de gestión de desviaciones y obtiene una respuesta con la referencia exacta a la cláusula de la Peraturan BPOM o de la guía ICH aplicable, lo que acelera la preparación de respuestas a inspecciones.
-- Formación de personal de planta: los operarios de Producción o Almacén consultan dudas sobre buenas prácticas de fabricación en indonesio y reciben respuestas acotadas al texto regulatorio, reduciendo la dependencia de documentación en inglés.
-- Preparación de auditorías BPOM: la función de simulación de auditoría plantea preguntas tipo inspector y puntúa las respuestas del usuario, permitiendo entrenar al equipo antes de una inspección real.
-- Gestión documental con farmacopeas licenciadas: un equipo que dispone de licencia de USP o de la Farmacopea de Indonesia sube el PDF en la pestaña «Dokumen Saya» y consulta su contenido sin incorporarlo al índice público, respetando las restricciones de licencia.
-- Soporte a Asuntos Regulatorios: redacción de borradores de procedimientos o de respuestas a requerimientos citando ICH Q9(R1) e ICH Q10 como base argumental.
-- Apoyo a I+D en transferencia tecnológica: consulta de requisitos de GMP para principios activos según ICH Q7 durante la definición de especificaciones y controles.
-- Prototipo de asistente de dominio para evaluación interna: el pipeline sirve como plantilla reproducible (LangChain + FAISS + Gradio) para construir asistentes RAG sobre normativa propia de una organización.
+- Respuesta a preguntas de calidad farmaceutica: un analista del departamento de QC pregunta por los requisitos de validacion de procedimientos analiticos y recibe la lista de caracteristicas con citas a ICH Q2(R2) y pagina concreta, lo que acorta la busqueda manual en guias de decenas de paginas.
+- Auditoria y trazabilidad documental: al devolver siempre `[n]` mas numero de pagina, las respuestas pueden verificarse contra el PDF original antes de incorporarse a un expediente.
+- Onboarding de personal tecnico: sirve como asistente de consulta sobre CPOB/GMP e ICH para personal nuevo que necesita localizar requisitos sin conocer la estructura de las guias.
+- Gestion documental incremental: cualquier documento regulatorio nuevo se sube desde la pestana de Gradio y se indexa automaticamente hasta quedar consultable, sin pasos manuales intermedios.
+- Preparacion de expedientes de registro: recopilacion rapida de referencias a secciones concretas de guias ICH para respaldar apartados de documentacion tecnica.
+- Prototipo academico de RAG agentico: el codigo separa ingestion, agente y aplicacion en tres archivos (`ingest.py`, `agent.py`, `app.py`), lo que facilita su uso como referencia para ensenar el patron agente-herramienta-base vectorial.
+- Prototipado interno en entornos controlados: el pipeline puede apuntarse a un indice y una API de Gemini propios, de modo que el equipo mantiene el control sobre los documentos que se indexan y el proveedor del LLM.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 30 preguntas de prueba transversales entre departamentos (`eval/eval_set.csv`), ejecutada el 19 de diciembre de 2026 con 5 documentos, 576 páginas, 1.780 chunks y `gemini-3.5-flash-lite`:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Métrica | Resultado |
-|---|---|
-| hit@3 (recuperación) | 57 % |
-| hit@5 (recuperación) | 67 % |
-| MRR | 0,50 |
-| Puntuación media de respuesta (juez Gemini, escala 1-5) | 4,73 |
+La unica evidencia experimental es cualitativa y consiste en la respuesta a una pregunta de prueba sobre ICH Q2(R2), descrita en la seccion anterior. La model card indica explicitamente que Hit@5 y MRR no se han recalculado para la version con Pinecone y que los resultados de FAISS archivados en `v1_faiss/` no son validos para esta version.
 
-| Variante | hit@5 | MRR |
-|---|---|---|
-| Consulta sin palabras clave de departamento | 67 % | 0,50 |
-| Consulta con palabras clave de departamento | 67 % | 0,43 |
+Metricas operativas declaradas en la ingestion inicial (Google Colab, 19 de diciembre de 2026):
 
-El enriquecimiento de la consulta con palabras clave de departamento no mejora el hit@5 y empeora el MRR (de 0,50 a 0,43). La evaluación se ejecuta con `python evaluate.py --judge`. No se han publicado resultados de benchmarks comparativos frente a otros sistemas en la información disponible.
+| Documento | Paginas | Chunks | Tiempo de ingestion |
+|---|---|---|---|
+| ICH Q1A(R2) Stability Testing of New Drug Substances and Products | 23 | 82 | 18 s |
+| ICH Q2(R2) Validation of Analytical Procedures | 35 | 125 | 22 s |
+| Total | 58 | 207 | 40 s (suma de los dos procesos) |
 
 ## Requisitos de hardware
 
-- No requiere GPU propia: la inferencia del LLM se delega en la API de Google Gemini y los embeddings se calculan con un modelo MiniLM de tamaño reducido.
-- El índice FAISS y los PDF se sirven desde CPU; el repositorio ocupa 0,0 GB según Hugging Face, lo que indica un índice y corpus de tamaño modesto.
-- Cualquier máquina capaz de ejecutar Python y Gradio es suficiente para la aplicación; la demo se ejecuta desde Google Colab o desde Hugging Face Spaces.
-- No se especifican requisitos de VRAM, GPU recomendadas ni latencia y throughput estimados en la información disponible.
-- El cuello de botella práctico es la cuota de la API gratuita de Gemini, limitada por minuto, y no el hardware local.
-- Opciones de despliegue documentadas: ejecución local con `python app.py` y despliegue en Hugging Face Spaces con `GOOGLE_API_KEY` como Secret. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este diseño basado en API.
+- No se necesita GPU local para la inferencia: Gemini 3.1 Flash-Lite se consume via API de Google y los embeddings se calculan dentro de Pinecone como embedding integrado.
+- La ejecucion local se limita a Python, pymupdf4llm y Gradio; el procesamiento de PDFs y el chunking son ligeros en CPU y memoria. No se publican requisitos de RAM, VRAM ni version de Python mas alla de `requirements.txt`.
+- Almacenamiento: el repositorio pesa 0.0 GB y el indice vectorial remoto aloja 207 vectores en el estado inicial, por lo que el espacio en disco es minimo.
+- GPU recomendadas: no aplica. Si se quisiera sustituir el embedding integrado por un modelo local, los requisitos serian los de llama-text-embed-v2, no disponibles en la informacion proporcionada.
+- Opciones de despliegue: ejecucion directa con `python app.py` y la interfaz Gradio; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que no existen pesos del modelo en el repositorio.
+- Latencia y throughput: no se publican mediciones de latencia ni de preguntas por segundo. Los unicos tiempos conocidos son los de ingestion (18 s y 22 s para los dos PDF).
+- Dependencias de infraestructura: servicio de Pinecone con el indice `pharmacopilot-knowledge-base` creado previamente (1024 dimensiones, metrica coseno) y claves `GOOGLE_API_KEY` y `PINECONE_API_KEY`, mas la variable `PINECONE_NAMESPACE`. Si la configuracion del indice no coincide con la esperada, el codigo se detiene antes de escribir cualquier dato.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni resultados frente a alternativas. Como referencia estructural, el sistema es un pipeline RAG sobre un LLM propietario externo, por lo que su comparación natural serían otros asistentes RAG de dominio regulatorio, para los que no se aportan datos.
+El repositorio no distribuye un modelo de pesos, por lo que la comparacion se realiza frente a patrones equivalentes de RAG agentico sobre bases vectoriales gestionadas.
+
+| Sistema | Modelo generador | Embedding | Base vectorial | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| suato/pharmacopilot | Gemini 3.1 Flash-Lite (API) | NVIDIA llama-text-embed-v2, 1024 dim, integrado | Pinecone gestionado | MIT | Hugging Face: https://huggingface.co/suato/pharmacopilot |
+| suato/pharmacopilot v1_faiss (archivado) | No especificado en la informacion | No disponible | FAISS local | MIT (mismo repositorio) | Incluido en la carpeta `v1_faiss/` del mismo repositorio |
+| Vector stores con embedding propio (clase generica: Pinecone con integraciones LLM) | Cualquiera compatible con API | Embeddings del proveedor del vector store | Gestionado | Variable segun proveedor | No disponible (no se cita un proyecto concreto) |
+| Frameworks de agentes RAG en codigo abierto (clase generica: p. ej. agentes con herramienta de recuperacion sobre vector store) | Configurable por el usuario | Configurable por el usuario | Gestionado o local | Variable segun framework | No disponible (no se cita un proyecto concreto) |
+
+Datos comparativos como parametros, longitud de contexto o rendimiento absoluto no aplican del mismo modo a un pipeline, y no hay cifras publicadas que permitan comparar PharmaCopilot con otros sistemas de asesoramiento regulatorio farmaceutico. No disponible.
 
 ## Limitaciones y advertencias
 
-- No sustituye a los documentos originales, a los procedimientos internos de la empresa ni al criterio de una persona autorizada; la propia model card lo advierte de forma explícita.
-- El texto extraído de tablas o de PDF escaneados puede ser de baja calidad, lo que degrada la recuperación y, por tanto, las respuestas.
-- La recuperación es limitada: hit@3 del 57 % y hit@5 del 67 % implican que en un tercio de las consultas el fragmento relevante no está entre los cinco primeros, con riesgo de respuestas incompletas o incorrectas pese a la instrucción de citar.
-- El MRR de 0,50 indica que, cuando el fragmento relevante aparece, su posición media no es la primera.
-- La cuota gratuita de la API de Gemini limita el número de peticiones por minuto en uso compartido o demostrativo.
-- Los documentos con derechos de autor (USP, Farmacopea de Indonesia) no se incluyen en la demo pública; si el usuario los sube, los fragmentos de texto se envían a la API de Gemini, por lo que debe verificar que su licencia lo permite.
-- El idioma principal es el indonesio; el comportamiento en castellano u otros idiomas no está documentado.
-- Dependencia de un servicio externo propietario: sin `GOOGLE_API_KEY` o sin conectividad con la API de Gemini, la aplicación no puede generar respuestas.
-- No se documentan sesgos específicos ni tasas de alucinación medidas más allá de la instrucción de citar y de declarar desconocimiento.
-- La licencia MIT cubre el código del repositorio, pero no los documentos regulatorios de terceros ni el modelo Gemini subyacente, sujeto a sus propios términos.
+- Las respuestas deben comprobarse siempre contra el documento original y frente al SOP de la empresa antes de tomar decisiones de calidad; la model card lo advierte de forma explicita.
+- Corpus reducido: el indice arranca con 207 vectores procedentes de solo dos guias ICH, lo que limita la cobertura de preguntas fuera de Q1A(R2) y Q2(R2).
+- El propio autor indica que no se han recalculado Hit@5 y MRR para la version con Pinecone y que las metricas de FAISS no son representativas de esta version, por lo que la calidad de recuperacion no esta cuantificada.
+- Farmakope Indonesia y USP no estan en el repositorio porque tienen licencia; las consultas que dependan de esas fuentes quedaran sin respuesta fundamentada.
+- No hay informacion sobre sesgos del modelo generador ni sobre tasas de alucinacion medidas. El riesgo de alucinacion persiste porque el LLM se ejecuta a temperatura 0.1 pero sin mecanismo de verificacion automatica de las citas.
+- El agente depende de dos servicios externos de pago y con limite de cuota: la API de Google (Gemini) y Pinecone; una caida o un error de credenciales deja el sistema inutilizable.
+- La infraestructura del indice es un requisito previo rigido: el codigo no crea ni migra indices y aborta si la configuracion no coincide, lo que exige aprovisionamiento manual.
+- El repo no fija versiones de modelos ni de dependencias mas alla de `requirements.txt`, de modo que cambios en la API de Gemini o en el modelo de embedding integrado pueden alterar el comportamiento en el futuro.
+- La documentacion y los ejemplos estan redactados en indonesio; la interfaz y los flujos de ingestion estan pensados para ese idioma y para ingles, con corpus cargado de guias ICH.
+- Uso comercial: la licencia del codigo es MIT, pero el uso de los modelos y servicios de terceros (Gemini y Pinecone) queda sujeto a sus propios terminos, no evaluados en la model card.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/suato/pharmacopilot
-- Model card completa (README del repositorio): https://huggingface.co/suato/pharmacopilot/blob/main/README.md
-- Modelo de embeddings: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-- Google AI Studio (obtención de `GOOGLE_API_KEY`): https://aistudio.google.com/
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos públicas distintos de los enlaces anteriores.
+- Hugging Face: https://huggingface.co/suato/pharmacopilot
+- Documentacion de Pinecone (vector store utilizado): https://docs.pinecone.io/
+- Guia ICH Q1A(R2) (documento ingestado): https://www.ich.org/
+- Guia ICH Q2(R2) (documento ingestado): https://www.ich.org/
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, demos ni repositorios independientes.

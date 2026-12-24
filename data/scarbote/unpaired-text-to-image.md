@@ -2,94 +2,98 @@
 
 ## Resumen
 
-`Scarbote/unpaired-text-to-image` es un proyecto de investigacion academica que implementa un pipeline de generacion texto-a-imagen entrenado sin pares anotados (unpaired), es decir, sin correspondencias directas texto-imagen durante el entrenamiento. Lo desarrolla el usuario Scarbote como trabajo del curso Gen AI del MSc2 AI de ECE Paris, y los pesos se publican en Hugging Face como `state_dict` de PyTorch que deben cargarse con las clases definidas en el repositorio GitHub asociado (`PhilV1tt/unpaired-text-to-image`).
+Scarbote/unpaired-text-to-image es un proyecto academico de fin de master (ECE Paris MSc2 AI) publicado en Hugging Face bajo el identificador de Scarbote. Resuelve un problema poco habitual: entrenar un modelo texto-a-imagen cuando no existen pares anotados imagen-descripcion. Para ello entrena por separado dos codificadores JEPA (uno sobre fotos reales MPI3D de 64x64 y otro sobre descripciones textuales de las 648 configuraciones del catalogo), alinea ambos espacios mediante geometria con 18 imagenes etiquetadas a mano, y genera la imagen con un modelo de difusion condicionada.
 
-El sistema combina dos codificadores de tipo JEPA (Joint Embedding Predictive Architecture), uno de texto y otro de imagen, con un modelo de difusion U-Net de 64 canales que genera las imagenes a partir de las representaciones alineadas. El entrenamiento se realiza sobre el dataset sintetico MPI3D-real (Gondal et al., NeurIPS 2019), que contiene imagenes de objetos 3D con atributos controlados, lo que permite evaluar la fidelidad de la generacion atributo a atributo.
+El sistema completo se compone de tres piezas: los codificadores JEPA mas un mapa texto-a-imagen (`mapping.pt`), un U-Net de difusion de 64 canales con 25 millones de parametros entrenado durante 150.000 pasos, y un modelo de lenguaje pequeno (`Qwen3.5-0.8B` afinado con 22.594 peticiones en frances) que interpreta una solicitud libre en frances y decide generar, preguntar o rechazar. El repositorio ocupa 2,2 GB y contiene pesos en formato PyTorch (`.pt`), no safetensors ni GGUF.
 
-Es relevante ahora porque explora una linea de investigacion activa: eliminar la dependencia de pares texto-imagen masivos mediante espacios latentes compartidos y objetivos predictivos, un enfoque alternativo a los modelos de difusion condicionados por texto tipo CLIP o T5. El repositorio ocupa 2,2 GB y esta etiquetado para el idioma frances (`fr`), con licencia no disponible en la informacion proporcionada.
+Su relevancia es fundamentalmente metodologica: demuestra que la alineacion de espacios latentes entre modalidades (estilo JEPA) permite aprender una correspondencia texto-imagen sin pares supervisados, algo relevante para dominios cerrados con catalogos de atributos finitos como el que aqui se usa. El alcance es deliberadamente acotado: solo genera fotos de un brazo robotico de laboratorio con cinco atributos discretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificadores JEPA (texto e imagen) + U-Net de difusion (64 canales) + clasificador de atributos auxiliar |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en `state_dict` PyTorch de precision completa) |
-| Idiomas soportados | frances (`fr`) |
-| Licencia | no disponible |
-| Formato de pesos | `state_dict` PyTorch (`.pt`) |
-
-Adicionalmente, el repositorio contiene cuatro ficheros de pesos: `text_jepa_1.pt` (codificador de texto, `text_jepa.Encoder()`, 100 000 pasos, semilla 1), `image_jepa.pt` (codificador de imagen, `image_jepa.Encoder()`, 100 000 pasos), `diffusion_64.pt` (U-Net de difusion, `diffusion.UNet(64)`, 200 000 pasos, 64 canales, sin media movil de pesos) y `classifier.pt` (clasificador de atributos para evaluacion, 50 000 pasos).
+| Arquitectura | Difusion condicional con U-Net (64 canales, dos bloques por nivel, atencion) + dos codificadores JEPA (imagen y texto) + mapa de alineacion geometrica + LM para interpretacion de peticiones |
+| Parametros totales | 25 M en el U-Net de difusion final (`d64_b2a_cos.pt`); 100 M en la variante `d128_b2a_cos.pt`; `small_lm` basado en Qwen3.5-0.8B (0,8 B). Total del sistema no disponible |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (el LM deriva de Qwen3.5-0.8B; longitud de contexto no indicada en la model card) |
+| Tipos de cuantizacion | No disponible (pesos `.pt` en punto flotante PyTorch; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Frances (`fr`) |
+| Licencia | No disponible para el repositorio; MPI3D-real es CC BY 4.0 y la base de `small_lm` (Qwen/Qwen3.5-0.8B) es Apache-2.0 |
+| Formato de pesos | `.pt` (pickle de PyTorch); no hay safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se compone de tres modulos principales. En primer lugar, dos codificadores JEPA que proyectan texto e imagen a un espacio latente compartido sin necesidad de pares supervisados: el objetivo de entrenamiento es predecir representaciones en lugar de reconstruir pixeles o tokens, lo que permite alinear modalidades de forma no supervisada. En segundo lugar, un U-Net de difusion de 64 canales que actua como generador condicionado por la representacion de texto. En tercer lugar, un clasificador de atributos entrenado de forma independiente que se emplea unicamente para medir la fidelidad de las imagenes generadas respecto a los atributos descritos.
+El entrenamiento emplea el dataset MPI3D-real (fotos de 64x64 de un brazo robotico en 648 configuraciones definidas por cinco atributos). Se entrenan dos codificadores JEPA de forma independiente: `image_jepa.pt` sobre las imagenes reales y `text_jepa_0.pt` / `text_jepa_1.pt` sobre las descripciones textuales del catalogo. Las dos semillas del codificador de texto sirven como filtro de acuerdo: solo se consideran pares texto-imagen aquellos en los que ambos codificadores coinciden (512 pares, con 18 anclas etiquetadas a mano), y sobre esos pares se ajusta `mapping.pt` mediante geometria. El modelo de difusion es un U-Net con atencion y dos bloques por nivel que se entrena condicionado en ese espacio de texto proyectado.
 
-El entrenamiento se realiza sobre MPI3D-real (Gondal et al., NeurIPS 2019), un dataset sintetico de imagenes 3D con atributos controlados (forma, color, tamano, posicion, etc.) y licencia CC BY 4.0. Los codificadores se entrenan 100 000 pasos cada uno, el U-Net de difusion 200 000 pasos y el clasificador 50 000 pasos. No se especifica en la informacion disponible el numero total de tokens ni si se aplicaron tecnicas de RLHF o DPO, algo poco habitual en modelos de generacion de imagen.
+La version final `d64_b2a_cos.pt` (25 M de parametros) se entreno 150.000 pasos con programacion de tasa de aprendizaje coseno; existen variantes intermedias y comparativas: `d64_b2a_mean.pt` (misma arquitectura, tasa constante), `d128_b2a_cos.pt` (128 canales, 100 M de parametros, 180.000 pasos en H100, resultado inferior al final) y `diffusion_64.pt` (noviembre, 64 canales sin atencion, DDPM). Se incluyen dos clasificadores de atributos: `classifier.pt` para comprobaciones en la API de inferencia y `judge.pt`, separado, usado solo para evaluar. El LM `small_lm/` es un Qwen3.5-0.8B afinado sobre 22.594 peticiones en frances y decide entre generar, preguntar o rechazar; la model card no detalla la tecnica de ajuste (SFT, DPO u otra).
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales en frances, condicionada por un espacio latente alineado sin pares anotados.
-- Aprendizaje no supervisado de alineacion texto-imagen mediante objetivos predictivos tipo JEPA.
-- Evaluacion cuantitativa de fidelidad de atributos mediante un clasificador auxiliar (`classifier.pt`).
-- Generacion con guiado (guidance) configurable: los resultados reportados usan guidance 2.
-- Capacidad de generalizacion a configuraciones no vistas durante el entrenamiento (65 configuraciones de test).
-- Soporte de generacion por lotes (`--n` configurable en el script `generate.py`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio.
+- Generacion de imagenes de 64x64 de un brazo robotico de laboratorio en las 648 configuraciones de MPI3D-real.
+- Interpretacion de peticiones libres en frances con decisiones de generar, preguntar o rechazar.
+- Generacion condicionada por cinco atributos discretos (hoja exacta de cinco campos).
+- Filtro de acuerdo entre dos codificadores de texto que descarta pares inconsistentes.
+- Evaluacion automatizada de atributos mediante `judge.pt` (98,3 % de acierto en fotos reales).
+- No dispone de tool calling, agentes, razonamiento multi-paso documentado, vision de entrada, audio ni capacidades multilingues distintas del frances.
+- La model card menciona que los modelos "no tienen uso fuera de este catalogo".
 
 ## Casos de uso
 
-- Investigacion academica en generacion texto-a-imagen sin supervisión pareada: el modelo sirve como banco de pruebas reproducible para comparar objetivos JEPA frente a enfoques contrastivos tipo CLIP, dado que el repositorio incluye el codigo de entrenamiento y evaluacion.
-- Generacion controlada de objetos 3D sinteticos: sobre MPI3D-real, el modelo permite generar imagenes con atributos especificos (forma, color, tamano) descritos en frances, util para aumentar datasets de vision con configuraciones novedosas.
-- Validacion de metricas de fidelidad atributo-a-atributo: el clasificador `classifier.pt` permite medir de forma automatica si las imagenes generadas respetan los cinco atributos descritos, con un 87,3 % de acierto reportado sobre 260 imagenes.
-- Docencia y formacion en modelos generativos: el pipeline es lo bastante compacto (2,2 GB de pesos, U-Net de 64 canales) para ejecutarse en entornos de laboratorio y mostrar de forma transparente las etapas de codificacion JEPA y difusion.
-- Prototipado de alineacion multimodal sin datos pareados: equipos que quieran explorar alternativas a los datasets masivos de pares texto-imagen pueden reutilizar los codificadores JEPA como base para nuevos dominios.
-- Experimentos de evaluacion de generalizacion: las 65 configuraciones de test no vistas permiten estudiar el comportamiento del modelo fuera de la distribucion de entrenamiento, con una tasa de emparejamiento del 95,9 ± 0,5 % en configuraciones no ancladas.
+- Validacion de un protocolo de aprendizaje sin pares: reproducir el pipeline JEPA + difusion + alineacion geometrica para medir si funciona en un dominio cerrado con 648 configuraciones, usando los checkpoints y `judge.pt` como referencia.
+- Investigacion sobre alineacion de modalidades: estudiar el mapa `mapping.pt` ajustado en 512 pares y 18 anclas para entender como se comporta la geometria del espacio de texto frente al de imagen.
+- Pruebas de evaluacion de modelos generativos en entornos controlados: usar las 65 configuraciones reservadas y 64 imagenes por configuracion como banco de pruebas reproducible con metrica de distancia de Frechet propia (`judge.pt`), sabiendo que no es comparable con FID de Inception.
+- Demostrar la incorporacion de un LM pequeno como capa de decision en interfaces de generacion: comparar `small_lm` (145/150 peticiones correctas), Qwen3.5-0.8B sin ajuste (8/150), Qwen4-35B-A3B (135/150) y la cascada (146/150 con 2,7 % derivaciones al modelo grande).
+- Prototipo educativo sobre difusion condicionada: el U-Net de 25 M de parametros y los scripts de entrenamiento sirven como ejemplo didactico de DDPM/DDIM y guiado por clasificador (guidance 2, DDIM 50 pasos).
+- Experimentos de filtrado por acuerdo de codificadores: reutilizar la doble semilla del codificador de texto para detectar pares contradictorios en otros catalogos etiquetados de forma parcial.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la informacion disponible son los reportados por el autor en la model card:
+Resultados medidos en 65 configuraciones reservadas, 64 imagenes cada una, DDIM con 50 pasos y guidance 2, evaluados por `judge.pt` (98,3 % en fotos reales), con un sorteo de ancla. La distancia de Frechet se calcula en el espacio de caracteristicas de `judge.pt`, no con Inception, por lo que **no es comparable con valores FID publicados**.
 
-| Metrica | Resultado | Condiciones |
+| Modelo | Cinco atributos correctos | Distancia de Frechet (suelo 212) |
 |---|---|---|
-| Emparejamiento de configuraciones no ancladas | 95,9 ± 0,5 % | 18 anclas, 20 muestreos, 65 configuraciones de test no vistas |
-| Fidelidad de los cinco atributos en imagenes generadas | 87,3 % | 260 imagenes, guidance 2, evaluado con `classifier.pt` |
+| `diffusion_64.pt`, DDPM 1000 pasos | 87,4 % | 1759 |
+| `d64_b2a_mean.pt`, filtro de acuerdo | 96,1 % | 500 |
+| `d64_b2a_cos.pt`, filtro de acuerdo | 96,8 % | 494 |
+| `d64_b2a_cos.pt`, pares reales (cota) | 97,9 % | 501 |
+| `d128_b2a_cos.pt`, filtro de acuerdo | 94,6 % | 497 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIPScore) en la informacion disponible.
+Lectura de 150 peticiones de prueba congeladas (hojas exactas de cinco campos): reglas lexicas 121, Qwen3.5-0.8B sin ajuste 8, `small_lm` sola 145, Qwen4-35B-A3B sola 135, cascada de ambos 146 con el 2,7 % de peticiones derivadas al modelo grande.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 2,2 GB en disco y el U-Net de difusion tiene 64 canales, lo que sugiere un modelo de tamano moderado apto para GPU de consumo, aunque no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por el tamano del repo y la naturaleza del U-Net, es plausible que funcione en GPUs de consumo tipo RTX 3060 o superiores, pero el autor no lo documenta.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible.
-- Opciones de despliegue: carga directa con PyTorch mediante las clases del repositorio (`text_jepa.Encoder()`, `image_jepa.Encoder()`, `diffusion.UNet(64)`) y el script `generate.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no se publica un dato de inferencia. El U-Net final tiene 25 M de parametros y los codificadores JEPA son pequenos; el cuello de botella de memoria es `small_lm` (0,8 B), que en punto flotante de 16 bits supone aproximadamente 1,6 GB de pesos mas activaciones, no confirmado por el autor.
+- GPU recomendadas: no hay tabla de pruebas. El autor indica que `d128_b2a_cos.pt` se entreno en una H100; para inferencia no recomienda hardware concreto.
+- GPU de consumo: el sistema completo (25 M + 0,8 B) cabe en cualquier GPU de consumo con 8-16 GB, aunque no se documentan pruebas.
+- Despliegue: el repositorio acompaña una API FastAPI (`uvicorn api:app`) y una interfaz Streamlit (`app.py`) gestionadas con `uv`, mas la descarga de checkpoints mediante `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Solo se cita la configuracion de inferencia de difusion (DDIM 50 pasos, guidance 2).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. Los modelos de generacion texto-a-imagen habituales (Stable Diffusion, DALL-E, Imagen) no son directamente comparables porque este proyecto opera sobre un dataset sintetico de atributos controlados y con un objetivo de entrenamiento sin pares, y no se han publicado metricas comunes (FID, CLIPScore) que permitan una comparacion rigurosa.
+No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. El autor solo compara contra variantes internas del propio proyecto (`diffusion_64.pt`, `d64_b2a_mean.pt`, `d128_b2a_cos.pt`) y, para la tarea de lectura de peticiones, contra Qwen3.5-0.8B sin ajuste y Qwen4-35B-A3B.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Scarbote/unpaired-text-to-image | no disponible | no disponible | no disponible | Hugging Face (2,2 GB) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros (difusion) | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `d64_b2a_cos.pt` (final) | 25 M | no disponible | 96,8 % atributos, 494 Frechet propia | no disponible | Hugging Face, repo publico |
+| `d64_b2a_mean.pt` | 25 M | no disponible | 96,1 %, 500 | no disponible | Hugging Face |
+| `d128_b2a_cos.pt` | 100 M | no disponible | 94,6 %, 497 | no disponible | Hugging Face |
+| `diffusion_64.pt` (noviembre) | no indicado | no disponible | 87,4 %, 1759 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente sobre MPI3D-real, un dataset sintetico de objetos 3D con atributos controlados; no generaliza a imagenes naturales ni a dominios fuera de esa distribucion.
-- El idioma soportado es unicamente frances (`fr`); no se documenta soporte multilingue.
-- La licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de cualquier uso en produccion.
-- Los pesos son `state_dict` de PyTorch que requieren cargarse con las clases del repositorio GitHub; no son compatibles directamente con pipelines de difusion estandar ni con formatos GGUF o safetensors.
-- El U-Net de difusion se entreno sin media movil de pesos (EMA), lo que puede afectar a la estabilidad de la generacion respecto a implementaciones con EMA.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible; al tratarse de un dataset sintetico, los sesgos estan acotados a las distribuciones de atributos de MPI3D-real.
-- El proyecto es un trabajo de curso academico (MSc2 AI, ECE Paris); no hay garantia de mantenimiento ni soporte a largo plazo.
-- Los resultados de fidelidad (87,3 %) se miden con un clasificador propio (`classifier.pt`) que tambien fue entrenado por el autor, por lo que la evaluacion no es completamente independiente.
+- Dominio extremadamente restringido: solo genera imagenes de un brazo robotico de laboratorio en 648 configuraciones; el autor afirma explicitamente que los modelos no tienen uso fuera de este catalogo.
+- Resolucion fija de 64x64, insuficiente para la mayoria de aplicaciones reales.
+- Solo frances: el LM de peticiones y los descripciones del catalogo estan en `fr`.
+- Licencia del repositorio no declarada (es un riesgo para uso comercial; los componentes heredan CC BY 4.0 para el dataset y Apache-2.0 para la base de `small_lm`).
+- Riesgo de alucinacion en el LM de entrada: pese a una precision de 145/150 con `small_lm`, las peticiones de test se escribieron con un modelo de lenguaje, no con usuarios reales.
+- La metrica de calidad (distancia de Frechet en el espacio de `judge.pt`) no es comparable con FID publicado; el suelo de referencia es 212.
+- Los pesos estan en `.pt` (pickle de PyTorch), lo que requiere cargar codigo de confianza y no se integran con runtimes estandar como llama.cpp o vLLM.
+- Los benchmarks de evaluacion se midieron con un unico sorteo de ancla; no hay intervalos de confianza ni pruebas repetidas.
+- Proyecto academico con 0 descargas y 1 like en el momento de la consulta: mantenimiento y soporte no garantizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Scarbote/unpaired-text-to-image
-- Repositorio GitHub del proyecto: https://github.com/PhilV1tt/unpaired-text-to-image
-- Dataset MPI3D (Gondal et al., NeurIPS 2019): https://github.com/rr-learning/disentanglement_dataset
-- Dataset en Hugging Face: https://huggingface.co/datasets/waleedgondal/mpi3d
+- Repositorio en Hugging Face: https://huggingface.co/Scarbote/unpaired-text-to-image
+- Codigo, informe y evidencias: https://github.com/PhilV1tt/unpaired-text-to-image
+- Dataset MPI3D-real: https://huggingface.co/datasets/waleedgondal/mpi3d
+- Modelo base del LM: https://huggingface.co/Qwen/Qwen3.5-0.8B

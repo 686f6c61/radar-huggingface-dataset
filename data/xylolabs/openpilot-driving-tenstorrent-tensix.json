@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/openpilot-driving-Tenstorrent-Tensix",
   "created_at": "2026-12-03T07:32:30.000Z",
-  "updated_at": "2026-12-16T16:18:00.000Z",
+  "updated_at": "2026-12-23T23:16:13.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "ttnn",
-    "onnx",
     "tenstorrent",
     "tensix",
     "openpilot",
@@ -21,17 +20,15 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 19,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 364180480,
-  "storage_human": "364 MB",
+  "storage_bytes": 4500892807,
+  "storage_human": "4.5 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [
-    "onnx"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
@@ -41,5 +38,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "What Is Car Camping? Complete Beginner’s Guide (2026)",
+      "url": "https://tentexplorer.com/what-is-car-camping-guide/",
+      "snippet": "Sep 19, 2026 · What is car camping? It means driving to your campsite — no hiking required. Discover both definitions, essential …"
+    }
+  ]
 }

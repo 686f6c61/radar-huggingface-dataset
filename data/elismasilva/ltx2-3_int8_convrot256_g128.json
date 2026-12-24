@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "infersome/ltx2.3_int8_convrot256_g128",
+  "renamed_at": "2026-12-24T08:27:46.365Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Garlic LLM for PS4 es una aplicacion homebrew para PlayStation 4 que ejecuta modelos de lenguaje de forma completamente local y sin conexion a internet, aprovechando la GPU de la propia consola. El proyecto, desarrollado por garlic-llm (repositorio de Leonardo Alegria bajo GPLv3), empaqueta Qwen3.5-9B (cuantizado mayoritariamente a 4 bits) y Ternary Bonsai 2.5 27B (construido a partir de Qwen3.8-27B, con pesos ternarios) junto con modulos de voz: Chatterbox Multilingual y Chatterbox-Turbo para texto a voz, y Parakeet TDT 0.6B v3 y Nemotron 3.5 ASR para reconocimiento de voz.
+Garlic LLM for PS4 es una aplicacion homebrew para PlayStation 4 que ejecuta modelos de lenguaje de 9 y 27 mil millones de parametros directamente en la GPU de la consola, sin PC ni conexion a internet durante la inferencia. Desarrollada por el proyecto garlic-llm (Leonardo Alegria), integra Qwen3.5-9B (cuantizado mayoritariamente a 4 bits) y Ternary Bonsai 2.5 27B (pesos ternarios), ambos bajo licencia Apache-2.0, junto con modulos de voz: Chatterbox Multilingual/Turbo para texto a voz y Parakeet TDT 0.6B v3 y Nemotron 3.5 ASR para reconocimiento automatico del habla.
 
-El modelo base de generacion de texto es Qwen3.5-9B, un transformer denso de 9.000 millones de parametros con una ventana de contexto de 65.000 tokens en la variante 9B y 32.000 tokens en la variante 27B. La relevancia del proyecto es inusual: demuestra inferencia de LLM en hardware de consumo cerrado (una consola de 2013) con velocidades de hasta 41 tokens/s en PS4 base/Slim y hasta 60 tokens/s en PS4 Pro, ademas de dictado multilingue, conversacion por voz y ejecucion de codigo MicroPython generado por el modelo.
-
-La ficha describe el paquete tal como se distribuye en Hugging Face (30,6 GB de repositorio, tres paquetes .pkg de 6,0, 6,8 y 12,1 GB), no un modelo entrenado desde cero: se trata de una integracion de modelos preexistentes convertidos a formatos propietarios de la aplicacion. Creado el 11 de noviembre de 2026 y actualizado el 4 de diciembre de 2026, cuenta con 29 likes y 0 descargas en el momento de la consulta.
+El paquete se distribuye en tres variantes (9B, 27B y combinada) con tamanos de 6,0 GB, 6,8 GB y 12,1 GB respectivamente. La version 1.23 anade agentes que encadenan llamadas a herramientas a traves de una API compatible con OpenAI, modo Python con MicroPython ejecutado en la consola, modo de razonamiento (etiquetas think) y una interfaz web accesible desde el navegador de un telefono. Es relevante porque demuestra inferencia local de LLM sobre hardware de consumo de mas de una decada de antiguedad, con ventanas de 65K tokens (9B) y 32K tokens (27B) y velocidades de hasta 41-60 tokens/s en el modelo de 9B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.5-9B); pesos ternarios (Ternary Bonsai 2.5 27B) |
-| Parametros totales | 9.000 millones (9B) / 27.000 millones (27B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.000 tokens (9B) / 32.000 tokens (27B) |
-| Tipos de cuantizacion | 4 bits mayoritariamente (9B); ternaria segun publicacion original (27B) |
-| Idiomas soportados | en, es, pt, ru, it, fr, de, ar, ja (voz); texto segun Qwen3.5-9B |
-| Licencia | Mixta: codigo GPLv3, Qwen3.5-9B Apache-2.0, Ternary Bonsai 2.5 27B Apache-2.0, Chatterbox MIT, Parakeet CC-BY-4.0, Nemotron OpenMDW-1.1 |
-| Formato de pesos | Formatos propietarios de la aplicacion (no compatibles con otros runtimes); paquetes .pkg |
-| Tamano del repositorio | 30,6 GB |
-| Version | 1.22 |
-| Requisitos de consola | PS4, PS4 Slim o PS4 Pro con GoldHEN (firmware 9.00 a 14.02) |
-| Espacio libre | 6 GB (9B), 7 GB (27B), 12 GB (ambos), el doble si se copia el paquete al disco interno |
+| Arquitectura | Transformer (Qwen3.5-9B y Ternary Bonsai 2.5 27B derivado de Qwen3.8-27B) |
+| Parametros totales | 9B (modelo 9B) / 27B (modelo 27B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65K tokens (9B) / 32K tokens (27B) |
+| Tipos de cuantizacion | 4 bits mayoritariamente (9B); pesos ternarios (27B) |
+| Idiomas soportados | en, es, pt, ru, it, fr, de, ar, ja (chat y voz); dictado en 25 idiomas europeos via Parakeet y ar, ja, ko, zh, tr, vi via Nemotron |
+| Licencia | Mixta: codigo de la app GPLv3; Qwen3.5-9B Apache-2.0; Ternary Bonsai 2.5 27B Apache-2.0; Chatterbox MIT; Parakeet TDT 0.6B v3 CC-BY-4.0; Nemotron 3.5 ASR OpenMDW-1.1 |
+| Formato de pesos | Formato propio de la app (no reutilizable en otros runtimes); paquetes .pkg de PS4 |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena modelos nuevos: integra y convierte modelos existentes. El motor de texto principal es Qwen3.5-9B de Alibaba Qwen, un transformer denso de 9.000 millones de parametros con pesos cuantizados mayoritariamente a 4 bits para caber en el presupuesto de memoria de la PS4. La segunda opcion es Ternary Bonsai 2.5 27B, de Prism ML, construido a partir de Qwen3.8-27B de Alibaba Cloud y distribuido con pesos ternarios tal como se publicaron, creado con la herramienta Bonsai de Prism ML. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, ya que el autor no la incluye en la model card.
+El proyecto reutiliza modelos preentrenados existentes y los convierte al formato propio de la aplicacion, que no es compatible con otros runtimes. Qwen3.5-9B (Alibaba Qwen) se cuantiza mayoritariamente a 4 bits para caber en la memoria de la PS4; Ternary Bonsai 2.5 27B (Prism ML, derivado de Qwen3.8-27B de Alibaba Cloud) conserva sus pesos ternarios tal como se publicaron. El autor no documenta en la model card detalles de entrenamiento propio, numero de tokens, composicion del dataset ni procesos de RLHF o DPO para estos modelos.
 
-La innovacion tecnica del paquete es de despliegue, no de entrenamiento: la aplicacion convierte todos los modelos a formatos propios, ejecuta la inferencia en la GPU de la consola y anade capas de voz (Chatterbox para sintesis, Parakeet y Nemotron para reconocimiento), un modo Python que escribe MicroPython y lo ejecuta en la consola, y un modo de razonamiento previo a la respuesta desactivado por defecto. La velocidad medida es de hasta 41 tokens/s en texto y hasta 49 tokens/s en codigo con el 9B en PS4 base/Slim, y hasta 17 tokens/s con el 27B; en PS4 Pro el 9B alcanza 60 tokens/s en el modo nativo de la consola y el 27B unos 20 tokens/s.
+Los componentes auxiliares son Chatterbox Multilingual y Chatterbox-Turbo (Resemble AI) para texto a voz, Parakeet TDT 0.6B v3 (NVIDIA) para transcripcion en 25 idiomas europeos y Nemotron 3.5 ASR (NVIDIA) para arabe, japones, coreano, chino, turco y vietnamita. La aplicacion expone un modo de razonamiento opcional (etiquetas think, desactivado por defecto), un modo Python en el que el modelo escribe MicroPython y la consola lo ejecuta (solo en el 9B) y una API compatible con OpenAI que soporta encadenamiento de herramientas; la version 1.23 reduce la latencia de los agentes porque cada paso lee unicamente lo nuevo del contexto.
 
 ## Capacidades
 
-- Generacion de texto conversacional con Qwen3.5-9B (hasta 41 tokens/s, 65K de contexto) y con Ternary Bonsai 2.5 27B (hasta 17 tokens/s, 32K de contexto).
-- Razonamiento previo a la respuesta mediante modo think, desactivado por defecto.
-- Generacion de codigo y ejecucion del mismo: el 9B escribe MicroPython y la consola lo ejecuta (modo Python, solo en el 9B).
-- Conversacion por voz con Chatterbox Multilingual y Chatterbox-Turbo en ingles, espanol, portugues, ruso, italiano, frances, aleman, arabe y japones (solo el 9B).
-- Dictado mediante Parakeet TDT 0.6B v3 en 25 idiomas europeos y Nemotron 3.5 ASR en arabe, japones, coreano, chino, turco y vietnamita.
-- Servidor de chat web accesible desde el navegador de un movil en la direccion de la consola.
-- API compatible con OpenAI, con soporte de herramientas (tool calling).
-- Interfaz configurable: idioma de la interfaz y del dictado, 16 temas de color, instrucciones iniciales del sistema, duracion del razonamiento, modo PS4 Pro.
-- El modelo 27B escucha (dictado) pero no habla ni ejecuta Python.
+- Generacion de texto y chat en 9 idiomas (en, es, pt, ru, it, fr, de, ar, ja).
+- Modo de razonamiento previo a la respuesta mediante etiquetas think (desactivado por defecto; en el 27B mejora la resolucion de problemas de matematicas y codigo).
+- Conversacion por voz en 9 idiomas con Chatterbox (solo en el paquete de 9B).
+- Dictado/transcripcion automatica del habla con Parakeet TDT 0.6B v3 (25 idiomas europeos) y Nemotron 3.5 ASR (ar, ja, ko, zh, tr, vi).
+- Modo Python: el 9B escribe MicroPython y la consola lo ejecuta.
+- Llamadas a herramientas (tool calling) mediante API compatible con OpenAI, con soporte de agentes que encadenan multiples pasos.
+- Interfaz web de chat accesible desde el navegador de un telefono en la direccion de la consola.
+- Ajustes en la aplicacion: idioma de interfaz y dictado, 16 temas de color, instrucciones de sistema, duracion del razonamiento, modo PS4 Pro y memoria extra en PS4 estandar.
 
 ## Casos de uso
 
-- Asistente conversacional offline en el salon: la aplicacion se instala como homebrew y funciona sin PC ni internet, con lo que se puede mantener una conversacion multi-turno de hasta 65K tokens con el 9B sin depender de servicios en la nube.
-- Dictado multilingue en la consola: Parakeet TDT 0.6B v3 cubre 25 idiomas europeos y Nemotron 3.5 ASR anade arabe, japones, coreano, chino, turco y vietnamita, util para transcribir notas de voz o entradas de texto sin teclado.
-- Practica de conversacion hablada en nueve idiomas: la combinacion de Chatterbox (texto a voz) y el dictado permite mantener dialogos hablados en ingles, espanol, portugues, ruso, italiano, frances, aleman, arabe y japones, adecuado para aprendizaje de idiomas.
-- Prototipado de scripts en MicroPython: el 9B escribe codigo y la consola lo ejecuta directamente, lo que sirve para experimentar con automatizacion o calculo sin salir del entorno de la consola.
-- Servidor de chat para dispositivos de la red local: al abrir la direccion de la consola en el navegador de un movil se accede a un chat web; la API compatible con OpenAI permite conectar clientes y herramientas existentes.
-- Evaluacion de modelos en hardware restringido: investigadores pueden comparar el rendimiento del 9B cuantizado a 4 bits y del 27B ternario en la misma GPU de consola, con velocidades de 41-60 tokens/s y 17-20 tokens/s respectivamente.
-- Uso educativo y de demostracion: el paquete con ambos modelos (12,1 GB) permite alternar entre ellos desde Ajustes, util para talleres sobre inferencia local y cuantizacion.
+- Asistente de chat local sin conexion: ejecutar Qwen3.5-9B en una PS4 con GoldHEN permite conversaciones privadas e itinerantes sin depender de la nube, con un contexto de 65K tokens para hilos largos.
+- Dictado y transcripcion multilingue: usar Parakeet TDT 0.6B v3 para transcribir audio en 25 idiomas europeos o Nemotron 3.5 ASR para arabe, japones, coreano, chino, turco y vietnamita en entornos sin PC.
+- Conversacion manos libres con voz: el paquete de 9B combina reconocimiento de voz, generacion de texto y sintesis con Chatterbox en 9 idiomas, adecuado para interaccion por voz en salones o entornos domoticos.
+- Agentes con herramientas sobre LAN: exponer la API compatible con OpenAI para que un cliente externo en la red local encadene llamadas y automatice tareas con multiples pasos, aprovechando la lectura incremental de contexto de la version 1.23.
+- Aprendizaje y automatizacion con MicroPython: el 9B genera scripts de MicroPython que la PS4 ejecuta, util para experimentar con automatizacion y educacion en programacion sin ordenador.
+- Razonamiento matematico y de codigo offline: usar Ternary Bonsai 2.5 27B con modo think activado para resolver problemas de mayor complejidad que el 9B, con 32K tokens de contexto, a cambio de menor velocidad.
+- Evaluacion de hardware limitado para investigacion: medir rendimiento de inferencia ternaria y cuantizada a 4 bits en una GPU antigua (<2 TFLOPS efectivos) como estudio de caso de LLM en hardware marginal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta velocidades de inferencia medidas en consola:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Unicamente se reportan velocidades de inferencia:
 
-| Metrica | 9B (PS4 base/Slim) | 9B (PS4 Pro) | 27B (PS4 base/Slim) | 27B (PS4 Pro) |
-|---|---|---|---|---|
-| Texto | hasta 41 tokens/s | hasta 60 tokens/s | hasta 17 tokens/s | unos 20 tokens/s |
-| Codigo | hasta 49 tokens/s | no disponible | no aplica (sin modo Python) | no aplica |
-| Contexto | 65K tokens | 65K tokens | 32K tokens | 32K tokens |
+| Modelo | Velocidad (PS4 base/Slim) | Velocidad (PS4 Pro) | Contexto |
+|---|---|---|---|
+| Qwen3.5-9B | hasta 41 tokens/s (49 en codigo) | hasta 60 tokens/s en modo nativo | 65K tokens |
+| Ternary Bonsai 2.5 27B | hasta 17 tokens/s | hasta 20 tokens/s | 32K tokens |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: PlayStation 4, PS4 Slim o PS4 Pro con GoldHEN, en firmware 9.00, 9.04, 11.00, 11.52, 12.02, 12.50, 13.50, 13.52, 14.00 o 14.02.
-- Espacio en disco: 6 GB para el paquete 9B, 7 GB para el 27B y 12 GB para el paquete con ambos; el doble si se copia el paquete al disco interno antes de instalar.
-- VRAM: no disponible como cifra; la inferencia usa la GPU de la consola y los pesos del 9B estan cuantizados mayoritariamente a 4 bits.
-- GPU de PC: no aplica; los pesos estan en formatos propios y no son utilizables con otros runtimes (vLLM, llama.cpp, Ollama, TGI no son opciones de despliegue para este paquete).
-- Despliegue: instalacion del paquete .pkg mediante Settings > Debug Settings > Game > Package Installer; actualizacion instalando el paquete nuevo sobre el anterior.
-- Latencia y throughput: los indicados en la tabla de rendimiento; medidos en PS4 base/Slim y PS4 Pro.
+- Hardware objetivo: PlayStation 4, PS4 Slim o PS4 Pro con GoldHEN (firmware 9.00, 9.04, 11.00, 11.52, 12.02, 12.50, 13.50, 13.52, 14.00 y 14.02).
+- Almacenamiento: aproximadamente 6 GB libres para el 9B, 7 GB para el 27B y 12 GB para el paquete combinado; el doble si se copia el paquete al disco de la consola antes de instalarlo.
+- VRAM: la GPU de la PS4 (GCN de generacion dedicada, con memoria unificada) aloja el modelo cuantizado a 4 bits o ternario directamente; no se ofrece cifra explicita de VRAM porque la arquitectura es de memoria compartida.
+- No aplica a GPU de PC (RTX, A100, H100) porque los pesos estan en el formato propio de la aplicacion, no en safetensors ni GGUF.
+- Opciones de despliegue: exclusivamente instalacion del paquete .pkg en PS4 mediante Settings -> Debug Settings -> Game -> Package Installer; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 41 tokens/s (9B) y 17 tokens/s (27B) en PS4 base/Slim; 60 tokens/s (9B) y 20 tokens/s (27B) en PS4 Pro; la version 1.23 acelera un 25 % las prompts largas del 27B en PS4 estandar.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de benchmarks ni de otros proyectos de inferencia de LLM en consola que permitan una comparacion rigurosa de parametros, contexto, rendimiento y licencia.
+No hay modelos estrictamente comparables en el mismo nicho (LLM offline en consola domestica), por lo que se compara con el modelo base y su alternativa:
+
+| Aspecto | Garlic LLM 9B (Qwen3.5-9B cuantizado) | Garlic LLM 27B (Ternary Bonsai 2.5 27B) | Qwen3.5-9B original |
+|---|---|---|---|
+| Parametros | 9B | 27B | 9B |
+| Contexto | 65K tokens | 32K tokens | no disponible |
+| Velocidad en PS4 | 41-60 tokens/s | 17-20 tokens/s | no aplica (no ejecuta en PS4) |
+| Razonamiento y codigo (modo think) | Basico | Superior | no disponible |
+| Voz (TTS) | Si (Chatterbox) | No | No |
+| Modo Python | Si | No | No |
+| Licencia | Apache-2.0 (modelo) + GPLv3 (app) | Apache-2.0 (modelo) + GPLv3 (app) | Apache-2.0 |
+| Disponibilidad | Paquete .pkg (6,0 GB) | Paquete .pkg (6,8 GB) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los pesos estan convertidos a formatos propietarios de la aplicacion y no son utilizables con otros runtimes; el paquete no sirve como modelo generico fuera de la PS4.
-- Requiere una consola con GoldHEN y un firmware concreto; no funciona en hardware sin jailbreak ni en otras plataformas.
-- El 27B no habla ni ejecuta Python; solo el 9B ofrece conversacion por voz y modo Python.
-- El modo think esta desactivado por defecto y aumenta la latencia; el 27B razona mejor pero a menor velocidad (hasta 17 tokens/s en PS4 base/Slim).
-- No se han publicado datos de sesgos, tasas de alucinacion ni evaluaciones de calidad en la informacion disponible; deben asumirse los sesgos y riesgos de los modelos base (Qwen3.5-9B, Qwen3.8-27B).
-- La licencia es mixta: el codigo de la aplicacion es GPLv3, pero cada modelo conserva su licencia (Apache-2.0, MIT, CC-BY-4.0, OpenMDW-1.1); el uso comercial exige revisar cada una por separado.
-- El proyecto no esta afiliado ni respaldado por Sony Interactive Entertainment; PlayStation y PS4 son marcas de sus propietarios.
-- El repositorio de Hugging Face registra 0 descargas en la fecha de consulta, por lo que no hay evidencia de adopcion ni de incidencias reportadas por terceros.
+- Los pesos estan en el formato propietario de la aplicacion y no son utilizables en otros runtimes; no existe version en safetensors ni GGUF en este repositorio.
+- Requiere GoldHEN y firmware especificos en la PS4; no es una aplicacion oficial y esta expresamente desvinculada de Sony Interactive Entertainment.
+- La licencia es mixta: el codigo de la app es GPLv3, lo que impone obligaciones de copyleft si se redistribuye; cada modelo conserva su licencia (Apache-2.0, MIT, CC-BY-4.0, OpenMDW-1.1).
+- Riesgo de alucinacion inherente a los LLM de 9B y 27B cuantizados, agravado por la cuantizacion a 4 bits en el 9B; no hay datos de evaluacion que cuantifiquen la degradacion.
+- El model 27B no dispone de voz ni de ejecucion de Python; solo el paquete de 9B las incluye.
+- En PS4 estandar y Slim existen problemas historicos de congelacion tras cerrar la app y de memoria insuficiente, mitigados en 1.23 con los ajustes Quit Garlic y Extra memory.
+- El soporte de idiomas del chat (9 idiomas) es menor que el del dictado (25 idiomas europeos mas arabe, japones, coreano, chino, turco y vietnamita); la combinacion de voz y dictado depende de los modelos auxiliares incluidos.
+- El modo think viene desactivado por defecto y, con el 27B, reduce la velocidad de forma apreciable; las cifras de throughput solo se reportan para PS4 base/Slim y Pro, no para modelos Slim alternativos.
+- Los resultados de busqueda web disponibles tratan sobre la planta de ajo y no guardan relacion con el modelo; no se ha podido enriquecer la ficha con fuentes externas adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/garlic-llm/garlic-llm-ps4
-- Sitio web: https://garlicllm.dev
+- Web oficial: https://garlicllm.dev
 - Codigo fuente (GPLv3): https://github.com/leonardo-alegria/garlic-llm
-- Modelo base de texto: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo ternario: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Reconocimiento de voz: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Reconocimiento de voz en streaming: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Modelo base 9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base 27B: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- ASR Parakeet: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- ASR Nemotron: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Repositorios de referencia (Chatterbox de Resemble AI y Qwen): no disponibles en la informacion proporcionada.

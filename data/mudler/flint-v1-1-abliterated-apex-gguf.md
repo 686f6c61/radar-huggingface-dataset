@@ -2,97 +2,114 @@
 
 ## Resumen
 
-Flint-v1.1-abliterated-APEX-GGUF es una coleccion de cuantizaciones GGUF del modelo Flint v1.1 abliterado, un Mixture-of-Experts (MoE) de 39.800 millones de parametros totales y aproximadamente 2.500 millones de parametros activos por token, desarrollado originalmente por Recursive (RecursiveSI) y modificado por orcarouter para eliminar el comportamiento de rechazo (abliteration). Las cuantizaciones las produce el equipo de LocalAI, liderado por mudler, mediante la tecnica APEX (Adaptive Precision for EXpert Models), que asigna distinta precision a cada tensor segun su rol y posicion en la red.
+Flint-v1.1-abliterated-APEX-GGUF es la distribucion cuantizada en formato GGUF del modelo Flint v1.1 en su variante abliterated (sin mecanismos de rechazo), publicada por el equipo de LocalAI bajo el usuario mudler. Flint 1.1 es un modelo Mixture-of-Experts orientado a agentes de programacion, desarrollado originalmente por Recursive, con 39,8 mil millones de parametros totales y aproximadamente 2,5 mil millones activos por token. Esta publicacion aplica la metodologia APEX (Adaptive Precision for EXpert Models) para cuantizar el modelo base `orcarouter/Flint-v1.1-abliterated`, que a su vez es una modificacion de terceros de `RecursiveSI/flint-v1.1`.
 
-El modelo esta disenado especificamente para agentes de programacion (coding agents), con una ventana de contexto de 262.144 tokens y un modo de razonamiento previo a la respuesta. La relevancia de esta publicacion radica en que permite ejecutar un MoE de casi 40.000 millones de parametros en hardware de consumo gracias a la compresion selectiva de los expertos enrutados, que son la mayor parte de los pesos pero solo activan una fraccion por token.
+La relevancia de esta ficha radica en que ofrece ocho niveles de cuantizacion (desde 12,42 GB hasta 28,60 GB) que permiten ejecutar un MoE de casi 40B en hardware de consumo y estaciones de trabajo, manteniendo una ventana de contexto de 262.144 tokens. La cuantizacion APEX diferencia por rol de tensor y posicion de capa: los expertos enrutados, que concentran la mayor parte de los pesos pero solo activan unos pocos por token, se comprimen con mayor agresividad, mientras que las primeras y ultimas capas y el experto compartido conservan mayor precision.
 
-Es importante senalar que el autor declara explicitamente que se trata de un "preview sin evaluar": no se han realizado mediciones de perplejidad, divergencia KL ni benchmarks sobre estos ficheros. La unica validacion es un smoke test con un prompt corto sobre dispersion atmosferica para comprobar que los ficheros cargan y generan texto coherente.
+Es importante senalar que estos archivos son una vista previa no evaluada: el autor no ha publicado medidas de perplejidad, KL ni benchmarks. El unico control realizado fue una prueba de carga y generacion de texto coherente con un prompt corto sobre dispersion atmosferica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion de ventana deslizante e hibrida |
-| Parametros totales | 39.785.287.456 (~39,8 B) |
-| Parametros activos | ~2,5 B por token |
+| Arquitectura | Transformer Mixture-of-Experts con atencion de ventana deslizante y capas de atencion completa intercaladas |
+| Parametros totales | 39.785.287.456 (aprox. 39,8B) |
+| Parametros activos | Aprox. 2,5B por token |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | IQ4_XS, Q5_K, Q4_K, Q3_K, IQ2_S, IQ2_XXS (variantes con y sin imatrix) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | IQ4_XS, Q5_K, Q4_K, Q3_K, IQ2_S, IQ2_XXS (segun tier); variantes con imatrix APEX v2 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); pesos originales en BF16 |
+| Formato de pesos | GGUF (un archivo por tier) |
+
+Detalle de los archivos publicados:
+
+| Archivo | Tamano | Descripcion |
+|---|---|---|
+| Flint-v1.1-abliterated-APEX-Quality.gguf | 24,99 GB | Expertos de capas intermedias en IQ4_XS |
+| Flint-v1.1-abliterated-APEX-I-Quality.gguf | 24,99 GB | Igual que Quality, con imatrix |
+| Flint-v1.1-abliterated-APEX-Balanced.gguf | 28,60 GB | Expertos de capas intermedias en Q5_K; el tier mas grande |
+| Flint-v1.1-abliterated-APEX-I-Balanced.gguf | 28,60 GB | Igual que Balanced, con imatrix |
+| Flint-v1.1-abliterated-APEX-Compact.gguf | 18,47 GB | Expertos en Q4_K y Q3_K |
+| Flint-v1.1-abliterated-APEX-I-Compact.gguf | 18,47 GB | Igual que Compact, con imatrix |
+| Flint-v1.1-abliterated-APEX-I-Mini.gguf | 14,84 GB | Expertos en Q3_K e IQ2_S; solo con imatrix |
+| Flint-v1.1-abliterated-APEX-I-Nano.gguf | 12,42 GB | Expertos IQ2 hasta IQ2_XXS; el mas pequeno, solo con imatrix |
 
 ## Arquitectura y entrenamiento
 
-Flint 1.1 es un transformer MoE de 49 capas. Las dos primeras capas son densas y el resto contienen 256 expertos enrutados con 6 activos por token, mas un experto compartido. La mayoria de las capas de atencion emplean ventana deslizante, intercalando una capa de atencion completa a intervalos regulares para preservar el contexto global. El modelo razona antes de responder, por lo que requiere un limite de tokens generoso para aprovechar su modo de pensamiento.
+Flint 1.1 consta de 49 capas: las dos primeras son densas y el resto emplea 256 expertos enrutados con 6 activos por token, mas un experto compartido. La mayoria de capas de atencion usan ventana deslizante, con una capa de atencion completa a intervalos regulares. El modelo razona antes de responder, por lo que requiere un limite de tokens generosos. El autor de la ficha original recomienda consultar la model card de `RecursiveSI/flint-v1.1` para las recomendaciones de muestreo y resultados publicados por los autores.
 
-La tecnica APEX, aplicada en estas cuantizaciones, explota la estructura del MoE: los expertos enrutados concentran la mayor parte de los pesos pero solo unos pocos se activan por token, de modo que toleran menor precision. APEX mantiene mayor precision en las capas primera y ultima, comprime mas agresivamente las capas intermedias, conserva el experto compartido en alta precision y aplica el mismo gradiente a la atencion. Las variantes con prefijo `I-` usan cuantizacion guiada por imatrix.
-
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La variante abliterated fue publicada por orcarouter como modificacion de terceros de RecursiveSI/flint-v1.1; el equipo de LocalAI solo cuantizo y no realizo ni evaluo la modificacion subyacente.
+Sobre el entrenamiento no se dispone de informacion en la documentacion proporcionada: no se detallan el numero de tokens, la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO. La cuantizacion APEX se aplico sobre una conversion a BF16 de los pesos de `orcarouter/Flint-v1.1-abliterated`, no sobre los pesos originales sin modificar de Flint. La metodologia APEX ajusta la precision por rol de tensor y posicion de capa: las capas primera y ultima mantienen mayor precision, las intermedias se comprimen mas, el experto compartido se conserva en alta precision y la atencion sigue el mismo gradiente. Los archivos con prefijo `I-` incorporan una imatrix APEX v2 para guiar la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento previo a la respuesta.
-- Programacion y asistencia a agentes de codigo, proposito principal declarado del modelo.
-- Capacidad de razonamiento extendido gracias a los 262.144 tokens de contexto.
-- Soporte de plantillas de chat mediante `--jinja` en llama.cpp.
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
-- Capacidades multilingues: no disponible (los idiomas no estan declarados en la ficha).
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Vision, audio: no disponible.
+- Generacion de texto conversacional y de codigo, con enfoque en agentes de programacion.
+- Razonamiento previo a la respuesta (modo de pensamiento implicito en el modelo, que alarga la salida).
+- Ventana de contexto de 262.144 tokens, adecuada para repositorios y conversaciones extensas.
+- Soporte de arquitectura MoE con activacion dispersa: 6 de 256 expertos por token.
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Soporte de tool calling y function calling: no documentado explicitamente en la model card.
+- Capacidades de agente y razonamiento multi-paso: el modelo esta disenado para agentes de codigo, aunque no se detallan mecanismos especificos.
+- Variante abliterated: se eliminan o atenuan los mecanismos de rechazo del modelo original, por lo que reduce negativas a peticiones.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Agentes de programacion autonoma: el modelo puede mantener tareas de refactorizacion o depuracion multi-paso apoyandose en su ventana de 262.144 tokens y su modo de razonamiento previo, lo que permite analizar repositorios completos en una sola sesion.
-- Asistente de codigo en IDE o CLI: integrable mediante llama.cpp o LocalAI, ofrece generacion y explicacion de codigo con contexto amplio para proyectos medianos.
-- Analisis de bases de codigo extensas: la ventana de contexto permite cargar multiples ficheros y trazar dependencias entre modulos sin truncar.
-- Despliegue local en estaciones de trabajo: las variantes Compact, Mini y Nano (12,4-18,5 GB) permiten ejecutar el modelo en equipos con 16-24 GB de VRAM o memoria unificada, sin depender de la nube.
-- Prototipado de pipelines de agentes: la compatibilidad con endpoints y con LocalAI facilita montar servicios de inferencia autoalojados para pruebas de agentes.
-- Investigacion sobre abliteration: util para estudiar el comportamiento de modelos sin rechazo en entornos controlados de evaluacion de sesgos y seguridad.
-- Servicio de generacion de texto autoalojado: con la variante Balanced (28,6 GB) se obtiene un equilibrio entre calidad y huella de memoria para despliegues en servidores con una sola GPU.
+- Asistentes de programacion integrados en el IDE: el modelo puede mantener contexto de un repositorio completo gracias a los 262.144 tokens de ventana y generar codigo con razonamiento previo; su tamano activo de 2,5B permite respuestas con latencia razonable en hardware local.
+- Revision de codigo en pipelines de CI/CD: la ventana larga permite analizar diffs extensos y multiples archivos en una misma peticion, y el formato GGUF se integra con llama-server para exponer una API compatible con OpenAI.
+- Agentes autonomos de refactorizacion: la arquitectura MoE ofrece capacidad de modelo de ~40B con coste computacional de ~2,5B activos, lo que facilita ciclos iterativos multi-paso sin agotar presupuesto de inferencia.
+- Entornos de desarrollo con privacidad estricta (on-premise): al ejecutarse con llama.cpp o LocalAI sobre hardware local (por ejemplo, una DGX Spark con 122 GB de memoria unificada), permite procesar codigo propietario sin salir de la red corporativa.
+- Generacion de documentacion tecnica a partir de codigo fuente: la combinacion de contexto largo y capacidades de texto permite resumir modulos y APIs extensas en una sola pasada.
+- Prototipado de asistentes conversacionales sin filtros de contenido: la variante abliterated esta pensada para casos donde se requiere reducir rechazos en dominios como investigacion de seguridad o red teaming, con licencia Apache 2.0 que permite uso comercial.
+- Evaluacion de cuantizaciones en investigacion: los ocho tiers permiten estudiar el compromiso entre tamano (12,42 GB a 28,60 GB) y calidad de generacion en modelos MoE, aunque el propio autor advierte que no se han medido metricas de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se han ejecutado mediciones de perplejidad, divergencia KL ni benchmarks sobre estos ficheros, y que la unica prueba realizada es un smoke test de coherencia con un prompt corto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ha ejecutado ninguna medida de perplejidad, KL ni benchmark, y que el unico control realizado fue una prueba de generacion de texto coherente con un prompt corto sobre dispersion atmosferica. El autor remite a la model card de `RecursiveSI/flint-v1.1` para los resultados y recomendaciones de muestreo del modelo original.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun variante (tamano del fichero GGUF): Nano 12,42 GB; Mini 14,84 GB; Compact 18,47 GB; Quality 24,99 GB; Balanced 28,60 GB.
-- Para cargar completamente en GPU se necesita VRAM igual o superior al tamano del fichero mas el overhead de contexto KV; con 262.144 tokens de contexto el coste de KV cache es significativo y conviene reducirlo en configuraciones ajustadas.
-- GPU recomendadas: H100/H200 o A100 para despliegues con contexto completo; RTX 4090 (24 GB) para variantes Compact o Quality con contexto moderado; RTX 3090/4080 para variantes Mini o Nano.
-- Cabe en GPU de consumo: si, las variantes Nano, Mini y Compact en tarjetas de 16-24 GB; Quality y Balanced requieren 24-32 GB o descarga parcial a CPU.
-- El autor dispone de una NVIDIA DGX Spark (122 GB de memoria unificada) para pruebas de MoE de 30-50 B.
-- Opciones de despliegue: llama.cpp (build b11803 o superior), llama-server, LocalAI 5.1.1 o superior, y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible; no se han publicado mediciones.
+- VRAM estimada para inferencia: entre 12,42 GB (tier Nano) y 28,60 GB (tier Balanced) de pesos, mas la memoria adicional para el contexto KV, cuya magnitud exacta no esta disponible en la informacion proporcionada.
+- GPU recomendadas: el autor ha probado la cuantizacion con `llama-cli` y `llama-server` en CPU para los archivos sin imatrix y en GPU para los archivos `I-`. No se indican modelos concretos de GPU; si se menciona la NVIDIA DGX Spark (122 GB de memoria unificada) como hardware local del cuantizador, capaz de alojar MoE de clase 30-50B.
+- Cabe en GPU de consumo: los tiers Nano (12,42 GB), Mini (14,84 GB) y Compact (18,47 GB) pueden caber en tarjetas de 16-24 GB de VRAM, como una RTX 4090, sujeto al espacio del contexto KV.
+- Opciones de despliegue: llama.cpp (requiere build b11803 o posterior; las pruebas se hicieron con `b12973-59b716523`) mediante llama-cli y llama-server con `-ngl 99 --jinja`; LocalAI 5.1.1 o posterior, que integra un llama.cpp con soporte para esta arquitectura.
+- Latencia y throughput estimados: no disponibles.
+
+Comando de ejemplo proporcionado por el autor:
+
+```bash
+llama-cli -m Flint-v1.1-abliterated-APEX-Balanced.gguf -p "Your prompt" -ngl 99 --jinja
+```
+
+```bash
+local-ai run huggingface://mudler/Flint-v1.1-abliterated-APEX-GGUF/Flint-v1.1-abliterated-APEX-Balanced.gguf
+```
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Flint-v1.1-abliterated APEX (este) | ~39,8 B | ~2,5 B | 262.144 | Apache 2.0 | GGUF |
-| Flint v1.1 (base, RecursiveSI) | ~39,8 B | ~2,5 B | 262.144 | Apache 2.0 | BF16 / safetensors |
-| orcarouter/Flint-v1.1-abliterated | ~39,8 B | ~2,5 B | 262.144 | Apache 2.0 | BF16 |
-
-No se dispone de datos de rendimiento comparado con otras familias de modelos en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo.
+| Flint-v1.1-abliterated-APEX-GGUF (esta ficha) | 39,8B | Aprox. 2,5B | 262.144 | Apache 2.0 | Cuantizacion APEX en GGUF, 8 tiers de 12,42 a 28,60 GB; sin benchmarks publicados |
+| RecursiveSI/flint-v1.1 | No disponible | No disponible | No disponible | Apache 2.0 (según la ficha: "as for the upstream model") | Modelo original de Recursive; la model card remite a el para benchmarks y recomendaciones de muestreo |
+| orcarouter/Flint-v1.1-abliterated | No disponible | No disponible | No disponible | Apache 2.0 | Variante abliterated de terceros; origen de los pesos cuantizados en esta publicacion |
+| Otras alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se proporcionan datos de modelos comparables en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Preview sin evaluar: no hay perplejidad, KL ni benchmarks; la calidad real de las cuantizaciones no esta medida y los nombres de los tiers (Quality, Balanced, etc.) no implican un ranking de calidad.
-- La variante abliterated elimina el comportamiento de rechazo, lo que puede aumentar el riesgo de generar contenido danino o inapropiado; requiere filtros y politicas de uso en produccion.
-- Riesgo de alucinacion inherente a los modelos generativos, no cuantificado en esta publicacion.
-- Idiomas soportados no declarados; el rendimiento en castellano no esta verificado.
-- El modo de razonamiento previo consume tokens adicionales; con limites de generacion bajos puede producir respuestas truncadas.
-- La cuantizacion agresiva de expertos (IQ2_XXS en Nano) puede degradar la coherencia y la capacidad de codigo respecto al modelo BF16.
-- El contexto completo de 262.144 tokens exige una KV cache grande; en GPUs de consumo conviene reducirlo.
-- Requiere llama.cpp b11803 o superior; versiones anteriores no soportan la arquitectura.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre los ficheros cuantizados.
+- Archivos no evaluados: la model card advierte que no se han realizado medidas de perplejidad, KL ni benchmarks; solo una prueba de generacion con un prompt corto.
+- La variante abliterated elimina o reduce los mecanismos de rechazo: puede producir contenido sensible que el modelo original rechazaria; el cuantizador (LocalAI) no realizo ni evaluo la modificacion subyacente.
+- Sesgos conocidos: no disponibles en la documentacion proporcionada.
+- Riesgo de alineacion heredado: al proceder de una modificacion de terceros sobre un modelo tambien cuantizado por terceros, la cadena base -> abliterated -> GGUF introduce dos capas de cambios no auditadas por el autor original.
+- Requiere versiones recientes de las herramientas: llama.cpp build b11803 o posterior y LocalAI 5.1.1 o posterior para el soporte de arquitectura.
+- Los tiers con prefijo `I-` (imatrix) solo existen en las variantes I-* para Mini y Nano; los tiers sin imatrix no estan disponibles para Mini ni Nano.
+- Limite de contexto: aunque la ventana es de 262.144 tokens, la memoria KV adicional puede hacer inviable truncar el contexto completo en GPUs de consumo.
+- Idiomas soportados no documentados: no se puede asumir cobertura multilingue sin verificacion.
+- En la model card se incluyen enlaces de donacion (Patreon, Buy Me a Coffee, GitHub Sponsors) que no forman parte tecnica del modelo; se recomienda tratarlos como contenido promocional del autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mudler/Flint-v1.1-abliterated-APEX-GGUF
-- Modelo base abliterated: https://huggingface.co/orcarouter/Flint-v1.1-abliterated
-- Modelo original Flint v1.1: https://huggingface.co/RecursiveSI/flint-v1.1
+- Modelo base (abliterated): https://huggingface.co/orcarouter/Flint-v1.1-abliterated
+- Revision concreta del modelo base citada en la card: https://huggingface.co/orcarouter/Flint-v1.1-abliterated/tree/4a3ea86e16cbad88720f3ab0cb83c35b9ad50d00
+- Modelo original de Recursive: https://huggingface.co/RecursiveSI/flint-v1.1
 - Proyecto APEX: https://github.com/localai-org/apex-quant
 - LocalAI: https://github.com/mudler/LocalAI
-- Patreon del autor: https://www.patreon.com/cw/mudler
-- Buy Me a Coffee: https://www.buymeacoffee.com/mudler
-- GitHub Sponsors: https://github.com/sponsors/mudler

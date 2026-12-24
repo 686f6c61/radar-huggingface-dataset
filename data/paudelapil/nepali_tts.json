@@ -5,7 +5,7 @@
   "author": "paudelapil",
   "url": "https://huggingface.co/paudelapil/nepali_tts",
   "created_at": "2026-12-19T08:11:50.000Z",
-  "updated_at": "2026-12-19T08:18:04.000Z",
+  "updated_at": "2026-12-24T04:08:48.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 39757776,
   "parameters_human": "39.8M",

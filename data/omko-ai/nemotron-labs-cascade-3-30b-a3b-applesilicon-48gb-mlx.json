@@ -29,11 +29,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 105,
   "trending_score": 0,
   "parameters": 31577940288,
   "parameters_human": "31.58B",
-  "storage_bytes": 27920065355,
+  "storage_bytes": 27919947654,
   "storage_human": "27.9 GB",
   "context_length": null,
   "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",

@@ -1,109 +1,97 @@
 # infosave/Qwen3.8-Flash-Next-Fast-Code-cmf
 
 ## Resumen
+`infosave/Qwen3.8-Flash-Next-Fast-Code-cmf` es una cuantización especializada para generación de código del modelo `Qwen/Qwen3.8-Flash-Next`, publicada por el usuario infosave. Se distribuye en formato CMF (un único archivo de 66,8 GB), un formato propietario de la cadena de herramientas `cmf`/`cortiq`, y está orientada a ejecución local con un motor de inferencia en Rust llamado `cortiq`.
 
-Qwen3.8-Flash-Next Fast Code — CMF es una versión podada y cuantizada del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario infosave bajo el identificador infosave/Qwen3.8-Flash-Next-Fast-Code-cmf. Se trata de un recorte orientado específicamente a código: de los 512 expertos enrutados de cada capa del modelo MoE original se conservan 256, seleccionados por su frecuencia de activación sobre un corpus de tareas de programación y una especificación de tarea de front-end. Los pesos se almacenan a 4 bits (formato q4tp) junto con el experto compartido, la cabeza draft (MTP) y una tabla de n-gramas, todo empaquetado en un único fichero CMF de 66,8 GB.
+La particularidad de esta variante es que reduce el modelo base, de arquitectura MoE con 512 expertos enrutados por capa, conservando 256 expertos por capa a 4 bits, junto con el experto compartido, la cabeza draft (MTP) y la tabla de n-gramas. El resultado es un modelo que puede ejecutarse en tarjetas NVIDIA desde 12 GB (modo CUDA con expertos en RAM del host) o en tarjetas Vulkan de 48 GB o más.
 
-El modelo está pensado para ejecutarse con cortiq, un motor de inferencia escrito en Rust sin Python ni frameworks de ML, con soporte de decodificación especulativa mediante la cabeza MTP y una tabla de n-gramas de 28 GB que permanece en RAM del sistema. Su interés práctico radica en que reduce los requisitos de memoria frente al fichero completo de 512 expertos (98,6 GB): cabe en una tarjeta de 96 GB con un pico de 40,9 GB de VRAM a 32K de contexto, y mediante el backend CUDA puede servirse en tarjetas desde 12 GB descargando a la CPU los expertos que no caben en la GPU.
-
-La licencia es qwen-community-1.0 (etiquetada como "other"), heredada del modelo base, y los idiomas declarados son inglés, ruso y chino. El repositorio tiene 0 descargas y 1 like en el momento de redactar esta ficha, lo que indica que se trata de una publicación reciente y de nicho, orientada a un caso de uso muy concreto: generación de código de front-end y tareas de programación en entornos con VRAM limitada.
+Su relevancia ahora es práctica: propone un equilibrio entre precisión y recursos para despliegues de código en local, con datos propios de velocidad (145/175/207 tok/s en CUDA con 12/16/24 GB) y de calidad (HumanEval pass@1 de 93,3 %), y con decodificación especulativa integrada mediante la cabeza MTP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 512 expertos enrutados por capa en el modelo base; esta versión conserva 256 expertos por capa, más experto compartido, cabeza draft (MTP) y tabla de n-gramas |
+| Arquitectura | transformer MoE (herencia de Qwen3.8-Flash-Next), 512 expertos enrutados por capa en el base; 256 expertos por capa en esta cuantización, más experto compartido y cabeza draft (MTP) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | evaluado hasta 32K tokens en los benchmarks del autor; máximo nativo no disponible |
-| Tipos de cuantizacion | q4tp (4 bits) para expertos enrutados y tabla de n-gramas; 8 bits para atención, embeddings y cabeza de salida |
+| Longitud de contexto | no disponible (el perfil configura memoria dinámica para contexto creciente, por defecto 1024 MiB reservados) |
+| Tipos de cuantizacion | expertos a 4 bits (`q4tp`), atención a 8 bits; formato CMF |
 | Idiomas soportados | en, ru, zh |
-| Licencia | qwen-community-1.0 (etiquetada como "other") |
-| Formato de pesos | CMF (fichero único de 66,76 GB), más un fichero de perfil de enrutamiento de 49 KB y un checksum SHA256 |
+| Licencia | qwen-community-1.0 (etiquetada como `other`; enlace al texto en el repo del modelo base) |
+| Formato de pesos | CMF (archivo único `qwen38-flash-next-fast-code.cmf` de 66,8 GB), perfil `fast-code.profile` y suma SHA-256 |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura del base `Qwen/Qwen3.8-Flash-Next`, un transformer de mezcla de expertos con 512 expertos enrutados por capa. Esta variante aplica poda de expertos (expert pruning): conserva 256 de los 512 expertos enrutados por capa, cuantizados a 4 bits, además del experto compartido, la cabeza draft MTP (para decodificación especulativa) y una tabla de n-gramas, todo empaquetado en un único archivo CMF de 66,8 GB. La atención se mantiene a 8 bits.
 
-El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos (MoE) con 512 expertos enrutados por capa. Esta versión no reentrena el modelo: aplica poda de expertos y cuantización. La selección de los 256 expertos conservados se realizó a partir de dos textos normalizados y ponderados por igual: 450 KB de tareas y respuestas de programación (Magicoder OSS-Instruct en sus distintos lenguajes y Evol-Instruct) y la especificación de una acuario 3D en three.js junto con seis respuestas a la misma. Según el autor, los expertos conservados cubren el 83 % de la masa de enrutamiento del código y el 81 % de la de la tarea de referencia; un recorte basado solo en código cubría el 87 % y el 65 % respectivamente, y su página de acuario no funcionaba.
-
-La innovación técnica destacable es la combinación de poda de expertos con cuantización q4tp y decodificación especulativa mediante la cabeza MTP del modelo base, más una tabla de n-gramas de 28 GB que se mantiene en RAM del sistema. El motor cortiq implementa además un backend CUDA que reparte la carga entre GPU y CPU: la tarjeta retiene los expertos que caben (priorizando los más activos según el perfil de enrutamiento), un kernel AVX-512 VNNI sobre los pesos de 4 bits calcula en CPU los expertos que no caben, y los expertos muy solicitados migran a la GPU entre tokens. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO en su construcción.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, porque esta publicación es una cuantización y poda de un modelo ya entrenado y no aporta datos de pretraining. Las innovaciones técnicas destacables de esta publicación son la poda de expertos específica para cargas de código, la integración de decodificación especulativa vía MTP y n-gramas, un perfil de ordenación de expertos en la tarjeta (`fast-code.profile`) y el mecanismo `CMF_QWEN_ROUTE_TAIL=0.05` que descarta los expertos con menos del 5 % del peso de enrutado de un token.
 
 ## Capacidades
-
-- Generación de texto y de código, con especial énfasis en tareas de programación tras la poda de expertos orientada a código.
-- Generación de código de front-end: el autor reporta que produce una página funcional en three.js a partir de una especificación de 2.151 tokens al primer intento en 4 de 4 ejecuciones.
-- Modo de razonamiento (thinking) activable; la opción `--no-think` solicita respuesta directa.
-- Decodificación especulativa mediante cabeza draft (MTP) y tabla de n-gramas.
-- Servidor compatible con la API de OpenAI mediante `cortiq serve`.
-- Soporte multilingüe limitado a inglés, ruso y chino según los metadatos.
-- Ejecución en Vulkan y CUDA, con reparto GPU/CPU en tarjetas desde 12 GB.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generación de texto y código: orientada específicamente a la escritura de código a partir de especificaciones; HumanEval pass@1 de 93,3 % medido por el autor.
+- Decodificación especulativa: incluye cabeza draft MTP y tabla de n-gramas para acelerar la generación.
+- Razonamiento de vocabulario técnico y de programación; el autor indica pruebas con "thinking off" en su benchmark de velocidad, lo que implica soporte de modo de pensamiento en el modelo base, aunque esta ficha no detalla el control de las etiquetas think.
+- Multiidioma: inglés, ruso y chino (etiquetas `en`, `ru`, `zh`).
+- Servidor compatible con API estilo OpenAI: expone `/v1/models` mediante `cortiq serve`, lo que facilita su integración en clientes existentes.
+- Soporte de dos backends: CUDA en tarjetas NVIDIA desde 12 GB y Vulkan en una tarjeta de 48 GB o más.
+- No se documenta soporte de tool calling, function calling, visión ni audio en la información disponible.
 
 ## Casos de uso
-
-- Generación de prototipos de front-end: el modelo está podado sobre tareas de programación y una especificación de acuario 3D, por lo que es adecuado para producir páginas HTML/three.js funcionales a partir de especificaciones largas, como demuestra el ejemplo del autor con una entrada de 2.151 tokens.
-- Autocompletado y generación de código en editores: mediante `cortiq serve` con el modelo cargado de forma persistente, se evita recargar los 66,8 GB en cada petición, lo que permite integraciones de baja latencia en IDE.
-- Servicio de generación de código en GPU de gama media: con el backend CUDA y reparto GPU/CPU, el modelo escribe código a 105/118/133 tokens/s en tarjetas de 12/16/24 GB, lo que permite desplegarlo en estaciones de trabajo sin GPU de 96 GB.
-- Tareas de programación en ruso y chino: los idiomas declarados incluyen ru y zh, por lo que puede usarse para generar código y explicaciones técnicas en esos idiomas además del inglés.
-- Evaluación comparativa de cuantizaciones: el repositorio publica métricas de perplexity y HumanEval frente al fichero completo y frente al recorte de 2 bits de Strata Coder, lo que lo hace útil como referencia en estudios de poda y cuantización de MoE.
-- Razonamiento con contexto largo en código: con ventana evaluada hasta 32K tokens y velocidades de prompt de 798–844 tokens/s, puede procesar repositorios o especificaciones extensas antes de generar código.
-- Despliegue en entornos sin Python: al ejecutarse con cortiq, un motor Rust sin frameworks de ML, encaja en infraestructuras que evitan dependencias de Python para servir modelos.
+- Generación de código en local con GPU de consumo: con una RTX 5090 limitada a 12 GB de memoria, el modelo genera a 145 tok/s en la tarea medida por el autor (programa escrito a partir de una especificación de 2 151 tokens), lo que lo hace viable para autocompletado y generación de funciones sin salir del equipo del desarrollador.
+- Asistencia de programación integrada en el editor: mediante el servidor compatible con `/v1/models`, se puede conectar a clientes de API de chat y completado, aprovechando la decodificación especulativa (MTP y n-gramas) para reducir la latencia percibida.
+- Ejecución en estaciones con tarjetas Vulkan de gama profesional: en una RTX PRO 6000 de 96 GB, con el modelo completo en tarjeta, el autor mide lectura de prompt a ~840 tok/s y generación a 136–166 tok/s con 41 GB de VRAM, útil para repositorios de contexto relativamente largo en entornos sin CUDA.
+- Despliegue en servidores con mucha RAM y CPU AVX-512: el modo CUDA permite dejar los expertos que no caben en la tarjeta en la memoria del host (64 GB de RAM), funcionando como solución intermedia para centros de datos con GPUs modestas y buen procesador.
+- Tareas de traducción y generación técnica en inglés, ruso y chino: el soporte trilingüe permite generar documentación, comentarios de código o mensajes de error en esos idiomas sin un modelo adicional.
+- Evaluación comparativa de decodificación especulativa: la presencia documentada de MTP y tabla de n-gramas permite a investigadores probar configuraciones de `CMF_QWEN_ROUTE_TAIL` y medir el impacto en calidad y velocidad sin reentrenar nada.
+- Prototipado de pipelines de generación de código en un solo archivo: al estar todo el modelo (expertos, MTP, n-gramas y perfil) en un CMF de 66,8 GB con suma SHA-256 verificable, se simplifica la distribución y el despliegue reproducible en entornos aislados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, ejecutados en una RTX PRO 6000 (96 GB, Vulkan), un stream, mismas peticiones, greedy, sin thinking y con draft tokens activados. Strata Coder es el recorte de 2 bits de ISTA-DASLab del mismo modelo base, ejecutado en su propio motor Strata 0.1.58; el fichero completo es el q4tp de 512 expertos ejecutado en cortiq.
+Datos publicados por el autor en la model card:
 
-| Metrica | Fast Code | Strata Coder (Strata) | Fichero completo (cortiq) |
-|---|---:|---:|---:|
-| Especificación de acuario, greedy: página funcional | primer intento | tras un turno de reparación | primer intento |
-| HumanEval pass@1 (164 tareas) | 93,3 % | 94,5 % | 94,5 % |
-| Perplexity de código escrito después del 20.10.2026 (8192 tokens) | 3,337 | 3,436¹ | 3,366 |
-| Perplexity de código Rust (1536 tokens) | 4,900 | 4,690¹ | 4,111 |
-| Prompt 1K / 4K / 16K / 32K tokens (tok/s) | 798 / 827 / 844 / 842 | 1916 / 5492 / 7229 / 7659 | 171 / 208 / 206 / 210 |
-| Generación tras prompt de 4K / 16K / 32K (tok/s) | 161 / 166 / 136 | 220 / 223 / 222 | 118 / 138 / 116 |
-| Fichero en disco | 66,8 GB | 58,4 GB + 5,2 GB MTP | 98,6 GB |
-| Pico de VRAM (contexto 32K) | 40,9 GB | 31,1 GB | 59,6 GB |
+| Metrica | Fast Code (esta cuantizacion) | Strata Coder (2 bits, mismo base) |
+|---|---|---|
+| HumanEval pass@1 | 93,3 % | no disponible en el extracto |
+| Perplejidad en código nuevo | 3,337 | 3,436 |
+| Velocidad (RTX 5090, 12 GB) | 145,0 tok/s | no disponible en el extracto |
+| Velocidad (RTX 5090, 16 GB) | 175 tok/s | no disponible en el extracto |
+| Velocidad (RTX 5090, 24 GB) | 207 tok/s | no disponible en el extracto |
+| Velocidad Vulkan (RTX PRO 6000 96 GB) | 136–166 tok/s | no disponible |
+| Lectura de prompt Vulkan | ~840 tok/s | no disponible |
 
-¹ Pesos de Strata Coder importados a CMF y ejecutados por cortiq, con el mismo texto y tokenizador. HumanEval: greedy, sin thinking, el código de la respuesta ejecutado contra los tests (±3 tareas de ruido entre ejecuciones). Las velocidades de Fast Code son la media de dos ejecuciones. La tabla de n-gramas (28 GB) permanece en RAM del sistema en todas las filas.
+Las cifras de velocidad CUDA corresponden a una tarea de 2 151 tokens de especificación, decodificación greedy, modo de pensamiento desactivado, media de dos ejecuciones y un servidor nuevo por ejecución, con cortiq 0.8.78 y host de 2× EPYC 9554 con 31 hilos y 62 GB de RAM. El autor indica que la comparativa de velocidad solo debe hacerse dentro de cada sección (CUDA o Vulkan), no entre ambas.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 40,9 GB de pico con contexto de 32K en una RTX PRO 6000 de 96 GB; el fichero ocupa 66,8 GB en disco y la tabla de n-gramas de 28 GB reside en RAM del sistema.
-- GPU recomendadas: RTX PRO 6000 (96 GB) para ejecución completa en Vulkan; con CUDA, tarjetas NVIDIA desde 12 GB mediante reparto GPU/CPU.
-- Cabe en GPU de consumo: con el backend CUDA, el autor reporta funcionamiento en tarjetas de 12, 16 y 24 GB, con velocidades de generación de 105, 118 y 133 tokens/s respectivamente para la página de acuario.
-- Opciones de despliegue: cortiq (versión 0.8.65 o posterior; 0.8.74 o posterior para el backend CUDA), con `cortiq run` para una ejecución puntual y `cortiq serve` como servidor compatible con OpenAI; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prompt a 798/827/844/842 tokens/s para 1K/4K/16K/32K; generación a 161/166/136 tokens/s tras prompts de 4K/16K/32K. En tarjetas de 12/16/24 GB con CUDA, generación a 105/118/133 tokens/s.
+- VRAM en CUDA: desde 12 GB en NVIDIA. El autor mide 12/16/24 GB de memoria en RTX 5090 con 145/175/207 tok/s. El modelo reserva 1024 MiB por defecto para contexto creciente (`CMF_QWEN_CUDA_GROW_MB`) y los expertos que no caben se calculan en CPU.
+- VRAM en Vulkan: 48 GB o más para mantener el modelo completo en la tarjeta. Medido en RTX PRO 6000 96 GB con 41 GB ocupados.
+- GPU recomendadas: NVIDIA con driver 570 o posterior y bibliotecas CUDA 12.8+ (`libnvrtc`, `libcublas` en `LD_LIBRARY_PATH`); cualquier GPU con driver Vulkan para el otro backend.
+- CPU y RAM: CUDA requiere x86-64 con AVX-512 VNNI (AMD Zen 4/5, Intel Sapphire Rapids o superior), 8 hilos o más, 64 GB de RAM y 67 GB de disco, en Linux. Vulkan requiere 32 GB de RAM y cualquier CPU. El número de hilos de CPU para expertos se ajusta con `CMF_QWEN_CPU_EXPERT_THREADS`.
+- Opciones de despliegue: exclusivamente `cortiq` (Rust, 0.8.78+ con `--features cuda` para CUDA, 0.8.65+ para Vulkan), con `cortiq serve` como servidor HTTP estilo OpenAI. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un formato CMF propietario no se espera compatibilidad directa.
+- Latencia y throughput: primera carga del archivo de 66,8 GB tarda un minuto o más. `CMF_SERVE_SLOTS=1` atiende una petición a la vez a plena velocidad. Los valores de generación están en la tabla de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Fast Code (este modelo) | 256 de 512 expertos por capa, q4tp | evaluado hasta 32K | 93,3 % | qwen-community-1.0 | CMF, cortiq |
-| Strata Coder (ISTA-DASLab) | 256 expertos, 2 bits | no disponible | 94,5 % | no disponible | Strata 0.1.58, CUDA |
-| Qwen3.8-Flash-Next completo (q4tp) | 512 expertos | evaluado hasta 32K | 94,5 % | qwen-community-1.0 | CMF, cortiq |
+| `infosave/Qwen3.8-Flash-Next-Fast-Code-cmf` | no disponible (256 expertos por capa a 4 bits) | no disponible | HumanEval 93,3 %; perplejidad 3,337 | qwen-community-1.0 | CMF, motor cortiq |
+| Strata Coder (ISTA-DASLab, 2 bits, mismo base) | 512 expertos a 2 bits | no disponible | Perplejidad 3,436; velocidad en el extracto parcial | no disponible | motor Strata |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible (512 expertos por capa) | no disponible | no disponible | qwen-community-1.0 | safetensors y ecosistema estándar |
 
-El modelo completo ofrece mayor precisión en HumanEval y en perplexity de Rust (4,111 frente a 4,900), pero requiere 98,6 GB en disco y 59,6 GB de pico de VRAM, con velocidades de prompt de 171–210 tokens/s. Strata Coder logra la mayor velocidad de prompt (1916–7659 tokens/s) y ligera ventaja en HumanEval, pero su página de acuario requirió un turno de reparación y su perplexity en Rust es inferior a la del fichero completo. Fast Code se sitúa como el punto intermedio: menor huella (66,8 GB, 40,9 GB de VRAM) y velocidad de prompt cuatro veces mayor que el fichero completo, a costa de una ligera pérdida de precisión.
+No se han incluido otros modelos comparables de código del mismo tamaño porque la información proporcionada solo menciona los tres anteriores. El extracto de la model card sobre Strata Coder está truncado, por lo que sus cifras de velocidad no se pueden reproducir aquí.
 
 ## Limitaciones y advertencias
-
-- El recorte está optimizado para código: el propio autor recomienda usar el fichero completo para chat general.
-- La selección de expertos usó la especificación de acuario entre los textos de selección, lo que puede introducir sesgo hacia ese tipo de tareas de front-end.
-- HumanEval es 1,2 puntos inferior al fichero completo (93,3 % frente a 94,5 %), con ±3 tareas de ruido entre ejecuciones.
-- La perplexity en Rust es notablemente peor que la del fichero completo (4,900 frente a 4,111), lo que sugiere degradación en lenguajes menos representados en el corpus de selección.
-- Licencia qwen-community-1.0: es necesario revisar sus términos para uso comercial, ya que no es una licencia permisiva estándar.
-- Idiomas limitados a inglés, ruso y chino; no se declara soporte de español.
-- Riesgo de alucinación no cuantificado en la información disponible; no se publican evaluaciones de sesgo.
-- Dependencia del motor cortiq y del formato CMF: no hay soporte documentado en vLLM, llama.cpp u otros motores habituales.
-- El autor advierte que cada `cortiq run` recarga el modelo; para uso interactivo es necesario `cortiq serve`.
-- El repositorio tiene 0 descargas, por lo que no hay validación independiente de las métricas publicadas.
+- Alcance lingüístico reducido: solo inglés, ruso y chino. El castellano no figura como idioma soportado, por lo que el rendimiento en español no está garantizado y debería validarse.
+- Formato y motor propietarios: CMF solo se ejecuta con `cortiq` (Rust), lo que ata el despliegue a esta cadena de herramientas y no al ecosistema habitual de llama.cpp, vLLM u Ollama.
+- Requisitos de sistema exigentes: la ruta CUDA exige Linux, CPU x86-64 con AVX-512 VNNI, 64 GB de RAM y CUDA 12.8+, lo que excluye muchos portátiles y equipos ARM. La ruta Vulkan exige una tarjeta de 48 GB o más.
+- La poda de la mitad de los expertos y el descarte adicional de expertos con menos del 5 % del peso de enrutado (`CMF_QWEN_ROUTE_TAIL=0.05`) degradan la precisión frente al modelo base; los datos de calidad publicados son los propios del autor y no hay evaluación independiente.
+- Riesgo de alucinación: como cualquier modelo de código, puede generar APIs, librerías o fragmentos plausibles pero incorrectos; no se documentan tasas de alucinación.
+- Licencia qwen-community-1.0: es una licencia comunitaria de Qwen con condiciones propias, no una licencia estándar permisiva. Antes de uso comercial conviene revisar el texto enlazado en el repositorio del modelo base.
+- El modelo tiene pocas descargas y likes (29 y 1 en el momento de la consulta) y el README está truncado en el extracto disponible; algunas configuraciones y cifras comparativas no se han podido verificar.
+- No se documenta soporte de tool calling, function calling, agentes ni visión; si el caso de uso depende de esas capacidades, no están confirmadas para esta cuantización.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/infosave/Qwen3.8-Flash-Next-Fast-Code-cmf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Fichero completo de 512 expertos: https://huggingface.co/infosave/Qwen3.8-Flash-Next-cmf
-- Repositorio del motor CMF/cortiq: https://github.com/infosave2007/cmf
-- Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
-- Imagen del acuario generado: https://huggingface.co/infosave/Qwen3.8-Flash-Next-Fast-Code-cmf/resolve/main/assets/fc_aquarium.png
-- Gráfico de velocidad: https://huggingface.co/infosave/Qwen3.8-Flash-Next-Fast-Code-cmf/resolve/main/assets/fc_speed_en.png
-- Gráfico de precisión en código: https://huggingface.co/infosave/Qwen3.8-Flash-Next-Fast-Code-cmf/resolve/main/assets/fc_quality_en.png
+- Repositorio del formato CMF: https://github.com/infosave2007/cmf
+- Caja `cortiq-core`: https://crates.io/crates/cortiq-core
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave
+- Documentación en inglés, ruso y chino en la model card (secciones enlazadas internas del README).

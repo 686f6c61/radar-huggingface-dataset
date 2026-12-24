@@ -2,88 +2,83 @@
 
 ## Resumen
 
-Solstice Minthara LoRA es un adaptador LoRA de bajo rango para generación de imágenes de pixel art, desarrollado por ThalisAI y publicado bajo licencia Apache 2.0. Se monta sobre el modelo base ThalisAI/solstice-62m-pixel-art (un modelo de difusión de 62 millones de parámetros especializado en sprites y retratos de pixel art) y añade la capacidad de generar representaciones consistentes del personaje Minthara, de *Baldur's Gate 3*, en formato 32×32 píxeles con varios atuendos, vistas y poses.
+Solstice Minthara LoRA es un adaptador LoRA para generacion de pixel art de 32×32 pixeles que reproduce a Minthara, personaje de *Baldur's Gate 3*, sobre el modelo base ThalisAI/solstice-62m-pixel-art (62 millones de parametros). Lo publica ThalisAI el 20 de diciembre de 2026 con licencia Apache 2.0 y formato safetensors, en variantes fp32 y bf16.
 
-El adaptador se entrenó con sprites sintéticos generados mediante Krea 2 y adaptadores de personaje de la comunidad, con un rango y alpha de 16 aplicados a las capas de atención y MLP, y un 50 % de preservación previa. El repositorio incluye pesos en fp32 y bf16 en formato safetensors, y el adaptador funciona tanto con el modo Regular como con el modo Turbo del modelo base.
+El adaptador esta entrenado para generar sprites y retratos coherentes del personaje con seis conjuntos de ropa distintos (armadura morada, tunica de campamento, armadura plateada con capa azul, abrigo de montar verde, vestido ciruela y corsé negro) y funciona tanto en el modo Regular como en el modo Turbo del modelo base. Se activa escribiendo `Minthara` al inicio del prompt y una fuerza recomendada de 0.75.
 
-Su relevancia radica en que demuestra un flujo de trabajo completo de personalización de personajes sobre un modelo de difusión pequeño (62 M de parámetros), con documentación detallada de prompts, atuendos y controles de proporción, lo que facilita la reproducibilidad y el despliegue en entornos con recursos limitados.
+Es relevante porque demuestra un flujo completo de personalizacion de personajes sobre un modelo de difusion pequeno (62M) orientado a pixel art: el adaptador ocupa un unico archivo safetensors, se integra mediante un nodo de LoRA en ComfyUI o por linea de comandos con `generate.py`, y esta entrenado sobre datos sinteticos generados con Krea 2, sin imagenes del juego original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión text-to-image |
-| Parametros totales | No disponible (adaptador LoRA; modelo base de 62 M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image de 62M; el adaptador cubre capas de atencion y MLP, incluidos los dos bloques de pixeles de 32×32 (`all+pix`) |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene 62M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de generación de imágenes) |
-| Tipos de cuantizacion | fp32 y bf16 (pesos del adaptador) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`minthara.safetensors` en fp32, `minthara.bf16.safetensors` en bf16) |
+| Longitud de contexto | No disponible (modelo de generacion de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible; se publican pesos fp32 (`minthara.safetensors`) y bf16 (`minthara.bf16.safetensors`) |
+| Idiomas soportados | No disponible (las instrucciones se dan en ingles) |
+| Licencia | Apache 2.0 para los pesos del adaptador |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16 aplicado a las capas de atención y MLP del modelo base Solstice 62M, un modelo de difusión text-to-image especializado en pixel art de 32×32 píxeles. El entrenamiento se realizó con sprites sintéticos generados con Krea 2 (cuerpo completo y retratos), incluyendo un conjunto de validación reservado, y con un 50 % de preservación previa para reducir el olvido de las capacidades originales del modelo base.
+Es un LoRA de rango 16 y alpha 16 que se acopla a las capas de atencion y MLP del modelo base Solstice 62M, incluyendo los dos bloques de pixeles de 32×32 (`all+pix`). El entrenamiento utiliza sprites sinteticos de Krea 2, incluyendo el LoRA de pixel art y adaptadores comunitarios de personajes para Krea 2, con un conjunto de validacion reservado y un 50% de prior preservation para reducir el olvido de las capacidades generales del modelo base.
 
-El proceso de entrenamiento alcanzó el paso 1.750 de 2.000, con una pérdida de validación que descendió de 0,1803 a 0,1163. Sobre 256 sprites ordinarios sin el nombre del personaje, la pérdida cambió un +3,48 % respecto al modelo base, una métrica que el autor indica explícitamente que mide deriva y no semejanza. La configuración completa de entrenamiento está disponible en `train-config.json` dentro del repositorio.
+El checkpoint publicado corresponde al paso 5.000 de 10.000. A fuerza 0.75, la perdida sobre 256 sprites ordinarios sin el nombre del personaje aumento un +5.03% respecto al modelo base, una medida de deriva que, segun el autor, no cuantifica el parecido con el personaje. No se han publicado datos sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de sprites y retratos de pixel art de 32×32 píxeles del personaje Minthara.
-- Consistencia de personaje mediante la palabra clave `Minthara` al inicio del prompt.
-- Seis atuendos predefinidos: armadura morada oscura con ribete plateado, túnica y pantalones negros de campamento, armadura plateada con capa azul, abrigo de montar verde, vestido ciruela con collar dorado, y corsé negro con pantalones oscuros.
-- Control de proporciones mediante las etiquetas `game proportions` (cabeza más grande, cuerpo más corto), `film proportions` (figura más alta) o ninguna (para retratos).
-- Vistas y poses: cuerpo completo, busto, vista frontal, vista lateral, vista de perfil y poses como saludar.
-- Compatibilidad con los modos Regular (normal) y Turbo del modelo base.
-- Fuerza de LoRA recomendada de 1.0 como punto de partida.
-- Integración con el nodo LoRA de Pixel Art Nodes para ComfyUI y con el script `generate.py` del modelo base.
+- Generacion de pixel art a 32×32 pixeles con coherencia de personaje bajo el nombre `Minthara`.
+- Generacion de sprites de cuerpo completo y de retratos (bustos), con vistas frontal, de perfil y en poses como saludar.
+- Control de proporciones mediante instrucciones como `game proportions` (cabeza mayor y cuerpo mas corto) y `film proportions` (figura mas alta).
+- Seis conjuntos de ropa con prompts especificos, tanto para cuerpo completo como para retrato.
+- Funciona con los modos Regular y Turbo del modelo base, a partir de fuerza 0.75.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni vision/audio: es un adaptador puramente generativo de imagen.
+- Capacidades multilingues: no disponibles; los prompts de la model card estan en ingles.
 
 ## Casos de uso
 
-- Generación de sprites para videojuegos independientes: el adaptador produce sprites de 32×32 píxeles consistentes del personaje en múltiples atuendos y vistas, adecuados para prototipado rápido de assets en proyectos de pixel art con recursos limitados.
-- Creación de hojas de personaje (character sheets): combinando las seis variantes de atuendo y las vistas frontal, lateral y de perfil se pueden generar hojas de referencia coherentes para animación o documentación de personajes.
-- Retratos para diálogos e interfaces: el modo retrato (sin etiqueta de proporción) genera bustos de 32×32 píxeles utilizables en cajas de diálogo o menús de selección de personaje.
-- Personalización de personajes en proyectos de fans y mods: al ser un LoRA entrenado sobre un personaje concreto, permite generar variaciones de vestuario no presentes en el material original (por ejemplo, el abrigo amarillo de lluvia mencionado en la model card) manteniendo el parecido.
-- Integración en pipelines de ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador con otros nodos de generación y postprocesado, facilitando la producción por lotes de sprites con semillas controladas.
-- Evaluación y experimentación con modelos pequeños: al tratarse de un modelo base de 62 M de parámetros, sirve como banco de pruebas para estudiar el efecto de LoRA, la preservación previa y la deriva sobre modelos de difusión ligeros.
-- Generación reproducible con semillas fijas: la documentación incluye prompts exactos y semillas 0 y 1 para cada columna de la galería, lo que permite reproducir resultados y comparar configuraciones.
+- Proyectos de videojuego independiente en 2D: generar sprites y retratos de Minthara con distintos atuendos para integrarlos en fichas de personaje o prototipos jugables, aprovechando la coherencia de color (pelo blanco, armadura morada) entre semillas.
+- Creacion de mods y contenido derivado para RPG con estetica retro: los sprites de 32×32 encajan en sistemas de tiles de resolucion nativa y no requieren reescalado.
+- Generacion de avatares y retratos para foros, perfiles o packaging de contenido de rol: el modo retrato produce bustos con vistas frontales y de perfil.
+- Prototipado rapido de lineas de merchandising o arte promocional de baja resolucion: la salida de 32×32 sirve como base para posteriores ampliaciones con pixel-art upscalers o para impresion en tela.
+- Demostraciones y pruebas de integracion de LoRA en pipelines de ComfyUI: el nodo de LoRA de Pixel Art Nodes permite evaluar el flujo de adaptadores sobre modelos pequenos sin salir de la interfaz.
+- Investigacion sobre entrenamiento de LoRA con datos sinteticos y prior preservation: el repositorio publica `train-config.json` y un conjunto de validacion reservado, lo que permite replicar o comparar el efecto de la deriva medida (+5.03% de perdida).
+- Generacion de hojas de personaje con varias expresiones y poses para guiones de comic o storyboards en pixel art: la misma semilla con prompts de vista y pose distintos produce variaciones controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los únicos datos cuantitativos proporcionados por el autor son métricas de entrenamiento: pérdida de validación de 0,1803 a 0,1163 en el paso 1.750 de 2.000, y un cambio de pérdida del +3,48 % sobre 256 sprites ordinarios sin el nombre del personaje respecto al modelo base (métrica de deriva, no de semejanza).
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la deriva de perdida del +5.03% sobre 256 sprites ordinarios sin el nombre del personaje a fuerza 0.75, respecto al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador LoRA sobre un modelo base de 62 M de parámetros, el requisito dominante es el del modelo base, que es muy reducido.
-- GPU recomendadas: no disponible; por el tamaño del modelo base (62 M), es previsible que funcione en GPU consumer de gama baja, aunque el autor no publica requisitos concretos.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna, dado el tamaño del modelo base; no se especifican modelos concretos.
-- Opciones de despliegue: script `generate.py` del modelo base con el flag `--lora`, y nodo LoRA de Pixel Art Nodes para ComfyUI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card; al tratarse de un adaptador sobre un modelo base de 62M, el requisito viene determinado por el modelo base. El adaptador se publica en fp32 (peso completo) y bf16 (la mitad).
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: si, segun el perfil de memoria del modelo base de 62M, aunque no se detallan cifras concretas.
+- Opciones de despliegue: `generate.py` del checkout del modelo base, y el nodo de LoRA de Pixel Art Nodes en ComfyUI (repositorio github.com/thalismind/comfyui-pixel-art-nodes).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables en la información disponible.
+No disponible. No se han proporcionado datos de modelos comparables dentro de la misma categoria (LoRA de personaje sobre modelos de pixel art de 62M).
 
 ## Limitaciones y advertencias
 
-- El adaptador se entrenó hasta el paso 1.750 de 2.000, por lo que no completó el entrenamiento planificado.
-- La consistencia no es perfecta: según la model card, un perfil puede girarse hacia el visor y pedir un saludo a veces levanta ambos brazos.
-- El prompt de armadura sin nombre puede adquirir el tono de piel del personaje.
-- El cambio de pérdida del +3,48 % sobre sprites sin el nombre mide deriva respecto al modelo base, no semejanza con el personaje.
-- Minthara es un personaje de *Baldur's Gate 3* de Larian Studios, ambientado en el mundo de *Dungeons & Dragons*; el repositorio no está afiliado ni respaldado por Larian Studios ni por Wizards of the Coast.
-- La licencia Apache 2.0 cubre únicamente los pesos del adaptador y no otorga derechos sobre el personaje, su nombre o su semejanza; es necesario revisar las normas aplicables, especialmente para uso comercial.
-- Las licencias de Krea 2 y del LoRA de pixel art se aplican por separado a esas herramientas.
-- No se incluyen fotogramas de juego, imágenes de películas ni otras imágenes fuente en el repositorio.
-- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación en la documentación disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
+- Sesgos conocidos: no se documentan; la model card menciona que un prompt de armadura sin nombre puede heredar el tono de piel de Minthara.
+- Riesgo de alucinacion: propio de modelos de difusion; la card advierte de que un perfil puede girarse hacia el espectador y de que pedir un saludo puede hacer que se levanten los dos brazos.
+- La variabilidad entre semillas es mayor en los detalles de la cara: el pelo blanco y la armadura morada se mantienen estables, pero la semejanza facial completa no esta garantizada.
+- Limitaciones de contexto o idioma: los prompts deben escribirse en ingles y el adaptador esta triggerizado con el nombre `Minthara`.
+- Restricciones de licencia: la Apache 2.0 cubre solo los pesos del adaptador y no otorga derechos sobre el personaje, el nombre ni el parecido de Minthara, propiedad de Larian Studios y Wizards of the Coast. El repositorio no esta afiliado ni avalado por ellos.
+- Uso comercial: requiere revisar las normas aplicables al personaje; ademas, las licencias de Krea 2 y del LoRA de pixel art se aplican por separado a esas herramientas.
+- Entrenamiento parcial: el checkpoint publicado es el paso 5.000 de 10.000, con deriva medida del +5.03% sobre sprites ordinarios.
+- No contiene imagenes del juego original; todas las imagenes de entrenamiento fueron sinteticas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-minthara-lora
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-minthara-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - LoRA Atlas de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=minthara
 - Embedding Atlas de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Nodos de pixel art para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
 - LoRAs de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs

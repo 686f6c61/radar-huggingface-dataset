@@ -5,7 +5,7 @@
   "author": "meepen",
   "url": "https://huggingface.co/meepen/Marrow-1.5-30B",
   "created_at": "2026-12-20T23:35:08.000Z",
-  "updated_at": "2026-12-21T00:48:57.000Z",
+  "updated_at": "2026-12-24T07:35:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 54,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 29776626688,
   "parameters_human": "29.78B",

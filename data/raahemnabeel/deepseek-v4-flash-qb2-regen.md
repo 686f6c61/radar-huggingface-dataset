@@ -2,115 +2,110 @@
 
 ## Resumen
 
-`raahemnabeel/deepseek-v4-flash-qb2-regen` es un paquete de despliegue derivado de `deepseek-ai/DeepSeek-V4-Flash-0731` (revision `7872f01b`) preparado por el usuario raahemnabeel para ejecutar el modelo en hardware Tenstorrent QuietBox 2 (topologia P300x2, cuatro ASIC Blackhole). No se trata de un modelo entrenado desde cero, sino de una conversion y empaquetado del checkpoint original de DeepSeek-AI con pesos sin modificar descargados del repositorio upstream y convertidos localmente a formato `.ttq` en el primer arranque.
+DeepSeek-V4-Flash-0731 es un modelo de lenguaje causal de tipo Mixture-of-Experts desarrollado por DeepSeek-AI. La ficha que nos ocupa, `raahemnabeel/deepseek-v4-flash-qb2-regen`, no es un modelo nuevo sino un paquete de despliegue cuantizado y adaptado para ejecutarse en hardware Tenstorrent, concretamente en la plataforma QuietBox 2 (topología P300x2, cuatro ASIC Blackhole). El autor, raahemnabeel, mantiene los pesos originales sin modificar y los convierte localmente a su formato propietario `.ttq` en el primer arranque.
 
-El modelo subyacente es un transformer causal de mezcla de expertos (MoE) con 43 capas, 256 expertos enrutados con routing top-6 mas un experto compartido por capa MoE, 3 capas de entrada con enrutado por hash, 64 cabezas de atencion, vocabulario de 129.280 tokens y 1.048.576 posiciones nativas. Es un modelo solo de texto que el paquete sirve con tres perfiles elasticos de contexto (256K por defecto, 1M y 128K con mayor concurrencia) y una API HTTP compatible con OpenAI.
+El modelo base es un transformer de 43 capas con 256 expertos enrutados (top-6 más un experto compartido por capa MoE), tres capas de entrada con enrutamiento por hash, 64 cabezas de atención, vocabulario de 129.280 tokens y 1.048.576 posiciones de embedding nativas. Su relevancia actual radica en que demuestra que un modelo de este tamaño y con contexto de hasta un millón de tokens puede servirse en hardware de inferencia no convencional (aceleradores Tenstorrent) mediante un binario nativo en C++20 sin dependencias de Python, PyTorch ni Docker en tiempo de servicio.
 
-Su relevancia radica en que demuestra inferencia bare-metal de un MoE de gran tamano sobre aceleradores no convencionales (Blackhole RISC-V) sin Python, PyTorch, Docker ni tt-metal en tiempo de servicio, mediante un binario nativo C++20 y firmware embebido. Para desarrolladores e investigadores es un caso de estudio de portabilidad de modelos abiertos a hardware alternativo, con metricas publicadas de velocidad y precision.
+El paquete ofrece tres perfiles de contexto elástico (default de 4×256K, 1m de 1×1M y wide de 8×128K), lo que permite adaptar la ventana de contexto a la concurrencia exigida. Las métricas declaradas por el autor incluyen 98,0% en GSM8K sobre 50 prompts, 83-85% en MMLU sobre 100 prompts y hasta 94,5 tok/s agregados con ocho usuarios concurrentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal MoE (`DeepseekV4ForCausalLM`), 43 capas, 64 cabezas de atencion |
+| Arquitectura | Transformer causal Mixture-of-Experts (DeepseekV4ForCausalLM), 43 capas, 256 expertos enrutados con top-6 + 1 experto compartido por capa MoE, 3 capas de entrada con enrutamiento por hash, 64 cabezas de atencion |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (256 expertos enrutados, top-6, mas 1 experto compartido por capa MoE; 3 capas de entrada con enrutado por hash) |
-| Longitud de contexto | 262.144 tokens por defecto; 1.048.576 en perfil `1m`; 131.072 en perfil `wide`; 1.048.576 posiciones nativas |
-| Tipos de cuantizacion | no disponible (convertido a `.ttq` propio del runtime Tenstorrent) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache-2.0 (paquete y runtime); licencia de pesos segun repositorio upstream |
-| Formato de pesos | `.ttq` (conversion local desde safetensors del checkpoint upstream) |
-| Vocabulario | 129.280 tokens |
-| Hardware objetivo | Tenstorrent QuietBox 2 (4x Blackhole, P300x2) |
-| Runtime | Binario nativo `x86_64` C++20 (`bin/tt-lab`) con glibc embebida |
-| API | HTTP compatible con OpenAI en `http://127.0.0.1:20000` |
+| Parametros activos | no disponible (solo se indica top-6 de 256 expertos por capa MoE) |
+| Longitud de contexto | 262.144 tokens por defecto (perfil default: 4×256K elástico); 1.048.576 tokens en perfil 1m; 131.072 tokens en perfil wide (8×128K) |
+| Tipos de cuantizacion | conversion local a formato `.ttq` (formato propietario Tenstorrent); no se detallan niveles de cuantizacion |
+| Idiomas soportados | no disponible (el modelo es text-only; no se lista cobertura idiomatica) |
+| Licencia | Apache-2.0 para el paquete y el runtime; licencia de los pesos segun el repositorio upstream |
+| Formato de pesos | `.ttq` (generado localmente a partir del checkpoint upstream de deepseek-ai/DeepSeek-V4-Flash-0731) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal de tipo Mixture-of-Experts con 43 capas. Cada capa MoE dispone de 256 expertos enrutados con seleccion top-6 y un experto compartido adicional; las tres primeras capas emplean enrutado por hash. El modelo usa 64 cabezas de atencion, un vocabulario de 129.280 tokens y embeddings posicionales nativos para 1.048.576 posiciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO: la model card remite al repositorio upstream para los detalles de entrenamiento y evaluacion base.
+El modelo base es un transformer causal de tipo Mixture-of-Experts (`DeepseekV4ForCausalLM`) con 43 capas. En cada capa MoE hay 256 expertos enrutados con seleccion top-6 mas un experto compartido, y las tres primeras capas emplean enrutamiento por hash. Dispone de 64 cabezas de atencion, un vocabulario de 129.280 tokens y 1.048.576 posiciones de embedding nativas, lo que habilita el contexto de un millon de tokens en el perfil `1m`.
 
-La innovacion principal del paquete no reside en el modelo sino en la capa de servicio. El runtime implementa prefill por trozos con intercalado (`--prefill-chunk 640`, `--decode-burst 4`), una cache KV en RAM de host de 16 GiB y asignacion elastica de KV: las peticiones cortas y medias se ejecutan en el nivel inicial con maxima residencia de expertos en dispositivo, y la DRAM de KV solo se expande cuando un prompt largo lo exige, contrayendose al terminar las sesiones. Los perfiles `default`, `1m` y `wide` ajustan concurrencia, contexto maximo por usuario y numero de expertos residentes por capa aprendida (de ~196 a 157 en `default`, 197 a 158 en `1m`, 192 a 155 en `wide`).
+El paquete de raahemnabeel no entrena ni modifica el modelo: descarga los pesos upstream (`7872f01b`) y los convierte localmente a `.ttq` en el primer arranque, una operacion que tarda entre 3 y 6 minutos en CPU y se cachea en `~/.cache/tt-model/dsv4-flash-ttq/`. La innovacion tecnica principal esta en el motor de servicio: un binario nativo x86_64 en C++20 (`bin/tt-lab`) con firmware RISC-V Blackhole embebido, sin Python, PyTorch ni tt-metal en tiempo de ejecucion. El servidor usa prefill troceado (`--prefill-chunk 640`), rafagas de decodificacion (`--decode-burst 4`), asignacion elastica de KV en DRAM (16 KiB en RAM de host para la cache de sesion) y residencia dinamica de expertos en dispositivo, con transiciones de unos 196 a 157 expertos residentes por capa segun el tier de contexto. No se proporcionan detalles sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto general y conversacion multi-turno.
-- Razonamiento con modo thinking activable mediante `"chat_template_kwargs": {"thinking": true}` o `false` (etiquetas think).
-- Generacion de codigo y resolucion de problemas matematicos, con GSM8K al 98,0% en la evaluacion publicada.
-- Function calling y tool calling con formato OpenAI (`tools`, `tool_choice`).
-- Recuperacion de informacion en contexto largo (needle retrieval al 100% en 2K, 8K, 16K y 30K tokens).
-- API compatible con OpenAI: `GET /v1/models`, `POST /v1/chat/completions` y `POST /v1/completions`, con y sin streaming.
-- Solo texto: no hay soporte de vision, audio ni otras modalidades.
-- Idiomas soportados: no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno con contexto largo (hasta 1.048.576 tokens en perfil `1m`).
+- Modo de razonamiento o thinking mode, activable o desactivable mediante `"chat_template_kwargs": {"thinking": true}` o `false` (se corresponde con las etiquetas think del chat template).
+- Llamada a funciones y herramientas al estilo OpenAI (`tools`, `tool_choice`).
+- Programacion y matematicas, segun los resultados declarados (98,0% en GSM8K).
+- Recuperacion de informacion en contexto muy largo (needle retrieval declarado al 100% en 2K, 8K, 16K y 30K tokens).
+- API HTTP compatible con OpenAI: `GET /v1/models`, `POST /v1/chat/completions` y `POST /v1/completions`, con streaming y sin streaming.
+- Modalidad exclusivamente de texto (sin vision ni audio).
+- Tres perfiles de concurrencia y contexto elástico: `default` (4 usuarios × 256K), `1m` (1 usuario × 1M) y `wide` (8 usuarios × 128K).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el perfil `default` permite 4 usuarios concurrentes con hasta 256K tokens de contexto cada uno, suficiente para mantener historiales largos de conversacion y documentos de soporte en la misma sesion.
-- Analisis de documentos extensos: el perfil `1m` ofrece 1.048.576 tokens de contexto para un unico usuario, adecuado para revisar contratos, informes o bases de codigo completas en una sola pasada.
-- Generacion de codigo asistida: el modelo expone function calling compatible con OpenAI, lo que permite integrarlo en pipelines de CI/CD o en asistentes de IDE que invocan herramientas externas.
-- Razonamiento matematico y verificacion: el modo thinking y el 98,0% en GSM8K lo hacen util para tutoria o resolucion de problemas paso a paso con trazas de razonamiento.
-- Servicio de alto rendimiento en lote: el perfil `wide` admite 8 usuarios concurrentes con 128K tokens cada uno y alcanza 87,9-94,5 tok/s agregados, apropiado para cargas de evaluacion o generacion masiva.
-- Despliegue en entornos sin stack de IA: al ser un binario nativo sin Python ni PyTorch, encaja en infraestructura bare-metal con requisitos de seguridad o aislamiento estrictos.
-- Investigacion sobre hardware alternativo: sirve como referencia reproducible para medir portabilidad de MoE abiertos a aceleradores Tenstorrent.
+- Analisis de repositorios y documentos extensos: con el perfil `1m`, un unico usuario puede cargar hasta 1.048.576 tokens, suficiente para procesar codebases completos o libros tecnicos en una sola pasada sin tecnicas de chunking.
+- Atencion al cliente multi-turno: el perfil `default` mantiene cuatro sesiones elásticas de hasta 256K tokens cada una, con tier inicial de 16K y ampliacion dinamica de KV solo cuando la conversacion lo exige.
+- Asistentes de programacion con tool calling: el soporte de `tools` y `tool_choice` al estilo OpenAI permite integrar el modelo en agentes que invocan compiladores, linters o APIs internas.
+- Procesamiento de lote con alta concurrencia: el perfil `wide` atiende ocho usuarios simultaneos a 128K de contexto, adecuado para pipelines de clasificacion o resumen con trafico sostenido.
+- Razonamiento matematico y resolucion de problemas: el modo thinking y la precision declarada en GSM8K (98,0% sobre 50 prompts) lo hacen utilizable para tutoria o generacion de explicaciones paso a paso.
+- Despliegue en entornos sin pila Python: al ejecutarse como binario nativo C++20 sobre QuietBox 2, encaja en entornos bare-metal o con requisitos de reproducibilidad estricta, sin contenedores ni dependencias de cuentos de hadas de Python.
+- Agente multi-paso con memoria larga: la cache KV de 16 GiB en RAM de host y el contexto elástico permiten mantener trazas de herramientas y observaciones intermedias durante sesiones prolongadas.
 
 ## Benchmarks y rendimiento
 
-Precision publicada en la model card:
+Resultados de precision declarados por el autor del paquete (la columna de referencia figura como no disponible en la model card):
 
 | Evaluacion | Este paquete | Referencia | Prompts |
 |---|---|---|---|
-| GSM8K (exact match) | 98,0% (49/50) | no disponible | 50 |
-| MMLU | 83,0%-85,0% | no disponible | 100 |
-| Needle retrieval (2K / 8K / 16K / 30K) | 100% (4/4) | no disponible | 4 |
-| KL divergence con prompt de 32K frente a referencia exacta | 0,00293 (97,66% top-1) | 0,0 | 128 pasos |
+| GSM8K (exact match) | 98,0% (49/50) | — | 50 |
+| MMLU | 83,0%-85,0% | — | 100 |
+| Needle retrieval (2K / 8K / 16K / 30K tokens) | 100% (4/4) | — | 4 |
+| Divergencia KL con prompt de 32K forzado por teacher | 0,00293 (97,66% top-1) | 0,0 | 128 pasos |
 
-Velocidad de servicio:
+Rendimiento de servicio declarado:
 
-| Perfil | Concurrencia | Contexto maximo | Decode por usuario | Decode agregado | TTFT |
-|---|---|---|---|---|---|
-| `default` (4 x 256K) | 4 | 262.144 | 60,7 tok/s | no disponible | 406 ms (ISL 126) |
-| `1m` (1 x 1M) | 1 | 1.048.576 | 60,9 tok/s | no disponible | no disponible |
-| `wide` (8 x 128K) | 8 | 131.072 | no disponible | 87,9-94,5 tok/s | no disponible |
+| Perfil | ISL | OSL | Concurrencia | N | TTFT (ms) | Prefill (tok/s) | Decode (tok/s/u) | Total (tok/s) | E2EL (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| default (4×256K) | 126 | 128 | 1 | 1 | 406 | 310,3 | 60,7 | 51,3 | 2 (cifra truncada en la model card) |
 
-Pico de decode en prompts cortos: 62,7 tok/s. TTFT de 51-52 ms con aciertos de cache de prefijo de 4K. Prefill de 310,3 tok/s con ISL de 126. La tabla detallada de latencias de la model card aparece truncada en la informacion disponible, por lo que no se recogen el resto de filas.
+Datos adicionales de la model card: decodificacion monousuario de 60,9 tok/s en perfil `1m` y 60,7 tok/s en `default`, con pico de 62,7 tok/s en prompts cortos; TTFT de 51-52 ms sobre aciertos de cache de prefijo de 4K; y 87,9-94,5 tok/s agregados con ocho usuarios concurrentes en perfil `wide`. El resumen tecnico indica asimismo 60 t/s con B=1 y 88-95 t/s con B=8.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent QuietBox 2 con 4 ASIC Blackhole en topologia P300x2; no hay soporte para GPU convencional.
-- CPU de host: Linux `x86_64` con AVX2 (`x86-64-v3`).
-- Driver: `tt-kmd >= 2.11.0`.
-- RAM de host: 64 GiB o mas recomendados (staging de expertos y cache KV de sesion de 16 GiB en RAM).
-- Disco: ~325 GiB libres (~156 GiB de checkpoint upstream y ~165 GiB de ficheros `.ttq` en cache).
-- Tiempo de arranque: conversion a `.ttq` de 3-6 minutos en CPU (solo la primera vez) y carga de los 4 chips de ~105 s.
-- Despliegue: CLI `tt` (via `tt-cli`, que incluye `tt-model`); no se requiere Python, PyTorch, Docker ni tt-metal en tiempo de servicio. El servidor escucha en `http://127.0.0.1:20000` por defecto.
-- Throughput estimado: 60,7-62,7 tok/s por usuario en decodificacion y hasta 94,5 tok/s agregados con 8 usuarios concurrentes.
+- Acelerador obligatorio: Tenstorrent QuietBox 2 con cuatro ASIC Blackhole en topologia P300x2 (2× p300c). El paquete no esta pensado para GPU NVIDIA o AMD.
+- CPU anfitriona: Linux x86_64 con AVX2 (nivel x86-64-v3) y driver `tt-kmd >= 2.11.0`.
+- Memoria de host: 64 GiB o mas recomendados, para el staging de expertos y la cache KV de sesion de 16 GiB en RAM.
+- Almacenamiento: alrededor de 325 GiB libres, de los cuales unos 156 GiB son el checkpoint upstream y unos 165 GiB los ficheros `.ttq` cacheados localmente.
+- Tiempo de arranque: la carga de los cuatro chips Blackhole tarda unos 105 s; la conversion `.ttq` inicial, 3-6 minutos en CPU y solo ocurre una vez.
+- No cabe en GPU de consumo: el despliegue requiere hardware Tenstorrent y el binario nativo incluido; no se mencionan rutas vLLM, llama.cpp, Ollama ni TGI.
+- Opciones de despliegue: CLI `tt` (instalada via `tt-cli`, que incluye `tt-model`) con los comandos `tt serve`, `tt model ps` y `tt model stop`; variables de entorno `TT_DSV4_PROFILE` (`default`, `1m`, `wide`) y `--port`; fichero `SERVING.md` para `--prepare-only` y overrides de checkpoint y pesos.
+- Latencia y throughput: segun los datos anteriores, TTFT de unos 406 ms en el escenario medido de 126 tokens de entrada, 60-62,7 tok/s por usuario en decodificacion monousuario y 87,9-94,5 tok/s agregados con ocho usuarios.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada; no hay benchmarks ni especificaciones de alternativas en la model card. La unica referencia interna es el modelo base `deepseek-ai/DeepSeek-V4-Flash-0731`, del que este paquete hereda los pesos sin modificar y respecto al cual la unica diferencia documentada es el formato de despliegue (`.ttq` sobre Tenstorrent frente al checkpoint upstream).
+No se dispone de datos comparativos publicados frente a modelos de la misma categoria en la informacion proporcionada. La siguiente tabla recoge unicamente los datos conocidos de este paquete y marca como no disponible cualquier dato de referencia.
 
-| Criterio | Este paquete | DeepSeek-V4-Flash-0731 (upstream) |
+| Aspecto | deepseek-v4-flash-qb2-regen | Alternativas comparables |
 |---|---|---|
-| Pesos | `.ttq` convertidos localmente | safetensors |
-| Hardware | Tenstorrent QuietBox 2 (4x Blackhole) | no disponible |
-| Contexto | 256K / 1M / 128K segun perfil | 1.048.576 posiciones nativas |
-| Licencia | Apache-2.0 (paquete); pesos segun upstream | no disponible |
-| Runtime | Binario nativo C++20 sin Python | no disponible |
+| Modelo base | deepseek-ai/DeepSeek-V4-Flash-0731 | no disponible |
+| Parametros totales | no disponible | no disponible |
+| Contexto maximo | 1.048.576 tokens (perfil `1m`) | no disponible |
+| Hardware objetivo | Tenstorrent QuietBox 2 (4× Blackhole, P300x2) | no disponible |
+| Licencia | Apache-2.0 (paquete y runtime); pesos segun upstream | no disponible |
+| Rendimiento declarado | 98,0% GSM8K (50 prompts), 83-85% MMLU (100 prompts), 60-94,5 tok/s | no disponible |
 
 ## Limitaciones y advertencias
 
-- El paquete esta atado a hardware Tenstorrent QuietBox 2 con topologia P300x2; no es ejecutable en GPU NVIDIA, AMD ni en CPU.
-- Requiere ~325 GiB de disco y 64+ GiB de RAM de host, lo que limita su despliegue a maquinas de gama alta.
-- Los resultados de precision publicados se basan en muestras pequenas (50 prompts en GSM8K, 100 en MMLU, 4 en needle retrieval), por lo que la incertidumbre estadistica es alta.
-- Solo texto: no admite entrada de imagen, audio ni video.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingue mas alla de la que ofrezca el modelo base.
-- La licencia Apache-2.0 cubre el paquete y el runtime, pero la licencia de los pesos depende del repositorio upstream y debe verificarse antes de uso comercial.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como cualquier modelo generativo, requiere validacion en produccion.
-- El repositorio tiene 0 descargas y 0 likes, y el tamano declarado es 0.0 GB, lo que sugiere que los pesos no estan alojados en el repositorio y se descargan del upstream en el primer arranque.
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad.
+- Modalidad solo texto: no hay soporte de vision, audio ni multimodalidad.
+- Los resultados de precision se basan en muestras muy pequenas (50 prompts en GSM8K, 100 en MMLU, 4 en needle retrieval); no deben interpretarse como evaluaciones estandar completas.
+- La divergencia KL de 0,00293 frente a la referencia exacta indica que la conversion `.ttq` introduce ligeras diferencias numericas respecto al modelo original; conviene validar tareas sensibles a la precision numerica antes de produccion.
+- El paquete esta atado a hardware Tenstorrent QuietBox 2 (P300x2, cuatro Blackhole) y a un binario x86_64 con AVX2; no es portable a GPU NVIDIA/AMD ni a ARM.
+- Requiere unos 325 GiB de disco y 64 GiB de RAM de host; en entornos con menos recursos fallara el staging de expertos o la cache KV.
+- El repositorio de Hugging Face ocupa 0,0 GB porque los pesos se descargan y convierten en el primer arranque; no es un artefacto autocontenido.
+- La licencia del paquete es Apache-2.0, pero la model card remite a la licencia de los pesos del repositorio upstream; hay que verificar esa licencia antes de uso comercial.
+- No hay informacion publicada sobre sesgos, cobertura idiomatica ni riesgo de alucinacion especifica de este modelo; los riesgos habituales de los LLM de gran escala aplican.
+- Repositorio con cero descargas y cero likes en el momento de la consulta: no hay evidencia de comunidad ni de mantenimiento mas alla de la model card.
+- El pipeline de servicio depende de la version del CLI `tt` y del driver `tt-kmd >= 2.11.0`; los cambios de version pueden afectar a la carga de los perfiles.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/raahemnabeel/deepseek-v4-flash-qb2-regen
+- Hugging Face del paquete: https://huggingface.co/raahemnabeel/deepseek-v4-flash-qb2-regen
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Documentacion de servicio (`SERVING.md`): referenciada en la model card del repositorio, sin URL directa en la informacion disponible.
+- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager

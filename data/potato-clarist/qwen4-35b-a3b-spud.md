@@ -2,90 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Spud es un empaquetado cuantizado del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, publicado por el usuario Potato-ClariST. El repositorio no contiene pesos en formato estandar (safetensors o GGUF), sino archivos propietarios del motor de inferencia Spud, disenado para ejecutar el modelo en local sobre Windows con GPU AMD.
+Qwen4-35B-A3B-Spud es un paquete de pesos cuantizados del modelo Qwen4-35B-A3B (Qwen) publicado por el usuario Potato-ClariST, empaquetado en el formato propietario Spud para ejecutar inferencia local en Windows sobre GPUs AMD. No se trata de un modelo nuevo: el autor no modifica los pesos, solo los recodifica en una disposición de tensores optimizada para su motor Spud, y los acompaña de una tabla PLE (lookup table) separada en cuantizacion Q8_0.
 
-La propuesta del autor es ofrecer una via de despliegue sin conversion a GGUF para hardware AMD consumer, algo poco cubierto por el ecosistema habitual (llama.cpp, vLLM, Ollama), mas orientado a CUDA y a GPUs de datacenter. El repositorio ocupa 67,1 GB e incluye dos variantes de cuantizacion (UD-IQ4_XS y UD-Q4_K_XL), cada una compuesta por un archivo principal `.spud` y una tabla de lookup PLE separada `.spudple`.
+La relevancia practica es acotada pero concreta: los paquetes evitan la conversion a GGUF y el runtime Spud (distribuido por separado en GitHub) actua como motor de inferencia alternativo sobre hardware AMD con soporte HIP 7, con resultados de velocidad publicados en una Radeon RX 9070 XT. De los datos de la model card se deduce que el modelo base es un MoE de 35.000 millones de parametros totales y 3.000 millones activos, con decodificacion a 101-103 tokens/s en la citada GPU.
 
-Su relevancia es limitada pero especifica: demuestra un formato de cuantizacion alternativo con verificacion de integridad por SHA-256 y un runtime propio para GPU AMD gfx1201 (Radeon RX 9070 XT). No obstante, el repositorio tiene 0 descargas, 1 like, no declara licencia ni idiomas, y depende de un runtime distribuido por separado, lo que lo hace poco adecuado para produccion sin evaluacion previa.
+El repositorio ocupa 67,1 GB y ofrece dos variantes cuantizadas: UD-IQ4_XS (42,36 GB de descarga total) y UD-Q4_K_XL (46,56 GB). El modelo esta estrictamente orientado a texto y no es cargable con loaders GGUF ni con Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) segun el nombre del modelo base; detalles de capas y atencion no disponibles |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B), segun la nomenclatura A3B |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | UD-IQ4_XS y UD-Q4_K_XL, ambos con tabla PLE en Q8_0 |
+| Arquitectura | MoE derivada de Qwen4-35B-A3B (tipo exacto no disponible en la informacion proporcionada) |
+| Parametros totales | 35B (segun nombre del modelo base) |
+| Parametros activos | 3B (MoE, segun nombre del modelo base) |
+| Longitud de contexto | No disponible en la model card; el autor publica mediciones a 8.185 y 32.731 tokens de entrada |
+| Tipos de cuantizacion | UD-IQ4_XS (20,51 GB pesos + 21,85 GB PLE) y UD-Q4_K_XL (24,72 GB pesos + 21,85 GB PLE); tabla PLE en Q8_0 en ambas |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | `.spud` (grafo, tokenizer y pesos principales) + `.spudple` (tabla de lookup PLE); no compatible con GGUF ni Transformers |
+| Formato de pesos | Spud propietario: `.spud` (grafo, tokenizer y pesos principales) + `.spudple` (tabla PLE Q8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, de arquitectura MoE con 35B parametros totales y 3B activos por token, lo que en teoria permite un coste de inferencia cercano al de un modelo denso de 3B manteniendo la capacidad de representacion de uno de 35B. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del repositorio no cubre esos detalles y solo describe el proceso de empaquetado.
+El repositorio es un artefacto de cuantizacion y empaquetado, no un modelo entrenado desde cero. El modelo base Qwen4-35B-A3B es una mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. No se dispone de informacion sobre la composicion del dataset de entrenamiento original, el numero de tokens, ni sobre fases de RLHF o DPO.
 
-La innovacion tecnica destacable de este repositorio no esta en el modelo sino en el formato Spud. Los tensores cuantizados se almacenan en una disposicion disenada para el motor Spud, la conversion preserva los pesos codificados y registra checksums para detectar corrupcion. El archivo principal `.spud` incluye el grafo del modelo, el tokenizer y los pesos, mientras que el `.spudple` contiene una tabla de lookup PLE separada (cuantizada en Q8_0) cuyo digest SHA-256 queda registrado en el archivo principal. La verificacion se realiza con `spud-pack.exe verify --model <archivo>.spud`, que lee ambos archivos y comprueba su contenido.
+La particularidad tecnica del paquete Spud es el almacenamiento separado de una tabla PLE (probablemente lookup table de embeddings por capa, segun la nomenclatura del autor) en un archivo `.spudple` independiente cuantizado en Q8_0, mientras que los pesos principales se cuantizan en UD-IQ4_XS o UD-Q4_K_XL. El archivo `.spud` incluye grafo del modelo, tokenizer y pesos, y registra el digest SHA-256 de la tabla PLE para detectar corrupcion. La conversion conserva los pesos codificados y anade checksums verificables con la herramienta `spud-pack.exe verify`. El formato no es compatible con Loaders GGUF ni con Transformers.
 
 ## Capacidades
 
-- Generacion de texto en modo chat, con interfaz grafica (Spud-GUI) y modo navegador (Spud.cmd).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, aunque no verificadas en este empaquetado.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Verificacion de integridad de pesos mediante SHA-256 y herramienta `spud-pack.exe verify`.
+- Generacion de texto en un modelo base de tipo MoE con 3B de parametros activos.
+- Razonamiento de codigo: el autor publica una prueba de depuracion de un bug en un scheduler escrito en Rust.
+- Soporte de tool calling: la prueba de velocidad incluye 29 definiciones de herramientas en el prompt, con llamadas previas en el historial.
+- Uso en flujos de agente con contexto largo, con mediciones uncached a 8.185 y 32.731 tokens de entrada.
+- Capacidad de chat multi-turno via GUI de escritorio o interfaz web del runtime Spud.
+- Sin capacidad de vision por defecto: los paquetes son solo texto y la funcion de imagen opcional requiere una conversion aparte con el proyector correspondiente.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local en Windows con GPU AMD: el caso de uso principal para el que se disena el paquete. Un usuario con una Radeon RX 9070 XT (gfx1201) y CPU con AVX2 puede descargar una de las dos variantes y cargarla directamente en Spud-GUI sin convertir a GGUF, algo que los flujos habituales basados en llama.cpp no cubren de forma nativa en ese hardware.
-- Chat interactivo de escritorio: la variante UD-IQ4_XS (42,36 GB de descarga total) permite mantener conversaciones multi-turno en local, con control de memoria desde la propia GUI ("Check memory") para ajustar la longitud de contexto segun la VRAM disponible.
-- Chat basado en navegador: arrastrando el archivo `.spud` sobre `Spud.cmd` se levanta una interfaz web local, util para compartir el modelo en una red domestica o de laboratorio sin exponerlo a internet.
-- Evaluacion de formatos de cuantizacion alternativos: investigadores interesados en comparar IQ4_XS frente a Q4_K_XL sobre el mismo modelo base y con la misma tabla PLE Q8_0 pueden usar este repositorio como banco de pruebas, midiendo calidad y velocidad con 4,20 GB de diferencia entre variantes.
-- Pruebas de integridad de artefactos en pipelines de descarga: el comando `spud-pack.exe verify` y el digest SHA-256 embebido permiten automatizar la comprobacion de descargas en un script de aprovisionamiento de modelos en estaciones de trabajo Windows.
-- Prototipado de inferencia MoE en hardware consumer: con 3B parametros activos, el modelo es candidato para experimentar con despliegues MoE de bajo coste por token en equipos de sobremesa, siempre que se acepte la dependencia del runtime Spud.
+- Asistente de programacion local en Windows sobre GPU AMD: cargas el `.spud` y el `.spudple` en el directorio `./models`, arrancas Spud-GUI.exe y usas el modelo con contexto de hasta 32K tokens, con soporte de tool calling y una latencia de primer token de 7,78 s tras el modelo cargado en un prompt de 32.731 tokens.
+- Depuracion de codigo con historial de herramientas: el modelo mantiene 29 definiciones de herramientas y una llamada previa en contexto para resolver bugs en codigo real, como el caso de scheduler en Rust publicado por el autor.
+- Automatizacion de agentes multi-paso en entornos sin acceso a la nube: el patron de prefill de 3.168-4.215 tokens/s y decodificacion en torno a 102 tokens/s en Spud permite bucles de razonamiento con multiples llamadas a herramientas en local.
+- Evaluacion de motores de inferencia alternativos a llama.cpp: sirve para comparar Spud, Strata y llama.cpp sobre el mismo modelo, con los datos publicados en el repositorio.
+- Contexto de codigo de proyectos medianos: con 32K tokens de entrada se pueden incluir varios archivos y documentacion junto a las instrucciones de sistema en una unica sesion.
+- Despliegue en estaciones de trabajo con Radeon RX 9070 XT: es el caso mas directo y el unico con datos medidos, con requisitos de CPU AVX2, GPU AMD gfx1201 y driver HIP 7.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son mediciones de velocidad de inferencia en una AMD Radeon RX 9070 XT con la variante UD-IQ4_XS + Q8_0 PLE:
+
+| Motor (8K) | Prefill (tokens/s) | Decode (tokens/s) |
+|---|---:|---:|
+| Spud | 3.168,41 | 101,81 |
+| Strata | 1.609,14 | 106,84 |
+| llama.cpp | 1.475,54 | 54,73 |
+
+| Motor (32K) | Prefill (tokens/s) | Decode (tokens/s) |
+|---|---:|---:|
+| Spud | 4.214,95 | 103,19 |
+| Strata | 1.638,25 | 105,51 |
+| llama.cpp | 1.931,70 | 48,78 |
+
+Mediciones con una ejecucion sin cache por motor, 8.185 y 32.731 tokens de entrada, y con Strata calibrado con su herramienta `--calibrate`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El autor indica que los requisitos de RAM y VRAM dependen de la longitud de contexto y de como Spud coloque los pesos. Como referencia de disco, la variante UD-IQ4_XS requiere 42,36 GB de descarga y la UD-Q4_K_XL 46,56 GB, por lo que el espacio en disco debe ser al menos ese.
-- GPU recomendadas: el autor especifica una AMD gfx1201, como la Radeon RX 9070 XT, con driver AMD compatible con HIP 7. No se mencionan GPUs NVIDIA ni de datacenter (A100, H100).
-- GPU consumer: si, en el caso concreto de AMD gfx1201. No hay datos para otras GPU consumer.
-- CPU: requiere AVX2. El runtime probado es Spud Portable 0.2.1 para Windows 11 x64.
-- Opciones de despliegue: exclusivamente el runtime Spud (Spud-GUI.exe, Spud.cmd y spud-pack.exe). No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: no disponible en la model card; el autor indica que depende de la longitud de contexto y de como Spud distribuye los pesos. En disco, 42,36 GB (UD-IQ4_XS) o 46,56 GB (UD-Q4_K_XL) en GB decimales.
+- GPU recomendada: AMD Radeon RX 9070 XT (gfx1201), la unica con mediciones publicadas.
+- Requisitos confirmados: build portable para Windows 11 x64, CPU con AVX2, GPU AMD gfx1201 y driver compatible con HIP 7. El runtime Spud Portable se distribuye por separado.
+- GPUs en las que cabe: no disponible mas alla de la RX 9070 XT; la documentacion menciona solo hardware AMD con soporte HIP 7.
+- Opciones de despliegue: motor Spud (GUI de escritorio `Spud-GUI.exe` o version web `Spud.cmd`). No compatible con vLLM, llama.cpp, Ollama ni TGI mientras no se haga una conversion a otro formato.
+- Latencia y throughput: 7,78 s hasta el primer token tras cargar el modelo, sobre un prompt de 32.731 tokens con 29 definiciones de herramientas. Prefill de 3.168-4.215 tokens/s y decodificacion de 101-103 tokens/s en la RX 9070 XT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Spud | 35B totales / 3B activos | No disponible | `.spud` + `.spudple` | No disponible | Spud (Windows, AMD) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | No disponible | Ecosistema estandar |
-| Alternativas GGUF de modelos MoE de ~30-35B | ~30-35B totales | Variable | GGUF | Variable | llama.cpp, Ollama |
-| Alternativas safetensors para vLLM/TGI | ~30-35B totales | Variable | safetensors | Variable | vLLM, TGI |
+No hay datos publicados que permitan comparar rendimiento frente a otros modelos. La comparativa disponible se limita a los motores de inferencia para el mismo paquete y al modelo base no cuantizado.
 
-La comparativa cuantitativa con modelos concretos no esta disponible en la informacion proporcionada. La diferencia clave frente a empaquetados GGUF es el formato propietario y el soporte nativo de GPU AMD gfx1201 en Windows; la contrapartida es la ausencia de compatibilidad con el ecosistema estandar de inferencia.
+| Modelo / motor | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Spud (UD-IQ4_XS) | 35B (3B activos) | No disponible (medido a 32K) | No disponible | Repositorio HF, 0 descargas |
+| Qwen4-35B-A3B (base, sin cuantizar) | 35B (3B activos) | No disponible | No disponible | En Qwen/Qwen4-35B-A3B |
+| Spud vs Strata vs llama.cpp sobre el mismo paquete | Mismo modelo | 8K y 32K | No aplica | Publicado en docs/agent-comparison.md |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin licencia explicita no se puede asumir permiso de uso comercial; hay que consultar la licencia del modelo base Qwen/Qwen4-35B-A3B antes de cualquier despliegue.
-- Idiomas no declarados: no hay informacion sobre cobertura multilingue ni calidad por idioma.
-- Formato propietario: los archivos `.spud` y `.spudple` no se pueden cargar con GGUF ni con Transformers; obligan a usar el runtime Spud, distribuido por separado y probado solo en Windows 11 x64.
-- Dependencia de hardware muy concreta: requiere CPU con AVX2 y GPU AMD gfx1201 con HIP 7; no hay soporte documentado para NVIDIA ni para otras generaciones AMD.
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible.
-- Repositorio sin traccion: 0 descargas y 1 like en el momento de la consulta, creado y actualizado el 2026-12-20, lo que reduce la probabilidad de que los fallos esten contrastados por la comunidad.
-- Longitud de contexto desconocida: el propio autor advierte que RAM y VRAM dependen del contexto, sin dar cifras de referencia.
-- Herramientas de verificacion limitadas a integridad: `spud-pack.exe verify` comprueba checksums, no la calidad de la cuantizacion ni la correccion de las salidas.
+- La licencia no esta indicada en el repositorio; no se puede asumir uso comercial sin consultar la licencia del modelo base Qwen4-35B-A3B.
+- Los idiomas soportados no estan documentados; el runtime tiene interfaz en ingles y en chino tradicional (Hong Kong), pero eso no describe las capacidades linguisticas del modelo.
+- El formato no funciona con Transformers, llama.cpp ni Ollama; el modelo solo se ejecuta con el motor Spud, que se distribuye separadamente desde GitHub.
+- Es necesario descargar los dos archivos de una variante (`.spud` y `.spudple`) y mantenerlos en el mismo directorio con nombres coincidentes; si falta el companion, la carga falla.
+- La verificacion de integridad es manual (check `spud-pack.exe verify`); el `.spud` registra el SHA-256 del `.spudple` pero no hay garantia de que todos los consumidores lo comprueben.
+- Paquetes solo texto: no hay vision sin una conversion aparte con el proyector correspondiente.
+- El repo tiene 0 descargas y 1 like; no hay evidencia de uso en produccion ni revision comunitaria, y el autor es un usuario individual, no el equipo de Qwen.
+- Los datos de rendimiento provienen del propio autor, en una sola GPU AMD y con una sola ejecucion sin cache por motor; no hay corroboracion independiente.
+- Riesgo de alucinacion y sesgos del modelo base: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante UD-IQ4_XS (pesos principales): https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/main/UD-IQ4_XS-Q8.spud
-- Variante UD-IQ4_XS (tabla PLE): https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/main/UD-IQ4_XS-Q8.spudple
-- Variante UD-Q4_K_XL (pesos principales): https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/main/UD-Q4_K_XL-Q8.spud
-- Variante UD-Q4_K_XL (tabla PLE): https://huggingface.co/Potato-ClariST/Qwen4-35B-A3B-Spud/blob/main/UD-Q4_K_XL-Q8.spudple
+- Motor Spud (GitHub): https://github.com/Potato-ClariST/Spud
+- Guia de compilacion y configuracion en Windows: https://github.com/Potato-ClariST/Spud#before-you-start
+- Guia de la interfaz de escritorio: https://github.com/Potato-ClariST/Spud/tree/main/tools/spud-gui
+- Metodo y resultados de la comparativa de motores: https://github.com/Potato-ClariST/Spud/blob/main/docs/agent-comparison.md
+- Documentacion de la funcion de imagen: https://github.com/Potato-ClariST/Spud/blob/main/docs/vision.md

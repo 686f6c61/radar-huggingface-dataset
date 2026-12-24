@@ -2,105 +2,114 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-NVFP4 es la version cuantizada en NVFP4 del modelo Nanbeige4.3-3B, un modelo compacto de tipo agente desarrollado por Nanbeige y cuantizado por Xylolabs. El modelo base emplea una arquitectura Looped Transformer con 3.000 millones de parametros no de embedding, disenado para tareas de programacion, uso de herramientas, trabajo de oficina profesional, investigacion profunda y razonamiento. Esta variante concreta aplica cuantizacion NVFP4 (formato FP4 E2M1 con grupos de 16) mediante la herramienta modelopt de NVIDIA, con metodo OBS/GPTQ, para su despliegue en motores de inferencia como SGLang, vLLM y TensorRT-LLM.
+Nanbeige4.3-3B-NVFP4 es la version cuantizada en NVFP4 del modelo Nanbeige4.3-3B, un modelo de lenguaje conversacional de tipo agente de 3B parametros (sin contar embeddings) desarrollado por Nanbeige y cuantizado por Xylolabs. El modelo original emplea una arquitectura Looped Transformer construida sobre Nanbeige4.2-3B, disenada para cubrir codigo, uso de herramientas, trabajo de oficina profesional, investigacion profunda y razonamiento con un coste computacional reducido.
 
-La relevancia de esta ficha radica en que ofrece un modelo de 3B con capacidades de agente y razonamiento en un formato de pesos de 3,81 GB, lo que reduce los requisitos de memoria frente a la version BF16 y facilita su despliegue en GPU con soporte de FP4. La cuantizacion se ha validado frente a BF16 con metricas de divergencia KL y acuerdo top-1 en WikiText-2, chat y texto reservado, con dos variantes de activacion (W4A16 y W4A4).
+La relevancia de esta publicacion reside en el formato: pesos NVFP4 generados con `modelopt` (FP4 E2M1 con grupos de 16) y pensados para su servicio en vLLM mediante `--quantization modelopt_fp4`. Segun las mediciones del autor en NVIDIA H200, el build W4A16 mantiene un KL medio de 0,103 frente a BF16 y una perplexity en WikiText-2 de 64,3 (frente a 63,4 del BF16), ocupando 3,81 GB, lo que facilita el despliegue en una unica GPU.
 
-El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y mantiene la compatibilidad con el ecosistema transformers. La informacion disponible no incluye detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni los idiomas soportados.
+El modelo soporta hasta 524.288 tokens de contexto, aunque la longitud maxima de 32.768 configurada en el comando de ejemplo de vLLM requiere 88 GiB de KV cache en el caso de la ventana completa. La cuantizacion conserva la licencia Apache 2.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Looped Transformer (modelo base Nanbeige4.3-3B) |
-| Parametros totales | 3B no de embedding (segun model card del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1, group-16, OBS/GPTQ); variantes W4A16 y W4A4 |
+| Parametros totales | 3B no-embedding (segun model card; recuento de parametros no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 524.288 tokens; ejemplo de despliegue con `--max-model-len 32768` |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1, `modelopt`, grupo 16); builds W4A16 y W4A4; existen variantes GGUF y MLX 8/6/4-bit del mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 3,8 GB; pesos cuantizados de 3,81 GB) |
+| Formato de pesos | safetensors (NVFP4 empaquetado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B se construye sobre Nanbeige4.2-3B y utiliza una arquitectura Looped Transformer, en la que el bloque transformer se aplica de forma iterativa, lo que permite aumentar la profundidad efectiva sin incrementar el numero de parametros. El modelo base fue entrenado con un proceso que combina SFT, On-Policy Distillation (OPD) desde Nanbeige4.3-33B y refinamiento con RL. La OPD alinea a nivel de token con ponderacion de recompensa a nivel de respuesta, centrandose en turnos criticos y propensos a errores donde el modelo profesor destaca y el estudiante aun falla.
+El modelo base Nanbeige4.3-3B se construye sobre Nanbeige4.2-3B y utiliza una arquitectura Looped Transformer, en la que un bloque de capas se reutiliza de forma iterativa, con solo 3B parametros no-embedding. La tarjeta del modelo base indica que se aplico On-Policy Distillation (OPD) desde Nanbeige4.3-33B, intercalada entre SFT y RL, combinando alineamiento denso a nivel de token con ponderacion de recompensa por respuesta y cura de datos orientada a turnos criticos y propensos a error. Los detalles completos de composicion del dataset, numero de tokens y proceso de RL no estan disponibles en la informacion proporcionada.
 
-Esta variante NVFP4 no modifica la arquitectura: aplica cuantizacion post-entrenamiento con modelopt de NVIDIA y el metodo OBS/GPTQ, con grupos de 16 y formato FP4 E2M1. Los pesos, tokenizador y ficheros de configuracion del modelo base corresponden a la revision 3c941ac5 (byte-identica a e46ac262, usada para la calibracion). La cuantizacion se evaluo en NVIDIA H200 con PyTorch CUDA y dequantizacion empaquetada NVFP4 frente a BF16.
+El proceso de cuantizacion de Xylolabs produce pesos NVFP4 (formato FP4 E2M1 con escalado por grupos de 16) calibrados sobre la revision 3c941ac5 del modelo base, cuyos ficheros de pesos, tokenizer y config son identicos byte a byte a la revision e46ac262 usada en la calibracion. El repo incluye dos ficheros Python con codigo de modelo propios de Nanbeige (el modelo requiere `--trust-remote-code`). Segun las mediciones del autor, el build W4A16 obtiene un KL medio de 0,103 frente a BF16, con 25/33 + 4/7 respuestas correctas en las pruebas de chat y retencion de texto, mientras que el build W4A4 obtiene 0,262 de KL medio y 23/33 + 6/7 de respuestas correctas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en tareas de agente.
-- Programacion y generacion de codigo.
-- Uso de herramientas (tool calling) y function calling.
-- Flujos de agente multi-paso y razonamiento de largo horizonte.
-- Trabajo de oficina profesional y tareas de investigacion profunda.
-- Modo Non-Thinking para flujos locales de baja latencia.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno y razonamiento.
+- Programacion y tareas de codigo.
+- Uso de herramientas (tool calling) y comportamiento de agente multi-paso.
+- Trabajo de oficina profesional y flujos de investigacion profunda.
+- Modo Non-Thinking rapido para respuestas de baja latencia.
+- La tarjeta del modelo base reporta generalizacion a diversos harness de agentes.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con razonamiento y uso de herramientas para consultar sistemas internos; su tamano de 3B y su modo Non-Thinking permiten respuestas rapidas en despliegue local.
-- Generacion de codigo en produccion: al soportar tool calling y razonamiento multi-paso, puede integrarse en pipelines de CI/CD para generar parches, revisar codigo o ejecutar tareas de agente sobre repositorios.
-- Agentes de investigacion profunda: el modelo base destaca en tareas de largo horizonte y busqueda iterativa, por lo que es adecuado para flujos que requieren planificacion y consulta de fuentes.
-- Automatizacion de tareas de oficina: generacion de documentos, resumenes y hojas de calculo mediante tool calling en entornos de escritorio o servidor.
-- Despliegue en servidores con GPU de gama media: la cuantizacion NVFP4 reduce el peso a 3,81 GB, lo que permite servir el modelo en GPU con soporte FP4 y menor huella de memoria que BF16.
-- Evaluacion y prototipado de agentes: el modelo sirve como base para probar harnesses de agente y comparar el impacto de la cuantizacion NVFP4 frente a BF16 en tareas reales.
-- Ejecucion local en estaciones de trabajo: con variantes W4A16 y W4A4, el modelo puede desplegarse en entornos con recursos limitados para tareas de asistencia y generacion de texto.
+- Automatizacion de agentes locales: el modelo puede ejecutar tareas de varios pasos con tool calling en una unica GPU, gracias a los 3B parametros no-embedding y al formato NVFP4 que reduce el footprint a 3,81 GB.
+- Atencion al cliente conversacional: la ventana de hasta 524.288 tokens permite mantener historiales largos de conversacion y documentacion de soporte en contexto.
+- Asistentes de codigo integrados: soporta generacion y reparacion de codigo, y su formato NVFP4 puede servirse en vLLM para integrarse en pipelines de desarrollo con `--trust-remote-code`.
+- Investigacion de informacion (deep research): el modo agente y el contexto largo permiten recorrer fuentes y sintetizar resultados en tareas de investigacion.
+- Flujos de oficina automatizados: procesamiento de documento estructurado, resumen y tareas administrativas dentro de harness de agentes.
+- Despliegue en edge/estacion de trabajo: la variante W4A16 ocupa 3,81 GB y puede ejecutarse en NVIDIA DGX Spark o GPUs con soporte NVFP4, manteniendo perplexity cercana a BF16 (64,2 frente a 63,4 en WikiText-2 en DGX Spark).
+- Clasificacion y moderacion de texto: generacion controlada de etiquetas y respuestas cortas en el modo Non-Thinking.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad de la cuantizacion frente a BF16 en NVIDIA H200 (PyTorch CUDA, dequantizacion NVFP4 empaquetada):
+Tabla de precision frente a BF16 (medida en NVIDIA H200, dequantizacion NVFP4 empaquetada):
 
-| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Answers |
+| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | Xylolabs NVFP4 (W4A16) | 3,81 GB | 0,111586 | 87,23% | 0,078547 | 89,70% | 0,119722 | 86,32% | 0,103285 | 25/33 + 4/7 |
 | Xylolabs NVFP4 (W4A4) | 3,81 GB | 0,259470 | 79,30% | 0,185738 | 83,24% | 0,339559 | 76,32% | 0,261589 | 23/33 + 6/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para esta variante cuantizada. La model card del modelo base menciona que supera a todos los baselines de 4B o menos en 41 benchmarks y lidera frente a modelos de 9B y 15B, pero no se incluyen cifras concretas en la informacion proporcionada.
+Tabla de perplexity servida en vLLM:
+
+| Servido en vLLM | Redondeo | WikiText-2 perplexity | Held-out perplexity |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA H200 | solo pesos | 64,3 | 18,1 |
+| BF16, NVIDIA H200 | - | 63,4 | 18,0 |
+| Xylolabs NVFP4, NVIDIA DGX Spark | pesos y activaciones | 64,2 | 18,1 |
+| BF16, NVIDIA DGX Spark | - | 63,4 | 18,0 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos NVFP4 ocupan 3,81 GB; el consumo total depende de la longitud de contexto y del motor de inferencia, pero se situa por encima de los 4 GB.
-- GPU recomendadas: NVIDIA H200 (usada para la evaluacion), y GPU con soporte de FP4 como las de arquitectura Blackwell; para W4A16 puede requerirse soporte de dequantizacion en CUDA.
-- Cabe en GPU consumer: no disponible de forma explicita; el formato NVFP4 requiere soporte de hardware o dequantizacion en software, por lo que no se garantiza en GPU consumer sin ese soporte.
-- Opciones de despliegue: SGLang (comando `python3 -m sglang.launch_server --model-path Xylolabs/Nanbeige4.3-3B-NVFP4 --quantization modelopt_fp4`), vLLM y TensorRT-LLM. Existen formatos alternativos GGUF y MLX (8, 6 y 4 bits) para otros entornos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Peso total del repo: 3,8 GB; el modelo cuantizado ocupa 3,81 GB en NVFP4.
+- Inferencia servida con vLLM 0.35.0 en una unica NVIDIA H200 con `--quantization modelopt_fp4 --trust-remote-code --max-model-len 32768`.
+- Con la ventana maxima de 524.288 tokens, la KV cache necesita 88 GiB.
+- Build W4A4 validado en NVIDIA DGX Spark (pesos y activaciones).
+- La cuantizacion NVFP4 requiere GPUs con soporte al formato FP4 (familias H200/DGX Spark en las pruebas del autor); no se reporta soporte en GPUs consumer en la informacion disponible.
+- No se proporcionan medidas de latencia ni throughput.
+- Existen alternativas GGUF (llama.cpp) y MLX 8/6/4-bit publicadas por el mismo autor para plataformas sin soporte NVFP4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-NVFP4 (este) | 3B no de embedding | no disponible | Apache 2.0 | safetensors NVFP4 | Cuantizado por Xylolabs, 3,81 GB |
-| Nanbeige4.3-3B (base) | 3B no de embedding | no disponible | Apache 2.0 | safetensors BF16 | Modelo base sin cuantizar |
-| Nanbeige4.3-33B | 33B (segun nombre) | no disponible | no disponible | no disponible | Modelo profesor usado en OPD |
-| Nanbeige4.2-3B | 3B (segun nombre) | no disponible | no disponible | no disponible | Modelo predecesor |
+| Modelo | Parametros | Contexto | Licencia | Formato NVFP4 | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Xylolabs/Nanbeige4.3-3B-NVFP4 | 3B (no-embedding) | hasta 524.288 | Apache 2.0 | Si (modelopt, grupo 16) | Hugging Face |
+| Nanbeige/Nanbeige4.3-3B (BF16) | 3B (no-embedding) | hasta 524.288 | Apache 2.0 | No | Hugging Face |
+| Nanbeige/Nanbeige4.3-33B | 33B | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La tarjeta del modelo base indica que Nanbeige4.3-3B supera a todas las bases de <=4B y lidera frente a modelos de 9B-15B en tareas de agente, pero no se aportan datos numericos de esas comparaciones en la informacion disponible. No se han proporcionado modelos comparables adicionales con datos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce divergencia respecto a BF16: la variante W4A4 presenta un Mean KL de 0,261589 y un acuerdo top-1 de 76,32% en texto reservado, notablemente inferior a W4A16 (Mean KL 0,103285, top-1 86,32%).
-- El modelo base puede presentar sesgos y alucinaciones; no se han publicado analisis especificos de sesgo en la informacion disponible.
-- No se dispone de informacion sobre idiomas soportados ni sobre limitaciones de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero deben respetarse los ficheros LICENSE y NOTICE del repositorio.
-- El despliegue en NVFP4 requiere motores y hardware con soporte de FP4 (SGLang, vLLM, TensorRT-LLM); en entornos sin ese soporte deben usarse los formatos GGUF o MLX alternativos.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- La model card advierte de que el modelo base es un modelo de agente compacto; su rendimiento en tareas fuera de su dominio de entrenamiento no esta documentado en la informacion disponible.
+- Riesgo de alucinacion: modelo de 3B parametros; no se reportan tasas de alucinacion.
+- La cuantizacion W4A4 degrada significativamente la precision frente a BF16 (KL medio 0,262 frente a 0,103 de W4A16); usar W4A4 con cautela en tareas sensibles.
+- El modelo requiere `--trust-remote-code` y dos ficheros Python de Nanbeige incluidos en el repo; revisar ese codigo antes de produccion.
+- La ventana completa de 524.288 tokens exige 88 GiB de KV cache, inviable en configuraciones de una GPU de gama media; el maximo practico del ejemplo es 32.768.
+- No se especifican los idiomas soportados ni datos de sesgos.
+- La cuantizacion NVFP4 requiere hardware con soporte FP4; no se garantiza funcionamiento en GPUs consumer.
+- La licencia Apache 2.0 del modelo base se mantiene en el derivado; revisar `LICENSE` y `NOTICE` del repo para condiciones de atribucion y procedencia.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/Xylolabs/Nanbeige4.3-3B-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-NVFP4
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Modelo predecesor: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
+- Revision del modelo base usada: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/3c941ac514081ebd081626c3cdb8b5c8b89eb6ac
 - Modelo profesor: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Formato GGUF: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
-- MLX 8-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-8bit
-- MLX 6-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-6bit
-- MLX 4-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-4bit
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-nvfp4/
+- Variante GGUF: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
+- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-8bit
+- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-4bit
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-nvfp4/
 - vLLM: https://github.com/vllm-project/vllm
-- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del calibrador: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Organizacion Nanbeige en GitHub: https://github.com/Nanbeige/
-- Organizacion Nanbeige en ModelScope: https://modelscope.cn/organization/nanbeige
-- Revision del modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/3c941ac514081ebd081626c3cdb8b5c8b89eb6ac
+- ModelScope de Nanbeige: https://modelscope.cn/organization/nanbeige
+- Detalles de benchmark en el repo: BENCHMARKS.md
+- Manifest del repo: MANIFEST

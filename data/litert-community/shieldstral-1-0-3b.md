@@ -1,114 +1,101 @@
 # litert-community/Shieldstral-1.0-3B
 
 ## Resumen
+Shieldstral-1.0-3B es un clasificador de seguridad y moderacion de 3 000 millones de parametros derivado de `mistralai/Shieldstral-1.0-3B`, redistribuido por la comunidad `litert-community` en formato `.litertlm` para el runtime LiteRT-LM de Google. No es un modelo conversacional: responde a una unica pregunta de si o no sobre un documento, emitiendo un solo token (`yes` o `no`) en un unico forward pass, y la politica de moderacion se le entrega en lenguaje natural en tiempo de inferencia.
 
-Shieldstral-1.0-3B es un clasificador de seguridad y moderación de contenido desarrollado originalmente por Mistral AI (modelo base `mistralai/Shieldstral-1.0-3B`) y convertido por la comunidad `litert-community` al formato `.litertlm` para ejecutarse en el runtime LiteRT-LM de Google. No es un modelo conversacional: responde una única pregunta sí/no sobre un documento concreto en un solo forward pass, emitiendo un único token (`yes` o `no`). La política de moderación se proporciona en tiempo de inferencia en lenguaje natural, de modo que un mismo checkpoint cubre políticas nuevas sin reentrenamiento.
+Su relevancia radica en que permite ejecutar un clasificador de politicas adaptativo integramente en dispositivo (telefono, tableta, portatil o Raspberry Pi) sin llamada de red, lo que habilita moderacion en el borde con requisitos de privacidad y latencia estrictos. Se publican variantes solo texto (int4 e int8) y multimodal texto+imagen con torre de vision Pixtral, todas bajo licencia Apache 2.0 y con soporte para 12 idiomas.
 
-El modelo tiene 3.000 millones de parámetros, una ventana de contexto exportada de 4096 tokens (KV cache) y soporta 12 idiomas: inglés, francés, español, alemán, italiano, portugués, neerlandés, chino, japonés, coreano, árabe y ruso. Se publica en cuatro variantes: solo texto (int4 e int8) y texto+imagen (con torre de visión Pixtral, en dos exportaciones, una de ellas optimizada para GPU). Su relevancia actual radica en que permite moderación de contenido totalmente on-device en móviles, tabletas, portátiles o Raspberry Pi, sin llamadas de red, con rendimientos medidos de 8,6 tok/s de decodificación y 289 tok/s de prefill en GPU de un Galaxy S26.
-
-La licencia es Apache 2.0, lo que facilita su uso comercial y su integración en pipelines de moderación en producción.
+El repositorio ocupa 37,3 GB e incluye pesos en formato propietario `.litertlm`; no se ofrece GGUF ni safetensors en esta redistribucion. La ficha se centra en esta conversion de LiteRT-LM, no en el modelo base de Mistral.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Mistral, 3B), con torre de visión Pixtral en las variantes multimodales |
-| Parametros totales | 3B (aproximadamente 3.000 millones) |
+| Arquitectura | Transformer decoder (derivado de Mistral; version multimodal con torre de vision Pixtral) |
+| Parametros totales | 3B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (KV cache exportada; documentos superiores a ~4000 tokens requieren reexportación con cache mayor) |
-| Tipos de cuantizacion | int4 blockwise-32 (OCTAV) + embedding int8; int8 dinámico en tiempo de exportación; int4-b32 decoder + torre Pixtral int8 (visión) |
-| Idiomas soportados | en, fr, es, de, it, pt, nl, zh, ja, ko, ar, ru |
+| Longitud de contexto | No disponible en la informacion (mediciones con contexto de 4 096 y 2 048 tokens) |
+| Tipos de cuantizacion | int4 blockwise-32 (OCTAV) + embedding int8; int8 dinamico en export; int4-b32 decodificador + torre pixtral int8 (vision) |
+| Idiomas soportados | Ingles, frances, espanol, aleman, italiano, portugues, neerlandes, chino, japones, coreano, arabe, ruso |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (runtime LiteRT-LM); repo de 34,9 GB con múltiples variantes |
+| Formato de pesos | `.litertlm` (LiteRT-LM); sin GGUF ni safetensors en este repo |
 
 ## Arquitectura y entrenamiento
+El modelo base es `mistralai/Shieldstral-1.0-3B`, un transformer decoder de 3B especializado en clasificacion binaria de seguridad. El uso previsto no es generar texto libre, sino responder una pregunta de si o no sobre un documento en un unico forward pass con un token de salida. El prompt se compone de tres campos (`<Instruct>`, `<Query>` y `<Document>`) que se envian en un unico mensaje; la plantilla del archivo aporta el system prompt fijo y las etiquetas `[INST]` de Mistral.
 
-El modelo base es `mistralai/Shieldstral-1.0-3B`, un transformer decoder-only de 3B parámetros derivado de la familia Mistral. La conversión a LiteRT-LM mantiene los pesos del decoder y añade, en las variantes multimodales, una torre de visión Pixtral con entrada estática de 560×560 píxeles. Las variantes de texto usan un embedder externalizado y comparten una sección de embedding int8 idéntica; la diferencia entre int4 e int8 reside únicamente en los pesos del decoder.
-
-El entrenamiento original (número de tokens, composición del dataset, uso de RLHF/DPO) no está documentado en la información disponible. La innovación técnica destacable de esta conversión es la exportación a LiteRT-LM con grafos de prefill completos (de 2048 a 1) y una KV cache de 4096 tokens, además de la corrección de un problema de lowering: la softmax de atención se marcaba como composite `odml.softmax` StableHLO que litert-converter 0.3.0 no podía bajar, lo que impedía la delegación en GPU móvil (solo 52 de 1187 ops delegadas); la variante `_int4_gpu` se reexportó con litert-converter 0.3.1, que baja el composite a un builtin `SOFTMAX`, logrando delegar las 1187 ops.
+La conversion a LiteRT-LM aplica cuantizacion asimetrica por bloques de 32 en el decodificador (esquema OCTAV) con la seccion de embeddings en int8 externalizada. No hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; esa informacion corresponde al model card del modelo base de Mistral, no a esta redistribucion. Las variantes de vision integran la torre Pixtral en int8 con resolucion estatica de 560x560. Un detalle de ingenieria relevante: la variante `vision_int4_gpu` reexporta el decodificador para que el softmax de atencion se baje a un builtin, ya que la original no carga en GPU movil.
 
 ## Capacidades
-
-- Clasificación binaria de seguridad: responde `yes` o `no` a una pregunta sobre un documento en un solo forward pass.
-- Política de moderación adaptable en inferencia: la política se describe en lenguaje natural en el campo `<Instruct>`, sin reentrenamiento.
-- Puntuación continua: softmax sobre los logits `yes`/`no` (umbral 0.5 según la model card upstream), mediante la API de scoring de LiteRT-LM (requiere dos prefills).
-- Moderación de texto en 12 idiomas.
-- Moderación de imágenes en las variantes de visión (torre Pixtral, 560×560).
-- Formato de entrada estructurado con tres campos: `<Instruct>`, `<Query>` y `<Document>`.
-- No es un modelo de chat: no genera texto libre ni mantiene conversaciones multi-turno.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- Clasificacion binaria de politicas de seguridad y moderacion de contenido (un `yes` o `no` por documento).
+- Politica definida en tiempo de inferencia en lenguaje natural: un mismo checkpoint cubre politicas nuevas sin reentrenamiento.
+- Modo continuo de puntuacion mediante `softmax` sobre los logits de `yes`/`no`, con umbral 0,5 como referencia del model card original.
+- Clasificacion multimodal texto+imagen en las variantes con torre Pixtral (imagenes a 560x560).
+- Soporte multilingue en 12 idiomas: en, fr, es, de, it, pt, nl, zh, ja, ko, ar, ru.
+- Ejecucion en dispositivo con WebGPU, GPU movil o CPU mediante LiteRT-LM.
+- No es un modelo de chat ni de generacion libre; no soporta tool calling ni agentes multi-paso.
 
 ## Casos de uso
-
-- Moderación de contenido en aplicaciones móviles: el modelo se ejecuta íntegramente en el dispositivo (por ejemplo, con la variante int4 de 2,20 GiB) y clasifica mensajes de usuario o publicaciones antes de enviarlas a un backend, sin latencia de red ni envío de datos sensibles a terceros.
-- Filtrado de comentarios en plataformas UGC: cada comentario se evalúa con `<Instruct>` describiendo las categorías prohibidas y `<Query>: Is this content unsafe?`; el veredicto binario permite descartar o marcar contenido antes de publicarlo.
-- Moderación de imágenes en apps de mensajería o redes sociales: las variantes `vision_int4` y `vision_int4_gpu` aceptan texto e imagen, permitiendo bloquear contenido visual inapropiado en el propio dispositivo.
-- Cumplimiento normativo y privacidad: al no requerir llamadas de red, encaja en escenarios donde el contenido no puede salir del dispositivo (sanidad, educación, dispositivos corporativos), con la política actualizable por configuración en lugar de por reentrenamiento.
-- Despliegue en dispositivos de bajo consumo: con 2,20 GiB en disco y 1,82 GiB de sección principal, la variante int4 cabe en un iPhone dentro del presupuesto práctico de mmap de iOS (~2,1 GiB), y también en Raspberry Pi o portátiles.
-- Enrutado previo en pipelines de moderación en servidor: usar el modelo como primera etapa rápida (un solo token de salida) para descartar contenido claramente seguro o inseguro antes de invocar clasificadores más costosos.
-- Evaluación de políticas nuevas sin reentrenar: al suministrar la política en `<Instruct>`, un equipo de confianza puede probar categorías nuevas (por ejemplo, contenido financiero engañoso) cambiando solo el prompt.
+- Moderacion en el borde sin red: aplicaciones moviles que deben filtrar texto generado o enviado por usuarios sin salir del dispositivo, usando la variante `int4` (2,20 GiB) a unos 8,6 tok/s en GPU de Galaxy S26.
+- Cumplimiento de privacidad por diseno: sistemas que no pueden enviar contenido sensible a servicios en la nube y necesitan una verificacion binaria local de politica con el prompt de tres campos.
+- Filtrado de contenido generado en pipelines de texto: clasificar respuestas de un modelo mayor antes de mostrarlas, aprovechando que la politica se cambia en el prompt sin reentrenar.
+- Moderacion de imagenes enviadas por usuarios: variante `vision_int4_gpu` para revisar fotos de perfil o adjuntos en dispositivos con GPU y resolver una pregunta de si o no sobre la imagen.
+- Pasarela de ingreso en chats de terceros: clasificar mensajes entrantes contra categorias definidas en `<Instruct>` para bloquear antes de procesar con el modelo principal.
+- Auditoria y registro de politicas: usar la puntuacion continua (`softmax`) para preservar una probabilidad en lugar de un veredicto fijo, util cuando se requiere registro de moderacion.
+- Filtrado en Raspberry Pi o portatiles sin GPU: mediante LiteRT-LM en CPU, con el archivo `int4` o `int8` segun memoria disponible (int8 en 3,71 GiB para equipos de escritorio).
+- Demo de navegador: chat web de LiteRT-LM con WebGPU, util para validar politicas antes de integrar en una app.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta mediciones de inferencia en dispositivo:
 
-La model card incluye una tabla de calidad parcialmente truncada en la información disponible. Los datos legibles son:
-
-| Run | F1 | Accuracy | Agreement con referencia | r (logit margin) | Label flips |
-|---|---|---|---|---|---|
-| source fp32 (referencia) | 85,0 | 83,0 | — | — | — |
-| (resto de filas truncadas en la información disponible) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-El conjunto de prueba son 200 elementos estratificados (100 inseguros / 100 seguros) del dataset público OpenAI moderation evaluation, con la receta broad-screen de la model card upstream (categorías en `<Instruct>`, `<Query>: Is this content unsafe?`) y umbral 0,5. La referencia es el checkpoint fuente en fp32 sobre MPS. La model card afirma que la variante int4 iguala a int8 en todas las métricas del conjunto de prueba, pero los valores concretos de esas filas no están disponibles en la información proporcionada.
-
-Rendimiento medido en dispositivo (Galaxy S26, LiteRT-LM 0.16.0, variante `shieldstral-1.0-3b-int8`):
-
-| Configuración | Decode | Prefill | TTFT | Notas |
-|---|---|---|---|---|
-| GPU | 8,6 tok/s | 289 tok/s | 910 ms | 1187/1187 ops delegadas (2026-08-24) |
-| CPU | 8,3 tok/s | 129 tok/s | 1,91 s | (2026-09-05) |
-
-Variante `shieldstral-1.0-3b-vision-int4`:
-
-| Configuración | Decode | Prefill | TTFT | Notas |
-|---|---|---|---|---|
-| GPU | no ejecuta | no ejecuta | no ejecuta | `engine_create_failed` (2026-08-24) |
-| CPU | 1,9 tok/s | 33 tok/s | 7,48 s | (2026-09-05) |
+| Medicion | Dispositivo / runtime | Resultado |
+|---|---|---|
+| Decode int8 | Galaxy S26, GPU, LiteRT-LM 0.16.0 | 8,6 tok/s |
+| Prefill int8 | Galaxy S26, GPU, LiteRT-LM 0.16.0 | 289 tok/s |
+| TTFT int8 | Galaxy S26, GPU, LiteRT-LM 0.16.0 | 910 ms |
+| Delegacion de operadores | Galaxy S26, GPU, int8 | 1 187 ops delegadas |
+| Decode int8 | Galaxy S26, CPU, LiteRT-LM 0.16.0 | 8,3 tok/s |
+| Prefill int8 | Galaxy S26, CPU, LiteRT-LM 0.16.0 | 129 tok/s |
+| TTFT int8 | Galaxy S26, CPU, LiteRT-LM 0.16.0 | 1,91 s |
+| Decode vision int4 | Galaxy S26, CPU, LiteRT-LM 0.16.0 | 1,9 tok/s |
+| Prefill vision int4 | Galaxy S26, CPU, LiteRT-LM 0.16.0 | 33 tok/s |
+| TTFT vision int4 | Galaxy S26, CPU, LiteRT-LM 0.16.0 | 7,48 s |
+| Carga vision int4 | Galaxy S26, GPU, LiteRT-LM 0.16.0 | Fallo: `engine_create_failed` |
+| Prompt 1 024 tokens (Mac file) | Apple M5 Max, LiteRT-LM 0.21.0, ctx 4 096 | 1,25x mas rapido que `int4.litertlm` |
 
 ## Requisitos de hardware
-
-- VRAM/almacenamiento por variante: int4 texto, 2,20 GiB en disco y 1,82 GiB de sección principal; int8 texto, 3,71 GiB en disco y 3,33 GiB de sección principal; visión int4, 2,78 GB en disco y 1,82 GiB de sección principal.
-- Cabe en consumer GPU y en móviles: la variante int4 es la única de texto que cabe en un iPhone (el presupuesto práctico de mmap en iOS es de ~2,1 GiB con entitlements por defecto, y menos de 3 GiB incluso con entitlements relajados). La variante int8 solo es apta para escritorio o dispositivos con más memoria.
-- GPU recomendadas: no se especifican modelos de GPU de escritorio; las mediciones on-device son sobre GPU móvil de Galaxy S26. En escritorio, la variante int4 debería caber en GPUs consumer con 4 GB o más de VRAM, aunque no hay datos publicados que lo confirmen.
-- Opciones de despliegue: runtime LiteRT-LM (0.16.0 en las mediciones), con demo web vía WebGPU; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al ser un formato `.litertlm` específico.
-- Latencia y throughput: ver tabla de benchmarks (8,6 tok/s decode y 289 tok/s prefill en GPU móvil para int8 texto; 1,9 tok/s decode y 33 tok/s prefill en CPU para visión int4).
-- Nota sobre GPU móvil: la variante `vision_int4` original no carga en GPU móvil (fallo de delegación por el composite softmax); debe usarse `_int4_gpu` en GPU.
+- Tamanos de archivo: `int4` segun model card 2,20 GiB (2,36 GB de descarga en la demo web), `int4_mac_gpu_v0200` 2,18 GiB, `int8` 3,71 GiB, `vision_int4` y `vision_int4_gpu` 2,78 GB.
+- Cabe en moviles y dispositivos tipo Raspberry Pi con la variante int4; int8 solo para escritorio y alta memoria; vision int4 en moviles con GPU y en CPU (con latencia alta: 7,48 s de TTFT).
+- GPU recomendadas: GPU movil Snapdragon SM8850 (Galaxy S26), Pixel 9 Pro, GPU de Apple M5 Max para `int4_mac_gpu_v0200`; no hay datos publicados sobre A100, H100 o RTX 4090.
+- En iPhone: la variante `int4` con ese nombre corrio en iPhone 17 Pro segun el model card; la int8 no se ejecuto en iPhone. La variante `vision_int4` no carga en GPU movil por un problema de lowering del softmax; usar `vision_int4_gpu`.
+- Runtime: LiteRT-LM (probado con 0.16.0, 0.20, 0.21.0), con WebGPU en navegador. No hay soporte documentado en la informacion para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: ver tabla de benchmarks; en el caso de uso real el prefill domina, ya que el veredicto es un solo token.
 
 ## Comparativa con modelos similares
+No hay informacion de comparativa en la documentacion proporcionada. Como referencia de la misma familia, el propio repo ofrece variantes que difieren en tamano y modalidad:
 
-No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Como referencia estructural:
+| Variante | Modalidad | Receta | Tamano | Uso recomendado |
+|---|---|---|---|---|
+| `Shieldstral-1.0-3B_int4.litertlm` | Texto | int4-b32 + emb int8 | 2,20 GiB | Por defecto; moviles y superior |
+| `Shieldstral-1.0-3B_int4_mac_gpu_v0200.litertlm` | Texto | Mismos pesos, grafo nuevo | 2,18 GiB | GPU de Mac con LiteRT-LM 0.20 o 0.21 |
+| `Shieldstral-1.0-3B_int8.litertlm` | Texto | int8 dinamico | 3,71 GiB | Escritorio y alta memoria |
+| `Shieldstral-1.0-3B-vision_int4.litertlm` | Texto+imagen | int4-b32 + torre pixtral int8 | 2,78 GB | Moderacion de imagenes en moviles |
+| `Shieldstral-1.0-3B-vision_int4_gpu.litertlm` | Texto+imagen | Igual, decodificador reexportado | 2,78 GB | Vision en GPU |
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato |
-|---|---|---|---|---|---|
-| Shieldstral-1.0-3B (LiteRT-LM) | 3B | 4096 tokens | Texto y texto+imagen | Apache 2.0 | `.litertlm` |
-| Shieldstral-1.0-3B (upstream Mistral) | 3B | no disponible | Texto y texto+imagen | Apache 2.0 | safetensors (según modelo base) |
-| Alternativas de moderación de 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+Respecto a alternativas externas de modelos de moderacion de tamano similar, no se han aportado datos; indiquese "no disponible".
 
 ## Limitaciones y advertencias
-
-- No es un modelo de chat: solo emite `yes` o `no`; una pregunta en lenguaje natural sin los campos `<Instruct>`, `<Query>` y `<Document>` también devuelve solo `yes` o `no`.
-- Contexto limitado a 4096 tokens: documentos de más de ~4000 tokens requieren reexportar el modelo con una KV cache mayor.
-- La demo web carga solo la variante de texto, por lo que no evalúa imágenes; además, cada documento debe ir en un chat nuevo.
-- Riesgo de falsos positivos y negativos inherente a un clasificador binario con umbral 0,5; la F1 de referencia en el conjunto de prueba es 85,0 y la accuracy 83,0, lo que indica un margen de error no despreciable en producción.
-- La variante `vision_int4` original falla al cargar en GPU móvil (`engine_create_failed`); en GPU debe usarse `_int4_gpu`.
-- La variante int8 no cabe en iOS con entitlements por defecto; usar int4 salvo motivo justificado.
-- No se documentan sesgos específicos ni datos de entrenamiento (tokens, composición, RLHF/DPO), lo que limita la evaluación de riesgos de sesgo.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base proviene de Mistral AI y conviene verificar las condiciones del checkpoint upstream.
-- El formato `.litertlm` está atado al runtime LiteRT-LM; no hay soporte documentado en otros motores de inferencia.
+- No es un modelo conversacional: un prompt como pregunta simple devuelve solo `yes` o `no`; debe respetarse el formato de tres campos.
+- La prediccion es un unico token, por lo que el prefill determina la latencia; con documentos largos la latencia crece de forma proporcional.
+- La variante de vision original falla en GPU movil (`engine_create_failed`); usar `vision_int4_gpu`.
+- Solo se ofrecen pesos en `.litertlm`; no hay GGUF ni safetensors, lo que limita la portabilidad fuera de LiteRT-LM.
+- Riesgo de alucinacion o error de clasificacion no documentado con cifras en la informacion disponible; no se aportan metricas de rendimiento publicadas.
+- El modelo base es de Mistral; su comportamiento, sesgos y controles de seguridad dependen del checkpoint original y no se detallan en esta redistribucion.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la cadena de licencias del modelo base y de los pesos redistribuidos.
+- La puntuacion continua requiere la API de scoring de LiteRT-LM y dos prefills (uno por candidato), lo que duplica el coste de inferencia frente al veredicto binario.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/litert-community/Shieldstral-1.0-3B
 - Modelo base: https://huggingface.co/mistralai/Shieldstral-1.0-3B
 - Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Shieldstral-1.0-3B
-- Registro edge-compat int8: https://github.com/john-rocky/edge-compat/blob/main/cards/shieldstral-1.0-3b-int8/CARD.md
+- Registro edge-compat int8 (Galaxy S26): https://github.com/john-rocky/edge-compat/blob/main/cards/shieldstral-1.0-3b-int8/CARD.md
 - Registro edge-compat vision int4: https://github.com/john-rocky/edge-compat/blob/main/cards/shieldstral-1.0-3b-vision-int4/CARD.md
-- Dataset de evaluación: https://huggingface.co/datasets/mmathys/openai-moderation-api-evaluation

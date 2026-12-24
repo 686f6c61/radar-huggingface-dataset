@@ -5,9 +5,9 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/LuaMind-0.6B-GGUF",
   "created_at": "2026-12-23T09:15:37.000Z",
-  "updated_at": "2026-12-23T09:27:18.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-23T18:41:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
   "pipeline_tag": null,
   "library": "transformers",
   "languages": [
@@ -16,9 +16,11 @@
   "tags": [
     "transformers",
     "gguf",
+    "code",
     "en",
     "base_model:LuaMind/LuaMind-0.6B",
     "base_model:quantized:LuaMind/LuaMind-0.6B",
+    "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
     "conversational"

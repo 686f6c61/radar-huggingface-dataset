@@ -1,85 +1,88 @@
 # gasek2/Qwen3.5-35B-A3B-abliterated-REAP-Trellis
 
 ## Resumen
+Qwen3.5-35B-A3B-abliterated-REAP-Trellis es una version cuantizada y podada del modelo Mixture-of-Experts huihui-ai/Huihui-Qwen3.5-35B-A3B-abliterated, preparada por el usuario gasek2 para el motor de inferencia Kora-Cheetah. La variante parte de un modelo base de 35B parametros totales con aproximadamente 3B activos (nomenclatura A3B) y aplica dos tecnicas de compresion: cuantizacion Trellis a 2,5 bits por peso (bpw) y poda de expertos MoE mediante REAP. El resultado reduce el peso de 71,9 GB en BF16 a 6,83 GB, una compresion de aproximadamente 10,5 veces.
 
-`gasek2/Qwen3.5-35B-A3B-abliterated-REAP-Trellis` es una variante derivada del modelo Qwen3.5-35B-A3B, publicado por el usuario gasek2 en Hugging Face bajo licencia Apache 2.0. Por el nombre se deduce que se trata de una versión "abliterated" (eliminación de mecanismos de rechazo mediante intervención en pesos) combinada con técnicas denominadas REAP y Trellis, presumiblemente orientadas a compresión o cuantización estructurada. El repositorio ocupa 7,4 GB, consistente con un modelo MoE de 35B parámetros totales almacenado en precisión reducida.
+La relevancia de esta build radica en que permite ejecutar un modelo MoE de 35B en hardware de consumo, como Macs Apple Silicon con 8 a 16 GB de memoria unificada. Ademas, el autor elimina el mecanismo de rechazo (abliteration heredado del modelo base) y retira las cabezas de vision y MTP, por lo que el modelo queda orientado a generacion de texto y codigo. El repositorio esta bajo licencia Apache 2.0 y se distribuye en un formato propietario `.kora4` ligado al motor Kora-Cheetah.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card descriptiva, no tiene descargas ni likes, y la única información verificable proviene de los metadatos de Hugging Face. El modelo base (Qwen3.5-35B-A3B) es presumiblemente una arquitectura Mixture of Experts con 35B parámetros totales y 3B activos, pero los detalles concretos de esta variante no están documentados.
-
-Esta ficha se redacta con la información disponible y marca explícitamente como "no disponible" todo aquello que no puede verificarse. Se recomienda precaución antes de evaluar o desplegar este modelo en entornos de producción.
+No obstante, la informacion publica es muy limitada: el modelo no tiene descargas ni likes, carece de ficha de pipeline estandar en Hugging Face y no declara idiomas soportados de forma oficial. Los datos de cuantizacion y evaluacion provienen unicamente de la model card del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferido del nombre "35B-A3B"); detalles no disponibles |
-| Parametros totales | 35B (según nombre del modelo) |
-| Parametros activos | 3B (según nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) densa en atencion, heredada de Qwen3.5-35B-A3B; 40 capas con expertos enroutadores |
+| Parametros totales | 35B (según el nombre del modelo base, no confirmado en la model card) |
+| Parametros activos | ~3B (denominacion A3B del modelo base; no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Trellis 2,5 bpw (Viterbi con calibracion imatrix) para expertos MoE de capas 0-37; Q4_0_F16 y Q8_0 para capas criticas (embed_tokens, lm_head, expertos de capas 38-39, atencion y expertos compartidos) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tamaño de repo 7,4 GB) |
+| Formato de pesos | `.kora4` (formato propietario del motor Kora-Cheetah), tokenizer en JSON de 12 MB |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura MoE de Qwen3.5-35B-A3B: un transformer con 40 capas y expertos enroutadores por capa (256 expertos por capa en la version completa). Sobre esa base, el autor aplica una compresion en dos fases. Primero, cuantizacion guiada por sensibilidad: los expertos MoE de las capas 0 a 37 pasan a `DTYPE_TRELLIS` a 2,5 bpw mediante decodificacion de Viterbi y calibracion con matriz Hessiana de activaciones (imatrix), mientras que las capas consideradas criticas se mantienen en Q4_0_F16 o Q8_0. Segundo, poda REAP (Router-weighted Expert Activation Pruning): se calcula la norma de activacion ponderada por router ($w \cdot \|\text{out}\|_2$) sobre 18 prompts diversos que cubren codigo, matematicas, ciencia, logica, ruso e ingles, y se eliminan los expertos mas "frios" de forma desigual por capa. Se conservan 192 expertos en las capas de borde 0-4 y 35-37, 180 en las capas 5-9, 30-34 y 38-39, y 152 en las capas centrales 10-29, con una media de 143,4 expertos por capa sobre 256 originales.
 
-El nombre del modelo indica una arquitectura Mixture of Experts con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. El sufijo "abliterated" sugiere una modificación de pesos para eliminar direcciones de rechazo (técnica habitual en modelos "uncensored"), y "REAP-Trellis" apunta a técnicas de poda o cuantización estructurada (REAP es un método conocido de pruning para MoE; Trellis es un formato de cuantización de baja precisión). Sin embargo, la model card no documenta ninguno de estos procesos.
-
-No hay información disponible sobre el conjunto de datos de entrenamiento, el número de tokens procesados, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO o ajuste fino adicional. Tampoco se documentan innovaciones técnicas específicas más allá de las inferidas del nombre.
+La model card no documenta los datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO), ni las innovaciones de la version original. Las cabezas de vision (`visual.*`) y de prediccion multi-token (`mtp.*`) se eliminan durante la conversion, y el mecanismo de rechazo heredado del modelo base huihui-ai/Huihui-Qwen3.5-35B-A3B-abliterated se conserva en la build final. La decodificacion especulativa es opcional mediante un borrador `qwen3.5-0.8b.kora4` compatible con el tokenizer.
 
 ## Capacidades
-
-- Generación de texto y razonamiento: capacidades inferidas del modelo base Qwen3.5-35B-A3B, no verificadas en esta variante.
-- Generación de código y matemáticas: presumiblemente heredadas del base, sin documentación específica.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking o etiquetas think: no disponible.
-- Capacidades de visión o audio: no disponible.
-- Comportamiento "abliterated": por construcción, el modelo probablemente presenta una menor tasa de rechazos ante solicitudes sensibles, pero este comportamiento no está documentado ni evaluado.
+- Generacion de texto y codigo (el ejemplo de uso de la model card es escribir una implementacion de LRUCache en Python).
+- Razonamiento matematico, cientifico y logico, segun el desglose de la suite de 50 tareas (Matematicas 10/10, Codigo 10/10, Ciencia 10/10, Logica 10/10).
+- Soporte multilingue parcial: la evaluacion incluye 8/10 en ruso y el pipeline de calibracion usa prompts en ruso e ingles, pero la model card no declara una lista oficial de idiomas.
+- Modo de razonamiento desactivable: la CLI de inferencia incluye la bandera `--no-think`, lo que indica que la version base tiene etiquetas think heredadas de Qwen3.5.
+- Decodificacion especulativa con un borrador `qwen3.5-0.8b.kora4` para acelerar la generacion.
+- Comportamiento "abliterated" (sin mecanismos de rechazo) heredado del modelo base, orientado a respuestas sin filtros de seguridad.
+- Capacidades de vision y multi-token prediction eliminadas en esta build.
 
 ## Casos de uso
-
-- Investigación sobre alineación y seguridad: el modelo puede emplearse como caso de estudio para analizar cómo la técnica de abliteration afecta a la tasa de rechazos y a la calidad general de las respuestas, comparándolo con el modelo base.
-- Experimentación con técnicas de compresión MoE: el sufijo REAP-Trellis sugiere interés en evaluar métodos de poda y cuantización; el modelo puede servir como banco de pruebas para reproducir o analizar dichas técnicas.
-- Despliegue en entornos con recursos limitados: si la cuantización es efectiva, un MoE de 3B activos puede ejecutarse en GPUs consumer con VRAM moderada, aunque no hay datos de rendimiento que lo confirmen.
-- Generación de texto en aplicaciones donde se requiere baja tasa de rechazo: en escenarios creativos o de redacción sin restricciones temáticas estrictas, la variante abliterated podría ser útil, siempre que el usuario asuma los riesgos de seguridad asociados.
-- Evaluación comparativa de modelos derivados: útil para investigadores que comparan el impacto de modificaciones de pesos sobre benchmarks estándar, aunque este repositorio no publica resultados.
-- Prototipado interno: para pruebas internas donde no se requiera documentación exhaustiva ni garantías de soporte, el modelo puede integrarse vía librerías estándar (transformers, vLLM) si los pesos están en formato compatible.
+- Asistente de codigo en local para Macs Apple Silicon: la build de 6,83 GB cabe en 8-16 GB de memoria unificada, lo que permite ejecutar generacion de codigo (Python, JavaScript, etc.) sin conexion y con una compresion de 10,5x respecto al BF16.
+- Generacion de codigo en entornos con restricciones de hardware: el modelo mantiene 10/10 en la tarea de codigo de la suite del autor tras la poda, por lo que es util para autocompletado y generacion de funciones cortas en estaciones de trabajo modestas.
+- Razonamiento matematico y logico en aplicaciones educativas o analiticas: obtiene 10/10 en matematicas y logica en la suite de 50 tareas, adecuado para resolver problemas estructurados de forma local.
+- Experimentacion con tecnicas de compresion MoE: el repositorio documenta el pipeline REAP + Trellis (calibracion imatrix, poda asimetrica por capa) y sirve como referencia para quien quiera reproducir o comparar metodologias de cuantizacion despues de poda.
+- Investigacion sobre abliteration: la doble transformacion (abliteration + REAP + Trellis) permite estudiar el impacto de cada tecnica sobre el comportamiento del modelo y su rendimiento.
+- Servicios de generacion de texto en ingles y ruso: los resultados de la suite muestran 8/10 en ruso y el pipeline usa prompts en ambos idiomas, aunque el soporte multilingue no esta garantizado oficialmente.
+- Evaluacion de motores de inferencia alternativos: la build esta ligada a Kora-Cheetah y su formato `.kora4`, util para probar comparativas frente a vLLM o llama.cpp en hardware limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Build | Tamano | Expertos / capa | Suite de 50 tareas | Perplejidad (125 tok) |
+|---|---|---|---|---|
+| Trellis 2,5 bpw (completo) | 11,08 GB | 256 | 48/50 (96%) | 6,73632 |
+| REAP + Trellis (este repo) | 6,83 GB | media 143,4 | 48/50 (96%) | 6,92450 (+2,8%) |
+
+Desglose de la suite en la build REAP + Trellis: Matematicas 10/10, Codigo 10/10, Ciencia 10/10, Logica 10/10, Ruso 8/10. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandar comparables en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precisión. El repositorio ocupa 7,4 GB, lo que sugiere pesos en cuantización de 4 bits o similar; en ese caso, la inferencia requeriría aproximadamente 8-10 GB de VRAM, pero es una estimación no verificada.
-- GPU recomendadas: no disponible. Para un MoE de 3B activos en cuantización reducida, GPUs como RTX 3090, RTX 4090 o A10 podrían ser suficientes, pero no hay confirmación.
-- ¿Cabe en consumer GPU?: probablemente sí en GPUs con 12-16 GB o más, según el tamaño del repositorio, pero no confirmado.
-- Opciones de despliegue: no disponible. Depende del formato de pesos, que no se especifica; podría requerir transformers, vLLM o llama.cpp si hay versión GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria estimada: 6,83 GB de pesos en `.kora4` mas overhead del motor; el ejemplo de la model card usa `--mem-budget-mb 6144`, orientado a 8-16 GB de memoria unificada.
+- GPU recomendadas: el autor indica explicitamente Macs Apple Silicon de 8-16 GB; no menciona GPUs NVIDIA (A100, H100, RTX 4090) ni ROCm.
+- Cabe en GPU de consumo: si, en equipos con al menos 8 GB de memoria (Apple Silicon M1/M2/M3 base de 8 GB); con un borrador `qwen3.5-0.8b.kora4` la memoria adicional es pequena.
+- Opciones de despliegue: motor Kora-Cheetah (libreria `trellis`), con CLI `./kora-cheetah run`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato `.kora4` es propietario y no es compatible con esos ecosistemas.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa con borrador 0.8B es la unica optimizacion documentada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gasek2/Qwen3.5-35B-A3B-abliterated-REAP-Trellis | 35B totales / 3B activos (según nombre) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.5-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | presumiblemente disponible |
-| Otras variantes abliterated de Qwen | no disponible | no disponible | variable | variable |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-35B-A3B-abliterated-REAP-Trellis (este repo) | 35B totales / ~3B activos | No disponible | 48/50 suite del autor; perplejidad 6,92 | Apache 2.0 | Hugging Face, formato `.kora4` |
+| Huihui-Qwen3.5-35B-A3B-abliterated (base) | 35B / ~3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face, safetensors BF16 (71,9 GB) |
+| Qwen3.5-35B-A3B (original) | 35B / ~3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B (borrador especulativo) | 0,8B | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento para comparar. La comparativa se limita a parámetros y licencia.
+La comparativa con modelos de otros proveedores (Llama, Mistral, DeepSeek) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados. La técnica de abliteration puede alterar el comportamiento del modelo de formas no previstas, incluyendo sesgos o respuestas inapropiadas.
-- Riesgo de alucinación: no evaluado. Sin benchmarks ni evaluaciones, no puede estimarse.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen puede tener términos adicionales que conviene verificar; el autor no documenta si se respetan.
-- Caveats para producción: el repositorio no tiene model card, no tiene descargas ni validación comunitaria, y las técnicas aplicadas (abliteration, REAP, Trellis) no están documentadas. No se recomienda su uso en producción sin evaluación previa exhaustiva.
-- La eliminación de mecanismos de rechazo puede tener implicaciones legales y éticas según la jurisdicción y el caso de uso.
-- El tamaño del repositorio (7,4 GB) sugiere cuantización, pero no se especifica el formato ni la precisión exacta.
+- Perdida de precision por cuantizacion extrema: los expertos MoE estan a 2,5 bpw, lo que provoca un aumento de perplejidad del 2,8% frente a la build Trellis completa.
+- Poda de expertos: se eliminan de media 143,4 de 256 expertos por capa, lo que puede degradar capacidades no cubiertas por los 18 prompts de calibracion (1.578 tokens en total).
+- Sin vision ni MTP: las cabezas `visual.*` y `mtp.*` se eliminan, por lo que no hay capacidades multimodales ni de prediccion multi-token.
+- Abliteration: el modelo base esta "abliterated", es decir, sin mecanismos de rechazo; puede generar contenido inapropiado y no es apto para despliegues de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de sesgos; el modelo es una variante no oficial de un modelo base modificado.
+- Idiomas: no hay lista oficial de idiomas; la evaluacion solo confirma ruso (8/10) e ingles (prompts de calibracion).
+- Dependencia de motor propietario: el formato `.kora4` solo es compatible con Kora-Cheetah, lo que limita el despliegue en ecosistemas estandar (vLLM, llama.cpp, Ollama, TGI).
+- Uso comercial: la licencia apache-2.0 permite uso comercial, pero el modelo base y la abliteration deben revisarse por su origen no oficial.
+- Repositorio sin validacion de la comunidad: 0 descargas y 0 likes; los benchmarks son solo los del autor, sin replicacion independiente.
+- La model card no documenta longitud de contexto, datos de entrenamiento ni parametros activos exactos; estos datos deben considerarse no confirmados.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/gasek2/Qwen3.5-35B-A3B-abliterated-REAP-Trellis
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio principal: https://huggingface.co/gasek2/Qwen3.5-35B-A3B-abliterated-REAP-Trellis
+- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-35B-A3B-abliterated
+- No se encontraron otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

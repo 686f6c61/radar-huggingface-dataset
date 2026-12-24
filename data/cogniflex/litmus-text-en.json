@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "cogniflex/litmus-text-en",
+  "slug": "cogniflex-litmus-text-en",
+  "author": "cogniflex",
+  "url": "https://huggingface.co/cogniflex/litmus-text-en",
+  "created_at": "2026-12-24T12:00:41.000Z",
+  "updated_at": "2026-12-24T12:00:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "deberta-v2",
+    "ai-text-detection",
+    "litmus",
+    "deberta-v3",
+    "text-classification",
+    "en",
+    "dataset:cogniflex/litmus-text-en-generations",
+    "dataset:cogniflex/litmus-text-en-bench",
+    "base_model:microsoft/deberta-v3-base",
+    "base_model:finetune:microsoft/deberta-v3-base",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 184028930,
+  "parameters_human": "184.0M",
+  "storage_bytes": 368082380,
+  "storage_human": "368 MB",
+  "context_length": null,
+  "base_model": "microsoft/deberta-v3-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Litmus Text English benchmark",
+      "metric": "AUROC",
+      "value": 0.9982234651841575
+    },
+    {
+      "task": null,
+      "dataset": "Litmus Text English benchmark",
+      "metric": "TPR@1%FPR",
+      "value": 0.9836423118865867
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "HadrianLabs/Muse-Glimmer-1.5-30B-Aether",
+  "slug": "hadrianlabs-muse-glimmer-1-5-30b-aether",
+  "author": "HadrianLabs",
+  "url": "https://huggingface.co/HadrianLabs/Muse-Glimmer-1.5-30B-Aether",
+  "created_at": "2026-12-24T07:22:45.000Z",
+  "updated_at": "2026-12-24T07:40:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "aether",
+  "languages": [],
+  "tags": [
+    "aether",
+    "muse-glimmer",
+    "stq-pair1",
+    "nvfp4",
+    "dflash2",
+    "speculative-decoding",
+    "tool-calling",
+    "single-gpu",
+    "16gb",
+    "blackwell",
+    "quantized",
+    "hadrian-labs",
+    "text-generation",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B",
+    "base_model:quantized:meta-models/Muse-Glimmer-1.5-30B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15899474597,
+  "storage_human": "15.9 GB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B, meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Scientific Reasoning",
+      "dataset": "GPQA Diamond (n=196)",
+      "metric": "Accuracy (effort=low)",
+      "value": 81.12
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500",
+      "metric": "Accuracy (effort=low)",
+      "value": 88.6
+    },
+    {
+      "task": "Broad Knowledge & Reasoning",
+      "dataset": "MMLU-Pro (stratified n=700, 50/subject x 14, seed=42)",
+      "metric": "Accuracy (effort=low)",
+      "value": 81.57
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy (effort=low)",
+      "value": 91.13
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "pass@1 (effort=low)",
+      "value": 98.78
+    },
+    {
+      "task": "Code Generation (EvalPlus)",
+      "dataset": "HumanEval+",
+      "metric": "pass@1 (effort=low)",
+      "value": 93.9
+    },
+    {
+      "task": "Code Generation (EvalPlus)",
+      "dataset": "MBPP+",
+      "metric": "pass@1 (effort=low)",
+      "value": 81.48
+    }
+  ],
+  "sources": []
+}

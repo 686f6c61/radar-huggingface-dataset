@@ -2,109 +2,109 @@
 
 ## Resumen
 
-KoELECTRA-small-ko-spam-sms-int8 es un clasificador binario de mensajes SMS/MMS en coreano que devuelve una probabilidad de spam (0 a 1). Lo desarrolla el usuario BBuSang y parte del modelo base monologg/koelectra-small-v3-discriminator, un transformer tipo ELECTRA de tamano small. El problema que resuelve es la deteccion de spam y smishing (phishing por SMS) en el propio dispositivo movil, por lo que se distribuye como un unico archivo ONNX con cuantizacion dinamica int8 de 14,7 MB.
+KoELECTRA-small coreano para clasificación binaria de spam y smishing en SMS/MMS. Lo publica el usuario BBuSang como un único archivo ONNX de 14,7 MB con cuantización dinámica int8, pensado para ejecutarse en el propio teléfono. Parte de `monologg/koelectra-small-v3-discriminator` y se ha afinado con unos 29.886 mensajes etiquetados durante 3 épocas con longitud máxima de 128 tokens.
 
-La relevancia practica esta en el despliegue en el borde: con 14,7 MB y unos 19 ms por mensaje en CPU de un solo hilo (medicion en PC de sobremesa, sin medicion en movil), el modelo cabe en un telefono y permite filtrar mensajes sin enviar el texto a un servidor. Se ha ajustado con unos 29.886 mensajes durante 3 epocas, con longitud maxima de 128 tokens y semilla 0.
+El modelo devuelve dos logits por mensaje; tras softmax, la clase 1 corresponde a la probabilidad de spam. Es relevante porque ofrece una alternativa ligerísima (14,7 MB, ~19 ms por mensaje en 1 hilo de CPU en un PC de sobremesa) para filtrar spam y smishing en coreano sin depender de la nube, con un umbral por defecto de 0,8627 calibrado para mantener falsos positivos bajos.
 
-Es un modelo muy especializado y de alcance limitado: solo coreano, solo clasificacion de texto, sin generacion ni tool calling, y con advertencias explicitas del autor sobre variabilidad entre ejecuciones y sobre la licencia de parte de los datos de entrenamiento.
+La ficha refleja únicamente los datos publicados por el autor. La licencia figura como "other / unspecified" y parte de los datos de entrenamiento tiene procedencia no confirmada, por lo que el uso comercial requiere verificación previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo ELECTRA (KoELECTRA-small-v3-discriminator), clasificador binario |
-| Parametros totales | no disponible (modelo base de tamano "small"; el archivo int8 ocupa 14,7 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (max_len usado en el ajuste) |
-| Tipos de cuantizacion | int8 dinamica (ONNX, opset 17) |
-| Idiomas soportados | coreano (ko) |
-| Licencia | other / unspecified (el autor indica que la licencia del modelo base es Apache-2.0, pero la del modelo publicado figura como "other" y la de parte de los datos de entrenamiento esta sin confirmar) |
-| Formato de pesos | ONNX (model.int8.onnx) |
-| Libreria | onnx |
-| Pipeline | text-classification |
-| Entradas del modelo | input_ids, attention_mask, token_type_ids |
-| Salida | logits de forma (B, 2); el indice 1 tras softmax es la probabilidad de spam |
-| Umbral por defecto | 0,8627 (elegido para mantener falsos positivos <= 1 % en el conjunto de validacion) |
-| Repo | 0,0 GB declarados en la ficha de Hugging Face |
+| Arquitectura | Transformer encoder tipo ELECTRA (base: `monologg/koelectra-small-v3-discriminator`), clasificación binaria con cabeza de 2 logits |
+| Parametros totales | No disponible (modelo base "small" de KoELECTRA; el autor no publica el recuento exacto) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (max_len usado en entrenamiento) |
+| Tipos de cuantizacion | Int8 dinámica (ONNX, opset 17); no se publican otros formatos |
+| Idiomas soportados | Coreano (ko) |
+| Licencia | "other" / "unspecified"; el modelo base (KoELECTRA) se distribuye bajo Apache-2.0, pero el autor advierte que parte de los datos de entrenamiento tiene licencia sin confirmar |
+| Formato de pesos | ONNX (`model.int8.onnx`, 14,7 MB) |
+
+Otros datos del repositorio: pipeline `text-classification`; entradas `input_ids`, `attention_mask` y `token_type_ids`; incluye `tokenizer/`, `normalize.py`, `inference.py`, `rules.py`, `textnorm.py` y `result.json`. Tamaño del repo: 0,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de secuencias derivado de KoELECTRA-small-v3-discriminator, un transformer encoder de la familia ELECTRA preentrenado en coreano. Sobre esa base se anadio una cabeza de clasificacion binaria y se ajusto con 29.886 mensajes durante 3 epocas, max_len 128, semilla 0, en una RTX 2060 en aproximadamente 4 minutos. El resultado se exporto a ONNX con cuantizacion dinamica int8 (opset 17).
+El modelo es un encoder ELECTRA pequeño (reemplazo de tokens mediante discriminador) adaptado a clasificación binaria sobre SMS/MMS en coreano. Se ha afinado desde `monologg/koelectra-small-v3-discriminator` con aproximadamente 29.886 mensajes, 3 épocas, `max_len` 128 y semilla 0, en unos 4 minutos sobre una RTX 2060. El preprocesado durante el entrenamiento elimina `[Web발신]`, sustituye URL por `<URL>` y borra teléfonos, correos, códigos de verificación y secuencias numéricas largas; el autor insiste en aplicar la misma normalización (`norm_for_model` en `normalize.py`) en inferencia.
 
-El preprocesado es parte critica del entrenamiento y debe replicarse en inferencia: se elimina el prefijo [Web발신], se unifican las URL como <URL> y se eliminan telefonos, correos, codigos de verificacion y numeros largos. El repositorio incluye normalize.py con la funcion norm_for_model, y el autor advierte de que introducir el texto original sin normalizar cambia el rendimiento. Los datos de entrenamiento no se publican: combinan mensajes reales recibidos por el equipo (con datos personales enmascarados), mensajes sinteticos y aumentados, y una parte del conjunto publico meal-bbang/Korean_message cuya licencia no esta indicada. El conjunto jmjmjm3/kor-smishing-message (CC BY-NC-SA 4.0) se excluyo del entrenamiento por ser no comercial. Como criterio de etiquetado, los anuncios legales con marca (광고) se consideran normales, mientras que apuestas, smishing, fraude, prestamos ilegales y promocion de contenido para adultos se etiquetan como spam. Se filtraron del entrenamiento las frases casi identicas a las de evaluacion (Jaccard de 3-gramas de esqueleto >= 0,8).
+Los datos de entrenamiento son internos y no se redistribuyen: incluyen mensajes reales recibidos por el equipo (con privacidad enmascarada), mensajes sintéticos y aumentados, y una parte del dataset público `meal-bbang/Korean_message` (sin licencia declarada). El dataset `jmjmjm3/kor-smishing-message` (CC BY-NC-SA 4.0) se excluyó explícitamente. Se eliminaron del entrenamiento las frases casi idénticas a las de evaluación (Jaccard de 3-gramas de esqueleto ≥ 0,8). El etiquetado considera normales los anuncios legales con marca `(광고)` y spam los de apuestas, smishing, fraude, préstamos ilegales y promoción de adultos.
+
+Además del modelo, el autor añade una regla heurística (`rules.py`) que multiplica por 0,1 la probabilidad cuando, tras quitar el prefijo de operador (`[Web발신]`), el mensaje empieza por `(광고)`, incluye un número 080 de baja y no contiene señales de apuestas o captación (Telegram, "첫충", casino, etc.). La regla se puede desactivar con `spam_prob(texts, use_rule=False)`. No se documenta RLHF ni DPO (no corresponde a este tipo de modelo).
 
 ## Capacidades
 
-- Clasificacion binaria de mensajes SMS/MMS en coreano: devuelve una probabilidad de spam entre 0 y 1 a partir de los logits (indice 1 tras softmax).
-- Deteccion de smishing y fraude por mensaje de texto, segun el criterio de etiquetado descrito.
-- Inferencia en el dispositivo: un unico archivo ONNX int8 de 14,7 MB, pensado para ejecutarse en movil.
-- Ejecucion en CPU: unos 19 ms por mensaje con 1 hilo en un PC de sobremesa; no hay medicion en telefono.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling, function calling ni agentes.
-- No es multilingue: solo coreano.
-- No dispone de modo de razonamiento ni de etiquetas think.
+- Clasificación binaria de texto en coreano: devuelve `logits` de forma (B, 2); la clase 1 tras softmax es la probabilidad de spam.
+- Detección de smishing y spam en SMS/MMS, incluyendo señales típicas de fraude y apuestas.
+- Funcionamiento offline en dispositivo: inferencia con `onnxruntime`, sin API ni red.
+- Regla auxiliar para anuncios legales conformes con la normativa coreana de información y telecomunicaciones, aplicada en `inference.py`.
+- Entrada con normalización determinista (URL → `<URL>`, eliminación de números, correos y códigos) para alinear inferencia con entrenamiento.
+- No soporta tool calling, agentes, visión, audio, razonamiento multi-paso ni generación de texto: es un clasificador, no un modelo generativo.
 
 ## Casos de uso
 
-- Filtrado de spam en la aplicacion de mensajes del telefono: el modelo se ejecuta localmente sobre cada SMS entrante y, si la probabilidad supera el umbral, se marca o se mueve a una carpeta de spam. Es adecuado por su tamano (14,7 MB) y su latencia en CPU, y evita enviar el contenido del mensaje a un servidor.
-- Aviso de posible smishing con confirmacion del usuario: en lugar de bloquear de forma automatica, la aplicacion muestra una advertencia cuando la probabilidad es alta y pide confirmacion. El autor recomienda explicitamente no usar el modelo como unica fuente de decision de bloqueo.
-- Moderacion en pasarelas de SMS o plataformas de mensajeria: clasificacion previa de mensajes antes de reenviarlos o de aplicar politicas de contenido, aplicando la normalizacion norm_for_model en el pipeline.
-- Analisis de bandeja de entrada en herramientas de seguridad: procesamiento por lotes de mensajes almacenados para marcar candidatos a spam y priorizar la revision manual.
-- Investigacion sobre deteccion de smishing en coreano: modelo base cuantizado y reproducible para comparar tecnicas de normalizacion de texto o de umbralizacion sobre un conjunto de evaluacion propio.
-- Prototipado rapido en entornos sin GPU: al ser ONNX int8 y ejecutarse en CPU, sirve para validar un flujo de clasificacion de mensajes antes de invertir en un modelo mayor o en un servicio en la nube.
-- Integracion en sistemas de telefonia o centros de mensajes: puntuacion de mensajes en tiempo casi real en servidores modestos, siempre que se revalide el umbral en el hardware de destino.
+- Filtrado de spam en aplicaciones de mensajería móvil: el modelo ocupa 14,7 MB en int8 y se ejecuta en CPU, por lo que puede integrarse en el cliente de SMS para puntuar cada mensaje entrante antes de mostrarlo o marcarlo como sospechoso.
+- Detección de smishing en un gateway de SMS corporativo: procesar lotes con `onnxruntime` y aplicar el umbral 0,8627 o recalibrarlo con datos propios para priorizar alertas.
+- Clasificación previa en un buzón de soporte: separar mensajes de spam o fraude antes de asignarlos a agentes humanos, aprovechando el bajo coste por inferencia (~19 ms/mensaje en 1 hilo de CPU).
+- Etiquetado asistido de datasets de mensajes coreanos: usar el modelo como preanotador y revisar manualmente los casos cercanos al umbral.
+- Moderación de remitentes comerciales: combinar la puntuación con la regla de anuncios legales (prefijo `(광고)` y número 080) para no bloquear publicidad conforme a la normativa.
+- Monitorización de fraude financiero en banca móvil: integrar la puntuación como señal adicional, junto a listas de remitentes y reglas de negocio, para alertar al usuario ante mensajes que suplantan a entidades.
+- Evaluación comparativa de filtros en investigación: servir como línea base ligera frente a clasificadores más grandes o basados en LLM.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre un conjunto propio de mensajes reales no usados en entrenamiento (conjunto comun del equipo v0: 1.539 mensajes, divididos 50:50 en validacion y test por grupos de casi duplicados; el umbral se eligio solo en validacion).
+Evaluación sobre un conjunto de mensajes reales no usados en entrenamiento (conjunto común del equipo v0: 1.539 mensajes reales divididos 50:50 en val/test por grupos de casi-duplicados; umbral elegido solo en val):
 
 | Metrica | Valor |
 |---|---|
-| Recall en test | 0,976 (161/165) |
-| Falsos positivos en test | 0,50 % (3/603) |
-| Intervalo de confianza al 95 % (recall) | 0,952 - 0,994 |
-| Intervalo de confianza al 95 % (falsos positivos) | 0,0 - 1,15 % |
+| Recall / falsos positivos en test | 0,976 (161/165) / 0,50% (3/603) |
+| Intervalo de confianza al 95% | Recall 0,952–0,994; FP 0,0–1,15% |
 | AUC | 0,999 |
-| Falsos positivos en 100 repeticiones de la particion | mediana 1,16 % (percentiles 5-95: 0,33 - 2,0 %); en el 53 % de las particiones se supera el 1 % |
-| Falsos positivos con datos publicos no usados en entrenamiento | aproximadamente 2 % |
-| Variacion entre semillas (0, 1, 2) | falsos positivos 0,50 %, 0,66 % y 1,16 % en el mismo conjunto de evaluacion |
+| FP en 100 repeticiones de la partición | Mediana 1,16% (percentiles 5–95: 0,33–2,0%); 53% de las particiones superan el 1% |
+| Variación por semilla (seed 0/1/2, mismo test) | FP 0,50% / 0,66% / 1,16% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, GLUE, KLUE u otros) en la informacion disponible.
+Evaluación con mensajes reales nuevos (diciembre de 2025 a diciembre de 2026, no usados en entrenamiento ni evaluación; 378 normales y 18 spam) con umbral 0,8627:
+
+| Configuracion | Falsos positivos | Recall |
+|---|---|---|
+| Solo modelo | 16/378 (4,2%) | 16/18 |
+| Modelo + regla de anuncio legal | 6/378 (1,6%) | 16/18 |
+
+No se han publicado resultados con benchmarks estándar (MMLU, GLUE, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; el archivo ONNX int8 ocupa 14,7 MB, por lo que el consumo de memoria es minimo (del orden de decenas de MB con el runtime y el tokenizador).
-- GPU recomendadas: no son necesarias; el autor midio la inferencia en CPU. El ajuste se hizo en una RTX 2060 en unos 4 minutos.
-- Cabe en cualquier GPU consumer y en telefonos moviles; no hay medicion de latencia en telefono.
-- Opciones de despliegue: onnxruntime (libreria declarada), con el tokenizador de KoELECTRA incluido en la carpeta tokenizer/; el repositorio aporta inference.py y normalize.py como codigo de ejemplo.
-- Latencia y throughput: aproximadamente 19 ms por mensaje con 1 hilo de CPU en un PC de sobremesa; no se proporcionan datos de throughput por lotes ni de latencia en movil.
-- Requisito de software: onnxruntime, transformers y numpy (segun las instrucciones del autor).
+- VRAM/RAM estimada: al ser un ONNX int8 de 14,7 MB, la huella en memoria es de decenas de MB, apta para móvil y CPU de escritorio; el autor no publica un desglose exacto de memoria.
+- CPU: ~19 ms por mensaje con 1 hilo en un PC de escritorio (medición del autor); no hay mediciones en teléfono.
+- GPU: no se requiere; el entrenamiento se hizo en una RTX 2060 en ~4 minutos, pero la inferencia está pensada para CPU.
+- Cabe en cualquier GPU de consumo (y en dispositivos sin GPU) por su tamaño; no se requiere A100, H100 ni RTX 4090.
+- Despliegue: `onnxruntime` en Python o en móvil; no se documentan soportes para vLLM, TGI, llama.cpp ni Ollama (no aplican a un clasificador ONNX de este tamaño).
+- Latencia/throughput: ~19 ms por mensaje en CPU de escritorio con 1 hilo; sin datos de throughput en lote ni en móvil.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, el modelo base monologg/koelectra-small-v3-discriminator es un encoder coreano de tamano small con licencia Apache-2.0, pero no se dispone de sus metricas de clasificacion de spam para comparar.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| BBuSang/koelectra-small-ko-spam-sms-int8 | no disponible (base small, 14,7 MB en int8) | 128 tokens | Clasificacion spam/smishing en coreano | other / unspecified | ONNX en Hugging Face |
-| monologg/koelectra-small-v3-discriminator | no disponible | no disponible | Modelo base coreano (encoder) | Apache-2.0 | Hugging Face |
-| Alternativas de clasificacion de spam en coreano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `BBuSang/koelectra-small-ko-spam-sms-int8` | No disponible (KoELECTRA-small) | 128 tokens | ONNX int8 (14,7 MB) | other/unspecified | Clasificador spam/smishing en coreano; recall 0,976, FP 0,50% en test real |
+| `monologg/koelectra-small-v3-discriminator` | No disponible | 512 tokens (modelo base) | PyTorch/safetensors (no confirmado en esta ficha) | Apache-2.0 | Modelo base general; requiere afinado para clasificación de spam |
+| `jmjmjm3/kor-smishing-message` | No disponible | No disponible | No disponible | CC BY-NC-SA 4.0 | Dataset de smishing excluido del entrenamiento; no es un modelo |
+
+No se dispone de comparativas con otros clasificadores de spam en coreano en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor no garantiza falsos positivos <= 1 %: el conjunto de mensajes normales de evaluacion tiene unos 600 ejemplos, insuficiente para estimar ese nivel con precision (se necesitarian unos 1.500 normales en validacion y otros tantos en test).
-- Gran variabilidad entre ejecuciones de entrenamiento: cambiando solo la semilla, los falsos positivos pasan de 0,50 % a 1,16 % en el mismo conjunto de evaluacion. El archivo publicado corresponde a la semilla 0.
-- El conjunto de evaluacion procede de los telefonos de unos pocos usuarios; el rendimiento puede diferir con otros usuarios, operadoras o periodos. Con datos publicos no usados en entrenamiento, los falsos positivos fueron de aproximadamente 2 %.
-- Sensibilidad a cambios de redaccion del spam: si el emisor modifica las plantillas, el rendimiento puede caer. No debe usarse como unica fuente para bloquear mensajes; conviene combinarlo con confirmacion del usuario y flujos de reporte.
-- Dependencia fuerte de la normalizacion: es obligatorio aplicar norm_for_model (eliminacion de [Web발신], sustitucion de URL por <URL>, eliminacion de telefonos, correos, codigos y numeros largos) tanto en entrenamiento como en produccion.
-- Variacion numerica del int8 segun CPU y version de onnxruntime: al comparar el PC de entrenamiento (AVX2) con otra CPU (AVX-VNNI, onnxruntime 1.29), 10 de 500 mensajes de evaluacion difirieron en mas de 0,01 (maximo 0,23) y 2 cambiaron la decision respecto al umbral. Hay que revalidar el umbral en el dispositivo de despliegue.
-- Licencia incierta: parte de los datos de entrenamiento (meal-bbang/Korean_message) no tiene licencia indicada y el modelo figura como "other / unspecified"; el uso comercial requiere verificacion previa.
-- Alcance muy restringido: solo coreano, solo clasificacion binaria de mensajes, contexto de 128 tokens y sin capacidades generativas, de razonamiento o de llamada a herramientas.
-- Sesgos: no se han documentado sesgos especificos, pero el entrenamiento con mensajes de un grupo reducido de usuarios puede introducir sesgos de dominio y de estilo de redaccion.
+- El autor no garantiza un límite de falsos positivos ≤1%: la evaluación normal tiene unos 600 ejemplos, insuficiente para estimarlo con precisión (se necesitarían ~1.500 en val y test).
+- Gran variabilidad entre ejecuciones de entrenamiento: cambiando solo la semilla, los FP en el mismo test pasan de 0,50% a 1,16%. Este archivo corresponde solo a seed 0.
+- El conjunto de evaluación procede de los móviles de pocos usuarios; el rendimiento puede degradarse con otros usuarios, operadoras o periodos. En datos públicos no usados en entrenamiento el FP fue de ~2%.
+- Los spammers pueden adaptar el texto y reducir la detección; no debe usarse como única señal de bloqueo, sino junto a confirmación del usuario y flujo de denuncia.
+- La puntuación int8 varía según CPU y versión de onnxruntime: el autor reporta 10 de 500 mensajes con diferencias >0,01 (máximo 0,23) y 2 cambios de decisión al comparar AVX2 y AVX-VNNI; hay que recalibrar el umbral en el dispositivo de despliegue.
+- La regla de anuncio legal puede dejar pasar spam que imite el formato `(광고)` con número 080; con los datos nuevos evaluados no se observó ningún caso, pero la muestra es pequeña.
+- Licencia no especificada y procedencia de parte de los datos sin confirmar (`meal-bbang/Korean_message`); el uso comercial no está garantizado y debe verificarse.
+- Solo coreano y solo clasificación binaria; no genera texto ni cubre otros idiomas.
+- No se ha validado en dispositivos móviles reales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BBuSang/koelectra-small-ko-spam-sms-int8
+- Hugging Face: https://huggingface.co/BBuSang/koelectra-small-ko-spam-sms-int8
 - Modelo base: https://huggingface.co/monologg/koelectra-small-v3-discriminator
-- Conjunto de datos citado (licencia sin indicar): https://huggingface.co/datasets/meal-bbang/Korean_message
-- Conjunto de datos excluido del entrenamiento (CC BY-NC-SA 4.0): https://huggingface.co/datasets/jmjmjm3/kor-smishing-message
-- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos.
+- Dataset público mencionado: `meal-bbang/Korean_message` (sin licencia declarada)
+- Dataset excluido: `jmjmjm3/kor-smishing-message` (CC BY-NC-SA 4.0)

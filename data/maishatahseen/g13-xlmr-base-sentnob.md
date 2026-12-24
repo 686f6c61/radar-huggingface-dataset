@@ -2,88 +2,93 @@
 
 ## Resumen
 
-g13-xlmr-base-sentnob es un modelo de clasificación de texto publicado en Hugging Face por el usuario maishatahseen. Se trata de un fine-tuning sobre XLM-RoBERTa base, un encoder transformer multilingüe presentado originalmente en el paper "Unsupervised Cross-lingual Representation Learning at Scale" (Conneau et al., 2019). El sufijo "sentnob" del identificador sugiere un ajuste orientado a análisis de sentimiento, aunque la model card no lo confirma.
+g13-xlmr-base-sentnob es un ajuste fino de XLM-RoBERTa base sobre el corpus SentNoB para clasificación de sentimiento en bengalí con tres etiquetas (negativa, neutra y positiva). Lo desarrolla el autor de Hugging Face maishatahseen como proyecto de la asignatura CSC 4233 Natural Language Processing (AIUB, sección B, grupo G13), y está publicado con el pipeline text-classification y pesos en formato safetensors.
 
-El modelo cuenta con 278.045.955 parámetros en formato safetensors y un repositorio de 1,1 GB, lo que es coherente con un XLM-RoBERTa base en precisión completa (fp32). Al ser un encoder de clasificación y no un modelo generativo, su función es asignar etiquetas a secuencias de texto, no producir texto libre.
+El modelo parte de FacebookAI/xlm-roberta-base, un transformer encoder de 278.045.955 parámetros totales, y se ha entrenado con una repartición estratificada 70/15/15 del corpus SentNoB deduplicado (8989/1926/1927 comentarios), lo que evita la fuga de datos entre particiones del conjunto original. El resultado es un clasificador de sentimiento de tres clases orientado a comentarios de redes sociales en bengalí, con un macro-F1 de 0,6285 y una exactitud de 0,6565 en el conjunto de test del checkpoint publicado.
 
-La relevancia de esta ficha es limitada: el modelo no tiene descargas ni likes, la model card es la plantilla automática de Hugging Face sin información rellenada, y no se declara licencia ni idiomas. Se documenta aquí como referencia técnica de lo que sí puede verificarse (arquitectura, tamaño, pipeline) y se marcan explícitamente los vacíos de información.
+Su relevancia es acotada pero clara: cubre una tarea de PLN en bengalí con un modelo abierto, reentrenable y ligero, útil como línea base reproducible para análisis de opinión agregada en redes sociales. No es un modelo generativo ni multimodal: es un encoder de clasificación con licencia no especificada y un uso previsto limitado a lectura humana de tendencias agregadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base), ajuste fino para clasificacion de secuencias |
 | Parametros totales | 278.045.955 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa base admite hasta 512 tokens de posiciones, pero no confirmado en esta ficha) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | no disponible (el backbone XLM-RoBERTa es multilingüe, pero el autor no declara idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el entrenamiento uso max_length 88 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Bengalí (bn) declarado en la model card; el modelo base XLM-RoBERTa es multilingue |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (tamano del repo: 2,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es XLM-RoBERTa, un transformer encoder de tipo RoBERTa entrenado con objetivos enmascarados sobre corpus multilingües (CommonCrawl filtrado) en 100 idiomas. La variante base tiene 12 capas, dimensión oculta de 768 y 12 cabezas de atención, lo que suma los 278 millones de parámetros observados. Sobre esa base se ha añadido una cabeza de clasificación de secuencias, tal como indica el pipeline `text-classification`.
+El modelo es un XLM-RoBERTa base (transformer encoder de 12 capas, dimension oculta 768 y 12 cabezas de atención, con vocabulario SentencePiece multilingüe) al que se ha añadido una cabeza de clasificación de tres clases: negative, neutral y positive. El entrenamiento se realizó con AdamW a una tasa de aprendizaje de 1e-05, elegida por validación entre [3e-06, 5e-06, 1e-05, 2e-05, 3e-05], con tamaño de lote 32, hasta 5 épocas seleccionando el checkpoint con mejor macro-F1 en validación (época 4), entropía cruzada ponderada por clase y precisión mixta fp16. Los pesos publicados corresponden a la semilla 42.
 
-No hay información sobre el procedimiento de fine-tuning: ni el dataset, ni el número de épocas, ni hiperparámetros, ni si hubo balanceo de clases o validación. La model card no aporta detalles de entrenamiento, evaluación ni procedencia de los datos. El tag `arxiv:1910.09700` corresponde al paper de XLM-R y no a una publicación propia de este modelo.
+El corpus de entrenamiento es SentNoB (Islam et al., 2021). Como los ficheros originales de train, validación y test compartían comentarios, el autor agrupó, deduplicó (eliminando comentarios con etiquetas en conflicto) y repartió de nuevo con 70/15/15 estratificado y semilla 42, obteniendo 8989, 1926 y 1927 comentarios respectivamente. El preprocesado aplicó limpieza ligera (normalización NFC, eliminación de caracteres de ancho cero y de URL) y truncado a 88 tokens. No se indica uso de RLHF, DPO ni técnicas de decodificación especulativa; tampoco se documenta la composición detallada del dataset ni el número de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de texto por secuencia: asigna una o varias etiquetas a un texto de entrada, típicamente en tareas de sentimiento, toxicidad o categorización.
-- Representaciones contextuales multilingües heredadas del backbone XLM-RoBERTa, potencialmente útiles como extractor de features.
-- No es un modelo generativo: no produce texto, no razona de forma multi-paso y no soporta tool calling ni function calling.
-- No soporta agentes ni modos de pensamiento (thinking).
-- Capacidades multilingües: no declaradas por el autor; el backbone las soporta en teoría, pero el ajuste puede haber degradado el rendimiento fuera del idioma de entrenamiento.
-- No dispone de visión ni audio.
+- Clasificación de sentimiento en bengalí en tres clases: negative, neutral y positive.
+- Inferencia sobre textos cortos de redes sociales (ventana de entrenamiento de 88 tokens), con limpieza previa de URL y caracteres invisibles.
+- Clasificación por secuencia con puntuaciones por clase, apta para agregación de opiniones de forma programática.
+- Soporte teórico multilingüe heredado de XLM-RoBERTa base, aunque el ajuste fino solo está validado en bengalí.
+- No dispone de tool calling, function calling, modo thinking, visión ni audio.
+- No está diseñado para agentes, razonamiento multi-paso ni generación de texto libre.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas o tickets: si el ajuste es efectivamente de sentimiento, podría clasificar opiniones como positivas, negativas o neutras; requiere validación previa porque el autor no lo confirma.
-- Filtrado de contenido en pipelines de moderación: como clasificador binario o multiclase de toxicidad o spam, siempre que se evalúe con datos propios.
-- Enrutamiento de consultas en atención al cliente: clasificar el tipo de petición entrante para dirigirla al equipo adecuado, aprovechando la velocidad de un encoder pequeño frente a un LLM generativo.
-- Etiquetado de datos a escala: preetiquetar grandes volúmenes de texto para revisión humana posterior, dado el bajo coste computacional de un modelo de 278 millones de parámetros.
-- Extracción de features para modelos downstream: usar las representaciones del encoder como entrada a un clasificador ligero o a un sistema de búsqueda semántica.
-- Clasificación multilingüe experimental: probar el modelo en textos en varios idiomas para comprobar si el ajuste conserva la transferencia cross-lingual del backbone, con la cautela de que el autor no declara idiomas.
-- Baseline en investigación: servir como referencia rápida en experimentos de clasificación de texto antes de invertir en modelos mayores.
+- Análisis de opinión agregada en redes sociales bengalíes: clasificar comentarios en negative, neutral y positive y agregar los resultados por tema o período en un panel de monitorización, que es el uso previsto por el autor.
+- Moderación asistida de contenido: extraer la proporción de comentarios negativos en hilos públicos para priorizar la revisión humana, aprovechando el ajuste sobre datos sociales de SentNoB.
+- Investigación en PLN para bengalí: usar el checkpoint como línea base reproducible en experimentos de clasificación de tres clases, con los datos y la semilla documentados.
+- Estudio de sentimiento electoral o de eventos: analizar reacciones a anuncios o noticias a partir de corpus de comentarios y calcular tendencias, siempre con lectura humana de los agregados.
+- Filtrado previo en pipelines de analítica de cliente: reducir el volumen de comentarios que llegan a revisores humanos mediante una primera etiqueta de sentimiento.
+- Evaluación de sesgos y robustez en bengalí: el modelo puede servir como caso de análisis de errores en sarcasmo, opiniones mixtas y dialectos, documentados en la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor en el conjunto de test del checkpoint:
+
+| Metrica | Valor |
+|---|---|
+| Macro-F1 (semilla 42, checkpoint publicado) | 0,6285 |
+| Accuracy (semilla 42, checkpoint publicado) | 0,6565 |
+| Macro-F1 medio en semillas [42, 43, 44] | 0,6393 ± 0,0094 |
+
+No se publican comparaciones con modelos similares ni resultados en otros conjuntos de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 1,1 GB solo para pesos, más activaciones; cómodo en cualquier GPU con 4 GB o más.
-- En fp16 o bf16: aproximadamente 560 MB de pesos, apto para GPUs de gama baja.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; también funciona en CPU para lotes pequeños.
-- Cabe en GPU consumer: sí, sin problemas, incluso en tarjetas de 4-8 GB.
-- Opciones de despliegue: transformers con pipeline de clasificación, Text Embeddings Inference (el tag `text-embeddings-inference` lo indica), ONNX Runtime, o exportación a GGUF para llama.cpp en caso de necesitar CPU.
-- Latencia y throughput: no disponibles; para un encoder de este tamaño se espera un throughput alto en GPU, pero no hay mediciones publicadas.
+- Los pesos ocupan aproximadamente 2,2 GB en el repositorio (safetensors en precisión de 32 bits; el modelo base tiene 278 millones de parámetros).
+- En inferencia con fp16 la huella ronda 0,6 GB de pesos, más el estado de activaciones; es viable en GPUs de consumo como RTX 3060 de 12 GB, RTX 4070 o superiores.
+- Cabe con holgura en GPUs de centro de datos como A100, H100 o L4, y puede ejecutarse en CPU para lotes pequeños, aunque la latencia será mayor.
+- Despliegue compatible con la librería transformers; también es posible exportarlo a ONNX o cuantizarlo con herramientas estándar (no se documenta soporte GGUF ni Ollama).
+- No se han publicado datos de latencia ni throughput. La ventana de entrada de 88 tokens mantenida en entrenamiento sugiere una inferencia rápida, pero no hay medidas documentadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| g13-xlmr-base-sentnob | 278 M | no disponible | no disponible | Hugging Face, 0 descargas | Model card vacía, sin evaluación |
-| xlm-roberta-base (FacebookAI) | 278 M | 512 tokens | MIT | Hugging Face, ampliamente usado | Backbone original, sin cabeza de clasificación ajustada |
-| roberta-base (FacebookAI) | 125 M | 512 tokens | MIT | Hugging Face | Solo inglés, más ligero |
-| bert-base-multilingual-cased (Google) | 178 M | 512 tokens | Apache 2.0 | Hugging Face | Alternativa multilingüe consolidada |
-
-La comparativa se basa en las arquitecturas de referencia; no hay datos de rendimiento del modelo evaluado que permitan comparar métricas de tarea.
+| g13-xlmr-base-sentnob | 278 M | No disponible (entrenado a 88 tokens) | Macro-F1 0,6285; accuracy 0,6565 en SentNoB | No disponible | Hugging Face (50 descargas, 0 likes) |
+| FacebookAI/xlm-roberta-base | 278 M | 512 tokens nominales | No disponible como clasificador de sentimiento en bengalí | MIT | Hugging Face |
+| Modelos específicos de sentimiento en bengalí | No disponible | No disponible | No disponible en la información suministrada | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Model card generada automáticamente y sin rellenar: no hay información sobre datos de entrenamiento, evaluación, sesgos ni uso previsto.
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de integrarlo en producción.
-- Idiomas no declarados: el ajuste podría estar limitado a un único idioma y degradar el rendimiento multilingüe del backbone.
-- Sin métricas de evaluación: imposible conocer su calidad real; cualquier uso requiere una evaluación propia con datos representativos.
-- Riesgo de sesgos heredados del corpus de preentrenamiento de XLM-RoBERTa (CommonCrawl), incluyendo sesgos de género, etnia y geografía.
-- Riesgo de sobreajuste al dataset de fine-tuning, que se desconoce; la etiqueta "sentnob" sugiere un ajuste específico que puede no generalizar.
-- Sin descargas ni validación comunitaria: no hay evidencia de que el modelo funcione correctamente.
-- No apto para generación de texto, razonamiento o tareas de agente.
+- Entrenado con un único conjunto de comentarios públicos de redes sociales (SentNoB); la generalización a otros dominios no está evaluada.
+- La clase neutral es la más débil; el sarcasmo, las opiniones mixtas, los dialectos y los comentarios muy cortos se clasifican erróneamente con frecuencia.
+- Pensado para apoyar la lectura humana de opiniones agregadas, no para tomar decisiones sobre comentarios o personas individuales.
+- La licencia no está especificada, lo que impide confirmar las condiciones de uso comercial o de redistribución.
+- La model card no detalla posibles sesgos demográficos o temáticos derivados del corpus de origen.
+- No se documentan los datos de entrenamiento en detalle ni los idiomas chequeados; el ajuste está validado únicamente en bengalí.
+- Riesgo de alucinación mínimo por ser un clasificador, pero la salida de etiquetas puede ser errónea y confiablemente presentada; conviene añadir validación humana y umbrales de confianza.
+- La ventana de 88 tokens limita el análisis de comentarios largos, que se truncarán.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maishatahseen/g13-xlmr-base-sentnob
-- Paper de XLM-R (referenciado en los tags): https://arxiv.org/abs/1910.09700
-- Paper de RoBERTa: https://arxiv.org/abs/1907.11692
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact#compute
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Paper de XLM-RoBERTa: no disponible en la información suministrada
+- Paper de SentNoB (Islam et al., 2021): no disponible en la información suministrada
+- Repositorio de código: no disponible en la información suministrada
+- Demo: no disponible en la información suministrada

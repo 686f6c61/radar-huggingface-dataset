@@ -2,77 +2,82 @@
 
 ## Resumen
 
-CODA es un conjunto de checkpoints preentrenados publicados por BobbbWang (Bohan Wang y colaboradores) que acompañan al articulo "CODA: Score-based Conditional Out-of-Distribution Augmentation for Graph Covariate Shift", aceptado en KDD 2027. No es un modelo de lenguaje, sino un generador de grafos basado en difusion score-based, guiado por un clasificador, disenado para aumentar el conjunto de entrenamiento de clasificadores de grafos con grafos sinteticos que cubren cambios de covariable (covariate shift).
+CODA es una coleccion de checkpoints preentrenados del metodo CODA (Score-based Conditional Out-of-Distribution Augmentation for Graph Covariate Shift), presentado en KDD 2027 y publicado en Hugging Face por el usuario BobbbWang. El modelo resuelve el problema del aumento de datos condicionado en grafos cuando existe covariate shift: genera grafos sinteticos mediante un modelo de difusion basado en score, guiado por un clasificador, para enriquecer el conjunto de entrenamiento de un clasificador de grafos y mejorar su generalizacion fuera de distribucion.
 
-El repositorio contiene, para cada uno de los seis splits del benchmark GOOD (Motif basis, Motif size, CMNIST color, SST2 length, HIV scaffold y HIV size), tres ficheros: la red de score s_θ (un graph transformer de entre 7,13 y 8,15 millones de parametros), el clasificador dependiente del tiempo φ_t usado para la guia y el filtro de confianza (entre 1,06 y 5,38 millones de parametros), y las mascaras de nodos del conjunto de entrenamiento (train_node_flags.pt).
+El repositorio contiene, para cada una de las seis particiones del benchmark GOOD (Motif basis, Motif size, CMNIST color, SST2 length, HIV scaffold y HIV size), tres ficheros: la red de score (un graph transformer de 7,13 a 8,15 millones de parametros segun particion), el clasificador dependiente del tiempo usado para guiar el muestreo y filtrar por confianza (de 1,06 a 5,38 millones de parametros) y las mascaras de nodos de los grafos de entrenamiento que codifican la prior empirica del numero de nodos.
 
-Su relevancia radica en que aborda un problema practico de aprendizaje automatico en grafos: la degradacion del rendimiento cuando los datos de test difieren de los de entrenamiento por cambios en la distribucion de las covariables. CODA mitiga este problema mediante un parametro de exploracion λ que modera la guia del clasificador en la difusion, permitiendo generar muestras fuera de la distribucion de forma controlada.
+Ademas de los checkpoints, el repositorio incluye conjuntos de grafos y moleculas ya generados (`samples/`), con etiquetas y confidencias, correspondientes a la configuracion de la Tabla 1 del articulo: entre 18.000 y 42.000 grafos o moleculas por particion, en formato NetworkX pickle o SMILES. El repositorio ocupa 2,8 GB y esta licenciado bajo GPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Graph transformer (red de score) + clasificador dependiente del tiempo; difusion score-based guiada por clasificador |
-| Parametros totales | Red de score: entre 7,13 M y 8,15 M segun split. Clasificador: entre 1,06 M y 5,38 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de grafos, no de texto) |
-| Tipos de cuantizacion | No disponible (checkpoints en punto flotante PyTorch) |
-| Idiomas soportados | No disponible (modelo de grafos; el split SST2 procesa texto en ingles) |
+| Arquitectura | Graph transformer (red de score de difusion basada en score) + clasificador dependiente del tiempo |
+| Parametros totales | 7,13 M (Motif, CMNIST), 7,32 M (SST2), 8,15 M (HIV) para la red de score; el clasificador varia entre 1,06 M y 5,38 M |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | No aplica (modelo de generacion de grafos); no disponible |
+| Tipos de cuantizacion | No disponible (pesos en PyTorch fp32, sin cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (modelo de grafos, no de texto) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | Ficheros .pth / .pt de PyTorch (diccionarios de tensores cargables con `torch.load(path, weights_only=True)`) |
+| Formato de pesos | `torch.load(path, weights_only=True)` sobre ficheros `.pth` y `.pt`; conjuntos generados en `.pkl` (NetworkX) y `.txt` (SMILES) |
 
 ## Arquitectura y entrenamiento
 
-CODA combina un modelo de difusion score-based para grafos con un clasificador guiado dependiente del tiempo. La red de score s_θ es un graph transformer de 8 capas (7,13 M de parametros) en los splits de Motif y CMNIST, y de 9 capas (8,15 M) en los splits de HIV. La red se entrena durante entre 500 y 28.000 epocas segun el split. El clasificador φ_t se entrena con las etiquetas del split correspondiente y se selecciona el checkpoint de mejor validacion (epoca 236 en HIV size, 1.265 en CMNIST color, 353 en Motif basis, 637 en Motif size, 547 en SST2 length, 346 en HIV scaffold).
+CODA combina un modelo de difusion basado en score sobre grafos con un clasificador de grafos dependiente del tiempo. La red de score `s_θ` es un graph transformer con 8 capas en las particiones Motif, CMNIST y SST2 (7,13-7,32 M de parametros) y 9 capas en las particiones HIV (8,15 M de parametros). El clasificador guia `φ_t` tiene entre 1 y 6 capas segun la particion y se entrena de forma conjunta o secuencial, usando el epoch de mejor validacion (desde el epoch 236 hasta el 1.265 segun el caso). El repositorio tambien almacena `train_node_flags.pt`, mascaras de nodos de los grafos de entrenamiento que representan la prior empirica del numero de nodos, de modo que el muestreo no necesita los ficheros originales del generador.
 
-La innovacion principal es el mecanismo de aumento condicional: durante el muestreo de la difusion, el score se modula con una fuerza de exploracion λ que controla cuanto se desvia la generacion de la distribucion de entrenamiento. El clasificador guia la generacion hacia regiones relevantes para la tarea y actua como filtro de confianza. Ademas, el repositorio incluye las mascaras de nodos del entrenamiento (train_node_flags.pt) para replicar la distribucion empirica del numero de nodos sin necesitar los ficheros originales del generador. Los ajustes de muestreo (SDE, solver, peso de guia y rejilla de exploracion) estan documentados en `generation/configs/` y en `REPRODUCE.md` del repositorio de codigo.
+El proceso de generacion incorpora un parametro de fuerza de exploracion `λ` que templa la score y controla el grado de out-of-distribution de los grafos generados; la configuracion de SDE, solver, peso de guia y rejilla de `λ` de cada particion esta en `generation/configs/` y en `REPRODUCE.md` del repositorio de codigo. Los grafos generados llevan asociados `_labels.pkl` y `_confidences.pkl`, y el filtro de confianza descendente del clasificador guia descarta las muestras menos fiables. El numero de epochs de entrenamiento de la red de score oscila entre 500 y 28.000 segun la particion (28.000 en Motif, 20.000 en CMNIST, 2.000 en SST2, 1.000 y 500 en HIV scaffold y HIV size).
 
 ## Capacidades
 
-- Generacion de grafos sinteticos mediante difusion score-based condicionada por un clasificador.
-- Aumento de datos para clasificadores de grafos bajo covariate shift, con control fino mediante el parametro λ.
-- Filtrado de confianza de las muestras generadas usando el clasificador dependiente del tiempo.
-- Reproduccion del prior empirico del numero de nodos por grafo mediante las mascaras incluidas.
-- Cobertura de seis escenarios de distribucion: grafos sinteticos (Motif), imagenes convertidas a grafos (CMNIST), grafos de texto (SST2) y moleculas (HIV).
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades agenticas.
+- Generacion de grafos sinteticos condicionada por un clasificador de grafos (graph generation).
+- Aumento de datos para graph classification bajo covariate shift, con control del grado de out-of-distribution mediante el parametro `λ`.
+- Muestreo de moleculas en forma de cadenas SMILES para el dataset GOOD-HIV.
+- Filtrado por confianza de las muestras generadas mediante el clasificador guia `φ_t`.
+- Generacion de grafos con prior empirico de numero de nodos (sin acceso a los datos de entrenamiento originales).
+- Integracion con el pipeline de generacion del repositorio de codigo CODA no disponible en la informacion.
+- No es un modelo de texto, por lo que no ofrece generacion de lenguaje, tool calling, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Aumento de datos para clasificacion de grafos bajo cambio de distribucion: en un pipeline de entrenamiento de un GNN sobre GOOD-Motif o GOOD-HIV, se generan grafos sinteticos con λ calibrado y se anaden al conjunto de entrenamiento para mejorar la generalizacion en el split de test desplazado.
-- Investigacion en generalizacion out-of-distribution: como referencia reproducible para comparar metodos de aumento condicional en grafos, usando los checkpoints y las configuraciones de muestreo publicadas.
-- Clasificacion de moleculas con cambio de scaffold: en el split GOOD-HIV scaffold, el modelo permite generar moleculas sinteticas que cubren scaffolds no vistos y evaluar su impacto en el clasificador.
-- Analisis de sensibilidad al parametro de exploracion: barrido de λ para estudiar el compromiso entre fidelidad a la distribucion de entrenamiento y cobertura de regiones fuera de distribucion.
-- Validacion de pipelines de difusion para grafos: los checkpoints sirven como punto de partida para probar solvers SDE, pesos de guia y estrategias de filtrado en entornos controlados.
-- Reproduccion de experimentos de investigacion: el repositorio incluye SHA-256 de cada fichero y un script de descarga, lo que facilita la replicacion exacta de los resultados del articulo.
+- Aumento de datos para clasificacion de componentes quimicos en HIV: se generan moleculas SMILES a partir de las particiones `hiv_scaffold` y `hiv_size` para compensar el desbalanceo entre subestructuras y mejorar la generalizacion del clasificador a scaffolds no vistos.
+- Mitigacion de covariate shift en grafos de motivos: a partir de `checkpoints/motif_basis/` o `motif_size/` se generan hasta 18.000 grafos etiquetados para reentrenar clasificadores sobre particiones de GOOD-Motif con cambio de distribucion.
+- Experimentos reproducibles sobre el benchmark GOOD: los ficheros `samples/` permiten reproducir los resultados de la Tabla 1 del articulo sin necesidad de ejecutar el muestreo, reduciendo el coste computacional de la investigacion.
+- Generacion de datos de entrenamiento para imagenes en grafo (CMNIST): la particion `cmnist_color` permite generar 42.000 grafos con control del sesgo de color, util para robustecer clasificadores frente a cambios de correlacion.
+- Clasificacion de grafos de texto convertidos a grafo (SST2 length): la particion `sst2_length` genera 25.000 grafos de longitud controlada (`size6`), aplicable a analisis de frases representadas como grafos sintacticos.
+- Estudio de generalizacion out-of-distribution en aprendizado de grafos: la rejilla de `λ` permite comparar el rendimiento del clasificador con distintos grados de perturbacion controlada.
+- Integracion en pipelines de investigacion sobre graph neural networks: los checkpoints pueden cargarse con `torch.load(..., weights_only=True)` en un entorno Python y combinarse con el repositorio de codigo para extenderlos a otros conjuntos de grafos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de metricas comparativas; los datos de rendimiento del metodo se encuentran en el articulo KDD 2027 y en el repositorio de codigo asociado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Los modelos son pequenos (red de score de 7,13-8,15 M de parametros y clasificador de 1,06-5,38 M), por lo que en la practica caben con holgura en cualquier GPU consumer; el tamano del repositorio es de 0,6 GB.
-- GPU recomendadas: no se especifican en la informacion disponible. Dado el tamano de los modelos, cualquier GPU con al menos unos pocos GB de VRAM es suficiente para inferencia.
-- Cabe en GPU consumer: si, por el reducido numero de parametros.
-- Opciones de despliegue: el codigo de referencia se ejecuta con PyTorch (`python main.py sample --config ...`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada. Con 7,13-8,15 M de parametros en la red de score y 1,06-5,38 M en el clasificador, los checkpoints son muy pequenos y caben en cualquier GPU consumer con memoria holgada para pesos fp32 (decenas de MB); el requisito dominante es el coste de muestreo iterativo del solver SDE y el de los grafos generados.
+- GPU recomendadas: no disponible. Por tamano de pesos, el modelo cabe en cualquier GPU consumer moderna; para el muestreo de conjuntos de 18.000-42.000 grafos se recomienda GPU dedicada.
+- Cabe en consumer GPU: si, por tamano de pesos; no se ha especificado una GPU concreta.
+- Opciones de despliegue: PyTorch nativo con los scripts `generation/main.py` del repositorio CODA; no se mencionan compatibilidades con vLLM, llama.cpp ni Ollama (son herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de aumento de datos para grafos bajo covariate shift.
+No disponible. No se han proporcionado datos de otros modelos de difusion sobre grafos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: impone obligaciones de copyleft para uso comercial y distribucion de obras derivadas; revisar compatibilidad antes de integrar en productos propietarios.
-- Los checkpoints estan ligados a splits concretos del benchmark GOOD; no son modelos generales de generacion de grafos para dominios arbitrarios.
-- El muestreo requiere el codigo de CODA y las configuraciones especificas por split; no hay pipeline estandar de Hugging Face disponible.
-- Riesgo de generar grafos poco realistas si λ se ajusta de forma inadecuada; el filtro de confianza del clasificador mitiga parcialmente este riesgo.
-- No se documentan sesgos, limitaciones de idioma ni tasas de alucinacion en la informacion disponible.
-- El modelo no es un modelo de lenguaje ni soporta tareas de texto, codigo o vision.
+- Modelo orientado exclusivamente a grafos; no genera texto ni tiene capacidades de lenguaje, tool calling ni agentes.
+- Licencia GPL-3.0: cualquier uso derivado debe respetar las condiciones copyleft de esta licencia, lo que puede restringir su incorporacion en productos propietarios.
+- Los checkpoints estan entrenados sobre las seis particiones concretas del benchmark GOOD y no se ha demostrado generalizacion a otros conjuntos de grafos fuera de esas particiones.
+- Cada particion requiere su propio par `score`/`classifier`; no existe un modelo unico reutilizable.
+- El muestreo requiere la configuracion de SDE, solver, peso de guia y `λ` de `generation/configs/`; una configuracion incorrecta produce muestras degeneradas.
+- El filtrado por confianza descarta grafos, por lo que el numero final de muestras utiles puede ser menor que el generado.
+- No se han publicado metricas de rendimiento en la model card ni benchmarks comparativos.
+- No se han publicado sesgos conocidos; no disponible.
+- `pipeline` y `languages` figuran como no disponibles en los metadatos de Hugging Face.
+- El repositorio ocupa 2,8 GB; conviene descargar solo las particiones necesarias mediante `allow_patterns`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BobbbWang/CODA
-- Repositorio de codigo: https://github.com/Bohan7/CODA
+- Modelo en Hugging Face: https://huggingface.co/BobbbWang/CODA
+- Repositorio de codigo CODA: https://github.com/Bohan7/CODA
 - Benchmark GOOD: https://github.com/divelab/GOOD
-- Articulo: Wang, Bohan; Chang, Yurui; Jin, Wei; Lin, Lu. "Score-based Conditional Out-of-Distribution Augmentation for Graph Covariate Shift". Proceedings of the ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD), 2027.

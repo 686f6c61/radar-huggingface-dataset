@@ -2,49 +2,53 @@
 
 ## Resumen
 
-PMM (Physicalizing the Motion Manifold) es un sistema de generación de movimiento para personajes basado en aprendizaje por refuerzo, desarrollado por el equipo del proyecto Physicalizing (repositorio `physicalizing/PMM`). El modelo resuelve el problema de generar locomoción interactiva físicamente plausible: combina un generador de movimiento (G), una política de seguimiento (π) y un modelo del mundo aprendido (W) para producir movimiento controlable que respeta las restricciones de la dinámica física, en lugar de limitarse a reproducir clips de captura de movimiento.
+PMM ("Physicalizing the Motion Manifold through Supervised Tracking") es un modelo de generacion de movimiento para personajes fisicos, entrenado mediante aprendizaje por refuerzo, que combina un generador de movimiento, una politica de seguimiento y un modelo del mundo aprendido. Lo publica el usuario ANONYMOUS5u439 en Hugging Face con codigo asociado en GitHub y un paper en arXiv (2612.26671). El repositorio ocupa 0,9 GB y contiene los checkpoints de la version de locomocion interactiva y las redes ONNX de una demo web.
 
-El repositorio de Hugging Face distribuye dos checkpoints en formato PyTorch (`.pt`): `pmm_seed0.pt`, el modelo del paper (G + π + W, semilla 0, 200 000 iteraciones), y `tracker_ind.pt`, una política de seguimiento independiente entrenada solo con datos de captura de movimiento y usada como juez de evaluación. El tamaño total del repositorio es de 0,2 GB.
+El modelo aborda la generacion de movimiento fisicamente plausible para personajes controlados en simulacion: recibe consignas de movimiento y las traduce en acciones que un controlador fisico puede ejecutar sin perder el equilibrio ni atravesar el terreno. Es relevante porque desacopla la generacion de movimiento de la fisica del simulador mediante un modelo del mundo aprendido (`W`), lo que permite entrenar con seguimiento supervisado en lugar de con recompensas manuales por tarea.
 
-Es relevante ahora porque propone un enfoque de "physicalización" del manifold de movimiento: en lugar de generar poses o trayectorias en el espacio de datos, entrena políticas que las ejecutan bajo simulación física, lo que habilita animación de personajes controlable en tiempo real con un modelo del mundo aprendido. La licencia es MIT y el pipeline declarado es `reinforcement-learning`.
+La publicacion incluye dos checkpoints principales en PyTorch (`pmm_seed0.pt` y `tracker_ind.pt`) y un conjunto de redes ONNX para cinco modos de la demo web: terreno, voz a gesto, musica a baile, interpolacion ("in-betweening") y natacion. No se declaran idiomas soportados ni longitud de contexto, ya que no es un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Generador de movimiento (G) + política de seguimiento (π) + modelo del mundo aprendido (W), entrenados con aprendizaje por refuerzo |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en punto flotante PyTorch `.pt`) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`); descarga mediante `bash checkpoints/download.sh` del repositorio de código |
+| Arquitectura | Generador de movimiento G + politica de seguimiento π + modelo del mundo aprendido W (entrenamiento por reinforcement learning); no es un transformer de lenguaje |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible; se distribuyen checkpoints PyTorch (`.pt`) y redes ONNX (`.onnx.gz`) sin cuantizacion declarada |
+| Idiomas soportados | No disponibles (modelo de movimiento, no de texto; el modulo de voz a gesto usa HuBERT base como extractor de caracteristicas de audio) |
+| Licencia | MIT para el modelo y el codigo; excepciones en `demo/` (ver advertencias) |
+| Formato de pesos | PyTorch (`.pt`) para los checkpoints de entrenamiento; ONNX comprimido con gzip (`.onnx.gz`) para las redes de la demo web |
 
 ## Arquitectura y entrenamiento
 
-PMM se compone de tres módulos entrenados conjuntamente con aprendizaje por refuerzo: un generador G que produce el movimiento, una política de seguimiento π que lo ejecuta bajo dinámica física y un modelo del mundo W aprendido, que sustituye o complementa al simulador durante el entrenamiento. El checkpoint principal `pmm_seed0.pt` corresponde a la semilla 0 tras 200 000 iteraciones de entrenamiento.
+PMM se compone de tres piezas entrenadas conjuntamente: un generador de movimiento `G` que produce trayectorias de movimiento, una politica de seguimiento `π` que convierte esas trayectorias en acciones de control fisico, y un modelo del mundo aprendido `W` que aproxima la dinamica del entorno. El entrenamiento se realiza con refuerzo y seguimiento supervisado, con 200.000 iteraciones por checkpoint segun la model card. El checkpoint `pmm_seed0.pt` corresponde al modelo del paper (semilla 0) y `tracker_ind.pt` es una politica de seguimiento independiente entrenada solo con datos de captura de movimiento, usada como juez de evaluacion.
 
-El segundo checkpoint, `tracker_ind.pt`, es una política de seguimiento independiente entrenada únicamente con datos de captura de movimiento (200 000 iteraciones) y se emplea como juez en la evaluación, lo que separa la calidad del seguimiento físico de la del generador. No se dispone en la información proporcionada del número de tokens, la composición exacta del dataset ni de si se aplicaron técnicas de RLHF o DPO (no aplicables a este dominio). La innovación destacable es el propio planteamiento de physicalización del manifold de movimiento mediante seguimiento supervisado y un modelo del mundo aprendido.
+La innovacion declarada es "physicalizar" el manifold de movimiento: en lugar de generar movimiento en el espacio de articulaciones y esperar que el controlador fisico lo reproduzca, el modelo aprende a producir movimiento que sobrevive al seguimiento fisico real. Las redes de la demo web cubren cinco habilidades: locomocion por terreno, gestos a partir de voz (con HuBERT base hasta la capa 9), baile a partir de musica (fine-tuning de la red LDA de "Listen, Denoise, Action!"), interpolacion entre poses clave y natacion. No se detallan en la informacion disponible el numero de tokens, la composicion del dataset ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generación de movimiento de personajes (locomoción interactiva) condicionada por control.
-- Seguimiento físico de trayectorias de movimiento mediante una política de refuerzo (π).
-- Modelado del entorno físico aprendido (W) para predecir la dinámica durante el entrenamiento y la inferencia.
-- Evaluación automática del seguimiento mediante una política juez independiente (`tracker_ind.pt`).
-- Control interactivo de la locomoción en un entorno simulado.
-- No es un modelo de lenguaje: no tiene capacidades de generación de texto, código, matemáticas, visión, audio, tool calling, agentes ni multilingüismo.
+- Generacion de movimiento fisicamente plausible para personajes controlados en simulacion.
+- Seguimiento de consignas de movimiento mediante una politica de control entrenada por refuerzo.
+- Locomocion interactiva sobre terreno (modulo `terrain` de la demo).
+- Conversion de voz en gestos, usando HuBERT base como encoder de audio.
+- Generacion de baile a partir de musica.
+- Interpolacion de movimiento entre poses o claves ("in-betweening").
+- Natacion como habilidad motora especifica.
+- Evaluacion mediante una politica de seguimiento independiente (`tracker_ind.pt`) como juez.
+- Despliegue en navegador gracias a las redes ONNX de la demo web.
+- No se declaran capacidades de lenguaje, vision general, tool calling ni agentes conversacionales.
 
 ## Casos de uso
 
-- Animación de personajes en videojuegos: el generador G y la política π permiten producir locomoción controlable por el jugador que respeta la dinámica física, evitando artefactos de interpolación entre clips de captura de movimiento.
-- Simulación de robótica humanoide: la política de seguimiento π puede reutilizarse para ejecutar trayectorias de referencia en un simulador físico, un paso habitual antes del despliegue en hardware real.
-- Generación de datos sintéticos de movimiento: el modelo del mundo W y el generador G permiten muestrear trayectorias plausibles para aumentar datasets de captura de movimiento escasos.
-- Evaluación de políticas de locomoción: `tracker_ind.pt` actúa como juez independiente para medir la fidelidad de seguimiento de otras políticas, útil en benchmarks internos de animación.
-- Prototipado de controladores en investigación de RL: el par generador-seguidor sirve como entorno de referencia para comparar algoritmos de refuerzo en tareas de locomoción continua.
-- Previsualización de animación en pipelines de producción: al ser checkpoints ligeros (0,2 GB en total) y con licencia MIT, se pueden integrar en herramientas de previsualización de movimiento sin restricciones comerciales.
-- Educación y demostraciones: el código y los checkpoints permiten reproducir el paper (semilla 0, 200 000 iteraciones) en un entorno de laboratorio.
+- Animacion de personajes en tiempo real para videojuegos: el modelo genera movimiento que la politica de seguimiento puede ejecutar en el simulador fisico sin perder el equilibrio, lo que reduce la necesidad de animaciones pregrabadas por estado.
+- Locomocion sobre terreno irregular: el modulo `terrain` de la demo permite controlar un personaje que camina por superficies variables, util para prototipado de controladores en entornos 3D.
+- Generacion de gestos a partir de voz para avatares: el pipeline de voz a gesto con HuBERT convierte audio en gestos sincronizados, aplicable a avatares en entornos virtuales o videollamadas.
+- Baile a partir de musica para contenido generativo: el modulo de baile produce coreografias condicionadas por la pista de audio, adecuado para demos interactivas en navegador.
+- Interpolacion de movimiento para edicion de animacion: el modulo `between` genera transiciones entre poses clave, util en herramientas de autoria de animacion para rellenar huecos entre keyframes.
+- Investigacion en reinforcement learning y control fisico: los checkpoints y el modelo del mundo `W` sirven como base para experimentos de seguimiento de movimiento y para evaluar politicas con `tracker_ind.pt` como juez.
+- Simulacion de natacion y habilidades motoras especificas: el modulo de natacion demuestra generalizacion del enfoque a dominios con dinamica distinta.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 0,2 GB, por lo que los checkpoints son ligeros y previsiblemente caben en GPU de consumo, aunque no se especifica el consumo real.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño de los checkpoints (0,2 GB), pero no confirmado en la información proporcionada.
-- Opciones de despliegue: carga directa de checkpoints PyTorch (`.pt`) mediante el código del repositorio `physicalizing/PMM`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 0,9 GB, por lo que los checkpoints individuales son de tamano reducido.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: no se especifica, pero el tamano del repositorio (0,9 GB) sugiere que los checkpoints individuales caben en GPU de consumo; no hay confirmacion en la model card.
+- Opciones de despliegue: PyTorch para los checkpoints `.pt`; ONNX para las redes de la demo web, que se ejecutan en navegador; descarga con `bash checkpoints/download.sh` y `python demo/download.py` desde el repositorio de codigo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Categorías afines (generación de movimiento con RL y seguimiento físico) existen en la literatura, pero no se incluyen datos de comparación en la model card ni en los metadatos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PMM (`pmm_seed0.pt`, `tracker_ind.pt`) | no disponible | no disponible | no disponible | MIT | Hugging Face + GitHub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| PMM | Generacion de movimiento fisico + RL | No disponible | No aplica | MIT (con excepciones en `demo/`) | Hugging Face + GitHub + demo web |
+| Listen, Denoise, Action! (LDA) | Generacion de baile a partir de musica | No disponible | No aplica | No disponible en esta informacion | GitHub (referenciado por PMM) |
+| HuBERT base | Encoder de audio | No disponible en esta informacion | No aplica | Apache-2.0 | Hugging Face (`facebook/hubert-base-ls960`) |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto (MMLU, HumanEval, GSM8K) ni usarse para tareas de NLP.
-- Sesgos conocidos: no disponible; al entrenarse con datos de captura de movimiento, es esperable que herede sesgos de ese dataset, pero no se documentan.
-- Riesgo de alucinación: no aplica en el sentido de texto; en cambio, el generador puede producir movimientos físicamente inviables si el modelo del mundo W no generaliza, algo que la política juez pretende detectar.
-- Limitaciones de contexto o idioma: no aplica; no hay ventana de contexto ni soporte multilingüe.
-- Restricciones de licencia: MIT, permite uso comercial con atribución; no obstante, el código y los datos de captura de movimiento subyacentes pueden tener licencias propias no detalladas.
-- Caveats para producción: los checkpoints corresponden a una única semilla (seed 0) y a 200 000 iteraciones; no se reportan métricas de robustez, latencia ni estabilidad en entornos distintos al de entrenamiento. El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria.
-- El identificador del autor (`ANONYMOUS5u439`) y la fecha de creación (2026-12-17) sugieren un repositorio anónimo o de revisión; conviene verificar la procedencia antes de usarlo en producción.
+- Sesgos conocidos: no se documentan sesgos en la model card; al entrenarse con datos de captura de movimiento, puede heredar sesgos de esos datasets.
+- Riesgo de alucinacion: no aplica en el sentido de lenguaje, pero el generador puede producir movimientos no fisicamente ejecutables que la politica de seguimiento no logre reproducir.
+- Limitaciones de contexto o idioma: no aplica; no es un modelo de lenguaje. No se declaran idiomas soportados.
+- Restricciones de licencia: el modelo y el codigo son MIT, pero `demo/dance/assets/generator.onnx.gz` esta fine-tuneado de LDA y se incluye solo con permiso de sus autores para uso academico, sin redistribucion; `demo/gesture/assets/hubert.onnx.gz` es HuBERT base (Apache-2.0); las redes de `demo/between/` se entrenaron con datos de Bones Studio y su uso esta sujeto al BONES Motion Capture Dataset License Agreement. Revisar `THIRD_PARTY.md` antes de uso comercial.
+- Caveat de produccion: el repositorio no declara requisitos de hardware, latencia ni benchmarks; antes de desplegar en produccion conviene validar el rendimiento en el simulador objetivo y revisar las dependencias de terceros de la demo.
+- El modelo no tiene descargas ni likes en Hugging Face en el momento de la consulta (0 y 0), lo que indica una publicacion reciente (creada el 17 de diciembre de 2026) y sin validacion comunitaria amplia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ANONYMOUS5u439/PMM
-- Repositorio de código: https://github.com/physicalizing/PMM
-- Paper (arXiv): https://arxiv.org/abs/2612.26671
+- Repositorio de codigo: https://github.com/physicalizing/PMM
+- Paper: https://arxiv.org/abs/2612.26671
 - Homepage del proyecto: https://physicalizing.github.io/
-- Manifiesto de checkpoints: `checkpoints/MANIFEST.md` dentro del repositorio de código
-- Script de descarga: `bash checkpoints/download.sh` dentro del repositorio de código
+- Demo web: https://anonymous5u439-pmm-demo.static.hf.space/loco/index.html
+- Manifest de checkpoints: https://github.com/physicalizing/PMM/blob/main/checkpoints/MANIFEST.md
+- Detalles de terceros: https://github.com/physicalizing/PMM/blob/main/demo/THIRD_PARTY.md
+- Listen, Denoise, Action!: https://github.com/simonalexanderson/ListenDenoiseAction
+- HuBERT base: https://huggingface.co/facebook/hubert-base-ls960

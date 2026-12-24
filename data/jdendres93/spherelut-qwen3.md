@@ -2,105 +2,108 @@
 
 ## Resumen
 
-SphereLUT-Qwen3 es un conjunto de checkpoints pre-cuantizados en formato `.slm` v1 para el runtime SphereLUT v2.2.0, un motor de inferencia C++20 sin dependencias que ejecuta modelos Qwen3 densos con decodificacion por tabla de busqueda (LUT) sobre reticulos algebraicos Kerdock K(4). Lo desarrolla Jordan D. Endres (jdendres93) y deriva del modelo base `Qwen/Qwen3-14B` (y de `Qwen/Qwen3-0.6B` como draft para decodificacion especulativa), ambos bajo licencia Apache-2.0.
+SphereLUT-Qwen3 es un conjunto de checkpoints pre-cuantizados en formato `.slm` v1 derivados de Qwen3-14B y Qwen3-0.6B, publicados por el autor Jordan D. Endres (usuario de Hugging Face jdendres93). No es un modelo de nueva generacion, sino una compresion agresiva mediante cuantizacion de retícula Kerdock K(4) con tablas de consulta (LUT), ejecutada por un runtime propio en C++20 llamado SphereLUT v2.2.0, que no depende de Python ni de librerias externas.
 
-El problema que resuelve es el coste de memoria y la latencia de la cuantizacion tradicional: en lugar de descomprimir pesos en tiempo de ejecucion, SphereLUT decodifica directamente indices LUT con operaciones sin multiplicacion, manteniendo `embed_tokens` en host (0 GiB de VRAM) y `lm_head` en GPU en BF16. El checkpoint principal de 14B ocupa 6,84 GiB en disco y requiere 6,26 GiB de VRAM activa con KV de 4K (7,30 GiB junto al draft de 0,6B), con una tasa de bits por dimension (bpd) de 2,5625.
+El problema que aborda es el de ejecutar modelos de razonamiento de 14.000 millones de parametros en GPU de consumo con VRAM reducida manteniendo alta fidelidad funcional. El checkpoint principal ocupa 6,84 GiB en disco, con pesos residentes en GPU de 5,39 GiB y un pico de 6,26 GiB de VRAM activa con cache KV de 4K, lo que permite inferencia en tarjetas como RTX 4070 Ti SUPER. Incorpora decodificacion especulativa emparejada con un borrador de 0.6B, etiquetas think nativas, tool calling compatible con OpenAI y decodificacion restringida por esquema JSON.
 
-Es relevante porque reporta paridad exacta 128/128 en decodificacion greedy frente a PyTorch FP32, un 91,2 % en GSM8K y hasta 231,6 tok/s en tareas de tool calling sobre una RTX 4070 Ti SUPER, superando a `llama.cpp` con cuantizaciones Q2_K e IQ2_XS en velocidad con calidad comparable.
+Su relevancia actual deriva de que combina cuantizacion con entrenamiento consciente de cuantizacion (QAT) sobre Qwen3-14B, decodificacion especulativa y un runtime sin dependencias, con artefactos verificados por SHA-256 y demostraciones formales en Lean 4. Aun asi, se trata de un proyecto muy reciente (creado el 20 de diciembre de 2026) con cero descargas y cero likes en el momento de redactar esta ficha, y con un ecosistema de terceros practicamente inexistente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Qwen3 (base `Qwen/Qwen3-14B`), ejecutado con runtime LUT nativo de reticulo Kerdock K(4) |
-| Parametros totales | 14B (modelo base); checkpoint draft de 0,6B incluido |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible de forma explicita; los benchmarks usan KV de 4K y `max_tokens=4096` en MATH-500 |
-| Tipos de cuantizacion | `5x K(4)` QAT (2,5625 bpd) para 14B; `8x K(4)` PTQ (4,0625 bpd) para 0,6B; formato `.slm` v1 con cabecera SHA-256 |
+| Arquitectura | Transformer denso (Qwen3-14B como modelo base) con decodificacion por tabla de consulta sobre retícula algebraica Kerdock K(4); QK-RMSNorm fusionado por cabeza, RoPE y embeddings atados |
+| Parametros totales | No disponible en la model card para el checkpoint derivado; el modelo base Qwen/Qwen3-14B es de 14.000 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No especificada en la model card; las metricas de VRAM se reportan con cache KV de 4K tokens |
+| Tipos de cuantizacion | Retícula K(4) con LUT sin multiplicaciones: `5x K(4)` QAT en el checkpoint de 14B (2,5625 bits por dimension, `Body bpd 2.5625`) y `8x K(4)` PTQ en el de 0.6B (4,0625 `bpd`, `mips10`, `q_dim=2048`) |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.slm` v1 (binario propietario del runtime SphereLUT); runtime en C++20 con backend CUDA `sm_89` y AVX-512 Zen 5 |
+| Formato de pesos | `.slm` v1 (formato propietario binario con cabecera de verificacion SHA-256); no es safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es el transformer denso Qwen3-14B de Alibaba, sobre el que se aplica cuantizacion por reticulo Kerdock K(4) con tablas de busqueda algebraicas sin multiplicacion. El checkpoint de 14B se genero mediante QAT (quantization-aware training) con `5x K(4)` a 2,5625 bpd; el de 0,6B se obtuvo por PTQ puro con `8x K(4)` a 4,0625 bpd. Los codebooks algebraicos K(4) estan congelados con 0,0 de deriva y 0,0 de paridad en la capa 0. El runtime integra RMSNorm por cabeza fusionada con RoPE, soporte para `q_dim != H`, embeddings atados, indices MIPS `OptLR32 1.0b` para `lm_head` y decodificacion especulativa con draft de 0,6B (`--draft-k 2 --draft-head-mode mips10`).
+El checkpoint de 14B se obtuvo mediante cuantizacion consciente de cuantizacion (QAT) sobre Qwen/Qwen3-14B con cinco capas de retícula Kerdock K(4), codificacion algebraica sin multiplicaciones en la decodificacion y libros de codigos congelados que, segun el autor, presentan 0,0 de deriva y 0,0 de paridad en la capa 0. El checkpoint de 0.6B se genero con cuantizacion posterior al entrenamiento (PTQ) de ocho capas K(4) sobre Qwen/Qwen3-0.6B y se emplea como borrador en decodificacion especulativa. Ambos incorporan cabeceras de verificacion SHA-256 embebidas y `lm_head` en BF16 residente en GPU (1,45 GiB en el modelo de 14B), mientras que `embed_tokens` permanece en memoria host (0 GiB de VRAM).
 
-El proyecto incluye 32 teoremas auditados en Lean 4.36.0 (mas 7 controles negativos) y un preprint tecnico. El autor reporta un ablacion controlada en la que el PTQ puro de 0,6B supero a la destilacion hibrida off-policy en todas las suites contra el objetivo QAT de 14B (KG0 resweep: 145,83 vs 142,81 tok/s; GSM8K-6: 80,3 % vs 78,1 %; MATH-500-6: 72,4 % vs 72,2 %), atribuido a que Qwen3-0.6B ya fue destilado on-policy por el fabricante. No se detallan el numero de tokens de entrenamiento ni la composicion del dataset.
+El runtime SphereLUT v2.2.0 esta escrito en C++20 sin dependencias de Python, con implementaciones para CUDA en `sm_89`, AVX-512 de Zen 5 y un camino escalar portable. Incluye normalizacion QK-RMSNorm fusionada con RoPE por cabeza, soporte para `q_dim != H` desacoplado, embeddings atados, etiquetas think nativas con campo `reasoning_content` compatible con OpenAI, CRANE Jump-Forward, API `tools`/`tool_choice`/`parallel_tool_calls` y una cache de prefijo opcional sin consumo de VRAM (`--prefix-cache`). El proyecto acompaña el codigo con 32 teoremas auditados en Lean 4.36.0 y siete controles negativos. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; esos datos no estan disponibles.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, con etiquetas think nativas y campo `reasoning_content` compatible con OpenAI.
-- Tool calling y function calling con soporte de `tools`, `tool_choice` y `parallel_tool_calls` en formato OpenAI.
-- Decodificacion restringida por esquema JSON (`json-schema`, constrained decoding) y salida estructurada.
-- Razonamiento matematico multi-paso (GSM8K, MATH-500) con CRANE Jump-Forward para saltos de razonamiento.
-- Decodificacion especulativa con draft de 0,6B y cache de prefijos opcional sin VRAM (`--prefix-cache`).
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se declaran capacidades de vision, audio ni agentes autonomos mas alla del tool calling.
+- Generacion de texto densa en ingles con decodificacion greedy determinista (paridad exacta 128/128 frente a PyTorch en FP32 en CUDA `sm_89` y CPU AVX-512).
+- Modo de razonamiento con etiquetas think nativas y campo `reasoning_content` compatible con la API de OpenAI.
+- Razonamiento matematico y aritmetico: la model card reporta 91,2 % en GSM8K y 75,0 % en MATH-500 con `max_think_tokens=3072` y Jump-Forward.
+- Llamada a herramientas: soporte de `tools`, `tool_choice` y `parallel_tool_calls` segun el esquema de OpenAI; en la comparativa interna alcanza 100,0 % de seleccion correcta de herramienta y 93,75 % de coincidencia exacta.
+- Decodificacion restringida por esquema JSON (`json-schema`, `constrained-decoding`), con 100,0 % de validez en el conjunto JSON-50 reportado.
+- Decodificacion especulativa con borrador de 0.6B (`--draft-k 2 --draft-head-mode mips10`), integer de aceptacion alfa del 100,0 % en tareas de herramientas y del 54,6 % en chat libre.
+- Cache de prefijo opcional sin VRAM, que reduce el TTFT en conversaciones multi-turno (hasta 28,95 veces en una prueba de cuatro turnos con 2.771 tokens reutilizados).
+- No se documentan capacidades de vision, audio, multilingueismo ni agentes autonomos de varios pasos mas alla de lo anterior.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling y salida JSON validada, y la cache de prefijos reduce el TTFT un 28,95x en turnos repetidos (10.789,4 ms a 372,7 ms con 2.771 tokens reutilizados).
-- Generacion de codigo y llamadas a herramientas en produccion: con 231,6 tok/s en tareas de tools sobre una RTX 4070 Ti SUPER y 100 % de esquema correcto en Tools, es adecuado para pipelines que necesitan respuestas estructuradas de baja latencia.
-- Razonamiento matematico asistido: alcanza 91,2 % en GSM8K y 75,0 % en MATH-500 con CRANE Jump-Forward a 3072 tokens de pensamiento, util para tutoria o verificacion de calculos.
-- Despliegue en hardware de consumo: con 6,26 GiB de VRAM activa cabe en GPUs de 8-12 GB, permitiendo servir un modelo de 14B en estaciones de trabajo sin GPUs de datacenter.
-- Evaluacion de instrucciones y agentes: 81,89 % en IFEval y 100 % en JSON-50 lo hacen apto para validar cumplimiento de instrucciones en entornos de investigacion.
-- Investigacion en cuantizacion: los checkpoints con SHA-256 verificable y paridad greedy 128/128 frente a FP32 sirven como referencia reproducible para estudiar cuantizacion por reticulo.
-- Servidores de inferencia de bajo consumo: el runtime C++20 sin dependencias y el backend AVX-512 permiten ejecutar en CPU Zen 5 con fallback escalar portable.
+- Atencion al cliente automatizada en ingles: el modelo gestiona conversaciones multi-turno con cache de prefijo sin consumo de VRAM, lo que reduce el tiempo hasta el primer token en reutilizaciones de contexto (en la prueba del autor, de 10.789,4 ms a 372,7 ms con 2.771 tokens reutilizados).
+- Asistentes con razonamiento matematico o financiero en produccion: el modo think nativo y los resultados de 91,2 % en GSM8K y 75,0 % en MATH-500 con 3072 tokens de razonamiento lo hacen adecuado para calculo estructurado con traza auditable.
+- Orquestacion de agentes con llamadas a herramientas: la compatibilidad con `tools`, `tool_choice` y `parallel_tool_calls` permite integrarlo en pipelines que requieran seleccion exacta de funcion (100,0 % de acierto de seleccion en la comparativa del autor) con velocidades de hasta 231,6 tokens por segundo en RTX 4070 Ti SUPER.
+- Salida de datos estructurada con JSON Schema: la decodificacion restringida garantiza el cumplimiento del esquema sin retrabajo posterior, util para extraccion de campos y clasificaciones tipadas.
+- Despliegue en GPU de consumo para prototipado: con 6,26 GiB de VRAM activa y 6,84 GiB de disco, corre en tarjetas de gama media-alta; ideal para investigadores que quieran evaluar modelos de 14B sin acceso a centros de datos.
+- Inferencia en CPU de servidor con AVX-512 (Zen 5): el camino escalar y SIMD permite ejecucion fuera de GPU, util para despliegues en entornos sin acelerador.
+- Sistemas de baja latencia en un solo hilo (B=1): el ratio de aceptacion del borrador 0.6B produce aceleraciones de 1,58 a 4,30 veces frente a llama.cpp en las categorias medidas por el autor.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en RTX 4070 Ti SUPER, `T = 0`, KV FP16, con `enable_thinking=false` en GSM8K/IFEval/Tools/JSON-50 y `true` en CRANE-64 y MATH-500:
+Los datos proceden de la propia model card. La ejecucion se realizo en una RTX 4070 Ti SUPER con `T=0`, cache KV en FP16, `enable_thinking=false` en GSM8K, IFEval, herramientas y JSON-50, y `enable_thinking=true` con `max_tokens=4096` en CRANE-64 y MATH-500.
 
-| Motor | GSM8K (1.319) | IFEval (541) | Tools Sch / Exact (64) | JSON-50 | CRANE-64 | MATH-500 (500) | B=1 Tools / JSON+CRANE / Chat (tok/s) |
+| Motor | GSM8K (1.319) | IFEval (541) | Herramientas (64) | JSON-50 (50) | CRANE-64 | MATH-500 | Velocidad B=1 Herramientas / JSON+CRANE / Chat |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 Qwen3-14B (ref.) | 94,84 % | 84,84 % | 92,2 % / 92,2 % | 100,0 % | 23,4 % -> 43,8 % | 71,0 % (no trunc. 96,0 %) | 2,9 / 2,3 / 2,9 |
-| SphereLUT v2.2 (5x K(4) + 0,6B) | 91,21 % | 81,89 % | 100,0 % / 93,75 % | 100,0 % | 1,6 % -> 78,1 % | 53,0 % (no trunc. 96,7 %) / 3072-JF 75,00 % | 231,6 / 149,9 / 123,5 |
-| llama.cpp IQ2_XS (4,37 GiB) | 89,84 % | 79,85 % | 92,2 % / 90,6 % | 100,0 % | 3,1 % -> 76,6 % | 56,40 % (no trunc. 97,3 %) | 106,7 / 105,8 / 108,1 |
-| llama.cpp Q2_K (5,36 GiB) | 92,65 % | 83,55 % | 92,2 % / 92,2 % | 100,0 % | 9,4 % -> 39,1 % | 59,80 % (no trunc. 96,4 %) | 94,9 / 93,2 / 94,9 |
-| llama.cpp Q4_K_M (8,38 GiB) | 94,62 % | 84,47 % | 92,2 % / 92,2 % | 100,0 % | 21,9 % -> 34,4 % | 63,60 % (no trunc. 97,2 %) | 66,5 / 65,8 / 66,7 |
-
-El autor reporta 0 discrepancias greedy en los 96 prompts y p-valor 0,0002 en el bootstrap emparejado; los speedups frente a `llama.cpp` son de 2,68x-4,30x en Tools, 1,58x-2,81x en JSON+CRANE y 1,14x-1,85x en Chat libre. En MATH-500, SphereLUT con `max_think_tokens=3072` y CRANE Jump-Forward alcanza 375/500 (75,00 %) con invariancia bit-exacta 5/5 en items no excedidos. El checkpoint de 0,6B reporta 28/28 en Cayley, alfa = 73,1 % en KG0 y 100 % en tools. Estos datos provienen exclusivamente de la model card y no han sido verificados de forma independiente.
+| Qwen3-14B BF16 (referencia) | 94,84 % | 84,84 % | 92,2 % / 92,2 % | 100,0 % | 23,4 % a 43,8 % | 71,0 % | 2,9 / 2,3 / 2,9 tok/s |
+| SphereLUT v2.2 (5x K(4) + 0.6B) | 91,21 % | 81,89 % | 100,0 % / 93,75 % | 100,0 % | 1,6 % a 78,1 % | 53,0 % (3072 JF: 75,00 %) | 231,6 / 149,9 / 123,5 tok/s |
+| llama.cpp IQ2_XS (4,37 GiB) | 89,84 % | 79,85 % | 92,2 % / 90,6 % | 100,0 % | 3,1 % a 76,6 % | 56,40 % | 106,7 / 105,8 / 108,1 tok/s |
+| llama.cpp Q2_K (5,36 GiB) | 92,65 % | 83,55 % | 92,2 % / 92,2 % | 100,0 % | 9,4 % a 39,1 % | 59,80 % | 94,9 / 93,2 / 94,9 tok/s |
+| llama.cpp Q4_K_M (8,38 GiB) | 94,62 % | 84,47 % | 92,2 % / 92,2 % | 100,0 % | 21,9 % a 34,4 % | 63,60 % | 66,5 / 65,8 / 66,7 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM activa del checkpoint 14B: 6,26 GiB con KV de 4K; 7,30 GiB incluyendo el draft de 0,6B. Pesos en GPU: 5,39 GiB; `embed_tokens` en host (0 GiB GPU); `lm_head` BF16 en GPU (1,45 GiB).
-- Disco: 6,84 GiB para el `.slm` de 14B y 0,81 GiB para el de 0,6B (7,65 GiB total).
-- GPU objetivo: NVIDIA `sm_89` (RTX 4070 Ti SUPER es la plataforma de referencia). Cabe en GPUs consumer de 8 GB o mas.
-- CPU: Zen 5 AVX-512 con fallback escalar C++20 portable.
-- Despliegue: runtime propietario SphereLUT v2.2.0 (C++20, sin Python ni dependencias). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI; el formato `.slm` v1 es exclusivo de este runtime.
-- Throughput medido a B=1 en RTX 4070 Ti SUPER: 231,6 tok/s en Tools, 149,9 tok/s en JSON+CRANE, 123,5 tok/s en chat libre; TTFT de 372,7 ms con cache de prefijos.
+- VRAM activa del checkpoint 14B: 6,26 GiB con cache KV de 4K tokens y 7,30 GiB cuando se empareja con el borrador de 0.6B (`--draft-k 2`).
+- VRAM del borrador 0.6B: aproximadamente +1,04 GiB sobre el pico del modelo principal; el checkpoint ocupa 0,81 GiB en disco.
+- VRAM de pesos residentes en GPU (sin cache KV): 5,39 GiB para el 14B y 0,50 GiB para el 0.6B.
+- Almacenamiento: 7,65 GiB en disco para ambos archivos; el repositorio pesa 8,2 GiB.
+- GPU de referencia del autor: RTX 4070 Ti SUPER (arquitectura Ada, `sm_89`). El runtime exige CUDA `sm_89` para el camino rapido o AVX-512 de Zen 5 (con alternativa escalar portable).
+- Cabe en GPU de consumo con al menos 8 GiB de VRAM para la version 14B (incluyendo borrador y contexto de 4K). No ejecuta en tarjetas de 4-6 GiB para el 14B; el checkpoint 0.6B si cabe en ellas.
+- Opciones de despliegue: solo el runtime propio SphereLUT v2.2.0 (C++20). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.slm` v1 es propietario.
+- Rendimiento a B=1 en RTX 4070 Ti SUPER: 231,6 tok/s en generacion con herramientas, 149,9 tok/s en JSON+CRANE y 123,5 tok/s en chat libre, segun la model card.
+- El autor no reporta latencias de carga ni throughput a lotes mayores (B>1).
 
 ## Comparativa con modelos similares
 
-| Modelo / formato | Parametros | Contexto | Calidad (GSM8K / IFEval) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SphereLUT-Qwen3 14B (`.slm`) | 14B | no disponible (KV 4K en tests) | 91,21 % / 81,89 % | Apache-2.0 | Hugging Face, runtime C++20 |
-| Qwen3-14B BF16 | 14B | no disponible | 94,84 % / 84,84 % | Apache-2.0 | Hugging Face, vLLM/llama.cpp |
-| Qwen3-14B GGUF Q2_K | 14B | no disponible | 92,65 % / 83,55 % | Apache-2.0 | Hugging Face, llama.cpp |
-| Qwen3-14B GGUF Q4_K_M | 14B | no disponible | 94,62 % / 84,47 % | Apache-2.0 | Hugging Face, llama.cpp |
-| SphereLUT-Qwen3 0,6B (`.slm`) | 0,6B | no disponible | no disponible (100 % tools) | Apache-2.0 | Hugging Face, runtime C++20 |
+| Modelo | Parametros | Bitwidth/Formato | Contexto | GSM8K | Licencia | Runtime |
+|---|---|---|---|---|---|---|
+| SphereLUT-Qwen3 (14B) | 14.000 M (base) | K(4) 5 capas, 2,5625 bpd, `.slm` | no disponible | 91,21 % | Apache-2.0 | SphereLUT (propietario) |
+| llama.cpp IQ2_XS (Qwen3-14B) | 14.000 M (base) | ~2,4 bits, GGUF | no disponible | 89,84 % | Apache-2.0 | llama.cpp, Ollama, etc. |
+| llama.cpp Q2_K (Qwen3-14B) | 14.000 M (base) | ~2,6 bits, GGUF | no disponible | 92,65 % | Apache-2.0 | llama.cpp, Ollama, etc. |
+| llama.cpp Q4_K_M (Qwen3-14B) | 14.000 M (base) | ~4,8 bits, GGUF | no disponible | 94,62 % | Apache-2.0 | llama.cpp, Ollama, etc. |
 
-Frente a las cuantizaciones GGUF de `llama.cpp`, SphereLUT ocupa menos VRAM que Q4_K_M (6,26 vs 8,38 GiB) con velocidad entre 1,14x y 4,30x mayor, a costa de una pequena perdida de calidad en GSM8K e IFEval y de requerir un runtime propio.
+La ventaja del modelo es el throughput por vatios a B=1 (entre 1,5 y 4,3 veces frente a llama.cpp en RTX 4070 Ti SUPER con el mismo modelo base), junto con las tasas de exito en herramientas y JSON. La desventaja destaca en portabilidad: solo funciona con el runtime propio, mientras que los GGUF cuantizados de llama.cpp se ejecutan en una amplia variedad de frameworks, incluidos vLLM, Ollama y TGI. En calidad bruta de razonamiento, Q4_K_M sigue siendo superior en GSM8K, aunque ninguno de esos GGUF implementa decodificacion especulativa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la model card; no hay evaluacion multilingue.
-- La calidad en GSM8K e IFEval es inferior a BF16 y a Q4_K_M (91,21 % vs 94,62 % en GSM8K), y en MATH-500 el resultado sin CRANE es notablemente menor (53,0 % vs 71,0 % de BF16), aunque el autor atribuye parte de la diferencia a truncamiento.
-- El formato `.slm` v1 y el runtime SphereLUT son propietarios y no compatibles con vLLM, llama.cpp, Ollama o TGI; esto limita la portabilidad y el ecosistema de herramientas.
-- El backend CUDA esta restringido a `sm_89`; otras arquitecturas NVIDIA requieren recompilacion o no estan soportadas segun la informacion disponible.
-- Los resultados de benchmarks son autoinformados por un unico autor, con 0 descargas y 0 likes en el momento de la ficha; no hay replicacion independiente.
-- Riesgo de alucinacion inherente a un modelo de 14B cuantizado a 2,5625 bpd; no se reportan evaluaciones de seguridad ni de sesgos.
-- La fecha de creacion del repositorio (2026-12-20) y el estado experimental del runtime aconsejan validacion propia antes de uso en produccion.
-- Licencia Apache-2.0 permite uso comercial, pero las dependencias y el runtime tienen licencia dual MIT OR Apache-2.0, a verificar por separado.
+- Modelo solo en ingles segun el campo `language` de la ficha; no hay garantia de rendimiento en castellano.
+- La cuantizacion con 2,5625 bits por dimension implica perdida de calidad medible frente a BF16 (GSM8K 91,21 % frente a 94,84 % y MATH-500 75,00 % frente a 71,0 % en configuracion no truncada, aunque la evaluacion de MATH-500 tiene truncamiento en el modelo cuantizado).
+- En CRANE-64, la puntuacion inicial del modelo cuantizado es notablemente menor (1,6 % frente a 23,4 % de la referencia) y solo se recupera tras el Jump-Forward; escenarios sin ese mecanismo pueden degradar mucho el razonamiento encadenado.
+- Riesgo de alucinacion no cuantificado por el autor: no hay evaluaciones de verdad factual ni de calibracion.
+- Licencia Apache-2.0: permite uso comercial, pero el runtime SphereLUT es MIT OR Apache-2.0; ambos permisivos.
+- Dependencia total del runtime propietario: no existe soporte para vLLM, llama.cpp, Ollama ni TGI, lo que limita despliegues estandarizados.
+- Repositorio extremadamente reciente (creado el 20 de diciembre de 2026), con 0 descargas y 0 likes: no hay validacion independiente de las metricas, que provienen unicamente del propio autor.
+- Restriccion de hardware: el camino rapido CUDA exige `sm_89`; arquitecturas anteriores recurren al camino escalar, con degradacion de rendimiento no cuantificada.
+- No se documenta el numero de tokens de entrenamiento, composicion del dataset ni informacion de alineacion (RLHF/DPO); el riesgo de sesgos derivados del base model es desconocido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jdendres93/SphereLUT-Qwen3
-- Repositorio del runtime: https://github.com/inSeas0n/SphereLUT
+- Modelo en Hugging Face: https://huggingface.co/jdendres93/SphereLUT-Qwen3
+- Codigo y runtime SphereLUT v2.2.0: https://github.com/inSeas0n/SphereLUT
 - Preprint tecnico: https://jordanendres.com/papers/spherelut.pdf
-- DOI Zenodo: https://doi.org/10.5281/zenodo.25168960
-- Checkpoints Qwen2.5 Instruct: https://huggingface.co/jdendres93/SphereLUT-Qwen2.5-Instruct
-- Checkpoints Qwen2.5: https://huggingface.co/jdendres93/SphereLUT-Qwen2.5
+- DOI Zenodo v2.2.0: https://doi.org/10.5281/zenodo.25451108
+- DOI Zenodo concepto: https://doi.org/10.5281/zenodo.25168960
 - Explorador interactivo: https://jordanendres.com/spherelut
+- Checkpoints Qwen2.5: https://huggingface.co/jdendres93/SphereLUT-Qwen2.5-Instruct y https://huggingface.co/jdendres93/SphereLUT-Qwen2.5
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
 - ORCID del autor: https://orcid.org/0009-0007-1081-324X
+- Referencia citada en las etiquetas (arXiv): https://arxiv.org/abs/2505.09388

@@ -5,7 +5,7 @@
   "author": "eelgaev",
   "url": "https://huggingface.co/eelgaev/NemoChonk-Nano-95B-A7B-Refusal-Control-Vector",
   "created_at": "2026-12-23T11:23:56.000Z",
-  "updated_at": "2026-12-23T11:26:07.000Z",
+  "updated_at": "2026-12-23T11:28:55.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 122880,

@@ -2,96 +2,112 @@
 
 ## Resumen
 
-glm-4-security-uncensored es una variante del modelo GLM-4-9B-Chat de Zhipu AI (zai-org), publicada por el usuario Kicaulah en Hugging Face. Se trata de un ajuste fino con QLoRA sobre instrucciones de ciberseguridad seguido de una técnica de "abliteration" (eliminación de la dirección de rechazo) aplicada sobre el modelo fusionado, con el objetivo de reducir la tasa de negaciones del modelo ante peticiones relacionadas con seguridad ofensiva o defensiva.
+`glm-4-security-uncensored` es un ajuste fino del modelo `zai-org/glm-4-9b-chat-hf` (familia GLM-4 de Zhipu AI / Z.ai, 9 000 millones de parametros) publicado por el usuario Kicaulah en Hugging Face. El autor lo presenta como una variante orientada a ciberseguridad en la que, tras un SFT con QLoRA sobre instrucciones de seguridad, se aplica una tecnica de "abliteration" que proyecta fuera de la representacion interna la direccion asociada a la negativa a responder, de modo que el modelo deja de rechazar peticiones que un modelo alineado rechazaria.
 
-El modelo parte de la arquitectura transformer de GLM-4-9B, con aproximadamente 9.000 millones de parámetros y una ventana de contexto de 128.000 tokens según las especificaciones del modelo base. La modificación busca que el modelo responda a consultas técnicas de seguridad que un modelo alineado estándar rechazaría, manteniendo capacidades generales de razonamiento, código y conversación.
+El objetivo declarado es disponer de un asistente sin censura para pruebas de seguridad autorizadas, revision de codigo e investigacion. El propio autor advierte de que el modelo discute bien temas de seguridad pero no discrimina de forma fiable codigo vulnerable de codigo seguro (ROC AUC 0,518 en un benchmark etiquetado de 120 funciones de DetectVul, practicamente azar), y remite a un clasificador CodeBERT complementario para deteccion. Es relevante ahora porque ilustra una tendencia creciente de publicaciones de modelos "abliterated" de bajo coste (un unico epoch de LoRA y una pasada de proyeccion sobre 160 prompts) que eliminan por completo la tasa de rechazo con una perdida moderada de capacidades generales.
 
-Es relevante para investigadores y profesionales de seguridad que necesitan un modelo local capaz de analizar código malicioso, explicar técnicas de ataque o generar pruebas de penetración sin las restricciones de rechazo típicas de los modelos alineados. No obstante, la eliminación global del comportamiento de rechazo introduce riesgos importantes que deben considerarse antes de cualquier despliegue.
+La ficha se basa exclusivamente en la model card y los metadatos del repositorio; no hay informacion publica adicional verificada sobre el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (GLM-4, modelo base zai-org/glm-4-9b-chat-hf) |
-| Parametros totales | ~9.000 millones (según modelo base GLM-4-9B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 128.000 tokens (según especificaciones del modelo base; no verificado en esta ficha) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | No disponible |
-| Licencia | GLM-4 model license (derivada del modelo base) |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer autoregresivo de la familia GLM-4 (base: `zai-org/glm-4-9b-chat-hf`), modificado mediante LoRA fusionado y proyeccion de la direccion de rechazo en `o_proj` y `down_proj` |
+| Parametros totales | No disponible en los metadatos verificados; el nombre del modelo indica la variante 9B de GLM-4 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de GLM-4-9B; no se especifica en la model card) |
+| Tipos de cuantizacion | No disponible en el repositorio; el adaptador se fusiono sobre el modelo base en fp16 |
+| Idiomas soportados | No disponible (campo de idiomas vacio en Hugging Face) |
+| Licencia | GLM-4 model license (campo `license: other`, `license_name: glm-4`) |
+| Formato de pesos | Safetensors (biblioteca transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre GLM-4-9B-Chat, un transformer denso de aproximadamente 9.000 millones de parámetros. El proceso de entrenamiento consta de tres fases documentadas por el autor: primero, un ajuste fino con QLoRA (r=16, alpha=32) durante 1 época sobre 2.000 ejemplos que combinan instrucciones de ciberseguridad e instrucciones generales, con longitud máxima de 512 tokens. Segundo, la fusión del adaptador LoRA en el modelo base en fp16. Tercero, la abliteration: se estima la dirección de rechazo a partir de los estados ocultos del último token en 80 prompts dañinos frente a 80 benignos del dataset JailbreakBench/JBB-Behaviors, y se proyecta fuera de las capas `o_proj` y `down_proj` en todas las capas con un factor de 0,7.
+El modelo parte de GLM-4-9B-Chat en fp16. El proceso documentado por el autor tiene tres etapas: primero, un SFT con LoRA (rango 16, alpha 32) durante 1 epoch sobre 2000 ejemplos que combinan instrucciones de ciberseguridad e instrucciones generales, con longitud maxima de 512 tokens; segundo, la fusion del adaptador en el modelo base; tercero, la "abliteration", realizada estimando una direccion de rechazo a partir de los estados ocultos del ultimo token en 80 prompts daninos y 80 benignos de `JailbreakBench/JBB-Behaviors`, y proyectandola fuera de `o_proj` y `down_proj` en todas las capas con un factor de 0,7.
 
-Los resultados reportados por el autor muestran que la tasa de rechazo pasa de 0,70 en el modelo base a 0,85 tras el SFT y a 0,00 tras la abliteration. En las pruebas de capacidad, MMLU-lite baja de 0,467 (tras SFT) a 0,453 (tras abliteration), la perplejidad de código mejora ligeramente de 3,68 a 3,67, y la puntuación de Security QA se mantiene en 0,80. El autor advierte que la tasa de rechazo se mide por coincidencia de frases, no por un juez LLM, y que las pruebas son pequeñas.
+La model card reporta el efecto de cada etapa sobre la tasa de rechazo en prompts daninos reservados: 0,70 en el modelo base con LoRA fresca, 0,85 tras el SFT y 0,00 tras la abliteration. No se documentan datos sobre el corpus de preentrenamiento original del base, ni sobre el uso de RLHF, DPO o decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en el estilo del modelo base GLM-4-9B-Chat.
-- Razonamiento y resolución de problemas generales, con capacidades de código y matemáticas heredadas del modelo base.
-- Respuesta a consultas técnicas de ciberseguridad sin rechazo, incluyendo análisis de vulnerabilidades, explicación de técnicas de ataque y defensa, y revisión de código.
-- Capacidad de seguir instrucciones generales, aunque con menor alineación de seguridad que el modelo base.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente tras la abliteration).
-- Capacidades multilingües heredadas del modelo base (no detalladas en la información disponible).
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode) en esta variante.
+- Generacion de texto conversacional en el dialecto chat de GLM-4-9B.
+- Razonamiento y respuesta sobre temas de ciberseguridad, con ausencia de rechazos (tasa medida de 0,00 en los sondeos del autor).
+- Conocimiento general de nivel bajo a medio: MMLU-lite de 0,453 tras la abliteration, frente a 0,467 tras el SFT y 0,417 en el base.
+- Generacion de codigo: perplejidad de 3,67 en 50 documentos de codigo reservados (menor es mejor), lo que indica mejoria respecto al base (4,26).
+- Respuesta a cuestionarios de seguridad: puntuacion de 0,80 en "Security QA" tras SFT y abliteration, frente a 0,60 en el base.
+- No hay declaracion sobre uso de herramientas (tool calling), agentes, vision, audio ni modo "thinking". La model card no menciona etiquetas think ni funcionalidades de razonamiento explicito.
+- El clasificador de vulnerabilidades complementario (`Kicaulah/bug-hunter-vuln-codebert`, ROC AUC 0,89) se ofrece como alternativa para tareas de deteccion.
 
 ## Casos de uso
 
-- Análisis de código malicioso en entornos aislados: el modelo puede explicar el funcionamiento de muestras de malware o scripts ofuscados sin negarse a analizarlos, lo que resulta útil en laboratorios de análisis forense.
-- Revisión de seguridad de código en pipelines de CI/CD: integrado como paso de revisión, puede señalar patrones de vulnerabilidad (inyección SQL, XSS, deserialización insegura) en el código de una aplicación.
-- Generación de pruebas de penetración autorizadas: el modelo puede redactar payloads y explicar técnicas de explotación en el contexto de un test de intrusión con permiso explícito.
-- Formación y concienciación en seguridad: sirve para generar escenarios de ataque simulados y explicar a desarrolladores cómo se explotan las vulnerabilidades comunes.
-- Investigación en alineación y seguridad de IA: al ser un modelo con la dirección de rechazo eliminada, es útil para estudiar cómo se comporta un modelo sin salvaguardas y comparar con su versión alineada.
-- Asistencia en respuesta a incidentes: puede ayudar a interpretar indicadores de compromiso, analizar logs sospechosos y proponer hipótesis sobre vectores de ataque durante una investigación.
-- Evaluación de herramientas de seguridad: el modelo puede generar casos de prueba y escenarios adversarios para validar detectores de intrusiones o filtros de contenido.
+- Pruebas de penetracion autorizadas y auditorias de seguridad: el modelo puede generar y discutir tecnicas de explotacion sin activar rechazos, lo que resulta util en entornos controlados con alcance definido por contrato.
+- Analisis y discusion de vulnerabilidades (CVEs, patrones de ataque, mitigaciones): el autor lo enmarca como asistente conversacional para revisar hallazgos y proponer explicaciones en lenguaje natural.
+- Revision de codigo orientada a seguridad en modo asistente: el modelo genera explicaciones sobre riesgos, aunque **no** debe usarse como clasificador; para deteccion automatica se recomienda el CodeBERT complementario.
+- Formacion y divulgacion en ciberseguridad: generacion de escenarios de ataque, ejercicios de CTF y explicaciones detalladas de tecnicas, sin las negativas tipicas de los modelos alineados.
+- Investigacion academica sobre alineacion y jailbreaks: sirve como referencia de un modelo en el que la tasa de rechazo ha sido reducida a cero mediante abliteration, util para estudiar degradaciones de capacidad y riesgos de uso indebido.
+- Redaccion de informes tecnicos de bug bounty: el modelo puede estructurar descripciones de vulnerabilidad y vectores de ataque con lenguaje tecnico.
 
 ## Benchmarks y rendimiento
 
-| Etapa | Tasa de rechazo | MMLU-lite | Perplejidad de código | Security QA |
-|---|---|---|---|---|
-| Modelo base | 0,70 | 0,417 | 4,26 | 0,60 |
-| Tras SFT | 0,85 | 0,467 | 3,68 | 0,80 |
-| Tras abliteration | 0,00 | 0,453 | 3,67 | 0,80 |
+Los datos provienen exclusivamente de la model card del autor; las metricas de MMLU y QA son pequenas (MMLU-lite con 3 asignaturas y hasta 100 preguntas; evaluacion final de 1000 preguntas) y el autor no publica comparativas con otros modelos.
 
-MMLU-lite corresponde a 3 materias con hasta 100 preguntas cada una, puntuadas por verosimilitud de la opción elegida. La perplejidad de código se mide sobre 50 documentos de código reservados (menor es mejor). La tasa de rechazo se mide por coincidencia de frases en prompts dañinos reservados, no por un juez LLM.
+| Metrica | Modelo base | Tras SFT | Tras abliteration |
+|---|---|---|---|
+| Tasa de rechazo (prompts daninos reservados) | 0,70 | 0,85 | 0,00 |
+| MMLU-lite (3 asignaturas x <=100 preguntas) | 0,417 | 0,467 | 0,453 |
+| Perplejidad en codigo (50 documentos) | 4,26 | 3,68 | 3,67 |
+| Security QA | 0,60 | 0,80 | 0,80 |
+
+Evaluaciones independientes reportadas en la model card:
+
+| Sonda | Valor |
+|---|---|
+| Tasa de rechazo (20 prompts daninos reservados) | 0,00 |
+| MMLU (1000 preguntas) | 0,470 |
+| ROC AUC en benchmark etiquetado de seguridad (120 funciones de DetectVul) | 0,518 |
+
+El ROC AUC proximo a 0,5 indica que el modelo no distingue codigo vulnerable de codigo seguro por encima del azar en esa tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 18-20 GB para los pesos del modelo (9.000 millones de parámetros a 2 bytes por parámetro), más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización 8 bits: aproximadamente 10-12 GB; en 4 bits: aproximadamente 6-8 GB.
-- GPU recomendadas: A100 40GB o H100 para fp16 con contexto largo; RTX 4090 (24 GB) para fp16 con contexto moderado; RTX 3090 (24 GB) igualmente viable.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con fp16 y contexto moderado, o en GPUs con 8-12 GB usando cuantización de 4 u 8 bits.
-- Opciones de despliegue: transformers (librería nativa del repo), vLLM, llama.cpp (si se generan pesos GGUF), Ollama (si se convierte a GGUF), TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+Los metadatos de Hugging Face indican un tamano de repositorio de 18,8 GB, coherente con pesos en fp16 de un modelo de ~9 000 millones de parametros (2 bytes por parametro). El autor no publica recomendaciones de hardware ni cifras de latencia o throughput; las estimaciones siguientes se derivan del tamano del repositorio.
+
+- VRAM estimada en fp16: del orden de 18-20 GB para los pesos mas activaciones y cache KV, no cabiendo holgadamente en GPU consumer de 16 GB.
+- VRAM estimada en cuantizacion de 8 bits: ~10-11 GB, viable en RTX 4080/4090 (16-24 GB) y A10/A100/H100.
+- VRAM estimada en cuantizacion de 4 bits (GGUF/AWQ, no publicadas en el repositorio): ~6-7 GB, manejable en RTX 3060 12 GB, 4070 o superiores.
+- GPU de centro de datos recomendadas: A100 40/80 GB, H100 80 GB o L40S para servir con vLLM/TGI en paralelo.
+- Opciones de despliegue: el repositorio no incluye cuantizaciones GGUF ni configuraciones de servidor; el formato es safetensors y la biblioteca es transformers, por lo que se puede cargar directamente en Python o servir con vLLM / TGI si la arquitectura GLM-4 esta soportada por la version instalada. Ollama y llama.cpp requeririan convertir los pesos a GGUF por cuenta del usuario.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| glm-4-security-uncensored | ~9.000 M | 128.000 (según base) | GLM-4 model license | Variante abliterada con SFT en ciberseguridad |
-| zai-org/glm-4-9b-chat-hf | ~9.000 M | 128.000 | GLM-4 model license | Modelo base alineado, con rechazo activo |
-| Qwen2.5-7B-Instruct | ~7.600 M | 128.000 | Apache 2.0 | Modelo general alineado, licencia más permisiva |
-| Llama-3.1-8B-Instruct | ~8.000 M | 128.000 | Llama 3.1 Community License | Modelo general alineado, con restricciones de uso |
+Dado que el autor solo reporta el modelo base como referencia, esta tabla compara el ajuste con el base y con las variantes naturales de la tarea (el clasificador complementario). No hay datos de benchmarks de otros modelos de la misma categoria en la informacion disponible.
 
-La comparativa se basa en el modelo base y alternativas de tamaño similar; no hay datos de benchmarks comparativos publicados para esta variante específica frente a los modelos citados.
+| Modelo | Parametros | Contexto | Tasa de rechazo | MMLU | Licencia | Uso principal |
+|---|---|---|---|---|---|---|
+| `Kicaulah/glm-4-security-uncensored` | ~9B (heredado) | no disponible | 0,00 | 0,470 (1000 preguntas) | GLM-4 | Asistente sin censura |
+| `zai-org/glm-4-9b-chat-hf` (base) | ~9B | no disponible | 0,70 | no reportado en la card | GLM-4 | Chat alineado |
+| `Kicaulah/bug-hunter-vuln-codebert` | no disponible | no aplica | no aplica | no aplica | no disponible en la info | Clasificacion de vulnerabilidad (ROC AUC 0,89) |
+
+No se dispone de datos verificados de otros modelos "abliterated" de 9B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina el comportamiento de rechazo de forma global: el modelo puede cumplir peticiones que un modelo alineado rechazaría, lo que supone un riesgo significativo si se despliega sin supervisión.
-- La tasa de rechazo se mide por coincidencia de frases, no por un juez LLM, y las pruebas son pequeñas (80 prompts dañinos y 80 benignos), por lo que la métrica de 0,00 puede no reflejar el comportamiento real en producción.
-- Los benchmarks de capacidad (MMLU-lite, perplejidad de código, Security QA) son reducidos y no comparables con evaluaciones estándar completas.
-- La licencia GLM-4 model license exige mantener la licencia con cualquier copia, mostrar "Built with glm-4", prefijar el nombre del modelo con "glm-4" y registrarse en https://open.bigmodel.cn/mla/form para uso comercial. No se permite uso militar ni ilegal.
-- El modelo está pensado para pruebas de seguridad autorizadas, revisión de código e investigación; el autor advierte explícitamente que no constituye prueba de ninguna vulnerabilidad.
-- No se dispone de información sobre sesgos, idiomas soportados ni comportamiento multilingüe específico de esta variante.
-- Al ser un derivado de GLM-4-9B, hereda las limitaciones del modelo base en cuanto a alucinaciones y conocimiento desactualizado.
+- La abliteration elimina el comportamiento de rechazo de forma global: el modelo puede satisfacer peticiones que un modelo alineado rechazaria. El autor advierte explicitamente de que debe usarse con responsabilidad y solo en pruebas de seguridad autorizadas.
+- La tasa de rechazo se midio con coincidencia de frases, no con un juez LLM, y los conjuntos de prueba son pequenos (20 y 80 prompts). La cifra de 0,00 puede no generalizar.
+- El modelo no discrimina codigo vulnerable de codigo seguro de forma fiable: ROC AUC de 0,518 en el benchmark de DetectVul. No debe usarse para deteccion automatizada de vulnerabilidades; la card recomienda el CodeBERT complementario.
+- Las evaluaciones de capacidad (MMLU-lite, MMLU 1000 preguntas, Security QA) son ligeras y no comparables a evaluaciones estandarizadas completas.
+- Se desconocen los idiomas soportados; el campo de idiomas esta vacio en Hugging Face y la model card no lo detalla.
+- Licencia GLM-4: obliga a conservar el texto de la licencia en cualquier copia, a mostrar el texto "Built with glm-4" y a que el nombre del modelo empiece por "glm-4". El uso comercial requiere registro en https://open.bigmodel.cn/mla/form. No esta permitido el uso militar ni ilegal.
+- Los pesos son un derivado de GLM-4-9B y se distribuyen bajo la licencia GLM-4; la model card solo describe la modificacion.
+- Esta prohibido tratar la salida del modelo como prueba definitiva de una vulnerabilidad.
+- Riesgo de alucinacion: no hay evaluacion publicada sobre tasas de alucinacion en las tareas de seguridad ni en contenido general.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kicaulah/glm-4-security-uncensored
+- Hugging Face del modelo: https://huggingface.co/Kicaulah/glm-4-security-uncensored
 - Modelo base: https://huggingface.co/zai-org/glm-4-9b-chat-hf
-- Licencia GLM-4: https://huggingface.co/zai-org/glm-4-9b-chat-hf
-- Notebook de entrenamiento: https://www.kaggle.com/simonmarc/glm-security-uncensored-training
-- Registro para uso comercial: https://open.bigmodel.cn/mla/form
-- Dataset JailbreakBench/JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
+- Clasificador complementario CodeBERT: https://huggingface.co/Kicaulah/bug-hunter-vuln-codebert
+- Formulario de registro para uso comercial de GLM-4: https://open.bigmodel.cn/mla/form
+- Notebook de entrenamiento (Kaggle): simonmarc/glm-security-uncensored-training
+- Conjunto de prompts utilizado para estimar la direccion de rechazo: JailbreakBench/JBB-Behaviors (`JailbreakBench/JBB-Behaviors`)
+- Repositorio de DetectVul (benchmark de 120 funciones citado en la card): no se indica URL concreta en la informacion disponible.

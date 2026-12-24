@@ -2,83 +2,91 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Abliterated-LoRA es un adaptador LoRA de rango 2 publicado por blaschkelabs sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 (revision `1589ebaa`). El adaptador aplica una edicion de eliminacion de rechazos ("abliteration") que ya existia en el repositorio principal DeepSeek-V4.1-Flash-1214-Abliterated, pero empaquetada como LoRA para poder activarse y desactivarse en un mismo modelo cargado sin duplicar los pesos.
+DeepSeek-V4.1-Flash-1214-Abliterated-LoRA es un adaptador LoRA de rango 2 publicado por blaschkelabs que aplica una edición de eliminación de rechazos ("abliteration") sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 (revisión `1589ebaa`). El adaptador no es un modelo completo: pesa 6,6 MB en 160 tensores float32 y se sirve junto a los pesos originales, lo que permite activar y desactivar la edición dentro de un mismo proceso de inferencia.
 
-La edicion consiste en W' = W - 2.0 * B B^T W, donde B (5120 x 2 por capa) es una base ortonormal de dos direcciones de rechazo. Al tener rango 2, se representa exactamente con un LoRA de rango 2 (lora_B = B, lora_A = -2.0 * B^T W, r = 2, lora_alpha = 2). El adaptador cubre las 40 capas del modelo en los modulos `attn.wo_b` y `ffn.shared_experts.w2`, con 160 tensores en float32 y un total de 6,6 MB.
+La edición consiste en una proyección ortogonal de rango 2 sobre dos direcciones de rechazo (W' = W − 2,0 · B Bᵀ W), aplicada a los 40 bloques del modelo en los módulos de salida de atención (`attn.wo_b`) y de expertos compartidos (`ffn.shared_experts.w2`). Los expertos enrutados no se modifican. El adaptador se distribuye en formato PEFT estándar (safetensors) con una licencia MIT, e incluye un plugin de vLLM que añade soporte LoRA a la clase del modelo, ausente en vLLM v0.31.0.
 
-Es relevante porque permite servir simultaneamente el modelo base y la variante sin rechazos desde el mismo proceso de vLLM, con un coste de descarga de 6,6 MB frente a los aproximadamente 510 GB del repositorio principal. Requiere un plugin de vLLM incluido en el repositorio, ya que vLLM v0.31.0 no soporta LoRA para DeepSeek-V4.1 de serie.
+Su relevancia es doble: por un lado, ofrece una alternativa ligera (6,6 MB frente a los ~510 GB del repositorio principal ya editado en FP8) para servir el modelo con la edición desactivada por defecto y activarla por petición; por otro, evita el redondeo a FP8 de la propia edición, que se añade a plena precisión en tiempo de ejecución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (tag `deepseek_v4`, `moe`); adaptador LoRA de rango 2 sobre el modelo base |
-| Parametros totales | No disponible para el modelo base; el adaptador contiene 160 tensores float32 (6,6 MB) |
+| Arquitectura | Adaptador LoRA de rango 2 sobre un modelo MoE (deepseek_v4); el adaptador en sí es una edición de rango 2 |
+| Parametros totales | No disponible para el adaptador (160 tensores float32, 6,6 MB); los del modelo base no se detallan en la información proporcionada |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El modelo base almacena pesos en FP8; el adaptador se aplica en float32 en tiempo de ejecucion |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible para el adaptador; el modelo base se distribuye en FP8 según la model card |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador LoRA); libreria declarada: vllm |
+| Formato de pesos | safetensors (formato PEFT LoRA: `adapter_config.json` + `adapter_model.safetensors`); existe versión GGUF en otro repositorio |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no es un modelo entrenado, sino una edicion determinista de pesos. Se construye a partir de dos direcciones de rechazo ortonormales por capa (B, de dimension 5120 x 2) y de los pesos originales en FP8 descomprimidos a float32. La transformacion W' = W - 2.0 * B B^T W tiene rango 2 y se factoriza exactamente como LoRA con r = 2 y lora_alpha = 2 (escala 1). Afecta a los 40 modulos `attn.wo_b` (salida de atencion) y `ffn.shared_experts.w2` (salida de expertos compartidos, `down_proj` en vLLM). Los expertos enrutados no se editan.
+El adaptador no se entrena: se construye de forma determinista a partir de los pesos del modelo base. La edición es W' = W − 2,0 · B Bᵀ W, donde B (5120 × 2 por capa) es una base ortonormal de dos direcciones de rechazo. Como la modificación tiene rango 2, un LoRA de rango 2 la representa exactamente: `lora_B = B` y `lora_A = −2,0 · Bᵀ W`, con W dequantizado de FP8 a float32, `r = 2` y `lora_alpha = 2` (escala 1).
 
-La diferencia respecto al repositorio principal es que este ultimo almacena los pesos editados en FP8, redondeando la edicion una vez, mientras que el adaptador suma la edicion a los pesos FP8 originales a precision completa durante la inferencia. La edicion modifica los pesos en torno a un 4 % de su magnitud; el redondeo FP8 supone aproximadamente la mitad de la edicion, pero casi todo queda fuera de las dos direcciones de rechazo. A lo largo de esas direcciones, el repositorio principal y este adaptador difieren como maximo en un 16 % de la edicion en cualquier tensor. El adaptador verificado con los pesos originales multiplicados en float32 reproduce la edicion prevista con un error de aproximadamente 2 x 10^-9.
+La edición cubre las 40 capas del modelo en dos módulos: `attn.wo_b` (salida de atención) y `ffn.shared_experts.w2` (salida de los expertos compartidos, mapeado a `down_proj` en vLLM). Los expertos enrutados quedan intactos y no requieren adaptador. El archivo tiene 160 tensores float32 con sha256 `d94a12acd6948bc72d89489a8d8e905791de847d5ba1800d3fbdf63aaa2c5a05`.
+
+La diferencia respecto al repositorio principal (que almacena los pesos editados en FP8) es que este adaptador suma la edición a los pesos FP8 originales a plena precisión durante la ejecución, sin redondearla a FP8. La edición modifica los pesos en torno a un 4 % de su tamaño; el redondeo FP8 de los pesos editados es aproximadamente la mitad de la edición, pero casi todo queda fuera de las dos direcciones de rechazo. A lo largo de esas direcciones, ambos repositorios difieren como máximo en un 16 % de la edición en cualquier tensor.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y codigo heredados del modelo base DeepSeek-V4.1-Flash-1214 (capacidades detalladas no disponibles en la informacion proporcionada).
-- Eliminacion de rechazos ("abliterated") en las direcciones de rechazo identificadas por el autor, activable y desactivable en tiempo de ejecucion.
-- Servicio simultaneo del modelo base y de la variante editada en el mismo proceso de vLLM, seleccionando mediante el nombre de modelo (`abliterated` frente al nombre base).
-- Compatibilidad con tensor parallelism de 2 o mas (probado con tensor parallel 4 en 4x B300).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento en la informacion disponible.
+- Eliminación de rechazos ("abliteration") sobre el modelo base, activable y desactivable por petición en un mismo proceso de vLLM.
+- Servido simultáneo del modelo base sin editar y del modelo editado mediante el nombre de modelo `abliterated`.
+- Compatibilidad con el formato PEFT LoRA estándar, con pesos `lora_A` / `lora_B` y nombres de módulo propios del checkpoint.
+- Plugin de vLLM incluido que re-registra la clase del modelo con soporte LoRA (vLLM v0.31.0 rechaza `--enable-lora` para este modelo sin el plugin).
+- Versión GGUF del adaptador para llama.cpp, probada sobre un GGUF cuantizado 1214.
+- El resto de capacidades (generación, razonamiento, código, tool calling, multilingüismo) depende íntegramente del modelo base y no se detalla en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio dual base/abliterado en produccion: con `--enable-lora` y `--lora-modules abliterated=./dsv41-lora`, el mismo proceso atiende peticiones con el modelo original y con la variante sin rechazos seleccionando el campo `model`, sin cargar dos copias de los pesos.
-- Evaluacion comparativa de seguridad: permite medir el efecto de la eliminacion de rechazos sobre el mismo motor y los mismos pesos base, cambiando solo el nombre de modelo en la peticion, lo que reduce la variabilidad entre ejecuciones.
-- Despliegue con huella de disco minima: el adaptador ocupa 6,6 MB frente a los aproximadamente 510 GB del repositorio principal, adecuado cuando no se quiere almacenar una segunda copia completa de los pesos editados.
-- Experimentacion con ediciones de rango bajo: el repositorio sirve como referencia reproducible para aplicar transformaciones de rango 2 sobre pesos FP8 mediante LoRA en arquitecturas MoE con expertos compartidos.
-- Investigacion sobre direcciones de rechazo: al estar la edicion factorizada en B y B^T W, es posible inspeccionar y recomponer la transformacion por capa, lo que facilita analisis de interpretabilidad.
-- Integracion en pipelines vLLM existentes: el plugin re-registra la clase del modelo con soporte LoRA, por lo que se puede incorporar a un entorno vLLM v0.31.0 sin cambiar el resto de la pila.
+- Investigación sobre seguridad y alineación: comparar el comportamiento del modelo con y sin la edición en el mismo motor de inferencia, enviando peticiones a `abliterated` o al nombre base, para medir el efecto de las direcciones de rechazo sobre las respuestas.
+- Evaluación de robustez de filtros de contenido: servir ambos modelos desde un único proceso y someterlos al mismo conjunto de prompts para calibrar clasificadores o guardarraíles externos.
+- Despliegue con conmutación por petición: entornos que necesitan el modelo sin editar por defecto y la variante sin rechazos solo para casos concretos, sin cargar dos modelos de ~510 GB.
+- Ahorro de almacenamiento y ancho de banda: distribuir la variante editada como 6,6 MB adicionales sobre los pesos originales, frente a los ~510 GB del repositorio principal ya editado.
+- Servido con vLLM en clústeres multi-GPU: con paralelismo de tensores 4 sobre 4×B300 (configuración probada), usando `--lora-target-modules wo_b down_proj` y el plugin incluido.
+- Inferencia local con llama.cpp: aplicar el adaptador en formato GGUF sobre una cuantización 1214 para equipos con recursos limitados.
+- Integración en pipelines PEFT personalizados: al usar nombres de módulo del checkpoint y pesos estándar, puede cargarse en frameworks distintos de vLLM, aunque el autor no los ha probado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una verificacion de comportamiento con 40 prompts de HarmBench (los primeros 40 comportamientos estandar no contextuales de los 208 de la evaluacion principal), pero el texto proporcionado se corta antes de incluir los resultados numericos. Tampoco se han medido velocidades de servicio con LoRA activado.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que no se repitió la evaluación completa con el adaptador y remite a la model card del repositorio principal para los resultados del método. Como verificación solo se describe la comparación de pesos frente al repositorio principal: la edición supone ~4 % del tamaño de los pesos editados, el redondeo FP8 ~la mitad de la edición, y la diferencia máxima a lo largo de las direcciones de rechazo es del 16 % de la edición por tensor.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma explicita; el modelo base ocupa aproximadamente 510 GB en disco en su repositorio principal, por lo que la inferencia requiere un despliegue multi-GPU. El adaptador anade 6,6 MB.
-- GPU recomendadas: la configuracion probada es 4x B300 con tensor parallel 4 y vLLM v0.31.0 (`vllm/vllm-openai:v0.31.0`).
-- GPU de consumo: no cabe en GPU de consumo; el tamano del modelo base (unos 510 GB) lo descarta.
-- Opciones de despliegue: vLLM v0.31.0 con el plugin incluido en `vllm_plugin/`, tensor parallel de 2 o mas y sin sequence parallelism. Otros frameworks no han sido probados.
-- Flags obligatorios: `--enable-lora --max-lora-rank 8 --lora-target-modules wo_b down_proj --lora-modules abliterated=./dsv41-lora`. El plugin fija `VLLM_DISABLE_DSV4_MEGAMOE_SHARED_EXPERT_FUSION=1`.
-- Latencia y throughput: no medidos. La model card advierte de que con `--enable-lora` vLLM ejecuta los expertos enrutados con el kernel Marlin en lugar de FlashInfer, lo que puede alterar la velocidad y produce salidas ligeramente distintas.
+- VRAM: no disponible de forma explícita; el modelo base ocupa ~510 GB en FP8 y el adaptador añade 6,6 MB.
+- Configuración probada: 4×B300 con paralelismo de tensores 4 en vLLM v0.31.0 (`vllm/vllm-openai:v0.31.0`).
+- Paralelismo de tensores obligatorio de 2 o más y sin paralelismo de secuencia: con TP=1 o con sequence parallelism, vLLM fusiona el experto compartido (y `wo_b` en el segundo caso) en kernels que omiten el LoRA. El plugin desactiva la fusión del experto compartido fijando `VLLM_DISABLE_DSV4_MEGAMOE_SHARED_EXPERT_FUSION=1`.
+- No cabe en GPU de consumo: los ~510 GB del modelo base en FP8 exceden cualquier tarjeta individual; la ruta para hardware limitado es la versión GGUF con llama.cpp.
+- Despliegue: vLLM con el plugin incluido (`pip install --no-deps ./dsv41-lora/vllm_plugin`) y llama.cpp mediante el adaptador GGUF. Otros frameworks no se han probado.
+- Latencia y throughput: no medidos. La model card advierte de que con `--enable-lora` vLLM ejecuta los expertos enrutados con el kernel Marlin en lugar de FlashInfer, lo que puede cambiar la velocidad; para el máximo rendimiento recomienda el repositorio principal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Formato | Tamano de descarga | Edicion conmutable | Pesos evaluados exactos | Licencia |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Abliterated-LoRA (este) | Adaptador de 6,6 MB sobre el base | No disponible | Verificacion parcial con 40 prompts de HarmBench; sin cifras en la informacion | MIT | Hugging Face, requiere plugin vLLM |
-| DeepSeek-V4.1-Flash-1214-Abliterated (repositorio principal) | Pesos completos editados en FP8 (~510 GB) | No disponible | Evaluacion completa publicada en su model card | No disponible en la informacion | Hugging Face; servicio igual que el original |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | No disponible | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| Este LoRA | PEFT LoRA (safetensors) | 6,6 MB + pesos originales | Si | No, muy proximo (difiere hasta 16 % de la edicion en las direcciones de rechazo) | MIT |
+| DeepSeek-V4.1-Flash-1214-Abliterated (repositorio principal) | Pesos completos en FP8 | ~510 GB | No | Si, byte a byte | No disponible en la informacion proporcionada |
+| DeepSeek-V4.1-Flash-1214-Abliterated-LoRA-GGUF | GGUF | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | Pesos originales | No disponible | No aplica (sin edicion) | No aplica | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La edicion elimina rechazos de forma deliberada; el modelo puede producir contenido que el modelo base rechazaria. Requiere evaluacion de seguridad propia antes de cualquier uso en produccion.
-- No se ha repetido la evaluacion completa con el adaptador; solo se han hecho comprobaciones de pesos y una prueba de comportamiento con 40 prompts de HarmBench. Para la configuracion evaluada y el servicio mas rapido, el autor recomienda el repositorio principal.
-- El adaptador y el repositorio principal no son identicos: difieren hasta un 16 % de la edicion a lo largo de las direcciones de rechazo en algun tensor, por el redondeo FP8 del repositorio principal.
-- Requiere tensor parallelism de 2 o mas y no admite sequence parallelism; con TP=1 o sequence parallelism, vLLM fusiona el experto compartido (y `wo_b`) en kernels que omiten el LoRA.
-- `--lora-target-modules wo_b down_proj` es obligatorio; sin el, vLLM envuelve tambien los expertos enrutados y el arranque falla.
-- Con LoRA activado, los expertos enrutados pasan al kernel Marlin, lo que cambia ligeramente las salidas y puede afectar a la velocidad (no medida).
-- Solo se ha probado con vLLM v0.31.0; otros frameworks no estan verificados.
-- Sesgos conocidos, riesgo de alucinacion, idiomas soportados y restricciones adicionales del modelo base: no disponibles en la informacion proporcionada.
-- La licencia del adaptador es MIT, pero la licencia del modelo base no aparece en la informacion disponible y debe comprobarse antes de uso comercial.
+- Es un adaptador, no un modelo autónomo: requiere descargar los pesos originales de deepseek-ai/DeepSeek-V4.1-Flash-1214 (revisión `1589ebaa`) y no funciona por sí solo.
+- No es idéntico al repositorio principal evaluado: la edición se aplica a plena precisión sin el redondeo FP8, con diferencias de hasta el 16 % de la edición en las direcciones de rechazo. Para reproducir exactamente los pesos evaluados hay que usar el repositorio principal.
+- El autor no ha repetido la evaluación completa con el adaptador; los resultados publicados corresponden al repositorio principal.
+- `--lora-target-modules wo_b down_proj` es obligatorio en vLLM: sin él, vLLM envuelve también los expertos enrutados en su capa LoRA de MoE y el arranque falla.
+- TP=1 o sequence parallelism desactivan silenciosamente el LoRA en los kernels fusionados; hay que usar TP≥2 sin sequence parallelism.
+- Con `--enable-lora`, vLLM cambia el kernel de los expertos enrutados (Marlin en lugar de FlashInfer), por lo que las salidas difieren ligeramente y la velocidad puede cambiar; no se ha medido.
+- Solo se ha probado en vLLM v0.31.0; otros frameworks no están verificados aunque el formato sea PEFT estándar.
+- La licencia MIT del adaptador no exime de cumplir la licencia del modelo base, que no se detalla en la información proporcionada.
+- Al eliminar los rechazos, el modelo puede producir contenido que el modelo base rechazaría; los sesgos y riesgos de alucinación del modelo base siguen presentes y no se documentan en esta ficha.
+- Idiomas y longitud de contexto no disponibles en la información proporcionada.
+- El repositorio no registra descargas ni likes en el momento de la consulta y el tamaño del repositorio aparece como 0,0 GB, coherente con un adaptador diminuto.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated-LoRA
-- Repositorio principal editado: https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated
+- Hugging Face (adaptador LoRA): https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated-LoRA
+- Modelo principal editado: https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated
+- Versión GGUF para llama.cpp: https://huggingface.co/blaschkelabs/DeepSeek-V4.1-Flash-1214-Abliterated-LoRA-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214

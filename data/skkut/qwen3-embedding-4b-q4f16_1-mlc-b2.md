@@ -2,78 +2,89 @@
 
 ## Resumen
 
-El modelo `skkut/qwen3-embedding-4b-q4f16_1-MLC-b2` es una compilación del modelo de embeddings Qwen3-Embedding-4B realizada con el compilador MLC (Machine Learning Compilation) para su ejecución en navegadores mediante WebGPU. Lo desarrolla el usuario skkut y lo publica bajo licencia Apache-2.0. Su propósito es ofrecer generación de embeddings de alta calidad directamente en el cliente web, sin necesidad de servidores dedicados, aprovechando la aceleración por GPU del navegador.
+`skkut/qwen3-embedding-4b-q4f16_1-MLC-b2` es una conversión a MLC Compiler del modelo de embeddings `Qwen/Qwen3-Embedding-4B` (propiedad de Alibaba Qwen), publicada por el usuario skkut para su ejecución en navegador mediante WebGPU y la librería @mlc-ai/web-llm. El objetivo no es la generación de texto, sino la extracción de características: convertir texto en vectores de dimensión 2560 con pooling sobre el último token y normalización L2 aplicada dentro del propio modelo compilado.
 
-El modelo base, Qwen3-Embedding-4B, es un transformer de 4 mil millones de parámetros diseñado para tareas de recuperación semántica y representación de texto. Esta versión MLC aplica cuantización q4f16_1, reduce el contexto a 2048 tokens y limita el batch a 2, lo que permite su ejecución en GPUs compatibles con WebGPU con unos 4,4 GB de VRAM. Incluye pooling de último token y normalización L2 integrados en el modelo compilado.
+La pieza diferencial de esta publicación es la cuantización y el artefacto de compilación: pesos en q4f16_1 (4 bits de peso con activaciones en fp16), un contexto limitado a 2048 tokens, lote máximo de 2 y una biblioteca `.wasm` específica para el runtime WebGPU de web-llm 0.2.89. El autor señala que la ruta fp8 de 8 bits no se puede compilar para WebGPU porque el generador de código wasm de TVM solo emite f16 y f32, por lo que q4f16_1 es la opción que efectivamente reduce VRAM en este runtime.
 
-Su relevancia radica en que habilita aplicaciones de búsqueda semántica, clasificación y clustering de texto completamente en el navegador, con privacidad total de los datos y sin latencia de red. Es una opción práctica para desarrolladores que quieren integrar embeddings en aplicaciones web progresivas o extensiones de navegador.
+Es relevante ahora porque permite obtener embeddings de calidad Qwen3-Embedding-4B sin servidor backend, ejecutando la inferencia en el navegador del usuario con ~4,4 GB de VRAM estimada, lo que habilita búsqueda semántica y RAG 100 % del lado cliente.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3) |
-| Parametros totales | 4 mil millones (aprox., según nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (configurado en la compilación) |
-| Tipos de cuantizacion | q4f16_1 (4 bits de peso, 16 bits de activación) |
-| Idiomas soportados | no disponible (el modelo base Qwen3 es multilingüe, pero no se especifica en esta versión) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | MLC (archivos `params_shard_*.bin` + manifiestos `tensor-cache.json` y `ndarray-cache.json`) + biblioteca WebAssembly (`.wasm`) |
+| Arquitectura | Transformer de la familia Qwen3 adaptado a extracción de características (feature-extraction); compilado con MLC-LLM para WebGPU |
+| Parámetros totales | 4B (según nombre del modelo y repo base Qwen3-Embedding-4B); no se desglosa en la información disponible |
+| Parámetros activos | No aplica (no es MoE; no disponible confirmación en la información proporcionada) |
+| Longitud de contexto | 2048 tokens (prefill chunk de 2048; lote máximo 2) |
+| Tipos de cuantización | q4f16_1 (4 bits de peso, activaciones f16) |
+| Idiomas soportados | No disponible en la metadata de Hugging Face (los modelos Qwen3-Embedding son multilingües, pero la model card de esta conversión no lo detalla) |
+| Licencia | Apache-2.0 (pesos derivados de Qwen/Qwen3-Embedding-4B; tooling y parches del autor también Apache-2.0) |
+| Formato de pesos | Shards `params_shard_0–73.bin` (~2,1 GB) + manifiestos `tensor-cache.json` y `ndarray-cache.json` + biblioteca `.wasm`; tokenizer en JSON/BPE (`tokenizer.json`, `vocab.json`, `merges.txt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una compilación MLC del Qwen3-Embedding-4B original, un transformer con atención causal y arquitectura similar a la familia Qwen3. La compilación se realizó con `mlc-llm` (tvmjs 0.24.0-dev3 / mlc-ai 0.26.dev246) y emsdk 3.1.56, generando una biblioteca WebAssembly específica para WebGPU. El proceso de cuantización q4f16_1 reduce el tamaño de los pesos a aproximadamente 2,1 GB, manteniendo las activaciones en precisión float16.
+El modelo subyacente es `Qwen3-Embedding-4B`, un codificador de la familia Qwen3 orientado a formato de embeddings. En esta conversión se mantiene la arquitectura del codificador y se aplican dos post-procesados dentro del módulo compilado: pooling sobre el último token y normalización L2, de modo que la salida es directamente un vector de 2560 dimensiones listo para comparación por similitud coseno.
 
-El modelo compilado incluye internamente el pooling de último token y la normalización L2, de modo que el embedding final ya está listo para su uso. La configuración fija un contexto de 2048 tokens, un prefill chunk de 2048 y un batch máximo de 2, adaptado a los límites de buffers de las GPUs WebGPU actuales.
-
-No se dispone de información detallada sobre el entrenamiento del modelo base (número de tokens, composición del dataset, técnicas de alineación) en la documentación proporcionada.
+El pipeline de conversión usa mlc-llm con emsdk 3.1.56 y genera dos variantes de `.wasm` (una para web-llm 0.2.89 y otra para 0.2.84) sobre el runtime WebGPU (Dawn en NVIDIA). Los límites de grid y buffer se dimensionan para lote 2 y contexto 2048. No se documentan en la información disponible detalles de datos de entrenamiento, número de tokens, composición del dataset ni método de alineación (RLHF/DPO), que corresponden a la model card original de Qwen y no a esta conversión.
 
 ## Capacidades
 
-- Generación de embeddings de texto de alta calidad (dimensión 2560) mediante pooling de último token y normalización L2.
-- Ejecución completamente en el navegador a través de WebGPU, sin necesidad de backend.
-- Soporte de prefijo instructivo para consultas: `Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: …`, optimizado para tareas de retrieval.
-- Compatible con la API de web-llm 0.2.84, que permite cargar el modelo y obtener embeddings de forma programática en TypeScript/JavaScript.
-- Procesamiento por lotes limitado a 2 secuencias simultáneas, suficiente para aplicaciones interactivas de baja carga.
+- Generación de embeddings de texto con dimensión 2560 y normalización L2 integrada.
+- Pooling por último token, con salida lista para búsqueda vectorial.
+- Extracción de características (pipeline `feature-extraction`) para búsqueda semántica y recuperación.
+- Ejecución en navegador vía WebGPU con @mlc-ai/web-llm.
+- Lote máximo de 2 y contexto de 2048 tokens por el diseño de compilación WebGPU.
+- Dos binarios `.wasm` para compatibilidad con web-llm 0.2.84 y 0.2.89.
+- Compatibilidad con convención de instrucción de Qwen3 para consultas (`Instruct: ... Query: ...`), aplicada en la capa de aplicación, no en el modelo.
+- No se documenta tool calling, agentes, visión, audio ni thinking mode en la información proporcionada.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones web: se puede indexar un corpus de documentos en el navegador y consultar mediante embeddings generados localmente, permitiendo búsquedas por similitud sin enviar datos a un servidor.
-- Clasificación de textos en extensiones de navegador: por ejemplo, categorizar correos electrónicos o artículos en el cliente, con privacidad total.
-- Sistemas de recomendación de contenido: generar embeddings de artículos o productos y compararlos con el perfil del usuario en tiempo real.
-- Detección de duplicados o plagio en documentos: comparar embeddings de fragmentos de texto para identificar similitudes, todo en local.
-- Chatbots o asistentes con memoria semántica: almacenar embeddings de conversaciones anteriores y recuperar contexto relevante para responder consultas.
-- Aplicaciones educativas interactivas: búsqueda de respuestas en un repositorio de material de estudio directamente en el navegador del estudiante.
+- Búsqueda semántica en el cliente: indexar documentos y preguntas en un navegador y calcular similitud coseno local con vectores de 2560 dimensiones normalizados, sin enviar texto a un servidor.
+- RAG offline o de baja latencia: combinar este modelo con almacenes vectoriales embebidos (IndexedDB, IndexedDB+WA, DuckDB-WASM) para recuperar pasajes relevantes antes de invocar un LLM en la misma página.
+- Asistentes y portales corporativos que requieren privacidad: el contenido del usuario no sale del dispositivo, ya que la inferencia ocurre en WebGPU.
+- Deduplicación y clustering de documentos en herramientas web: embeddings de 2048 tokens permiten agrupar artículos, tickets o registros en lotes de 2.
+- Motor de recomendaciones de contenido en sitios estáticos: precomputar embeddings de catálogos en el navegador o en un worker y servir recomendaciones sin backend.
+- Prototipado rápido de aplicaciones de embedding sin infraestructura: usar el `CreateMLCEngine` con `model_type: 1` (embedding) y `vram_required_MB: 4400` para entornos de desarrollo.
+- Evaluación comparativa de recuperación en notebooks y demos web (por ejemplo, RAG sobre documentación técnica) con contexto corto de 2K tokens por pasaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad del embedding (como MTEB, MIRACL, etc.) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4400 MB (según el registro de web-llm incluido en la model card).
-- GPU compatible con WebGPU: se ha probado en NVIDIA con Dawn, pero debería funcionar en cualquier GPU que soporte WebGPU (AMD, Intel, Apple Silicon).
-- No requiere GPU dedicada de servidor; funciona en GPUs de consumo (por ejemplo, RTX 3060 o superiores) y en integradas modernas que soporten WebGPU.
-- Opciones de despliegue: exclusivamente en navegador mediante web-llm 0.2.84. No se proporcionan formatos para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles. Dependen de la GPU del cliente y del tamaño del lote (máximo 2).
+- VRAM estimada: ~4,4 GB (2158 MB de parámetros + ~2 GB de temporales), según la model card.
+- GPU recomendadas: tarjetas NVIDIA compatibles con WebGPU (Dawn); no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible. Con ~4,4 GB de VRAM encajaría teóricamente en GPUs de consumo con esa capacidad, pero la información disponible no lo confirma ni lista modelos concretos.
+- Opciones de despliegue: únicamente @mlc-ai/web-llm sobre WebGPU en navegador, con dos binarios `.wasm` (web-llm 0.2.89 y 0.2.84). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa con otros modelos de embeddings en la documentación proporcionada. Esta versión MLC es una adaptación específica para WebGPU, por lo que su comparación directa con modelos como BGE-M3, E5-large-v2 o el propio Qwen3-Embedding-4B en su formato original no está documentada. Se recomienda consultar los benchmarks oficiales del modelo base Qwen3-Embedding-4B en su página de Hugging Face.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| skkut/qwen3-embedding-4b-q4f16_1-MLC-b2 | 4B | 2048 | Apache-2.0 | Hugging Face (este repo) | Conversión WebGPU/MLC, q4f16_1, lote 2, dos `.wasm` |
+| Qwen/Qwen3-Embedding-4B | 4B | no disponible en esta ficha | Apache-2.0 | Hugging Face (modelo base) | Modelo original en safetensors; ámbito multilingüe según Qwen |
+| Qwen/Qwen3-Embedding-0.6B | 0.6B | no disponible en esta ficha | Apache-2.0 | Hugging Face | Alternativa más ligera de la misma familia; no disponible en la información para benchmark |
+
+La comparación se limita a la familia Qwen3-Embedding; no se dispone de datos de rendimiento ni de contexto de alternativas de otros proveedores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 2048 tokens en esta compilación, muy inferior a los 32K del modelo base Qwen3-Embedding-4B. No apto para documentos largos.
-- Batch máximo de 2, lo que restringe el procesamiento simultáneo de secuencias.
-- Requiere un navegador con soporte WebGPU (Chrome, Edge, Firefox nightly, Safari Technology Preview) y una GPU compatible; en dispositivos sin GPU o con drivers incompletos, la inferencia puede fallar.
-- La cuantización q4f16_1 puede degradar ligeramente la calidad de los embeddings respecto a la precisión completa, aunque no se cuantifica en la documentación.
-- No se especifican los idiomas soportados; aunque el modelo base Qwen3 es multilingüe, esta versión no lo confirma.
-- Al ser una compilación local, no se garantiza el mismo rendimiento en todos los navegadores y sistemas operativos.
-- El uso comercial está permitido por la licencia Apache-2.0, pero se recomienda verificar los términos del modelo base Qwen3-Embedding-4B.
+- Contexto reducido a 2048 tokens y lote máximo 2: pasajes más largos se truncan, lo que degrada la calidad de la recuperación.
+- Requiere un navegador con soporte WebGPU y, según la model card, se ha probado en NVIDIA (Dawn); la compatibilidad con otros GPU/so es no disponible.
+- El binario `.wasm` debe coincidir con la versión de web-llm (0.2.84 o 0.2.89); el runtime 0.2.89 no puede cargar el wasm antiguo.
+- La cuantización q4f16_1 introduce pérdida de precisión respecto al modelo original en fp16/bf16; no se han publicado métricas de degradación en la información disponible.
+- Es un modelo de embeddings, no de generación: no debe usarse para producir texto.
+- El prefijo de instrucción de Qwen3 para consultas debe aplicarse en la capa de aplicación; los documentos se embeben sin prefijo. Omitirlo altera la calidad de la recuperación.
+- Licencia Apache-2.0 en pesos y tooling permitiría uso comercial, pero el autor no documenta garantías de producción.
+- Sesgos y riesgo de alucinación: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible en la metadata de esta conversión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/skkut/qwen3-embedding-4b-q4f16_1-MLC-b2
-- Documentación de web-llm (referencia para integración): https://github.com/mlc-ai/web-llm
-- Página del modelo base Qwen3-Embedding-4B (para más detalles): https://huggingface.co/Qwen/Qwen3-Embedding-4B
+- Hugging Face: https://huggingface.co/skkut/qwen3-embedding-4b-q4f16_1-MLC-b2
+- Repositorio de scripts y parches del autor: https://github.com/skkut/qwen3-embedding-webllm
+- @mlc-ai/web-llm: https://github.com/mlc-ai/web-llm
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-4B

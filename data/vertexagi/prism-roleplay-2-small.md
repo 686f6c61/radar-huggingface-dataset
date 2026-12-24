@@ -2,111 +2,108 @@
 
 ## Resumen
 
-Prism Roleplay 2 Small es un modelo de generacion de texto especializado en roleplay de personajes, desarrollado por VertexAGI. Se construye como un fine-tuning mediante LoRA sobre Qwen3-8B, un transformer denso de 8.190.735.360 parametros, y se distribuye bajo licencia Apache 2.0. Su proposito es mantener la coherencia de un personaje a lo largo de conversaciones multi-turno largas, un punto debil de su predecesor, Prism Roleplay 1.5 Small.
+Prism Roleplay 2 Small es un modelo de generacion de texto de 8.000 millones de parametros desarrollado por VertexAGI, especializado en roleplay de personajes conversacionales. Se trata de un ajuste fino mediante LoRA sobre Qwen/Qwen3-8B, disenado para mantener la coherencia de un personaje a lo largo de conversaciones multi-turno largas, con soporte opcional de pensamientos internos privados y seguimiento del estado emocional mediante llamadas a herramientas.
 
-La version 2 introduce dos capacidades opcionales mediante tool calling: `inner_thoughts`, que genera pensamientos privados en primera persona de unas 60 palabras antes de la respuesta, y `track_state`, que registra seis valores emocionales de 0 a 100 junto con una justificacion. El entrenamiento se centro en 1.575 conversaciones multi-turno, incluyendo historiales cortos para evitar que las respuestas se acorten en exceso.
+La version 2 corrige la principal debilidad de su predecesor (Prism Roleplay 1.5 Small), que rendia bien en escenas individuales pero se degradaba en chats largos. Para ello se entreno sobre 1.575 conversaciones multi-turno y se aplico una funcion de perdida unicamente sobre la respuesta final, evitando que el modelo aprenda a copiar turnos anteriores. El LoRA tiene rango 16 y secuencias de 3.072 tokens.
 
-El modelo esta disponible en formatos MLX (precision mixta, 5,38 GB) y GGUF (Q4_K_M de 5,03 GB y Q8_0 de 8,71 GB), lo que facilita su despliegue tanto en Apple Silicon como en llama.cpp, Ollama y LM Studio. Su relevancia actual radica en que cubre el nicho de roleplay conversacional con control emocional estructurado sobre una base solida y permisiva como Qwen3-8B.
+Su relevancia actual reside en que combina un modelo base solido y de licencia permisiva (Apache 2.0) con capacidades especificas de roleplay (pensamientos internos, seguimiento emocional, memoria entre sesiones) y soporte de tool calling, todo empaquetado en formatos MLX y GGUF listos para ejecucion local en Apple Silicon y en hardware consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-8B) con adaptadores LoRA fusionados |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (entrenado con secuencias de 3.072 tokens) |
-| Tipos de cuantizacion | MLX mixta (capas LoRA a 6-bit, resto 4-bit), GGUF Q4_K_M, GGUF Q8_0 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), GGUF |
+| Arquitectura | Transformer (Qwen3-8B) con adaptador LoRA fusionado, rango 16, secuencias de 3.072 tokens |
+| Parametros totales | 8B (segun model card) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (el entrenamiento uso secuencias de 3.072 tokens; el contexto de inferencia depende del base Qwen3-8B) |
+| Tipos de cuantizacion | MLX mixta (capas ajustadas en 6-bit, resto 4-bit), GGUF Q4_K_M (4-bit), GGUF Q8_0 (8-bit) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), GGUF (llama.cpp/Ollama/LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer denso de 8.190 millones de parametros, sobre el que se aplica un fine-tuning LoRA de rango 16 con secuencias de 3.072 tokens. A diferencia de la version 1.5 (rango 8 y 2.048 tokens), esta version amplia tanto la capacidad del adaptador como la ventana de entrenamiento. Una innovacion clave es que la funcion de perdida se calcula unicamente sobre la respuesta final en las filas de chat, en lugar de sobre todos los tokens, de modo que el modelo aprende a responder y no a copiar turnos anteriores.
+El modelo parte de Qwen/Qwen3-8B, un transformer denso de 8.000 millones de parametros, y se ajusta mediante LoRA de rango 16 con secuencias de 3.072 tokens (frente al rango 8 y 2.048 tokens de la version 1.5). El entrenamiento se realizo sobre 1.575 conversaciones multi-turno, incluyendo chats con historial corto para evitar que las respuestas se acorten al ritmo de un historial breve, y chats con historial largo. Los datos combinan conversaciones sinteticas, chats de dominio publico y chats con tarjetas de personaje.
 
-Los datos de entrenamiento combinan conversaciones sinteticas, transcripciones de dominio publico y chats construidos a partir de character cards, con un total de 1.575 conversaciones multi-turno. El dataset fue filtrado para eliminar contenido sexual, aunque el modelo no ha recibido un ajuste especifico de seguridad. Las capas afinadas se cuantizan a 6 bits en la build MLX, mientras que el resto conserva los 4 bits originales; los GGUF se generan a partir del modelo fp16 fusionado exacto.
+Una innovacion tecnica destacable es el uso de perdida unicamente sobre la respuesta final en las filas de chat, en lugar de la perdida por token por defecto de mlx-lm, lo que ensena al modelo a responder en vez de copiar turnos previos. Ademas, se entreno sobre respuestas que incorporan detalles recordados de sesiones anteriores, con el objetivo de mejorar la memoria. El modelo expone dos herramientas opcionales: `inner_thoughts` (pensamientos en primera persona, aproximadamente 60 palabras, escritos antes de la respuesta) y `track_state` (seis valores de 0 a 100 antes y despues, mas una razon). Los pesos GGUF se generan a partir del modelo fp16 fusionado exactamente; el build MLX usa precision mixta con las 16 capas ajustadas en 6-bit.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a roleplay de personajes con coherencia multi-turno.
-- Mantenimiento de la personalidad y el registro del personaje a lo largo de conversaciones largas.
-- Tool calling opcional: `inner_thoughts` genera pensamientos privados en primera persona (mediana de 64 palabras) antes de la respuesta.
-- Tool calling opcional: `track_state` registra seis valores emocionales de 0 a 100 antes y despues de cada turno, con una razon explicativa.
-- Uso de detalles recordados de sesiones anteriores en las respuestas.
-- Formato consistente: asteriscos para acciones y comillas para dialogo (40/40 comprobaciones superadas).
-- Soporte de conversaciones con historial corto sin que las respuestas se reduzcan en exceso.
-- Capacidades multilingues limitadas al ingles.
+- Generacion de texto conversacional orientada a roleplay de personajes en ingles.
+- Mantenimiento de personaje en conversaciones multi-turno, con mejoras especificas en historial corto y largo.
+- Pensamientos internos privados opcionales mediante la herramienta `inner_thoughts` (primera persona, ~60 palabras, sin direcciones de escena).
+- Seguimiento de estado emocional opcional mediante la herramienta `track_state` (seis valores 0-100 antes/despues, mas razon).
+- Soporte de tool calling / function calling (etiquetado como `tool-calling`).
+- Memoria de detalles de sesiones anteriores (mejora modesta respecto a 1.5).
+- Formato de salida consistente: asteriscos para acciones y comillas para dialogo (40/40 en la comprobacion de formato).
+- Capacidad de respuesta en chats con historial corto sin encoger las respuestas.
 
 ## Casos de uso
 
-- Roleplay conversacional de larga duracion: el modelo mantiene la coherencia del personaje en chats extensos gracias al entrenamiento especifico en 1.575 conversaciones multi-turno, incluyendo historiales largos.
-- Personajes con estado emocional dinamico: mediante `track_state` se pueden construir agentes que reaccionen de forma consistente a la evolucion emocional de la conversacion, util en narrativa interactiva o videojuegos.
-- Simulacion de dialogo con pensamiento interno: `inner_thoughts` permite generar una capa de monologo interno que enriquece la respuesta visible, util para ficcion interactiva y prototipos de agentes con "voz interior".
-- Prototipado de asistentes con personalidad: al ser un modelo de 8B con licencia Apache 2.0, sirve para experimentar con asistentes conversacionales con caracter definido sin coste de licencia.
-- Despliegue local en Apple Silicon: la build MLX de 5,38 GB permite ejecutar el modelo en portatiles Mac para pruebas de personajes sin depender de la nube.
-- Integracion en pipelines de chat via llama.cpp u Ollama: los GGUF Q4_K_M (5,03 GB) y Q8_0 (8,71 GB) facilitan su inclusion en aplicaciones de escritorio o servidores modestos.
-- Generacion de guiones y dialogos para narrativa: el formato consistente (acciones entre asteriscos, dialogo entre comillas) simplifica el postprocesado de textos narrativos.
+- Roleplay de personajes en aplicaciones de ocio: el modelo mantiene coherencia de personaje en sesiones largas gracias al entrenamiento sobre 1.575 conversaciones multi-turno y a la perdida sobre la respuesta final, que evita copiar turnos previos.
+- Simulacion de entrevistas o formacion conversacional: la herramienta `track_state` permite registrar la evolucion emocional del personaje (seis valores 0-100 por turno) para evaluar la reaccion del interlocutor a lo largo de una sesion.
+- Generacion de narrativa interactiva: los `inner_thoughts` opcionales anaden una capa de monologo interno en primera persona (~60 palabras) antes de cada respuesta, util para ficcion y juegos de texto.
+- Agentes conversacionales con memoria entre sesiones: el modelo fue entrenado con respuestas que usan detalles recordados de sesiones anteriores, adecuado para asistentes con continuidad de contexto personal.
+- Integracion en pipelines de chat con tool calling: el soporte de function calling permite orquestar herramientas externas (por ejemplo, consulta de estado o registro de eventos) dentro de una conversacion de personaje.
+- Despliegue local en Apple Silicon: el build MLX (5,38 GB) permite ejecutar el modelo en Mac con mlx-lm para prototipado y demos sin GPU dedicada.
+- Chatbots de personaje en produccion con llama.cpp/Ollama/LM Studio: los GGUF Q4_K_M (5,03 GB) y Q8_0 (8,71 GB) facilitan el despliegue en entornos con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-| Comparativa | Victorias Prism 2 | Victorias rival | Empates |
-|---|---|---|---|
-| vs Prism Roleplay 1.5 Small, 76 prompts (juicio estandar) | 43 | 2 | 31 |
-| vs Prism Roleplay 1.5 Small, 76 prompts (juicio neutral a longitud) | 39 | 2 | 34 |
-| vs Prism Roleplay 1.5 Small, escenas unicas (24) | 10 | 0 | 14 |
-| vs Prism Roleplay 1.5 Small, memoria (16) | 3 | 2 | 11 |
-| vs Prism Roleplay 1.5 Small, multi-turno (12) | 7 | 0 | 5 |
-| vs Prism Roleplay 1.5 Small, multi-turno historial corto (12) | 12 | 0 | 0 |
-| vs Prism Roleplay 1.5 Small, multi-turno historial largo (12) | 11 | 0 | 1 |
-| vs Qwen3-8B base, 52 prompts (un juez) | 32 | 6 | 14 |
-| vs Qwen3-8B base, multi-turno | 11 | 0 | 1 |
+Evaluacion ciega con dos jueces y ambos ordenes de comparacion (victoria solo si ambos ordenes coinciden en ambos jueces); recuentos Prism Roleplay 2 / 1.5 / empates:
 
-| Metrica adicional | Prism Roleplay 2 | Qwen3-8B base |
+| Conjunto de prompts | Juicio estandar | Juicio neutral a longitud |
 |---|---|---|
-| Llamadas validas a `inner_thoughts` (build 6-bit) | 23/24 | 24/24 |
-| Llamadas validas a `track_state` (build 6-bit) | 23/24 | 24/24 |
-| Longitud mediana de pensamiento | 64 palabras | 47 palabras |
+| Todos (76) | 43 / 2 / 31 | 39 / 2 / 34 |
+| Escenas individuales (24) | 10 / 0 / 14 | 10 / 0 / 14 |
+| Memoria (16) | 3 / 2 / 11 | 3 / 2 / 10 |
+| Multi-turno (12) | 7 / 0 / 5 | 7 / 0 / 5 |
+| Multi-turno, historial corto (12) | 12 / 0 / 0 | 9 / 0 / 3 |
+| Multi-turno, historial largo (12) | 11 / 0 / 1 | 10 / 0 / 2 |
+| Solo respuestas de longitud similar (22) | 9 / 0 / 13 | 10 / 0 / 11 |
+
+Frente al Qwen3-8B base sin ajustar (52 prompts, un juez, ambos ordenes): 32 / 6 / 14; en multi-turno 11 / 0 / 1; formato 40/40.
+
+Herramientas de pensamientos y estado (12 escenas x 2 muestras, ambos jueces y ordenes):
+
+| Metrica | Prism Roleplay 2 | Qwen3-8B base |
+|---|---|---|
+| Pensamientos juzgados mejor / peor / empate | 5 / 0 / 19 | - |
+| Seguimiento de estado juzgado mejor / peor / empate | 1 / 0 / 23 | - |
+| Llamadas validas a pensamientos (build 6-bit) | 23/24 | 24/24 |
+| Llamadas validas a estado (build 6-bit) | 23/24 | 24/24 |
+| Longitud mediana del pensamiento | 64 palabras | 47 palabras |
 | Pensamientos con direcciones de escena | 0/23 | 0/24 |
-| Cambio medio total de estado por turno | 65,6 | 29,1 |
-| Longitud mediana de respuesta | 126 palabras | no disponible (1.5: 80 palabras) |
+| Cambio total medio por paso en estado | 65,6 | 29,1 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,4 GB en MLX mixta, 5,0 GB en GGUF Q4_K_M y 8,7 GB en GGUF Q8_0.
-- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM para Q4_K_M (RTX 3060 Ti, RTX 4060, RTX 3070); 12 GB o mas para Q8_0 (RTX 4070, RTX 3080 Ti); A100 o H100 para despliegues de mayor concurrencia.
-- Cabe en GPU consumer: si, tanto en Q4_K_M como en Q8_0 con 8-12 GB de VRAM.
-- Apple Silicon: la build MLX esta pensada para mlx-lm en chips M-series.
-- Opciones de despliegue: mlx-lm (MLX), llama.cpp, Ollama, LM Studio (GGUF). Compatible con endpoints segun los tags del repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el build MLX mixto ocupa 5,38 GB en disco; GGUF Q4_K_M 5,03 GB y Q8_0 8,71 GB. Con overhead de contexto y runtime, Q4_K_M cabe comodamente en 8 GB de memoria unificada o VRAM; Q8_0 requiere aproximadamente 10-12 GB.
+- GPU recomendadas: Apple Silicon (MLX) para el build nativo; en NVIDIA, cualquier GPU con 8-12 GB o mas (RTX 3060 Ti, RTX 4070, RTX 4090) para los GGUF via llama.cpp.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB con Q4_K_M y en 12 GB con Q8_0.
+- Opciones de despliegue: mlx-lm (Apple Silicon), llama.cpp, Ollama y LM Studio para GGUF. No se menciona soporte de vLLM ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Prism Roleplay 2 Small | 8,19B | no disponible | Apache 2.0 | MLX, GGUF | Especializado en roleplay multi-turno con tools de pensamiento y estado |
-| Prism Roleplay 1.5 Small | 8B (base Qwen3-8B) | no disponible | Apache 2.0 | no disponible | Predecesor; mas debil en multi-turno y sin tools |
-| Qwen3-8B base | 8,19B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo generalista sin ajuste de roleplay |
-| Alternativas de roleplay de 8B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Prism Roleplay 2 Small | 8B | No disponible (entrenado con 3.072 tokens) | 43/2/31 vs 1.5 en 76 prompts; 32/6/14 vs Qwen3-8B base | Apache 2.0 | HF (MLX, GGUF) |
+| Prism Roleplay 1.5 Small | 8B | No disponible | Inferior en multi-turno; 2 victorias frente a 43 | Apache 2.0 (base) | HF (predecesor) |
+| Qwen3-8B (base) | 8B | No disponible | 6 victorias frente a 32 en 52 prompts; formato 40/40 | Apache 2.0 | HF |
 
 ## Limitaciones y advertencias
 
-- La evaluacion es pequena y automatizada: 76 y 52 prompts escritos a mano, juzgados por dos modelos de lenguaje (nemotron-3-ultra y muse-glimmer-30b), sin evaluacion humana. Los dos jueces solo coincidieron en 49 de 76 pares.
+- Evaluacion pequena y automatizada: 76 y 52 prompts escritos a mano, juzgados por dos modelos de lenguaje; los jueces solo coincidieron en 49 de 76 pares en la comparativa principal. Sin evaluacion humana.
 - Uno de los jueces (Muse Glimmer) escribio parte de los pensamientos de entrenamiento, lo que puede favorecer ligeramente al modelo.
-- Las respuestas son mas largas que en 1.5 (mediana de 126 frente a 80 palabras), lo que puede no ser deseable en todos los contextos.
-- La mejora en memoria es modesta (3 victorias, 2 derrotas y 11 empates frente a 1.5).
-- El seguimiento de estado (`track_state`) es valido pero sobrerreacciona: cambia casi todos los valores en casi todos los turnos (cambio medio de 65,6 frente a 29,1 del base), por lo que sus numeros deben tratarse como aproximados.
-- No es un modelo ajustado para seguridad: los datos se filtraron para eliminar contenido sexual, pero la base Qwen3 puede generar cualquier contenido. No debe usarse como capa de moderacion.
-- Al ser un modelo de 8B con LoRA, las sesiones muy largas pueden derivar en incoherencias.
-- El modelo solo soporta ingles.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni asume responsabilidad por el contenido generado.
+- Las respuestas son mas largas que en 1.5 (mediana de 126 palabras frente a 80), lo que puede no ser deseable en todos los casos.
+- La memoria mejoro solo un poco (3 victorias, 2 derrotas, 11 empates frente a 1.5).
+- El seguimiento de estado sobre-reacciona: cambia casi todos los valores en casi cada turno (cambio total medio de 65,6 frente a 29,1 del base); sus numeros deben tratarse como aproximados.
+- No es un modelo ajustado para seguridad: los datos se filtraron para eliminar contenido sexual, pero el base Qwen3 puede generar cualquier cosa; no debe usarse como capa de moderacion.
+- Es un modelo de 8B ajustado con LoRA; las sesiones muy largas pueden derivar en incoherencias.
+- Solo soporta ingles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VertexAGI/prism-roleplay-2-small
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai

@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-HIA-GGUF es una cuantización en formato GGUF del modelo Nanbeige4.3-3B, publicada por el usuario firelzrd, preparada para funcionar con HIA (Hierarchical Indexed Attention), un mecanismo de atención dispersa (*sparse attention*) sin entrenamiento que acelera la generación de contexto largo en llama.cpp sobre CUDA. El modelo base pertenece a Nanbeige y los pesos de esta publicación no están modificados: la innovación reside en el motor de inferencia, no en los parámetros.
+Nanbeige4.3-3B-HIA-GGUF es la distribucion en formato GGUF del modelo Nanbeige4.3-3B, preparada por el usuario firelzrd para funcionar con HIA (Hierarchical Indexed Attention), un mecanismo de atencion dispersa (sparse attention) sin entrenamiento que acelera la inferencia en contextos largos. El modelo base lo desarrolla Nanbeige; esta variante solo cambia el empaquetado y la configuracion de ejecucion, no los pesos. El archivo `Nanbeige4.3-3B-Q8_0.gguf` es una copia exacta del publicado en el repositorio oficial Nanbeige/Nanbeige4.3-3B-GGUF (revision `fe50591`), por lo que el credito del modelo y de la cuantizacion corresponde a sus autores.
 
-La ficha es relevante para desarrolladores que necesiten ejecutar un modelo de algo más de 4.000 millones de parámetros con ventanas de contexto de hasta 262.144 tokens en GPUs de consumo o de gama profesional, manteniendo un rendimiento notable en tokens por segundo. El repositorio ocupa 4,4 GB y se distribuye bajo licencia Apache 2.0, con soporte declarado para inglés y chino.
+El interes practico esta en que HIA vive en el motor (una rama de llama.cpp llamada `hia-llama`), no en el modelo: permite procesar ventanas de hasta 262.144 tokens con atencion dispersa y un rendimiento medido en RTX 3090 de 46-50 tokens/s a 65k-131k de contexto, frente a 12,7-37,2 tokens/s con atencion completa en dos GPU. Los metadatos del Hub indican 4.169.800.704 parametros de pesos completos, 4.4 GB de tamano de repositorio, licencia Apache 2.0 e idiomas ingles y chino.
 
-## Especificaciones técnicas
+Es relevante ahora porque ofrece una via de bajo coste para experimentar con contextos de 256k en GPU de consumo (RTX 3090) sin reentrenar el modelo, algo especialmente util para evaluar atencion dispersa en pipelines de llama.cpp y para desplegar agentes con memoria larga en hardware modesto.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Nanbeige4.3-3B; la atención dispersa HIA se implementa en el motor llama.cpp, no en los pesos) |
-| Parámetros totales | 4.169.800.704 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 262.144 tokens según el ejemplo de ejecución (`-c 262144`); resultados medidos a 65k y 131k |
-| Tipos de cuantización | Q8_0 (archivo `Nanbeige4.3-3B-Q8_0.gguf`); caché KV en q8_0 o f16 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Transformer (modelo base Nanbeige4.3-3B); atencion dispersa HIA opcional en el motor de inferencia |
+| Parametros totales | 4.169.800.704 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 262.144 tokens con HIA en llama.cpp (`-c 262144`); el contexto nativo del modelo base no se detalla en la informacion disponible |
+| Tipos de cuantizacion | Q8_0 (archivo publicado); el motor admite `-ctk q8_0 -ctv q8_0` para cache KV |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B es un transformer de 4.169.800.704 parámetros. Esta publicación no reentrena ni modifica los pesos: `Nanbeige4.3-3B-Q8_0.gguf` es una copia exacta de la revisión `fe50591` del repositorio oficial `Nanbeige/Nanbeige4.3-3B-GGUF`, por lo que la cuantización y el entrenamiento original corresponden a los autores de Nanbeige.
+El modelo subyacente es Nanbeige4.3-3B, un transformer de aproximadamente 4,17 mil millones de parametros segun los metadatos del Hub. Esta ficha no dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos no aparecen en la informacion proporcionada.
 
-La innovación técnica es HIA (Hierarchical Indexed Attention), una atención dispersa que no requiere entrenamiento y que se integra en el motor llama.cpp para acelerar la generación en contexto largo sobre CUDA. Se controla mediante variables de entorno (`HIATTN`, `HIATTN_PP`, `HIATTN_REST`, `HIATTN_PLANES`, `HIATTN_READ`, `HIATTN_ALIKE`, `HIATTN_SUBS`) y requiere `-np 1` (una sola secuencia en la caché). En un llama.cpp sin HIA, el modelo funciona con atención completa convencional. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La innovacion tecnica de esta distribucion no esta en los pesos, que son identicos a los del repositorio oficial, sino en HIA (Hierarchical Indexed Attention), una atencion dispersa "training-free" implementada en la rama `hia-llama` de llama.cpp. HIA organiza el contexto en clusters y lee un numero configurable de ellos por cabeza de clave y token (`HIATTN_READ`), con parametros adicionales como `HIATTN_ALIKE`, `HIATTN_SUBS`, `HIATTN_PLANES` y `HIATTN_REST`. En una version de llama.cpp sin HIA, el mismo archivo GGUF funciona con atencion completa sin cambios. La evaluacion en AMD (HIP) solo se midio con Qwen2.5-7B-Instruct-1M, por lo que el soporte de HIA en esa plataforma no esta validado para este modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Procesamiento de contexto largo (hasta 262.144 tokens en la configuración de ejemplo), con aceleración mediante atención dispersa HIA.
-- Ejecución en llama.cpp con soporte CUDA y caché KV cuantizada (q8_0 o f16).
-- Compatibilidad con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
-- Modo conversacional (etiqueta `conversational`).
-- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Generacion de texto conversacional en ingles y chino (etiquetas del Hub: conversational, text-generation).
+- Procesamiento de contextos largos: hasta 262.144 tokens con HIA activado en llama.cpp.
+- Ejecucion con atencion dispersa jerarquica para reducir el coste computacional en ventanas largas.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y despliegue mediante llama-server.
+- Funcionamiento en modo de atencion completa si el binario de llama.cpp no incorpora HIA.
+- Razonamiento, codigo, matematicas, tool calling o capacidades multimodales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: el modelo puede procesar entradas de hasta 262.144 tokens, lo que permite resumir o responder preguntas sobre libros, informes o bases de código completas sin fragmentación.
-- Asistentes conversacionales de contexto largo: con `-np 1` y HIA activado, se puede mantener una conversación con historial muy extenso en una sola GPU, reduciendo el coste frente a atención completa.
-- Procesamiento de corpus en chino e inglés: el soporte bilingüe lo hace adecuado para tareas de traducción, resumen o extracción de información en ambos idiomas.
-- Despliegue en hardware de consumo: al ser un modelo de ~4,2B parámetros en Q8_0 (4,4 GB de repositorio), cabe en GPUs de consumo como la RTX 3090, permitiendo inferencia local sin infraestructura de centro de datos.
-- Evaluación de técnicas de atención dispersa: investigadores pueden comparar el rendimiento de HIA frente a atención completa usando los mismos pesos y el mismo motor.
-- Servidores de inferencia con llama-server: la configuración documentada (`llama-server -m ... -c 262144 -fa on -ctk q8_0 -ctv q8_0 -np 1`) permite exponer el modelo como servicio HTTP compatible con endpoints.
-- Prototipado de aplicaciones de contexto largo en entornos con presupuesto limitado: la combinación de cuantización Q8_0 y HIA reduce los requisitos de VRAM y mejora el throughput a 131k tokens.
+- Analisis de documentos extensos: con 262.144 tokens de contexto en una sola GPU RTX 3090, el modelo puede procesar libros, informes legales o expedientes completos sin segmentacion, manteniendo coherencia entre secciones.
+- Agentes con memoria larga en hardware de consumo: el uso de HIA reduce la penalizacion de atencion a 65k-131k tokens (46-50 tokens/s medidos frente a 12,7-37,2 con atencion completa), lo que permite mantener historiales conversacionales extensos en una RTX 3090.
+- Resumen y extraccion de informacion sobre corpus largos: la ventana de 256k permite resumir o responder preguntas sobre conjuntos de documentos en una sola pasada, evitando pipelines de retrieval complejos.
+- Evaluacion de atencion dispersa: investigadores pueden comparar configuraciones de `HIATTN_READ` (64, 128, 256, 512, 1216) y `HIATTN_READ_GROUPS` sobre un modelo de 4,17B con pesos fijos, aislando el efecto del algoritmo.
+- Asistencia bilingue ingles-chino: el modelo cubre ambos idiomas, adecuado para traduccion, atencion al cliente o soporte tecnico en esos mercados.
+- Despliegue local con llama-server: la configuracion documentada (`-c 262144 -fa on -ctk q8_0 -ctv q8_0 -np 1`) permite levantar un servidor compatible con API en una maquina con GPU NVIDIA CUDA o AMD HIP.
+- Prototipado de chat conversacional de bajo coste: con 4,17B de parametros y cuantizacion Q8_0, cabe en GPU de consumo y sirve como banco de pruebas antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados de generación en tokens por segundo medidos en RTX 3090 (una medición por configuración), con `HIATTN_ALIKE=6 HIATTN_SUBS=32`:
+La model card solo publica mediciones de generacion (tokens/s) en RTX 3090 con HIA frente a atencion completa. No hay resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Configuración | Códigos ocultos a 256k | 65k (tok/s) | 131k (tok/s) |
+| Configuracion | Hidden codes a 256k | 65k (tok/s) | 131k (tok/s) |
 |---|---|---|---|
-| `HIATTN_READ=256` | 159/160 | 49,2 | 46,1 |
-| `HIATTN_READ=64` | 159/160 | 50,4 | 47,5 |
-| `HIATTN_READ=128` | 159/160 | 50,0 | 46,7 |
-| `HIATTN_READ=512` | 159/160 | 47,7 | 44,3 |
-| `HIATTN_READ=1216` | 159/160 | 43,1 | 40,6 |
-| `HIATTN_READ_GROUPS=6144,1216,512,512` | 159/160 | 38,8 | 37,0 |
-| Atención completa, f16, 2 GPUs | No medido | 37,2 | 24,9 |
-| Atención completa, q8_0, 2 GPUs | 160/160 | 22,7 | 12,7 |
+| HIA, `HIATTN_READ=256` | 159/160 | 49,2 | 46,1 |
+| HIA, `HIATTN_READ=64` | 159/160 | 50,4 | 47,5 |
+| HIA, `HIATTN_READ=128` | 159/160 | 50,0 | 46,7 |
+| HIA, `HIATTN_READ=512` | 159/160 | 47,7 | 44,3 |
+| HIA, `HIATTN_READ=1216` | 159/160 | 43,1 | 40,6 |
+| HIA, `HIATTN_READ_GROUPS=6144,1216,512,512` | 159/160 | 38,8 | 37,0 |
+| Atencion completa, f16, 2 GPU | no medido | 37,2 | 24,9 |
+| Atencion completa, q8_0, 2 GPU | 160/160 | 22,7 | 12,7 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Todas las filas con HIA usan `HIATTN_ALIKE=6 HIATTN_SUBS=32` y una sola GPU. La columna "Hidden codes" indica el numero de codigos ocultos recuperados sobre 160 en el ajuste de 256k.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 4,4 GB en Q8_0; la VRAM real depende de la longitud de contexto y del tipo de caché KV (q8_0 o f16). A 262k tokens la caché KV es el factor dominante.
-- GPU recomendadas: RTX 3090 (mediciones oficiales con HIA en una GPU y atención completa en dos GPUs). No se documentan mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en RTX 3090 con HIA activado; no se especifican otros modelos de consumo.
-- Opciones de despliegue: llama.cpp con el fork `hiattn` (compilación propia), `llama-server`; en un llama.cpp estándar funciona con atención completa.
-- Latencia y throughput: 49,2 tok/s a 65k y 46,1 tok/s a 131k con `HIATTN_READ=256`; hasta 50,4 tok/s a 65k y 47,5 tok/s a 131k con `HIATTN_READ=64`. La atención completa en dos GPUs rinde 37,2 tok/s a 65k y 24,9 tok/s a 131k (f16), o 22,7 y 12,7 tok/s (q8_0).
+- VRAM estimada: el repositorio pesa 4.4 GB y el archivo Q8_0 ronda ese tamano; con cache KV cuantizada (`-ctk q8_0 -ctv q8_0`) y contexto de 262.144 tokens la VRAM adicional es significativa, aunque no se publica una cifra exacta en la informacion disponible.
+- GPU recomendadas: RTX 3090 (medicion oficial con HIA); el modelo admite NVIDIA (CUDA) y AMD (HIP), aunque en AMD HIA solo se verifico con Qwen2.5-7B-Instruct-1M.
+- GPU de consumo: si, cabe en una RTX 3090 con HIA; el autor destaca que HIA permite contexto largo en una sola GPU frente a la atencion completa que requirio dos GPU.
+- Opciones de despliegue: llama.cpp en la rama `hia-llama` de hiattn, con `llama-server` y los flags `-c 262144 -fa on -ctk q8_0 -ctv q8_0 -np 1`; sin HIA funciona en cualquier llama.cpp estandar con atencion completa.
+- Nota de configuracion: `-np 1` es obligatorio porque HIA necesita un unico texto en la cache.
+- Latencia y throughput: 38,8-50,4 tokens/s a 65k y 37,0-47,5 tokens/s a 131k con HIA en una RTX 3090; 12,7-37,2 tokens/s con atencion completa en dos GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Nanbeige4.3-3B-HIA-GGUF | 4.169.800.704 | Hasta 262.144 tokens (configuración de ejemplo) | Apache 2.0 | Cuantización GGUF con soporte HIA en llama.cpp |
-| Nanbeige4.3-3B (original) | 4.169.800.704 | No disponible en la información | Apache 2.0 | Modelo base sin cuantizar |
-| Nanbeige4.3-3B-GGUF (oficial) | 4.169.800.704 | No disponible en la información | Apache 2.0 | Cuantización oficial; sin aceleración HIA |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nanbeige4.3-3B-HIA-GGUF | 4,17B | hasta 262.144 con HIA | 46-50 tok/s a 65k-131k (RTX 3090, HIA) | Apache 2.0 | Hugging Face (firelzrd) |
+| Nanbeige4.3-3B (original) | 4,17B | no disponible | no disponible | Apache 2.0 | Hugging Face (Nanbeige) |
+| Nanbeige4.3-3B-GGUF (Q8_0 oficial) | 4,17B | no disponible | no disponible | Apache 2.0 | Hugging Face (Nanbeige) |
+| Qwen2.5-7B-Instruct-1M | 7B | 1M (segun nombre del modelo) | no disponible para comparar directamente | no disponible en esta ficha | usado solo para pruebas HIA en AMD |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+La comparativa detallada con modelos de la misma categoria (3B-4B, contexto largo) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no se documenta; como modelo generativo de ~4,2B parámetros, debe validarse en producción.
-- Limitaciones de idioma: solo inglés y chino declarados; el rendimiento en castellano no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y aviso de licencia.
-- HIA requiere `-np 1` (una sola secuencia en la caché); no es compatible con procesamiento por lotes de varias secuencias.
-- HIA solo acelera en llama.cpp con CUDA; en otros backends o sin HIA se ejecuta con atención completa, con el coste de rendimiento asociado.
-- Los resultados de rendimiento son mediciones únicas en RTX 3090; no hay datos de latencia en otras GPUs.
-- La cuantización Q8_0 y la caché KV cuantizada pueden introducir degradación menor de calidad frente a f16, no cuantificada en la información disponible.
-- El modelo base no está modificado; cualquier limitación del original se hereda.
+- Los pesos no estan modificados: las mejoras de HIA dependen del binario de llama.cpp de la rama `hia-llama`; con un llama.cpp estandar se ejecuta con atencion completa y sin aceleracion.
+- Requiere `-np 1` (un unico texto en la cache); no sirve para servir multiples peticiones concurrentes con HIA activado.
+- La validacion en AMD (HIP) solo se realizo con Qwen2.5-7B-Instruct-1M, no con este modelo.
+- Solo se documentan ingles y chino; no hay informacion sobre otros idiomas.
+- En 256k con HIA se recuperan 159 de 160 codigos ocultos frente a 160/160 con atencion completa, por lo que existe una perdida de fidelidad en la recuperacion de contexto.
+- No hay informacion sobre sesgos, tasa de alucinacion ni licencia de uso comercial mas alla de Apache 2.0.
+- El repositorio tiene 527 descargas y 0 likes en el momento de la consulta, lo que indica adopcion limitada y poca validacion por la comunidad.
+- Si se necesita soporte de tool calling, agentes o multimodalidad, esta ficha no aporta evidencia de que el modelo los incluya.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/firelzrd/Nanbeige4.3-3B-HIA-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- GGUF oficial: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF
-- Código hiattn: https://github.com/firelzrd/hiattn
-- Paper (inglés): https://github.com/firelzrd/hiattn/releases/download/v1.0/hia_en.pdf
-- Paper (japonés): https://github.com/firelzrd/hiattn/releases/download/v1.0/hia_ja.pdf
-- Documentación HIA: https://github.com/firelzrd/hiattn/blob/hia/docs/hiattn.md
+- GGUF oficial del modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF
+- Repositorio hiattn: https://github.com/firelzrd/hiattn
+- Rama hia-llama: https://github.com/firelzrd/hiattn/tree/hia-llama
+- Documentacion de configuracion: https://github.com/firelzrd/hiattn/blob/hia-llama/docs/hiattn.md
+- Paper (ingles): https://github.com/firelzrd/hiattn/releases/latest/download/hia_en.pdf
+- Paper (japones): https://github.com/firelzrd/hiattn/releases/latest/download/hia_ja.pdf

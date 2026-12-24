@@ -2,107 +2,145 @@
 
 ## Resumen
 
-`whisper-small-bn-ctc-lite` es un modelo de reconocimiento automático del habla (ASR) en bengalí (bangla) desarrollado por el usuario Noobbbbb, derivado de `Noobbbbb/whisper-small-bn-ctc`. Se trata de una versión podada de Whisper-small en la que se eliminan 4 de los 12 bloques del encoder y se sustituye el decoder autorregresivo por una cabeza CTC, de modo que la transcripción completa se genera en una sola pasada sin modelo de lenguaje. El resultado son 74,0 M de parámetros totales (frente a los 102,4 M del modelo de 12 bloques) y un repositorio de 0,2 GB.
+`whisper-small-bn-ctc-lite` (v2) es un modelo de reconocimiento automático del habla (ASR) en bengalí (`bn`) derivado de Whisper Small y convertido a una arquitectura encoder + CTC de una sola pasada, sin decodificador autorregresivo ni modelo de lenguaje externo. Lo publica el usuario Noobbbbb bajo licencia Apache 2.0, con pesos en ONNX int8 y PyTorch fp16, y con 46,5 millones de parámetros totales.
 
-El modelo está diseñado explícitamente para inferencia en CPU y dispositivos móviles: procesa ventanas de audio de hasta 30 segundos a 16 kHz y escribe el texto bengalí en una pasada greedy. Se distribuye en dos variantes dentro del mismo repositorio: pesos PyTorch en fp16 (148 MB) y un único fichero ONNX cuantizado a int8 (78 MB) que solo requiere `onnxruntime`, sin PyTorch. Su relevancia radica en ofrecer ASR bengalí con un coste de memoria y cómputo reducido, con métricas publicadas sobre FLEURS y Common Voice 19.
+El objetivo declarado es el reconocimiento de voz en bengalí en CPU y dispositivos móviles: la variante int8 ONNX ocupa 56 MB y alcanza un RTF de 0,019 en CPU con 4 hilos (unas 51 veces más rápido que tiempo real), frente a RTF de 0,07 a 0,16 de modelos Conformer o FastConformer bengalíes de 115-121 millones de parámetros. Además, es de los pocos modelos comparados que inserta puntuación (`।`, `,`, `?`) en la transcripción.
+
+El interés actual reside en la combinación de tamaño mínimo, latencia muy baja y salida puntuada, con una penalización de precisión de entre 7 y 10 puntos de WER frente a los Conformer más grandes. El modelo se entrenó sobre el conjunto `Sanjidh090/Lipi-Ghor-bn-882-SSTT` y se publica en dos revisiones (v1 y v2), con la v2 como versión principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper encoder (8 bloques, de los 12 originales) + cabeza CTC (layer norm, 2 capas transformer pequeñas, proyección lineal) |
-| Parametros totales | 74,0 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 s (1500 frames de 20 ms); audio más largo se trocea en segmentos de 30 s |
-| Tipos de cuantizacion | fp16 (pesos PyTorch almacenados en 16 bits, ejecutados en 32 bits) e int8 (ONNX) |
-| Idiomas soportados | bengalí (bn) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors/PyTorch (carpeta `fp16/`) y ONNX (carpeta `onnx/`) |
+| Arquitectura | Encoder transformer + cabeza CTC (derivada de Whisper Small, sin decodificador autorregresivo) |
+| Parametros totales | 46,5 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la inferencia admite audio de cualquier duración según la model card) |
+| Tipos de cuantizacion | int8 ONNX y fp16 PyTorch (también se reporta una evaluación en fp32 de la versión base) |
+| Idiomas soportados | Bengalí (`bn`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (int8), PyTorch/safetensors (fp16) |
+| Tamaño del repositorio | 0,4 GB |
+| Pipeline | automatic-speech-recognition |
+| Modelo base | Noobbbbb/whisper-small-bn-ctc |
+| Dataset de entrenamiento | Sanjidh090/Lipi-Ghor-bn-882-SSTT |
+| Métricas evaluadas | WER, CER |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema encoder-CTC de Whisper. La entrada es audio a 16 kHz rellenado siempre hasta 30 s (480.000 muestras), convertido a características mel de forma fija (80 x 3000, sin parámetros aprendidos). Dos capas convolucionales producen una secuencia de (1500, 768), con un frame cada 20 ms. A continuación se aplican 8 bloques del encoder de Whisper (concretamente los bloques originales 1, 5, 7, 8, 9, 10, 11 y 12), cada uno con self-attention y una pequeña red feed-forward, seguidos de una layer norm final. La cabeza CTC consta de una layer norm, dos capas transformer pequeñas y una proyección lineal que emite (1500, 61): una probabilidad por carácter y frame. La decodificación es CTC greedy: mejor id por frame, fusión de ids repetidos, eliminación del id 0 (blank) y consulta en `vocab.json`.
+El modelo parte de Whisper Small y sustituye la decodificación secuencial del decodificador por una cabeza CTC sobre las representaciones del encoder. La inferencia es, por tanto, una única pasada sobre el audio, sin búsqueda en haz ni modelo de lenguaje externo, lo que explica el RTF tan bajo (0,019 en int8 sobre CPU con 4 hilos y 0,028 en fp16). El modelo declara 46,5 M de parámetros, muy por debajo de los 74 M de la v1 y de los 115-121 M de los Conformer bengalíes con los que se compara.
 
-El entrenamiento parte de `Noobbbbb/whisper-small-bn-ctc` (Whisper-small de 12 bloques), al que se eliminan 4 bloques del encoder. El modelo de 8 bloques se destiló primero y después se ajustó finamente con 450.000 clips nuevos de bengalí. No se indica en la información disponible el número total de tokens de audio, la composición detallada del dataset ni si se empleó RLHF o DPO; tampoco se mencionan innovaciones como decodificación especulativa o atención lineal. La innovación principal es la propia poda estructural del encoder combinada con la cabeza CTC, que elimina por completo el decoder autorregresivo y el modelo de lenguaje.
+El entrenamiento se realizó sobre el corpus `Sanjidh090/Lipi-Ghor-bn-882-SSTT`. La model card no detalla el número de tokens, horas de audio, composición del dataset ni si se aplicaron etapas de RLHF, DPO o ajuste fino supervisado adicional; esa información no está disponible. Sí se documenta una innovación práctica: el modelo emite puntuación nativa (`।`, `,`, `?`) en la transcripción, algo que ninguno de los modelos comparados hace, con F1 declarado de 0,83 en `।` y 0,29 en `,` sobre FLEURS (fp16 y int8), y 0,66 en `।` y 0,39 en `?` sobre 15 grabaciones de Lipi-Ghor retenidas fuera del entrenamiento.
 
 ## Capacidades
 
-- Transcripción de voz a texto en bengalí (bangla) para clips de hasta 30 segundos, con troceado automático para audio más largo.
-- Decodificación CTC greedy sin modelo de lenguaje, lo que reduce latencia y huella de memoria.
-- Ejecución en CPU sin GPU y en dispositivos móviles mediante la variante ONNX int8 con `onnxruntime`.
-- Inferencia en GPU o CPU con PyTorch y `transformers` mediante la variante fp16.
-- Ajuste fino posterior sobre la variante fp16 en Python.
-- No dispone de decoder autorregresivo, por lo que no ofrece corrección contextual ni rescoring con LM.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio distinto de ASR.
+- Reconocimiento automático del habla en bengalí con transcripción de audio de longitud arbitraria.
+- Segmentación temporal a nivel de palabra mediante el método `transcribe_words`, que devuelve inicio y fin de cada palabra.
+- Inserción de puntuación bengalí: punto de pleno derecho (`।`), coma (`,`) y signo de interrogación (`?`).
+- Inferencia en una sola pasada sin modelo de lenguaje, lo que reduce latencia y requisitos de memoria.
+- Ejecución en CPU y dispositivos móviles mediante ONNX Runtime int8.
+- Ejecución en GPU o CPU con PyTorch fp16.
+- No soporta: tool calling, capacidades de agente, razonamiento multi-paso, visión, audio aparte del ASR ni multimodalidad.
+- No es multilingüe: únicamente bengalí.
 
 ## Casos de uso
 
-- Transcripción de audio en dispositivos móviles: la variante ONNX int8 (78 MB) se ejecuta con `onnxruntime` sin PyTorch, con un pico de RAM medido de 1044 MB en CPU de 4 hilos, adecuada para apps de dictado o notas de voz en bengalí.
-- Procesamiento por lotes en servidores sin GPU: el modelo consume 2,22 s por clip de 30 s (factor de tiempo real 0,23) en una máquina CPU compartida de 4 hilos, lo que permite transcribir archivos de audio en entornos sin acelerador.
-- Subtitulado y transcripción de contenidos en bengalí: el troceado automático en segmentos de 30 s permite procesar grabaciones largas (entrevistas, clases, podcasts) de forma secuencial.
-- Atención al cliente en bengalí: la transcripción de llamadas o mensajes de voz puede alimentar un pipeline posterior de análisis o respuesta, con la ventaja de que el modelo no necesita GPU.
-- Investigación en ASR de bajos recursos: sirve como punto de partida para ajuste fino sobre la variante fp16, con métricas de referencia publicadas (WER 0,346 en FLEURS bn_in y 0,302 en Common Voice 19 Bangla).
-- Integración en aplicaciones de accesibilidad: dictado por voz en bengalí en equipos modestos, donde el coste de 2,2-2,3 s por clip de 30 s y un pico de RAM de ~1 GB son asumibles.
-- Evaluación comparativa de modelos ASR bengalí: el repositorio incluye scripts (`examples/measure_resources.py`, `examples/run_fp16.py`, `examples/run_onnx.py`) para medir memoria y CPU en hardware propio.
+- Subtitulado en tiempo real en dispositivos de baja potencia: con RTF de 0,019 en int8 sobre CPU de 4 hilos, el modelo puede transcribir audio en directo en un portátil o un móvil sin GPU, manteniendo un margen amplio frente al tiempo real.
+- Transcripción de llamadas de atención al cliente en bengalí: la salida puntuada (`।`, `,`, `?`) reduce el postprocesado necesario para generar actas o resúmenes legibles de conversaciones telefónicas.
+- Aplicaciones móviles de dictado o notas de voz sin conexión: el archivo int8 de 56 MB cabe en el paquete de una aplicación Android o iOS y no requiere conexión a un servicio en la nube.
+- Indexación y búsqueda de contenido en audio bengalí: el método de marcas temporales por palabra permite alinear transcripciones con la pista de audio para construir índices navegables o resaltar fragmentos concretos.
+- Asistentes de voz embebidos en hardware de bajo coste (Raspberry Pi, mini-PC, televisores): el consumo de 922 MB de RAM pico en int8 lo hace viable en equipos sin GPU.
+- Procesado por lotes de archivos de audio en servidores CPU: el bajo RTF permite transcribir horas de grabación en minutos en infraestructura convencional, útil para archivos periodísticos, educativos o de salud.
+- Evaluación y prototipado de ASR bengalí en investigación: el modelo sirve como línea base ligera frente a Conformer de 115-121 M de parámetros, con una diferencia conocida de 7 a 10 puntos de WER.
+- Transcripción de vídeo de YouTube en bengalí (validado por el autor en un vídeo de 2 min 17 s con WER 0,328 en int8 y 2,7 s de cómputo).
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión publicados en la model card (300 clips por conjunto de test, decodificación greedy sin modelo de lenguaje, texto limpiado a letras y espacios bengalíes, WER y CER con `jiwer`):
+Comparativa publicada por el autor sobre 200 clips de FLEURS `bn_in` (44 minutos) y 200 clips de Common Voice 19 (22 minutos), en CPU Kaggle con 4 hilos, sin modelo de lenguaje. El autor advierte que los números de Common Voice están sesgados al alza porque 212 frases de ese conjunto aparecen en los clips de entrenamiento, frente a 0 de FLEURS; recomienda confiar en FLEURS.
 
-| Conjunto de test | WER antes del ajuste | WER después (este modelo) | CER antes | CER después |
-|---|---|---|---|---|
-| FLEURS bn_in test | 0,473 | 0,346 | 0,151 | 0,105 |
-| Common Voice 19 Bangla test | 0,482 | 0,302 | 0,142 | 0,076 |
-| Clips reservados de Bengali.AI (misma fuente que el entrenamiento) | 0,446 | 0,278 | 0,126 | 0,065 |
+| Modelo | Params (M) | Archivo (MB) | RTF (FLEURS) | RAM pico (MB) | WER FLEURS | CER FLEURS | WER CV | CER CV | Puntuación |
+|---|---|---|---|---|---|---|---|---|---|
+| Este modelo v2 int8 | 46,5 | 56 | 0,019 | 922 | 0,269 | 0,083 | 0,208 | 0,047 | sí |
+| Este modelo v2 fp16 | 46,5 | 93 | 0,028 | 1000 | 0,256 | 0,079 | 0,195 | 0,045 | sí |
+| hishab/titu_stt_bn_fastconformer | 115,6 | 463 | 0,070 | 2197 | 0,322 | 0,109 | 0,320 | 0,122 | no |
+| Sanjidh090/moonshine-base-bn (greedy) | 61,2 | 245 | 0,071 | 1245 | 0,348 | 0,142 | 0,480 | 0,230 | no |
+| kazalbrur/Bangla-asr-fastconformer-116m-dialects | 115,6 | 463 | 0,073 | 2173 | 0,247 | 0,082 | 0,259 | 0,080 | no |
+| Sanjidh090/moonshine-base-bn (5 beams) | 61,2 | 245 | 0,141 | 1438 | 0,344 | 0,137 | 0,463 | 0,223 | no |
+| Este modelo v1 int8 | 74,0 | 78 | 0,143 | 1243 | 0,385 | 0,114 | 0,361 | 0,096 | no |
+| hishab/titu_stt_bn_conformer_large | 121,5 | 487 | 0,149 | 2519 | 0,179 | 0,055 | 0,108 | 0,020 | no |
+| kazalbrur/bangla-asr-conformer-120m-dialects | 121,5 | 487 | 0,155 | 2383 | 0,185 | 0,055 | 0,110 | 0,024 | no |
+| Este modelo v1 fp16 | 74,0 | 148 | 0,164 | 1374 | 0,350 | 0,105 | 0,306 | 0,076 | no |
 
-"Antes" corresponde al modelo de 8 bloques tras la destilación únicamente. FLEURS y Common Voice no se usaron para entrenar ni para seleccionar checkpoint. La variante ONNX int8 es ligeramente menos precisa que la fp16 (aproximadamente 1 a 2 puntos de WER en 100 clips por conjunto).
+Prueba adicional sobre un vídeo de YouTube de 2 min 17 s publicado el 22/12/2026 (fuera de cualquier conjunto de entrenamiento), dividido en 12 fragmentos iguales:
 
-Rendimiento medido en una máquina CPU compartida de Kaggle, 4 hilos, un clip a la vez, 200 clips de test (FLEURS + Common Voice), ventana de 30 s:
-
-| Versión | Tamano (MB) | Tiempo de carga (s) | RAM tras carga (MB) | Pico de RAM (MB) | Núcleos CPU ocupados (media) | Segundos por clip | Factor de tiempo real |
+| Modelo | WER | CER | Segundos | RTF | F1 `।` | F1 `,` | F1 `?` |
 |---|---|---|---|---|---|---|---|
-| fp16 (PyTorch) | 148 | 35,9 | 919 | 1140 | 3,95 | 2,31 | 0,24 |
-| int8 ONNX | 78 | 6,1 | 541 | 1044 | 3,95 | 2,22 | 0,23 |
+| Este modelo v2 int8 | 0,328 | 0,112 | 2,7 | 0,020 | 0,76 | 0,42 | 0,75 |
+| Este modelo v2 fp16 | 0,287 | 0,102 | 3,7 | 0,027 | 0,76 | 0,54 | 0,75 |
+| kazalbrur Conformer | 0,189 | 0,064 | 19,8 | 0,145 | 0 | 0 | 0 |
+| kazalbrur FastConformer | 0,247 | 0,093 | 10,2 | 0,074 | 0 | 0 | 0 |
+| hishab Conformer | 0,294 | 0,102 | 20,2 | 0,148 | 0 | 0 | 0 |
+| hishab FastConformer | 0,294 | 0,171 | 9,4 | 0,069 | 0 | 0 | 0 |
+| Moonshine-Base-BN greedy | 0,372 | 0,173 | 24,7 | 0,180 | 0 | 0 | 0 |
+| Moonshine-Base-BN 5 beams | 0,409 | 0,210 | 26,5 | 0,194 | 0 | 0 | 0 |
+| Este modelo v1 int8 | 0,534 | 0,199 | 23,1 | 0,169 | 0 | 0 | 0 |
+| Este modelo v1 fp16 | 0,470 | 0,172 | 25,5 | 0,186 | 0 | 0 | 0 |
 
-La comparativa con otros modelos ASR bengalíes que aparece en la model card está truncada en la información disponible, por lo que no se pueden reproducir sus cifras.
+Puntuación (F1 con la marca en la misma posición tras la misma palabra que la referencia):
+
+| Test | `।` | `,` | `?` |
+|---|---|---|---|
+| FLEURS fp16 / int8 | 0,83 / 0,83 | 0,29 / 0,28 | solo 1 caso en el test |
+| Common Voice fp16 / int8 | 0,96 / 0,95 | 0,41 / 0,37 | ninguno en el test |
+| Lipi-Ghor, 15 grabaciones fuera de entrenamiento, fp32 | 0,66 | muy pocos casos | 0,39 |
+
+WER sobre esas 15 grabaciones de Lipi-Ghor (habla natural y larga): 0,438. El autor advierte de que con 200 clips por conjunto, diferencias de 2 a 3 puntos son ruido, y de que un solo vídeo es un ejemplo y no un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (las mediciones publicadas son en CPU; el modelo es de 74,0 M de parámetros y puede ejecutarse en GPU con la variante fp16).
-- GPU recomendadas: no disponible en la información proporcionada; la variante fp16 admite `device="cuda"`, pero no se publican mediciones en GPU.
-- Cabe en GPU de consumo: no disponible como dato medido; por tamaño (148 MB de pesos) es compatible con cualquier GPU con al menos ~1 GB de memoria libre, aunque no se aportan cifras verificadas.
-- Pico de RAM en CPU: 1140 MB (fp16 PyTorch) y 1044 MB (int8 ONNX) con 4 hilos, incluyendo Python y librerías; RAM tras carga de 919 MB y 541 MB respectivamente.
-- Opciones de despliegue: PyTorch + `transformers` + `safetensors` + `librosa` (variante fp16); `onnxruntime` + `numpy` + `transformers` + `librosa` (variante ONNX int8). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 2,31 s por clip de 30 s (fp16) y 2,22 s por clip (int8 ONNX), factor de tiempo real 0,24 y 0,23, en CPU de 4 hilos. Tiempo de carga: 35,9 s (fp16) y 6,1 s (ONNX).
-- No se han medido prestaciones en teléfono móvil.
+- VRAM/RAM para inferencia: 922 MB de RAM pico con int8 ONNX y 1000 MB con fp16 PyTorch (medido en CPU).
+- Tamaño en disco: 56 MB (int8 ONNX) y 93 MB (fp16 PyTorch); el repositorio completo ocupa 0,4 GB.
+- GPU recomendadas: no se especifican en la model card. La variante fp16 PyTorch admite CPU o GPU; la int8 ONNX está pensada para CPU.
+- GPU de consumo: cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.), aunque el caso de uso principal es CPU y móvil.
+- Despliegue: ONNX Runtime (variante int8, sin necesidad de PyTorch), PyTorch + Transformers + safetensors (variante fp16). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo CTC de este tipo.
+- Latencia y throughput: RTF de 0,019 en int8 y 0,028 en fp16 sobre CPU con 4 hilos, es decir, aproximadamente 51x y 36x más rápido que tiempo real. En el vídeo de prueba de 2 min 17 s, 2,7 s (int8) y 3,7 s (fp16) de cómputo total.
+- Requisitos de software: `onnxruntime`, `numpy`, `transformers`, `librosa`, `huggingface_hub` para la ruta ONNX; `torch`, `transformers`, `safetensors`, `librosa`, `huggingface_hub` para la ruta PyTorch.
 
 ## Comparativa con modelos similares
 
-La model card incluye una sección de comparación con otros modelos ASR bengalíes, pero el contenido está truncado en la información disponible. Los datos internos comparables son:
+| Modelo | Params (M) | Tamaño | RTF (FLEURS) | WER FLEURS | WER CV | Puntuación | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|---|
+| whisper-small-bn-ctc-lite v2 int8 | 46,5 | 56 MB | 0,019 | 0,269 | 0,208 | Sí | Apache 2.0 | Hugging Face |
+| hishab/titu_stt_bn_conformer_large | 121,5 | 487 MB | 0,149 | 0,179 | 0,108 | No | No disponible | Hugging Face |
+| kazalbrur/Bangla-asr-fastconformer-116m-dialects | 115,6 | 463 MB | 0,073 | 0,247 | 0,259 | No | No disponible | Hugging Face |
+| Sanjidh090/moonshine-base-bn | 61,2 | 245 MB | 0,071–0,141 | 0,344–0,348 | 0,463–0,480 | No | No disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto de audio | Licencia | Formato |
-|---|---|---|---|---|
-| whisper-small-bn-ctc-lite (este modelo) | 74,0 M | 30 s | apache-2.0 | PyTorch fp16, ONNX int8 |
-| Noobbbbb/whisper-small-bn-ctc (modelo base) | 102,4 M | 30 s | no disponible | no disponible |
-| Whisper-small original (referencia de arquitectura) | 244 M | 30 s | no disponible en la información | no disponible |
-
-No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada.
+Resumen de la comparación según el propio autor: los dos Conformer bengalíes cometen entre 7 y 10 puntos de WER menos que la v2 en FLEURS y Common Voice, por lo que son la mejor opción cuando el tamaño y la velocidad no son críticos. Frente a la v1 int8 del mismo autor, la v2 int8 es 7 veces más rápida y reduce el WER entre 12 y 15 puntos. Frente al FastConformer de kazalbrur, la v2 fp16 queda 1 punto por detrás en FLEURS; frente al FastConformer de hishab, 7 puntos por delante; y frente a Moonshine-Base-BN, 9 puntos por delante. La licencia de los modelos comparados no figura en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta bengalí (bn); no se documenta multilingüismo.
-- Al carecer de decoder y de modelo de lenguaje, no hay corrección contextual ni rescoring; los errores de CTC greedy no se mitigan con LM.
-- La variante ONNX int8 pierde aproximadamente 1 a 2 puntos de WER respecto a la fp16.
-- Whisper procesa siempre una ventana completa de 30 s, por lo que un clip corto cuesta prácticamente lo mismo que uno largo.
-- La variante fp16 se almacena en 16 bits pero se ejecuta en 32 bits en PyTorch, por lo que consume más RAM de la que sugiere el tamaño del fichero.
-- El conjunto de test de Bengali.AI comparte fuente con los datos de entrenamiento, por lo que sus métricas (WER 0,278) son optimistas respecto a FLEURS (0,346) y Common Voice (0,302).
-- No se han medido prestaciones en dispositivos móviles ni en GPU.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base `Noobbbbb/whisper-small-bn-ctc` no tiene licencia indicada en la información disponible, lo que conviene verificar antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa conocida.
+- Precisión inferior a los Conformer bengalíes grandes: entre 7 y 10 puntos de WER por encima en FLEURS y Common Voice; en el vídeo de YouTube de prueba, 0,328 de WER (int8) frente a 0,189 del Conformer de kazalbrur.
+- Sesgo de evaluación en Common Voice: 212 frases de ese conjunto aparecen en los clips de entrenamiento (5 como la misma grabación), por lo que sus métricas están infladas; el autor recomienda usar FLEURS como referencia.
+- Rendimiento en habla natural y larga: WER de 0,438 sobre 15 grabaciones retenidas de Lipi-Ghor, notablemente peor que en FLEURS.
+- Puntuación de coma poco fiable: F1 de 0,29 en `,` sobre FLEURS y 0,42-0,54 en el vídeo de prueba; el signo `?` apenas está representado en los conjuntos de evaluación.
+- Monolingüe: solo bengalí (`bn`); no hay soporte para otros idiomas ni para mezcla de idiomas.
+- Sin modelo de lenguaje: no hay corrección contextual ni de nombres propios más allá de lo que aprenda la cabeza CTC, lo que puede aumentar errores en dominios especializados.
+- Sesgos conocidos: la model card no documenta análisis de sesgos por dialecto, género o acento; el entrenamiento con un único dataset (Lipi-Ghor) puede limitar la generalización a otras variedades del bengalí.
+- Riesgo de alucinación: no se documenta; en ASR CTC sin LM el riesgo típico es de omisiones o repeticiones más que de contenido inventado, pero no hay datos publicados.
+- Muy pocas descargas y likes en el momento de la ficha (0 descargas, 0 likes), por lo que no hay validación independiente de la comunidad.
+- Evaluaciones con muestras pequeñas (200 clips por conjunto, 15 grabaciones, un vídeo): el autor advierte de que diferencias de 2 a 3 puntos de WER son ruido.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los datasets de entrenamiento (Lipi-Ghor) y de los datasets usados en la evaluación (FLEURS, Common Voice), cuyas licencias no se detallan en la información disponible.
+- Requiere descargar los scripts de inferencia (`onnx_inference.py`, `ctc_inference.py`) desde el propio repositorio, ya que no se distribuyen como paquete instalable.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Noobbbbb/whisper-small-bn-ctc-lite
+- Modelo en Hugging Face: https://huggingface.co/Noobbbbb/whisper-small-bn-ctc-lite
 - Modelo base: https://huggingface.co/Noobbbbb/whisper-small-bn-ctc
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Dataset de entrenamiento: https://huggingface.co/datasets/Sanjidh090/Lipi-Ghor-bn-882-SSTT
+- Modelo comparable hishab/titu_stt_bn_fastconformer: https://huggingface.co/hishab/titu_stt_bn_fastconformer
+- Modelo comparable hishab/titu_stt_bn_conformer_large: https://huggingface.co/hishab/titu_stt_bn_conformer_large
+- Modelo comparable kazalbrur/Bangla-asr-fastconformer-116m-dialects: https://huggingface.co/kazalbrur/Bangla-asr-fastconformer-116m-dialects
+- Modelo comparable kazalbrur/bangla-asr-conformer-120m-dialects: https://huggingface.co/kazalbrur/bangla-asr-conformer-120m-dialects
+- Modelo comparable Sanjidh090/moonshine-base-bn: https://huggingface.co/Sanjidh090/moonshine-base-bn
+- Vídeo de prueba en YouTube: https://www.youtube.com/watch?v=2-cYwU2DdeE
+- Referencias arXiv citadas en los tags (sin título disponible): arxiv:2602.23070, arxiv:2305.09688, arxiv:2212.04356, arxiv:2205.12446

@@ -2,84 +2,89 @@
 
 ## Resumen
 
-`RichardLiu11/qwen3_stage3_experiments` no es un modelo entrenado y listo para usar, sino un paquete de activos de investigación publicado en Hugging Face. Contiene tres modelos de partida fusionados (`qwen_q36t_fd15`, `qwen_q36t_r1` y `qwen_q36t_pt`) y los datos de entrenamiento y particiones de test asociados a experimentos de GRPO (Group Relative Policy Optimization) sobre un estudiante denominado Qwen3.5-4B en una fase llamada "Stage 3 (reward decomposition)".
+`RichardLiu11/qwen3_stage3_experiments` es un repositorio de activos experimentales, no un modelo único, publicado por el usuario RichardLiu11 el 18 de diciembre de 2026. Contiene los pesos de partida y los datos necesarios para reproducir experimentos de GRPO (Group Relative Policy Optimization) centrados en descomposición de recompensa, enmarcados en una "Etapa 3" de aprendizaje por refuerzo. El repo ocupa 51,7 GB y se distribuye en formato safetensors con licencia `other`.
 
-El repositorio está pensado para reproducir los experimentos del código alojado en el repositorio de GitHub del autor (`liurunzhou1111/RL_experiments`): se descarga el contenido en la carpeta `assets/` del repositorio de código y se verifica la integridad con un script de hash. El tamaño del repositorio es de 25,9 GB, lo que es coherente con tres checkpoints de un modelo de aproximadamente 4B parámetros en precisión de 16 bits más los datos de entrenamiento.
+El material incluye seis modelos de partida ya fusionados: tres estudiantes derivados de Qwen3.5-4B (etiquetas `fd15`, `r1` y `pt`) y tres estudiantes derivados de `google/gemma-3-4b-it` con un LoRA de SFT fusionado. A ambos grupos se les añaden las ventanas de entrenamiento y los splits de test compartidos. Su relevancia es metodológica: sirve como punto de partida reproducible para investigar variantes de GRPO, no como modelo listo para producción.
 
-Su relevancia es limitada fuera del contexto de reproducción de esos experimentos concretos: no hay model card descriptiva de arquitectura, licencia detallada ni evaluación de capacidades. Cualquier uso en producción debería tratarse con cautela y validarse contra el código y los datos originales.
+El tamaño de los modelos base es de 4B parámetros (según los nombres de las etiquetas), pero la ficha no aporta detalles de arquitectura, contexto, cuantizaciones ni idiomas para los checkpoints publicados. No hay pipeline declarado ni métricas de rendimiento en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los nombres de los checkpoints sugieren una familia Qwen3.5 de ~4B, pero no se documenta) |
-| Parámetros totales | no disponible (el nombre "Qwen3.5-4B" sugiere ~4B, sin confirmar) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors, presumiblemente bf16/fp16) |
-| Idiomas soportados | no disponible |
-| Licencia | other (sin texto de licencia en la model card) |
+| Arquitectura | No disponible (los checkpoints derivan de Qwen3.5-4B y Gemma-3-4B) |
+| Parametros totales | No disponible (etiquetas "4B" en los nombres de modelo; confirmación no disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (safetensors en precisión de entrenamiento; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponible |
+| Licencia | `other` (los derivados de Gemma-3-4B sujetos a Gemma Terms of Use y Gemma Prohibited Use Policy) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 51,7 GB |
+| Pipeline | No disponible |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna de los checkpoints. Por el nombre del paquete y de los ficheros (`qwen_q36t_fd15`, `qwen_q36t_r1`, `qwen_q36t_pt`) se infiere que se trata de variantes de un modelo base de la familia Qwen3.5 de aproximadamente 4B parámetros, fusionadas ("merged") como puntos de partida para experimentos de ajuste con GRPO. Los sufijos `fd15`, `r1` y `pt` no se explican en la model card.
+El repositorio no documenta la arquitectura interna de los checkpoints más allá de que son modelos de estudiantes fusionados ("merged start models") sobre dos base distintas: Qwen3.5-4B y Gemma-3-4B. En el caso de los derivados de Gemma, el autor indica que se trata de `google/gemma-3-4b-it` con un LoRA de SFT fusionado, lo que implica que el checkpoint final conserva los parámetros completos del modelo base tras la fusión.
 
-El propósito declarado es servir de material inicial para experimentos de "Stage 3 (reward decomposition) GRPO", es decir, ajuste por refuerzo con descomposición de recompensa. El repositorio incluye además ventanas de entrenamiento y particiones de test en la carpeta `data/`. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases previas de SFT, RLHF o DPO. Tampoco se describen innovaciones técnicas concretas más allá del propio algoritmo GRPO implícito en el nombre del experimento.
+El entrenamiento de propósito de este repo es preparar la Etapa 3 (descomposición de recompensa) de experimentos GRPO. El código asociado está en el repositorio GitHub `liurunzhou1111/RL_experiments`, y el repo incluye ventanas de entrenamiento y splits de test compartidos por ambos estudiantes. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó DPO, RLHF adicional o técnicas de decodificación especulativa. Tampoco se detalla el esquema de recompensa descompuesta.
 
 ## Capacidades
 
-- Generación de texto: presumiblemente, al tratarse de checkpoints de un modelo de lenguaje, aunque no se documenta ni se evalúa.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento con etiquetas think: no disponible.
-- Visión o audio: no disponible.
+- Generación de texto heredada de los modelos base (Qwen3.5-4B y Gemma-3-4B), no verificada ni documentada en el repo.
+- Punto de partida para fine-tuning con GRPO y variantes de descomposición de recompensa.
+- Reproducibilidad de experimentos mediante los scripts `scripts/check_setup.sh hash` del repositorio de código.
+- Reutilización de ventanas de entrenamiento y splits de test compartidos entre ambos estudiantes.
+- Capacidades de tool calling, agentes, visión, audio o modo "thinking" (etiquetas think): no disponibles en la documentación proporcionada.
 
 ## Casos de uso
 
-- Reproducción de experimentos de GRPO: descargar el repositorio en `assets/` del repositorio de código y ejecutar `scripts/check_setup.sh hash` para verificar la integridad de los checkpoints y datos antes de lanzar los entrenamientos.
-- Investigación sobre descomposición de recompensa en RL: usar los tres puntos de partida (`fd15`, `r1`, `pt`) como condiciones experimentales comparadas para estudiar cómo afecta el punto de partida al aprendizaje con GRPO.
-- Evaluación de métodos de RL con modelos de ~4B: emplear las particiones de test incluidas en `data/` para medir de forma reproducible el efecto de distintas configuraciones de recompensa.
-- Estudio de la estabilidad del entrenamiento: comparar curvas de recompensa y métricas entre los tres checkpoints iniciales para analizar sensibilidad a la inicialización.
-- Docencia y formación en RL para LLM: el paquete proporciona un caso práctico con código, datos y checkpoints listos para ejecutar en un entorno controlado.
-- Base para experimentos derivados: partir de los modelos fusionados como inicialización de nuevos experimentos de ajuste por refuerzo, siempre que se respete la licencia `other` del repositorio.
+- Reproducción de experimentos GRPO: descargar los seis checkpoints (`starts/qwen_q36t_*` y `starts/gemma_q36t_*`) junto con `data/`, ejecutar `hf download` en la carpeta `assets/` del repositorio de código y lanzar los scripts de entrenamiento para verificar resultados de referencia.
+- Investigación en descomposición de recompensa: comparar los tres puntos de partida (`fd15`, `r1`, `pt`) como ablations controladas para aislar el efecto de cada esquema de recompensa sobre el aprendizaje del estudiante.
+- Estudio comparativo de base models: entrenar el mismo pipeline GRPO sobre un estudiante Qwen3.5-4B y otro Gemma-3-4B para caracterizar diferencias de respuesta al refuerzo entre familias arquitectónicas.
+- Evaluación de splits de test compartidos: reutilizar `data/` para medir de forma homogénea a los dos estudiantes con los mismos conjuntos de evaluación.
+- Base para fine-tuning posterior: usar los checkpoints fusionados de SFT+RL como punto de partida para otras tareas (con la advertencia de que no hay evaluación publicada de su calidad).
+- Auditoría metodológica: comprobar integridad de pesos y datos con el script de hash y servir como referencia reproducible en papers sobre GRPO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~4B en bf16 se estiman del orden de 8-10 GB de VRAM, y en cuantización de 8 bits alrededor de 4-5 GB, pero son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponible. Para entrenamiento con GRPO sobre un modelo de ~4B se requerirían GPUs de gama alta (A100, H100 o similares) con memoria suficiente para pesos, optimizador y estados de referencia.
-- ¿Cabe en GPU de consumo? Probablemente sí para inferencia en cuantización (por ejemplo, RTX 4090 de 24 GB), aunque no está documentado.
-- Opciones de despliegue: no disponible. Al ser safetensors, sería compatible con frameworks estándar (vLLM, TGI, Transformers) si la arquitectura subyacente es compatible, pero no se especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en precisión completa: aproximadamente 8-9 GB para un checkpoint de 4B (fp16/bf16), sin incluir activaciones.
+- VRAM en cuantizaciones tipo 8 bits: ~4-5 GB; en 4 bits (si se convierte a GGUF/AWQ/GPTQ): ~2,5-3 GB, aunque el repo no publica dichas variantes.
+- GPU recomendadas: A100, H100, L40S para entrenamiento GRPO con múltiples checkpoints; RTX 4090, RTX A6000 o L4 para inferencia y ablations pequeñas.
+- Seis checkpoints completos requieren ~52 GB de disco y, para entrenamiento simultáneo, varios GPU; en una sola RTX 4090 con 24 GB caben uno o dos checkpoints de 4B en fp16 con batch pequeño.
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama solo tras convertir safetensors a GGUF; no se documentan scripts de despliegue.
+- Latencia y throughput: no disponibles; dependen del backend y del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Origen | Tamaño | Contexto | Licencia | Uso previsto |
 |---|---|---|---|---|---|
-| `RichardLiu11/qwen3_stage3_experiments` | no disponible (~4B por nombre) | no disponible | other | Hugging Face, 0 descargas, 0 likes | Paquete de activos de investigación, no modelo final |
-| Qwen3.5-4B (base) | ~4B (según nombre) | no disponible | no disponible | no disponible en esta ficha | Modelo base del que derivarían los checkpoints |
-| Alternativas de ~4B open source | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| RichardLiu11/qwen3_stage3_experiments | Finish de experimentos GRPO (RichardLiu11) | Etiquetas 4B (Qwen3.5-4B y Gemma-3-4B) | No disponible | other / Gemma Terms | Checkpoints de investigación |
+| Qwen3.5-4B (base) | Alibaba | 4B | No disponible en la ficha | No disponible en la ficha | Modelo generalista |
+| google/gemma-3-4b-it | Google | 4B | No disponible en la ficha | Gemma Terms of Use | Modelo instruccional generalista |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas.
+No hay datos de rendimiento comparado en la información proporcionada. Los modelos comparables se citan porque el autor declara explícitamente que su repo se deriva de ellos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para producción: se trata de activos de investigación (checkpoints de partida y datos) para reproducir experimentos de RL.
-- La licencia es `other` sin texto asociado en la model card; es imprescindible consultar el repositorio de código y el modelo base para conocer las restricciones de uso comercial.
-- No hay documentación de arquitectura, contexto, idiomas ni evaluación de capacidades; cualquier afirmación sobre rendimiento sería especulativa.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados.
-- Los sufijos `fd15`, `r1` y `pt` no se explican, por lo que la diferencia exacta entre los tres checkpoints no está documentada.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en diciembre de 2026 según los metadatos; no hay evidencia de uso o validación por parte de la comunidad.
-- El uso previsto requiere descargar 25,9 GB y ejecutar scripts de verificación; no se garantiza compatibilidad con versiones futuras del código.
+- No es un modelo listo para producción: es un conjunto de activos para reproducir experimentos de investigación, sin evaluación publicada ni pipeline declarado.
+- Licencia `other` sin especificación: para los derivados de Gemma-3-4B aplican los Gemma Terms of Use y la Gemma Prohibited Use Policy, que restringen usos y condicionan el uso comercial.
+- No se especifican idiomas, longitud de contexto, ni cuantizaciones; no hay garantías de calidad en tareas concretas.
+- Riesgo de alucinación: no evaluado en la documentación; al ser checkpoints de SFT+RL intermedios, la fidelidad factual no está verificada.
+- El material tiene 0 descargas y 0 likes; no existe validación comunitaria ni reportes de terceros.
+- Tamaño del repo (51,7 GB) y seis checkpoints hacen inviable la subida a entornos con cuotas estrictas; el despliegue requiere `hf download` con `--repo-type model`.
+- El repo se actualizó el 21 de diciembre de 2026, tres días después de su creación; podría tratarse de un material en evolución.
+- El autor no documenta arquitectura ni procedencia del Qwen3.5-4B usado más allá de la etiqueta del directorio, por lo que no se puede confirmar que proceda de una versión pública oficial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RichardLiu11/qwen3_stage3_experiments
-- Repositorio de código: https://github.com/liurunzhou1111/RL_experiments
+- Código de experimentos: https://github.com/liurunzhou1111/RL_experiments
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
+- Modelo base Gemma: https://huggingface.co/google/gemma-3-4b-it

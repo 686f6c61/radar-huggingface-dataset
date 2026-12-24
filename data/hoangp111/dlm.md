@@ -1,103 +1,72 @@
 # hoangp111/dlm
 
 ## Resumen
+`hoangp111/dlm` es un repositorio de pesos en formato safetensors publicado por el usuario hoangp111 en Hugging Face el 18 de octubre de 2026 y actualizado el 17 de diciembre de 2026. La model card disponible no describe el modelo, sino una tabla de ejecuciones de entrenamiento con enlaces a registros de Weights & Biases (proyecto `marksmans/dlm`), lo que indica que se trata de un conjunto de checkpoints de un estudio experimental más que de un modelo final documentado.
 
-`hoangp111/dlm` es un repositorio de Hugging Face que contiene los pesos y checkpoints de una familia de modelos de lenguaje entrenados desde cero por el usuario `hoangp111` (cuenta de Weights & Biases asociada: `marksmans`). No es un modelo único, sino una colección de "arms" (ramas experimentales) que difieren en el presupuesto de cómputo de entrenamiento, medido en FLOPs (`f` = 1e18 FLOPs), y en el número de parámetros. Los checkpoints publicados cubren dos escalas: aproximadamente 155,4 millones de parámetros (etiquetados como 113M) y aproximadamente 1.271 millones de parámetros (etiquetados como 1233M).
+La tabla muestra dos escalas de parámetros (155.437.824 y 1.271.060.224 parámetros) y varios presupuestos de cómputo expresados en FLOPs, denominados "arm" en los nombres de ejecución, con el prefijo `113M` o `1233M` y sufijos `6f`, `10f`, `30f`, `60f` y `100f` (donde `f` = 1e18 FLOPs, es decir, de 6e18 a 1e20 FLOPs). Para cada uno se registran una fase de preentrenamiento y checkpoints de postentrenamiento en los pasos 200, 400, 600, 800, 1000, 1200 y 1250.
 
-El interés del repositorio es fundamentalmente de investigación: se trata de un estudio de scaling que compara el mismo modelo entrenado con distintos presupuestos de cómputo (desde 6f hasta 100f) y evalúa el efecto del post-entrenamiento en distintos pasos (200, 400, 600, 800, 1000, 1200 y 1250). La información pública disponible es muy limitada: no hay model card descriptiva, ni pipeline declarado, ni licencia, ni idiomas especificados, ni resultados de benchmarks. El repositorio ocupa 564 GB, lo que sugiere que incluye múltiples checkpoints completos en formato safetensors.
-
-Por tanto, esta ficha debe leerse como una descripción de un artefacto de investigación reproducible más que de un modelo listo para producción. Cualquier evaluación de capacidades, licencia o uso comercial requiere contactar con el autor, ya que esos datos no están publicados.
+El repositorio ocupa 575,8 GB y no tiene descargas ni "likes" en el momento de la consulta. No hay información pública sobre arquitectura, tokenizador, datos de entrenamiento ni licencia, por lo que su utilidad práctica queda limitada a la reproducibilidad de un estudio de escalado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los tags solo indican safetensors; no se especifica transformer, MoE ni SSM) |
-| Parametros totales | Dos escalas: 155.437.824 (~155M) y 1.271.060.224 (~1,27B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | 155.437.824 y 1.271.060.224 (dos escalas presentes en la model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF ni cuantizaciones declaradas) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se documentan variantes GGUF ni cuantizaciones) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 564,0 GB |
-| Presupuestos de computo entrenados | 6f, 10f, 30f, 60f, 100f (f = 1e18 FLOPs) |
-| Checkpoints de post-entrenamiento | steps 200, 400, 600, 800, 1000, 1200, 1250 |
-| Fecha de creacion | 2026-10-18 |
-| Ultima actualizacion | 2026-11-30 |
 
 ## Arquitectura y entrenamiento
+La información disponible no especifica la arquitectura (transformer, MoE, SSM o híbrida), el tamaño de las capas, el vocabulario ni la longitud de contexto. Los nombres de las ejecuciones (`arm/<escala>-<presupuesto>/pre-train` y `post-train/step-<n>`) documentan únicamente el protocolo de entrenamiento: para cada combinación de escala (`113M`, `1233M`) y presupuesto de cómputo (`6f`, `10f`, `30f`, `60f`, `100f`) existe una fase de preentrenamiento con pasos totales proporcionales al presupuesto (por ejemplo, 6.248 pasos para `113M-6f`, 10.413 para `113M-10f`, 31.241 para `113M-30f`, 62.482 para `113M-60f` y 104.137 para `113M-100f`) y una fase posterior de ajuste que se evalúa en checkpoints intermedios hasta el paso 1250.
 
-La informacion disponible no describe la arquitectura interna del modelo. Los tags del repositorio unicamente declaran `safetensors` y `region:us`, sin indicar si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida. Tampoco se publica el numero de capas, dimensiones ocultas, cabezas de atencion ni el tipo de tokenizador.
-
-Lo que si se puede inferir de la model card es la metodologia de entrenamiento. El autor organiza los experimentos en "arms" con un presupuesto fijo de computo expresado en FLOPs (6f, 10f, 30f, 60f y 100f), y para cada arm registra un paso de pre-entrenamiento (con steps que van de 6.248 a 104.137 segun el presupuesto) seguido de una fase de post-entrenamiento con checkpoints intermedios en los steps 200, 400, 600, 800, 1000, 1200 y 1250. Cada arm tiene su propio run de Weights & Biases, lo que sugiere que el autor esta realizando un estudio sistematico de scaling y de la evolucion del post-entrenamiento. No se especifican el volumen de tokens, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o SFT.
+En los enlaces de Weights & Biases aparece el usuario `marksmans` como destino de los registros, distinto del usuario `hoangp111` que publica el repositorio; la model card no aclara la relación entre ambos ni describe el dataset, el número de tokens vistos ni si se emplearon técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
-
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay evidencia publicada de soporte de tool calling ni function calling.
-- No hay evidencia publicada de capacidades de agente o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se declaran modos especiales (thinking, vision, audio).
-- El unico dato objetivo es que existen checkpoints de pre-entrenamiento y de post-entrenamiento en dos escalas de parametros, lo que sugiere que el autor esta evaluando la evolucion de capacidades a lo largo del entrenamiento, pero los resultados no estan publicados en el repositorio.
+- No hay capabilities documentadas en la información disponible.
+- No se especifica si el modelo realiza generación de texto, razonamiento, generación de código, matemáticas o visión.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte para agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe ni idiomas de entrenamiento.
+- No se documenta modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
-
-- Investigacion de scaling laws: los checkpoints con presupuestos de 6f a 100f permiten reproducir curvas de perdida frente a computo y comparar el ajuste de leyes de escala en dos ordenes de magnitud de parametros.
-- Estudio del post-entrenamiento: los checkpoints intermedios (steps 200 a 1250) permiten analizar como evoluciona la calidad del modelo durante la fase de post-entrenamiento y detectar saturacion o degradacion.
-- Baseline academico: el modelo de ~155M puede servir como referencia de bajo coste en experimentos de interpretabilidad o de evaluacion de tecnicas de alineamiento.
-- Reproducibilidad de experimentos: al estar los runs de Weights & Biases enlazados, un investigador puede cruzar los pesos con las metricas de entrenamiento registradas.
-- Fine-tuning controlado: los checkpoints de ~1,27B permiten experimentar con tecnicas de ajuste fino sobre un modelo cuyo historial de entrenamiento esta documentado paso a paso.
-- Docencia y formacion: el modelo de ~155M es lo bastante pequeno para ejecutarse en hardware modesto y explicar el ciclo completo de pre-entrenamiento y post-entrenamiento con artefactos reales.
+- Estudio de leyes de escalado: el repositorio reúne checkpoints para dos escalas de parámetros y cinco presupuestos de cómputo (6e18 a 1e20 FLOPs), lo que permite reproducir curvas de pérdida frente a cómputo y comprobar si la asignación de presupuesto del preentrenamiento al postentrenamiento (hasta el paso 1250) mejora el rendimiento a un coste fijo.
+- Análisis de dinámica de postentrenamiento: los checkpoints intermedios en los pasos 200, 400, 600, 800, 1000, 1200 y 1250 permiten medir la evolución de la pérdida o de métricas de evaluación durante el ajuste, y detectar saturación o sobreajuste.
+- Reproducción de experimentos de Weights & Biases: cada ejecución enlaza a un run concreto (`marksmans/dlm`), lo que facilita reconstruir configuraciones de entrenamiento y comparar hiperparámetros entre ejecuciones equivalentes en distintos presupuestos de cómputo.
+- Evaluación de la relación parámetros-computo: al disponer de dos escalas (`113M` y `1233M`) con el mismo conjunto de presupuestos, se puede estudiar si los modelos más pequeños alcanzan a los grandes cuando se igualan los FLOPs de entrenamiento.
+- Auditoría de formatos y distribución de pesos: el repositorio en safetensors permite inspeccionar la estructura de los tensores (nombres, formas, dtype) para identificar la arquitectura real, dado que la model card no la describe.
+- Referencia metodológica para nuevos entrenamientos: la nomenclatura jerárquica (arm / escala / presupuesto / fase / paso) sirve como plantilla de organización de artefactos para proyectos propios de preentrenamiento y postentrenamiento.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye enlaces a los runs de Weights & Biases de entrenamiento, no metricas de evaluacion (MMLU, HumanEval, GSM8K u otras).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para el modelo de ~155M: aproximadamente 0,62 GB en fp32, ~0,31 GB en fp16/bf16 y ~0,16 GB en int8, sin contar overhead de activaciones ni cache KV.
-- VRAM estimada para el modelo de ~1,27B: aproximadamente 5,1 GB en fp32, ~2,5 GB en fp16/bf16 y ~1,3 GB en int8, sin overhead.
-- GPU recomendadas: el modelo de ~155M cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, etc.) e incluso en CPU para inferencia por lotes pequenos. El modelo de ~1,27B cabe en GPU consumer con 8 GB o mas en fp16.
-- Despliegue: al publicarse solo en safetensors, las opciones naturales son PyTorch/Hugging Face Transformers, vLLM o TGI. No hay conversiones GGUF publicadas, por lo que llama.cpp u Ollama requeririan una conversion manual previa.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
-- Nota importante: el repositorio completo ocupa 564 GB, por lo que descargar todos los checkpoints requiere un volumen de almacenamiento considerable; conviene descargar solo el checkpoint de interes.
+- VRAM estimada para inferencia: para la escala de 155.437.824 parámetros (activación del modelo en fp32: unos 0,62 GB; en bf16/fp16: unos 0,31 GB) y para la escala de 1.271.060.224 parámetros (fp32: unos 5,08 GB; bf16/fp16: unos 2,54 GB), sin contar caché de atención, activaciones ni el coste adicional de longitud de contexto, que no está documentada.
+- GPU recomendadas: no es posible recomendar GPUs concretas para entrenamiento sin conocer el presupuesto computacional por ejecución; para inferencia, ambos tamaños de pesos son compatibles con tarjetas de consumo, dado que la escala pequeña cabe con holgura y la grande requiere del orden de 3 GB en bf16.
+- Caben ambos tamaños en GPU de consumo si se usan cuantizaciones o bf16; no se confirma qué modelos específicos por falta de datos de contexto y activaciones.
+- Opciones de despliegue: al no existir documentación de arquitectura, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI; el único formato verificado es safetensors, por lo que la carga requeriría una librería que entienda el formato de pesos (por ejemplo, Transformers) y la definición del modelo.
+- Latencia y throughput estimados: no disponible.
+- Espacio en disco: el repositorio completo ocupa 575,8 GB, por lo que descargarlo para extraer un único checkpoint requiere capacidad de almacenamiento elevada o descarga selectiva de ficheros.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| hoangp111/dlm (113M) | ~155M | no disponible | no disponible | Hugging Face | Estudio de scaling, sin benchmarks publicados |
-| hoangp111/dlm (1233M) | ~1,27B | no disponible | no disponible | Hugging Face | Estudio de scaling, sin benchmarks publicados |
-| Modelos de referencia de ~125M (p. ej. GPT-Neo-125M, Pythia-160M) | ~125-160M | 2.048 tokens (tipico) | MIT / Apache-2.0 (segun modelo) | Hugging Face | Referencias habituales para experimentos de scaling |
-| Modelos de referencia de ~1,3B (p. ej. Pythia-1.4B, OPT-1.3B) | ~1,3-1,4B | 2.048 tokens (tipico) | Apache-2.0 (segun modelo) | Hugging Face | Referencias habituales para experimentos de scaling |
-
-La comparativa se limita a la categoria y al tamano, ya que no hay datos de rendimiento del modelo descrito. No se dispone de informacion suficiente para comparar calidad, contexto o licencia con alternativas concretas.
+No es posible establecer una comparativa fiable porque no hay datos de arquitectura, contexto, benchmarks ni licencia que permitan emparejar `dlm` con modelos de la misma categoría. Los únicos datos cuantitativos son el número de parámetros (155.437.824 y 1.271.060.224), el presupuesto de cómputo de entrenamiento y el tamaño del repositorio; el resto de campos figura como no disponible.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card descriptiva: no se documentan sesgos, datos de entrenamiento, idiomas ni comportamiento esperado.
-- Licencia no especificada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
-- Sin benchmarks publicados: no hay evidencia objetiva de calidad, por lo que no debe asumirse un rendimiento comparable a modelos de referencia del mismo tamano.
-- Riesgo de alucinacion desconocido: al no haber evaluaciones, no se puede caracterizar la fiabilidad factual del modelo.
-- Idiomas no declarados: no se puede garantizar un comportamiento correcto en castellano ni en ningun otro idioma.
-- Repositorio de 564 GB con multiples checkpoints: riesgo de descargar el checkpoint equivocado o de consumir almacenamiento excesivo; conviene revisar la estructura de ficheros antes de descargar.
-- Naturaleza experimental: los nombres de los arms (6f, 10f, 30f, 60f, 100f) indican presupuestos de computo deliberadamente limitados; los modelos de menor presupuesto probablemente esten infraentrenados respecto a sus parametros.
-- Fechas de creacion y actualizacion en 2026: verificar la vigencia y el estado del repositorio antes de basar trabajo en el.
+- La model card no contiene descripción del modelo, tarea, tokenizador ni, en general, ninguna imagen no plegada; cualquier uso en producción queda bloqueado hasta obtener esa información.
+- Licencia ausente: no se conoce si se permite uso comercial, modificación o redistribución.
+- Sesgos: no hay información sobre composición del dataset, por lo que no se pueden evaluar sesgos.
+- Riesgo de alucinación: no evaluable sin descripción de la tarea de entrenamiento ni de evaluación.
+- Limitaciones de contexto e idioma: no documentadas.
+- Trazabilidad de los registros: los enlaces de Weights & Biases apuntan al proyecto `marksmans/dlm`, mientras que el repositorio pertenece a `hoangp111`; conviene verificar la autoría antes de citar los resultados.
+- Tamaño del repositorio (575,8 GB) y ausencia de variantes cuantizadas: la puesta en marcha exige descarga considerable y no hay rutas estándar de despliegue confirmadas.
+- Los pesos parecen corresponder a un estudio de escalado en curso (fases de postentrenamiento hasta el paso 1250 en la última actualización); no hay indicios de un modelo final congelado ni de versiones etiquetadas como estables.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/hoangp111/dlm
-- Run W&B arm/113M-100f pre-train: https://wandb.ai/marksmans/dlm/runs/05e8f627
-- Run W&B arm/113M-100f post-train: https://wandb.ai/marksmans/dlm/runs/6c319ab7
-- Run W&B arm/113M-10f pre-train: https://wandb.ai/marksmans/dlm/runs/6267ec3a
-- Run W&B arm/113M-10f post-train: https://wandb.ai/marksmans/dlm/runs/f520ad89
-- Run W&B arm/113M-30f pre-train: https://wandb.ai/marksmans/dlm/runs/2815a9c5
-- Run W&B arm/113M-30f post-train: https://wandb.ai/marksmans/dlm/runs/0cbcdda1
-- Run W&B arm/113M-60f pre-train: https://wandb.ai/marksmans/dlm/runs/19004b12
-- Run W&B arm/113M-60f post-train: https://wandb.ai/marksmans/dlm/runs/6b3107a9
-- Run W&B arm/113M-6f pre-train: https://wandb.ai/marksmans/dlm/runs/7e3c6d2b
-- Run W&B arm/113M-6f post-train: https://wandb.ai/marksmans/dlm/runs/123b45cc
-- Run W&B arm/1233M-100f pre-train: https://wandb.ai/marksmans/dlm/runs/4e99db0b
-- Run W&B arm/1233M-100f post-train: https://wandb.ai/marksmans/dlm/runs/97a18db0
-- Run W&B arm/1233M-10f post-train: https://wandb.ai/marksmans/dlm/runs/5cec5c48
+- Ejecución de preentrenamiento y postentrenamiento más reciente listada en la model card (arm/1233M-10f): https://wandb.ai/marksmans/dlm/runs/5cec5c48
+- Ejecución de preentrenamiento de arm/1233M-100f: https://wandb.ai/marksmans/dlm/runs/4e99db0b
+- Proyecto de Weights & Biases: https://wandb.ai/marksmans/dlm

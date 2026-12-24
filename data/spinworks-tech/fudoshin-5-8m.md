@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Fudōshin-5.8M es un controlador robótico de 5,8 millones de parámetros desarrollado por Spinworks, diseñado para manipulación de brazos robóticos en entornos simulados. Se trata de una variante del controlador `shunyaresearch/5.8-M-controller` (conocido como *Frozen Eyes, Cheap Hands*) en el que se ha mantenido intacta la arquitectura, la receta de entrenamiento y el presupuesto de cómputo, modificando únicamente el conjunto de demostraciones de entrenamiento mediante aumentación de datos generada en simulación.
+Fudōshin-5.8M es un controlador robótico de 5,8 millones de parámetros desarrollado por Spinworks (spinworks-tech) para tareas de manipulación en simulación, evaluado sobre los benchmarks LIBERO y LIBERO-Plus. Parte de la red, la receta de entrenamiento y el presupuesto de cómputo del controlador `shunyaresearch/5.8-M-controller` ("Frozen Eyes, Cheap Hands", Ramesha Gowda, 2026), y su única modificación es la inclusión de más demostraciones de entrenamiento generadas por aumento de datos en simulación: reubicación de la pose inicial del brazo y desplazamiento de objetos móviles.
 
-El problema que aborda es la fragilidad de los controladores robóticos cuando el brazo parte de una posición inicial inusual o los objetos están desplazados respecto a su ubicación habitual. Según la model card, en el test bloqueado de LIBERO-Plus el éxito con inicio de brazo aleatorio sube del 65 % al 95 % en LIBERO-Goal y del 59 % al 83 % en LIBERO-Long, manteniendo resultados equivalentes en el benchmark estándar LIBERO.
+El problema que aborda es la fragilidad del controlador cuando el brazo robótico parte de una posición inusual. En el test bloqueado de LIBERO-Plus, el éxito con inicio de brazo desplazado sube del 65,3 % al 95,0 % en LIBERO-Goal y del 59,0 % al 83,0 % en LIBERO-Long, con mejoras totales de +7,6 y +3,5 puntos respectivamente. El modelo usa features visuales de V-JEPA 2 (reducidas de 1.024 a 256 dimensiones mediante PCA), instrucciones codificadas con estados de Qwen3-8B (64 dimensiones) y una arquitectura con capas FiLM.
 
-El modelo combina un codificador visual congelado V-JEPA 2 ViT-L, un codificador de instrucciones basado en Qwen3-8B congelado y una cabeza de control de pequeño tamaño entrenada con las demostraciones aumentadas. Es relevante porque demuestra que la aumentación sistemática de demostraciones en simulación puede resolver debilidades de robustez sin aumentar el tamaño del modelo ni el coste de entrenamiento.
+Es relevante porque demuestra que el aumento de datos en simulación, sin cambiar arquitectura ni ampliar el presupuesto de entrenamiento, corrige fallos sistemáticos de generalización en controladores de manipulación de tamaño reducido (5,8M de parámetros, repositorio de 0,1 GB), lo que lo hace candidato para investigación en robótica con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Controlador robótico con codificador visual V-JEPA 2 ViT-L congelado, codificador de texto Qwen3-8B congelado y cabeza de control de 5,8 M de parámetros |
-| Parametros totales | 5,8 M (cabeza de control entrenada; los codificadores V-JEPA 2 y Qwen3-8B están congelados) |
+| Arquitectura | Red neuronal de control con capas FiLM, features visuales V-JEPA 2 y codificación de instrucciones con Qwen3-8B (detalle de capas no disponible) |
+| Parametros totales | 5,8 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`) |
-| Idiomas soportados | no disponible (instrucciones en inglés en los benchmarks LIBERO) |
+| Longitud de contexto | no disponible (política de control robótico por episodio, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (instrucciones en inglés sobre tareas LIBERO) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`), con ficheros auxiliares `.npz` de preprocesado |
+| Formato de pesos | PyTorch (`.pt`): `weights/pi_rb_{0,1,2}.pt`; ficheros de preprocesado `.npz` (PCA de V-JEPA 2, normalización, PCA de texto) |
 
 ## Arquitectura y entrenamiento
 
-El agente se compone de tres partes: un codificador visual congelado V-JEPA 2 ViT-L (`facebook/vjepa2-vitl-fpc64-256`), un codificador de instrucciones congelado basado en Qwen3-8B cuyos estados se proyectan mediante PCA a un código de 64 números, y una cabeza de control de 5,8 M de parámetros entrenada sobre las representaciones visuales (reducidas de 1.024 a 256 dimensiones mediante PCA) y el código de instrucción. La red y la receta son idénticas a las del controlador original `shunyaresearch/5.8-M-controller`.
+La red es idéntica a la del controlador original `shunyaresearch/5.8-M-controller` (`code/modeling.py` sin cambios). Recibe features visuales de V-JEPA 2 comprimidas de 1.024 a 256 números mediante PCA (`preprocessing/pca.npz`) y la instrucción de la tarea codificada como un vector de 64 números a partir de estados de Qwen3-8B (`preprocessing/text_pca.npz`), con capas FiLM para condicionar la política a la instrucción. El preprocesado y los pesos están emparejados y no deben mezclarse con los del repositorio original.
 
-La innovación del trabajo no está en la arquitectura, sino en la generación de demostraciones adicionales en simulación a partir de las existentes: (1) reinicios del brazo desde poses desplazadas aleatoriamente con un movimiento de retorno a la trayectoria registrada (463 demostraciones extra en Goal y nuevas demostraciones para las diez tareas de Long), y (2) desplazamiento de objetos hasta 20 cm con la trayectoria del gripper desplazada junto al objeto y su destino, conservando solo ejecuciones exitosas que no derriban otros objetos (923 demostraciones extra en Goal, de 1.787 intentos). No se añadieron datos de robot real ni componentes nuevos al modelo, y el número de pasos de entrenamiento coincide con el original.
+El cambio respecto al original es exclusivamente el aumento de datos en simulación: (1) inicio de brazo, replicando cada demostración grabada desde una pose desplazada aleatoriamente con un movimiento corto de vuelta a la trayectoria, lo que añade 463 demostraciones extra para Goal y nuevas demostraciones para las diez tareas de Long; (2) objetos desplazados, moviendo los objetos sueltos hasta 20 cm y desplazando la trayectoria del gripper junto con el objeto recogido y su destino, conservando solo episodios exitosos que no golpeean otros objetos (923 demostraciones extra para Goal de 1.787 intentos). El número de pasos de entrenamiento coincide con el original, por lo que la mejora procede de los datos. Se entrenaron tres semillas (`pi_rb_0.pt`, `pi_rb_1.pt`, `pi_rb_2.pt`). No se añadieron datos de robot real.
 
 ## Capacidades
 
-- Control robótico de manipulación en simulación sobre tareas LIBERO (suites Goal y Long, 20 tareas en total).
-- Robustez ante posiciones iniciales inusuales del brazo: éxito del 95 % en Goal y del 83 % en Long en el test bloqueado de LIBERO-Plus con inicio de brazo aleatorio.
-- Robustez ante ruido de sensor, cambios de fondo, iluminación y cámara en el benchmark LIBERO-Plus.
-- Seguimiento de instrucciones en lenguaje natural mediante el codificador Qwen3-8B congelado, con las instrucciones leídas tal cual se escriben (sin selector de tarea).
-- No dispone de tool calling, function calling, capacidades de agente multi-paso, visión general ni audio: es exclusivamente un controlador de acciones para un brazo robótico.
-- No compone pares objeto-destino nuevos: ante una petición desconocida ejecuta la tarea conocida más cercana en lugar de rechazarla.
+- Control robótico de manipulación por imitación en simulación para las tareas de LIBERO-Goal y LIBERO-Long (20 tareas en total).
+- Condicionamiento por instrucción en lenguaje natural: la instrucción se lee tal cual con Qwen3-8B (sin selector de tareas) y se codifica a un vector de 64 dimensiones.
+- Robustez ante pose inicial inusual del brazo: 95,0 % en robot-start de LIBERO-Goal frente al 65,3 % del original.
+- Robustez ante desplazamiento de objetos (hasta 20 cm) en tareas de Goal: 66,0 % frente al 59,0 % del original.
+- Robustez ante ruido de sensores: 90,7 % en Goal y 66,0 % en Long.
+- Ejecución de políticas a partir de observaciones visuales procesadas con V-JEPA 2.
+- No es un modelo de lenguaje ni soporta tool calling, agentes, visión general, audio o generación de código: es una política de control de 5,8 M de parámetros.
 
 ## Casos de uso
 
-- Investigación en manipulación robótica simulada: el modelo sirve como línea base reproducible para estudiar cómo la aumentación de demostraciones mejora la robustez sin aumentar el tamaño del modelo, gracias a que se publican los generadores de demostraciones y los resultados por episodio.
-- Evaluación de robustez en LIBERO-Plus: útil para medir el impacto de perturbaciones de inicio de brazo, ruido de sensor, fondo, iluminación, cámara y reformulación de instrucciones sobre un controlador de bajo coste.
-- Desarrollo de pipelines de aumentación de datos en simulación: los scripts `start_pose.py` y `layout.py` incluidos en el repositorio pueden reutilizarse para generar demostraciones adicionales en otras tareas LIBERO, ya que la generación es independiente del modelo.
-- Prototipado de controladores ligeros para entornos con cómputo limitado: con 5,8 M de parámetros entrenados y codificadores congelados, el coste de entrenamiento y de almacenamiento es reducido (el repositorio ocupa 0,1 GB), lo que facilita iterar en una única GPU.
-- Estudio de transferencia sim-a-real como paso previo: el modelo está entrenado solo en simulación y no incluye datos de robot real, por lo que sirve como punto de partida para analizar la brecha antes de invertir en datos reales.
-- Reproducción de experimentos en la nube: los scripts de AWS incluidos permiten replicar el experimento completo en una instancia g5.2xlarge y el test bloqueado en una g6.2xlarge, lo que facilita la verificación independiente de los resultados.
+- Investigación en imitación robótica en simulación: servir como línea base reproducible de 5,8 M de parámetros para estudiar cómo el aumento de datos (inicios de brazo y objetos desplazados) mejora la generalización en LIBERO-Goal y LIBERO-Long sin ampliar el presupuesto de entrenamiento.
+- Evaluación de robustez de políticas: comparar el comportamiento del controlador frente a perturbaciones del benchmark LIBERO-Plus (robot start, objetos movidos, ruido de sensores, fondo, cámara, iluminación y reformulación de instrucciones) usando los resultados por episodio incluidos en `results/`.
+- Prototipado de controladores para brazos manipuladores en entornos simulados: con tan solo 5,8 M de parámetros y un repositorio de 0,1 GB, la política puede ejecutarse en estaciones de trabajo modestas para pruebas de trayectorias de pick-and-place sobre las tareas LIBERO.
+- Estudio de condicionamiento por lenguaje en robótica: integrar el pipeline Qwen3-8B → PCA de 64 dimensiones → capas FiLM para analizar cómo instrucciones en lenguaje natural guían una política visual de pequeño tamaño.
+- Generación de datos sintéticos para entrenamiento robótico: reutilizar los procedimientos de replanteo de poses iniciales y desplazamiento de objetos descritos en la model card para fabricar nuevas demostraciones a partir de grabaciones existentes, filtrando episodios no exitosos.
+- Benchmarking reproducible de técnicas de aumento de datos: comparar directamente contra el controlador original y contra la receta reentrenada por el autor ("our baseline", dentro de 1,5 puntos del original) con tres semillas y estadísticas bootstrap de intervalos de confianza del 95 %.
 
 ## Benchmarks y rendimiento
 
-Resultados en el test bloqueado de LIBERO-Plus (1.400 variantes, 100 por suite y tipo de cambio, media de 3 semillas, porcentaje de éxito):
+Test bloqueado de LIBERO-Plus: 1.400 variantes del paper original (100 por suite y tipo de cambio), ejecutadas una sola vez tras todas las decisiones, 3 semillas de entrenamiento. Porcentaje de éxito. "Original" es el `pi_rb` publicado; "nuestro baseline" es la misma receta reentrenada y evaluada en la misma máquina que Fudōshin.
 
-| Suite / cambio | Original | Baseline propio | Fudōshin |
-|---|---|---|---|
-| Goal: inicio de brazo | 65,3 | 70,3 | 95,0 |
-| Goal: objetos movidos | 59,0 | 58,7 | 66,0 |
-| Goal: ruido de sensor | 85,3 | 84,0 | 90,7 |
-| Goal: fondo | 89,3 | 82,3 | 92,3 |
-| Goal: cámara | 79,3 | 76,0 | 80,3 |
-| Goal: iluminación | 99,3 | 97,7 | 98,3 |
-| Goal: reformulación | 86,7 | 84,0 | 90,3 |
-| **Goal: total** | 79,2 | 77,9 | 86,8 |
-| Long: inicio de brazo | 59,0 | 61,3 | 83,0 |
-| Long: objetos movidos | 60,7 | 64,3 | 59,7 |
-| Long: ruido de sensor | 59,0 | 54,3 | 66,0 |
-| Long: fondo | 54,7 | 52,3 | 58,0 |
-| Long: cámara | 53,7 | 52,3 | 48,7 |
-| Long: iluminación | 78,3 | 73,0 | 79,7 |
-| Long: reformulación | 87,7 | 84,3 | 81,7 |
-| **Long: total** | 64,2 | 62,7 | 67,7 |
-| LIBERO estándar Goal | 97,4 | no disponible | 99,4 |
-| LIBERO estándar Long | 88,6 | no disponible | 87,6 |
+| Cambio | Goal: original | Goal: baseline | Goal: Fudōshin | Long: original | Long: baseline | Long: Fudōshin |
+|---|---|---|---|---|---|---|
+| Robot start | 65,3 | 70,3 | 95,0 | 59,0 | 61,3 | 83,0 |
+| Objetos movidos | 59,0 | 58,7 | 66,0 | 60,7 | 64,3 | 59,7 |
+| Ruido de sensores | 85,3 | 84,0 | 90,7 | 59,0 | 54,3 | 66,0 |
+| Fondo | 89,3 | 82,3 | 92,3 | 54,7 | 52,3 | 58,0 |
+| Cámara | 79,3 | 76,0 | 80,3 | 53,7 | 52,3 | 48,7 |
+| Iluminación | 99,3 | 97,7 | 98,3 | 78,3 | 73,0 | 79,7 |
+| Reformulación | 86,7 | 84,0 | 90,3 | 87,7 | 84,3 | 81,7 |
+| Total | 79,2 | 77,9 | 86,8 | 64,2 | 62,7 | 67,7 |
+| LIBERO estándar (500 inicios oficiales por semilla) | 97,4 | — | 99,4 | 88,6 | — | 87,6 |
 
-Diferencias de Fudōshin frente al original con intervalos de confianza bootstrap al 95 %: inicio de brazo +29,7 en Goal (+22 a +38) y +24,0 en Long (+16 a +32); total +7,6 en Goal (+5,6 a +9,6) y +3,5 en Long (+1,0 a +6,0); objetos movidos +7,0 en Goal (+2 a +12) y sin cambio en Long; ruido de sensor +5,3 en Goal y +7,0 en Long; reformulación en Long −6,0 (−11 a −1); cambios de cámara en Long −5,0 (−12 a +1), no distinguible de cero.
+Diferencias Fudōshin menos original con intervalos bootstrap del 95 % sobre variantes: robot start +29,7 en Goal (+22 a +38) y +24,0 en Long (+16 a +32); total +7,6 en Goal (+5,6 a +9,6) y +3,5 en Long (+1,0 a +6,0); objetos movidos +7,0 en Goal (+2 a +12) y sin cambio en Long; ruido de sensores +5,3 en Goal (+1 a +10) y +7,0 en Long (+1 a +13). Peor en reformulación de Long: −6,0 (−11 a −1). Cambios de cámara en Long: −5,0 (−12 a +1), no claramente distinto de cero.
 
-En escenas de desarrollo (sin solapamiento con el test bloqueado, media de 3 semillas): inicio de brazo 73,5 → 94,2 en Goal (309 escenas) y 61,5 → 81,7 en Long (293 escenas) frente al baseline propio; objetos movidos en un conjunto Goal ampliado (133 escenas) 23,8 → 39,1, y 46,6 → 76,0 si se excluyen las cinco tareas de cuenco.
+Escenas de desarrollo previas al test bloqueado (media de 3 semillas): robot start 73,5 → 94,2 en Goal (309 escenas) y 61,5 → 81,7 en Long (293 escenas) frente a nuestro baseline; objetos movidos en un conjunto Goal ampliado (133 escenas) 23,8 → 39,1, y 46,6 → 76,0 excluyendo las cinco tareas de cuenco.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,1 GB y la cabeza de control tiene 5,8 M de parámetros, pero los codificadores congelados V-JEPA 2 ViT-L y Qwen3-8B dominan el consumo y no se detalla su huella.
-- GPU recomendadas: el autor ejecutó el experimento completo en una instancia AWS g5.2xlarge (GPU NVIDIA A10G) y el test bloqueado en una g6.2xlarge (GPU NVIDIA L4). No se mencionan otras GPU.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: inferencia en PyTorch con los pesos `.pt` y los ficheros `.npz` de preprocesado incluidos; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el modelo es un controlador robótico, no un modelo de lenguaje).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 5,8 M de parámetros en precisión completa (FP32) los pesos ocupan aproximadamente 23 MB, muy por debajo de las GPU actuales, aunque la memoria total depende del extractor de features V-JEPA 2 y de los codificadores de instrucción (Qwen3-8B) usados en preprocesado.
+- GPU recomendadas: no disponible; por tamaño del modelo, cualquier GPU consumer o incluso CPU es suficiente para la red, pero las etapas de codificación (V-JEPA 2 y Qwen3-8B) requieren más memoria y no se especifica su despliegue.
+- Cabe en GPU consumer: sí para la red de control (5,8 M de parámetros); requisitos de V-JEPA 2 y Qwen3-8B no disponibles.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de política); los pesos se distribuyen como ficheros PyTorch `.pt` y el código de modelo en `code/modeling.py`.
+- Latencia y throughput: no disponibles en la información proporcionada. La demo compara el controlador original y Fudōshin a 2x de velocidad en vídeo, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | LIBERO-Plus Goal (total) | LIBERO-Plus Long (total) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Fudōshin-5.8M | 5,8 M (cabeza) | no disponible | 86,8 | 67,7 | MIT | Hugging Face |
-| shunyaresearch/5.8-M-controller (original) | 5,8 M (cabeza) | no disponible | 79,2 | 64,2 | no disponible | Hugging Face |
-| Baseline propio (misma receta, sin aumentación) | 5,8 M (cabeza) | no disponible | 77,9 | 62,7 | no disponible | Resultados en el repositorio de Fudōshin |
+| Modelo | Parametros | Contexto | Rendimiento (LIBERO-Plus) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fudōshin-5.8M (Spinworks) | 5,8 M | no aplica | Goal total 86,8; Long total 67,7; robot start 95,0 / 83,0 | MIT | Hugging Face (`spinworks-tech/fudoshin-5.8m`) |
+| 5.8-M-controller (shunyaresearch) | 5,8 M | no aplica | Goal total 79,2 (original publicado); Long total 64,2; robot start 65,3 / 59,0 | no disponible en la información | Hugging Face (`shunyaresearch/5.8-M-controller`) |
+| Baseline reentrenado por Spinworks (misma receta, sin aumento de datos) | 5,8 M | no aplica | Goal total 77,9; Long total 62,7; robot start 70,3 / 61,3 | no disponible | no se distribuye como repo separado en la información |
 
-No se han encontrado en la información disponible otros controladores comparables de la misma categoría.
+No se han identificado en la información proporcionada otros controladores comparables de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Solo simulación: entrenado y evaluado sobre 20 tareas LIBERO (suites Goal y Long), sin datos de robot real.
-- Los cuencos movidos siguen fallando: en las cinco tareas Goal que recogen un cuenco, el controlador falla todas las escenas de desarrollo con el cuenco desplazado (0 de 65 escenas en todas las versiones probadas); el cuenco queda a unos 34 cm de su posición habitual, probablemente fuera del alcance del brazo con la prensión registrada.
-- Peor rendimiento en instrucciones reformuladas de Long (−6,0 puntos frente al original), sin análisis de causa publicado.
-- Advertencia sobre el conjunto de test: las decisiones de qué corregir se tomaron observando los puntos débiles publicados del artículo original, que provienen de este mismo test bloqueado; no se ajustó ningún hiperparámetro sobre él y se ejecutó una sola vez.
-- No compone pares objeto-destino nuevos y, ante una petición desconocida, ejecuta la tarea conocida más cercana en lugar de rechazarla.
-- Los ficheros de preprocesado (`pca.npz`, `norm.npz`, `text_pca.npz`) pertenecen a estos pesos y no deben mezclarse con los del repositorio original.
-- Licencia MIT: permite uso comercial, pero el modelo no está pensado para aplicaciones de robótica real sin validación adicional.
-- Trabajo independiente de Spinworks, no respaldado por los autores originales.
+- Solo simulación, sobre 20 tareas de LIBERO (Goal y Long); no hay validación en robot real ni en otros entornos.
+- Los cuencos desplazados siguen fallando: en las cinco tareas de Goal que recogen un cuenco, el controlador falla en todas las escenas de desarrollo donde el cuenco se movió (0 de 65 escenas, en todas las versiones probadas), probablemente porque el objeto acaba a unos 34 cm de su sitio habitual, fuera del alcance del brazo con la presa grabada.
+- Peor rendimiento en instrucciones reformuladas de Long (−6,0 puntos, intervalo −11 a −1); el autor no ha investigado la causa.
+- Caveat del conjunto de test: los puntos débiles a corregir (inicio de brazo y disposición de objetos) se identificaron a partir del mismo test bloqueado; no se ajustó ningún hiperparámetro con él y se ejecutó una sola vez, pero el diseño no es estrictamente limpio.
+- Igual que en el original, no compone nuevos pares objeto–destino y, ante una petición desconocida, ejecuta la tarea conocida más cercana en lugar de rechazarla.
+- Licencia MIT: permite uso comercial y modificación, pero la autoría es independiente de los autores originales, que no respaldan este trabajo.
+- No admite tool calling, ni razonamiento multi-paso, ni uso como chatbot: es una política de control específica.
+- Los ficheros de preprocesado (`pca.npz`, `norm.npz`, `text_pca.npz`) están emparejados con estos pesos y no deben mezclarse con los del repositorio original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/spinworks-tech/fudoshin-5.8m
-- Controlador original: https://huggingface.co/shunyaresearch/5.8-M-controller
-- Código de entrenamiento original: https://github.com/ShunyaResearch/frozen-eyes-cheap-hands
-- Codificador visual V-JEPA 2 ViT-L: https://huggingface.co/facebook/vjepa2-vitl-fpc64-256
-- Organización Spinworks: https://huggingface.co/spinworks-tech
+- Hugging Face: https://huggingface.co/spinworks-tech/fudoshin-5.8m
+- Repositorio del controlador original: https://huggingface.co/shunyaresearch/5.8-M-controller
+- Perfil del autor en Hugging Face: https://huggingface.co/spinworks-tech
+- Demo de comparación (GIF y MP4) y resultados por episodio: referenciados dentro del repositorio (rutas `media/fudoshin_vs_original.gif`, `media/fudoshin_vs_original.mp4` y directorio `results/`); URL directa no disponible.

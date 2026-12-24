@@ -2,93 +2,109 @@
 
 ## Resumen
 
-Nexus NER es un modelo de reconocimiento de entidades nombradas (NER) con soporte para entidades anidadas, desarrollado por Sera04 como componente del proyecto Nexus, una plataforma de analitica de noticias y grafos RAG centrada en Kazajistan. El modelo procesa textos en ruso y kazajo (incluidos textos que mezclan ambos idiomas) y detecta entidades en dos capas: una capa interna con personas, organizaciones, lugares e instalaciones, y una capa externa con cargos, leyes y documentos, eventos y productos.
+nexus-ner es un modelo de reconocimiento de entidades nombradas (NER) con soporte de entidades anidadas, desarrollado por el usuario Sera04, y disenado especificamente para un sistema RAG sobre un grafo de conocimiento centrado en noticias de Kazajistan. El modelo procesa textos en ruso y kazajo, ademas de textos que mezclan ambos idiomas, y extrae entidades en dos capas: una capa interna con personas, organizaciones, lugares e instalaciones, y una capa externa con posiciones, leyes y documentos, eventos y productos.
 
-El modelo se construye sobre XLM-RoBERTa large con dos cabezas de clasificacion de tokens, disenadas para resolver el problema del NER anidado (una entidad puede contener otra, como un cargo dentro de una organizacion). Acepta documentos completos mediante ventana deslizante de 512 tokens, lo que permite procesar articulos de noticias y publicaciones completas en una sola pasada. Su relevancia radica en que cubre un nicho poco atendido: NER de alta calidad para kazajo y ruso con anidamiento de entidades, evaluado en benchmarks abiertos como KazNERD, Collection5 y FactRuEval-2016.
+Se basa en XLM-RoBERTa large con dos cabezas de clasificacion de tokens, una por capa, lo que permite detectar entidades solapadas o anidadas en una sola pasada. Acepta documentos completos mediante ventana deslizante de 512 tokens. El modelo no distribuye pesos, codigo ni datos de entrenamiento: la model card solo publica resultados de evaluacion y el registro de desarrollo.
 
-Es importante senalar que el autor no distribuye pesos, codigo ni datos de entrenamiento: la pagina de Hugging Face solo publica resultados y el registro de desarrollo del modelo.
+La relevancia actual radica en sus resultados estrictos F1 sobre benchmarks abiertos en kazajo y ruso, especialmente en KazNERD, Collection5 y FactRuEval-2016, donde alcanza valores altos en persona y lugar y valores mas modestos en organizacion y otros tipos, atribuidos a diferencias de convenciones de anotacion. Es un caso practico de NER para idiomas de bajos recursos y textos de noticias reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa large con dos cabezas de clasificacion de tokens (NER anidado en dos capas) |
-| Parametros totales | no disponible (el modelo base XLM-RoBERTa large tiene aproximadamente 560 M, pero el autor no lo confirma) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | XLM-RoBERTa large con dos cabezas de token-classification para entidades anidadas |
+| Parametros totales | No disponible (base XLM-RoBERTa large, sin desglose publicado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens por ventana deslizante sobre documentos completos |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ruso (ru), kazajo (kk) y textos que mezclan ambos |
-| Licencia | other (sin especificar terminos concretos) |
-| Formato de pesos | no disponible (los pesos no se distribuyen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ruso, kazajo y textos que mezclan ambos |
+| Licencia | Otra (no estándar; pesos no distribuidos) |
+| Formato de pesos | No disponible (el autor indica que no se distribuyen pesos, codigo ni datos) |
+
+Capas de entidades segun la model card:
+
+| Capa | Tipos |
+|---|---|
+| Interna | persona, organizacion, lugar, instalacion |
+| Externa | posicion, ley/documento, evento, producto |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa large y anade dos cabezas de token classification para resolver el NER anidado: la capa interna etiqueta person, organisation, place y facility; la capa externa etiqueta position, law/document, event y product. La inferencia se realiza con ventana deslizante de 512 tokens para cubrir documentos completos (articulos de noticias, publicaciones, comentarios).
+El modelo parte de XLM-RoBERTa large y anade dos cabezas de clasificacion de tokens para resolver NER anidado en una sola pasada: una cabeza detecta la capa interna (persona, organizacion, lugar, instalacion) y la otra la capa externa (posicion, ley/documento, evento, producto). La entrada se segmenta con una ventana deslizante de 512 tokens para cubrir articulos de noticias, publicaciones y comentarios completos.
 
-El entrenamiento combino datos propios del proyecto Nexus (articulos y publicaciones de 2025-2026) con KazNERD mediante etiquetado parcial (partial labels), de modo que el modelo no aprende donde los dos estandares de anotacion discrepan. El autor documenta que el fine-tuning solo con KazNERD producia una ganancia de +14 F1 en el test de KazNERD pero una perdida de 8-16 F1 en su propio conjunto de evaluacion; el entrenamiento conjunto con etiquetas parciales preservo las ganancias en ambos dominios. No se especifica el numero total de tokens de entrenamiento ni si se aplico RLHF/DPO (no aplica en un modelo discriminativo de NER).
+El entrenamiento combino datos propios con KazNERD mediante etiquetas parciales, de modo que el modelo no aprende en los puntos donde las convenciones de anotacion discrepan. El autor documenta que el ajuste fino solo con KazNERD mejoraba +14 F1 en ese test pero degradaba entre 8 y 16 F1 en su propio conjunto de prueba, tanto en la capa simple como en la anidada. Collection5 y FactRuEval-2016 se usaron solo para evaluacion, sin entrenamiento. KazNERD se empleo para evaluacion y como fuente parcial de entrenamiento (persona, lugar, posicion). No se indica el numero total de tokens de entrenamiento ni la composicion detallada del dataset propio. No se menciona uso de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en dos capas anidadas: capa interna (persona, organizacion, lugar, instalacion) y capa externa (cargo, ley/documento, evento, producto).
-- Procesamiento de documentos completos mediante ventana deslizante de 512 tokens.
-- Soporte bilingue ruso-kazajo, incluidos textos que mezclan ambos idiomas.
-- Especializacion en texto periodistico y publicaciones de redes sociales (dominio de noticias).
-- Capacidad de adaptacion a estandares de anotacion distintos mediante entrenamiento con etiquetas parciales.
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de razonamiento extendido (es un modelo exclusivamente de token classification).
+- Reconocimiento de entidades nombradas en ruso y kazajo, incluidos textos que alternan ambos idiomas.
+- NER anidado: deteccion simultanea de dos capas de entidades en una sola pasada.
+- Tipos de entidad: persona, organizacion, lugar, instalacion, posicion, ley o documento, evento y producto.
+- Procesamiento de documentos completos mediante ventana deslizante de 512 tokens, orientado a articulos de noticias, publicaciones y comentarios.
+- Evaluacion publicada con metrica F1 estricta (coincidencia exacta de tipo y limites) y tambien con coincidencias solapadas.
+- Diseñado como capa de extraccion de entidades para un sistema RAG sobre grafo de conocimiento.
+- No se documentan capacidades de generacion de texto, *tool calling*, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Analisis de noticias en Kazajistan: extraccion de personas, organizaciones, lugares y cargos de articulos completos en ruso y kazajo para alimentar pipelines de analitica periodistica.
-- Construccion de grafos de conocimiento: las entidades anidadas (por ejemplo, un cargo dentro de una organizacion, o una ley asociada a un evento) permiten enlazar hechos en un grafo RAG, tal como plantea el proyecto Nexus.
-- Monitorizacion de medios y redes sociales: procesamiento de publicaciones y comentarios para detectar menciones a entidades relevantes en tiempo casi real.
-- Sistemas de alerta temprana: seguimiento de eventos, productos y documentos legales en fuentes de noticias para detectar cambios regulatorios o lanzamientos.
-- Enriquecimiento de bases de datos documentales: indexacion de archivos historicos de noticias con entidades etiquetadas para busqueda semantica.
-- Investigacion en PLN para lenguas turquicas: uso como referencia o baseline en tareas de NER en kazajo, donde los recursos abiertos son escasos.
-- Analisis de discurso politico: extraccion de cargos, personas y organizaciones para estudiar relaciones de poder en medios de comunicacion.
+- Extraccion de entidades para un grafo de conocimiento de noticias: el modelo detecta personas, organizaciones, lugares y entidades de nivel superior en articulos completos, lo que permite construir nodos y relaciones de forma automatizada.
+- Analitica de medios en Kazajistan: con F1 estricto de 97,6 en persona y 87,1 en lugar sobre KazNERD, es adecuado para monitorizar menciones de figuras publicas y ubicaciones en medios en kazajo.
+- Procesamiento de noticias en ruso: sobre Collection5 logra 96,9 en persona y 82,9 en lugar, lo que permite indexar y enlazar entidades en corpus de noticias rusas.
+- Resolucion de entidades anidadas en documentos legales o administrativos: la capa externa reconoce leyes o documentos y posiciones, util para vincular cargos con organizaciones mencionadas en el mismo texto.
+- Enriquecimiento de publicaciones y comentarios para sistemas de recuperacion: la ventana deslizante de 512 tokens permite procesar textos breves de redes sociales y alimentar un indice de entidades.
+- Normalizacion de entidades en flujos de analisis de riesgo reputacional: al detectar organizaciones y eventos en un mismo documento, el modelo facilita la asociacion de senales entre personas y entidades en noticias recientes.
+- Limpieza previa a tareas de enlazado de entidades (entity linking): las etiquetas de tipo y los limites de entidad sirven como entrada para fases posteriores de desambiguacion y vinculacion a bases de conocimiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (F1 estricto, es decir, coincidencia exacta de tipo y limites):
+Resultados publicados en la model card con F1 estricto (un acierto solo cuenta si coinciden tipo y limites exactos):
 
-| Benchmark | Idioma | Person | Organisation | Place | Todos los tipos reportados |
+| Benchmark | Idioma | Persona | Organizacion | Lugar | Todos los tipos reportados |
 |---|---|---:|---:|---:|---:|
-| KazNERD (test) | kk | 97.6 | 72.5 | 87.1 | 84.7 (8 tipos) |
-| Collection5 | ru | 96.9 | 69.2 | 82.9 | 84.1 |
-| FactRuEval-2016 (test) | ru | 94.8 | 64.4 | 86.1 | 80.1 |
+| KazNERD test | kk | 97,6 | 72,5 | 87,1 | 84,7 (8 tipos) |
+| Collection5 | ru | 96,9 | 69,2 | 82,9 | 84,1 |
+| FactRuEval-2016 test | ru | 94,8 | 64,4 | 86,1 | 80,1 |
 
-Notas del autor: el modelo no se entreno con Collection5 ni FactRuEval, y KazNERD se uso solo para person/place/position. Con coincidencia de solapamiento, el F1 es 91.9 en Collection5 y 89.6 en KazNERD. Entrenado bajo las reglas de anotacion de KazNERD, el modelo iguala al modelo publico de los autores de KazNERD (`yeshpanovrustem/xlm-roberta-large-kaznerd`) con 96.2 frente a 96.2 de F1 estricto en los 8 tipos compartidos.
+Datos adicionales publicados:
+
+| Comparacion | Resultado |
+|---|---|
+| F1 con coincidencias solapadas, Collection5 | 91,9 |
+| F1 con coincidencias solapadas, KazNERD | 89,6 |
+| F1 estricto en KazNERD (8 tipos compartidos) frente a `yeshpanovrustem/xlm-roberta-large-kaznerd`, entrenado con las mismas reglas | 96,2 frente a 96,2 |
+| Discrepancias revisadas en el test de KazNERD | 281; el referente correcto en 189 casos; 65 anotaciones corregidas (aprox. 1,3 % de 5106 entidades) |
+| Inconsistencia de etiquetas en KazNERD para entidades frecuentes | 0,2 % en personas, 0,6 % en ciudades |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un XLM-RoBERTa large (aproximadamente 560 M de parametros) en FP32 ocupa alrededor de 2,2 GB de pesos; en FP16 alrededor de 1,1 GB. La VRAM total depende del tamano de batch y de la ventana de 512 tokens.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU con al menos 4-8 GB de VRAM deberia ser suficiente para inferencia en FP16, incluidas RTX 3060, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer con 4 GB o mas de VRAM, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: no disponibles, ya que los pesos no se distribuyen. En caso de disponer de ellos, seria compatible con frameworks de token classification como Hugging Face Transformers, vLLM o TGI, pero no hay confirmacion.
-- Latencia y throughput estimados: no disponible.
+- No se publican pesos, por lo que no se puede ejecutar inferencia localmente con esta version; todos los requisitos son estimaciones basadas en XLM-RoBERTa large y no estan confirmados por el autor.
+- VRAM estimada para inferencia en precision completa o fp16: aproximadamente 1,1 a 2,2 GB de memoria para los parametros (XLM-RoBERTa large ronda los 560 millones de parametros), mas memoria de activaciones escalada con el tamano de lote y la longitud de secuencia.
+- GPU recomendadas: una GPU consumer con 8 GB o mas (por ejemplo, RTX 3060, RTX 4070, RTX 4090) es suficiente para inferencia en secuencias de 512 tokens; para lotes grandes o despliegues con alta concurrencia se recomienda A100 o H100.
+- Cabe en GPU consumer: si, segun la estimacion anterior, aunque no verificable por falta de pesos publicados.
+- Opciones de despliegue: no disponibles en el repositorio actual porque no se distribuyen pesos ni codigo; los formatos compatibles no estan confirmados.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento NER | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nexus NER (Sera04) | XLM-RoBERTa large (aprox. 560 M) | 512 tokens (ventana deslizante) | 84.7 F1 estricto en KazNERD; 84.1 en Collection5; 80.1 en FactRuEval | other | Pesos no distribuidos |
-| `yeshpanovrustem/xlm-roberta-large-kaznerd` | XLM-RoBERTa large | 512 tokens | 96.2 F1 estricto en los 8 tipos compartidos de KazNERD (segun comparativa del autor) | no disponible | Pesos publicos en Hugging Face |
-| Modelos NER rusos basados en XLM-R o ruBERT | Variable | 512 tokens | No disponible en la informacion proporcionada | Variable | Publicos en Hugging Face |
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad de pesos |
+|---|---|---:|---:|---|---|---|
+| nexus-ner (Sera04) | XLM-RoBERTa large, doble cabeza NER anidado | No disponible | 512 tokens | F1 estricto 84,7 en KazNERD, 84,1 en Collection5, 80,1 en FactRuEval-2016 | Otra | No distribuidos |
+| `yeshpanovrustem/xlm-roberta-large-kaznerd` | XLM-RoBERTa large, cabeza NER | ~560 millones (no confirmado en la model card de nexus-ner) | No disponible | 96,2 F1 estricto en 8 tipos compartidos de KazNERD, segun la comparacion del autor | No disponible en la informacion proporcionada | Disponible en Hugging Face, segun el enlace de la model card |
 
-La comparativa se limita a los datos aportados por el autor; no se dispone de informacion sobre otros modelos comparables en kazajo o ruso con NER anidado.
+No se identifican en la informacion proporcionada otros modelos comparables de NER anidado para kazajo y ruso.
 
 ## Limitaciones y advertencias
 
-- Los pesos, el codigo y los datos de entrenamiento no se distribuyen: el modelo no es utilizable en produccion por terceros, solo se publican resultados.
-- La licencia es "other" sin terminos concretos, por lo que no se puede determinar si el uso comercial estaria permitido.
-- El rendimiento en organizaciones, leyes y productos es inferior (F1 estricto entre 64 y 72), en parte por diferencias de estandar de anotacion, no solo por errores del modelo.
-- El modelo esta especializado en texto periodistico y publicaciones de 2025-2026; su rendimiento en otros dominios (texto clinico, legal, tecnico) no esta evaluado.
-- La ventana de 512 tokens con solapamiento puede introducir errores en entidades que cruzan los limites de ventana.
-- No se han documentado sesgos especificos, pero al entrenarse con noticias de Kazajistan podria reflejar sesgos de las fuentes utilizadas.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si puede haber falsos positivos o etiquetas incorrectas en entidades ambiguas.
-- El modelo no cubre otros idiomas distintos del ruso y el kazajo, ni tareas distintas de NER.
+- No se publican pesos, codigo ni datos de entrenamiento: el modelo no es utilizable en produccion por terceros en el estado actual.
+- La licencia es "other" sin terminos detallados en la informacion disponible; no se puede confirmar si se permite uso comercial.
+- Se ha entrenado unicamente con textos de noticias y publicaciones, especialmente de Kazajistan; el rendimiento fuera de ese dominio no esta documentado.
+- Los resultados en organizacion, leyes y productos son inferiores a los de persona y lugar, en parte por diferencias de convenciones de anotacion; conviene validar con un conjunto propio antes de usarlo.
+- El NER no genera texto: no hay riesgo de alucinacion entendido como generacion libre, pero si de etiquetado incorrecto de limites o tipos de entidad.
+- El rendimiento depende de la segmentacion en ventanas de 512 tokens; entidades que cruzan el limite de la ventana pueden quedar mal etiquetadas.
+- No se documentan pruebas de sesgo ni evaluaciones en dominios distintos al periodistico.
+- La informacion sobre cuantizacion, formato de pesos y requisitos exactos de despliegue no esta disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sera04/nexus-ner
-- KazNERD (repositorio): https://github.com/IS2AI/KazNERD
+- Paper de KazNERD (LREC 2022, CC BY 4.0): https://github.com/IS2AI/KazNERD
 - Modelo de referencia de los autores de KazNERD: https://huggingface.co/yeshpanovrustem/xlm-roberta-large-kaznerd

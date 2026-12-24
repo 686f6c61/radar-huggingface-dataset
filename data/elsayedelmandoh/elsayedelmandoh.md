@@ -2,83 +2,89 @@
 
 ## Resumen
 
-La ficha corresponde al repositorio de Hugging Face `elsayedelmandoh/elsayedelmandoh`, publicado por el ingeniero de IA Elsayed Elmandoh. No se trata de un modelo de lenguaje con pesos publicados, sino de una página de perfil que agrupa la presentación del autor y un índice de sus modelos. El repositorio tiene un tamaño de 0,0 GB, no declara pipeline, licencia ni idiomas, y registra 0 descargas y 0 "likes" en el momento de la consulta.
+El repositorio `elsayedelmandoh/elsayedelmandoh` no es un modelo de inteligencia artificial, sino una model card de tipo perfil personal publicada en Hugging Face por el ingeniero Elsayed Elmandoh. El repositorio no contiene pesos, tokenizador ni configuración de arquitectura: su tamaño es de 0.0 GB y la única etiqueta relevante es `profile`, junto con la licencia MIT.
 
-El contenido de la model card describe la trayectoria del autor (MSc en Inteligencia Artificial y Ciencia de Datos por Queen's University, 2026; BSc en Inteligencia Artificial por la Egyptian Russian University, 2024) y enlaza a tres modelos independientes: un clasificador de desastres en tuits, un clasificador de emociones en texto y un sistema ligero de reconocimiento de emociones en voz. Ninguno de ellos es el objeto de este repositorio, que actúa únicamente como punto de entrada.
+El contenido del README describe la trayectoria del autor (MSc en Inteligencia Artificial y Ciencia de Datos por Queen's University, 2026, y BSc en Inteligencia Artificial por la Egyptian Russian University, 2024) y actúa como índice de los modelos que ha publicado por separado en la misma plataforma: un clasificador de desastres en tuits, un clasificador de emociones en texto, un sistema ligero de reconocimiento de emociones en voz y un `distilgpt2` ajustado con diálogos de soporte de Ubuntu.
 
-Su relevancia es documental: permite localizar los modelos reales del autor y sus métricas declaradas, pero no ofrece artefactos descargables ni especificaciones técnicas propias. Cualquier evaluación técnica debe hacerse sobre los repositorios enlazados, no sobre este.
+Su relevancia es documental: sirve como punto de entrada al catálogo de modelos del autor y muestra las métricas declaradas de cada uno, pero no debe tratarse como un artefacto desplegable ni evaluarse como modelo. Cualquier ficha técnica de un modelo concreto debe remitirse a los repositorios enlazados en la sección de enlaces.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio es una página de perfil, no un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (la card menciona que el autor trabaja en árabe e inglés, pero no declara idiomas del repositorio) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (tamaño del repo: 0,0 GB) |
+| Arquitectura | No disponible (el repositorio es una model card de perfil, no un modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (el autor indica que trabaja en arabe e ingles, pero no es una especificacion del repositorio) |
+| Licencia | MIT |
+| Formato de pesos | No disponible (el repositorio no contiene pesos; tamano 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura que describir: el repositorio no contiene pesos ni código de inferencia, solo una model card con texto e imagen de perfil (`portrait.jpg`). No se declara ningún proceso de entrenamiento, dataset, número de tokens, técnica de alineación (RLHF, DPO) ni innovación técnica asociada a este repositorio.
+No hay arquitectura que describir: el repositorio `elsayedelmandoh/elsayedelmandoh` contiene únicamente una model card con etiqueta `profile`, una imagen de retrato (`portrait.jpg`) y enlaces externos. No se publican pesos, configuración de transformer, tokenizador ni datos de entrenamiento asociados a este identificador.
 
-La model card sí documenta, de forma agregada, los modelos que el autor mantiene en otros repositorios: un clasificador de desastres en tuits con 84,6 % de exactitud y F1 de 0,843 sobre 1.737 tuits de validación; un clasificador de emociones en texto con 94,6 % de exactitud en 186 filas de test; y un reconocimiento de emociones en voz con 132.000 parámetros y 66,5 % en hablantes no vistos. Son datos de terceros respecto a este repositorio y no se pueden verificar desde aquí.
+La información de entrenamiento disponible corresponde a los modelos enlazados desde el perfil, no a este repositorio. Según la model card, cada uno se entrenó en un cuaderno propio y se publicó con pesos, código de carga y métricas: `twitter-disaster-classifier` (84.6 % de exactitud y F1 de 0.843 sobre 1.737 tuits reservados), `text-emotion-classifier` (94.6 % de exactitud en test sobre 186 filas), `lightweight-speech-emotion-recognition-on-open-datasets` (66.5 % con hablantes no vistos, 132k parámetros, inferencia en CPU) y `distilgpt2-ubuntu-dialogues` (perplejidad en hold-out reducida de 155.07 a 80.47 en 400 pasos). No se especifica en esta ficha el uso de RLHF, DPO ni composición detallada de los datasets de esos modelos.
 
 ## Capacidades
 
-- El repositorio no expone capacidades de inferencia: no hay pipeline declarado, ni pesos, ni API.
-- No hay soporte de generación de texto, razonamiento, código, matemáticas ni visión en este repositorio.
-- No hay soporte de tool calling ni function calling.
-- No hay soporte de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingües del repositorio; la card solo indica que el autor trabaja en árabe e inglés.
-- La única función práctica del repositorio es actuar como índice y presentación de los modelos del autor.
+- El repositorio no ofrece capacidades de inferencia: no hay pesos, no hay pipeline declarado y no es ejecutable como modelo.
+- Funciona como índice navegable del catálogo de modelos del autor, con enlaces directos a cada repositorio.
+- Resume en una tabla el propósito y la métrica principal declarada de cada modelo publicado.
+- Enlaza el código de carga y entrenamiento alojado en GitHub para cada modelo.
+- Proporciona enlaces de contacto profesional (web personal, GitHub, LinkedIn y Kaggle).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento, porque no es un modelo.
 
 ## Casos de uso
 
-- Localizar los modelos reales del autor: la card enlaza a `twitter-disaster-classifier`, `text-emotion-classifier` y `lightweight-speech-emotion-recognition-on-open-datasets`, que son los artefactos evaluables.
-- Consultar métricas declaradas antes de descargar: la tabla de la card resume exactitud y F1 de cada modelo, útil para descartar candidatos sin clonar repositorios.
-- Seguimiento de autoría y contacto profesional: los enlaces a web personal, GitHub, LinkedIn y Kaggle permiten verificar el perfil y el código asociado.
-- Reutilización de código de carga: la card indica que cada modelo se publica con el código que lo carga, accesible desde su repositorio de GitHub.
-- Referencia para proyectos de clasificación de texto corto en redes sociales: los modelos enlazados cubren desastres y emociones, dos tareas frecuentes en análisis de redes.
-- Referencia para despliegue en CPU: el modelo de emociones en voz se presenta con 132.000 parámetros y evaluación en CPU, lo que sirve como punto de partida para prototipos de bajo coste.
-- Documentación de reproducibilidad: la card afirma que cada modelo incluye los números que produjo la ejecución, lo que facilita comparar resultados propios con los publicados.
+- Localizar rápidamente los modelos publicados por el autor: la tabla del README permite identificar en una sola vista qué repositorio cubre clasificación de desastres, emoción en texto, emoción en voz o generación de diálogos.
+- Evaluar la trazabilidad de resultados: cada entrada incluye una métrica concreta y el conjunto de evaluación, lo que facilita decidir qué repositorio inspeccionar en profundidad antes de descargar pesos.
+- Punto de partida para replicar experimentos: los enlaces a GitHub permiten acceder al cuaderno y al código de carga asociado a cada modelo.
+- Directorio de contacto profesional: útil para colaboraciones de investigación en recuperación híbrida, agentes LLM y ajuste fino de modelos pequeños en árabe e inglés.
+- Referencia de formatos de publicación: sirve como ejemplo de model card de perfil con licencia MIT y metadatos mínimos para quien documente su propio catálogo en Hugging Face.
+- Monitorización de actividad del autor: al tratarse de un repositorio actualizado (18 de diciembre de 2026), puede seguirse para detectar nuevos modelos enlazados desde el perfil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este repositorio. La model card incluye métricas de los modelos enlazados, que se recogen a continuación como referencia, no como rendimiento de este repositorio:
+No se han publicado resultados de benchmarks en la informacion disponible para este repositorio. Las cifras que aparecen en la model card pertenecen a modelos distintos, enlazados desde el perfil, y se recogen a continuación únicamente como referencia declarada por el autor:
 
-| Modelo enlazado | Metrica declarada | Conjunto de evaluacion |
+| Modelo enlazado | Tarea | Metrica declarada |
 |---|---|---|
-| twitter-disaster-classifier | 84,6 % accuracy, F1 0,843 | 1.737 tuits retenidos |
-| text-emotion-classifier | 94,6 % accuracy | 186 filas de test |
-| lightweight-speech-emotion-recognition-on-open-datasets | 66,5 % accuracy | hablantes no vistos, 132.000 parametros |
-
-No hay comparación con modelos similares en la información disponible.
+| twitter-disaster-classifier | Clasificacion de desastres en tuits | 84.6 % accuracy, F1 0.843 (1.737 tuits reservados) |
+| text-emotion-classifier | Sentimiento en tres clases sobre texto corto | 94.6 % accuracy en test (186 filas) |
+| lightweight-speech-emotion-recognition-on-open-datasets | Seis emociones en clips de 4 s, en CPU | 66.5 % con hablantes no vistos, 132k parametros |
+| distilgpt2-ubuntu-dialogues | Generacion de dialogos de soporte | Perplejidad en hold-out de 155.07 a 80.47 en 400 pasos |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible; el repositorio no contiene pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no aplica a este repositorio. El modelo enlazado de emociones en voz se describe como ejecutable en CPU con 132.000 parámetros.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para este repositorio.
+- VRAM para inferencia: no aplica; el repositorio no contiene pesos ni modelo ejecutable.
+- GPU recomendadas: no disponibles para este repositorio.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue: no disponibles; no hay artefacto que servir en vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 0.0 GB, por lo que su descarga es trivial y solo contiene texto e imagen.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no hay alternativas comparables de la misma categoría en la información proporcionada.
+No existen modelos comparables en sentido estricto, ya que el repositorio es un perfil y no un modelo. Como referencia del mismo autor, los repositorios que sí publican pesos son:
+
+| Repositorio | Tipo | Metrica declarada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| elsayedelmandoh/elsayedelmandoh | Perfil (sin pesos, 0.0 GB) | No aplica | MIT | Publico en Hugging Face |
+| twitter-disaster-classifier | Clasificador de texto | 84.6 % accuracy, F1 0.843 | No disponible en esta ficha | Publico en Hugging Face |
+| text-emotion-classifier | Clasificador de sentimiento (3 clases) | 94.6 % accuracy (186 filas) | No disponible en esta ficha | Publico en Hugging Face |
+| lightweight-speech-emotion-recognition-on-open-datasets | Clasificador de emociones en voz (132k parametros) | 66.5 % con hablantes no vistos | No disponible en esta ficha | Publico en Hugging Face |
+| distilgpt2-ubuntu-dialogues | Modelo de lenguaje (distilgpt2 ajustado) | Perplejidad 80.47 en hold-out | No disponible en esta ficha | Publico en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni pipeline; no debe tratarse como un modelo desplegable.
-- Licencia no declarada: no hay autorización explícita de uso comercial ni de redistribución.
-- Idiomas no declarados a nivel de repositorio; la mención a árabe e inglés en la card se refiere al trabajo del autor, no a un modelo concreto.
-- Las métricas de la card pertenecen a otros repositorios y no se han verificado en esta consulta; además, dos de ellas se calculan sobre conjuntos de evaluación pequeños (186 filas en el clasificador de emociones), lo que limita su generalización.
-- Cero descargas y cero "likes" indican ausencia de validación por parte de la comunidad en el momento de la consulta.
-- La fecha de creación y actualización registrada (2026-12-18) debe tomarse con cautela como metadato de la plataforma.
-- No hay información sobre sesgos, riesgo de alucinación ni restricciones de contexto porque no hay modelo asociado.
+- No es un modelo: intentar cargarlo con `AutoModel` o `pipeline` fallará por ausencia de pesos y de configuración.
+- Las métricas citadas en el README corresponden a otros repositorios y no están verificadas en esta ficha; provienen de la declaración del autor.
+- Los tamaños de evaluación son reducidos en varios casos (186 filas en el clasificador de emoción), lo que limita la generalización de las cifras.
+- No se especifican idiomas ni dominios cubiertos por el repositorio; la mención a árabe e inglés en el texto es una descripción del trabajo del autor, no una especificación técnica.
+- La licencia MIT del repositorio cubre el contenido de la model card; las condiciones de los modelos enlazados deben consultarse en cada uno de sus repositorios.
+- El repositorio no declara pipeline ni metadatos de inferencia, por lo que no debe integrarse en pipelines automatizados de descubrimiento de modelos sin filtrar por la etiqueta `profile`.
 
 ## Enlaces
 
@@ -86,6 +92,7 @@ No disponible. El repositorio no es un modelo y no hay alternativas comparables 
 - Modelo twitter-disaster-classifier: https://huggingface.co/elsayedelmandoh/twitter-disaster-classifier
 - Modelo text-emotion-classifier: https://huggingface.co/elsayedelmandoh/text-emotion-classifier
 - Modelo lightweight-speech-emotion-recognition-on-open-datasets: https://huggingface.co/elsayedelmandoh/lightweight-speech-emotion-recognition-on-open-datasets
+- Modelo distilgpt2-ubuntu-dialogues: https://huggingface.co/elsayedelmandoh/distilgpt2-ubuntu-dialogues
 - Web personal: https://elsayedelmandoh.github.io/
 - GitHub: https://github.com/elsayedelmandoh
 - LinkedIn: https://www.linkedin.com/in/elsayed-elmandoh-b5849a1b8/

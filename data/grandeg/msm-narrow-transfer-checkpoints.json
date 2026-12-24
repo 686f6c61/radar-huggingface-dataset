@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "grandeG/msm-narrow-transfer-checkpoints",
+  "slug": "grandeg-msm-narrow-transfer-checkpoints",
+  "author": "grandeG",
+  "url": "https://huggingface.co/grandeG/msm-narrow-transfer-checkpoints",
+  "created_at": "2026-12-23T06:34:28.000Z",
+  "updated_at": "2026-12-24T05:18:52.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "alignment",
+    "en",
+    "base_model:Qwen/Qwen2.5-7B",
+    "base_model:adapter:Qwen/Qwen2.5-7B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 49205552752,
+  "storage_human": "49.2 GB",
+  "context_length": null,
+  "base_model": "meta-llama/Llama-3.1-8B, Qwen/Qwen2.5-7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

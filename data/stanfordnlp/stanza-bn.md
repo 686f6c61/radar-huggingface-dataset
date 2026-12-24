@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Stanza-bn es el paquete de modelos lingüísticos de Stanza para el bengalí (código ISO `bn`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades, con modelos de estado del arte para decenas de idiomas. Este repositorio concreto contiene el conjunto de modelos entrenados para el procesamiento del bengalí.
+Stanza para bengalí (`stanfordnlp/stanza-bn`) es el paquete de modelos lingüísticos que el proyecto Stanza, desarrollado por el Stanford NLP Group, publica para el procesamiento del bengalí (código ISO 639-1 `bn`). No es un modelo generativo, sino un conjunto de anotadores de análisis lingüístico que cubren desde la tokenización y el etiquetado morfosintáctico hasta la segmentación de frases y el reconocimiento de entidades nombradas. Se distribuye con la etiqueta `token-classification` y se consume a través de la librería Python `stanza`, que descarga los pesos automáticamente al pedir el idioma `bn`.
 
-El modelo se distribuye a través de la librería `stanza` y se enmarca en la pipeline de `token-classification` de Hugging Face. No se trata de un modelo generativo de lenguaje, sino de una colección de componentes de anotación lingüística (segmentación de frases y palabras, etiquetado POS, lematización, análisis de dependencias y reconocimiento de entidades nombradas) que se ejecutan de forma secuencial sobre texto en bengalí.
+El repositorio corresponde a la versión de modelo 1.16.0, etiquetada como `v1.16.0`, y fue regenerado el 20 de diciembre de 2026 mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. Su tamaño es de aproximadamente 0,1 GB, lo que lo hace viable en CPU y en tarjetas gráficas de gama media para procesamiento por lotes.
 
-La versión empaquetada es la 1.16.0, etiquetada como `v1.16.0` en el repositorio, con licencia Apache 2.0. El tamaño del repositorio es de 0.0 GB según los metadatos de Hugging Face, lo que sugiere que los pesos se descargan de forma dinámica desde los servidores de Stanza en lugar de alojarse íntegramente en el hub. Es relevante para cualquier pipeline de PLN que necesite análisis morfosintáctico y de entidades en bengalí con una herramienta mantenida y de referencia académica.
+Su relevancia práctica radica en que ofrece una cadena de análisis lingüístico completa para un idioma de bajos recursos como el bengalí bajo licencia Apache 2.0, lo que permite integrarlo en pipelines de NLP sin restricciones de uso comercial y con un coste de despliegue mínimo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenización, POS, lematización, dependencias y NER); arquitectura interna no detallada en la información disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bengalí (bn) |
+| Arquitectura | No disponible en la model card; Stanza emplea habitualmente redes neuronales recurrentes y transformers según la tarea del pipeline |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Bengalí (`bn`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (distribución mediante la librería `stanza`; el repositorio de Hugging Face figura con 0.0 GB) |
+| Formato de pesos | Pesos propios de Stanza, gestionados y descargados por la librería `stanza` (versión reducida en el repo, ~0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que encadena varios componentes neuronales: un tokenizador y segmentador de frases, un etiquetador de partes de la oración (POS), un lematizador, un analizador de dependencias y un reconocimiento de entidades nombradas (NER). Cada componente se entrena de forma independiente sobre corpus anotados del idioma correspondiente. La model card no detalla la arquitectura interna concreta (tipo de red, dimensiones, número de capas) ni el volumen o composición exacta de los datos de entrenamiento para el bengalí.
+La model card no publica detalles de arquitectura ni de datos de entrenamiento: se limita a indicar que Stanza es una colección de herramientas para el análisis lingüístico de múltiples idiomas, con soporte para tokenización, análisis sintáctico y reconocimiento de entidades desde texto en bruto. El paquete se expone como `library_name: stanza` y `pipeline: token-classification`, lo que indica que el artefacto cubre tareas de etiquetado de tokens dentro del pipeline de Stanza.
 
-La información disponible tampoco especifica si se emplearon técnicas de ajuste como RLHF o DPO, ni innovaciones de decodificación. El modelo se publica como versión 1.16.0 y la tarjeta indica que el repositorio y la ficha se generaron automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que implica que los detalles técnicos pormenorizados deben consultarse en la documentación y el repositorio principal de Stanza.
+No hay en la información disponible datos sobre número de tokens de entrenamiento, composición del corpus, uso de RLHF/DPO ni innovaciones técnicas concretas. El versionado del modelo (1.16.0) y la regeneración automática mediante `hugging_stanza.py` indican que los pesos se mantienen sincronizados con las releases del proyecto principal, no que se documenten cambios arquitectónicos en esta ficha.
 
 ## Capacidades
 
-- Segmentación de texto en frases y tokens para bengalí.
-- Etiquetado de partes de la oración (POS tagging).
-- Lematización de tokens en bengalí.
-- Análisis de dependencias sintácticas (parseo).
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto crudo de extremo a extremo mediante la pipeline de Stanza.
-- Integración con la librería `stanza` y con el ecosistema de Hugging Face bajo la tarea `token-classification`.
-- Capacidades multilingües: limitadas al bengalí en este repositorio (existen paquetes equivalentes para otros idiomas).
+- Análisis morfosintáctico del bengalí: etiquetado de partes de la oración (POS) y rasgos morfológicos (UFeat) a nivel de token.
+- Segmentación y tokenización de texto bengalí en bruto.
+- Reconocimiento de entidades nombradas (NER) dentro del pipeline `token-classification`.
+- Análisis sintáctico de dependencias, como parte de la cadena de procesamiento de Stanza para el idioma.
+- Anotación sobre texto no normalizado, apta para documentos reales del idioma.
+- Ejecución tanto en CPU como en GPU mediante la librería `stanza`, con descarga automática de recursos.
+- No dispone de generación de texto, razonamiento, tool calling, modo pensamiento ni capacidades multimodales (visión o audio).
 
 ## Casos de uso
 
-- Análisis morfosintáctico de corpus en bengalí: permite obtener POS, lemas y árboles de dependencias para investigaciones lingüísticas y construcción de treebanks.
-- Extracción de entidades nombradas: útil para tareas de extracción de información (personas, organizaciones, lugares) en documentos en bengalí, como noticias o informes.
-- Preprocesamiento para pipelines de PLN: la tokenización y el etiquetado POS sirven como etapa previa para modelos de clasificación, traducción o búsqueda en bengalí.
-- Indexación y búsqueda semántica: la lematización y el análisis de dependencias mejoran la normalización de términos antes de indexar contenido en bengalí.
-- Anotación asistida de corpus: acelera el etiquetado manual en proyectos de anotación lingüística al preetiquetar texto con POS y NER.
-- Análisis de sentimiento y minería de opiniones: el parseo de dependencias facilita la extracción de relaciones sujeto-predicado en reseñas y redes sociales en bengalí.
-- Construcción de asistentes o sistemas de respuesta sobre documentos en bengalí: el análisis lingüístico previo mejora la comprensión de consultas y la extracción de respuestas.
+- Extracción de entidades en prensa bengalí: se aplica NER y POS sobre artículos para construir índices de personas, organizaciones y lugares; el tamaño reducido del paquete permite procesar corpus completos en CPU.
+- Normalización y tokenización de corpus para investigación: generación de anotaciones lingüísticas de referencia para estudios de lingüística computacional en bengalí.
+- Enriquecimiento de índices de búsqueda: anotación de términos con lema, POS y entidades para mejorar la recuperación sobre documentos bengalíes.
+- Análisis de dependencias para extracción de relaciones: la cadena de parsing permite identificar sujetos, objetos y modificadores en oraciones bengalíes.
+- Procesamiento por lotes de archivística digital: tratamiento de colecciones de texto bengalí con un coste de infraestructura bajo y sin tarjetas de gama alta.
+- Pipelines de anonimización: detección de nombres y organizaciones mediante NER para ofuscar datos personales en documentos.
+- Investigación sobre idiomas de bajos recursos: línea base reproducible y con licencia permisiva para comparar técnicas en bengalí.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un pipeline de modelos de anotación de tamaño moderado, es probable que quepa en GPU de consumo, aunque no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente sí para los componentes individuales, pero sin datos oficiales.
-- Opciones de despliegue: librería `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponible.
+- Tamaño del repo de aproximadamente 0,1 GB: cabe ampliamente en memoria de CPU y en VRAM de cualquier GPU moderna.
+- Inferencia en CPU viable para procesamiento por lotes; Stanza ofrece la opción `use_gpu` para acelerar cuando hay GPU.
+- Compatible con GPUs de consumo (por ejemplo, series RTX 30xx y 40xx) y con GPUs de centro de datos como A100 o H100, aunque el paquete no las necesita para funcionar.
+- Despliegue mediante la librería `stanza`, que gestiona la descarga de pesos; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lengu­aje generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Licencia | Contexto | Parámetros | Disponibilidad |
-|---|---|---|---|---|---|---|
-| stanfordnlp/stanza-bn | Bengalí (bn) | Tokenización, POS, lematización, dependencias, NER | Apache 2.0 | no disponible | no disponible | Hugging Face / librería stanza |
-| spaCy (modelos para bengalí) | Bengalí | Tokenización, POS, NER | MIT (librería); modelos con licencias propias | no disponible | no disponible | spaCy / GitHub |
-| Stanza (otros idiomas, p. ej. stanza-hi) | Hindi (hi) | Pipeline lingüístico completo | Apache 2.0 | no disponible | no disponible | Hugging Face / librería stanza |
+| Modelo | Idioma | Tipo de tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-bn (este) | Bengalí (`bn`) | Análisis lingüístico y etiquetado de tokens | Apache 2.0 | Hugging Face y librería Stanza |
+| Modelos de Stanza para otros idiomas (por ejemplo, `stanza-en`, `stanza-hi`) | Inglés, hindi y otros | Mismo pipeline de análisis | Apache 2.0 | Hugging Face y librería Stanza |
+| Otros paquetes de NLP para bengalí (por ejemplo, pipelines de spaCy o NLTK) | Bengalí | Tokenización, POS, NER | Variable según el recurso | No disponible en la información proporcionada |
 
-La comparación con alternativas específicas para bengalí es limitada porque no se dispone de datos de rendimiento ni de parámetros en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para bengalí; no debe esperarse un rendimiento adecuado en otros idiomas.
-- Al ser un pipeline de anotación y no un modelo generativo, no produce texto libre ni responde a instrucciones.
-- No se dispone de información sobre sesgos específicos del corpus de entrenamiento en bengalí.
-- Riesgo de errores en la anotación (POS, dependencias, NER) en dominios alejados de los datos de entrenamiento, como texto técnico o dialectal.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus subyacentes empleados en el entrenamiento, que no se detallan en la model card.
-- El repositorio de Hugging Face figura con 0.0 GB, por lo que los pesos podrían descargarse desde servidores externos; verificar la disponibilidad y la integridad en producción.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta la planificación de despliegues a gran escala.
+- La model card no documenta sesgos conocidos del modelo en bengalí; el corpus de entrenamiento utilizó probablemente fuentes heterogéneas, lo que puede introducir sesgos propios del texto de origen.
+- Al tratarse de un etiquetador supervisado, puede alucinar anotaciones (por ejemplo, entidades mal clasificadas) sobre dominios no representados en sus datos de entrenamiento.
+- El soporte lingüístico se limita al bengalí y al conjunto de tareas que Stanza define para ese idioma; no es un modelo multilingüe.
+- No se ha confirmado en la documentación disponible el número de tokens de contexto que procesa la cadena de anotación.
+- Licencia Apache 2.0: permite uso comercial, redistribución y modificación con atribución y avisos, sin restricciones de uso por campo.
+- Sin métricas publicadas de precisión, recall o F1: antes de llevarlo a producción conviene evaluarlo con un corpus anotado propio.
+- La versión 1.16.0 fue regenerada automáticamente al actualizar Stanza; conviene fijar la versión del paquete `stanza` para reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-bn
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Sitio de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de generación de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models

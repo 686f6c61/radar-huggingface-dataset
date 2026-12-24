@@ -5,7 +5,7 @@
   "author": "anatolicvs",
   "url": "https://huggingface.co/anatolicvs/asimov-1-velocity-ppo",
   "created_at": "2026-12-23T02:43:39.000Z",
-  "updated_at": "2026-12-23T02:43:48.000Z",
+  "updated_at": "2026-12-23T04:08:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",

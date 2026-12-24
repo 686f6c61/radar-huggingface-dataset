@@ -2,119 +2,117 @@
 
 ## Resumen
 
-Mooring es una política de control para robótica (pipeline `robotics`) desarrollada por el usuario cagataydev dentro del entorno de simulación MicroDuck Arena, en la modalidad de juego "tug of war". No es un modelo de lenguaje: es un controlador entrenado específicamente para una tarea motora de tracción, exportado en formato ONNX y distribuido a través de un repositorio de Hugging Face con librería `microduck`. El modelo ejecuta una estrategia de tirón rápido con un cambio de postura cronometrado cuando el oponente se aproxima al foso, y compite siempre contra el oponente congelado T20-500 de Pollen Robotics.
+Mooring es una política de control para robótica desarrollada por el usuario cagataydev dentro del entorno de simulación MicroDuck Arena, concretamente para la prueba de "tug of war" (tira y afloja). El modelo se distribuye como un fichero ONNX y está diseñado para ser ejecutado por el runner de simulación de MicroDuck, no como un modelo de lenguaje: su tarea es generar comandos motores (posición articular y orientación) en un bucle de control de tiempo real frente al oponente congelado T20-500.
 
-La relevancia del modelo es acotada pero concreta: se trata de un especialista de simulación con resultados medidos y reproducibles (165,739 cm y 5/5 victorias por foso en los cinco arranques estándar de la Arena), acompañado de un protocolo de validación detallado en Linux y Apple silicon. El repositorio incluye la política ONNX, un manifiesto, datos de evaluación y sumas de comprobación, lo que facilita la auditoría del resultado.
+La relevancia del modelo radica en su enfoque de especialización: fue entrenado y optimizado específicamente sobre los cinco arranques puntuados de la competición, combinando selección offline de secuencias de movimiento, ajuste fino de la trayectoria del último paso del oponente y un pequeño cabezal de corrección entrenado por regresión ridge sobre 288 características coseno. La model card reporta un resultado oficial de 165,739 cm con 5/5 victorias por foso, además de una evaluación de transferencia sobre 1.024 arranques adicionales con media de 148,2166 cm y 1.013/1.024 victorias.
 
-El tamaño del repositorio es de 0,0 GB según los metadatos de Hugging Face, lo que indica que el artefacto es muy pequeño (una política compacta, no una red neuronal de gran escala). No se dispone de información sobre arquitectura interna, número de parámetros, idiomas ni licencia.
+El repositorio ocupa 0,0 GB (solo el fichero `policy.onnx`, manifiestos y datos de evaluación), lo que confirma que no es un modelo de parámetros masivos ni de propósito general, sino un artefacto de control compacto para simulación. No hay información publicada sobre número de parámetros, contexto ni idiomas, ya que esas categorías no aplican a una política robótica.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (política de control exportada en ONNX; la model card solo describe una red añadida con características coseno y regresión ridge por fase) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | No disponible (política de control exportada a ONNX; incluye una red añadida que usa velocidad angular, orientación, posición y velocidad articular, más regresión ridge sobre 288 características coseno en cada fase) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es un MoE) |
+| Longitud de contexto | No aplica / no disponible (política de control en bucle, sin ventana de contexto textual) |
+| Tipos de cuantización | No disponible (formato ONNX; no se documentan cuantizaciones) |
 | Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | No disponible |
 | Formato de pesos | ONNX (`policy.onnx`) |
-| Libreria | microduck |
-| Pipeline | robotics |
-| Tamano del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe una arquitectura de red neuronal convencional, sino una política de control entrenada para la tarea de tug of war en MicroDuck Arena. El entrenamiento parte de controladores previos del mismo autor (Hammer, Snapback, Capstan, Anchor, Winch y Windlass) y del oponente de referencia T20-500 de Pollen Robotics. La búsqueda de la política final se realizó comparando alternativas desde estados físicos comunes, con repetición de cada movimiento seleccionado desde un reinicio ordinario contra el oponente congelado. De las cinco secuencias de movimiento finales, tres se seleccionaron variando el último paso y el colapso del pato de referencia, y dos aprendiendo empujes coordinados de ambas patas con contrarrotación.
+Mooring no es una red neuronal de propósito general, sino una política de control compuesta. Según la model card, parte de los controladores propios previos del autor (Hammer, Snapback, Capstan, Anchor, Winch y Windlass) y del controlador de referencia T20-500 de Pollen Robotics. La búsqueda de movimiento combinó dos vías: variación de la trayectoria del último paso y del colapso del pato de referencia para controlar el momento y la velocidad de impacto, y aprendizaje de empujes coordinados con ambas patas más contrarrotación. De las cinco secuencias finales, tres provinieron de la primera vía y dos de la segunda. La selección se realizó puntuando victorias por foso y posición real del marcador, y se priorizaron secuencias con resultados similares en Apple silicon y Linux.
 
-El componente aprendido es una red añadida que recibe velocidad angular, orientación, posición y velocidad de las articulaciones, y utiliza el comando previo de giro de cuello como fase. En cada fase se aplica regresión ridge para mapear 288 características coseno a correcciones en incrementos de 1/2048 de un comando articular. La salida acotada se eleva a la quinta potencia para suprimir correcciones débiles en posturas no familiares. El controlador no recibe semilla, lado de la arena, estado del oponente ni información del árbitro. Se recogió una demostración por cada uno de los cinco arranques estándar y 80 ejemplos aleatorizados adicionales de la respuesta habitual de Capstan.
+Sobre esas trayectorias se añadió un cabezal de corrección entrenado con demostraciones: una por cada uno de los cinco arranques estándar, más 80 ejemplos aleatorizados de la respuesta habitual de Capstan. El cabezal toma velocidad angular, orientación, posición y velocidad articular, y usa el comando previo de giro de cabeza como fase. En cada fase, una regresión ridge mapea 288 características coseno a correcciones en incrementos de 1/2048 de comando articular; la salida acotada se eleva a la quinta potencia para suprimir correcciones débiles en poses no familiares. El controlador no recibe semilla, lado de la arena, estado del oponente ni información del árbitro.
 
 ## Capacidades
 
-- Control motor especializado en la modalidad tug of war de MicroDuck Arena.
-- Ejecución de una estrategia de tirón rápido con cambio de postura cronometrado ante la aproximación del oponente al foso.
-- Ganancia de terreno medida en centímetros (165,739 cm en los cinco arranques estándar; 35,02 cm en los últimos 400 ms, de los cuales 12,76 cm en los últimos 100 ms).
-- Comportamiento determinista por fase: la red añadida aplica correcciones articulares según el comando previo de giro de cuello.
-- No recibe información del oponente, del árbitro ni del lado de la arena, por lo que la política es ciega al contexto de combate.
-- No dispone de capacidades de lenguaje, visión, tool calling ni razonamiento multi-paso.
+- Control motor en simulación para la prueba de tug of war de MicroDuck Arena, con comandos articulares y de orientación a alta frecuencia.
+- Desplazamiento deliberado del marcador de cuerda con una fase inicial rápida y un cambio de postura temporizado ante la aproximación del oponente al foso.
+- Corrección reactiva basada en el estado propio (velocidad angular, orientación, posición y velocidad articular), sin observación del oponente ni del árbitro.
+- Ejecución determinista y ligera en formato ONNX, apta para runners de simulación en Linux y Apple silicon.
+- No dispone de generación de texto, razonamiento simbólico, código, matemáticas, visión, audio, tool calling, capacidades de agente ni multilingüismo.
 
 ## Casos de uso
 
-- Evaluación de políticas de control en simulación: el modelo sirve como referencia reproducible para comparar controladores en la tarea de tug of war, ya que el repositorio incluye `evaluation.json`, `official.json`, `manifest.json` y `SHA256SUMS` para auditar cada resultado.
-- Investigación en transferencia sim-a-real: la model card documenta pruebas en Linux y Apple silicon (256 combates en Linux con 255 victorias y 254 por foso, 0 fallos; 64 combates nuevos en ARM con 63 victorias y 62 por foso), lo que permite estudiar la robustez entre plataformas antes de plantear hardware.
-- Benchmarking de controladores rivales: al competir siempre contra el oponente congelado T20-500, Mooring actúa como línea base fija para medir la mejora de nuevas políticas en los cinco arranques estándar.
-- Estudio de estrategias de empuje coordinado: la descripción del entrenamiento (empuje con ambas patas y contrarrotación, ajuste del último paso del oponente) permite replicar y analizar técnicas de búsqueda de movimiento en entornos físicos simulados.
-- Validación de pipelines de exportación ONNX: el modelo se exporta a ONNX y se recarga en el runner de Linux, con una diferencia medida de +0,066 cm frente a Windlass en los arranques estándar, lo que lo convierte en un caso de prueba para verificar la fidelidad de la exportación.
-- Docencia y divulgación en robótica simulada: el repositorio incluye vídeos de la simulación (`preview.mp4`, `replay.mp4`), un póster y un fichero `film.json`, útiles para explicar conceptos de control motor y evaluación en competiciones simuladas.
+- Evaluación de políticas en competiciones simuladas: ejecutar Mooring en el runner de MicroDuck Arena para reproducir el resultado oficial de 165,739 cm y comparar contra el oponente congelado T20-500.
+- Estudio de transferencia entre arranques: usar los 1.024 arranques adicionales del fichero `replication.json` para medir la generalización fuera de los cinco arranques de competición, con media reportada de 148,2166 cm.
+- Línea base para entrenamiento de nuevas políticas: emplear Mooring como referencia congelada frente a la que comparar controladores candidatos en tug of war, del mismo modo que el autor usó Windlass y T20-500.
+- Análisis de robustez multiplataforma: replicar la comprobación del autor en Apple silicon y Linux para verificar que la política produce resultados equivalentes en ambos entornos.
+- Investigación sobre ajuste de fase en control motor: reutilizar el esquema de fase por comando previo de giro de cabeza y regresión ridge sobre características coseno para otras tareas de control con estados propios acotados.
+- Verificación de integridad de artefactos: validar `policy.onnx` contra `SHA256SUMS` y el manifiesto antes de desplegarlo en pipelines de evaluación automatizada.
+- Docencia en robótica simulada: ilustrar cómo una política compacta puede mejorar el rendimiento mediante selección offline de trayectorias y un cabezal de corrección pequeño, sin reentrenar la política base completa.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Resultado oficial en la Arena | 165,739 cm, 5/5 victorias por foso |
-| Arranques estándar en Linux | 165,739 cm en los cinco arranques, todos por foso |
-| Validación separada | 62/64 victorias por foso, media de 144,014 cm |
-| Arranques estándar en ARM | +165,372 cm |
-| 64 combates nuevos en ARM | 63 victorias, 62 por foso, 0 fallos |
-| 256 combates adicionales en Linux | 255 victorias, 254 por foso, 0 fallos |
-| Media en los 256 combates Linux | +148,034 cm frente a +147,725 cm de Windlass |
-| Intervalo bootstrap al 95 % (diferencia frente a Windlass) | De -1,386 a +2,040 cm |
-| Ganancia en los últimos 400 ms | 35,02 cm (12,76 cm en los últimos 100 ms) |
-| Diferencia tras recargar el ONNX frente a Windlass | +0,066 cm |
-| Separación máxima cuello-anclaje de cuerda | 11,76 mm (el juez rechaza huecos superiores a 50 mm) |
-| Combates adicionales ganados | 13 de 13 |
-| Panel de 48 combates para elegir la exportación | No se detalla el resultado agregado |
+| Resultado oficial (5 arranques estándar) | 165,7388 cm |
+| Victorias por foso (oficial) | 5/5 |
+| Validación separada | 62/64 victorias por foso, media 144,014 cm |
+| Media en 1.024 arranques extra | 148,2166 cm |
+| Mediana en 1.024 arranques extra | 151,9163 cm |
+| Victorias por foso en arranques extra | 1.013/1.024 |
+| Diferencia frente a Windlass (arranques extra) | -0,0441 cm (IC 95%: -1,1178 a +1,0456 cm) |
+| Diferencia frente a Windlass (tras recarga ONNX en Linux) | +0,066 cm |
+
+| Política | Oficial (cm) | Media extra (cm) | Mediana extra (cm) | Fosos ganados |
+|---|---:|---:|---:|---:|
+| Mooring | 165,7388 | 148,2166 | 151,9163 | 1.013/1.024 |
+| Windlass | 165,6724 | 148,2607 | 151,9925 | 1.013/1.024 |
+| Líder en tiempo de test | 169,0012 | 121,9541 | 121,0812 | 1.023/1.024 |
+
+No se han publicado resultados de benchmarks en el sentido habitual (MMLU, HumanEval, GSM8K); las métricas anteriores son las únicas disponibles y corresponden a la tarea de simulación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 0,0 GB y el artefacto es una política ONNX compacta, por lo que la inferencia es viable en CPU.
-- GPU recomendadas: no disponibles. El modelo se ha ejecutado en Linux y en Apple silicon (ARM), sin requisitos de GPU documentados.
-- Compatibilidad con GPU de consumo: no se documenta, pero por el tamaño del artefacto (0,0 GB) es razonable esperar ejecución en CPU y en GPU de consumo; no hay datos confirmados en la información proporcionada.
-- Opciones de despliegue: el modelo se distribuye como `policy.onnx` y se ejecuta con la librería `microduck` y el entorno de MicroDuck Arena de Pollen Robotics. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: no disponibles. La model card reporta métricas de distancia y de victorias, no de tiempo de inferencia.
+- VRAM estimada: no disponible; el repositorio ocupa 0,0 GB y la política es un ONNX compacto, por lo que se espera consumo mínimo de memoria.
+- GPU recomendadas: no disponible; el autor verificó ejecución en Apple silicon y en Linux, sin especificar GPU concretas (A100, H100, RTX 4090 u otras).
+- GPU de consumo: no se documenta compatibilidad específica; por el tamaño del artefacto es plausible su ejecución en CPU o GPU de gama baja, pero no está confirmado en la información disponible.
+- Opciones de despliegue: runner de simulación de MicroDuck / MicroDuck Arena (basado en el repositorio `microduck-challenges` de Pollen Robotics); ejecución vía runtime ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles; la model card solo indica que es una política "rápida" y que se comprobó en Apple silicon y Linux, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resultado en arranques estándar | Combates adicionales | Licencia |
-|---|---|---|---|---|
-| Mooring | Política ONNX para tug of war | 165,739 cm (5/5 por foso) | 255/256 en Linux; 63/64 en ARM | No disponible |
-| Windlass | Política ONNX del mismo autor | Referencia de comparación: +147,725 cm de media en los 256 combates Linux | No disponible | No disponible |
-| T20-500 (Pollen Robotics) | Oponente congelado de referencia | No disponible | No disponible | No disponible |
+| Política | Resultado oficial (cm) | Media en 1.024 arranques (cm) | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| Mooring | 165,7388 | 148,2166 | No disponible | Hugging Face (`cagataydev/microduck-arena-mooring`) |
+| Windlass | 165,6724 | 148,2607 | No disponible | Hugging Face (`cagataydev/microduck-arena-windlass`) |
+| Líder en tiempo de test | 169,0012 | 121,9541 | No disponible | Enlace de Arena citado en la model card |
+| T20-500 (referencia de Pollen Robotics) | No disponible | No disponible | No disponible | Repositorio `microduck-challenges` |
 
-Otras políticas del mismo autor citadas en la model card (Hammer, Snapback, Capstan, Anchor, Winch) se usaron como punto de partida del entrenamiento, pero no se ofrecen resultados comparativos detallados de cada una en la información disponible.
+Mooring y Windlass son prácticamente equivalentes en los arranques extra (diferencia de -0,0441 cm, sin significación estadística con el intervalo del 95%). Mooring supera ampliamente al líder en tiempo de test en transferencia (148,2166 frente a 121,9541 cm de media) pese a quedar por detrás en el resultado oficial.
 
 ## Limitaciones y advertencias
 
-- Especialista de simulación: el modelo está entrenado y evaluado únicamente en el simulador MicroDuck Arena. La model card indica explícitamente que no se ha probado en hardware.
-- Sobreajuste a los arranques de entrenamiento: los cinco arranques puntuados se usaron para el entrenamiento, por lo que el resultado estándar mide rendimiento en esos mismos arranques y no transferencia. Las pruebas de transferencia son los paneles separados (62/64 y 63/64 por foso).
-- El simulador puede contar una victoria aunque el pato esté tumbado sobre su plataforma; el movimiento incluye inclinaciones extremas y contacto con el suelo, lo que puede no ser válido en un robot físico.
-- Dependencia de un oponente concreto: todas las evaluaciones se realizan contra el oponente congelado T20-500. El comportamiento frente a otros oponentes no está documentado.
-- El controlador no recibe información del oponente, del árbitro ni del lado de la arena, lo que limita su adaptabilidad a condiciones distintas de las entrenadas.
-- La diferencia frente a Windlass es pequeña y el intervalo bootstrap al 95 % incluye el cero (-1,386 a +2,040 cm), por lo que la superioridad estadística no está establecida.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución del artefacto.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque el modelo no es de lenguaje; estos apartados no aplican.
-- Los metadatos indican 0 descargas y 0 likes, y el repositorio fue creado el 2026-12-21, por lo que no hay evidencia de adopción externa.
+- Entrenado y optimizado sobre los cinco arranques puntuados de la competición: el resultado oficial de 165,7388 cm mide rendimiento sobre esos mismos arranques y no debe interpretarse como generalización.
+- La ventaja frente a Windlass en arranques extra (-0,0441 cm) no es estadísticamente distinguible de cero según el bootstrap emparejado del autor.
+- El controlador no observa semilla, lado de arena, estado del oponente ni árbitro; depende únicamente de su propio estado y de la fase, lo que limita su adaptación a oponentes distintos de T20-500.
+- Es un especialista de simulación: la model card indica explícitamente "Simulation only", sin evidencia de transferencia a hardware físico.
+- Licencia no disponible: no puede asumirse uso comercial ni redistribución sin consultar al autor.
+- No hay datos de parámetros, cuantizaciones ni latencia, lo que dificulta planificar requisitos de despliegue en producción.
+- Riesgo de sobreajuste a las condiciones de reinicio estándar y a la física del runner de MicroDuck; comportamientos fuera de poses familiares se atenúan mediante la elevación a la quinta potencia de las correcciones, lo que puede dejar sin respuesta correcciones necesarias.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-mooring
-- Política ONNX: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/policy.onnx
-- Manifiesto: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/manifest.json
-- Datos de evaluación: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/evaluation.json
-- Resultados oficiales: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/official.json
-- Sumas de comprobación: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/SHA256SUMS
-- Resultado en la Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABSQ85H56RG4NX185DA
+- Modelo en Hugging Face: https://huggingface.co/cagataydev/microduck-arena-mooring
+- Resultado en MicroDuck Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena#/r/01MABSQ85H56RG4NX185DA
 - Revisión de competición: https://huggingface.co/cagataydev/microduck-arena-mooring/tree/18a10677cb58eb0e139969ad6028290a5727f965
-- Retransmisión: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/replay.mp4
-- Vídeo de vista previa: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/media/preview.mp4
-- Póster: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/poster.png
-- Detalles del vídeo: https://huggingface.co/cagataydev/microduck-arena-mooring/blob/main/film.json
-- Desafío de Pollen Robotics: https://github.com/pollen-robotics/microduck-challenges/tree/5cee942d8b434aafd395070facb659034aac3b5e
-- Oponente T20-500: https://github.com/pollen-robotics/microduck-challenges/blob/5cee942d8b434aafd395070facb659034aac3b5e/src/microduck_challenges/tug_of_war/reference.onnx
-- Política Hammer: https://huggingface.co/cagataydev/microduck-arena-hammer/blob/e001c3f2055c7cfaea35af248b058c048f8afb79/policy.onnx
-- Política Snapback: https://huggingface.co/cagataydev/microduck-arena-snapback/blob/639b20fc7134bad651c135df75756faa191f59d4/policy.onnx
-- Política Capstan: https://huggingface.co/cagataydev/microduck-arena-capstan/blob/5261298b4a02efb3b96890514640f62dffa20384/policy.onnx
-- Política Anchor: https://huggingface.co/cagataydev/microduck-arena-anchor/blob/aea091ab324a46f86d257f7cb0ef2c3465cb29aa/policy.onnx
-- Política Winch: https://huggingface.co/cagataydev/microduck-arena-winch/blob/ad1cdcdcf0db5f4345870d682d99b6e83e729586/policy.onnx
-- Política Windlass: https://huggingface.co/cagataydev/microduck-arena-windlass
+- Política ONNX: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/policy.onnx
+- Manifiesto: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/manifest.json
+- Datos de test: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/evaluation.json
+- Checksums: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/SHA256SUMS
+- Arranques oficiales: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/official.json
+- Resumen de transferencia: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/field-check.json
+- Replicación en 1.024 arranques: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/replication.json
+- Vídeo de previsualización: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/media/preview.mp4
+- Repetición: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/replay.mp4
+- Simulación local: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/race.mp4
+- Detalles del film: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/film.json
+- Póster: https://huggingface.co/cagataydev/microduck-arena-mooring/resolve/main/poster.png
+- Referencia T20-500 y repositorio de retos: https://github.com/pollen-robotics/microduck-challenges/blob/5cee942d8b434aafd395070facb659034aac3b5e/src/microduck_challenges/tug_of_war/reference.onnx
+- Políticas previas citadas: https://huggingface.co/cagataydev/microduck-arena-hammer, https://huggingface.co/cagataydev/microduck-arena-snapback, https://huggingface.co/cagataydev/microduck-arena-capstan, https://huggingface.co/cagataydev/microduck-arena-anchor, https://huggingface.co/cagataydev/microduck-arena-winch, https://huggingface.co/cagataydev/microduck-arena-windlass
+- Windlass en Arena: https://pollen-robotics-microduck-arena.hf.space/#/r/01MABRHHVGGMKTT1Y6E2XX
+- Líder en tiempo de test en Arena: https://pollen-robotics-microduck-arena.hf.space/#/r/01MAB5Q0VNF17BYZE6DAAY

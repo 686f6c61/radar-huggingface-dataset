@@ -2,97 +2,103 @@
 
 ## Resumen
 
-`anatolicvs/qwen2.5-0.5b-rm-openrlhf` es un modelo de recompensa (reward model) construido por el autor anatolicvs a partir de `Qwen/Qwen2.5-0.5B-Instruct`. Su funcion es puntuar una conversacion formada por una pregunta de usuario y una respuesta del asistente: a mayor puntuacion, mejor se ajusta la respuesta a las preferencias aprendidas. Se emplea como pieza central en pipelines de RLHF, concretamente como la recompensa que guia el entrenamiento del modelo `anatolicvs/qwen2.5-0.5b-rlhf-openrlhf`.
+`anatolicvs/qwen2.5-0.5b-rm-openrlhf` es un modelo de recompensa (reward model) de 494 millones de parametros, derivado de `Qwen/Qwen2.5-0.5B-Instruct` mediante ajuste con la perdida Bradley-Terry implementada en OpenRLHF. Su funcion es puntuar pares conversacionales formados por una pregunta del usuario y una respuesta del asistente: a mayor puntuacion, mejor valoracion implicita segun los pares de preferencia con los que fue entrenado. Estructura la salida mediante la clase `Qwen2ForSequenceClassification`, con una unica etiqueta escalar que se lee en el ultimo token de la secuencia.
 
-Tecnicamente es un transformer decoder-only de Qwen2 con 494 millones de parametros, adaptado a clasificacion de secuencias mediante la clase `Qwen2ForSequenceClassification` con una unica etiqueta. Se ha entrenado con la perdida Bradley-Terry de OpenRLHF sobre 30.000 pares de preferencia del dataset UltraFeedback binarizado, en una sola epoca y con un coste computacional muy bajo (16,1 minutos en 2 x NVIDIA L40S).
+El modelo fue entrenado sobre 30.000 pares de preferencia del conjunto `HuggingFaceH4/ultrafeedback_binarized` durante una epoca, en 234 pasos de 128 pares, con tasa de aprendizaje 9e-6 y respuestas de hasta 1.024 tokens. En los 1.621 pares de validacion retenidos alcanza una precision de pareja de 0,737 (intervalo bootstrap del 95 %: 0,716 a 0,758). Es relevante como pieza educativa y reproducible del flujo RLHF: forma parte de la leccion de OpenRLHF del repositorio `intelligentmachinevision` y es el modelo de recompensa que el autor usa en su variante de chat tras RLHF.
 
-Su relevancia es fundamentalmente didactica: forma parte de una leccion de RLHF del repositorio intelligentmachinevision. El propio autor advierte que su precision en pares retenidos es del 74 %, por debajo de alternativas mas grandes, y que debe usarse para comprender el comportamiento de los reward models, no como unica recompensa de un sistema real. La licencia Apache-2.0 y su tamano reducido lo hacen accesible para experimentacion.
+No es un modelo generativo: no responde preguntas ni produce texto, sino que asigna una puntuacion bruta a una conversacion ya existente. Se distribuye bajo licencia Apache-2.0, en pesos safetensors compatibles con la libreria `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) adaptado a clasificacion de secuencias con una etiqueta |
+| Arquitectura | Transformer Qwen2 con cabeza de clasificacion de secuencia (`Qwen2ForSequenceClassification`, 1 etiqueta) |
 | Parametros totales | 494.033.664 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (respuestas de entrenamiento de hasta 1.024 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor usa float32 en los ejemplos) |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible (entrenado con respuestas de hasta 1.024 tokens) |
+| Tipos de cuantizacion | no disponible como cuantizaciones publicadas; los pesos safetensors pueden cargarse en float32, float16 o bfloat16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamano del repo: 1,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only de Qwen2 con 494 millones de parametros, y se reconfigura como cabecera de clasificacion de una sola salida mediante `Qwen2ForSequenceClassification`. La puntuacion se lee en el ultimo token de la secuencia, que corresponde al token `<|im_end|>` del template de chat de Qwen aplicado a la respuesta del asistente, sin el salto de linea final. Los pesos exportados conservan el layout `model.*` y `score.weight` de OpenRLHF; el autor solo modifico `architectures`, `id2label` y `label2id` en `config.json`.
+El modelo parte de `Qwen/Qwen2.5-0.5B-Instruct`, un transformer Qwen2 de 494 millones de parametros, y le sustituye la cabeza de generacion por una cabeza de clasificacion de una etiqueta. OpenRLHF guarda los pesos con `architectures: ["RewardModel"]` y nombres `model.*` y `score.weight`; el autor documento que la unica modificacion para exportar a `transformers` consistio en cambiar `architectures`, `id2label` y `label2id` en `config.json`, lo que equivale al esquema de `Qwen2ForSequenceClassification`. La verificacion consistio en puntuar 16 respuestas retenidas en float32 sobre CPU con ambas implementaciones; el archivo `openrlhf_record.json` recoge la mayor diferencia observada.
 
-El entrenamiento utiliza la perdida Bradley-Terry de OpenRLHF sobre 30.000 pares de preferencia del dataset `HuggingFaceH4/ultrafeedback_binarized`, cuyas etiquetas provienen de valoraciones de GPT-4 (Cui et al., 2023). Se realizo una sola epoca: 234 pasos de 128 pares, tasa de aprendizaje 9e-6 y respuestas de como maximo 1.024 tokens. El coste fue de 16,1 minutos en 2 x NVIDIA L40S (job de Slurm 26185727). El autor valido la exportacion comparando las puntuaciones de 16 respuestas retenidas en float32 sobre CPU entre la carpeta publicada con transformers estandar y el modelo original con la clase de OpenRLHF, registrando la mayor diferencia en `openrlhf_record.json`. La normalizacion de la puntuacion (media y desviacion tipica en `config.json`) se aplica en OpenRLHF cuando `--reward.normalize_enable` esta activo.
+El entrenamiento se realizo con el framework OpenRLHF y su perdida Bradley-Terry: el modelo aprende a ordenar pares (respuesta preferida, respuesta rechazada) asignando una puntuacion mayor a la primera. Se uso el conjunto `HuggingFaceH4/ultrafeedback_binarized`, cuyas etiquetas de preferencia provienen de valoraciones de GPT-4 (Cui et al., 2023). Se realizo una epoca sobre 30.000 pares, en 234 pasos de 128 pares, con tasa de aprendizaje 9e-6, en 2 x NVIDIA L40S en 16,1 minutos (trabajo de Slurm 26185727).
 
 ## Capacidades
 
-- Puntuacion de respuestas: asigna una puntuacion escalar a un par pregunta-respuesta segun las preferencias aprendidas, con mayor valor para respuestas mejor valoradas.
-- Clasificacion de secuencias: se carga con `AutoModelForSequenceClassification` y devuelve un unico logit por muestra.
-- Integracion en RLHF: disenado para actuar como reward model en pipelines de OpenRLHF, incluida la normalizacion de recompensas.
-- Procesamiento por lotes: admite batches con padding a la derecha, leyendo el ultimo token que no sea de padding.
-- Idioma: entrenado y evaluado en ingles; no se documenta soporte multilingue.
-- No soporta tool calling, agentes, vision ni audio: es exclusivamente un modelo de recompensa, no un modelo generativo de proposito general.
+- Puntuacion de respuestas en formato chat: recibe una conversacion con plantilla Qwen y devuelve un logit escalar en el ultimo token.
+- Modelo de recompensa para RLHF y DPO: la puntuacion sirve como objetivo de recompensa en entrenamiento con PPO, REINFORCE++ o como referencia.
+- Clasificacion de pares de preferencia: puede usarse para elegir entre dos respuestas comparando sus logits.
+- Entrada en ingles, segun la metadatos de idioma del modelo.
+- Compatibilidad con `text-embeddings-inference` y endpoints compatibles, segun las etiquetas del Hub.
+- No genera texto, no tiene modo thinking, no soporta tool calling ni vision ni audio.
 
 ## Casos de uso
 
-- Aprendizaje de RLHF: sirve como reward model en un pipeline de OpenRLHF para entrenar un modelo de politica, como en el caso de `qwen2.5-0.5b-rlhf-openrlhf`; su tamano permite iterar rapidamente en experimentos.
-- Docencia y formacion: permite estudiar el comportamiento de un reward model Bradley-Terry, la normalizacion de recompensas y el efecto de la precision en pares retenidos sin coste elevado.
-- Filtrado de respuestas sinteticas: puntuar grandes lotes de respuestas generadas y descartar las de menor puntuacion antes de usarlas en fine-tuning supervisado.
-- Evaluacion comparativa de candidatos: dado un prompt y varias respuestas, ordenarlas por puntuacion para seleccionar la mejor en tareas de generacion controlada.
-- Prototipado de pipelines de alineamiento: validar la infraestructura de recompensas (formato de chat, padding, normalizacion) antes de sustituir el modelo por uno mayor.
-- Experimentos academicos reproducibles: su entrenamiento corto y su licencia permisiva facilitan replicar resultados y comparar variantes de perdida o de datos.
+- Entrenamiento RLHF con OpenRLHF: el modelo actua como funcion de recompensa durante PPO sobre un modelo de chat, normalizando los logits con `mean` y `std` (1,40 y 1,32 respectivamente) cuando `--reward.normalize_enable` esta activo.
+- Aprendizaje y ensenanza de RLHF: la cardinalidad reducida del modelo (0,5B) y el tiempo de entrenamiento (16 minutos en 2 L40S) lo hacen adecuado para demostraciones docentes y replicaciones en un notebook de Colab.
+- Seleccion de respuestas (best-of-N): dado un prompt y varias candidatas del generador, se puntuan todas con el modelo y se elige la de mayor logit, siempre que la penalizacion por sobreoptimizacion sea aceptable.
+- Evaluacion automatica de asistentes en ingles: se puede usar como metrica complementaria de calidad de respuesta en pipelines de desarrollo mas rapido que una evaluacion humana.
+- Filtrado de datos sinteticos: puntuar pares generados y descartar los que caen por debajo de un umbral, con la advertencia de que la precision de pareja es de 0,737.
+- Investigacion sobre fallos de reward models: el autor lo plantea explicitly como modelo para estudiar el comportamiento de un reward model, no como unico componente de recompensa de un sistema real.
+- Base para experimentos de robustez y hacking de recompensas: al ser pequeno y de entrenamiento publico, reproduce rapidamente y permite comparar agresiones adversariales en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Precision en pares retenidos (1.621 pares de `test_prefs` sin solapamiento de prompts con `train_prefs`) | 0,737 (intervalo bootstrap del 95 %: 0,716 a 0,758; los empates cuentan 0,5) |
-| Comparacion: Skywork-Reward-V2-Qwen3-1.7B | 0,800 |
-| Comparacion: OpenAssistant DeBERTa-v3-large-v2 | 0,614 |
+| Precision de pareja (pares retenidos) | 0,737 (IC 95 % bootstrap: 0,716-0,758; empate cuenta 0,5) |
+| Pares retenidos | 1.621 pares de `test_prefs` cuyos prompts no aparecen en `train_prefs` |
 | Media de puntuaciones en respuestas retenidas | 1,40 |
-| Desviacion tipica de puntuaciones en respuestas retenidas | 1,32 |
+| Desviacion tipica de puntuaciones | 1,32 |
+| Skywork-Reward-V2-Qwen3-1.7B en los mismos pares | 0,800 |
+| OpenAssistant DeBERTa-v3-large-v2 en los mismos pares | 0,614 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, lo cual es coherente con la naturaleza del modelo: es un reward model, no un modelo generativo evaluable con esas pruebas.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar para este modelo en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float32, aproximadamente 2 GB para los pesos (494 M de parametros); en float16 o bfloat16, alrededor de 1 GB. El autor ejecuta los ejemplos en float32 sobre CPU.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; el entrenamiento se realizo en 2 x NVIDIA L40S.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: transformers estandar (`AutoModelForSequenceClassification`), OpenRLHF para integracion en pipelines de RLHF y text-embeddings-inference segun los tags del repositorio. No se documenta soporte para vLLM, llama.cpp ni Ollama, al no ser un modelo generativo.
-- Latencia y throughput: no disponible; el unico dato de rendimiento es el tiempo de entrenamiento (16,1 minutos en 2 x L40S).
+- VRAM estimada para inferencia: alrededor de 1 GB en float32 (494 M de parametros), aproximadamente 0,5 GB en float16 o bfloat16; el tamano del repo en el Hub es de 1,0 GB.
+- GPU recomendadas: NVIDIA L40S fue la usada en entrenamiento; para inferencia es suficiente una GPU consumer.
+- Cabe en cualquier GPU consumer actual (RTX 3060, RTX 4090, etc.) y en CPU en float32, como verifico el autor en la comprobacion de exportacion.
+- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification`, `text-embeddings-inference`, endpoints compatibles del Hub; OpenRLHF carga el formato nativo `RewardModel`.
+- Latencia y throughput: no disponible como cifra publicada; el entrenamiento completo (230 pasos de 128 pares) se realizo en 16,1 minutos con 2 x L40S, dato que puede servir de referencia para estimar costo de inferencia por lote.
+- Restriccion de uso: con lotes, hay que hacer padding a la derecha; la cabeza lee el ultimo token que no sea de padding.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Precision en pares retenidos | Licencia | Disponibilidad |
+| Modelo | Parametros | Precision de pareja (pares retenidos del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| `anatolicvs/qwen2.5-0.5b-rm-openrlhf` | 494 M | 0,737 | Apache-2.0 | Hugging Face |
-| Skywork-Reward-V2-Qwen3-1.7B | 1,7 B (aproximado) | 0,800 | no disponible en la informacion | Hugging Face |
-| OpenAssistant DeBERTa-v3-large-v2 | no disponible en la informacion | 0,614 | no disponible en la informacion | Hugging Face |
+| `anatolicvs/qwen2.5-0.5b-rm-openrlhf` | 494 M | 0,737 | Apache-2.0 | Hugging Face Hub y Kaggle |
+| Skywork-Reward-V2-Qwen3-1.7B | no disponible | 0,800 | no disponible | Hugging Face Hub |
+| OpenAssistant DeBERTa-v3-large-v2 | no disponible | 0,614 | no disponible | Hugging Face Hub |
 
-La comparacion se limita a la metrica de precision en pares retenidos reportada por el autor; no se dispone de datos de contexto, cuantizacion ni rendimiento generativo para las alternativas en la informacion proporcionada.
+No hay datos de contexto maximo ni de parametros totales para las dos alternativas en la informacion proporcionada; la comparativa se limita a la metrica reportada por el autor en los mismos 1.621 pares.
 
 ## Limitaciones y advertencias
 
-- Precision limitada: solo acierta el 74 % de las etiquetas de preferencia retenidas, por debajo de reward models mas grandes; el autor recomienda explicitamente no usarlo como unica recompensa de un sistema real.
-- Sesgo de los datos: las etiquetas provienen de valoraciones de GPT-4 sobre UltraFeedback, por lo que hereda los sesgos y preferencias del anotador automatico.
-- Idioma: solo se documenta ingles; su comportamiento en castellano u otros idiomas no esta validado.
-- Formato estricto de entrada: requiere el template de chat de Qwen con el token `<|im_end|>` final sin salto de linea; desviarse de ese formato puede alterar la puntuacion.
-- Puntuacion sin normalizar: el valor es crudo y debe normalizarse con `mean` y `std` de `config.json` para usarse en RLHF con OpenRLHF.
-- Naturaleza no generativa: no produce texto; no debe emplearse como modelo de chat ni de generacion de codigo.
-- Licencia: Apache-2.0 permite uso comercial, pero el modelo base y los datos tienen sus propias condiciones (base Apache-2.0, datos MIT); conviene revisarlas antes de un despliegue en produccion.
-- Madurez: el repositorio registra cero descargas y cero likes en el momento de la consulta, por lo que carece de validacion por parte de la comunidad.
+- Precisión media: el modelo coincide con las etiquetas de preferencia retenidas solo en el 73,7 % de los pares, ocho puntos por debajo de Skywork-Reward-V2-Qwen3-1.7B; el autor lo desaconseja como unica recompensa de un sistema real.
+- Riesgo de sobreoptimizacion: la puntuacion es un logit bruto; usada directamente como recompensa sin normalizacion ni penalizacion puede incentivar patrones que explotan el modelo.
+- Sesgo heredado de los datos: las etiquetas provienen de valoraciones de GPT-4 sobre UltraFeedback, lo que introduce los sesgos de ese anotador.
+- Idioma: solo se ha entrenado y anotado para ingles; no hay garantia de calidad en castellano u otros idiomas.
+- Eso no es un modelo generativo: no responde preguntas; su uso requiere pegarlo a un generador entrenado contra el.
+- Entrada restringida: hay que alimentarlo con el formato exacto de plantilla Qwen, incluyendo el token de fin de turno del asistente y sin el ultimo salto de linea, tal y como se uso en entrenamiento; desviarse de este formato degrada la puntuacion.
+- Licencia comercial: Apache-2.0 permite uso comercial; el conjunto de datos subyacente tambien es MIT, pero las evaluaciones subsiguientes del modelo generado tras RLHF no han sido validadas por el autor mas alla del entorno de laboratorio.
+- Contexto: se entreno con respuestas de hasta 1.024 tokens; el comportamiento con secuencias mas largas no esta documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anatolicvs/qwen2.5-0.5b-rm-openrlhf
-- Modelo de politica entrenado con esta recompensa: https://huggingface.co/anatolicvs/qwen2.5-0.5b-rlhf-openrlhf
-- Leccion de RLHF en el repositorio intelligentmachinevision: https://github.com/anatolicvs/intelligentmachinevision/blob/main/reinforcement_learning/openrlhf/README.md
+- Mismos archivos en Kaggle: https://www.kaggle.com/models/aytacozkan/qwen2-5-0-5b-rm-openrlhf
+- Leccion y codigo: https://github.com/anatolicvs/intelligentmachinevision/tree/main/reinforcement_learning/openrlhf
+- Notebook de Colab: https://colab.research.google.com/github/anatolicvs/intelligentmachinevision/blob/main/reinforcement_learning/openrlhf/kaggle/qwen_rlhf_openrlhf.ipynb
+- Modelo de chat tras RLHF que lo usa: https://huggingface.co/anatolicvs/qwen2.5-0.5b-rlhf-openrlhf
+- Comparativa de DPO, PPO y REINFORCE++: https://huggingface.co/anatolicvs/qwen2.5-0.5b-openrlhf-policies
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset: https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized
-- OpenRLHF (paper): https://arxiv.org/abs/2405.11143
-- InstructGPT (paper): https://arxiv.org/abs/2203.02155
-- UltraFeedback (paper): https://arxiv.org/abs/2310.01377
+- Conjunto de datos: https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized
+- OpenRLHF (arXiv 2405.11143): https://arxiv.org/abs/2405.11143
+- InstructGPT (arXiv 2203.02155): https://arxiv.org/abs/2203.02155
+- UltraFeedback (arXiv 2310.01377): https://arxiv.org/abs/2310.01377

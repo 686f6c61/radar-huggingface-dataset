@@ -2,106 +2,107 @@
 
 ## Resumen
 
-zeiban (税番) es un modelo pequeno de clasificacion de texto que predice el codigo arancelario HTS (Harmonized Tariff Schedule) de 10 digitos de Estados Unidos a partir de la descripcion textual de un producto (nombre, material, categorias, descripcion). Lo desarrolla el autor ikeno-ada y se distribuye bajo licencia Apache 2.0 en Hugging Face.
+`zeiban` (税番) es un modelo de clasificación de texto desarrollado por el usuario `ikeno-ada` (repositorio asociado gestionado por `ikenokazuki` en GitHub) que predice códigos arancelarios a partir de la descripción de un producto: nombre, material, categorías y descripción libre. El modelo se presenta como un clasificador compacto que funciona íntegramente en CPU, sin LLM generativo ni acceso a red en inferencia, pensado para resolver un problema concreto de comercio internacional: mapear descripciones de producto a códigos HS, HTS y TARIC.
 
-El modelo parte de `google/embeddinggemma-2` como base y aplica un lector de 24 capas con cuantizacion mixta 2/4 bits (`g24m`), lo que permite ejecutarlo unicamente en CPU, sin LLM y sin acceso a red en tiempo de inferencia. El bundle ocupa 81,2 MB y el pico de memoria residente es de aproximadamente 119 MB, con una latencia mediana de 0,11 s por elemento en CPU x86-64 con AVX2.
+El sistema se compone de un núcleo de clasificación de `65,9 MB` (`zeiban.bin`) derivado de `google/embeddinggemma-2`, más "tariff packs" por país que aportan los dígitos adicionales: 6 dígitos HS internacionales desde el núcleo, hasta 8 dígitos CN y 10 dígitos TARIC en la Unión Europea, y hasta 10 dígitos HTS en Estados Unidos. Los pesos ocupan aproximadamente `118 MB` de memoria residente en pico (`VmHWM`) y la latencia es de `0,12 s` de mediana y `0,45 s` p95 en CPU x86-64 con AVX2, y alrededor de `0,3 s` en ARM64 con NEON.
 
-Su relevancia practica reside en que ofrece clasificacion arancelaria local y de bajo coste, con preguntas guiadas bilingues (ingles y japones) para desambiguar partidas, y un modo opcional de busqueda BM25 sobre resoluciones CBP y notas legales USITC. La version actual es la v0.7.0, con la revision arancelaria fijada en `2026HTSRev24`.
+Su relevancia radica en que ofrece una alternativa determinista y offline a los pipelines que hoy dependen de LLM para clasificación aduanera, con latencias de centenas de milisegundos, requisitos de memoria de tres cifras en megabytes y actualización de tarifas sin reentrenamiento (basta con reconstruir el pack del país afectado). La versión actual es `v0.11.0`, con datos arancelarios fijados a `2026HTSRev24` (EE. UU.) y `XI-20261221` (UE).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 24 capas (base `google/embeddinggemma-2`), lector con cuantizacion mixta 2/4 bits (`g24m`); hidden 512, 4 cabezas; capas 0, 1, 2 y 23 en 4 bits, 20 capas restantes en 2 bits (`k128_v1`) |
-| Parametros totales | No disponible (el recuento de parametros de la ficha de HF no esta verificado; no se debe inferir el tamano a partir de el) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Lector de 24 capas mixtas 2/4 bits (`g24m`) construido sobre `google/embeddinggemma-2` (hidden 512, 4 cabezas; capas `0, 1, 2, 23` en 4 bits, las 20 restantes en 2 bits, layout `k128_v1`) |
+| Parametros totales | No disponible. El repo ocupa `0,9 GB`; el núcleo empaquetado `zeiban.bin` ocupa `65,9 MB` (`65.895.496` bytes) |
+| Parametros activos | No disponible (no es un modelo MoE según la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Lector mixto 2/4 bits; runtime Rust `int8` (AVX2/NEON) y WebAssembly SIMD128; referencia en PyTorch FP32 |
-| Idiomas soportados | Ingles y japones (lector multilingue unico); nombres japoneses hasta 6 digitos |
+| Tipos de cuantizacion | Cuantización mixta 2/4 bits en el núcleo (`k128_v1`); runtime Rust `int8` para inferencia |
+| Idiomas soportados | Inglés y japonés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Bundle propio de 81,2 MB (`81.177.432` bytes) para el runtime Rust/WASM; implementacion de referencia PyTorch/NumPy en el repo; paquetes `pip` y `npm` |
+| Formato de pesos | Núcleo binario propietario `zeiban.bin`; packs binarios (`us`, `eu`); `vision.bin` para el pack visual; distribuciones nativas Rust (`zeiban-linux-x86_64`), WebAssembly SIMD128 (`zeiban.wasm`) y paquetes `pip`/`npm` |
 
 ## Arquitectura y entrenamiento
 
-zeiban no es un modelo generativo: es un lector de clasificacion que reutiliza las 24 capas de texto de `google/embeddinggemma-2` (hidden 512, 4 cabezas de atencion) y las cuantiza de forma mixta. Las capas 0, 1, 2 y 23 se mantienen en 4 bits y las otras 20 en 2 bits con disposicion `k128_v1`. Sobre esa representacion se aplican arbol de decision, BMX y calibracion de confianza implementados en NumPy, con un runtime nativo en Rust para x86-64 y un build WebAssembly SIMD128.
+El núcleo `g24m` reutiliza las 24 capas de texto de `google/embeddinggemma-2` como encoder multilingüe y las cuantiza de forma heterogénea: las capas `0, 1, 2` y `23` se mantienen en 4 bits y las 20 capas intermedias en 2 bits con layout `k128_v1`. Sobre ese lector se apoya un sistema de clasificación jerárquica que primero predice el código de 6 dígitos HS (compartido internacionalmente) y después aplica "tariff packs" específicos por país para resolver los 8 y 10 dígitos mediante árboles de decisión guiados.
 
-El entrenamiento y la evaluacion se documentan en el repositorio de GitHub (README en japones y en ingles), incluyendo datos, resultados negativos y el actualizador sin reentrenamiento `hts/rev_update.py`, que permite seguir revisiones nuevas del tarifario. La clasificacion se apoya en un arbol de prefijos de 2/4/6/8/10 digitos y en un modo de preguntas guiadas (`questionMode: "guided"`) que en hasta 3 turnos pregunta atributos, propone opciones de partida de 6 digitos (`diffLabel`) y finalmente hojas de 10 digitos, con un maximo de 5 opciones por turno. Existe tambien un modo `prefix`. El companion opcional `zeiban-ref.sqlite` (22,01 MB) contiene 38.828 resoluciones CBP con licencia MIT (anteriores al 2025-10-01) y 117 notas legales USITC para busqueda BM25 offline.
+Los packs de país incluyen nodos de 8 y 10 dígitos, priors estructurales (rama `Other` y última rama) y un mecanismo BM25 entre países (`doc_leaf`) que se desactiva en el entrenamiento de los nodos fino-granulares de la UE. El pack de la UE se entrenó con la parte de entrenamiento de resoluciones británicas con el núcleo congelado; el pack de EE. UU. no detalla su composición de entrenamiento en la información disponible. No se reporta el número de tokens de entrenamiento ni la composición completa del dataset, ni el uso de RLHF o DPO. La actualización de tarifas se realiza reconstruyendo solo el pack del país afectado sin reentrenar el núcleo.
+
+El modelo dispone además de un modo opcional de preguntas guiadas bilingües (`"questionMode": "guided"`, por defecto) que recorre atributo → heading de 6 dígitos → hoja de 10 dígitos, con hasta 5 opciones por pregunta, etiquetas y indicaciones en inglés y japonés, y una opción explícita "none of these" (`noneOfThese`) para descartar candidatos. Alternativamente existe un modo `"prefix"` de partición en árbol. Como complemento opcional se ofrece una base SQLite FTS5 (`zeiban-ref.sqlite`, ~`22 MB`) con búsqueda BM25 offline sobre resoluciones CBP con licencia MIT anteriores a `2025-10-01` y `117` notas legales de la USITC.
 
 ## Capacidades
 
-- Clasificacion de texto de producto a codigo HTS de 10 digitos y partida de 6 digitos.
-- Preguntas guiadas bilingues (ingles/japones) para desambiguar productos, con hasta 3 turnos y 5 opciones por turno.
-- Modo de preguntas por prefijo (`questionMode: "prefix"`) con confirmacion.
-- Confianza calibrada a 6 y 10 digitos (`sixDigitConfidence`, `confidenceScore`).
-- Salida con tipo arancelario (`dutyRate`), unidades de cantidad (`units`), alternativas (`alternates`) y revision arancelaria (`htsRelease`).
-- Soporte de nombres japoneses hasta 6 digitos con la redaccion oficial del anexo de la Ley Arancelaria de Japon (e-Gov Law Search, sin traduccion automatica).
-- Enriquecimiento opcional con notas legales USITC y resoluciones CBP mediante BM25 offline.
-- Ejecucion local en CPU, sin LLM y sin red en inferencia; paquetes `pip install zeiban` y `npm install zeiban`.
-- No dispone de tool calling, agentes, vision, audio ni modo de razonamiento generativo.
+- Clasificación arancelaria a 6 dígitos HS de forma nativa desde el núcleo.
+- Clasificación a 8 dígitos (CN en la UE) y 10 dígitos (TARIC en la UE, HTS en EE. UU.) mediante packs por país.
+- Selección de país en la petición (`"tariff": "us"` o `"eu"`); admite lista `["us", "eu"]` para devolver ambos resultados en una sola llamada.
+- Modo opcional con fotografía de producto (`vision.bin`, `36,2 MB`): se combina imagen y texto; disponible en el binario nativo y en `npm` (`zeiban-vision`), no en el runtime Python `zeiban.py`.
+- Preguntas guiadas multibilingües (inglés/japonés) para afinar la clasificación cuando la confianza no es suficiente.
+- Etiquetas y descripciones en japonés para los 6 dígitos procedentes del anexo oficial de la ley aduanera japonesa (e-Gov Law Search), sin traducción automática.
+- Confianza calibrada (`sixDigitConfidence`, `confidenceScore`) y códigos alternativos (`alternates`) en la respuesta.
+- Campo `htsRelease` en cada respuesta para trazabilidad de la revisión arancelaria.
+- Ejecución local sin LLM y sin acceso a red durante la inferencia.
+- Compatibilidad con tarifas actualizadas sin reentrenamiento del núcleo.
+- Código y runtime disponibles en Rust nativo (x86-64 y ARM64) y en WebAssembly SIMD128.
 
 ## Casos de uso
 
-- Clasificacion arancelaria en preprocesos de importacion: para cada producto descrito se obtiene una partida de 6 digitos con confianza calibrada, que el operador revisa antes de presentar la declaracion; el modelo cabe en 119 MB de RAM y funciona en CPU sin red.
-- Asistencia en despachos de aduanas: el modo de preguntas guiadas permite al sistema solicitar hasta 3 aclaraciones al usuario (material, atributos, partida) y elevar la precision de 10 digitos del 40,8 % al 76,0 % con unas 4,3 opciones por turno.
-- Catalogo de comercio electronico: clasificacion masiva de fichas de producto en lotes, con latencia mediana de 0,11 s por elemento en x86-64 AVX2, adecuada para pipelines de miles de referencias.
-- Busqueda de precedentes y notas legales: el companion SQLite FTS5 permite recuperar resoluciones CBP y notas USITC por BM25 (p50 de 20,1 ms) para justificar la clasificacion ante un auditor.
-- Integracion en herramientas de escritorio o navegador: el build WebAssembly con SIMD128 y el paquete npm permiten clasificar en cliente sin servidor ni conexion.
-- Flujos bilingues para operadores japoneses: entrada en japones con etiquetas oficiales de hasta 6 digitos y salida en ingles para las lineas de 8 y 10 digitos.
-- Actualizacion de tarifario sin reentrenamiento: el script `hts/rev_update.py` permite seguir revisiones nuevas del HTS manteniendo el mismo modelo.
+- Preclasificación arancelaria en flujos de comercio electrónico: dado un producto con nombre, material y categoría, el modelo devuelve el heading HS de 6 dígitos y alternativos en menos de medio segundo en CPU, permitiendo filtrar catálogos grandes antes de una revisión humana.
+- Asistencia en declaraciones aduaneras estadounidenses: el sistema devuelve el código HTS de 10 dígitos, la confianza calibrada y las preguntas guiadas; según la documentación, responder correctamente a las preguntas sube la precisión top-1 a 10 dígitos del `40,8%` al `76,0%` en tres turnos con aproximadamente `4,3` opciones por turno.
+- Clasificación UE CN/TARIC: los packs europeos resuelven 8 y 10 dígitos interactivamente tras confirmar los 6; con las respuestas correctas se alcanza siempre el código de 10 dígitos con `1,2` preguntas de media y un máximo de `7`.
+- Integración en ERP/gestorías aduaneras on-premise: el modelo corre en CPU con ~`118 MB` de memoria pico, lo que permite desplegarlo dentro de la infraestructura del cliente sin enviar descripciones de producto a terceros.
+- Clasificación de producto con imagen en catálogos de marketplace: el pack visual eleva la precisión a 6 dígitos en productos de e-commerce con solo el nombre (`0,386` → `0,480` sobre 650 productos reservados); con descripción el efecto se difumina (`0,511` → `0,526`).
+- Consulta de referencia offline: el complemento SQLite FTS5 permite buscar resoluciones CBP y notas legales de la USITC por BM25 en local, útil para justificar decisiones de clasificación sin conexión.
+- Soporte a operadores japoneses exportadores: la entrada en japonés y las etiquetas de 6 dígitos en la redacción oficial del anexo de la ley aduanera japonesa reducen la fricción para equipos que trabajan en ese idioma.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Precision top-1 a 10 digitos (ingles, principal) | 40,8 % |
-| Precision a 10 digitos con preguntas guiadas (<=3 turnos) | 76,0 % |
-| Opciones por turno en modo guiado | ~4,3 |
-| Confianza a 6 digitos `>= 0,9` | 146 de 720 elementos de test, acierto 95,2 % |
-| Confianza a 10 digitos `>= 0,9` | 20 de 622 elementos, acierto 80,0 % |
-| Latencia mediana / p95 (x86-64 AVX2) | 0,11 s / 0,42 s por elemento |
-| Latencia en ARM64 NEON | ~0,3 s por elemento |
-| Memoria pico residente (`VmHWM`) | ~119 MB |
-| Tamano del bundle | 81,2 MB (`81.177.432` bytes) |
-| Companion SQLite FTS5 | 22,01 MB, p50 20,1 ms, 38.828 resoluciones CBP y 117 notas USITC |
-| Paridad Rust FP32 vs Python | 16/16 dentro de 5,9e-05 |
-| Diferencia Rust int8 AVX2 vs Python | hasta ~0,2-0,3 en puntuaciones por redondeo |
+Los datos disponibles provienen de la model card del autor y miden precisión de clasificación, no benchmarks generales de LM.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores son las metricas propias del autor sobre su conjunto de evaluacion.
+| Conjunto / metrica | Resultado |
+|---|---|
+| Precision top-1 6 digitos (resoluciones UK held-out, pack EU) | `70,0%` |
+| Precision top-1 8 digitos UE sin preguntas | `48,8%` (top-5 `74,6%`) |
+| Precision top-1 10 digitos UE sin preguntas | `47,1%` (top-5 `72,3%`) |
+| Precision top-1 10 digitos UE version `v0.8.0` | `46,6%` / `41,4%` (8 y 10 respectivamente) |
+| Precision top-1 10 digitos US con preguntas guiadas (ingles, <=3 turnos) | `76,0%` (frente a `40,8%` sin preguntas) |
+| Preguntas necesarias UE tras 6 digitos con respuesta correcta | `1,2` de media, maximo `7` |
+| Cobertura de `sixDigitConfidence >= 0.9` | `146` de `720` items; acierta `95,2%` |
+| Cobertura de `confidenceScore >= 0.9` a 10 digitos | `20` de `622` items; acierta `80,0%` |
+| Precision 6 digitos con foto en e-commerce (solo nombre) | `0,386` → `0,480` |
+| Precision 6 digitos con foto y descripcion | `0,511` → `0,526` (dentro del ruido) |
+| Latencia mediana / p95 (x86-64 AVX2) | `0,12 s` / `0,45 s` |
+| Latencia ARM64 NEON | ~`0,3 s` |
+
+No se han publicado resultados de benchmarks generales de LM (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia solo en CPU; no requiere GPU.
-- Memoria: ~119 MB de pico residente (`VmHWM`) con el runtime Rust; el companion SQLite anade 22,01 MB en disco y 0 KB de RAM anonima.
-- CPU recomendadas: x86-64 con AVX2 (latencia mediana 0,11 s) y ARM64 con NEON (~0,3 s).
-- Cabe en cualquier maquina de consumo, incluidos portatiles y dispositivos ARM; no hay requisito de VRAM.
-- Despliegue: binario Rust `zeiban-linux-x86_64`, WebAssembly `zeiban.wasm` con SIMD128, paquetes `pip install zeiban` y `npm install zeiban`, o la implementacion de referencia PyTorch/NumPy (`zeiban.py`, FP32).
-- La version v0.2.1 media 61,0 MB y 6-36 ms; la v0.7.0 actual es mas grande y lenta a cambio de mayor cobertura.
+- Memoria: ~`118 MB` de memoria residente máxima (`VmHWM`) con núcleo y packs; el repo completo ocupa `0,9 GB`.
+- CPU: x86-64 con AVX2 (latencia mediana `0,12 s`, p95 `0,45 s`) o ARM64 con NEON (~`0,3 s`); no requiere GPU.
+- GPU recomendadas: no aplica; el modelo está diseñado para ejecutarse en CPU.
+- Compatibilidad con GPU de consumo: no aplica. El runtime distribuido es Rust `int8` nativo y WebAssembly SIMD128, no un pipeline de `transformers` sobre CUDA.
+- Opciones de despliegue: `pip install zeiban` con extras `zeiban[us]`, `zeiban[eu]`, `zeiban[vision]`; `npm install zeiban` con `zeiban-tariff-us`, `zeiban-tariff-eu`, `zeiban-vision`; binario nativo `zeiban-linux-x86_64`; WebAssembly `zeiban.wasm` (SIMD128). El runtime Python `zeiban.py` no lee fotografías.
+- Throughput: no disponible de forma agregada; la latencia por ítem arriba indicada permite estimar del orden de varios ítems por segundo por núcleo.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos comparables publicados de clasificacion arancelaria HTS con estas caracteristicas; la comparativa con alternativas concretas queda como no disponible.
+No se dispone de datos comparativos con otros modelos de clasificación arancelaria en la información proporcionada. La comparación se ofrece frente a los enfoques alternativos habituales para esta tarea.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo / enfoque | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zeiban v0.7.0 | No disponible | No disponible | 40,8 % top-1 a 10 digitos; 76,0 % con preguntas guiadas | Apache 2.0 | Hugging Face, pip, npm, GitHub |
-| Alternativas HTS | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `zeiban` (este modelo) | Núcleo `65,9 MB` (cuantizado 2/4 bits); repo `0,9 GB` | No disponible | 6 dígitos `70,0%`; 10 dígitos US `76,0%` con preguntas | Apache 2.0 | Hugging Face + GitHub + pip/npm |
+| LLM generalista prompteado para clasificación HS | Miles de millones (típico) | Decenas de miles de tokens | No disponible en la fuente | Variable según el modelo | Amplia |
+| Clasificador supervisado clásico (TF-IDF + lineal) | Orden de MB | No aplica (no generativo) | No disponible en la fuente | Según dataset | Amplia, a medida |
+| Motor de tarifas oficial (consulta de base de datos) | No aplica | No aplica | Exacto si la consulta es correcta; no clasifica | Según organismo | Oficial por país |
 
 ## Limitaciones y advertencias
 
-- El codigo top-1 de 10 digitos no es suficientemente preciso para presentar una declaracion de aduanas tal cual; debe usarse la partida de 6 digitos, la confianza calibrada, las alternativas y las preguntas guiadas.
-- La confianza debe leerse principalmente a 6 digitos: `sixDigitConfidence >= 0,9` se concede a 146 de 720 elementos y acierta el 95,2 %; a 10 digitos, `confidenceScore >= 0,9` se concede a 20 de 622 y acierta el 80,0 %.
-- No es asesoramiento legal ni una resolucion aduanera; los tipos arancelarios son las columnas basicas del tarifario y no incluyen derechos adicionales.
-- Solo admite entrada en ingles y japones; las lineas de 8 y 10 digitos permanecen en ingles.
-- La revision arancelaria esta fijada en `2026HTSRev24`; es necesario ejecutar el actualizador para revisiones posteriores.
-- El runtime Rust `int8` AVX2 puede diferir hasta ~0,2-0,3 en puntuaciones respecto a la referencia Python FP32 por redondeos; para maxima fidelidad usar `ZEIBAN_FP32=1`.
-- El companion de resoluciones CBP solo cubre resoluciones anteriores al 2025-10-01 y 117 notas legales USITC.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no sustituye la validacion de un especialista en aduanas.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/ikeno-ada/zeiban
-- Repositorio GitHub: https://github.com/ikenokazuki/zeiban
-- README en ingles: https://github.com/ikenokazuki/zeiban/blob/main/README.en.md
-- README en japones (documento completo): https://github.com/ikenokazuki/zeiban/blob/main/README.md
-- Changelog: https://github.com/ikenokazuki/zeiban/blob/main/CHANGELOG.en.md
-- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- El código top-1 de 10 dígitos no tiene precisión suficiente para presentar una declaración aduanera tal cual, incluso en Estados Unidos; el autor recomienda usar el código de 6 dígitos, la confianza calibrada, los alternativos y las preguntas guiadas.
+- En la UE los 8 y 10 dígitos están pensados para resolverse mediante preguntas: sin preguntas la precisión top-1 es `48,8%` a 8 dígitos y `47,1%` a 10 dígitos sobre resoluciones UK reservadas.
+- La confianza debe interpretarse principalmente a 6 dígitos; a 10 dígitos la casuística con `confidenceScore >= 0.9` cubre solo `20` de `622` ítems.
+- El pack de la UE no incluye tipos arancelarios ni unidades.
+- Los tipos de arancel disponibles en el pack de EE. UU. corresponden a las columnas básicas del HTS y no incluyen derechos adicionales.
+- El modelo no ofrece asesoramiento legal ni constituye una resolución aduanera.
+- El pack visual solo está disponible en el binario nativo y en `npm`; el runtime Python `zeiban.py` no procesa imágenes.
+- Las líneas de 8 y 10 dígitos permanecen en inglés; solo los 6 dígitos tienen etiquetas en japonés.
+- Contexto máximo no documentado en la información disponible; la entrada está orientada a descripciones de producto más que a textos extensos.
+- Sesgos concretos no documentados en la información disponible.

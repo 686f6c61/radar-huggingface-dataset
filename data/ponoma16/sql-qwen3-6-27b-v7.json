@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ponoma16/sql-qwen3.8-27b-v9",
+  "renamed_at": "2026-12-24T12:51:24.852Z",
   "benchmarks": [],
   "sources": []
 }

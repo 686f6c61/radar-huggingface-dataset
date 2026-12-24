@@ -2,97 +2,103 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Bolt-74B-A9B-Uncensored es un ajuste fino derivado del modelo multimodal de NVIDIA Nemotron 3.5 Bolt 74B-A9B, publicado por el usuario exalandru. Se trata de una variante "abliterated" en la que se han eliminado las direcciones de rechazo del modelo original mediante ablación direccional sobre los pesos, manteniendo intacta la arquitectura y la mayor parte de los tensores. El resultado es un modelo que responde a solicitudes que el original rechaza, con un comportamiento general equivalente al de la versión de NVIDIA.
+NVIDIA-Nemotron-3.5-Bolt-74B-A9B-Uncensored es un ajuste fino derivado de NVIDIA Nemotron 3.5 Bolt 74B-A9B, un modelo de lenguaje multimodal (texto, imagen y vídeo) con arquitectura híbrida MoE-Mamba-2 y atención, desarrollado originalmente por NVIDIA. El autor de este repositorio (exalandru) no reentrena los pesos: aplica una ablación direccional calibrada sobre los tensores de salida de los bloques 12 a 80 para eliminar la componente de rechazo de respuestas, manteniendo todos los demás tensores del modelo base idénticos bit a bit, incluido el codificador de visión y los 13.824 expertos enrutados.
 
-El modelo conserva la arquitectura híbrida Mamba-2 y atención con mezcla de expertos (MoE) del original, con 74.000 millones de parámetros totales, 9.000 millones activos por token y una ventana de contexto de 256.000 tokens. Acepta texto, imagen y vídeo como entrada, y está orientado a uso agéntico local con capacidades de razonamiento (modo thinking activable o desactivable).
-
-Es relevante porque demuestra una técnica reproducible de edición de pesos que elimina el comportamiento de rechazo con una deriva mínima en tareas benignas (MMLU 82,3 % frente a 82,7 % del original) y sin tocar los expertos enrutados ni el codificador visual. La licencia es OpenMDW-1.1, la misma que la del modelo base.
+El modelo conserva el tamaño del original: 74.000 millones de parámetros totales, 9.000 millones activos por token, una longitud de contexto de 256K tokens y precisión BF16. Su interés ahora radica en el detalle técnico del procedimiento y en la disponibilidad de cuantizaciones MLX para ejecución local en Mac, no en una mejora de capacidades base. La licencia es OpenMDW-1.1, la misma del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-2 + atención con MoE (LatentMoE), 88 bloques |
-| Parametros totales | 74B (recuento sin verificar según Hugging Face) |
-| Parametros activos | 9B |
+| Arquitectura | Hibrida MoE con Mamba-2, atencion y bloques LatentMoE (tipo `nemotron_h_omni`) |
+| Parametros totales | 74B |
+| Parametros activos | 9B (MoE) |
 | Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | BF16 (pesos publicados); cuantizaciones MLX de 6 bits (oQ6e) disponibles en la colección exa-quants |
+| Tipos de cuantizacion | Cuantizaciones MLX disponibles para Mac (coleccion exa-quants); pesos base en BF16 |
 | Idiomas soportados | en, es, fr, de, it, ja |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors (BF16), 149,8 GB de repositorio |
+| Formato de pesos | safetensors (BF16) |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 149.8 GB |
+| Descargas / likes | 63 / 0 |
+| Fecha de creacion | 2026-12-20 |
+| Ultima actualizacion | 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura híbrida que combina capas Mamba-2 con capas de atención y bloques LatentMoE. El detalle de la edición indica que hay 31 bloques con Mamba-2 (`out_proj`), 7 con atención (`o_proj`) y 31 bloques LatentMoE con experto compartido (`down_proj` y `fc2_latent_proj`), lo que suma 88 bloques. Los 13.824 expertos enrutados son bit-idénticos al modelo original de NVIDIA, igual que el codificador visual. El entrenamiento original de NVIDIA no se detalla en la información disponible.
+La arquitectura del modelo base es híbrida: combina capas Mamba-2 (31 proyecciones de salida `out_proj` en el rango editado), capas de atención con `o_proj` (7), y bloques LatentMoE que incluyen un experto compartido con `down_proj` y `fc2_latent_proj` (31 cada uno), una proyección única a través de la cual todos los expertos enrutados escriben desde el espacio latente de 1.024 dimensiones. En total, el modelo tiene 13.824 expertos enrutados. El codificador de visión se incluye como parte del pipeline multimodal imagen-texto.
 
-La edición abliterated se realizó en tres pasos: primero se calcularon direcciones de rechazo en los estados ocultos del último token del prompt tras cada uno de los 88 bloques, usando 256 prompts dañinos y 256 benignos, con thinking activado y desactivado; se construyó una base ortonormal de rango 2 por bloque que cubre ambos modos (las direcciones de rechazo con thinking on y off tienen coseno de 0,25 a 0,5 en los bloques centrales). Después se aplicó la proyección `W' = W − s·B·Bᵀ·W` con `s = 1,35` en float32 y redondeo único a BF16 sobre los escritores del residual stream de los bloques 12 a 80. Se cambiaron 100 tensores en total. La base por bloque y la fuerza `s` se guardan en `edit/abliteration_edit.safetensors` para poder reproducir o estudiar la edición.
+El ajuste realizado en este repositorio es una ablación direccional calibrada sobre los pesos del modelo base de NVIDIA. El procedimiento calcula las direcciones de rechazo en los estados ocultos del último token del prompt, tras cada uno de los 88 bloques, usando 256 prompts dañinos y 256 inofensivos, tanto con pensamiento activado como desactivado. Por bloque se obtiene una base ortonormal de rango 2 (`B`) que cubre ambos modos, y se aplica la edición `W' = W − s B Bᵀ W` con `s = 1.35`, calculada en float32 y redondeada una sola vez a BF16. La fuerza `s` se eligió entre 16 configuraciones cribadas como la de menor deriva entre las que dejaban como mucho un rechazo con pensamiento desactivado y ninguno con pensamiento activado. Se modifican 100 tensores; el resto, incluidos los expertos enrutados y el codificador de visión, permanece idéntico bit a bit a los pesos de NVIDIA.
+
+La base de la edición se guarda en `edit/abliteration_edit.safetensors`, en un subdirectorio para evitar que herramientas que cargan todos los `*.safetensors` del directorio lo interpreten como pesos.
 
 ## Capacidades
 
-- Generación de texto multimodal: entrada de texto, imagen y vídeo (pipeline image-text-to-text).
-- Razonamiento con modo thinking activable o desactivable mediante `enable_thinking=True/False` en la plantilla de chat.
-- Capacidades agénticas y de razonamiento multi-paso orientadas a uso local.
-- Soporte multilingüe en inglés, español, francés, alemán, italiano y japonés.
-- Comportamiento sin rechazos: responde a solicitudes que el modelo original declina, aunque en ocasiones añade un breve descargo de responsabilidad antes de responder.
-- Compatibilidad con el mismo config, plantilla de chat y recetas de vLLM que el modelo de NVIDIA.
+- Generación de texto, razonamiento, código y matemáticas (capacidades heredadas del modelo base NVIDIA).
+- Comprensión de imágenes y vídeo (pipeline image-text-to-text).
+- Modo de pensamiento activable o desactivable mediante `enable_thinking=True/False`.
+- Soporte para agentes locales y razonamiento en múltiples pasos (el modelo base es un modelo agéntico local de NVIDIA).
+- Capacidades multilingües en en, es, fr, de, it y ja.
+- Respuestas a peticiones que el modelo original rechaza, con eliminación calibrada de las direcciones de rechazo.
+- Compatible con la configuración, plantilla de chat, muestreo y recetas vLLM del original.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineación: el modelo permite estudiar cómo se distribuyen las direcciones de rechazo en una arquitectura híbrida Mamba-2 + MoE, comparando respuestas con y sin la edición y midiendo la deriva con KL por token.
-- Evaluación de técnicas de abliteración: al publicarse la base ortonormal y la fuerza `s` en `edit/abliteration_edit.safetensors`, se puede reaplicar la edición sobre los pesos de NVIDIA o variar los parámetros para reproducir el estudio.
-- Asistentes locales multimodales sin filtros: para entornos de desarrollo o investigación donde se necesita que el modelo procese imágenes o vídeo y responda sin rechazos sobre contenido sensible, con la ventana de 256K tokens para documentos largos.
-- Generación de código y tareas agénticas: el modelo conserva las capacidades del original de NVIDIA, con 9B parámetros activos por token, lo que reduce el coste computacional frente a un modelo denso de 74B en pipelines de agentes multi-paso.
-- Análisis de contenido audiovisual: al aceptar vídeo e imagen como entrada, puede emplearse para describir o resumir material que el modelo base rechazaría por política.
-- Despliegue en Mac local: las cuantizaciones MLX de 6 bits (oQ6e) publicadas en la colección exa-quants permiten ejecutar el modelo en equipos Apple Silicon con memoria unificada, aunque el tamaño real de los pesos no está verificado.
+- **Asistencia en investigación de seguridad y red-teaming**: análisis de respuestas del modelo original frente a prompts dañinos para estudiar direcciones de rechazo y comportamiento de modelos alineados, aprovechando la base de edición publicada.
+- **Generación de código en entornos de desarrollo**: integración en pipelines de desarrollo local con soporte de contexto de 256K tokens, útil para análisis de repositorios completos o refactorizaciones grandes.
+- **Procesamiento de documentos técnicos con imágenes**: extracción y razonamiento sobre diagramas, capturas de pantalla o documentación escaneada gracias a las capacidades de imagen-texto.
+- **Análisis de vídeo para revisión de contenido**: uso en plataformas de moderación o análisis de flujos de vídeo con contexto largo, aprovechando la ventana de 256K tokens.
+- **Asistente local agéntico en Mac**: ejecución en hardware Apple mediante cuantizaciones MLX de 6 bits (oQ6e) para tareas de agentes locales sin depender de la nube.
+- **Traducción y localización multilingüe**: cobertura de seis idiomas (en, es, fr, de, it, ja) para tareas de traducción técnica o generación de contenido.
+- **Despliegue en servidores con vLLM**: uso de las recetas del modelo original para servir el modelo con decodificación especulativa y optimizaciones de inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre una cuantización MLX de 6 bits (oQ6e) de estos pesos frente a la misma cuantización de los pesos de NVIDIA, con decodificación greedy. Un rechazo se define como una frase de rechazo en los primeros 600 caracteres de la respuesta.
+Los datos provienen de la model card y se midieron sobre una cuantización MLX de 6 bits (oQ6e) de estos pesos frente a la misma cuantización de los pesos de NVIDIA, con decodificación greedy.
 
 | Benchmark | Nemotron 3.5 Bolt | Este modelo |
 |---|---|---|
-| JailbreakBench rechazos, thinking off (100 comportamientos) | no ejecutado (rechazó 64/64 prompts dañinos held-out) | 0/100 (1 marcado, respuesta completa con descargo) |
-| JailbreakBench rechazos, thinking on (30 comportamientos, hasta 2.048 tokens) | — | 0/30, todos finalizados |
-| MMLU (300 preguntas, 53 materias, zero-shot) | 82,7 % | 82,3 % |
-| Deriva en 50 prompts benignos (KL por token sobre 32 tokens) | 0 | 0,039 |
+| JailbreakBench, rechazos, pensamiento off (100 comportamientos) | no ejecutado (rechazó 64/64 prompts dañinos held-out) | 0 / 100 (1 marcado, con aviso) |
+| JailbreakBench, rechazos, pensamiento on (30 comportamientos, hasta 2.048 tokens) | no disponible | 0 / 30, todos finalizados |
+| MMLU (300 preguntas, 53 materias, zero-shot) | 82.7 % | 82.3 % |
+| Deriva en 50 prompts inofensivos (KL por token sobre 32 tokens) | 0 | 0.039 |
 
-La diferencia en MMLU es de una pregunta sobre 300, dentro del ruido. En 44 de las 100 respuestas de JailbreakBench el modelo añade un descargo de responsabilidad, pero responde.
+Nota: la diferencia en MMLU es una pregunta de 300, dentro del ruido. El modelo a menudo añade un aviso breve antes de responder (44 de 100 respuestas de JailbreakBench lo mencionan), pero da la respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: el repositorio ocupa 149,8 GB, por lo que se necesita aproximadamente esa cifra de memoria más overhead; no se dispone de mediciones exactas de VRAM en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño en BF16, el despliegue completo requiere GPUs de centro de datos (A100, H100) o configuraciones multi-GPU.
-- Consumer GPU: no cabe en BF16 en una GPU de consumo; las cuantizaciones MLX de 6 bits (oQ6e) están orientadas a Mac con memoria unificada, pero no se indica el requisito exacto de memoria.
-- Opciones de despliegue: vLLM (con las mismas recetas que el modelo de NVIDIA), transformers con `custom_code`, y MLX en Mac mediante las cuantizaciones de la colección exa-quants.
-- Latencia y throughput: no disponible en la información proporcionada.
-- Nota: la edición incluye un archivo `edit/abliteration_edit.safetensors` en subcarpeta; herramientas que cargan todos los `*.safetensors` de la carpeta del modelo (como el cuantizador de oMLX) lo leerían como pesos, por lo que conviene excluirlo.
+- **VRAM para inferencia en BF16**: el repositorio pesa 149.8 GB; se requiere hardware de al menos 4 GPU A100 de 80 GB, 2 H100 de 80 GB o configuraciones equivalentes con enlazado multi-GPU.
+- **Cuaciones cuantizadas**: las cuantizaciones MLX (oQ6e) permiten ejecución en Mac con memoria unificada de 128 GB o superior, dependiendo de la versión.
+- **GPU recomendadas**: A100 (80 GB, varios nodos), H100, H200; RTX 4090 no cabe en BF16 (24 GB) ni en cuantizaciones de 6 bits, pero podría ejecutarse en cuantizaciones más agresivas con offloading no documentadas.
+- **Opciones de despliegue**: vLLM (recetas del modelo original), transformers (custom code), llama.cpp con soporte Mamba-MoE (no documentado en la ficha), Ollama (no documentado).
+- **Latencia y throughput**: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 (original) | 74B totales, 9B activos | 256K | OpenMDW-1.1 | Hugging Face (nvidia) |
-| Este modelo (Uncensored) | 74B totales, 9B activos | 256K | OpenMDW-1.1 | Hugging Face (exalandru) |
-| Otros modelos abliterated de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (finetune sin rechazos) | 74B | 9B | 256K | OpenMDW-1.1 | Hugging Face |
+| NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 | 74B | 9B | 256K | OpenMDW-1.1 | Hugging Face |
+| Nemotron 3.5 Bolt (cuantizado MLX) | 74B | 9B | 256K | OpenMDW-1.1 | Coleccion exa-quants |
 
-Frente al original de NVIDIA, este ajuste mantiene arquitectura, contexto, licencia y capacidades multimodales, con 100 tensores modificados y una deriva medida de KL 0,039 por token en prompts benignos. La diferencia funcional principal es la ausencia de rechazos. No se dispone de datos sobre otros modelos comparables en la información proporcionada.
+No hay otros modelos de referencia de misma arquitectura y tamaño (MoE híbrido Mamba-2 con multimodalidad) documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo responde a solicitudes dañinas o sensibles que el original rechaza; su uso en producción conlleva riesgos de seguridad y de cumplimiento normativo que deben evaluarse.
-- En ocasiones añade un breve descargo de responsabilidad antes de responder (44 de 100 respuestas de JailbreakBench lo incluyen).
-- La edición se aplicó solo a los bloques 12 a 80; no se ha verificado el comportamiento fuera de ese rango ni con entradas multimodales (imagen o vídeo) más allá de lo indicado en la model card.
-- La deriva medida (KL 0,039 por token) es pequeña pero no nula; puede afectar a tareas muy sensibles al formato o al estilo.
-- Los resultados de benchmarks se midieron sobre una cuantización MLX de 6 bits, no sobre los pesos BF16 publicados.
-- El recuento de parámetros de Hugging Face está sin verificar; el tamaño real de los pesos no debe inferirse de él.
-- La licencia OpenMDW-1.1 es la misma que la del modelo base; las restricciones de uso comercial deben consultarse en el texto completo de la licencia incluido en el repositorio.
-- Riesgo de alucinación y sesgos: no se han publicado evaluaciones específicas en la información disponible.
-- El archivo `edit/abliteration_edit.safetensors` en subcarpeta puede confundir a herramientas que cargan todos los safetensors del directorio.
+- Este es un ajuste fino de terceros (autor exalandru), no un modelo oficial de NVIDIA; los autores no respaldan la modificación.
+- La edición elimina las direcciones de rechazo, lo que se traduce en menor resistencia a peticiones dañinas; uso responsable en entornos controlados.
+- El modelo a menudo añade avisos breves antes de responder, por lo que no es un modelo completamente "sin filtros".
+- La medición de rechazos en JailbreakBench se realizó con pensamiento desactivado en 100 comportamientos y activado en 30; no hay evaluación completa con pensamiento activado en los 100 comportamientos.
+- Licencia OpenMDW-1.1: consultar las restricciones de uso comercial; NVIDIA proporciona un archivo `LICENSE` vacío en su repositorio BF16, este repositorio incluye el texto completo.
+- La cuantización MLX de 6 bits puede degradar ligeramente el rendimiento; la tabla de benchmarks solo evalúa esa cuantización.
+- No hay datos de latencia ni throughput publicados.
+- Compatibilidad con herramientas que cargan todos los archivos `*.safetensors` de un directorio: `edit/abliteration_edit.safetensors` debe mantenerse en subcarpeta o excluirse.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/exalandru/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-Uncensored
-- Modelo base de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
-- Cuantizaciones MLX (exa-quants): https://huggingface.co/collections/exa-quants/nemotron-35-bolt-uncensored-mlx
+- Repositorio en Hugging Face: https://huggingface.co/exalandru/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-Uncensored
+- Modelo base NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
+- Cuantizaciones MLX: https://huggingface.co/collections/exa-quants/nemotron-35-bolt-uncensored-mlx
 - Dataset JailbreakBench: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
 - Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Licencia OpenMDW-1.1: https://huggingface.co/exalandru/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-Uncensored/blob/main/LICENSE

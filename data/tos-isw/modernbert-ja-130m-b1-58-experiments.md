@@ -2,108 +2,111 @@
 
 ## Resumen
 
-`tos-isw/modernbert-ja-130m-b1.58-experiments` es un repositorio de experimentos sobre un modelo de lenguaje enmascarado (MLM) de tipo encoder, derivado de `sbintuitions/modernbert-ja-130m` (130 millones de parametros) mediante cuantizacion ternaria de pesos al estilo BitNet b1.58. El autor, `tos-isw`, parte de su propio modelo ya ternarizado (`modernbert-ja-130m-b1.58-jaen`) y explora variantes estructurales: ternarizacion tambien de las activaciones de entrada y conexiones densas entre todas las capas (Depth-Weighted-Average de DenseFormer).
+`modernbert-ja-130m-b1.58-experiments` es un repositorio experimental publicado por el usuario `tos-isw` que recoge una serie de modificaciones estructurales y de entrenamiento aplicadas sobre un modelo ModernBERT de 130 millones de parámetros con pesos ternarios (BitNet b1.58). El punto de partida es `tos-isw/modernbert-ja-130m-b1.58-jaen`, un ModernBERT-ja-130m cuyos pesos se triterualizaron a valores {-1, 0, +1} y que se continuó preentrenando con Wikipedia en japonés e inglés. Sobre él, el autor prueba cambios en la cuantización de las activaciones (de 8 bits a ternario) y en la topología de conexiones entre capas, registrando todos los resultados, incluidos los negativos.
 
-El interes del repositorio es fundamentalmente metodologico: documenta resultados negativos y hallazgos de entrenamiento (necesidad de un STE recortado para activaciones ternarias, comportamiento de las conexiones entre capas) junto con los pesos, los logs y el codigo de reproduccion. No es un modelo listo para produccion, sino un banco de pruebas sobre eficiencia de modelos ternarios en japones e ingles.
+La relevancia es metodológica más que de rendimiento: los experimentos miden cuánta precisión se pierde al llevar también las activaciones a ternario (cálculo con sumas y restas puras) y qué efecto tiene sustituir la lectura de la capa anterior por una combinación ponderada de todas las salidas previas (Depth-Weighted-Average, al estilo DenseFormer). El autor documenta un hallazgo práctico relevante: el uso de STE estándar con activaciones ternarias provoca una explosión de gradientes de hasta 10^10 veces por capa, que se corrige con un STE recortado (clipped STE).
 
-El pipeline declarado es `fill-mask`, con licencia MIT, y el repositorio ocupa 1,6 GB e incluye varias subcarpetas (`int8-more`, `tact`, `tact-dense`) que corresponden a cada configuracion experimental.
+El modelo es compatible con la librería `transformers`, tiene licencia MIT, soporta japonés e inglés, y su pipeline declarado es `fill-mask` con una longitud máxima de contexto de 8192 tokens. El repositorio ocupa 3.2 GB e incluye código y registros de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT) con pesos ternarios (-1, 0, +1); variantes con activaciones de entrada ternarias y con conexiones densas entre capas (DenseFormer) |
-| Parametros totales | 130 millones (heredados de ModernBERT-ja-130m) |
+| Arquitectura | ModernBERT (encoder transformer con atención de orden lineal y RoPE), pesos ternarios estilo BitNet b1.58; variantes con y sin Depth-Weighted-Average |
+| Parametros totales | 130M (heredados de `modernbert-ja-130m`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (ModernBERT soporta hasta 8192, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | Pesos ternarios (1.58 bits: -1, 0, +1); activaciones de entrada en 8 bits o ternarias segun variante |
-| Idiomas soportados | Japones y ingles |
+| Longitud de contexto | 8192 tokens (experimentos 1-3 entrenados con 1024 tokens; experimento 4 con 8192) |
+| Tipos de cuantizacion | Pesos ternarios (-1, 0, +1) con multiplicador por tensor; activaciones en int8 (variantes `int8-*`) o ternarias (-1, 0, +1 con multiplicador por token, variantes `tact*`) |
+| Idiomas soportados | Japonés e inglés |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (libreria transformers, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (vía `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder ModernBERT de 130 millones de parametros con pesos ternarios al estilo BitNet b1.58: cada peso se restringe a {-1, 0, +1} con un factor de escala por bloque, de modo que las multiplicaciones se reducen a sumas y restas. Sobre esa base, el autor ejecuta tres experimentos de 1.500 pasos adicionales de preentrenamiento con datos de Wikipedia en japones e ingles (version 20231101, aproximadamente 1.100 millones de tokens, 57 % en ingles), con una funcion de perdida combinada: 0,5 x MLM con 30 % de mascaras mas 0,5 x destilacion desde el modelo de alta precision `sbintuitions/modernbert-ja-130m`. El optimizador es AdamW con tasa de aprendizaje 2e-4, warmup del 2 % y decaimiento coseno hasta 0,1x.
+El modelo parte de `ModernBERT-ja-130m` (modelo base de `sbintuitions`), al que se aplicó triterualización de pesos y un preentrenamiento continuado sobre Wikipedia japonés-inglés (dump 20231101, aproximadamente 1100 millones de tokens, 57% inglés). Los experimentos añaden dos modificaciones: cuantización ternaria de las activaciones de entrada a cada capa lineal, y sustitución de la conexión residual por una media ponderada aprendida sobre el embedding y las salidas de todas las capas anteriores (Depth-Weighted-Average de DenseFormer), inicializada de forma que reproduce exactamente la red original.
 
-Las variantes son: `int8-more` (activaciones de entrada en 8 bits, sin cambios estructurales), `tact` (activaciones de entrada tambien ternarias) y `tact-dense` (activaciones ternarias mas conexiones densas entre capas, donde la salida de cada capa es una combinacion lineal aprendible de la entrada y de todas las salidas anteriores, inicializada para reproducir el comportamiento secuencial original). El hallazgo tecnico principal es que la ternarizacion de activaciones con STE estandar provoca una explosion del gradiente de aproximadamente 10x por capa (hasta 10^10 en la capa 0) debido a componentes atipicos de 20 a 38 veces la media en los vectores de tokens; el autor lo corrige con un STE recortado (`clipped STE`) que anula el gradiente de los componentes truncados, reduciendo la amplificacion a unas 600 veces. Las conexiones densas no mejoraron la precision frente a `tact` (diferencia dentro del margen de ruido de ±0,3 puntos).
+El régimen de entrenamiento es de preentrenamiento continuado con objetivo MLM al 30% de máscaras y destilación desde el modelo de precisión original (0.5 × MLM + 0.5 × KL contra `sbintuitions/modernbert-ja-130m`), optimizador AdamW con lr 2e-4 (10× para los pesos de Depth-Weighted-Average), warmup del 2% y decaimiento coseno hasta 0.1×. Cada paso procesa 65 536 tokens (8 secuencias × 1024 tokens × acumulación 8) en los experimentos 1-3. La innovación técnica más destacable es el hallazgo de que el STE estándar no es viable con activaciones ternarias: los valores atípicos de 20-38× la media en los vectores de token hacen que los gradientes se amplifiquen ~10× por capa hasta alcanzar 10^10 en la capa 0; aplicar STE recortado (gradiente cero cuando |x| > 1.5 × multiplicador) reduce la amplificación a ~600× a nivel global y permite converger. La implementación está en `code/bitnet.py`, función `act_quant_ternary`.
 
 ## Capacidades
 
-- Relleno de mascaras (fill-mask) en japones e ingles, evaluado con precision de acierto sobre tokens enmascarados al 30 %.
-- Representaciones contextuales de texto para tareas encoder: clasificacion de secuencias, extraccion de caracteristicas y fine-tuning supervisado.
-- Destilacion de un modelo de alta precision durante el preentrenamiento (capacidad del proceso de entrenamiento, no del modelo en inferencia).
-- No dispone de generacion autoregresiva, tool calling, modo de razonamiento, vision ni audio: es un encoder MLM.
-- Multilingue limitado a japones e ingles.
+- Relleno de máscaras (`fill-mask`) en japonés e inglés: es la tarea declarada en el pipeline y la métrica usada en todos los experimentos.
+- Clasificación y extracción de características mediante fine-tuning sobre las representaciones del encoder.
+- Comprensión de contexto largo de hasta 8192 tokens (experimento 4), con mejora medible de la señal de contexto lejano (métrica `gain` = tail@8k − tail@1k).
+- Codificación bidireccional, apta para tareas de embedding, reranking y búsqueda semántica tras el fine-tuning correspondiente.
+- No es un modelo generativo de texto: no hace chat, no tiene modo razonamiento ni soporte de tool calling o agentes.
+- No dispone de capacidades multimodales (visión, audio) ni de decodificación especulativa.
+- Inferencia con aritmética entera o terciaria en GPUs con aceleración de 1.58-bit; en PyTorch estándar la ventaja de velocidad solo se simula.
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion ternaria: el repositorio sirve como referencia reproducible para estudiar el efecto de ternarizar activaciones y pesos en un encoder pequeno, con codigo y logs incluidos.
-- Clasificacion de texto en japones e ingles: fine-tuning con `AutoModelForSequenceClassification` para tareas como analisis de sentimiento o deteccion de spam, aprovechando el bajo coste de un encoder de 130 millones de parametros.
-- Relleno de huecos en textos japoneses: correccion o autocompletado de palabras enmascaradas en documentos, util como componente en pipelines de edicion asistida.
-- Extraccion de caracteristicas para busqueda semantica: generar embeddings de frases en japones e ingles para indexacion y recuperacion de informacion.
-- Banco de pruebas de eficiencia: medir el impacto de la ternarizacion en precision y velocidad frente a la version en 8 bits, como paso previo a desplegar modelos ternarios con motores de inferencia especializados.
-- Educacion y divulgacion tecnica: el material de `code/bitnet.py` y los logs de entrenamiento permiten ilustrar conceptos de STE, cuantizacion y conexiones residuales densas en cursos o articulos.
+- Relleno de huecos y autocompletado de texto japonés: el modelo está entrenado específicamente con MLM al 30% de máscaras sobre Wikipedia ja/en, por lo que sirve como base para autocorrección de texto y sugerencias en editores.
+- Base para fine-tuning de clasificación de documentos en japonés: los 8192 tokens de contexto permiten clasificar contratos, artículos de prensa o informes extensos en una sola pasada sin fragmentar.
+- Búsqueda semántica y reranking en corpus bilingües ja/en: el encoder produce representaciones densas que, tras fine-tuning con pares de consulta-documento, alimentan índices vectoriales en un buscador o en un sistema RAG.
+- Extracción de información de artículos largos: con contexto de 8192, se pueden localizar entidades o fechas en documentos extensos sin truncar (la tarea de extracción se realiza tras añadir una cabeza específica).
+- Evaluación de tareas de longitud de contexto: como punto de partida para investigaciones que comparan el uso real de contexto largo frente a ventanas cortas mediante las métricas `tail@8k`, `tail@1k` y `gain` incluidas en `code/eval_long.py`.
+- Investigación en cuantización de bajo bit: la documentación y el código de `act_quant_ternary` sirven como referencia reproducible para explorar entrenamiento de redes ternarias en GPU de consumo (el autor entrenó con una AMD RX 9070 XT).
+- Prototipado de modelos ligeros para dispositivos con presupuesto de memoria muy reducido: al ocupar 130M parámetros en formato ternario, el modelo cabe en GPUs de consumo y permite experimentar con inference en CPU.
 
 ## Benchmarks y rendimiento
 
-Evaluacion propia del autor: precision de relleno de mascaras (30 % de tokens enmascarados) sobre texto no visto, 512 tokens x 64 columnas por idioma.
+Los benchmarks propios del autor consisten en precisión de relleno con 30% de máscaras sobre 512 tokens × 64 secuencias no vistas.
 
-| Variante | Entrada | Conexiones densas | Japones | Ingles | Velocidad (tokens/s) |
+| Modelo | Input | Depth-Weighted-Average | Japonés | Inglés | Velocidad (tok/s) |
 |---|---|---|---|---|---|
-| Modelo de partida | 8 bits | No | 52,8 % | 56,1 % | No disponible |
-| `int8-more` | 8 bits | No | 53,7 % | 57,5 % | 14.800 |
-| `tact` | Ternaria | No | 42,8 % | 49,0 % | 12.800 |
-| `tact-dense` | Ternaria | Si | 42,5 % | 48,4 % | 10.800 |
+| `modernbert-ja-130m-b1.58-jaen` (punto de partida) | int8 | no | 52.8% | 56.1% | — |
+| `int8-more` (1 500 pasos extra) | int8 | no | 53.7% | 57.5% | 14 800 |
+| `tact` | ternario | no | 42.8% | 49.0% | 12 800 |
+| `tact-dense` | ternario | sí (19 capas) | 42.5% | 48.4–48.8% | 10 800 |
+| `tact-dense13` | ternario | sí (capas 13-18) | 42.7% | 49.5% | 12 100 |
+| `int8-full` (1 época completa, 17 418 pasos) | int8 | no | 58.5% | 61.9% | — |
 
-Las velocidades son medidas con cuantizacion simulada en PyTorch; el autor indica que la ventaja de velocidad de la entrada ternaria solo se materializa con un motor de inferencia dedicado.
+Nota: la velocidad es con cuantización simulada en PyTorch; la ganancia real de las activaciones ternarias solo se manifiesta con un motor de inferencia dedicado. Las medidas tienen una variación de ±0.3–0.4 puntos.
 
-Ablacion de `tact-dense` eliminando las conexiones densas tras el entrenamiento:
-
-| Condicion | Japones | Ingles |
+| Verificación de `tact-dense` | Japonés | Inglés |
 |---|---|---|
-| Sin cambios | 42,6 % | 48,8 % |
-| Restaurar capas 0-12 | 29,6 % | 36,8 % |
-| Restaurar capas 13-18 | 35,5 % | 43,0 % |
-| Restaurar solo capa 18 | 41,8 % | 48,1 % |
-| Restaurar todas | 25,4 % | 32,7 % |
+| Sin modificar | 42.6% | 48.8% |
+| Restaurando capas 0-12 | 29.6% | 36.8% |
+| Restaurando capas 13-18 | 35.5% | 43.0% |
+| Restaurando solo capa 18 | 41.8% | 48.1% |
+| Restaurando todas las capas | 25.4% | 32.7% |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Estos números muestran dependencia, no utilidad: `tact` obtiene la misma precisión que `tact-dense13` sin Depth-Weighted-Average.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 130 millones de parametros; en pesos ternarios empaquetados y activaciones en 8 bits el peso deberia rondar unas decenas de MB, pero no se proporciona una cifra concreta en la informacion disponible.
-- GPU de entrenamiento usada por el autor: AMD Radeon RX 9070 XT (16 GB, ROCm), 2 a 2,5 horas por ejecucion de 1.500 pasos.
-- Cabe holgadamente en cualquier GPU de consumo actual (8 GB o menos) para inferencia, aunque no se aportan medidas.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un encoder MLM no es compatible con los flujos habituales de generacion.
-- Latencia y throughput: solo se reportan velocidades de entrenamiento (10.800 a 14.800 tokens/s en PyTorch con cuantizacion simulada); no hay datos de inferencia.
+- Punto de partida y variantes int8: 130M parámetros, aproximadamente 0.5 GB en fp16, ~0.15 GB con pesos ternarios empaquetados más overhead. Compatible con GPUs de consumo como GTX 1660, RTX 3060, RTX 4090, así como con Apple Silicon y CPUs.
+- Entrenamiento: el autor realizó un experimento completo (17 418 pasos + 7 107 pasos) en una única AMD RX 9070 XT en ~21 horas; por tanto, una GPU con 16 GB de VRAM es suficiente para continuar preentrenamiento con batch 8 × 1024 tokens y acumulación 8.
+- Inference: `transformers` está soportado; para la aceleración real de la cuantización 1.58-bit se recomienda un runtime compatible con BitNet (por ejemplo, el repositorio oficial `microsoft/BitNet`, no listado explícitamente por el autor).
+- Opciones de servicio: `transformers` (directo), `llama.cpp`/Ollama no aplican porque el modelo es de tipo encoder y no generativo; TGI y vLLM solo para pipelines MLM si el despliegue lo admite.
+- Latencia y throughput no publicados más allá de los valores de entrenamiento (10 800–14 800 tok/s) mostrados arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| `tos-isw/modernbert-ja-130m-b1.58-experiments` | 130 M | No disponible | MIT | Pesos ternarios, experimentos de activacion y conexiones densas |
-| `tos-isw/modernbert-ja-130m-b1.58-jaen` | 130 M | No disponible | MIT | Modelo de partida, pesos ternarios, preentrenado en Wikipedia ja/en |
-| `sbintuitions/modernbert-ja-130m` | 130 M | No disponible | MIT | Modelo original en alta precision; referencia de destilacion |
-| BitNet b1.58 (Ma et al., 2024) | No disponible | No disponible | No disponible | Metodo de referencia para pesos ternarios, no un modelo japones |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Nota |
+|---|---|---|---|---|---|
+| `tos-isw/modernbert-ja-130m-b1.58-experiments` | 130M | 8192 | ja, en | MIT | Pesos ternarios y experimentos estructurales |
+| `tos-isw/modernbert-ja-130m-b1.58-jaen` | 130M | 8192 | ja, en | MIT | Punto de partida, mismos pesos triterualizados |
+| `sbintuitions/modernbert-ja-130m` | 130M | 8192 | ja | no disponible | Modelo de precisión original, profesor en la destilación |
+| ModernBERT estándar (130M) | 130M | 8192 | en (principalmente) | MIT (Apache 2.0 en el release original) | Base arquitectónica del experimento, encoder estándar sin cuantizar |
 
-No se dispone de comparativas con otros encoders ternarios japoneses en la informacion proporcionada.
+No se tienen datos comparativos de benchmarks con modelos de terceros distintos de los citados; la comparación señalada es la que el autor aporta en el propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Es un repositorio de experimentos, no un modelo final: las variantes ternarias pierden entre 8,5 y 11 puntos de precision frente a la version en 8 bits en la evaluacion MLM.
-- Las conexiones densas (`tact-dense`) no aportan mejora y anaden complejidad; el propio autor lo documenta como resultado negativo.
-- La ternarizacion de activaciones exige `clipped STE`; un STE estandar provoca explosion de gradientes y divergencia del entrenamiento.
-- No hay datos publicados de sesgos, tasas de alucinacion ni evaluaciones fuera del relleno de mascaras.
-- La cobertura linguistica se limita a japones e ingles; no se garantiza un buen comportamiento en castellano.
-- El uso requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar `code/bitnet.py` antes de desplegarlo.
-- Las velocidades reportadas corresponden a cuantizacion simulada en PyTorch y no reflejan el rendimiento real con motores especializados.
-- Licencia MIT, permisiva para uso comercial, pero el modelo deriva de `sbintuitions/modernbert-ja-130m` (MIT) y los datos de entrenamiento son Wikipedia bajo CC BY-SA 4.0; el autor indica que no se incluyen textos originales en el repositorio.
+- Las variantes ternarias de entrada (`tact*`) pierden ~11 puntos en japonés y ~8.5 en inglés respecto a las variantes con activaciones int8; son resultados exploratorios, no modelos recomendados para producción.
+- La cuantización ternaria no acelera la inference en PyTorch estándar; el throughput solo mejora en motores especializados.
+- La destilación y el entrenamiento usan Wikipedia como única fuente, con un 57% de inglés; el sesgo hacia ese dominio es probable.
+- El sesgo propio de Wikipedia (japonés y sesgo temático) sigue presente: la cobertura en japonés de dominios especializados o texto informal será peor que la de un modelo entrenado en más fuentes.
+- Riesgo de alucinación limitado porque no es un modelo generativo, pero la precisión de relleno publicada (52–62% según variante) permite errores en tareas de clasificación o extracción.
+- El repositorio incluye experimentos fallidos (como `tact-dense` y `tact-dense13`) y pesos que deben tratarse como referencia de investigación; cargar un checkpoint sin revisar el README puede producir resultados inesperados.
+- La licencia MIT permite uso comercial, pero no hay garantía del autor sobre el rendimiento o la calidad del modelo.
+- El tamaño del repo (3.2 GB) incluye código, registros de entrenamiento y pesos de los experimentos; revisar antes de la descarga en entornos con cuota de disco.
+- No se declara ninguna política de uso responsable más allá de la licencia; el modelo no ha sido evaluado en seguridad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/tos-isw/modernbert-ja-130m-b1.58-experiments
-- Modelo de partida: https://huggingface.co/tos-isw/modernbert-ja-130m-b1.58-jaen
-- Modelo original de alta precision: https://huggingface.co/sbintuitions/modernbert-ja-130m
-- Dataset: https://huggingface.co/datasets/wikimedia/wikipedia
-- BitNet b1.58 (Ma et al., 2024): no disponible como enlace en la informacion proporcionada
-- DenseFormer (Pagliardini et al., 2024): no disponible como enlace en la informacion proporcionada
+- Modelo base en Hugging Face: https://huggingface.co/tos-isw/modernbert-ja-130m-b1.58-jaen
+- Modelo profesor de la destilación: https://huggingface.co/sbintuitions/modernbert-ja-130m
+- Conjunto de datos: https://huggingface.co/datasets/wikimedia/wikipedia
+- Código de cuantización (`code/bitnet.py`), evaluación (`code/eval_long.py`, `code/eval_mlm.py`) y registros (`training_log.jsonl`): incluidos en el propio repositorio

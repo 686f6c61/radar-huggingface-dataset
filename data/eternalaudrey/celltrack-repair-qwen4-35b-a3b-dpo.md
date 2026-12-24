@@ -2,100 +2,106 @@
 
 ## Resumen
 
-CellTrack-Repair-Qwen4-35B-A3B-DPO es un modelo de vision-lenguaje desarrollado por el usuario eternalaudrey, obtenido mediante ajuste fino supervisado y optimizacion de preferencias (DPO a nivel de trayectoria) sobre el modelo base Qwen/Qwen4-35B-A3B de Qwen. Su proposito es la revision automatizada de seguimiento celular en peliculas de microscopia: el modelo inspecciona imagenes, sigue el movimiento y el linaje de las celulas, propone ediciones estructuradas sobre el tracking inicial y cierra un episodio de reparacion que un arnes externo aplica y puntua.
+CellTrack-Repair-Qwen4-35B-A3B-DPO es un modelo vision-lenguaje derivado de Qwen/Qwen4-35B-A3B (revision `c93e56b88723044caa5fb44d752795e41f7a0cc8`) y publicado por el usuario eternalaudrey en Hugging Face. Su proposito es revisar y corregir seguimientos celulares (cell tracking) sobre secuencias de microscopia: inspecciona la imagen, sigue el movimiento y el linaje de las celulas, propone ediciones de tracking y cierra un episodio de reparacion. El propio harness (`celltrack-agent`) aplica esas ediciones y puntua el resultado.
 
-El modelo no funciona de forma aislada: requiere el arnes de reparacion de celltrack-bench, que expone herramientas de evidencia y aplica las ediciones propuestas. Se distribuye como shards de Safetensors fusionados junto con la configuracion y los artefactos de tokenizer/processor, e incluye la cabeza de prediccion multi-token de Qwen4.
+El modelo se obtuvo mediante supervised fine-tuning seguido de Direct Preference Optimization (DPO) a nivel de trayectoria, con los pesos fusionados en un unico checkpoint. Se apoya en el modelo base Qwen4-35B-A3B, que por su nombre de familia corresponde a una arquitectura Mixture-of-Experts de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos; no obstante, la model card no aporta ficha tecnica propia del backbone (longitud de contexto, tokenizador multilingue, etc.), por lo que esos datos se marcan como no disponibles.
 
-Su relevancia es acotada pero clara: cubre una tarea cientifica concreta (correccion de errores de tracking en microscopia) con un protocolo de evaluacion reproducible y un conjunto de datos asociado, CellTrack-Repair-Bench, de 647 casos y 881 errores objetivo en siete colecciones de microscopia.
+Su relevancia es experimental y de nicho: automatiza una tarea de curacion cientifica normalmente manual (detectar errores de identidad de celulas, divisiones, fusiones y entradas/salidas de campo en peliculas de microscopia) y lo hace en modo agente con herramienta de edicion. El repositorio ocupa 113,7 GB en safetensors fusionados y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (tag `qwen4_moe`); vision-lenguaje con cabeza de prediccion multi-token |
-| Parametros totales | 35B segun el nombre del modelo; no disponible el desglose verificado en la model card |
-| Parametros activos | A3B segun el nombre del modelo (aproximadamente 3B activos); no disponible el desglose verificado |
+| Arquitectura | no disponible (el nombre de familia sugiere Mixture-of-Experts sobre transformer; el tag oficial es `qwen4_moe`) |
+| Parametros totales | no disponible en la model card (el nombre del modelo indica 35B totales; el recuento de la ficha de HF no esta verificado) |
+| Parametros activos | no disponible (el nombre del modelo indica A3B, es decir, alrededor de 3B activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en Safetensors sin cuantizar) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors fusionados en precision original; no se documentan versiones GGUF ni AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (shards fusionados), configuracion y tokenizer/processor |
-
-Nota: el recuento de parametros del repositorio no esta verificado; los valores de 35B y A3B proceden unicamente del identificador del modelo.
+| Formato de pesos | safetensors (shards fusionados), configuracion del modelo y artefactos de tokenizer/processor; incluye la cabeza multi-token prediction de Qwen4 |
+| Revision del modelo base | Qwen/Qwen4-35B-A3B `c93e56b88723044caa5fb44d752795e41f7a0cc8` |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| Tamano del repo | 113,7 GB |
+| Descargas / likes | 63 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B (revision `c93e56b88723044caa5fb44d752795e41f7a0cc8`), un modelo MoE de vision-lenguaje con pipeline `image-text-to-text`. El autor aplica primero un ajuste fino supervisado y despues una optimizacion de preferencias directa (DPO) a nivel de trayectoria, con los pesos resultantes fusionados en el modelo final. Se incluye la cabeza de prediccion multi-token propia de Qwen4 y los archivos de tokenizer y processor compatibles.
+La model card no describe la arquitectura interna del backbone; el modelo hereda las de Qwen/Qwen4-35B-A3B, del que solo se indica que existe una cabeza de multi-token prediction cuyos ficheros compatibles se incluyen en el repositorio. Segun la nomenclatura del modelo, el backbone seria un Mixture-of-Experts con 35B de parametros totales y unos 3B activos, pero no hay ficha tecnica publicada en la informacion disponible que confirme capas, atencion o dimensiones.
 
-Los datos de DPO consisten en 3.170 pares de entrenamiento y 249 pares de validacion, con una epoca, tasa de aprendizaje 0,0001, beta 0,1, coeficiente RPO 0,2, LoRA de rango 8 y alpha 16,0. El conjunto de evaluacion asociado, CellTrack-Repair-Bench, contiene 647 casos con 881 errores de tracking objetivo repartidos en siete colecciones de microscopia, ademas de 110 peliculas reservadas. La evaluacion se realizo con razonamiento de bajo esfuerzo, temperatura 0, un presupuesto de 16 llamadas a herramientas por episodio y la opcion de reintento de razonamiento (`--think-retry 4000`).
+El post-entrenamiento consta de supervised fine-tuning seguido de DPO a nivel de trayectoria, con los pesos fusionados. Los hiperparametros documentados del DPO son: 3.170 pares de entrenamiento y 249 pares de validacion, una epoca, learning rate 0,0001, beta 0,1, coeficiente RPO 0,2, LoRA con rango 8 y alpha 16,0. El entrenamiento se hizo sobre el dataset `eternalaudrey/CellTrack-Repair-Bench` y el modelo se opera con el harness `celltrack-agent`, que expone herramientas de evidencia y de aplicacion de ediciones (`apply_edit`) y puntua las trayectorias resultantes. No se documenta RLHF, ni el numero de tokens de vision o de texto usados, ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Razonamiento visual sobre peliculas de microscopia: inspeccion de imagenes y seguimiento del movimiento y el linaje celular.
-- Propuesta de ediciones estructuradas de tracking, que el arnes aplica y puntua.
-- Uso de herramientas de evidencia mediante un bucle agentico con presupuesto de llamadas (hasta 16 por episodio en la evaluacion).
-- Razonamiento multi-paso dentro de un episodio de reparacion, con opcion de reintento de razonamiento.
-- Capacidad de vision-lenguaje heredada del modelo base Qwen4.
-- Generacion de texto y codigo no evaluada especificamente en esta ficha; no disponible su rendimiento en esas tareas.
-- Soporte multilingue: no disponible.
+- Razonamiento visual sobre peliculas de microscopia: inspeccion de imagenes y seguimiento de movimiento y linaje celular.
+- Deteccion y propuesta de ediciones de tracking (correccion de identidades, asociaciones entre fotogramas, errores de division o de trayectoria).
+- Modo agente con llamadas a herramientas: el modelo decide que evidencia consultar y cuando cerrar el episodio de reparacion; la evaluacion fijo un presupuesto de 16 llamadas a herramientas por episodio.
+- Razonamiento de bajo esfuerzo con reintento opcional: la receta de evaluacion usa `--think-retry 4000`, es decir, reintento si el modelo no emite etiquetas think dentro de un presupuesto de 4000 tokens.
+- Salida estructurada de ediciones consumible por el harness (`apply_edit`), con validacion posterior por parte del sistema externo.
+- Capacidades de chat y de vision generales heredadas del modelo base Qwen4-35B-A3B; la model card no las detalla.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Soporte de audio, codigo o tool calling generico fuera del harness: no disponible.
 
 ## Casos de uso
 
-- Revision de tracking en microscopia de fluorescencia: el modelo inspecciona la pelicula, localiza errores de identidad o de linaje y propone ediciones que el arnes aplica; es adecuado porque el protocolo de evaluacion mide explicitamente la tasa de episodios limpios y de errores introducidos.
-- Control de calidad en pipelines de analisis celular: antes de publicar resultados de un estudio, se ejecuta el modelo sobre el tracking inicial para eliminar errores flagrantes; su tasa de eliminacion de objetivos es del 66,4 % en el conjunto completo.
-- Generacion de anotaciones candidatas para revision humana: las ediciones propuestas sirven como punto de partida para un revisor, dado que el modelo puede introducir nuevos errores (321 introducidos en 646 episodios).
-- Evaluacion comparativa de algoritmos de tracking: el modelo sirve como referencia de reparacion frente a distintos trackers en las siete colecciones del benchmark.
-- Investigacion en agentes con herramientas: el bucle de hasta 16 llamadas a herramientas y el reintento de razonamiento lo convierten en un banco de pruebas para agentes visuales de dominio cientifico.
-- Reparacion de linajes celulares en estudios de division: el seguimiento de linaje permite corregir identificadores intercambiados entre celulas hijas, aunque el rendimiento depende del tipo celular y de la modalidad de microscopia.
+- Curacion de tracking celular en laboratorios de bioimagen: el modelo revisa una pelicula de microscopia con su tracking inicial y propone ediciones concretas de asociaciones; el harness aplica los cambios y permite comprobar ahorro de tiempo frente a la revision manual.
+- Filtrado previo en pipelines de analisis celular: insertado como agente de control de calidad antes de medir velocidades, trayectorias o linajes, elimina errores de identidad que contaminarian las metricas aguas abajo.
+- Reparacion guiada por evidencia en datasets publicos: con las herramientas de evidencia del harness, el modelo puede comparar fotogramas y decidir entre editar una asociacion o rechazarla, usando el ratio de rechazo de ediciones como senal de fiabilidad.
+- Benchmarking reproducible de agentes cientificos: el modelo puede servir como referencia de comparacion sobre CellTrack-Repair-Bench (647 casos, 881 errores objetivo, siete colecciones de microscopia) y sobre los 110 videos reservados.
+- Evaluacion zero-shot en modalidades no vistas: en la particion OOD del benchmark, el modelo logra retirar el 57,2% de los errores objetivo con un 43,2% de episodios limpios, por lo que es util como punto de partida antes de anotar datos de un nuevo microscopio o tipo celular.
+- Investigacion sobre DPO a nivel de trayectoria: con hiperparametros y receta documentados (3.170 pares, LoRA rango 8, beta 0,1, RPO 0,2), el modelo sirve de experimento reproducible para estudiar preferencia en tareas con herramienta.
+- Generacion de ediciones candidatas para revision humana: el formato de salida del harness permite usar al modelo como asistente que propone y un experto que valida, con registro completo de llamadas y rechazos.
 
 ## Benchmarks y rendimiento
 
-Resultados en CellTrack-Repair-Bench (razonamiento de bajo esfuerzo, temperatura 0, presupuesto de 16 llamadas a herramientas, `--think-retry 4000`):
+Evaluacion sobre CellTrack-Repair-Bench con razonamiento de bajo esfuerzo, razonamiento previo retenido, temperatura 0, presupuesto de 16 llamadas a herramientas por episodio y `--think-retry 4000`:
 
-| Split | Episodios puntuados | Objetivos eliminados | Episodios limpios | Errores introducidos | Tasa de rechazo de ediciones | Segundos medios/episodio |
+| Particion | Episodios puntuados | Errores objetivo eliminados | Episodios limpios | Errores introducidos | Tasa de rechazo de ediciones | Segundos medios por episodio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| In-distribution | 387 | 373/511 (73,0 %) | 231 (59,7 %) | 182 | 16,2 % | 26,5 |
-| Zero-shot OOD | 259 | 211/369 (57,2 %) | 112 (43,2 %) | 139 | 18,7 % | 35,9 |
-| Todos los casos | 646 | 584/880 (66,4 %) | 343 (53,1 %) | 321 | 17,2 % | 30,3 |
+| In-distribution | 387 | 373/511 (73,0%) | 231 (59,7%) | 182 | 16,2% | 26,5 |
+| Zero-shot OOD | 259 | 211/369 (57,2%) | 112 (43,2%) | 139 | 18,7% | 35,9 |
+| Todos los casos | 646 | 584/880 (66,4%) | 343 (53,1%) | 321 | 17,2% | 30,3 |
 
-Un episodio limpio elimina todos los objetivos sin introducir nuevos errores de tracking. La tasa de rechazo de ediciones es la fraccion de llamadas `apply_edit` rechazadas por el arnes. Un episodio de Qwen4 carece de puntuacion valida almacenada, por lo que la tabla recoge 646 episodios y 880 objetivos puntuados. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Un episodio limpio elimina todos los errores objetivo sin introducir ningun error nuevo de tracking. La tasa de rechazo de ediciones es la fraccion de llamadas a `apply_edit` rechazadas por el harness. El benchmark tiene 647 casos y 881 errores objetivo en siete colecciones de microscopia; un episodio de Qwen4 carece de puntuacion valida almacenada y queda registrado en `evaluation_results.json`. No se publican resultados comparativos con otros modelos en la informacion disponible; tampoco hay MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 113,7 GB en Safetensors sin cuantizar, lo que orienta sobre el orden de magnitud de los pesos en precision completa, pero no se ha verificado el recuento de parametros.
-- GPU recomendadas: no disponible; el modelo base es de 35B con aproximadamente 3B activos segun el nombre, lo que sugiere despliegue en GPU de centro de datos, pero no hay datos confirmados.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: se documentan recetas de servicio y evaluacion para Qwen4 en el repositorio celltrack-bench (`experiments/agentic/qwen4`), junto con una guia de ejecucion agentica. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el benchmark reporta 26,5 s por episodio en distribucion y 35,9 s en fuera de distribucion, con 30,3 s de media; el tiempo depende del hardware y de la configuracion de servicio.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 113,7 GB en safetensors fusionados, lo que da una cota inferior del footprint de pesos en precision original, pero la model card no especifica el formato de pesos ni el numero de parametros por elemento.
+- GPU recomendadas: no disponible en la informacion proporcionada. Con un repositorio de 113,7 GB, el despliegue en precision original exige varios aceleradores de gama alta con memoria agregada superior a ese tamano (por ejemplo, unidades A100 80GB o H100 80GB en configuracion multi-GPU), pero la informacion disponible no confirma configuraciones validadas.
+- Cabe en GPU de consumo: no disponible. No se distribuyen cuantizaciones GGUF ni AWQ/GPTQ, por lo que el despliegue en tarjetas de 24 GB como la RTX 4090 no esta documentado.
+- Opciones de despliegue: transformers como libreria declarada; el tag `endpoints_compatible` indica compatibilidad con los endpoints gestionados de Hugging Face. La receta de servicio y evaluacion se documenta en el repositorio `celltrack-agent` (ruta `experiments/agentic/qwen4`), no en la model card. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: la evaluacion reporta 26,5 s/episodio in-distribution, 35,9 s/episodio en OOD y 30,3 s/episodio de media, pero dependen del hardware y de la configuracion de servicio, que no se detallan.
+- Presupuesto de ejecucion del agente: 16 llamadas a herramientas por episodio y reintento de razonamiento con ventana de 4000 tokens (`--think-retry 4000`).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo es un ajuste fino de Qwen/Qwen4-35B-A3B, por lo que la comparacion natural seria contra ese modelo base, pero no se han publicado resultados del base en CellTrack-Repair-Bench en la informacion disponible.
+No hay modelos comparables documentados en la informacion proporcionada. La model card no cita alternativas especializadas en reparacion de cell tracking con herramientas, y el benchmark solo reporta el resultado de este modelo (un episodio carente de puntuacion valida).
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-| --- | --- | --- | --- | --- | --- |
-| CellTrack-Repair-Qwen4-35B-A3B-DPO | 35B (A3B segun nombre) | no disponible | 66,4 % de objetivos eliminados; 53,1 % de episodios limpios | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B (A3B segun nombre) | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas de vision-lenguaje para microscopia | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento en CellTrack-Repair-Bench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CellTrack-Repair-Qwen4-35B-A3B-DPO | no disponible en la model card (nombre: 35B totales, A3B activos) | no disponible | 66,4% de errores objetivo eliminados; 53,1% episodios limpios; 17,2% rechazo de ediciones | Apache 2.0 | Hugging Face (113,7 GB, safetensors) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El rendimiento varia con el tipo celular, la modalidad de microscopia y la calidad del tracking inicial.
-- Las ediciones predichas pueden introducir nuevos errores: 321 errores introducidos en 646 episodios puntuados, con una tasa de rechazo de ediciones del 17,2 %.
-- La caida en fuera de distribucion es notable: 57,2 % de objetivos eliminados y 43,2 % de episodios limpios frente a 73,0 % y 59,7 % en distribucion.
-- El modelo requiere el arnes de celltrack-bench y las herramientas de evidencia; no es util de forma aislada para la tarea de reparacion.
-- Uso previsto restringido a investigacion cientifica sobre revision automatizada de tracking celular; no se documentan otros usos.
-- Idiomas soportados no disponibles; no se garantiza comportamiento multilingue.
-- Licencia Apache 2.0 heredada del modelo base; el benchmark asociado contiene colecciones bajo sus propios terminos.
-- Un episodio de la evaluacion carece de puntuacion valida almacenada, lo que afecta ligeramente a las cifras agregadas.
-- El recuento de parametros del repositorio no esta verificado; no deben inferirse requisitos de VRAM a partir de el.
-- Riesgo de alucinacion en la identificacion de celulas y linajes no cuantificado en la informacion disponible.
+- Tarea cientifica estrecha: el modelo esta post-entrenado para revisar tracking celular en modo agente; no hay evidencia de su comportamiento en tareas generales de vision o texto. El uso fuera del dominio microscopia requeriria validacion propia.
+- Riesgo de alucinacion y de dano: en la particion in-distribution se introdujeron 182 errores nuevos sobre 387 episodios, y en OOD 139 sobre 259. Las reparaciones pueden empeorar el tracking inicial.
+- Variabilidad por dominio: el rendimiento cae de un 73,0% de errores objetivo eliminados en in-distribution a un 57,2% en zero-shot OOD, y el 18,7% de ediciones propuestas son rechazadas por el harness en OOD.
+- Dependencia de un harness externo: el modelo no aplica los cambios por si mismo; necesita el repositorio `celltrack-agent`, la pelicula de microscopia, el tracking inicial, el caso de reparacion y las herramientas de evidencia. Sin ese entorno, las salidas no son directamente utiles.
+- Licencia: Apache 2.0 heredada del modelo base, pero la model card advierte de que el benchmark adjunto contiene colecciones con sus propios terminos; hay que revisar esas condiciones antes de reutilizar datos o distribuir resultados.
+- Idiomas y contexto: no disponibles en la informacion proporcionada, por lo que no se puede garantizar cobertura multilingue ni ventanas largas de conversacion.
+- Datos de evaluacion incompletos: falta la puntuacion de un episodio de Qwen4; las cifras publicadas corresponden a 646 episodios y 880 objetivos puntuados frente a los 647 casos y 881 errores del benchmark.
+- Modelo experimental con muy poca traccion: 63 descargas y 0 likes en la ficha de Hugging Face, creada el 20 de diciembre de 2026. No es un checkpoint con comunidad, herramientas de cuantizacion ni soporte amplios.
+- Sin resultados de benchmarks generales: no hay MMLU, HumanEval ni GSM8K, de modo que el efecto del post-entrenamiento sobre las capacidades del backbone no esta cuantificado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eternalaudrey/CellTrack-Repair-Qwen4-35B-A3B-DPO
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de evaluacion: https://huggingface.co/datasets/eternalaudrey/CellTrack-Repair-Bench
-- Repositorio del arnes: https://github.com/audreyeternal/celltrack-bench
-- Guia de ejecucion agentica: https://github.com/audreyeternal/celltrack-bench/blob/main/docs/running.md
-- Recetas de servicio y evaluacion para Qwen4: https://github.com/audreyeternal/celltrack-bench/tree/main/experiments/agentic/qwen4
+- Revision del modelo base: `c93e56b88723044caa5fb44d752795e41f7a0cc8`
+- Benchmark: https://huggingface.co/datasets/eternalaudrey/CellTrack-Repair-Bench
+- Paper: https://arxiv.org/abs/2612.30657
+- Repositorio del harness: https://github.com/audreyeternal/celltrack-agent
+- Guia de ejecucion del agente: https://github.com/audreyeternal/celltrack-agent/blob/main/docs/running.md
+- Recetas de servicio y evaluacion para Qwen4: https://github.com/audreyeternal/celltrack-agent/tree/main/experiments/agentic/qwen4

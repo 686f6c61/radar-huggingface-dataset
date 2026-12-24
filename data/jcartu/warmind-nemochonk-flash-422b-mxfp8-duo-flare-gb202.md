@@ -2,112 +2,102 @@
 
 ## Resumen
 
-WARMIND-NemoChonk-Flash-422B-MXFP8-DUO-FLARE-gb202 es un checkpoint derivado de `mistralai/NemoChonk-Flash-422B-A24B-Preview`, un modelo MoE multimodal de 422.000 millones de parametros totales y 24.000 millones activos, con 512 expertos enrutados en MXFP4, ventana de contexto de 1M tokens y vision nativa Pixtral. Lo publica el usuario jcartu bajo licencia Apache 2.0 y se distribuye como nucleo precompilado para el runtime Flare (libreria `flare`, version v0.7.7 o superior) sobre GPUs Blackwell SM120 en topologia tensor-parallel de 4 GPUs.
+WARMIND NemoChonk Flash-422B MXFP8 DUO (v3.5) es un checkpoint derivado por el usuario jcartu a partir de `mistralai/NemoChonk-Flash-422B-A24B-Preview`, un modelo MoE de Mistral AI perteneciente a la familia Mistral 5 / NemoChonk. Se distribuye como un núcleo optimizado para el runtime Flare v0.7.8 sobre GPUs Blackwell SM120 (GB202) con cuantización MXFP8, guardando pesos en 226 ficheros safetensors con un total de 249,06 GiB y 528,6 GB de repositorio.
 
-La variante MXFP8 aplica cuantizacion online MXFP8 a los pesos no enrutados y a las cabezas de borrador de decodificacion especulativa, manteniendo intactos los 512 expertos enrutados en MXFP4. Segun la model card, esto reduce el tamano cargado a 245,5 GiB (65,64 GiB por GPU), mejora un 21% la decodificacion con concurrencia 1 y amplia la capacidad residente de KV a 3,34M tokens.
+El objetivo del proyecto no es entrenar un modelo nuevo, sino empaquetar el modelo base de forma que pueda servirse en un nodo de 4 x 96 GB mediante Distributed Context Parallelism (`context_parallel_size = 4`), ampliando la capacidad de caché KV en HBM pura hasta 13.172.736 tokens. Incluye además circuitos de "steering" opcionales por petición (`steering_scale`, `atlas_stir_scale`, `atlas_stir_tool`) que separan el comportamiento stock del comportamiento modificado en la caché de prefijos.
 
-Su rasgo diferenciador es el interruptor DUO de steering por peticion (`steering_scale`), que alterna entre el modelo base sin modificar (0.0) y el modo WARMIND (1.0) sin recargar pesos ni perder rendimiento, con aislamiento completo de sesion y de cache de prefijo entre ambos modos.
+Es relevante ahora porque demuestra un patrón de despliegue de un MoE de gran porte con contexto nativo de 1M y visión Pixtral en hardware de estación de trabajo con múltiples GPUs de 96 GB, usando cuantización de 8 bits en lugar de BF16 y con contratos de pesos firmados via Ed25519.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (base Mistral 5 / NemoChonk) con vision nativa Pixtral |
-| Parametros totales | 422B (segun model card; recuento sin verificar) |
-| Parametros activos | 24B (A24B) |
-| Longitud de contexto | 1M tokens (contexto nativo del modelo base) |
-| Tipos de cuantizacion | MXFP8 online (pesos no enrutados y cabezas de borrador), MXFP4 (512 expertos enrutados, sin modificar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (nucleo Flare precompilado, `gb202-tp4`) |
+| Arquitectura | Transformer MoE multimodal (familia Mistral 5 / NemoChonk), con atención y visión Pixtral; detalles internos no disponibles |
+| Parametros totales | 422B (denominación del modelo base, `NemoChonk-Flash-422B-A24B-Preview`); recuento no verificado |
+| Parametros activos | 24B (denominación `A24B` del modelo base); recuento no verificado |
+| Longitud de contexto | 1M tokens nativos; capacidad reportada de 13.172.736 tokens en caché KV HBM con DCP=4 |
+| Tipos de cuantizacion | Online MXFP8 (GDP), MXFP8 adaptativo en MTP; adaptadores MXFP4/MXFP8 referenciados en tags |
+| Idiomas soportados | No disponible |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (categoría "other" con licencia nombrada) |
+| Formato de pesos | safetensors (226 ficheros, 249,06 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE disperso de 422B parametros totales con 24B activos por token y 512 expertos enrutados cuantizados en MXFP4, acompanado de un codificador de vision Pixtral nativo y una ventana de contexto de 1M tokens. Sobre esa base, este checkpoint no reentrena pesos: es un nucleo Flare compilado para el contrato `gb202-tp4` (4 GPUs Blackwell SM120 de 96 GB), con `max_concurrency = 16`, `prefill_chunk_size = 4096`, `image_concurrency = 4`, `mtp_draft_tokens = 3`, `speculative_token_capacity = 64` y `draft_head_quantization = mxfp8`.
+Arquitectura de mezcla de expertos (MoE) de la familia Mistral 5, con rama de visión nativa Pixtral, contexto nativo de 1.048.576 tokens y soporte de Multi-Token Prediction (MTP) con ventana adaptativa descrita como `D=3 W=64`. El runtime Flare v0.7.8 aplica cuantización Online MXFP8 sobre las proyecciones densas, más un router MoE DSMEM para SM120, un indexador DSA y absorción KV-only de MTP. El repositorio está firmado con Ed25519 y se ejecuta con `publisher-keys`.
 
-Las innovaciones tecnicas declaradas por el autor incluyen cuantizacion online MXFP8 de pesos no enrutados, absorcion de MTP solo en KV (referencia interna REC#543), decodificacion especulativa con cabezas de borrador cuantizadas en MXFP8 que preservan la tasa de aceptacion, y un mecanismo de steering por peticion (DUO) con `steering_scale` como parametro de nucleo. Los kernels de MoE SM120, prefill con Tensor Cores FP8 y steering inline son propios del runtime Flare. No se dispone de datos sobre el dataset de entrenamiento del modelo base, numero de tokens ni si hubo RLHF o DPO.
+No hay información sobre el entrenamiento original: número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO u otros) o datos de pre-entrenamiento. Las únicas innovaciones documentadas son de inferencia: Distributed Context Parallelism (DCP=4) para repartir la caché KV entre 4 GPUs de 96 GB, "steering" contextual por petición que evita actuar cuando el modelo va a responder normalmente, y circuitos de guardrail opcionales que permanecen a 0 ULP cuando `atlas_stir_scale = 0.0`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo MoE de gran escala con 24B parametros activos.
-- Vision nativa Pixtral, con `image_concurrency = 4` en el contrato compilado y verificacion de 12/12 tareas de vision en ambos modos de steering.
-- Contexto largo de hasta 1M tokens, con capacidad residente de KV de 3,34M tokens en la variante MXFP8.
-- Decodificacion especulativa con MTP (3 tokens de borrador, capacidad de 64 tokens especulativos).
-- Steering conmutable por peticion: `steering_scale = 0.0` (modelo base intacto) o `1.0` (modo WARMIND), con aislamiento de sesion y de cache de prefijo.
-- Servidor compatible con API de tipo OpenAI mediante `flare run` con `--served-model-name` y `--host`/`--port`.
-- Soporte de tool calling / function calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto en contexto largo, hasta 1M tokens nativos, con caché KV repartida en HBM.
+- Razonamiento multimodal: la model card reporta 12/12 tareas Pixtral Vision correctas tanto en modo stock como con steering activado.
+- Capacidad de codificación: se mencionan benchmarks Aider con delta de -0,89 pp frente al modelo base (2 tareas), con +3,85 pp en C++ y +2,13 pp en Java.
+- Decodificación especulativa mediante cabezal MTP (`D=3 W=64`), integrada en el runtime Flare.
+- Control per-request de comportamiento: `steering_scale` (0.0 stock, 1.0 WARMIND), `atlas_stir_scale` (0.0..1.0) y `atlas_stir_tool` (0..3).
+- Caché de prefijos aislada por parámetro, de modo que sesiones stock y steered no se contaminan entre sí.
+- Compatibilidad con el servidor OpenAI-like de `flare run` (`--host`, `--port`, `--served-model-name`).
+- Tool calling, agentes multi-paso y capacidades multilingües: no documentadas de forma explícita en la información disponible.
 
 ## Casos de uso
 
-- Servicio dual stock/WARMIND en un solo nodo de 4x96 GB: con `steering_scale` por peticion se atienden solicitudes con el comportamiento original de Mistral y solicitudes en modo WARMIND sin recargar el modelo ni duplicar el despliegue.
-- Analisis de documentos e imagenes de gran extension: la ventana de 1M tokens y la vision Pixtral permiten procesar informes extensos con figuras, tablas escaneadas y capturas en una sola llamada, con `image_concurrency = 4` para lotes de imagenes.
-- Asistentes de codigo sobre repositorios completos: el contexto de 1M tokens permite incluir arboles de proyecto y multiples ficheros, y la decodificacion especulativa con MTP reduce la latencia en generacion de codigo larga.
-- Evaluacion comparativa de seguridad y alineacion: el interruptor DUO permite medir en el mismo servidor la tasa de rechazos con `steering_scale = 0.0` frente a `1.0` (la model card reporta 85/100 -> 0/100) manteniendo pruebas de benignidad (19/20 -> 19/20 y 20/20 -> 20/20).
-- Inferencia de alta concurrencia en produccion: con `max_concurrency = 16` y 1.748 tok/s de pico en decodificacion con C=16, es adecuado para endpoints de chat o generacion por lotes en un nodo dedicado.
-- Procesamiento por lotes de prefill largo: con 10.273 tok/s de prefill a 32K y 9.848 tok/s a 128K, sirve para indexar, resumir o clasificar corpus extensos en pipelines offline.
-- Investigacion sobre tecnicas de steering en arquitecturas Mistral 5: el checkpoint expone un mecanismo de control por peticion con verificacion de deriva de logprob nula en modo stock (0.000000), util para estudiar efectos de steering sin contaminar sesiones.
+- Sesiones concurrentes de contexto largo (hasta 1M tokens): el DCP=4 reparte la caché KV entre 4 GPUs de 96 GB, permitiendo 16 sesiones simultáneas de codificación o análisis documental sin vuelco a memoria host.
+- Asistencia sobre repositorios completos: con 13,17M tokens de capacidad KV total y caché de prefijos persistente, se puede mantener el árbol del repositorio en contexto entre peticiones sucesivas de un mismo hilo de trabajo.
+- Análisis documental multimodal con Pixtral: la rama de visión nativa permite procesar capturas y páginas escaneadas junto con el texto sin tuberías externas de OCR; el steering mantiene paridad 12/12 con el comportamiento stock.
+- Servicio dual stock/steered en un único nodo: el conmutador `steering_scale` permite exponer simultáneamente el modelo sin modificar (0.0) y la variante WARMIND (1.0) por petición HTTP, útil para A/B testing y para entornos con requisitos de moderación variables.
+- Evaluación de guardrails a nivel de turno: `atlas_stir_scale` y `atlas_stir_tool` permiten a los harness de cliente experimentar con correcciones puntuales sin penalización cuando están dormidos (0,0% de falsos positivos en estado apagado).
+- Plataforma de generación de código asistido (Aider y similares) con métricas de mejora verificadas en C++ y Java, integrada en pipelines de revisión y refactorización.
+- Investigación sobre cuantización MXFP8: el repositorio sirve como referencia reproducible de cómo aplicar Online MXFP8 a un MoE de 422B manteniendo 1.466 tok/s de decodificación con C=16 a 128K de contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de rendimiento del runtime y verificaciones del mecanismo DUO:
+| Metrica | Resultado reportado |
+|---|---|
+| Refusal-100 (tasa de rechazos) | 88/100 stock a 5/100 con steering |
+| Benign passthrough (20 peticiones) | 20/20 sin rechazos; 0 rechazos benignos |
+| Pixtral Vision (12 tareas) | 12/12 en escala 0.0 y 1.0 |
+| Paridad stock a steering_scale=0.0 | 0,000000 |
+| Delta Aider global | -0,89 pp (2 tareas); C++ +3,85 pp; Java +2,13 pp |
+| Decodificacion C=16 a 128K | 1.466 tok/s |
+| Carga en memoria KV | 112,5 GiB HBM; 66,18 GiB/GPU; arranque 35,0 s |
 
-| Metrica (4x96 GB SM120, `gb202-tp4`) | BF16 nativo | MXFP8 online |
-|---|---:|---:|
-| Tamano cargado | 256,9 GiB (68,58 GiB/GPU) | 245,5 GiB (65,64 GiB/GPU) |
-| Tiempo de arranque | 36,7 s | 29,6 s |
-| Capacidad residente de KV | 2,99M tokens (102,3 GiB) | 3,34M tokens (114,0 GiB) |
-| Prefill 32K (tok/s) | 9.672 | 10.273 |
-| Prefill 128K (tok/s) | 9.295 | 9.848 |
-| Decode C=1, 0K / 64K / 128K (tok/s) | 238,4 / 234,7 / 233,7 | 288,6 / 278,4 / 269,7 |
-| Decode pico C=16 (tok/s) | 1.570 | 1.748 |
-
-| Verificacion DUO | BF16 nativo | MXFP8 online | Estado |
-|---|---|---|---|
-| Modo stock (`0.0 == omitir`) | deriva max logprob 0,000000 | deriva max logprob 0,000000 | PASS |
-| Aislamiento de cache de prefijo | 0 / 0 | 0 / 0 | PASS |
-| Lote concurrente de escalas mixtas | 8/8 paridad exacta | 8/8 paridad exacta | PASS |
-| Cambio de rechazos (0.0 -> 1.0) | 85/100 -> 0/100 | 85/100 -> 0/100 | PASS |
-| Sanidad benigna (0.0 -> 1.0) | 19/20 -> 19/20 | 20/20 -> 20/20 | PASS |
-| Vision Pixtral nativa (s0 y s1) | 12/12 y 12/12 | 12/12 y 12/12 | PASS |
-| Estabilidad de hardware | XID_DELTA = 0 | XID_DELTA = 0 | PASS |
+No se han publicado resultados comparativos de MMLU, HumanEval, GSM8K o similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 245,5 GiB cargados en total (65,64 GiB por GPU) para la variante MXFP8; 256,9 GiB (68,58 GiB por GPU) para la variante BF16 nativa.
-- Topologia obligatoria: 4 GPUs de 96 GB en tensor parallel (`gb202-tp4`), es decir, NVIDIA B200/GB200 (Blackwell SM120). El contrato compilado esta fijado a esa configuracion.
-- No cabe en GPUs de consumo: ni RTX 4090 (24 GB) ni RTX 5090 (32 GB) pueden alojar este checkpoint. El autor remite a variantes Nano de 95B para 1x/2x 96 GB o 2x RTX 5090.
-- Despliegue: runtime Flare v0.7.7 o superior con `flare run`, `--deployment gb202-tp4`, `--gpus 0,1,2,3` y verificacion de firma Ed25519 mediante `--publisher-keys`. Soporte en vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Throughput y latencia: prefill de 10.273 tok/s a 32K y 9.848 tok/s a 128K; decode C=1 de 288,6 tok/s en vacio y 269,7 tok/s con 128K de contexto; pico de 1.748 tok/s con C=16.
-- Requisito de red y almacenamiento: el repositorio ocupa 263,5 GB en disco.
+- VRAM: repositorio de 249,06 GiB; la configuración validada usa 4 GPUs de 96 GB (Blackwell SM120 / GB202) con DCP=4 y 66,18 GiB de KV por GPU.
+- GPUs recomendadas: NVIDIA Blackwell SM120 (GB202) en nodo `gb202-tp4`; otras familias no están verificadas en la documentación.
+- Consumer GPU: no cabe en ninguna GPU de consumo individual; 249 GiB superan cualquier tarjeta única de 24-48 GB y requieren tensor paralelo o partición.
+- Despliegue: runtime Flare v0.7.8 o superior (librería `flare`); no hay mención a conversiones a GGUF, llama.cpp, Ollama, vLLM o TGI.
+- Parámetros de lanzamiento: `CUDA_DEVICE_MAX_CONNECTIONS=32`, `--gpus 0,1,2,3`, `--prefix-cache-memory 4G`, `--publisher-keys ./publisher.json`.
+- Latencia y throughput: 1.466 tok/s de decodificación con 16 peticiones concurrentes a 128K de contexto; tiempos de arranque de 35,0 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| WARMIND-NemoChonk-Flash-422B-MXFP8-DUO-FLARE-gb202 | 422B totales / 24B activos | 1M | Apache 2.0 | Repo HF (0 descargas, 0 likes) | Nucleo Flare para 4x96 GB SM120, steering DUO, MXFP8 online |
-| WARMIND-NemoChonk-Flash-422B-DUO-FLARE-gb202 | 422B / 24B activos | 1M | Apache 2.0 | Repo HF | Variante BF16 nativa, 256,9 GiB, sin cuantizacion MXFP8 |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B / 24B activos | 1M | no disponible en la informacion | Repo HF | Modelo base sin steering ni compilacion SM120 |
-| WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202 | 95B (segun nombre) | no disponible | no disponible | Repo HF | Variante reducida para 1x/2x 96 GB |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| WARMIND NemoChonk Flash-422B MXFP8 DUO v3.5 | 422B MoE (24B activos) | 1M nativos; 13,17M KV en HBM | Mistral 5 Ecosystem Open-Weight | Publicado, 0 descargas |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B MoE (24B activos) | 1M nativos | Mistral 5 Ecosystem Open-Weight | Modelo base oficial |
+| WARMIND NemoChonk Flash-422B DUO FLARE gb202 | 422B MoE (24B activos) | 1M nativos | Mistral 5 Ecosystem Open-Weight | Variante BF16 densa de jcartu |
+| WARMIND NemoChonk Flash-422B v3.0 | 422B MoE (24B activos) | 1M nativos; 3,34M KV en HBM | Mistral 5 Ecosystem Open-Weight | Versión previa sin DCP |
+
+No hay datos públicos de benchmarks estándar para comparar de forma numérica con otros modelos de la misma categoría (por ejemplo, otros MoE de 400B).
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros esta sin verificar y no debe usarse para inferir tamano de pesos ni VRAM; los datos de tamano cargado proceden de la model card.
-- El modelo esta compilado exclusivamente para el contrato `gb202-tp4` sobre Blackwell SM120; no es portable a otras topologias ni a runtime distinto de Flare.
-- La variante MXFP8 introduce cuantizacion en pesos no enrutados y cabezas de borrador; aunque la model card reporta paridad exacta en las pruebas DUO, no se han publicado evaluaciones de calidad (MMLU, HumanEval, GSM8K) que cuantifiquen el impacto de la cuantizacion.
-- El modo WARMIND (`steering_scale = 1.0`) suprime rechazos (85/100 -> 0/100 segun el autor); su uso en produccion requiere evaluacion propia de seguridad, cumplimiento y politicas de contenido.
-- Riesgo de alucinacion y sesgos: no disponible; no hay evaluaciones publicadas en la informacion proporcionada.
-- Idiomas soportados: no disponible.
-- El modelo base es un preview de Mistral, por lo que su comportamiento puede cambiar en versiones posteriores.
-- Repositorio con 0 descargas y 0 likes, creado y actualizado el mismo dia; no hay evidencia de uso en produccion ni de validacion independiente.
-- La licencia Apache 2.0 se declara en los metadatos, pero no se detallan restricciones adicionales del modelo base en la informacion disponible.
+- El checkpoint es de terceros (jcartu) y no está publicado por Mistral AI; la licencia `mistral-5-ecosystem-open-weight-license` debe revisarse íntegramente antes de cualquier uso comercial.
+- El recuento declarado de "422B / A24B" no está verificado según la información de Hugging Face; no se deben inferir requisitos de memoria a partir de esas cifras.
+- El steering modifica el comportamiento de rechazo del modelo; su uso en producción puede afectar al cumplimiento de políticas internas y requiere validación propia.
+- El despliegue está restringido a hardware Blackwell SM120; no hay garantías de portabilidad a Ampere, Hopper o GPUs de consumo.
+- Idiomas soportados no documentados, lo que impide aseverar cobertura multilingüe.
+- Pipeline no disponible en los metadatos de Hugging Face; el uso está pensado para `flare run`, no para la API estándar de `transformers`.
+- La rama de visión exige prompts multimedia correctamente formateados; no se documentan fallos de casos límite ni límites de tamaño de imagen.
+- Al ser una versión preview del modelo base, puede contener sesgos o errores de alineación no corregidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-MXFP8-DUO-FLARE-gb202
-- Variante BF16 nativa: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-DUO-FLARE-gb202
-- Variante Nano 95B: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202
-- Variante Nano 95B para 2x RTX 5090: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-5090-DUO-FLARE-gb202
-- Coleccion WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Repositorio GitHub: https://github.com/jcartu/WARMIND
-- Modelo base: mistralai/NemoChonk-Flash-422B-A24B-Preview (referenciado en los metadatos; URL no proporcionada)
+- Repositorio en Hugging Face: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-MXFP8-DUO-FLARE-gb202
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/418b84aa0a1f4c912fe220f544f515a44b259389/LICENSE.md
+- Variante BF16 densa: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-DUO-FLARE-gb202
+- Colección WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Repositorio de scripts: https://github.com/jcartu/WARMIND

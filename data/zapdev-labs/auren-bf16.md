@@ -2,89 +2,133 @@
 
 ## Resumen
 
-Auren-BF16 es un modelo de revisión de seguridad y código desarrollado por Zapdev Labs, obtenido mediante ajuste fino del modelo base Inkling 2 Mini Base de Thinking Machines Lab. Se trata de un transformer de arquitectura Mixture-of-Experts (MoE) con 26.388.641.280 parámetros totales, 128 expertos enrutados (8 activos por token) y una ventana de contexto de 524.288 tokens. El checkpoint publicado es el modelo completo fusionado en precisión BF16, con 25 shards de safetensors.
+Auren-BF16 es un modelo de revision de seguridad y codigo desarrollado por Zapdev-Labs, obtenido mediante ajuste fino supervisado y entrenamiento por preferencias sobre el modelo base thinkingmachines/Inkling-2-Mini-Base. El autor lo presenta explicitamente como un modelo especializado en revisiones autorizadas de codigo y seguridad, y no como un asistente de proposito general. Su relevancia radica en que aplica una arquitectura MoE de tipo bucle (`inkling2_loop`) con 26.388.641.280 parametros totales y una ventana de contexto de 524.288 tokens, una combinacion poco habitual en modelos de revision de codigo de tamano medio.
 
-El modelo está diseñado específicamente para revisiones autorizadas de código y seguridad, no como asistente de propósito general. Su relevancia radica en combinar una arquitectura MoE eficiente con un contexto extremadamente largo (512K tokens), lo que permite analizar repositorios y bases de código extensas en una sola pasada. La arquitectura `Inkling2LoopForConditionalGeneration` introduce una innovación destacable: capas 6 a 17 se ejecutan en bucle tres veces por token, aumentando la profundidad efectiva sin incrementar el número de parámetros.
+La arquitectura es un transformador con mezcla de expertos: 24 capas, de las cuales las capas 6 a 17 se ejecutan en bucle tres veces por token, con 128 expertos enrutados y 8 activos por token (sin experto compartido), tamano oculto de 2304, 24 cabezas de consulta y 8 de clave/valor, ventana deslizante de 1024 en 20 de las 24 capas y vocabulario de 201.024 tokens con tokenizador tiktoken.
 
-La licencia Apache 2.0 y la disponibilidad de una versión GGUF para llama.cpp facilitan su despliegue en entornos locales y su integración en pipelines de revisión de código.
+El checkpoint publicado es el maestro en BF16 con el adaptador final ya fusionado (25 fragmentos safetensors e indice de pesos) y cuenta con una version GGUF publicada en el mismo espacio. El modelo arrastra varias advertencias relevantes: sus benchmarks de tarea se midieron sobre la cuantizacion UD-Q4_K_XL, no sobre este BF16, y en clasificacion de incidentes obtiene resultados bajos que el propio autor recomienda revisar manualmente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Inkling2LoopForConditionalGeneration` (`inkling2_loop`), Mixture-of-Experts |
+| Arquitectura | `Inkling2LoopForConditionalGeneration` (`inkling2_loop`), transformer MoE con capas en bucle; 24 capas (6-17 repetidas 3 veces por token) |
 | Parametros totales | 26.388.641.280 |
-| Parametros activos | 8 expertos activos de 128 enrutados por token (sin experto compartido) |
+| Parametros activos | 8 de 128 expertos enrutados por token (sin experto compartido); total de parametros activos no disponible |
 | Longitud de contexto | 524.288 tokens |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); GGUF disponible en repositorio separado |
+| Tipos de cuantizacion | BF16 (este checkpoint) y GGUF (repositorio Auren-GGUF, incluida UD-Q4_K_XL) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (25 shards + índice), GGUF en repositorio alternativo |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (25 fragmentos + indice del modelo), GGUF en repositorio separado |
+| Tamano oculto | 2304 |
+| Atencion | 24 cabezas de consulta, 8 de KV; ventana deslizante de 1024 en 20 de 24 capas |
+| Vocabulario | 201.024 (tiktoken) |
+| Token EOS | `<|content_model_end_sampling|>` (id 200006) |
+| Tamano del repositorio | 52,8 GB |
+| Plantilla de chat | Incluida; acepta `reasoning_effort` (none, minimal, low, medium, high, xhigh, max o flotante en [0, 0.99], por defecto 0.9) |
 
 ## Arquitectura y entrenamiento
 
-Auren se basa en la arquitectura `inkling2_loop` de Inkling 2 Mini Base: 24 capas, con las capas 6 a 17 ejecutadas en bucle tres veces por token, tamaño oculto de 2304, 24 cabezas de consulta y 8 cabezas KV, con ventana deslizante de 1024 en 20 de las 24 capas. El vocabulario es de 201.024 tokens (tiktoken) y el token EOS es `<|content_model_end_sampling|>` (id 200006). El componente MoE utiliza 128 expertos enrutados con 8 activos por token y sin experto compartido.
+El modelo parte de Inkling-2-Mini-Base y mantiene su arquitectura `inkling2_loop`: un transformer de mezcla de expertos de 24 capas en el que las capas 6 a 17 se ejecutan tres veces por token, con 128 expertos enrutados y 8 activos, tamano oculto 2304, atencion con 24 cabezas de consulta y 8 de clave/valor, y ventana deslizante de 1024 en 20 de las 24 capas. El vocabulario es de 201.024 tokens con tokenizador tiktoken y el token de fin de secuencia se actualizo a `<|content_model_end_sampling|>` (id 200006) para terminar los turnos de forma limpia.
 
-El entrenamiento se realizó en tres fases sobre Inkling 2 Mini Base: ajuste fino supervisado (Stage 1 y 1b), entrenamiento de preferencias con SimPO (Stage 2) y una ronda final de self-play sobre respuestas generadas por el propio modelo (Stage 3). El adaptador de Stage 3 se fusionó en el checkpoint BF16 y se actualizó el token de fin de secuencia para que los turnos terminen limpiamente. Los datasets de post-entrenamiento no son públicos. La perplejidad interna reportada en 7.128 tokens de validación fue de 5.970 en el checkpoint final (Stage 3), frente a 5.729 en Stage 1, 5.503 en Stage 1b y 6.044 en Stage 2.
+El entrenamiento se realizo en tres etapas: ajuste fino supervisado (etapas 1 y 1b), entrenamiento por preferencias con SimPO (etapa 2) y una ronda final de auto-juego sobre respuestas generadas por el propio modelo (etapa 3). El adaptador de la etapa 3 se fusiono en los pesos y se guardo en BF16, por lo que no debe volver a aplicarse. Los conjuntos de datos de post-entrenamiento no son publicos, y no se informa del numero de tokens ni de la composicion del dataset. Las cifras de perplexidad que publica el autor (5,729 en la etapa 1 reanudada, 5,503 en la etapa 1b, 6,044 en la etapa 2 y 5,970 en la etapa 3 final) proceden de 7.128 tokens de validacion reservados en los registros internos de entrenamiento; en este BF16, con `llama-perplexity` en CPU y contexto 2048, se miden 2,420 en un conjunto de seguridad/codigo y 4,947 en WikiText-2.
 
 ## Capacidades
 
-- Generación de texto y razonamiento orientado a revisión de código y seguridad.
-- Revisión de código y análisis de seguridad en repositorios extensos gracias a la ventana de 524.288 tokens.
-- Plantilla de chat con parámetro `reasoning_effort` configurable (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` o flotante en [0, 0.99]; por defecto 0.9), lo que permite ajustar el esfuerzo de razonamiento por consulta.
-- Capacidad multimodal de entrada imagen-texto según la etiqueta `image-text-to-text` del Hub y el pipeline declarado.
-- Conversación multi-turno con token EOS actualizado para terminación limpia de turnos.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento extendido mediante `reasoning_effort`: no se especifica si usa etiquetas think.
+- Generacion de texto y conversacion multiturno con plantilla de chat incluida y token de fin de secuencia configurado.
+- Revision de codigo y seguridad: el proposito declarado es la revision autorizada de codigo y vulnerabilidades.
+- Control de esfuerzo de razonamiento mediante el parametro `reasoning_effort` de la plantilla de chat (none, minimal, low, medium, high, xhigh, max o flotante en [0, 0.99]).
+- Clasificacion de incidentes de seguridad entre etiquetas discretas (siete etiquetas de incidente en el conjunto OpenSec Triage).
+- Respuesta entre opciones de eleccion multiple (cuatro letras en el subconjunto de MMLU evaluado).
+- Capacidades de razonamiento conceptual en fisica y logica formal, segun el subconjunto de MMLU evaluado.
+- Etiqueta `image-text-to-text` que aparece en los metadatos del Hub, aunque la model card no detalla capacidades multimodales; el `pipeline_tag` es `text-generation`.
+- Soporte de tool calling / function calling: no disponible (la evaluacion publicada indica que no se invocaron herramientas).
+- Soporte de agentes y razonamiento multi-paso: no documentado; la evaluacion no uso herramientas ni ejecucion de codigo.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Revisión de seguridad de repositorios completos: con 524.288 tokens de contexto, el modelo puede ingerir bases de código extensas en una sola pasada y señalar posibles vulnerabilidades, patrones inseguros y malas prácticas, siempre que el usuario tenga autorización para revisar el código.
-- Auditoría de pull requests en pipelines de CI/CD: integrado como paso de revisión automática que analiza diffs y contexto circundante antes de fusionar cambios, generando informes de riesgo que un revisor humano valida.
-- Análisis de dependencias y código de terceros: el contexto largo permite incluir el código de una dependencia junto con el código que la invoca para detectar usos inseguros de API o flujos de datos no confiables.
-- Generación de parches de seguridad con revisión humana: el modelo sugiere correcciones que deben verificarse contra el código fuente antes de aplicarse, según advierte la propia model card.
-- Revisión de configuraciones de infraestructura como código (Terraform, Kubernetes, Dockerfiles): el modelo puede señalar permisos excesivos, secretos expuestos y configuraciones de red inseguras en archivos extensos.
-- Formación y apoyo a equipos de seguridad: uso como asistente para explicar hallazgos, priorizar vulnerabilidades y redactar informes técnicos con el nivel de detalle controlado mediante `reasoning_effort`.
-- Análisis de código legado en migraciones: al cubrir repositorios grandes en una sola ventana, facilita la identificación de patrones obsoletos o riesgosos durante procesos de modernización.
+- Revision de codigo de preproduccion: el modelo recibe fragmentos de codigo y devuelve hallazgos de seguridad y sugerencias de parche, con una ventana de 524.288 tokens que permite incluir archivos completos, dependencias y contexto de repositorio en un mismo prompt.
+- Analisis de pull requests en CI: el alto contexto permite copiar el diff junto con los archivos afectados y la configuracion relevante, de modo que la revision cubra el impacto real del cambio y no solo las lineas modificadas.
+- Clasificacion triage de alertas de seguridad: asignar cada incidente a una de las etiquetas del flujo (por ejemplo, siete categorias) como primera pasada, siempre con revision humana dado que la precision medida por el autor es del 34,3% en OpenSec Triage y del 27,0% en SOC Triage Golden.
+- Auditoria de configuraciones de infraestructura: analizar ficheros IaC, politicas y variables de entorno en busca de permisos excesivos o secretos expuestos, aprovechando el contexto largo para leer varios ficheros relacionados a la vez.
+- Generacion de documentacion de seguridad a partir de evidencia: resumir hallazgos, escribir entradas de informe y justificar severidades a partir del codigo y de las notas de revision que se le proporcionan.
+- Evaluacion preliminar de dependencias y referencias: contrastar documentacion, listas de cambios y avisos de vulnerabilidad suministrados al modelo para resumir riesgos y proponer comprobaciones, sin ejecutar codigo ni invocar herramientas.
+- Procesamiento de registros y evidencia de larga extension: con 524.288 tokens de contexto, resumir y correlacionar trazas, listados de ficheros o registros extensos en una sola pasada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta perplejidad interna en 7.128 tokens de validación (Stage 3: 5.970), cifras que el propio autor califica como números privados de entrenamiento y no como benchmarks independientes. En una comprobación separada de 10 prompts en Stage 3, 4 respuestas terminaron normalmente y 6 alcanzaron el límite de generación.
+Los resultados de tarea publicados se obtuvieron sobre la cuantizacion `UD-Q4_K_XL` del repositorio GGUF, no sobre este checkpoint BF16. La evaluacion cubre 1.174 registros, de los cuales 716 tenian un conjunto fijo de respuestas posibles, con llama.cpp en el commit `5917b39`, plantilla nativa, esfuerzo de razonamiento bajo y contexto nuevo por registro; la respuesta se determino por el mayor puntaje del primer token entre las opciones permitidas, sobre 47.664 tokens objetivo puntuados. No se generaron explicaciones, no se invocaron herramientas y no se ejecuto codigo.
+
+| Evaluacion | Aciertos | Precision | Macro F1 |
+|---|---:|---:|---:|
+| OpenSec Triage | 144 / 420 | 34,3% | 0,266 |
+| SOC Triage Golden | 54 / 200 | 27,0% | 0,169 |
+| Subconjunto MMLU (6 materias) | 67 / 96 | 69,8% | no disponible |
+
+Detalles adicionales informados por el autor: el modelo eligio "unknown" en 58 de los 60 casos sospechosos de OpenSec Triage; en MMLU acerto 15 de 16 preguntas de fisica conceptual y 7 de 16 de logica formal (16 preguntas por materia). Otros 458 registros cubren material de referencia, preguntas defensivas y tareas de codigo, con metricas de perdida por grupo y matrices de confusion publicadas en el JSON del repositorio GGUF. La exposicion previa a los ejemplos es desconocida.
+
+Perplexidad de este checkpoint BF16, medida con `llama-perplexity` en CPU a contexto 2048:
+
+| Conjunto | Perplexidad (menor es mejor) |
+|---|---:|
+| Seguridad/codigo (12 × 2048 tokens reservados, plantilla de chat de Auren) | 2,420 |
+| WikiText-2 test (8 × 2048 tokens) | 4,947 |
+
+Perplexidad interna de validacion durante el entrenamiento, sobre 7.128 tokens reservados por checkpoint:
+
+| Checkpoint | Perplexidad |
+|---|---:|
+| Etapa 1 (reanudada) | 5,729 |
+| Etapa 1b (SFT) | 5,503 |
+| Etapa 2 (preferencias) | 6,044 |
+| Etapa 3 (final, este modelo) | 5,970 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 52,8 GB solo para pesos (26.388.641.280 parámetros × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 64-80 GB para contexto largo.
-- GPU recomendadas para BF16 completo: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2× RTX A6000 48 GB o 2× RTX 4090 24 GB con tensor parallelism).
-- En GPU de consumo: no cabe en BF16 en una RTX 4090 (24 GB); es necesario usar la versión GGUF cuantizada del repositorio `Zapdev-Labs/Auren-GGUF`, con cuantizaciones de menor precisión que reduzcan el tamaño por debajo de 24 GB.
-- Opciones de despliegue: transformers (librería declarada en el Hub), llama.cpp mediante el repositorio GGUF, y servidores compatibles con endpoints (`endpoints_compatible` en los tags).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 52,8 GB solo de pesos, mas estado de KV cache y activaciones; en la practica exige GPU de 80 GB (A100 o H100) para cargar el checkpoint completo.
+- Para GPUs de consumo, es necesario usar las cuantizaciones GGUF publicadas en Zapdev-Labs/Auren-GGUF; la cuantizacion de referencia de la evaluacion es UD-Q4_K_XL, que se situa muy cerca del maestro en calidad (KLD de codigo 0,0105 y mismo token principal el 97,4% de las veces).
+- GPU recomendadas: A100 80 GB o H100 para el BF16; tarjetas con 24 GB (por ejemplo RTX 4090) requieren cuantizacion GGUF de 4 bits o inferior y no se ha publicado una verificacion especifica de esta configuracion.
+- Opciones de despliegue: transformers con `transformers` (pipeline `text-generation`) para el BF16; llama.cpp (probado en el commit `5917b39`) y ficheros GGUF para cuantizacion. El repositorio indica compatibilidad con endpoints (`endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles. La perplexidad publicada se midio en CPU a contexto 2048, sin datos de velocidad.
+- Consideracion de contexto: la ventana es de 524.288 tokens, pero 20 de las 24 capas usan ventana deslizante de 1024, por lo que el coste de KV cache no crece igual que en atencion completa; aun asi, contextos muy largos requieren memoria adicional no cuantificada en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Auren-BF16 | 26,4B (MoE, 8/128 activos) | 524.288 tokens | Apache 2.0 | Hugging Face (BF16 y GGUF) |
-| Inkling 2 Mini Base | no disponible | no disponible | Apache 2.0 | Hugging Face (`thinkingmachines/Inkling-2-Mini-Base`) |
-| Alternativas de revisión de seguridad de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Auren-BF16 (Zapdev-Labs) | 26,39 mil millones; MoE 128 expertos / 8 activos | 524.288 tokens | MMLU parcial 69,8% (3 de 6 materias evaluadas); triage 34,3% y 27,0%, medido sobre GGUF UD-Q4_K_XL | Apache 2.0 | Hugging Face, BF16 y GGUF |
+| Inkling-2-Mini-Base (Thinking Machines) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Auren-GGUF (Zapdev-Labs) | mismos pesos cuantizados | 524.288 tokens | incluye la cuantizacion evaluada UD-Q4_K_XL y escalera de perplexidad | Apache 2.0 | Hugging Face |
+| Modelos de revision de codigo de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El único comparable directo identificable en la información proporcionada es su modelo base, Inkling 2 Mini Base, del que Auren hereda arquitectura y licencia. No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a otros modelos de revisión de seguridad.
+No se ha proporcionado informacion sobre otros modelos comparables del mismo tamano o de la misma tarea fuera del linaje Inkling-2 y del propio repositorio GGUF.
 
 ## Limitaciones y advertencias
 
-- El modelo no está diseñado ni soportado como asistente de propósito general; su uso previsto es la revisión autorizada de código y seguridad.
-- Riesgo de alucinación en hallazgos de seguridad: la model card advierte explícitamente de verificar cada hallazgo contra el código fuente y revisar los parches sugeridos antes de aplicarlos.
-- En la comprobación interna de 10 prompts, 6 de 10 respuestas alcanzaron el límite de generación en lugar de terminar normalmente, lo que indica posibles problemas de terminación en algunos casos.
-- Los datasets de post-entrenamiento no son públicos, lo que limita la reproducibilidad y el análisis de sesgos.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible; no se puede garantizar un rendimiento multilingüe.
-- Restricciones de licencia: Apache 2.0, pero sujeta a la Model Acceptable Use Policy de Thinking Machines Lab, que también cubre modelos modificados. Uso permitido solo sobre código y sistemas para los que se tenga autorización.
-- La ventana de 524.288 tokens no implica que el modelo aproveche toda la longitud con igual calidad; no hay datos publicados sobre degradación con contexto largo.
-- No se han publicado benchmarks independientes; las únicas métricas son de perplejidad interna del entrenamiento.
+- No es un asistente de proposito general: el autor lo declara explicitamente y lo limita a revisiones autorizadas de codigo y seguridad.
+- Las puntuaciones de clasificacion de incidentes son bajas (34,3% y 27,0%) y el modelo responde "unknown" en 58 de los 60 casos sospechosos de OpenSec Triage; la clasificacion de incidentes requiere revision humana.
+- Las cifras de benchmarks provienen de la cuantizacion UD-Q4_K_XL y no del checkpoint BF16; los resultados BF16 no se midieron por separado.
+- Las metricas de perplexidad publicadas no miden la capacidad real de encontrar vulnerabilidades; el autor lo advierte de forma explicita.
+- Riesgo de alucinacion y de hallazgos incorrectos: se recomienda verificar cada conclusion contra el codigo fuente y revisar los parches sugeridos antes de aplicarlos.
+- En una comprobacion separada de 10 prompts en la etapa 3, 6 de 10 respuestas alcanzaron el limite de generacion en lugar de detenerse; conviene fijar limites de longitud y usar el token EOS correcto.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible, por lo que no se garantiza un comportamiento multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el repositorio debe mantener atribucion y los terminos del modelo base no estan detallados en la informacion disponible.
+- Los conjuntos de datos post-entrenamiento y los ejemplos de evaluacion no son publicos, lo que impide auditoria independiente del ajuste.
+- La exposicion previa de los ejemplos de evaluacion al modelo es desconocida.
+- La compatibilidad con despliegues en produccion no esta verificada: no consta soporte documentado de tool calling ni de ejecucion de codigo, y no hay datos de latencia o throughput.
+- Este checkpoint es el maestro en BF16 con el adaptador de la etapa 3 ya fusionado: no debe aplicarse de nuevo ningun adaptador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Zapdev-Labs/Auren-BF16
-- Versión GGUF: https://huggingface.co/Zapdev-Labs/Auren-GGUF
+- Version GGUF: https://huggingface.co/Zapdev-Labs/Auren-GGUF
+- Resultados agregados de benchmarks (UD-Q4_K_XL): https://huggingface.co/Zapdev-Labs/Auren-GGUF/blob/main/benchmarks/UD-Q4_K_XL.json
+- Cuantizacion UD-Q4_K_XL: https://huggingface.co/Zapdev-Labs/Auren-GGUF/blob/main/UD-Q4_K_XL/Auren-UD-Q4_K_XL.gguf
+- Grafico de benchmarks: https://huggingface.co/Zapdev-Labs/Auren-GGUF/resolve/main/ASSETS/auren-task-benchmarks.png
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
-- Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
+- llama.cpp (commit usado en la evaluacion): https://github.com/ggml-org/llama.cpp/commit/5917b39ff7b58a808eced9d5c3d63b06f57d6972
+- Conjunto OpenSec Triage: https://huggingface.co/datasets/tegridydev/opensec-triage
+- Conjunto SOC Triage Golden: https://huggingface.co/datasets/infosecn1nja/soc-triage-golden
+- Conjunto MMLU: https://huggingface.co/datasets/cais/mmlu

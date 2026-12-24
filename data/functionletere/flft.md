@@ -2,92 +2,101 @@
 
 ## Resumen
 
-FLFT (Frozen Localized Fine-Tuning) es un framework en Python, con licencia MIT y desarrollado por el usuario functionletere, para realizar fine-tuning localizado de bajo consumo de VRAM sobre modelos Transformer e híbridos sin retropropagar a través del modelo base congelado. En lugar de actualizar los pesos del modelo, FLFT extrae estados ocultos desconectados (`sg(h_l)`) de capas intermedias mediante forward hooks de PyTorch y los inyecta en una red lateral entrenable con residual con compuerta (`h_final = sg(h_base) + tanh(α) · Δ(taps)`).
+FLFT (Frozen-Local Fine-Tuning) es un framework ligero de ajuste fino publicado por el usuario functionletere en Hugging Face, con licencia MIT y version 0.4.0. No es un modelo de lenguaje en si, sino una herramienta de entrenamiento que reduce el coste de retropropagacion y la carga de memoria durante el ajuste fino de modelos grandes, y que ademas permite sustituir modulos internos como la atencion por arquitecturas alternativas.
 
-El repositorio de Hugging Face `functionletere/FLFT` no contiene pesos de un modelo, sino el código del framework junto con configuraciones y scripts de ejemplo orientados a Qwen3.5-4B-Base (configuración `qwen35_4b_target2.toml`) y a un modelo derivado denominado Argo2-4B con modos de razonamiento OFF/LOW/HIGH/MAX y extensión de contexto YaRN hasta 1M. La relevancia actual reside en que propone una alternativa a LoRA/QLoRA que mantiene los bloques del modelo base estrictamente congelados bajo `torch.inference_mode()`, reduce el coste de memoria en entrenamiento multiepoca mediante caché de estados cuantizados y ofrece detección automática de backends CUDA, ROCm, Vulkan, MPS y CPU.
+El framework se apoya en tres mecanismos: reutilizacion de estados intermedios entre epocas (Epoch-Split Reuse), un router de congelacion local dinamico basado en reglas deterministas (Dynamic Local Freeze Router) y un sistema de sustitucion de arquitectura proyectada por configuracion (Config-Projected Swap). Los benchmarks publicados por el autor se realizaron sobre Qwen3.5-4B-Base con SFT en japones, en una GPU Radeon 8060S con ROCm 7.13.
 
-No se dispone de información sobre parámetros, contexto o idiomas de ningún modelo concreto publicado bajo este identificador; los datos técnicos disponibles describen la arquitectura del framework y su configuración de ejemplo.
+Su relevancia actual radica en que propone una alternativa a LoRA con una reduccion de VRAM de hasta el 81,0 % y aceleraciones de 6,67x a 24,5x en el escenario medido, lo que facilita el ajuste fino en GPU de consumo y en hardware AMD con ROCm, un nicho poco cubierto por las herramientas habituales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Framework de fine-tuning sobre Transformer / híbridos; red lateral con residual con compuerta (AT Gated Residual, 4 flujos de rango 256); bloques GatedDeltaNet y BlockSparseAttention en la conversión de arquitectura |
-| Parametros totales | No disponible (no se publican pesos de modelo) |
+| Arquitectura | Framework de ajuste fino (no es un modelo); soporta transformers con sustitucion opcional de atencion por LinearAttention o GatedSSMBlock |
+| Parametros totales | No disponible (depende del modelo base; los benchmarks usan Qwen3.5-4B-Base) |
 | Parametros activos | No disponible |
-| Longitud de contexto | Hasta 1M mediante extensión YaRN (configuración de ejemplo sobre Qwen3.5-4B-Base) |
-| Tipos de cuantizacion | Caché de estados en INT8 simétrico por token o FP8 en CUDA; cuantización de pesos del modelo base no especificada |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible (la CLI de ejemplo usa --max-seq-len 256) |
+| Tipos de cuantizacion | Estados intermedios en int8_per_token, fp8_e4m3fn y bf16; exportacion GGUF con cuantizacion q8_0 |
+| Idiomas soportados | Japones (ja) e ingles (en) segun los tags de la model card |
 | Licencia | MIT |
-| Formato de pesos | safetensors (caché mmap y exportación de adaptador); conversión a GGUF documentada |
+| Formato de pesos | safetensors (tambien store en torch); exportacion a Hugging Face y GGUF |
 
 ## Arquitectura y entrenamiento
 
-FLFT no entrena el modelo base: lo mantiene congelado y captura estados ocultos de capas seleccionadas (por ejemplo, capas 4, 8 y 32 en el diagrama de la model card) mediante forward hooks, clonando los tensores fuera del contexto de inferencia para alimentar redes laterales con autograd activado. La red lateral emplea una inicialización asimétrica cero: `W_up = 0` (identidad exacta en el paso 0, similitud coseno 1.0) y `alpha = 1.0` (`tanh(1.0) ≈ 0.7616`), evitando el punto de silla de gradiente nulo que aparece cuando ambos parámetros se inicializan a cero. El residual con compuerta adaptativa (AT) usa 4 flujos paralelos de bajo rango (`rank = 256`) con un router por token y RMSNorm.
+FLFT no define una arquitectura de modelo propia, sino que envuelve modelos existentes. Su primer mecanismo, Epoch-Split Reuse, ejecuta en la epoca 1 solo el forward del modelo base y guarda las representaciones intermedias (hidden states) en los limites de bloque configurados, cuantizadas a int8_per_token, fp8_e4m3fn o bf16 en un store safetensors o torch. En las epocas 2 y sucesivas se omite el forward y backward del modelo base y se leen esas representaciones de la cache para actualizar unicamente los modulos objetivo, lo que elimina la mayor parte del coste de retropropagacion.
 
-El entrenamiento dispone de dos modos: el Modo A (streaming) ejecuta el forward del modelo base y actualiza la red lateral en línea en cada paso, adecuado para datasets grandes con poco disco; el Modo B (pre-caché) almacena en la primera época los estados de las capas objetivo cuantizados (INT8 simétrico por token o FP8 en CUDA) junto con las etiquetas en safetensors con mmap, y a partir de la segunda época descarga todos los bloques del transformer conservando solo `final_norm` y `lm_head`. El framework incluye además un módulo de proyección de arquitectura con copia directa o proyección truncada por SVD y calibración de varianza por capa, bloques GatedDeltaNet (regla delta con compuerta y q, k normalizados en L2) y BlockSparseAttention (ventana local más sink global con máscara causal), y extensión de contexto YaRN según Peng et al. (2023) con preservación explícita de `rope_theta` para la conversión de HF a GGUF.
+El segundo mecanismo, Dynamic Local Freeze Router, aplica reglas deterministas para decidir que capas se actualizan en cada paso: guarda de limite de VRAM, periodicidad de pasos, numero de estancamientos de la perdida y umbral de norma de gradiente, con histeresis y tiempo de espera para evitar oscilaciones. Las representaciones previas se recuperan de un ActivationRingBuffer con politica LRU y tamano acotado. El tercer mecanismo, Config-Projected Swap, permite sustituir bloques de atencion mediante AttentionSpec y CasterRegistry: copia de mismo tipo (GQA a GQA), compresion de cabezas (MHA a GQA) y conversion heterogenea a LinearAttention o GatedSSMBlock. Segun la model card, esta sustitucion se ha separado para una version posterior y la CLI actual se centra en V1 y V1-LowVRAM. El autor no detalla el volumen de tokens de entrenamiento ni el uso de RLHF o DPO, porque se trata de una herramienta y no de un modelo preentrenado.
 
 ## Capacidades
 
-- Fine-tuning de bajo consumo de VRAM sin retropropagar por el modelo base congelado.
-- Extracción no invasiva de estados ocultos mediante forward hooks sin modificar el código fuente del modelo base.
-- Entrenamiento en dos modos: streaming en línea y pre-caché multiepoca con descarga de bloques del transformer.
-- Caché de estados cuantizados en INT8 simétrico por token o FP8 en CUDA, con almacenamiento en safetensors y mmap.
-- Detección automática de backend: CUDA (incluido ROCm/HIP de AMD), Vulkan, MPS y CPU, con staging de caché zero-copy en arquitecturas de memoria unificada.
-- Conversión de arquitectura proyectada por configuración: bloques GatedDeltaNet y BlockSparseAttention, proyección por SVD y calibración de varianza.
-- Extensión de contexto hasta 1M mediante YaRN con parámetros `beta_fast`, `beta_slow` y `attention_factor`.
-- Modos de razonamiento en tiempo de ejecución OFF/LOW/HIGH/MAX en la configuración Argo2-4B.
-- Exportación de adaptadores MIT y verificación de conversión a GGUF.
-- Carga de datos con empaquetado de secuencias mediante orjson.
+- Ajuste fino supervisado de modelos base con reutilizacion de estados intermedios entre epocas, sin ejecutar forward y backward completos en cada epoca.
+- Ahorro de VRAM mediante el modo V1-LowVRAM y el router de congelacion local dinamico.
+- Exportacion de adaptadores a formato Hugging Face y a GGUF, con cuantizacion configurable (por ejemplo q8_0).
+- Inspeccion de metadatos de ficheros GGUF y entrenamiento sobre un GGUF indicando el modelo base.
+- Soporte de ROCm y PyTorch, con benchmarks ejecutados en Radeon 8060S.
+- Flujo de CLI con asistente interactivo y comandos de entrenamiento, inspeccion y exportacion.
+- Sustitucion configurable de modulos de atencion (GQA, MHA, LinearAttention, GatedSSMBlock) como funcionalidad en desarrollo.
+- No es un modelo generativo: no ofrece generacion de texto, vision, tool calling ni capacidades de agente por si mismo, sino que hereda las del modelo base.
 
 ## Casos de uso
 
-- Fine-tuning de modelos de 4B en GPUs de consumo: FLFT permite adaptar Qwen3.5-4B-Base manteniendo los bloques del transformer congelados y entrenando solo la red lateral (rango 256), lo que reduce la huella de memoria frente a un fine-tuning completo.
-- Iteración rápida de SFT multiepoca: el Modo B cachea los estados de las capas objetivo en la primera época y descarga los bloques del transformer en las siguientes, acelerando el ciclo de experimentación sobre datasets de instrucciones.
-- Adaptación en equipos con memoria unificada: la detección automática de Vulkan, MPS y CPU con staging zero-copy permite ejecutar el pipeline en APUs con memoria compartida y en Apple Silicon sin kernels específicos de CUDA.
-- Conversión de arquitecturas híbridas: el módulo de proyección permite transformar un Transformer estándar en un modelo con bloques GatedDeltaNet y atención dispersa por bloques, con calibración de varianza para preservar la escala de las activaciones.
-- Extensión de contexto a 1M tokens: la implementación de YaRN con preservación de `rope_theta` permite ampliar la ventana de atención de modelos existentes y mantener la compatibilidad en la conversión posterior a GGUF.
-- Evaluación comparativa de métodos de fine-tuning eficiente: el script `bench_qlora_vs_flft.py` ejecuta una comparativa justa de 2.000 muestras, longitud de secuencia 256, batch 4 y 2 épocas entre QLoRA y FLFT Modo B.
-- Despliegue en entornos AMD: el soporte de ROCm/HIP y Vulkan permite entrenar y ejecutar en GPUs AMD sin depender exclusivamente del ecosistema CUDA.
+- Ajuste fino en GPU de consumo: con V1-LowVRAM el pico de memoria medido baja a 1.768,1 MB en la epoca 2 (-81,0 % frente a la linea base LoRA bf16), lo que permite entrenar modelos de 4B en tarjetas de gama media.
+- Ajuste fino en hardware AMD con ROCm: el autor ha publicado el benchmark sobre una Radeon 8060S con ROCm 7.13, por lo que es una alternativa comprobada en ese ecosistema frente a herramientas orientadas exclusivamente a CUDA.
+- Iteracion rapida en investigacion: el escenario de 2.000 muestras completa el entrenamiento en 472,67 s (unos 7,9 minutos) a 6.074,3 tok/s, lo que reduce los ciclos de prueba y error sobre hiperparametros.
+- Personalizacion de modelos para japones: el benchmark usa el dataset OysterCoreAI/SFT-General-Japanese-60K, orientado al ajuste en japones con 100 muestras de ejemplo.
+- Exportacion e integracion con llama.cpp y Ollama: los adaptadores pueden exportarse a GGUF con cuantizacion q8_0 y desplegarse en entornos de inferencia local.
+- Purga de sobreajuste en etapas intermedias: en el benchmark, la perplexity de evaluacion mejora (-0,067 y -0,232) frente al empeoramiento de +0,239 de la linea base LoRA bf16, util cuando el ajuste con muestras pequenas degrada la perdida de evaluacion.
+- Investigacion sobre arquitecturas hibridas: Config-Projected Swap permite convertir atencion estandar en LinearAttention o GatedSSMBlock para experimentos de eficiencia sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a un archivo `BENCHMARK_REPORT.md` con comparativas QLoRA/LoRA, perplejidad en SFT japonés held-out, `llama-bench` sobre Vulkan y Needle-in-a-Haystack, pero los valores numéricos no están incluidos en la información proporcionada.
+Datos publicados por el autor para Qwen3.5-4B-Base con SFT en japones en Radeon 8060S / ROCm 7.13:
+
+| Condicion | Velocidad epoca 2 | Tiempo total | Pico VRAM | Cambio en PPL de evaluacion |
+|---|---:|---:|---:|---:|
+| Baseline (LoRA_bf16, 100 muestras) | 319,5 tok/s | 155,33 s | 9.317,3 MB | +0,239 (empeora) |
+| FLFT V1 (100 muestras, persistente) | 5.933,5 tok/s (18,57x) | 23,29 s (6,67x) | 8.674,7 MB | -0,067 (mejora) |
+| FLFT V1-LowVRAM (100 muestras) | 5.536,4 tok/s (epoca 3: 7.835,2 tok/s / 24,5x) | 21,57 s (7,20x) | 1.768,1 MB (epoca 2, -81,0 %) | No disponible |
+| FLFT V1 (2.000 muestras, produccion) | 6.074,3 tok/s | 472,67 s (unos 7,9 min) | 8.675,9 MB (+1,2 MB) | -0,232 (mejora) |
+
+No se han publicado resultados de benchmarks de calidad del modelo en tareas estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; los datos anteriores miden velocidad de entrenamiento, memoria y perplexity de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no publica pesos de modelo; depende del modelo base sobre el que se aplique FLFT).
-- GPU recomendadas: no disponible; el framework detecta CUDA (incluido ROCm/HIP), Vulkan, MPS y CPU.
-- Compatibilidad con GPU de consumo: no confirmada con datos; el diseño de bajo VRAM y el soporte de memoria unificada apuntan a ese escenario, pero no hay cifras publicadas.
-- Opciones de despliegue: el framework es de entrenamiento y exportación de adaptadores; la conversión a GGUF está documentada y se menciona `llama-bench` para pruebas sobre Vulkan. No se indican integraciones con vLLM, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM en inferencia: no aplica, porque FLFT es un framework de entrenamiento y no un modelo de inferencia. La memoria depende del modelo base elegido.
+- VRAM en entrenamiento: entre 1.768,1 MB (V1-LowVRAM, epoca 2) y 9.317,3 MB (LoRA bf16, linea base) con Qwen3.5-4B-Base y 100 muestras.
+- GPU comprobada: Radeon 8060S con ROCm 7.13.
+- GPU de consumo: el modo LowVRAM mantiene el uso por debajo de 2 GB, compatible con tarjetas de 4-8 GB; el baseline de LoRA bf16 requiere unos 9,3 GB.
+- Aceleradores recomendados para modelos mayores: no disponible en la informacion proporcionada.
+- Opciones de despliegue: el framework exporta a Hugging Face y GGUF, de modo que la inferencia puede realizarse con transformers, llama.cpp o cualquier motor compatible con GGUF; la CLI admite --export hf y --format gguf.
+- Latencia y rendimiento medidos: hasta 7.835,2 tok/s en epoca 3 con V1-LowVRAM y 6.074,3 tok/s en el escenario de 2.000 muestras.
 
 ## Comparativa con modelos similares
 
-| Aspecto | FLFT | QLoRA | LoRA |
-|---|---|---|---|
-| Tipo | Framework de fine-tuning con red lateral | Fine-tuning con cuantización de 4 bits | Fine-tuning con adaptadores de bajo rango |
-| Pesos del modelo base | Congelados bajo `torch.inference_mode()` | Congelados en 4 bits | Congelados |
-| Parámetros entrenables | Red lateral AT (4 flujos, r=256) | Adaptadores LoRA | Adaptadores LoRA |
-| Retropropagación por el base | No | No | No |
-| Modo multiepoca sin bloques del base | Sí (Modo B con caché) | No documentado | No documentado |
-| Licencia | MIT | No disponible | No disponible |
-| Disponibilidad | Repositorio de código en Hugging Face | Ampliamente disponible | Ampliamente disponible |
+| Herramienta | Enfoque | VRAM pico (Qwen3.5-4B, 100 muestras) | Velocidad epoca 2 | Licencia |
+|---|---|---:|---:|---|
+| FLFT V1 | Reutilizacion de estados entre epocas | 8.674,7 MB | 5.933,5 tok/s | MIT |
+| FLFT V1-LowVRAM | Reutilizacion + congelacion dinamica | 1.768,1 MB | 5.536,4 tok/s | MIT |
+| LoRA bf16 (baseline) | Adapters de bajo rango | 9.317,3 MB | 319,5 tok/s | No disponible |
+| Otras alternativas (QLoRA, Unsloth) | Cuantizacion y kernels optimizados | No disponible | No disponible | No disponible |
+
+La comparativa se limita a la linea base publicada por el propio autor; no hay datos de terceros en la informacion proporcionada. La CLI declara seguir un flujo de trabajo al estilo de Unsloth, pero no se han publicado mediciones frente a esa herramienta.
 
 ## Limitaciones y advertencias
 
-- El repositorio no publica pesos de modelo: es un framework de código, por lo que no puede evaluarse como modelo de lenguaje de forma directa.
-- No hay datos de benchmarks numéricos en la información proporcionada; las afirmaciones de eficiencia deben verificarse con `BENCHMARK_REPORT.md`.
-- La inicialización asimétrica cero (`W_up = 0`, `alpha = 1.0`) es un detalle crítico: una configuración incorrecta puede provocar gradientes nulos en el primer paso.
-- El Modo B requiere espacio en disco para la caché de estados cuantizados en safetensors; el tamaño depende del número de capas objetivo, la longitud de secuencia y el tamaño del dataset.
-- Los kernels Triton opcionales solo están disponibles en CUDA; en Vulkan, MPS y CPU se recurre a operaciones PyTorch, con posible menor rendimiento.
-- La extensión de contexto a 1M mediante YaRN no viene acompañada de datos publicados de degradación de calidad en ventanas largas.
-- Los modos de razonamiento OFF/LOW/HIGH/MAX se describen para la configuración Argo2-4B, sin métricas publicadas de su efecto.
-- La licencia MIT del framework no cubre las licencias de los modelos base sobre los que se aplique; deben revisarse por separado.
-- No se especifican idiomas soportados ni sesgos conocidos.
+- La informacion de calidad se reduce a la perplexity de evaluacion en un dataset en japones con 100 y 2.000 muestras; no hay evaluaciones en tareas estandar ni en ingles.
+- Los benchmarks se han realizado unicamente en una Radeon 8060S con ROCm 7.13 y sobre Qwen3.5-4B-Base; el rendimiento en otras GPU o modelos base no esta verificado.
+- La sustitucion de arquitectura (Config-Projected Swap) puede implicar cambios funcionales en el modelo y no hay datos de calidad sobre modelos resultantes.
+- El repositorio tiene 0 descargas y 0 likes, con creacion el 20 de diciembre de 2026 y actualizacion el mismo dia: se trata de un proyecto muy reciente y sin validacion externa.
+- El campo de pipeline figura como no disponible y los idiomas solo se indican mediante tags (ja, en).
+- El ajuste con pocas muestras puede inducir sobreajuste; el caso medido muestra mejora de PPL, pero con 100 muestras el margen estadistico es limitado.
+- La licencia MIT permite uso comercial, aunque las restricciones derivadas del modelo base y del dataset de entrenamiento deben revisarse por separado.
+- La version 0.4.0 y la advertencia de que el CLI se centra en V1/V1-LowVRAM indican que parte de las funcionalidades documentadas no estan disponibles todavia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/functionletere/FLFT
-- Informe de benchmarks referenciado en la model card: BENCHMARK_REPORT.md (ruta relativa dentro del repositorio)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/functionletere/FLFT
+- Documento de diseno (referenciado en la model card): docs/design_v0.4.md
+- Informe de benchmarks (referenciado en la model card): docs/benchmark_report.md
+- Dataset usado en los benchmarks: OysterCoreAI/SFT-General-Japanese-60K
+- Modelo base de los benchmarks: Qwen/Qwen3.5-4B-Base

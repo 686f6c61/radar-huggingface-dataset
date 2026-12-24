@@ -5,7 +5,7 @@
   "author": "orcarouter",
   "url": "https://huggingface.co/orcarouter/Hy4-flash-abliterated-GGUF",
   "created_at": "2026-11-21T03:43:59.000Z",
-  "updated_at": "2026-12-02T05:23:07.000Z",
+  "updated_at": "2026-12-24T08:51:03.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 21,
-  "downloads_30d": 46083,
+  "downloads_30d": 45343,
   "trending_score": 10.5,
   "parameters": 218938353741,
   "parameters_human": "218.94B",

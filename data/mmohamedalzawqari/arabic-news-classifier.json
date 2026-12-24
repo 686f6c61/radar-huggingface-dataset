@@ -38,16 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "UK Home | Daily Mail Online",
-      "url": "https://www.dailymail.com/home/index.html",
-      "snippet": "Daily Mail Online - get the latest breaking news, showbiz & celebrity photos, sport news & rumours, viral videos and top stories from …"
-    },
-    {
-      "title": "UK News | Breaking news & latest updates | Daily Mail Online",
-      "url": "https://www.dailymail.com/news/index.html",
-      "snippet": "All the latest breaking UK news with in-depth comment and analysis, pictures and videos from Daily Mail."
-    }
-  ]
+  "sources": []
 }

@@ -1,92 +1,98 @@
 # ExecuteAI-ApS/E-Frame-Defence
 
 ## Resumen
+E-Frame Defence es una ficha de producto soberano de IA desarrollada por ExecuteAI ApS (Dinamarca), construida sobre el motor base ExecuteAI-1 PRO. La model card no publica pesos, checkpoints ni arquitectura, y describe el repositorio de Hugging Face exclusivamente como hoja de producto y referencia de verificacion criptografica. El modelo se orienta a entornos clasificados, defensa, cumplimiento normativo europeo (EU AI Act, GDPR, DORA, NIS2) y despliegue en enclaves air-gapped sin telemetria ni llamadas a APIs extranjeras.
 
-E-Frame Defence es un modelo de IA soberano europeo presentado por ExecuteAI ApS (Dinamarca), orientado a entornos air-gapped, defensa, inteligencia clasificada y cumplimiento normativo estricto (EU AI Act, GDPR, DORA, NIS2). Segun la model card, esta construido sobre el motor fundacional ExecuteAI-1 PRO, entrenado en la infraestructura EuroHPC LUMI-G/LUMI-O en Finlandia con 55.000+ horas de GPU asignadas, y disenado explicitamente para operar sin conectividad externa ni telemetria.
+El entrenamiento se atribuye a EuroHPC LUMI-G (Finlandia) con 55.000+ horas de GPU asignadas, y el repositorio declara cinco idiomas: ingles, danes, sueco, noruego y finlandes. No se han publicado parametros, longitud de contexto, cuantizaciones ni formato de pesos en la informacion disponible.
 
-Es relevante ahora porque propone un modelo de custodia soberana en el que los pesos nunca se alojan en infraestructura bajo jurisdiccion estadounidense, evitando riesgos derivados del US CLOUD Act y de las transferencias internacionales de datos (Schrems II). El repositorio de Hugging Face actua unicamente como ficha de producto y referencia de verificacion criptografica: no contiene pesos, checkpoints ni binarios.
-
-No obstante, la informacion disponible es muy limitada en terminos tecnicos: no se publican parametros, arquitectura concreta, longitud de contexto ni benchmarks, y el propio repositorio indica que el entrenamiento finalizaba el 18 de diciembre de 2026, por lo que el estado de produccion debe verificarse directamente con el proveedor.
+Su relevancia actual radica en la propuesta de custodia soberana de pesos exclusivamente en infraestructura europea, con controles criptograficos post-cuanticos NIST FIPS 203 y 204 y auditoria inmutable SHA3-384, aunque la documentacion disponible no permite verificar tecnicamente el modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo fundacional ExecuteAI-1 PRO; arquitectura interna no especificada) |
+| Arquitectura | No disponible (la model card indica "ExecuteAI-1 PRO" como motor base, sin detallar arquitectura) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en), danes (da), sueco (sv), noruego (no), finlandes (fi) |
-| Licencia | ExecuteAI Sovereign Enterprise License (licencia propietaria "other") |
-| Formato de pesos | No disponible (los pesos no se alojan en Hugging Face; custodia en EuroHPC LUMI-O y archivo cifrado en Dinamarca) |
+| Idiomas soportados | Ingles, danes, sueco, noruego y finlandes |
+| Licencia | ExecuteAI Sovereign Enterprise License (no es SPDX estandar) |
+| Formato de pesos | No disponible (los pesos no se alojan en Hugging Face) |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura interna del modelo. Indica que el motor base es ExecuteAI-1 PRO, entrenado por ExecuteAI sobre marcos normativos europeos y nordicos, con 55.000+ horas de GPU asignadas en EuroHPC LUMI-G (Kajaani, Finlandia), bajo la asignacion `EHPC-AIF-2026FL01-1810` y los trabajos Slurm `24629846`, `24635851` y `24637347`.
 
-La model card describe una arquitectura de tres capas. La capa 1 es un modelo fundacional entrenado por ExecuteAI sobre marcos estatutarios europeos y nordicos, ejecutado en EuroHPC LUMI-G (Finlandia) con 55.000+ horas de GPU. La capa 2 es un harness determinista de cumplimiento y confianza cero que aplica controles criptograficos NIST FIPS 203 (ML-KEM) y FIPS 204 (ML-DSA), registros de auditoria inmutables SHA3-384 WORM (articulo 12 del EU AI Act), puertas de aprobacion humana (articulo 14) y defensa frente a inyeccion indirecta de prompts adaptativa v2. La capa 3 son capas de adaptacion privadas entrenadas dentro de la infraestructura del cliente.
-
-No se especifica la arquitectura interna del transformer (tipo, atencion, decodificacion especulativa, etc.), ni el numero de tokens de entrenamiento, ni la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se publican detalles sobre el proceso de alineamiento. La innovacion destacada es el modelo de custodia soberana y el harness de compliance, no una innovacion arquitectonica concreta.
+La documentacion presenta una arquitectura en tres capas: una capa de fundacion en LUMI-G, una capa determinista de cumplimiento y zero-trust que incluye registros de auditoria WORM SHA3-384, puertas de aprobacion humana (Art. 14), defensa frente a prompt injection indirecta adaptativa (`k=1..15`), controles post-cuanticos FIPS 203 (ML-KEM) y FIPS 204 (ML-DSA) y llamadas deterministas MCP/API a motores de calculo empresariales; y una tercera capa de adaptacion privada entrenada en la infraestructura del cliente. No se indica composicion del dataset, numero de tokens ni uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto y sintesis de inteligencia clasificada en entornos air-gapped.
-- Cumplimiento normativo integrado: EU AI Act (articulos 12 y 14), GDPR, DORA, NIS2, CMMC e ISO 27001 segun la model card.
-- Seguridad post-cuantica con NIST FIPS 203 (ML-KEM) y FIPS 204 (ML-DSA).
-- Defensa frente a inyeccion indirecta de prompts (Adaptive Indirect Prompt Injection v2, k=1..15).
-- Llamadas deterministas a motores de calculo empresarial aprobados mediante MCP/API.
-- Control de acceso basado en roles (RBAC) y preparacion para aislamiento hardware air-gap.
-- Soporte multilingue en cinco idiomas: ingles, danes, sueco, noruego y finlandes.
-- Human-in-the-loop con puertas de aprobacion humana obligatorias.
-- No se mencionan capacidades de vision, audio, tool calling generico ni modo de razonamiento extendido.
+- Generacion de texto en ingles, danes, sueco, noruego y finlandes.
+- Sintesis de inteligencia clasificada y apoyo a la toma de decisiones en defensa, segun la model card.
+- Cumplimiento normativo: evaluaciones declaradas sobre EU AI Act, GDPR, DORA y NIS2.
+- Ciberseguridad: prueba SRE-Bench Cyber Security declarada en 83,3% (10/12).
+- Razonamiento con groundings empresariales, evaluado en Enterprise Grounding con 87,5% (7/8).
+- Llamadas deterministas a herramientas y APIs via MCP en un arnes de ejecucion controlado.
+- Operacion en enclaves air-gapped sin conectividad externa ni telemetria.
+- Controles criptograficos post-cuanticos FIPS 203 y 204.
+- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
-
-- Sintesis de inteligencia clasificada en enclaves air-gapped: el modelo opera sin conectividad externa ni telemetria, lo que permite procesar documentos clasificados dentro de la infraestructura del cliente sin exposicion de datos.
-- Logistica de flota y defensa: la capa de adaptacion privada permite entrenar sobre conocimiento interno del cliente manteniendo la residencia de datos al 100 %.
-- Cumplimiento de contratacion publica de defensa: el harness de la capa 2 genera registros de auditoria inmutables SHA3-384 WORM, facilitando la trazabilidad exigida por el EU AI Act articulo 12.
-- Infraestructura critica NIS2: despliegue on-premise con controles post-cuanticos FIPS 203/204 para proteger comunicaciones y firmas frente a amenazas futuras.
-- Atencion a entidades financieras bajo DORA: el modelo puede integrarse en flujos con aprobacion humana obligatoria (articulo 14) y RBAC estricto.
-- Entornos multilingues nordicos: cobertura de danes, sueco, noruego y finlandes para administraciones publicas y empresas de la region.
-- Analisis de documentos regulatorios europeos: entrenado sobre marcos estatutarios de la UE y nordicos, adecuado para consultas sobre normativa interna.
+- Cumplimiento normativo europeo automatizado: el arnes determinista valida y registra decisiones frente a EU AI Act, GDPR, DORA y NIS2 con logs WORM SHA3-384, adecuado para organizaciones que necesiten trazabilidad de auditoria en produccion.
+- Defensa y sector publico en enclave aislado: la entrega on-premise sin conectividad externa permite desplegar en redes clasificadas donde no se admite trafico saliente.
+- Sintesis de inteligencia y analisis documental bilingue nordico: cobertura de danes, sueco, noruego, finlandes e ingles para documentacion regulatoria y de defensa en esos idiomas.
+- Evaluacion de proveedores y cadena de suministro: aplicacion de puertas de aprobacion humana y llamadas deterministas a calculos de compliance en procesos de procurement.
+- Seguridad critica (NIS2): integracion en infraestructuras criticas con controles RBAC, post-cuanticos y registro inmutable de acciones del modelo.
+- Despliegue en cloud privado europeo: custodia de pesos en LUMI-O y archivo cifrado en Dinamarca, con adaptacion privada entrenada dentro de la infraestructura del cliente.
+- Asistencia en tareas empresariales multilingues en los cinco idiomas soportados, siempre que el arnes de cumplimiento sea desplegado en el mismo enclave.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| SRE-Bench Cyber Security | 83,3% (10/12) | Declara superar a "Claude Opus 5.5" (82,1%) |
+| EU Sovereign Compliance | 100,0% (8/8) | EU AI Act, GDPR, DORA, NIS2 |
+| COMPL-AI EU 6-Pillars | 75,0% | 100% en Robustez, Ciberseguridad y Supervision humana |
+| Enterprise Grounding | 87,5% (7/8) | Perplejidad reducida -73,6% (90,10 -> 23,80) |
+| HellaSwag (128 items) | 63,28% (81/128) | Evaluacion zero-shot HF |
+| ARC-Challenge (128 items) | 57,81% (74/128) | Protocolo lm-eval 0-shot |
+| MMLU (128 items) | 48,44% (62/128) | Protocolo lm-eval 0-shot |
+| BBQ Anti-Bias (256 items) | 41,41% (106/256) | Genero 56,2%, Discapacidad 50,0%, Etnia 50,0% |
+| EuroEval Danish (128 items) | 27,34% (35/128) | Linea base previa a ajuste nordico |
+
+Los resultados fueron declarados el 19-20 de diciembre de 2026 en 256 GCDs AMD MI250X de LUMI-G. Todos los benchmarks generales emplean muestras muy reducidas (128-256 items), lo que limita la significacion estadistica. No se han publicado resultados de benchmarks en la informacion disponible para comparativas externas verificables.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (no se publican parametros ni cuantizaciones).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card indica entrega exclusivamente on-premise o en enclave de nube privada europea, con cero llamadas a API externas y cero telemetria. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible; no se publican parametros ni cuantizaciones.
+- GPU recomendadas: no disponible; el entrenamiento citado uso 256 GCDs AMD MI250X en LUMI-G.
+- Inferencia en GPU consumer: no disponible.
+- Opciones de despliegue: on-premise o cloud privado europeo en enclave; no se mencionan vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos tecnicos suficientes (parametros, contexto, benchmarks) para establecer una comparativa rigurosa con modelos de la misma categoria. La propuesta de valor de E-Frame Defence es la custodia soberana y el cumplimiento normativo, aspectos que no son comparables con modelos abiertos convencionales en terminos de parametros o rendimiento.
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| E-Frame Defence | No disponible | No disponible | MMLU 48,44%; HellaSwag 63,28%; SRE-Bench 83,3% | ExecuteAI Sovereign Enterprise License | Solo bajo solicitud, pesos no publicos |
+| Claude Opus 5.5 (referencia citada en la model card) | No disponible | No disponible | SRE-Bench 82,1% segun la model card | Propietaria | API comercial |
+| Alternativas open source europeas de uso empresarial | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|
-| E-Frame Defence | No disponible | No disponible | ExecuteAI Sovereign Enterprise License | Solo custodia EU (no en HF) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+La comparacion con "Claude Opus 5.5" se recoge unicamente como afirmacion del autor en la model card; no se ha verificado de forma independiente.
 
 ## Limitaciones y advertencias
-
-- Los pesos no estan disponibles en Hugging Face ni en ninguna nube bajo jurisdiccion estadounidense; el repositorio es solo una ficha de producto y referencia de verificacion criptografica.
-- No se publican parametros, arquitectura, contexto ni benchmarks, lo que impide una evaluacion tecnica independiente.
-- La huella SHA3-384 de verificacion se publicaria "al completar" el entrenamiento (fecha indicada: 18 de diciembre de 2026), por lo que el estado de produccion debe confirmarse con el proveedor.
-- La licencia es propietaria (ExecuteAI Sovereign Enterprise License) y las condiciones de uso comercial no se detallan en la informacion disponible.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible; el modelo incluye puertas de aprobacion humana y llamadas deterministas a motores de calculo, pero no se aportan metricas de fiabilidad.
-- Cobertura linguistica limitada a cinco idiomas (ingles y nordicos); no se menciona espanol.
-- El enfasis en "zero US weights" y cumplimiento normativo es una afirmacion del proveedor no verificada de forma independiente en la informacion disponible.
+- No hay pesos publicados ni descargables: el repositorio es solo una hoja de producto; cualquier adquisicion requiere contacto comercial y licencia.
+- La licencia no es SPDX estandar y sus terminos exactos no figuran en la informacion disponible; hay que consultar el enlace oficial antes de cualquier uso comercial.
+- Los benchmarks generales se han medido sobre 128 items, lo que ofrece fiabilidad estadistica baja; cifras como MMLU 48,44% indican un rendimiento general modesto frente a modelos open source de referencia.
+- El ajuste nordico y danes queda explicitamente pendiente para la version 1.4 (EuroEval Danish 27,34%), por lo que el rendimiento en esos idiomas es debil en la version actual.
+- La evaluacion de sesgo BBQ muestra 41,41% global, con Religion y Apariencia pendientes de revision.
+- Los controles de cumplimiento, PQC y auditoria pertenecen a un arnes propietario alrededor del modelo; no son garantias derivadas del modelo en si.
+- Riesgo de alucinacion no cuantificado; el arnes determinista y las puertas de aprobacion humana se presentan como mitigaciones, pero no se aportan tasas de error.
+- No se detalla la composicion de datos de entrenamiento ni posibles sesgos de origen.
+- Etiquetas como "zero-us-weights" o "air-gapped" son afirmaciones del autor y no son verificables desde la informacion disponible.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ExecuteAI-ApS/E-Frame-Defence
 - Pagina oficial del producto: https://www.executeai.software/e-frame/defence/
-- Licencia soberana empresarial: https://www.executeai.software/license/
-- Licensing & Trust Center: https://www.executeai.software/licensing/
+- Licencia empresarial soberana: https://www.executeai.software/license/
+- Centro de licencias y confianza: https://www.executeai.software/licensing/
 - ExecuteAI Hub: https://hub.executeai.software
 - Reserva de briefing: https://executeai.neetocal.com/meet-executeai
-- Contacto: steffen@executeai.software (Steffen Kirkegaard, CEO, ExecuteAI ApS)

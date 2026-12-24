@@ -2,85 +2,99 @@
 
 ## Resumen
 
-ThinkMorph-Grounded-GRPO-10k-EVA64 es un repositorio de adaptadores LoRA publicados por el usuario denizakkoc sobre el modelo base multimodal ThinkMorph-7B. No se trata de un modelo completo, sino de un snapshot intermedio (paso de optimizador 100) de un entrenamiento de aprendizaje por refuerzo con GRPO orientado a tareas de grounding visual: reenfoque de graficos, ensamblaje de puzles, navegacion espacial y busqueda visual.
+ThinkMorph-Grounded-GRPO-10k-EVA64 es un conjunto de checkpoints intermedios de un ajuste fino mediante aprendizaje por refuerzo (GRPO) sobre el modelo multimodal ThinkMorph-7B. Lo publica el usuario denizakkoc y corresponde a una tanda de actualizaciones sobre un conjunto de entrenamiento de 10.000 preguntas centrado en tareas de grounding visual: reenfoque de graficos, ensamblaje de puzles (jigsaw), navegacion espacial y busqueda visual.
 
-El entrenamiento parte del checkpoint supervisado original de ThinkMorph-7B con adaptadores inicializados mediante EVA (Explained Variance Adaptation, arXiv:2410.07170) tanto en los expertos de texto como de imagen. Se usaron 10.000 preguntas del dataset ThinkMorph-Grounding-GRPO-10k y un juez externo (Gemini 3.8 Flash) para puntuar las trayectorias. El repositorio incluye dos variantes: la politica entrenada (checkpoint-100) y su media movil exponencial (checkpoint-100-ema).
+El entrenamiento utiliza adaptadores LoRA de rango 64 (alpha 128) inicializados con EVA (Explained Variance Adaptation) sobre los expertos de texto e imagen del modelo base, y emplea un juez externo (Gemini 3.8 Flash) para la puntuacion de recompensas. El repositorio incluye tanto las politicas (estado del trainer) como sus medias moviles exponenciales (EMA) en los pasos 100, 150, 200, 250, 300 y 350.
 
-Su relevancia es metodologica: documenta de forma detallada una receta de RL multimodal con LoRA de rango 64, inicializacion EVA y mantenimiento separado de EMA, ademas de advertir explicitamente de que es un snapshot intermedio sin resultados de benchmarks held-out. El tamano del repositorio es de 6,5 GB.
+No se trata de un modelo final ni evaluado en benchmarks publicos: la propia model card advierte de que son checkpoints intermedios con regresiones de formato conocidas, especialmente en el paso 350. Su relevancia es metodologica: documenta de forma auditable un pipeline de RL multimodal con LoRA, EVA y trazas de entrenamiento reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base ThinkMorph-7B multimodal con adaptadores LoRA sobre expertos de texto e imagen (392 proyecciones) |
-| Parametros totales | No disponible para el modelo base; 322.961.408 parametros LoRA entrenables en FP32 |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Arquitectura | No disponible (modelo base ThinkMorph-7B multimodal con expertos de texto e imagen) |
+| Parametros totales | No disponible (base de 7B inferidos por nombre; 322.961.408 parametros entrenables LoRA FP32) |
+| Parametros activos | No aplica (no indicado como MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | Adaptadores nativos `adapters.pt` y `Export_Manifest.json` (no compatible directamente con el loader estandar de PEFT) |
+| Formato de pesos | Adaptadores LoRA nativos en `adapters.pt` + `Export_Manifest.json`; repositorio de 39,0 GB; no se especifica cuantizacion GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ThinkMorph-7B, un modelo multimodal con expertos diferenciados para texto e imagen. Sobre el se aplican adaptadores LoRA de rango 64 y alpha 128 en 392 proyecciones repartidas entre ambos expertos, con un total de 322.961.408 parametros entrenables en FP32. La inicializacion emplea EVA (Explained Variance Adaptation): PCA incremental sobre activaciones de los primeros 32 prefijos de entrenamiento, con hasta 256 filas de activacion por proyeccion y por llamada de forward. Con multiplicador de rango 1, todas las proyecciones mantienen rango 64; los factores A reciben las direcciones principales estimadas y B se inicializa a cero para preservar la salida inicial del modelo base. La calibracion uso los 32 ejemplos y ninguna proyeccion alcanzo el umbral de parada temprana de 0,99 de similitud coseno.
+El modelo se construye como un adaptador LoRA sobre el checkpoint ThinkMorph-7B, con adaptadores text e image inicializados mediante EVA (Explained Variance Adaptation, arXiv:2410.07170), que usa PCA incremental sobre activaciones de los primeros 32 prefijos de entrenamiento para fijar las direcciones principales en los factores A, mientras B comienza en cero. El LoRA tiene rango 64, alpha 128 y 392 proyecciones repartidas entre los expertos de texto e imagen, con 322.961.408 parametros FP32 entrenables.
 
-El entrenamiento es un run de GRPO con batch de actualizacion de 16 preguntas x 8 rollouts, un grupo de preguntas por GPU y una acumulacion. Se ejecuto en 4 nodos x 4 NVIDIA H200 (16 workers distribuidos). El optimizador es AdamW con LR de texto 3e-5, LR de imagen 5e-5, betas (0,9, 0,999), epsilon 1e-8, sin weight decay y clipping de norma de gradiente a 1,0. El muestreo usa semilla 20261110, temperatura de texto 1,0, hasta 3 rondas, 15 pasos temporales de imagen, ventana SDE de 3 y guidance desactivado. GRPO normaliza ventajas dentro de cada grupo de 8, con descuento 0,7, desviacion estandar minima 0,02, clipping de ventaja 5 y clipping del ratio de politica 0,2. La recompensa combina imagen (1), texto (1), respuesta final (4) y penalizacion por no terminar (0,5), con retornos de proceso normalizados. El juez es Gemini 3.8 Flash con grounding directo, thinking bajo y temperatura 0; las respuestas de navegacion usan el simulador de rejilla original. La EMA se mantiene en CPU en FP32 promediando A y B por separado con decaimiento 0,99, y nunca se uso para generar rollouts ni para actualizar gradientes.
-
-En el paso 100 el trainer habia intentado 1.600 preguntas y muestreado 12.800 respuestas, con 400 preguntas por cada una de las cuatro tareas. De esas 1.600, 1.423 contribuyeron gradientes, 72 tuvieron todas las ventajas a cero y 105 se omitieron porque el juez no pudo puntuar el grupo completo.
+El RL se ejecuta con GRPO: batch de 16 preguntas x 8 rollouts, normalizacion de ventajas por grupo, descuento 0,7, clip de ventaja 5 y clip de ratio de politica 0,2. La recompensa combina imagen (1), texto (1), respuesta final (4) y penalizacion por respuestas sin terminar (0,5), con un juez Gemini 3.8 Flash para grounding directo. Hardware: 4 nodos x 4 NVIDIA H200 (16 workers). AdamW con LR de texto 3e-5, LR de imagen 5e-5, sin weight decay y clipping de norma 1,0. La EMA se calcula en CPU FP32 con decaimiento 0,99. El entrenamiento se reanudo desde el paso 216 verificado, con historial de 16 intentos interrumpidos.
 
 ## Capacidades
 
-- Generacion multimodal con acciones de texto e imagen (el modelo propone acciones y genera imagenes intermedias).
-- Razonamiento visual en tareas de grounding: reenfoque de graficos, ensamblaje de puzles, navegacion espacial y busqueda visual.
-- Razonamiento multi-paso con hasta 3 rondas de accion y observacion.
-- Ejecucion de acciones sobre imagenes (el snapshot documenta un caso en el que el modelo acierta la letra correcta pero deja las piezas en posiciones mezcladas).
-- Navegacion sobre un simulador de rejilla original para respuestas de navegacion.
-- No se documentan capacidades de tool calling, function calling ni agentes genericos fuera de las tareas de grounding descritas.
+- Generacion de texto y razonamiento multimodal con el modelo base ThinkMorph-7B.
+- Grounding visual: localizacion y referenciacion de regiones en imagenes.
+- Reenfoque de graficos (chart refocusing) y analisis de visualizaciones.
+- Ensamblaje de puzles (jigsaw assembly) y manipulacion de imagenes.
+- Navegacion espacial sobre una cuadricula simulada.
+- Busqueda visual en imagenes.
+- Tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcial, segun el esquema de hasta 3 rondas de la configuracion de muestreo.
+- Multilingue: no disponible.
+- Capacidades especiales: etiquetas think en las respuestas del modelo base (no verificable en la model card proporcionada).
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de RL multimodal: el repositorio sirve para reproducir y comparar la inicializacion EVA frente a LoRA estandar en un pipeline GRPO con juez externo, gracias a que incluye manifiestos, checksums y digest de politica.
-- Investigacion en grounding visual: las cuatro tareas (reenfoque de graficos, puzles, navegacion y busqueda visual) permiten estudiar como el modelo ejecuta acciones sobre imagenes y no solo genera texto correcto.
-- Analisis de EMA en adaptadores LoRA: al mantener dos variantes (politica y EMA) se puede medir el efecto del promediado de factores A y B por separado frente a la politica cruda, evaluando precision de respuesta final y ejecucion de imagen de forma independiente.
-- Restauracion de entrenamiento: el directorio checkpoint-100 incluye checkpoint completo, RNG por rango, historial de muestras y configuracion, lo que permite reanudar el run en el entorno del proyecto thinkmorph-grounded-grpo.
-- Estudio de robustez del juez: los registros de validacion y de grupos omitidos (105 de 1.600) permiten analizar fallos del juez Gemini 3.8 Flash en la puntuacion de trayectorias completas.
-- Prototipado de tareas de navegacion en rejilla: el uso del simulador de rejilla original permite integrar el modelo en entornos de navegacion discreta para experimentos de planificacion visual.
+- Evaluacion de grounding visual: usar los checkpoints para medir la precision de localizacion de objetos en imagenes con el conjunto de 10k preguntas y el juez externo.
+- Estudio de estabilidad de GRPO: comparar la politica y su EMA en pasos 100/150/200/250/300/350 para analizar el efecto del suavizado en el rendimiento.
+- Investigacion en adaptacion de bajo rango multimodal: reproducir la inicializacion EVA con LoRA rango 64 sobre expertos de texto e imagen como punto de partida para nuevos experimentos.
+- Extraccion de informacion de graficos: aplicar el checkpoint a tareas de reenfoque de graficos y verificar la calidad de las ediciones a nivel de pixel con la pantalla de comparacion descrita (160x160, error RGB medio < 5).
+- Prototipos de agentes de manipulacion de imagenes: utilizar hasta 3 rondas de muestreo para tareas encadenadas de edicion y respuesta final.
+- Auditoria de pipelines de RL: reutilizar el esquema de historial de muestras, grupos planos y grupos saltados como referencia para reproducir entrenamientos con trazabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que es un snapshot intermedio de entrenamiento y que no se reclaman puntuaciones en benchmarks held-out.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma explicitamente que no se reclaman puntuaciones en conjuntos de evaluacion separados.
+
+| Metrica | Valor |
+|---|---|
+| Evaluacion en conjuntos held-out | No disponible (no reclamada por el autor) |
+| MMLU | No disponible |
+| HumanEval | No disponible |
+| GSM8K | No disponible |
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 6,5 GB, correspondiente a los adaptadores y checkpoints, no al modelo base completo.
-- Es necesario descargar ThinkMorph-7B, su tokenizer y su VAE, cuyo peso adicional no se detalla en la informacion disponible.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base de 7B y de su VAE.
-- GPU de entrenamiento utilizadas: 4 nodos x 4 NVIDIA H200 (16 workers distribuidos).
-- Cabe en GPU consumer: no disponible; no se especifica cuantizacion ni requisitos de memoria para el modelo base.
-- Opciones de despliegue: el formato nativo de adaptadores requiere el script `scripts/evaluate.py --adapters` del repositorio thinkmorph-grounded-grpo; un loader estandar de PEFT no puede leerlo directamente. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Entrenamiento original: 4 nodos x 4 NVIDIA H200 (16 GPUs distribuidas), un grupo de preguntas por GPU y un paso de acumulacion.
+- VRAM para inferencia: no disponible; depende del modelo base ThinkMorph-7B y de la carga del VAE, no cuantificado en la model card.
+- GPU recomendadas: no disponible; el autor solo documenta el hardware de entrenamiento (H200).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponibles en la informacion proporcionada; los adaptadores se cargan con los pesos originales de ThinkMorph-7B, el tokenizador y el VAE.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de la misma categoria ni datos de rendimiento frente a alternativas.
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ThinkMorph-Grounded-GRPO-10k-EVA64 | LoRA sobre base de 7B (322,9M entrenables) | No disponible | No disponibles | No disponible | Hugging Face (0 descargas) |
+| ThinkMorph-7B (modelo base) | 7B | No disponible | No disponibles | No disponible | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han identificado modelos comparables con datos suficientes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Snapshot intermedio: corresponde al paso 100 de optimizador; no hay resultados de benchmarks held-out y no debe tratarse como modelo final.
-- Discrepancia entre respuesta y ejecucion: un acierto en la respuesta final puede otorgar ventaja positiva a una imagen con recompensa visual cero; la model card recomienda medir por separado precision de respuesta final y ejecucion de imagen.
-- Formato no estandar: los adaptadores usan un formato nativo de ThinkMorph GRPO y no son compatibles con el loader estandar de PEFT.
-- Requiere el modelo base, tokenizer y VAE originales; elegir un solo conjunto de adaptadores por modelo.
-- La EMA se mantiene promediando factores A y B por separado, lo que difiere de promediar los productos de A y B.
-- Restauracion de entrenamiento: requiere el entorno, codigo y datos originales; reubicar rutas puede exigir migracion de configuracion y el observador EMA debe inicializarse por separado.
-- Licencia no disponible: no se puede confirmar el uso comercial permitido.
-- Idiomas soportados no disponibles.
-- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible.
+- Checkpoints intermedios: no son modelos finales; no hay evaluaciones separadas del policy ni de la EMA exportados.
+- Regresion de formato en el paso 350: 287 de 640 rollouts de entrenamiento terminaron en una imagen en el limite de tres rondas, frente a 1 de 6.400 en los pasos 251-300.
+- Concesion de credito por respuesta: de 584 rollouts puntuados en actualizaciones 346-350, 251 estaban sin terminar pero recibieron credito por respuesta correcta.
+- Recompensa de imagen debil: durante los pasos 251-300, 175 de 1.592 rollouts de graficos recibieron recompensa completa por inspeccion casi identica a la entrada (pantalla de pixel: 160x160, error RGB medio < 5, < 0,5 % de pixeles cambiados > 45, maximo 5 pixeles rojos nuevos).
+- Etiquetas de respuesta multiples: en actualizaciones 191-200, 102 de 1.248 respuestas puntuadas contenian varias etiquetas de respuesta completa, sobre todo en preguntas de graficos.
+- Alucinacion de edicion: algunas respuestas de jigsaw mantuvieron la entrada barajada alegando reordenamiento exitoso.
+- Grupos planos y saltados: hasta el paso 350 se registraron 206 grupos planos y 288 saltados, lo que indica senal de recompensa debil en parte de las muestras.
+- Sesgos idiomaticos y de dominio: no disponibles; el entrenamiento se centra en cuatro tareas visuales concretas.
+- Licencia: no disponible; no se puede confirmar el uso comercial.
+- No hay ancho de contexto ni cuantizaciones documentadas, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/denizakkoc/ThinkMorph-Grounded-GRPO-10k-EVA64
 - Modelo base: https://huggingface.co/ThinkMorph/ThinkMorph-7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/denizakkoc/ThinkMorph-Grounding-GRPO-10k
-- Paper EVA (Explained Variance Adaptation): https://arxiv.org/abs/2410.07170
-- Repositorio de codigo thinkmorph-grounded-grpo: https://github.com/DenizBilgeAkkoc/thinkmorph-grounded-grpo
+- Conjunto de datos: https://huggingface.co/datasets/denizakkoc/ThinkMorph-Grounding-GRPO-10k
+- Paper EVA: https://arxiv.org/abs/2410.07170

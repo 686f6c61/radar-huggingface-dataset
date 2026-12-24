@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "SynaptixLab/Hilux-53M",
+  "slug": "synaptixlab-hilux-53m",
+  "author": "SynaptixLab",
+  "url": "https://huggingface.co/SynaptixLab/Hilux-53M",
+  "created_at": "2026-12-23T08:14:14.000Z",
+  "updated_at": "2026-12-24T09:21:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "causal-lm",
+    "small-language-model",
+    "pytorch",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8635856861,
+  "storage_human": "8.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

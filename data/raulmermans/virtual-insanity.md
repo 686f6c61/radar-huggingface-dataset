@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Virtual Insanity es un proyecto de ejecución de agentes híbridos "local-first" desarrollado en público por RaulMermans. No se trata de un modelo de lenguaje entrenado, sino de un framework de orquestación de agentes que separa el control determinista (validación, políticas, presupuestos, terminación) de las propuestas generadas por un modelo. El repositorio de Hugging Face actúa como instantánea (snapshot) de la documentación del proyecto, con un tamaño de 0.0 GB, lo que confirma que no contiene pesos de modelo.
+`RaulMermans/virtual-insanity` no es un modelo de lenguaje, sino la ficha de Hugging Face de un proyecto de ejecución de agentes híbridos local-first denominado Virtual Insanity, desarrollado en público por RaulMermans. El proyecto propone un runtime acotado sobre LangGraph que separa el control determinista (validación, política, presupuestos y terminación) de las propuestas generadas por un modelo, con el objetivo de evitar los bucles sin límite típicos de las demos de agentes que mezclan planificación, herramientas, navegador y capturas de pantalla.
 
-La implementación actual es un runtime LangGraph acotado que soporta tres modalidades de ejecución: herramientas programáticas (acceso a ficheros, CSV, JSON, PDF), control de navegador estructurado mediante Playwright con fixtures sintéticos, e interacción visual con escritorio aislado mediante Xvfb en Docker. La versión actual es `0.6.0a1` (Sprint 7, 18 de diciembre de 2026) e incluye un SDK de Python experimental restringido con perfiles de capacidad aplicados en tiempo de ejecución.
+El repositorio de Hugging Face tiene un tamaño de 0,0 GB, cero descargas y cero likes, y no publica pesos, arquitectura ni licencia. La model card describe el estado del proyecto en la sprint 7 (18 de diciembre de 2026, versión `0.6.0a1`) y la sprint 8 (21 de diciembre de 2026), con un SDK experimental de Python restringido, perfiles de capacidad aplicados por el runtime (`restricted-preview` por defecto y `experimental-visual` opcional), recuperación de artefactos acotada al espacio de trabajo y telemetría de solo lectura.
 
-Su relevancia radica en el enfoque de seguridad: el modelo solo propone acciones y los controles deterministas deciden si pueden ejecutarse. El modelo no puede concederse permisos a sí mismo; el enrutamiento se deriva del registro de herramientas de confianza. La inferencia en vivo se realiza exclusivamente contra Ollama local, sin fallback a la nube.
+Su relevancia actual es limitada como modelo: se trata de un artefacto de proyecto en desarrollo, con la publicación en Hugging Face congelada a la espera de remediar artefactos de runtime encontrados en el repositorio público del modelo, y con la licencia todavía pendiente de aprobación por el propietario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (framework de orquestación de agentes sobre LangGraph; no es un modelo de lenguaje) |
-| Parámetros totales | No disponible (no es un modelo con pesos propios) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (depende del modelo local que se conecte vía Ollama) |
-| Tipos de cuantización | No disponible (depende del modelo servido por Ollama, p. ej. `hf-qwen3-0.6b-bf16`) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible (la model card indica que la licencia está pendiente de aprobación del propietario) |
-| Formato de pesos | No aplica (el repo contiene documentación; tamaño 0.0 GB) |
+| Arquitectura | No disponible (el artefacto no es un modelo de lenguaje; el proyecto usa un runtime LangGraph acotado con propuestas de un modelo externo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Pendiente de aprobacion por el propietario (no disponible) |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-Virtual Insanity no es un modelo entrenado, por lo que no hay datos de entrenamiento, tokens procesados ni fases de RLHF/DPO. La arquitectura del sistema es un grafo LangGraph con un bucle acotado: la misión y un workspace explícito entran en el runtime, el modelo propone una acción, un módulo de enrutamiento y política con presupuesto decide si se admite, y en caso afirmativo se ejecuta una herramienta de la lista blanca. Las decisiones de enrutamiento están tipadas y sujetas a un techo de tres interruptores; `allowed_modalities` limita la ejecución y `adaptive_routing` mantiene las modalidades habilitadas como opcionales salvo que se listen en `required_capabilities`.
+El proyecto Virtual Insanity no describe el entrenamiento de un modelo propio. Su arquitectura es un runtime de agente híbrido y acotado construido sobre LangGraph, con contratos de misión tipados, política fail-closed, trazas locales en JSONL y ejecución en espacios de trabajo aislados. El modelo únicamente propone acciones; los controles deterministas del runtime deciden si esas acciones pueden ejecutarse, de modo que el modelo no puede concederse permisos a sí mismo. La decisión de enrutamiento se deriva del registro de herramientas de confianza.
 
-Las innovaciones técnicas destacables incluyen: contratos de misión tipados con política fail-closed, trazas locales en JSONL, oráculos de verificación de confianza, herramientas mutantes aisladas en procesos independientes, calificadores independientes, y la modalidad visual ejecutada en un worker Xvfb aislado en Docker (nunca sobre el escritorio del host). El SDK experimental (`VirtualInsanity`) aplica perfiles de capacidad (`restricted-preview` por defecto, `experimental-visual` opcional), recuperación de artefactos acotada al workspace y telemetría de solo lectura respetuosa con la privacidad.
+Soporta tres modalidades: `programmatic` (herramientas en lista blanca para ficheros, CSV, JSON, PDF y artefactos, con verificación de confianza y ejecución de Python bloqueada), `browser` (interacción estructurada con Playwright sobre Chromium de fixture, opcional, sin perfil de usuario y sin internet abierto) y `visual` (interpretación de pantalla y control de escritorio en un worker aislado con Xvfb o Docker, sin usar el escritorio del host). El proveedor de inferencia local es Ollama en `127.0.0.1`; también existe un proveedor con guiones para pruebas. No hay inferencia en la nube ni retroceso a servicios externos: las ejecuciones en vivo sin `--provider` se rechazan. No se documenta información sobre datos de entrenamiento, número de tokens ni técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento delegados al modelo local conectado vía Ollama (por ejemplo, Qwen3 0.6B en BF16).
-- Ejecución de herramientas programáticas: ficheros de workspace, CSV, JSON, PDF y artefactos con verificación de confianza.
-- Control de navegador estructurado mediante Playwright con Chromium en modo fixture (sin perfil de usuario, sin internet abierto).
-- Interpretación de pantalla y control de escritorio en modalidad visual aislada (worker Xvfb en Docker).
-- Enrutamiento adaptativo entre modalidades con `--adaptive-routing`, `--require-capability` y `--allow-modality`.
-- Gateway de investigación opcional (`--enable-research`) con búsqueda en Wikipedia por defecto.
-- Modo `--dry-run` que ejecuta el grafo de humo compilado sin modelo y sin efectos secundarios.
-- CLI `vi-agent` con subcomandos `doctor`, ejecución dry-run y ejecución en vivo con `--provider` y `--model`.
-- Sesiones perezosas (`--lazy-sessions`) que difieren el arranque de navegador y escritorio hasta que se selecciona una herramienta.
-- SDK de Python restringido con `read_artifact()` acotado al workspace y `telemetry()` privada.
+- Ejecución de misiones acotadas con contratos tipados y política fail-closed.
+- Grafo de humo en modo `--dry-run`, sin modelo y sin efectos secundarios.
+- Grafo de agente en vivo con CLI `vi-agent` (`doctor`, `--provider` y `--model`).
+- Herramientas programáticas: calculadora, búsqueda sintética, transformación de texto e inspección de tareas sintéticas.
+- Herramientas de ficheros en espacio de trabajo, con `python_execute` bloqueado.
+- Oráculos de verificación de confianza, herramientas mutantes aisladas en procesos y evaluadores independientes.
+- Navegador opcional con `--enable-browser --browser-fixture`, limitado a fixtures de Chromium.
+- Puerta de investigación opcional con `--enable-research`, con búsqueda en Wikipedia por defecto.
+- Herramientas visuales opcionales con `--enable-visual` y `--visual-only` en un worker Docker aislado.
+- Enrutamiento adaptativo con techo de tres interruptores: `--adaptive-routing`, `--require-capability` y `--allow-modality`.
+- Sesiones diferidas con `--lazy-sessions` para retrasar el arranque del navegador y del escritorio.
+- SDK experimental de Python (`VirtualInsanity`) con perfiles de capacidad `restricted-preview` y `experimental-visual`, `read_artifact()` acotado al espacio de trabajo y `telemetry()` privada.
+- Capacidad multilingüe, de visión y de audio: no disponibles.
 
 ## Casos de uso
 
-- Automatización de análisis de datos locales: el modelo puede procesar ficheros CSV de entrada (`--input ./examples/fixtures/sales.csv`) y escribir resultados en un directorio de salida explícito (`--output-dir`), con consentimiento de escritura acotado al workspace y sin acceso a shell ni al sistema de ficheros del host.
-- Pruebas de extremo a extremo de agentes en CI: el modo `--dry-run` ejecuta el grafo de humo sin modelo ni efectos secundarios, lo que permite validar contratos de misión y políticas en pipelines de integración continua sin coste de inferencia.
-- Orquestación de tareas con presupuesto y terminación acotada: al separar control determinista de propuestas del modelo, el sistema garantiza terminación y respeto de presupuestos, adecuado para entornos donde bucles ilimitados de agentes son inaceptables.
-- Investigación documental con recuperación controlada: el Research Gateway opcional (`--enable-research`) permite búsquedas en Wikipedia por defecto, útil para misiones que requieren contexto externo sin abrir internet arbitrario.
-- Automatización de navegador sobre sitios sintéticos: con `--enable-browser --browser-fixture`, se pueden validar flujos de interacción estructurada con Playwright contra fixtures controlados, útil para pruebas de regresión de agentes web.
-- Interacción con escritorio aislado: la modalidad visual en worker Xvfb permite experimentar con interpretación de pantalla sin riesgo para el escritorio del host, apropiado para investigación en agentes visuales.
-- Integración en aplicaciones Python: el SDK restringido (`VirtualInsanity`) con perfiles `restricted-preview` y `experimental-visual` permite incrustar el runtime en servicios propios con garantías de aislamiento.
-- Validación de modelos locales pequeños: el ejemplo verificado con `hf-qwen3-0.6b-bf16` vía Ollama demuestra que el framework puede operar con modelos de menos de 1.000 millones de parámetros en hardware modesto.
+- Automatización de tareas de oficina con ficheros locales: el runtime permite analizar datos en CSV, JSON o PDF dentro de un espacio de trabajo explícito, con verificación de confianza y ejecución de Python deshabilitada para reducir el riesgo de código arbitrario.
+- Extracción y transformación de datos estructurados: las herramientas de ficheros y los oráculos de verificación permiten procesar lotes de documentos y validar los resultados con evaluadores independientes antes de dar la misión por completada.
+- Investigación documental acotada: con `--enable-research`, el agente consulta Wikipedia por defecto y devuelve resultados con trazabilidad local en JSONL, útil en entornos sin acceso a internet general.
+- Pruebas de extremo a extremo de flujos web sobre fixtures: la modalidad `browser` con Chromium de fixture sirve para validar interacciones estructuradas en entornos sintéticos, sin perfil de usuario ni conexión a internet abierta.
+- Integración en pipelines de desarrollo: el SDK experimental `VirtualInsanity` y la paridad de `vi-agent run --profile` permiten invocar misiones desde código Python con perfiles de capacidad restringidos.
+- Evaluación y depuración de agentes: las trazas JSONL locales, `--dry-run` y la telemetría privada facilitan auditar propuestas del modelo y decisiones de política sin enviar datos fuera del host.
+- Pruebas de flujos visuales aislados: con `--enable-visual` y un worker Xvfb o Docker, se pueden ejercitar tareas de interpretación de pantalla sin tocar el escritorio del host, aunque los flujos GUI complejos están deshabilitados en el SDK público.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que la calificación del SDK restringido pasó todas las puertas requeridas (`SPRINT_07_RESTRICTED_SDK_QUALIFIED`), pero no se proporcionan métricas numéricas de rendimiento, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica de forma explícita que no se reclama certificación oficial de GAIA: una ejecución privada reciente completó las 20 tareas oficiales, pero la cobertura de respuestas no vacías no constituye una puntuación, y el Space público requerido no está publicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el framework (depende del modelo local conectado vía Ollama; el ejemplo usa Qwen3 0.6B en BF16, que requiere aproximadamente 1,2 GB de VRAM).
-- GPU recomendadas: no disponibles; el proyecto no especifica requisitos de GPU y la inferencia se delega a Ollama en `127.0.0.1`.
-- Compatibilidad con GPU de consumo: no disponible explícitamente, aunque el modelo de ejemplo (0.6B) cabe en cualquier GPU de consumo con más de 2 GB de VRAM.
-- Opciones de despliegue: Ollama local (proveedor en vivo), proveedor scripted para tests, y ejecución del CLI `vi-agent` con Python 3.12 y `uv`. No se mencionan vLLM, llama.cpp, TGI ni otros servidores.
-- Latencia y throughput estimados: no disponibles.
-- Requisitos adicionales: Python 3.12, `uv`, Playwright con Chromium instalado, y Docker para la modalidad visual aislada.
+- VRAM para inferencia: no disponible como modelo; la inferencia en vivo se delega en Ollama en `127.0.0.1`, por lo que los requisitos dependen del modelo local elegido (el ejemplo de la documentación usa `hf-qwen3-0.6b-bf16`).
+- GPU recomendadas: no disponibles; el proyecto está diseñado para ejecución local-first y no documenta GPU objetivo.
+- GPU de consumo: no disponible; el único requisito de software documentado es Python 3.12 y `uv`, más `playwright install chromium` para el modo navegador.
+- Despliegue: Ollama como proveedor de inferencia local, LangGraph como runtime, Playwright con Chromium para la modalidad de navegador y un worker Xvfb o Docker para la modalidad visual. No se documentan vLLM, llama.cpp, TGI ni MCP.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Virtual Insanity | Framework de agentes | LangGraph acotado, 3 modalidades, control determinista | Pendiente de aprobación | Hugging Face (snapshot) y GitHub |
-| OpenHands (antes OpenDevin) | Framework de agentes | Agente de código con sandbox Docker | MIT | GitHub |
-| Browser-use | Framework de agentes | Control de navegador con LLM | MIT | GitHub y PyPI |
-| LangGraph | Librería de orquestación | Grafos de estado para agentes | MIT | PyPI |
+| Proyecto | Tipo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|---|
+| Virtual Insanity | Runtime de agente en Python sobre LangGraph | No disponible | No disponible | Pendiente de aprobacion | Experimental, `0.6.0a1`, publicacion en HF congelada |
+| Modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos comparativos de rendimiento entre estos proyectos en la información proporcionada. La diferencia principal de Virtual Insanity frente a alternativas es la separación estricta entre propuestas del modelo y control determinista con política fail-closed, además del aislamiento de la modalidad visual en un worker Docker.
+No se ha identificado en la informacion proporcionada un proyecto comparable con el que contrastar cifras de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La licencia está pendiente de aprobación del propietario, lo que impide determinar si el uso comercial está permitido.
-- No es un modelo de lenguaje: no tiene pesos, no se entrena y no puede evaluarse con benchmarks de LLM.
-- El repositorio de Hugging Face tiene 0.0 GB y 0 descargas; es un snapshot de documentación, no un artefacto desplegable.
-- No implementado: internet abierto en navegador, control del escritorio del host, inferencia en la nube, OSWorld, FastAPI, MCP, ingestión de Reeprov y checkpoints durables.
-- El SDK es experimental y restringido; el round-trip gráfico completo del motor y los flujos GUI multi-paso complejos están deshabilitados en el SDK público.
-- Las ejecuciones en vivo sin `--provider` se rechazan; no hay fallback a la nube, lo que limita el despliegue a entornos con Ollama local.
-- La modalidad de navegador solo opera contra fixtures sintéticos, sin perfil de usuario ni internet abierto, por lo que no sirve para automatización web real.
-- La modalidad visual usa Xvfb aislado y no el escritorio del host, lo que restringe su aplicabilidad a tareas reales de escritorio.
-- El proyecto está en desarrollo activo (versión `0.6.0a1`, Sprint 7), con cambios frecuentes de API y comportamiento.
-- Riesgo de alucinación: no evaluado en la información disponible; depende del modelo local conectado.
 - Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no cuantificado, pero las propuestas del modelo pasan por política, presupuestos y oráculos de verificación del runtime precisamente para acotar acciones no válidas.
+- Limitaciones de alcance: no implementados el acceso a internet abierto del navegador, el control del escritorio del host, la inferencia en la nube, OSWorld, FastAPI, MCP, la ingesta de Reeprov ni los checkpoints duraderos.
+- Flujos GUI complejos y el round-trip gráfico completo del motor están deshabilitados en el SDK público.
+- La licencia está pendiente de aprobación por el propietario, por lo que el uso comercial no está autorizado de forma explícita.
+- La publicación en Hugging Face está congelada a la espera de remediar artefactos de runtime detectados en el repositorio público del modelo.
+- El repositorio aparece sin pesos (0,0 GB), sin descargas y sin likes, y solo tiene la etiqueta `region:us`.
+- El SDK es experimental y restringido; no debe considerarse un agente de uso general de ordenador.
+- La cobertura de respuestas no vacías en las tareas GAIA no equivale a una puntuación y no se ha publicado el Space público requerido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RaulMermans/virtual-insanity
-- Repositorio GitHub: https://github.com/RaulMermans/virtual-insanity
-- Guía del SDK: docs/SDK.md (en el repositorio)
-- Arquitectura: docs/ARCHITECTURE.md (en el repositorio)
-- Estrategia de evaluación: docs/evals/evaluation-strategy.md (en el repositorio)
-- Roadmap: docs/ROADMAP.md (en el repositorio)
-- Estado: docs/STATUS.md (en el repositorio)
-- Informe Sprint 6: docs/sprints/sprint-06-implementation-report.md (en el repositorio)
-- Documentación de uv: https://docs.astral.sh/uv/
+- [Repositorio en Hugging Face: RaulMermans/virtual-insanity](https://huggingface.co/RaulMermans/virtual-insanity)
+- [Repositorio en GitHub: RaulMermans/virtual-insanity](https://github.com/RaulMermans/virtual-insanity)
+- [Documentación del SDK (docs/SDK.md)](docs/SDK.md)
+- [Arquitectura (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md)
+- [Estrategia de evaluación (docs/evals/evaluation-strategy.md)](docs/evals/evaluation-strategy.md)
+- [Hoja de ruta (docs/ROADMAP.md)](docs/ROADMAP.md)
+- [Estado del proyecto (docs/STATUS.md)](docs/STATUS.md)
+- [Informe de sprint 6 (docs/sprints/sprint-06-implementation-report.md)](docs/sprints/sprint-06-implementation-report.md)

@@ -2,92 +2,86 @@
 
 ## Resumen
 
-SwinIR-001_classicalSR_DIV2K_s48w8_SwinIR-M_x4-nbx es un modelo de superresolucion de imagen (upscaling x4) basado en la arquitectura SwinIR, publicado por el usuario Neurobrix en Hugging Face. Se trata de una conversion del checkpoint clasico SwinIR-M entrenado sobre DIV2K para la tarea de superresolucion clasica (classicalSR) con factor de escala x4, empaquetado en el formato y la libreria propietarios de Neurobrix (`neurobrix`/`nbx`) con soporte para inferencia local acelerada mediante Triton.
+SwinIR-001_classicalSR_DIV2K_s48w8_SwinIR-M_x4-nbx es un modelo de superresolucion de imagen (escalado x4) empaquetado por Neurobrix en su formato propietario `.nbx`, pensado para inferencia local acelerada con Triton. El modelo subyacente es la arquitectura SwinIR en su variante M (SwinIR-M), entrenada para la tarea de superresolucion clasica sobre el conjunto de datos DIV2K, con ventana de atencion de 8x8 y 48 canales de caracteristica segun indican los sufijos del nombre (`s48w8`, `DIV2K`, `classicalSR`, `x4`). El identificador extendido no incluye el numero de bloques residuales, por lo que ese dato no esta disponible en la informacion proporcionada.
 
-El modelo resuelve el problema de aumentar la resolucion de imagenes por un factor de 4 manteniendo la fidelidad de detalle, una tarea clasica en pipelines de restauracion, mejora de imagenes medicas, satelitales o de bajo coste. Su relevancia radica en que ofrece una implementacion lista para inferencia local (sin depender de servicios en la nube) de un modelo de referencia en superresolucion, con licencia Apache 2.0 y un tamano de repositorio de 0.2 GB, lo que lo hace ligero para desplegar en entornos con GPU consumer.
+El problema que resuelve es la reconstruccion de imagenes de alta calidad a partir de una observacion de baja resolucion (factor 4), utilizando transformers con mecanismo de atencion por ventanas desplazadas para capturar contexto espacial de largo alcance sin el coste cuadratico de la atencion global. Es relevante porque permite incorporar un escalador de calidad investigacion dentro de flujos locales de procesamiento de imagen sin depender de APIs en la nube.
 
-El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos.
+El repositorio ocupa 0,3 GB, esta licenciado bajo Apache 2.0 y su acceso esta restringido (gated) en Hugging Face: es necesario aceptar las condiciones antes de descargarlo. No se publican idiomas soportados ni resultados de benchmarks especificos en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SwinIR (Swin Transformer para restauracion de imagen), variante M |
+| Arquitectura | SwinIR (Swin Transformer para restauracion de imagen), variante M, con atencion por ventanas desplazadas; ventana 8x8 y 48 canales de caracteristica |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, image-to-image) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | formato propietario Neurobrix (`nbx`), libreria `neurobrix` |
-| Factor de escala | x4 |
-| Tamano del repositorio | 0.2 GB |
-| Pipeline | image-to-image |
-| Backend de inferencia | Triton (inferencia local) |
-| Acceso | Restringido (gated) |
+| Parametros activos | no aplica (arquitectura densa, no MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos empaquetados en formato propietario `.nbx` orientado a Triton; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponibles (modelo de imagen) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.nbx` (formato propietario Neurobrix, requiere la libreria `neurobrix`); no se indica disponibilidad de safetensors o GGUF |
 
 ## Arquitectura y entrenamiento
 
-SwinIR es una arquitectura basada en Swin Transformer disenada especificamente para tareas de restauracion de imagen (superresolucion, denoising, eliminacion de artefactos JPEG). Combina una capa de extraccion de caracteristicas poco profunda con una pila de bloques Swin Transformer (atencion por ventanas desplazadas) para capturar dependencias de largo alcance, seguida de una etapa de reconstruccion de alta calidad. La variante M (medium) corresponde a una configuracion intermedia de profundidad y anchura dentro de la familia SwinIR; el sufijo `s48w8` indica un tamano de ventana de atencion de 48 y una dimension de embedding de 8 canales por cabeza o similar segun la nomenclatura del checkpoint original.
+SwinIR combina una capa de extraccion de caracteristicas de baja resolucion, una pila de bloques residuales Swin Transformer con atencion por ventanas desplazadas y una etapa de reconstruccion por upsampling (pixel shuffle en la variante clasica de superresolucion). Los sufijos del nombre identifican la configuracion: `s48` indica 48 canales de caracteristica, `w8` una ventana de atencion de 8x8, `SwinIR-M` el tamano medio de la familia SwinIR y `x4` el factor de escala. El prefijo `classicalSR_DIV2K` indica que el modelo fue entrenado para superresolucion clasica (bicubic downsampling) sobre DIV2K.
 
-El checkpoint ha sido entrenado sobre el conjunto de datos DIV2K (Dataset for Image Restoration and Super-Resolution, 800 imagenes de alta resolucion) para la tarea de superresolucion clasica con factor x4, es decir, aprende a reconstruir una imagen de alta resolucion a partir de su version degradada por downsampling bicubico. No se dispone de informacion detallada sobre el numero exacto de iteraciones, funciones de perdida (tipicamente L1 en SwinIR) ni tecnicas de aumento de datos en la informacion proporcionada. La conversion a formato Neurobrix introduce un backend de ejecucion con Triton para acelerar la inferencia local, pero no se detallan cambios en los pesos ni en el proceso de entrenamiento.
+No se dispone en la informacion proporcionada del numero de bloques residuales, del numero de cabezas de atencion, del numero de tokens de entrenamiento ni de si se aplicaron tecnicas de ajuste fino como RLHF o DPO (poco habituales en modelos de restauracion de imagen). El empaquetado `-nbx` con etiqueta `triton` sugiere que Neurobrix ha convertido los pesos a un formato optimizado para kernels Triton de inferencia local; no se detalla el proceso de conversion ni su posible perdida de precision.
 
 ## Capacidades
 
-- Superresolucion de imagen x4: reconstruye imagenes de alta resolucion a partir de entradas de baja resolucion degradadas con downsampling bicubico.
-- Procesamiento image-to-image: acepta una imagen de entrada y devuelve una imagen de salida ampliada.
-- Restauracion de detalle: al estar entrenado sobre DIV2K, esta orientado a escenas naturales con texturas, bordes y estructuras finas.
-- Inferencia local: soporte para ejecucion local mediante Triton, sin requerir llamadas a servicios externos.
-- No soporta generacion de texto, codigo, matematicas, tool calling, agentes ni capacidades multilingues (es un modelo exclusivamente de vision).
-- No dispone de modo de razonamiento ni etiquetas think.
+- Superresolucion de imagen con factor de escala x4 sobre entradas degradadas con submuestreo bicubico.
+- Restauracion de detalle fino en imagenes naturales (texturas, bordes, patrones) gracias a la atencion por ventanas desplazadas.
+- Procesamiento image-to-image local, sin llamadas a servicios externos.
+- Inferencia acelerada mediante Triton segun las etiquetas del repositorio.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, vision multimodal, audio ni modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Mejora de imagenes de baja resolucion en pipelines de preprocesado: el modelo puede ampliar imagenes x4 antes de pasarlas a un clasificador o detector, mejorando la calidad de entrada sin depender de servicios en la nube gracias a su inferencia local con Triton.
-- Restauracion de fotografias antiguas o escaneadas: util para aumentar la resolucion de imagenes historicas o de baja calidad antes de su archivo o impresion, aprovechando que SwinIR esta entrenado para preservar texturas naturales.
-- Mejora de imagenes satelitales o aereas: en aplicaciones de teledeteccion donde se dispone de capturas de baja resolucion, el modelo puede generar versiones x4 para facilitar la inspeccion visual o el etiquetado manual.
-- Preprocesado en vision por computador para entornos edge: al ser un modelo ligero (0.2 GB de repositorio) y ejecutable con Triton en GPU consumer, puede integrarse en dispositivos con recursos limitados para ampliar imagenes antes de tareas de analisis.
-- Generacion de miniaturas de alta calidad: a partir de una imagen pequena, el modelo produce una version x4 adecuada para vistas previas en interfaces web o catalogos, reduciendo el coste de almacenamiento de originales.
-- Restauracion en flujos de imagen medica o cientifica: para imagenes de microscopia o radiologia de baja resolucion, el modelo puede servir como etapa de mejora previa al analisis, siempre que se valide la fidelidad clinica de la reconstruccion.
-- Integracion en pipelines de aumento de datos: en entrenamiento de modelos de vision, se puede usar para generar versiones ampliadas de imagenes de entrenamiento y aumentar la diversidad de escalas.
+- Escalado de fotografias para archivo o impresion: ampliar imagenes de baja resolucion (por ejemplo, capturas antiguas o material de archivo) a 4x antes de impresion o publicacion web, usando la inferencia local para no depender de la nube.
+- Preprocesado en pipelines de vision por computador: aumentar la resolucion de imagenes de entrada antes de modelos de deteccion o segmentacion que se benefician de mayor detalle, ejecutandolo en local con Triton.
+- Restauracion de imagenes medicas o cientificas de baja resolucion: ampliar cortes o capturas manteniendo estructuras visibles, siempre que el uso cumpla los requisitos regulatorios y eticos del dominio.
+- Escalado de miniaturas y assets en CMS o tiendas online: generar versiones x4 de imagenes de producto sin recurrir a APIs externas y con control de costes por inferencia local.
+- Mejora de frames en flujos de video: aplicar el modelo frame a frame para reescalar contenido x4 en postproduccion, integrarrestando con scripts de procesado por lotes.
+- Procesamiento en entornos con privacidad estricta: al ejecutarse en local con Triton, permite escalar imagenes confidenciales (documentos escaneados, imagenes internas) sin salida de datos.
+- Evaluacion e integracion en herramientas propias: servir el modelo dentro de la libreria `neurobrix` para comparar su calidad frente a escaladores clasicos o para construir demos internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repo no incluye metricas de PSNR/SSIM sobre Set5, Set14, B100, Urban100 ni DIV2K valido, y no hay datos de latencia o throughput medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; dado el tamano del repositorio (0.2 GB) y la arquitectura SwinIR-M, se estima que la inferencia cabe en GPUs consumer con 4-8 GB de VRAM para imagenes de resolucion moderada, aunque el consumo depende del tamano de la imagen de entrada y del tileado.
-- GPU recomendadas: no se especifican en la informacion proporcionada; por el perfil del modelo, es adecuado para GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, y tambien para GPUs de datacenter (A100, H100) si se procesan lotes grandes.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPUs consumer modernas con al menos 4 GB de VRAM, sujeto a validacion con imagenes de gran tamano.
-- Opciones de despliegue: libreria `neurobrix` con backend Triton para inferencia local; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision de este tipo).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repo pesa 0,3 GB, lo que sugiere pesos de pequeno tamano, pero no se detalla el consumo en ejecucion.
+- GPU recomendadas: no disponible; al estar etiquetado con Triton, se espera soporte para GPU NVIDIA con dicho stack, pero no se especifican modelos.
+- Cabe en GPU de consumo: no disponible (no se publican requisitos minimos ni se confirma compatibilidad con GPU consumer).
+- Opciones de despliegue: libreria `neurobrix` (formato `.nbx` con Triton). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de imagen empaquetado de forma propietaria.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Escala | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SwinIR-001_classicalSR_DIV2K_s48w8_SwinIR-M_x4-nbx | no disponible | no aplica | x4 | Apache 2.0 | Hugging Face (gated) |
-| SwinIR oficial (JingyunLiang/SwinIR) | no disponible en la informacion | no aplica | x2, x3, x4, x8 | Apache 2.0 | GitHub y Hugging Face |
-| Real-ESRGAN | no disponible en la informacion | no aplica | x2, x4 | BSD-3-Clause | GitHub y Hugging Face |
-| ESRGAN | no disponible en la informacion | no aplica | x4 | Apache 2.0 (segun version) | GitHub |
+| Modelo | Parametros | Escala | Entrenamiento | Formato | Licencia | Acceso |
+|---|---|---|---|---|---|---|
+| SwinIR-001_classicalSR_DIV2K_s48w8_SwinIR-M_x4-nbx | no disponible | x4 | DIV2K, classicalSR | `.nbx` (propietario) | Apache 2.0 | Gated en HF |
+| SwinIR oficial (JingyunLiang/SwinIR) | ~11,8 M (variante M, segun la publicacion original; no verificado en esta informacion) | x4 | DIV2K, classicalSR | `.pth` / safetensors | Apache 2.0 | Publico |
+| Real-ESRGAN (x4) | no disponible | x4 | Datasets sinteticos de degradacion realista | `.pth` / `.onnx` | BSD-3 | Publico |
+| EDSR (x4) | no disponible | x4 | DIV2K | `.pth` | Apache 2.0 | Publico |
 
-Nota: los datos de parametros y rendimiento de los modelos comparables no se han proporcionado en la informacion disponible; la comparativa se limita a aspectos de licencia, escala y disponibilidad. SwinIR se distingue por usar atencion por ventanas desplazadas (Swin Transformer) frente a las arquitecturas puramente convolucionales de ESRGAN y Real-ESRGAN, lo que suele mejorar la reconstruccion de texturas finas en escenas naturales.
+Nota: los datos de los modelos comparables se indican a titulo orientativo a partir de conocimiento general de la familia; no provienen de la informacion proporcionada en la busqueda y deberian verificarse. La ventaja especifica de este repo es el empaquetado `.nbx` para inferencia local con Triton y la integracion con la libreria `neurobrix`; la desventaja es que el acceso esta restringido y el formato no es estandar, lo que complica la portabilidad frente a safetensors o `.pth`.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatizacion en pipelines de CI/CD.
-- Formato propietario: los pesos estan en formato `nbx` y dependen de la libreria `neurobrix`, lo que limita la portabilidad a otros frameworks (PyTorch, ONNX, TensorRT) sin conversion previa.
-- Entrenado solo para superresolucion clasica x4 sobre DIV2K: no esta disenado para eliminar ruido real, artefactos JPEG ni degradaciones complejas; para esos casos seria mas adecuado un modelo tipo Real-ESRGAN o SwinIR denoising.
-- Riesgo de alucinacion visual: como todo modelo generativo de superresolucion, puede inventar texturas o detalles plausibles pero inexistentes, lo que es critico en aplicaciones forenses, medicas o cientificas.
-- Sesgos del dataset: DIV2K contiene escenas naturales de alta calidad; el rendimiento puede degradarse en dominios muy distintos (imagenes medicas, satelitales, documentos escaneados).
-- Sin datos de benchmarks publicados: no hay evidencia cuantitativa en la informacion proporcionada sobre PSNR/SSIM frente a alternativas.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo derivado de SwinIR conviene revisar las condiciones originales del proyecto SwinIR y de DIV2K (DIV2K tiene restricciones de uso academico en su version original, aunque el checkpoint derivado se distribuye bajo Apache 2.0).
-- Sin soporte multilingue ni de texto: no aplica a tareas de lenguaje.
+- Acceso gated: es necesario aceptar condiciones en Hugging Face antes de la descarga, lo que puede bloquear pipelines automaticos.
+- Formato propietario `.nbx`: requiere la libreria `neurobrix` y el stack Triton; no hay garantia de portabilidad a entornos CPU ni a otros frameworks sin conversion.
+- Entrenado sobre DIV2K con degradacion bicubica: su rendimiento en degradaciones reales (ruido, compresion JPEG, desenfoque) puede degradarse frente a modelos como Real-ESRGAN.
+- Riesgo de artefactos y alucinacion de texturas: los modelos de superresolucion pueden inventar detalle inexistente; advertencia relevante en contextos forenses, medicos o documentales.
+- No se documentan sesgos ni evaluaciones de calidad subjetiva (MOS) en la informacion disponible.
+- Idiomas no aplicables, pero el repo no publica informacion sobre licencia de los datos de entrenamiento subyacentes (DIV2K tiene sus propias condiciones de uso academico y debe revisarse su compatibilidad con produccion).
+- Sin datos de benchmarks ni de requisitos de hardware: no es posible dimensionar despliegues en produccion con la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/SwinIR-001_classicalSR_DIV2K_s48w8_SwinIR-M_x4-nbx
-- Repositorio oficial de SwinIR (referencia de la arquitectura): https://github.com/JingyunLiang/SwinIR
-- Dataset DIV2K (referencia del entrenamiento): https://data.vision.ee.ethz.ch/cvl/DIV2K/
-- No se han encontrado mas enlaces relevantes en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/SwinIR-001_classicalSR_DIV2K_s48w8_SwinIR-M_x4-nbx
+- Repositorio oficial de SwinIR (JingyunLiang/SwinIR): https://github.com/JingyunLiang/SwinIR
+- Paper SwinIR (arXiv): https://arxiv.org/abs/2108.10257
+- Dataset DIV2K: https://data.vision.ee.ethz.ch/cvl/DIV2K/
+- Libreria Neurobrix: no disponible en la informacion proporcionada

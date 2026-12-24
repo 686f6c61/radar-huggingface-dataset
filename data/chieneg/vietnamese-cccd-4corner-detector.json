@@ -5,7 +5,7 @@
   "author": "chieneg",
   "url": "https://huggingface.co/chieneg/vietnamese-cccd-4corner-detector",
   "created_at": "2026-12-23T14:40:04.000Z",
-  "updated_at": "2026-12-23T14:41:15.000Z",
+  "updated_at": "2026-12-23T15:30:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "chieneg/vietnamese-ocr-cccd",
+  "renamed_at": "2026-12-24T07:48:32.778Z",
   "benchmarks": [],
   "sources": []
 }

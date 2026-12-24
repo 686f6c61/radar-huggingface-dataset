@@ -23,8 +23,8 @@
     "safetensors",
     "legalevolver",
     "zh",
-    "base_model:yxy919/LegalEvolver-Qwen3-8B",
-    "base_model:quantized:yxy919/LegalEvolver-Qwen3-8B",
+    "base_model:tdd919/LegalEvolver-Qwen3-8B",
+    "base_model:quantized:tdd919/LegalEvolver-Qwen3-8B",
     "endpoints_compatible",
     "region:us",
     "conversational"

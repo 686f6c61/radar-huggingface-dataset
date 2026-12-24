@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "nikita-bear/tikhon-domovoy-4m",
+  "slug": "nikita-bear-tikhon-domovoy-4m",
+  "author": "nikita-bear",
+  "url": "https://huggingface.co/nikita-bear/tikhon-domovoy-4m",
+  "created_at": "2026-12-24T08:00:28.000Z",
+  "updated_at": "2026-12-24T08:11:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "tikhon",
+    "esp32",
+    "tinyml",
+    "microcontroller",
+    "quantization",
+    "from-scratch",
+    "conversational",
+    "text-generation",
+    "ru",
+    "dataset:nikita-bear/tikhon-domovoy-dialogs",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3987840,
+  "parameters_human": "4.0M",
+  "storage_bytes": 17206572,
+  "storage_human": "17 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

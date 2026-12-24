@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/thox-gem-e4b-agent-facts-lora",
   "created_at": "2026-07-24T08:32:44.000Z",
-  "updated_at": "2026-12-23T13:01:28.000Z",
+  "updated_at": "2026-12-23T13:28:24.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

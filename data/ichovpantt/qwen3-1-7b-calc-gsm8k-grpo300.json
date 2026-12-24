@@ -5,7 +5,7 @@
   "author": "ichovpanTT",
   "url": "https://huggingface.co/ichovpanTT/qwen3-1.7b-calc-gsm8k-grpo300",
   "created_at": "2026-12-11T22:48:53.000Z",
-  "updated_at": "2026-12-13T21:11:05.000Z",
+  "updated_at": "2026-12-23T21:50:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

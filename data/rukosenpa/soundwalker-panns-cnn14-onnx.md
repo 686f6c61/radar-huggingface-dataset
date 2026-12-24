@@ -2,86 +2,90 @@
 
 ## Resumen
 
-SoundWalker PANNs Cnn14 ONNX es una exportación a formato ONNX del modelo de etiquetado de audio PANNs Cnn14, originalmente publicado por Qiuqiang Kong y colaboradores en 2019 (arXiv:1912.10211). El modelo resultante se ha recortado para conservar únicamente la salida de embedding de 2048 dimensiones (capa `fc1` más ReLU), eliminando la cabeza de clasificación de AudioSet. El autor de la conversión es Rukosenpa, y el artefacto está pensado para ser usado por el reproductor de música SoundWalker, que calcula similitud entre pistas localmente en el dispositivo del usuario.
+Este repositorio contiene una exportación a ONNX del modelo **PANNs Cnn14**, una red neuronal convolucional entrenada a gran escala sobre AudioSet para reconocimiento de patrones de audio. La conversión ha sido realizada por el usuario Rukosenpa a partir del checkpoint original `Cnn14_mAP=0.431.pth`, publicado por Kong et al. (arXiv:1912.10211) en el registro de Zenodo 3987831. El modelo se ha reducido a su salida de embedding: un vector de 2048 dimensiones que representa el contenido acústico de una ventana de audio.
 
-Se trata de una red neuronal convolucional (CNN) de 14 capas con front-end log-mel integrado en el propio grafo (STFT y banco de filtros mel de torchlibrosa), lo que simplifica la integración: la entrada es directamente la forma de onda de audio. El modelo acepta ventanas de 10 segundos de audio mono a 32 kHz y devuelve un vector de 2048 dimensiones por ventana. Su relevancia práctica radica en que permite generar embeddings de audio ligeros y ejecutables en CPU mediante ONNX Runtime, sin necesidad de infraestructura de GPU ni de dependencias de PyTorch en producción.
+El uso principal declarado por el autor es el reproductor de música SoundWalker, que emplea estos embeddings para localizar pistas de sonido parecido dentro del dispositivo del usuario. La exportación incluye el front-end log-mel (STFT y banco de filtros mel de torchlibrosa) dentro del grafo, de modo que el modelo acepta directamente la forma de onda en float32 y no requiere un preprocesado externo en Python. El archivo único `cnn14-wave-fp32.onnx` ocupa 323.011.726 bytes (0,3 GB).
+
+Es relevante porque simplifica el despliegue de un extractor de embeddings de audio ampliamente utilizado en entornos sin PyTorch (Rust, C++, navegador mediante ONNX Runtime Web), mantiene la licencia permisiva CC BY 4.0 del original y documenta con precisión los cambios aplicados, los hashes de verificación y una regresión conocida de ONNX Runtime con CoreML en ventanas con colas de ceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (PANNs Cnn14, 14 capas convolucionales con front-end log-mel integrado) |
-| Parametros totales | No disponible (el repositorio ocupa 0,3 GB; el archivo ONNX pesa 323.011.726 bytes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; ventana fija de 10 s de audio a 32 kHz (320.000 muestras) |
-| Tipos de cuantizacion | No disponible (el artefacto publicado es fp32) |
-| Idiomas soportados | No aplica (modelo de audio, no de texto) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (opset 17, exportado con TorchScript exporter, torch 2.15.0) |
+| Arquitectura | CNN (PANNs Cnn14, red convolucional de 14 capas) con front-end log-mel integrado en el grafo (STFT + banco de filtros mel) |
+| Parametros totales | No disponible en la informacion proporcionada (el archivo ONNX pesa 323.011.726 bytes en fp32; el head de clasificacion AudioSet no se exporta) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (la entrada es una ventana fija de 320.000 muestras = 10 s de audio mono a 32 kHz) |
+| Tipos de cuantizacion | No disponible (solo se publica la variante fp32, `cnn14-wave-fp32.onnx`) |
+| Idiomas soportados | No disponible (el modelo procesa audio, no texto; la model card no declara idiomas) |
+| Licencia | CC BY 4.0 (Creative Commons Attribution 4.0 International) |
+| Formato de pesos | ONNX (opset 17, exportador TorchScript, torch 2.15.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es PANNs Cnn14, una red convolucional de 14 capas entrenada para reconocimiento de patrones de audio a gran escala sobre AudioSet (Google), un conjunto de audio extraído de vídeos de YouTube. La arquitectura procesa la señal mediante un front-end log-mel (frecuencia de muestreo 32.000 Hz, ventana de 1024, hop de 320, 64 bandas mel, fmin 50 Hz, fmax 14.000 Hz) seguido de bloques convolucionales con BatchNorm. En esta exportación, las capas BatchNorm se han plegado en las convoluciones precedentes mediante constant folding durante la exportación, de modo que el resultado numérico es equivalente dentro del redondeo en float32.
+El modelo es una CNN de 14 capas convolucionales que operan sobre espectrogramas log-mel. La entrada es `waveform` de forma `[batch, 320000]` (float32, 10 s de audio mono a 32 kHz) y la salida es `embedding` de forma `[batch, 2048]` (float32, salida de `fc1` seguida de ReLU). El front-end integrado en el grafo usa ventana de 1024 muestras, hop de 320, 64 bandas mel, fmin de 50 Hz y fmax de 14.000 Hz. Durante la conversión se plegaron 12 capas BatchNorm sobre sus convoluciones precedentes (constant folding, sin cambio numérico apreciable en float32); la normalización `bn0` sobre las 64 bandas mel se mantiene como un único nodo `BatchNormalization`. El head de clasificación AudioSet (527 clases) no se exporta.
 
-La conversión conserva únicamente la salida de embedding de 2048 dimensiones (salida de `fc1` más ReLU) y descarta la cabeza de clasificación de AudioSet. No se realizó entrenamiento adicional alguno sobre los pesos originales; el checkpoint de partida es `Cnn14_mAP=0.431.pth` (Zenodo, DOI 10.5281/zenodo.3987831). El front-end STFT y el banco de filtros mel forman parte del grafo ONNX, por lo que la interfaz de entrada es directamente la forma de onda.
+El modelo original fue entrenado por Kong, Cao, Iqbal, Wang, Wang y Plumbley sobre AudioSet (Google), cuyo audio proviene de vídeos de YouTube, alcanzando un mAP de 0,431 según el nombre del checkpoint. Esta exportación no añade entrenamiento ni ajuste fino: reproduce los pesos originales convertidos a ONNX. La exportación se puede reproducir con `scripts/model-eval/onnx/export_onnx.py --opset 17` en un entorno con torch 2.15.0, torchlibrosa 0.1.0, onnx 1.23.2 y onnxruntime 1.32.0; el archivo resultante es byte-reproducible para el checkpoint y toolchain fijados.
 
 ## Capacidades
 
 - Extracción de embeddings de audio de 2048 dimensiones a partir de ventanas de 10 s de audio mono a 32 kHz.
-- Búsqueda de similitud entre pistas musicales mediante comparación de embeddings (el caso de uso declarado por SoundWalker: media de embeddings por ventana seguida de normalización L2).
-- Procesamiento de audio en CPU mediante ONNX Runtime, sin dependencias de PyTorch en inferencia.
-- Front-end log-mel integrado en el grafo, lo que elimina la necesidad de preprocesado externo.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión ni tool calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües (es un modelo de audio).
+- Cálculo de similitud acústica entre pistas: el pipeline de SoundWalker decodifica hasta 300 s, hace downmix a mono, remuestrea a 32 kHz, trocea en ventanas consecutivas de 10 s (hop igual a la ventana), rellena con ceros la cola parcial solo si tiene al menos 160.000 muestras, promedia los embeddings por ventana y normaliza L2.
+- Uso como modelo de extracción de características (`pipeline: feature-extraction`) para tareas posteriores de recuperación, clustering o búsqueda por similitud.
+- Procesamiento por lotes (la dimensión de batch es dinámica).
+- Front-end incluido: no requiere STFT ni banco de filtros externos al grafo.
+- No incluye clasificación AudioSet, generación de texto, visión, tool calling, agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- Búsqueda de música similar en dispositivos locales: SoundWalker calcula la media de embeddings por ventana de 10 s y aplica normalización L2 para comparar pistas del usuario sin enviar audio a la nube, gracias a que el modelo se ejecuta en ONNX Runtime sobre CPU.
-- Clasificación de audio por similitud (zero-shot): usando los embeddings como características y un clasificador ligero (k-NN, regresión logística) entrenado sobre las etiquetas del usuario, se pueden agrupar sonidos por similitud sin reentrenar la CNN.
-- Indexación y deduplicación de archivos de audio: generar un embedding por pista para detectar duplicados o versiones casi idénticas en bibliotecas grandes, aprovechando la ventana fija de 10 s.
-- Detección de eventos acústicos en entornos con recursos limitados: al ejecutarse en CPU vía ONNX, es adecuado para dispositivos embebidos o Raspberry Pi que monitoricen sonidos con un clasificador posterior.
-- Segmentación y etiquetado de podcasts o grabaciones largas: dividir el audio en ventanas de 10 s (con relleno de ceros para la última ventana parcial de al menos 5 s) y obtener un embedding por segmento para búsqueda o clustering.
-- Prototipado de sistemas de recomendación de audio: usar los embeddings como entrada de un modelo de ranking o de un motor de recomendación basado en contenido, sin necesidad de infraestructura GPU.
-- Análisis de similitud en catálogos musicales para sellos o plataformas: comparar catálogos completos mediante distancia coseno entre embeddings normalizados.
+- Búsqueda de música similar en local (el caso declarado por el autor): generar un embedding por pista con el pipeline de ventana descrito y recuperar las pistas más próximas por similitud coseno, sin subir audio a la nube.
+- Deduplicación de bibliotecas de audio: agrupar pistas o fragmentos acústicamente equivalentes a partir de la distancia coseno entre embeddings de 2048 dimensiones.
+- Clasificación de audio por transferencia de aprendizaje: usar el embedding como entrada de un clasificador ligero (regresión logística, k-NN o MLP) entrenado con etiquetas propias.
+- Análisis de contenido sonoro en aplicaciones de escritorio o móviles: integrar el grafo mediante ONNX Runtime en Rust, C++ o Python sin dependencia de PyTorch.
+- Detección de similitud sonora en catálogos de efectos de sonido o jingles: indexar embeddings y consultar por fragmento de 10 s.
+- Preprocesado para pipelines de recomendación o etiquetado automático: servir el modelo como microservicio con salida de vectores de 2048 floats y almacenar en un índice vectorial.
+- Validación de integración y regresión en entornos con CoreML: usar el archivo como caso de prueba de ventanas con colas de ceros (véase la advertencia sobre `ort` 2.0.0-rc.15).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El checkpoint original `Cnn14_mAP=0.431.pth` indica un mAP de 0,431 en AudioSet, pero no se aportan métricas adicionales en la información proporcionada ni mediciones de latencia o throughput para esta exportación ONNX.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato numérico asociado al modelo original es el mAP de 0,431 implícito en el nombre del checkpoint `Cnn14_mAP=0.431.pth`; no se reportan en la información proporcionada mediciones de MMLU, HumanEval, GSM8K ni de otras tareas de audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; en GPU, el archivo ONNX de 323 MB en fp32 requiere aproximadamente 0,3 GB de memoria para los pesos, más memoria de activaciones para el lote y la ventana de 320.000 muestras.
-- GPU recomendadas: no se especifican; al ser un modelo de 0,3 GB en fp32, es ejecutable en cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) y también en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de memoria libre.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), con optimizaciones de grafo; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles. El autor advierte que, con optimizaciones de grafo activadas en ONNX Runtime, algunos hosts devuelven valores incorrectos para ventanas que terminan en secuencias largas de ceros exactos, por lo que recomienda validar la salida en la plataforma propia.
+- Tamaño de pesos: 323.011.726 bytes en fp32 (≈0,30 GiB). No hay variante cuantizada publicada.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB para los pesos más la memoria de activaciones de un batch de ventanas de 10 s (no se proporciona cifra medida).
+- GPU recomendadas: no disponibles en la información proporcionada; al tratarse de una CNN de ~0,3 GB, cabe en GPUs de consumo como las de la familia RTX 4090 o RTX 3060.
+- Cabe en GPU de consumo: sí, por tamaño de pesos (≈0,3 GB en fp32); no se especifican modelos concretos probados.
+- Opciones de despliegue: ONNX Runtime (Python, Rust mediante el crate `ort`), así como cualquier runtime compatible con ONNX opset 17.
+- Latencia y throughput: no disponibles.
+- Nota de runtime: con `ort` 2.0.0-rc.15 en macOS, el `AutoDevicePolicy::MaxEfficiency` registra CoreML de forma silenciosa y, con optimización Level1 o superior, puede devolver valores corruptos en ventanas que terminan en una cola larga de ceros (normas de embedding en miles en lugar de ~12–16). La configuración de producción de SoundWalker es `GraphOptimizationLevel::All` con `AutoDevicePolicy::PreferCPU`; la misma salida que en Python onnxruntime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SoundWalker PANNs Cnn14 ONNX | No disponible (archivo 323 MB fp32) | 10 s de audio a 32 kHz | Embedding 2048-d | CC BY 4.0 | Hugging Face (Rukosenpa) |
-| PANNs Cnn14 original (PyTorch) | No disponible | 10 s de audio a 32 kHz | Embedding 2048-d + clasificación AudioSet | CC BY 4.0 | Zenodo (DOI 10.5281/zenodo.3987831) |
-| Otros modelos de audio embedding (p. ej. YAMNet, CLAP) | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Arquitectura | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PANNs Cnn14 (original, PyTorch) | CNN de 14 capas + head AudioSet | Embedding 2048-d + 527 clases | CC BY 4.0 | Zenodo 3987831 (checkpoint `Cnn14_mAP=0.431.pth`) |
+| Este repo (`soundwalker-panns-cnn14-onnx`) | CNN de 14 capas exportada a ONNX, front-end integrado | Embedding 2048-d | CC BY 4.0 | Hugging Face, ONNX opset 17 |
+| Otras exportaciones ONNX de PANNs Cnn14 | No disponible en la información proporcionada | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la información proporcionada para comparar métricas de rendimiento con alternativas.
+No se han proporcionado datos de benchmarks para comparar el rendimiento frente a otros extractores de embeddings de audio (por ejemplo, variantes de PANNs como Cnn14_16k o modelos tipo VGGish / YAMNet), por lo que la comparativa se limita a los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo es una exportación de un checkpoint de 2019 entrenado sobre AudioSet (audio de YouTube); puede heredar sesgos del dataset original.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero los embeddings pueden producir similitudes engañosas en audio fuera de la distribución de AudioSet.
-- Limitación de entrada: solo acepta ventanas de 10 s a 32 kHz; el audio debe remuestrearse y trocearse antes de la inferencia.
-- Advertencia técnica del autor: con optimizaciones de grafo de ONNX Runtime activadas, algunos hosts devuelven valores incorrectos para ventanas que terminan en secuencias largas de ceros exactos; es necesario validar la salida en la plataforma de destino.
-- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución; es obligatorio citar a los autores originales (Kong et al., 2019) y la licencia.
-- Los autores originales no han revisado ni respaldado esta conversión.
-- El modelo se proporciona "as-is", sin garantías de ningún tipo (CC BY 4.0 §5).
-- No se ha realizado entrenamiento adicional; el rendimiento depende íntegramente del checkpoint original.
+- Sesgos: los pesos originales se entrenaron sobre AudioSet, audio extraído de YouTube; la model card no documenta análisis de sesgos ni de cobertura por idioma o cultura musical.
+- Alucinación: no aplica en el sentido de generación de texto, pero el embedding puede asignar similitud alta a audios acústicamente parecidos y semánticamente distintos; el umbral de recuperación debe calibrarse.
+- Limitaciones del pipeline: solo se procesan pistas de al menos 0,5 s; el análisis cubre como máximo los primeros 300 s; las ventanas son fijas de 10 s (320.000 muestras a 32 kHz) y la cola parcial se rellena con ceros solo si alcanza 160.000 muestras.
+- Restricciones de licencia: CC BY 4.0 exige atribución a los autores originales y al adaptador; el código original de `qiuqiangkong/audioset_tagging_cnn` está bajo MIT. La licencia no impone restricciones adicionales al uso comercial, más allá de la atribución y la indicación de cambios (CC BY 4.0 §3(a)(1)(B)).
+- Caveat técnico relevante en producción: con el crate `ort` 2.0.0-rc.15 en macOS, fijar explícitamente el device policy (`PreferCPU` o CoreML con revalidación) para evitar la corrupción de embeddings en ventanas con colas de ceros.
+- Advertencia de atribución: los autores originales no han revisado ni respaldado esta conversión.
+- El modelo se distribuye "tal cual", sin garantías (CC BY 4.0 §5).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Rukosenpa/soundwalker-panns-cnn14-onnx
-- Paper original: https://arxiv.org/abs/1912.10211
-- Pesos originales (Zenodo): https://doi.org/10.5281/zenodo.3987831
+- Artículo PANNs: https://arxiv.org/abs/1912.10211
+- Pesos originales (Zenodo 3987831): https://doi.org/10.5281/zenodo.3987831
 - Código original: https://github.com/qiuqiangkong/audioset_tagging_cnn
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/legalcode
+- Licencia resumida: https://creativecommons.org/licenses/by/4.0/
+- Repositorio SoundWalker (referenciado, sin URL en la información proporcionada): no disponible

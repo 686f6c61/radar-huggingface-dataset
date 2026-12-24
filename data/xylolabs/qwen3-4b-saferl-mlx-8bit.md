@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Qwen3-4B-SafeRL-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo Qwen/Qwen3-4B-SafeRL, publicada por Xylolabs para su ejecucion en Apple Silicon mediante la libreria ml-explore/mlx-lm. El modelo base pertenece a la familia Qwen3 de Alibaba, con 4.000 millones de parametros (segun el identificador del modelo) y una variante SafeRL orientada a respuestas alineadas con criterios de seguridad. Esta version cuantizada reduce el peso del repositorio a 4,3 GB y mantiene una fidelidad muy alta respecto al modelo de referencia en BF16.
+Qwen3-4B-SafeRL-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo Qwen/Qwen3-4B-SafeRL, publicada por Xylolabs. Se trata de una version optimizada para ejecucion local en Apple Silicon (chips M1, M2, M3, M4 y superiores) mediante la libreria MLX y, en concreto, a traves de mlx-lm. La cuantizacion reduce el peso del modelo a aproximadamente 4,27 GB en disco, permitiendo su despliegue en equipos con 16 GB de memoria unificada o mas.
 
-El interes de esta ficha radica en que permite ejecutar un modelo de 4B con contexto de 32K en equipos Apple con 16 GB de memoria unificada o mas, algo inviable con los pesos originales en BF16. La cuantizacion de 8 bits logra una divergencia KL media de 0,002046 en WikiText-2 y una coincidencia top-1 del 97,74%, lo que la convierte en la opcion recomendada por el autor para entornos con memoria suficiente, reservando las variantes de 6, 4 y 3 bits para configuraciones mas limitadas.
+El modelo base Qwen3-4B-SafeRL es un modelo de 4.000 millones de parametros de la familia Qwen3, ajustado con tecnicas de aprendizaje por refuerzo orientadas a seguridad (SafeRL). La variante MLX-8bit conserva un rendimiento muy cercano al de la referencia en BF16: la divergencia KL media en WikiText-2 es de 0,002046 y la coincidencia top-1 del token alcanza el 97,74 % segun la model card.
 
-La licencia Apache 2.0 y la disponibilidad de pesos safetensors en el repositorio facilitan su integracion en proyectos comerciales y de investigacion, siempre que se respeten las condiciones de la licencia del modelo base.
+La relevancia actual radica en que ofrece una opcion de cuantizacion de alta fidelidad para Macs, con una ventana de contexto de 32K segun la informacion del autor, licencia Apache 2.0 y una integracion sencilla mediante un unico comando de `mlx_lm.generate`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, segun el modelo base) |
-| Parametros totales | 4B (segun el identificador del modelo base; no verificado en la informacion disponible) |
-| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
+| Arquitectura | Transformer (familia Qwen3) |
+| Parametros totales | Aproximadamente 4.000 millones (modelo base Qwen3-4B; recuento no verificado) |
+| Parametros activos | No disponible (no es MoE segun la informacion del modelo) |
 | Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8 bits (MLX); el autor publica tambien variantes de 6, 4 y 3 bits |
+| Tipos de cuantizacion | 8 bits (MLX); el autor publica tambien variantes de 6 bits, 4 bits y 3 bits |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Qwen/Qwen3-4B-SafeRL mas alla de su pertenencia a la familia Qwen3 y su naturaleza de modelo de generacion de texto conversacional. El identificador indica 4.000 millones de parametros. La variante SafeRL sugiere un ajuste adicional orientado a seguridad y alineacion, aunque la model card no especifica el metodo de entrenamiento (RLHF, DPO u otro) ni la composicion del dataset.
+El modelo subyacente pertenece a la familia Qwen3, con arquitectura transformer de aproximadamente 4.000 millones de parametros. El ajuste SafeRL del modelo base implica un proceso de aprendizaje por refuerzo orientado a reducir comportamientos no deseados y mejorar la seguridad de las respuestas. No se dispone en la informacion proporcionada de datos concretos sobre el numero de tokens de entrenamiento, la composicion del dataset ni los metodos exactos de alineacion empleados en el modelo base.
 
-El proceso de cuantizacion aplicado por Xylolabs es una cuantizacion de 8 bits en formato MLX, disenada para ejecucion en Apple Silicon con ml-explore/mlx-lm. La model card reporta metricas de fidelidad frente al modelo de referencia en BF16: divergencia KL media y coincidencia top-1 sobre WikiText-2, chat y prosa reservada. Para la variante de 8 bits, los valores son 0,002046 de KL y 97,74% de top-1 en WikiText-2; 0,001606 y 98,28% en chat; y 0,002007 y 97,58% en prosa reservada. No se mencionan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La contribucion especifica de Xylolabs es la cuantizacion a 8 bits con el framework MLX de Apple, disenada para Apple Silicon. Segun la model card, la cuantizacion de 8 bits mantiene una divergencia KL media frente a la referencia BF16 de 0,002046 en WikiText-2 (97,74 % de coincidencia top-1), 0,001606 en datos de chat (98,28 % top-1) y 0,002007 en prosa reservada (97,58 % top-1). El autor publica tambien una variante de 6 bits con tamano de 3,366 GB y KL de 0,004809, y variantes de 4 y 3 bits por debajo de 4,5 bits por peso.
 
 ## Capacidades
 
-- Generacion de texto conversacional en un solo turno o multi-turno, segun el pipeline declarado (text-generation).
-- Razonamiento y respuesta a instrucciones, heredados del modelo base Qwen3.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking (etiquetas think): no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles; el pipeline es exclusivamente de texto.
-- Ejecucion local en Apple Silicon mediante mlx-lm, con contexto de hasta 32K segun la tabla de hardware del autor.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, etiqueta conversational).
+- Razonamiento y seguimiento de instrucciones propios de la familia Qwen3, incluyendo modo de pensamiento si el modelo base lo expone (no confirmado en la informacion disponible).
+- Generacion de codigo y matematicas, heredadas del modelo base Qwen3.
+- Soporte de etiquetas think del modelo base Qwen3 (la model card no detalla su manejo en la variante MLX).
+- Ejecucion local en Apple Silicon mediante MLX y mlx-lm.
+- Idiomas: no disponibles en la informacion proporcionada (el modelo base Qwen3 suele ser multilingue, pero no se confirma aqui).
+- Tool calling y soporte de agentes: no confirmado en la informacion disponible.
+- Vision y audio: no soportados (modelo de texto).
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS: el modelo puede ejecutarse con mlx_lm.generate en un MacBook Air o Mac mini con 16 GB de memoria unificada, gestionando conversaciones con hasta 32K tokens de contexto sin depender de la nube.
-- Prototipado rapido de aplicaciones de texto en Apple Silicon: al estar cuantizado en 8 bits y ocupar 4,274 GB, permite iterar sobre prompts y flujos conversacionales en equipos de desarrollo sin GPU dedicada.
-- Procesamiento de documentos largos en local: con 32K de contexto, es adecuado para resumir o extraer informacion de contratos, articulos o informes que quepan en esa ventana, manteniendo los datos en el dispositivo.
-- Evaluacion de modelos alineados con seguridad: al tratarse de una variante SafeRL, sirve para comparar el comportamiento de respuestas seguras frente a la version base en tareas de moderacion o generacion controlada.
-- Generacion de texto en entornos con requisitos de privacidad: al ejecutarse integramente en local via MLX, evita el envio de datos sensibles a servicios externos, util en sectores regulados.
-- Integracion en pipelines de investigacion sobre cuantizacion: las metricas KL y top-1 publicadas frente a BF16 permiten usar esta variante como referencia para estudiar el impacto de la cuantizacion en modelos de 4B.
-- Despliegue en estaciones de trabajo Mac Studio para cargas concurrentes: con 64 GB o mas de memoria unificada, el modelo puede convivir con otras tareas y mantener el contexto completo de 32K.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con hasta 32K tokens de contexto en equipos con 16 GB de memoria unificada, sin enviar datos a la nube.
+- Generacion de codigo en entornos de desarrollo en Apple Silicon: al integrarse con mlx-lm, puede usarse para autocompletar, refactorizar o explicar codigo en editores locales y pipelines de desarrollo.
+- Prototipado de aplicaciones de IA en Mac sin GPU dedicada: permite a desarrolladores probar prompts, evaluar ajustes y depurar respuestas antes de pasar a modelos mayores en servidor.
+- Atencion al cliente automatizada en local: gracias a su ajuste SafeRL, es adecuado para asistentes con requisitos de seguridad en las respuestas y despliegue privado en equipos Apple.
+- Analisis y resumen de documentos largos: la ventana de 32K permite procesar informes, contratos o articulos extensos completos en una sola pasada.
+- Investigacion academica y evaluacion de cuantizaciones: la model card publica divergencias KL y tasas de coincidencia top-1 frente a BF16, lo que lo hace util como referencia para estudios sobre cuantizacion en MLX.
+- Educacion y tutoria en local: puede ejecutarse en portatiles sin conexion para explicar conceptos, resolver ejercicios matematicos y apoyar el aprendizaje de programacion.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad de la cuantizacion frente al modelo de referencia en BF16, no benchmarks estandar de capacidad (MMLU, HumanEval, GSM8K). Los datos disponibles son:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si publica metricas de fidelidad de cuantizacion frente a la referencia BF16:
 
-| Variante | Tamano (GB) | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
+| Cuantizacion | Tamano (GB) | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 4,274 | 0,002046 | 97,74% | 0,001606 | 98,28% | 0,002007 | 97,58% | - |
-| Xylolabs MLX 6-bit | 3,366 | 0,004809 | 96,97% | 0,004280 | 97,65% | 0,004101 | 97,15% | 7/7 |
-| Xylolabs MLX 4-bit | 2,318 | 0,064354 | 88,68% | 0,061976 | 90,41% | 0,066913 | 88,16% | 6/7 |
-| Xylolabs MLX 3-bit | 1,713 | 0,244273 | 80,23% | 0,210908 | 82,47% | 0,220540 | 79,49% | 6/7 |
+| Xylolabs MLX 8-bit | 4,274 | 0,002046 | 97,74 % | 0,001606 | 98,28 % | 0,002007 | 97,58 % | No disponible |
+| Xylolabs MLX 6-bit | 3,366 | 0,004809 | 96,97 % | 0,004280 | 97,65 % | 0,004101 | 97,15 % | 7/7 |
+| Xylolabs MLX 4-bit | 2,318 | 0,064354 | 88,68 % | 0,061976 | 90,41 % | 0,066913 | 88,16 % | 6/7 |
+| Xylolabs MLX 3-bit | 1,713 | 0,244273 | 80,23 % | 0,210908 | 82,47 % | 0,220540 | 79,49 % | 6/7 |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+La variante de 8 bits presenta la menor divergencia KL y la mayor coincidencia top-1 del conjunto evaluado.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 4,274 GB de pesos para la variante de 8 bits, mas el overhead de contexto y runtime; el autor indica que cabe en 16 GB de memoria unificada con 32K de contexto.
-- GPU recomendadas: Apple Silicon (MacBook Air, Mac mini, MacBook Pro, Mac Studio y Mac Studio Ultra) con memoria unificada de 16 GB o superior.
-- Compatibilidad con GPU consumer NVIDIA: no disponible; el formato MLX esta orientado a Apple Silicon, no a CUDA.
-- Opciones de despliegue: ml-explore/mlx-lm (comando mlx_lm.generate); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Tabla de hardware del autor: 16 GB (MacBook Air / Mac mini), 24 GB (MacBook Pro / Mac mini), 36 GB (MacBook Pro), 48 GB (MacBook Pro / Mac mini), 64 GB (MacBook Pro / Mac Studio), 128 GB (Mac Studio) y 256 GB (Mac Studio Ultra), todos con 32K de contexto.
+- VRAM/memoria unificada: aproximadamente 4,3 GB en disco para los pesos; la model card indica compatibilidad con equipos desde 16 GB de memoria unificada para contexto de 32K.
+- GPU recomendadas: exclusivamente Apple Silicon (MacBook Air, MacBook Pro, Mac mini, Mac Studio con chips de la serie M).
+- Cabe en GPU consumer: si, en cualquier Mac con Apple Silicon y 16 GB o mas de memoria unificada.
+- Opciones de despliegue: MLX y mlx-lm (`mlx_lm.generate`); no es compatible directamente con llama.cpp, vLLM ni TGI por el formato MLX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Contexto soportado segun hardware: 32K en todos los equipos listados en la model card (desde 16 GB hasta 256 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento frente a BF16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-4B-SafeRL-MLX-8bit | 4B (segun identificador) | 32K | 8 bits MLX | Apache 2.0 | Hugging Face, mlx-lm |
-| Xylolabs/Qwen3-4B-SafeRL-MLX-6bit | 4B (segun identificador) | 32K | 6 bits MLX | Apache 2.0 | Hugging Face, mlx-lm |
-| Xylolabs/Qwen3-4B-SafeRL-MLX-4bit | 4B (segun identificador) | 32K | 4 bits MLX | Apache 2.0 | Hugging Face, mlx-lm |
-| Qwen/Qwen3-4B-SafeRL (BF16) | 4B (segun identificador) | No disponible | BF16 | Apache 2.0 | Hugging Face |
+| Xylolabs Qwen3-4B-SafeRL-MLX-8bit | ~4B | 32K | KL 0,002046 en WikiText-2 | Apache 2.0 | Hugging Face (MLX) |
+| Xylolabs Qwen3-4B-SafeRL-MLX-6bit | ~4B | 32K | KL 0,004809 en WikiText-2 | Apache 2.0 | Hugging Face (MLX) |
+| Xylolabs Qwen3-4B-SafeRL-MLX-4bit | ~4B | 32K | KL 0,064354 en WikiText-2 | Apache 2.0 | Hugging Face (MLX) |
+| Qwen/Qwen3-4B-SafeRL (BF16) | ~4B | 32K (segun modelo base) | Referencia | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a las variantes del mismo modelo base publicadas por el autor y al modelo original en BF16, ya que la informacion disponible no incluye otros modelos comparables de la misma categoria. Las variantes de 6, 4 y 3 bits ofrecen menor huella de memoria (3,366 GB, 2,318 GB y 1,713 GB respectivamente) a costa de mayor divergencia KL y menor coincidencia top-1 frente a BF16.
+Los datos de rendimiento en tareas estandar (MMLU, HumanEval, GSM8K) de estas variantes no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser una variante SafeRL del modelo base, se espera un comportamiento alineado con criterios de seguridad, pero no se documentan sesgos especificos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo de 4B de generacion de texto, cabe esperar alucinaciones en tareas factuales o de razonamiento complejo, aunque no hay datos publicados.
-- Limitaciones de contexto o idioma: el contexto maximo documentado es de 32K tokens; los idiomas soportados no estan disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se deben respetar las condiciones del modelo base Qwen/Qwen3-4B-SafeRL; la model card no detalla restricciones adicionales.
-- Caveat de produccion: el formato MLX solo es ejecutable en Apple Silicon; no es portable a GPU NVIDIA ni a servidores x86 con CUDA sin reconvertir los pesos.
-- La cuantizacion de 8 bits introduce una divergencia KL media de 0,002046 frente a BF16; aunque pequena, puede afectar a tareas sensibles a la precision.
-- El recuento de parametros no esta verificado en la informacion disponible; el tamano de 4B se infiere del identificador del modelo.
-- La model card no documenta soporte de tool calling, agentes ni modo thinking; no debe asumirse su disponibilidad en produccion.
+- La cuantizacion de 8 bits introduce una pequena degradacion frente a BF16 (KL de 0,002046 en WikiText-2), apreciable en tareas de alta precision.
+- Solo funciona en Apple Silicon con MLX; no es ejecutable en GPU NVIDIA ni en formatos GGUF, vLLM o TGI.
+- Los datos sobre idiomas soportados no estan disponibles en la informacion proporcionada; no se puede confirmar el rendimiento multilingue.
+- No se han publicado resultados de benchmarks estandar ni evaluaciones de seguridad independientes de esta variante cuantizada.
+- El ajuste SafeRL no elimina el riesgo de alucinacion ni de respuestas inapropiadas; en produccion conviene anadir filtros y validacion.
+- El modelo tiene 0 likes y 239 descargas en el momento de la consulta, lo que indica una adopcion limitada y poca validacion comunitaria.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen3-4B-SafeRL.
+- El contexto de 32K depende de la memoria unificada disponible; con prompts muy largos en equipos de 16 GB puede haber presion de memoria.
 
 ## Enlaces
 
@@ -99,6 +99,6 @@ La comparativa se limita a las variantes del mismo modelo base publicadas por el
 - Variante 6 bits: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-MLX-6bit
 - Variante 4 bits: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-MLX-4bit
 - Variante 3 bits: https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-MLX-3bit
-- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-4b-saferl-mlx-8bit/
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-4b-saferl-mlx-8bit/
 - Repositorio ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- BENCHMARKS.md (referenciado en la model card): ./BENCHMARKS.md
+- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

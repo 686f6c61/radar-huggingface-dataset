@@ -2,89 +2,94 @@
 
 ## Resumen
 
-mbart-large-50-zho-32768 es una version reducida del modelo multilingue facebook/mbart-large-50, desarrollada por alphaedge-ai mediante la tecnica de *trimming* de vocabulario. El modelo original, presentado por el equipo de Facebook AI en el articulo "Multilingual Translation with Extensible Multilingual Pretraining and Finetuning" (Tang et al., 2020), es un transformer encoder-decoder preentrenado con objetivos de denoising y entrenado para traduccion multilingue en 50 idiomas. Esta variante conserva la arquitectura pero recorta el vocabulario de 250.054 a 32.768 tokens, eliminando los tokens poco frecuentes en chino, con el objetivo de reducir el peso del modelo y el consumo de memoria en despliegues centrados en ese idioma.
+`alphaedge-ai/mbart-large-50-zho-32768` es una version podada (trimmed) de `facebook/mbart-large-50`, el modelo seq2seq multilingue de traduccion de Meta AI. La poda se ha aplicado sobre el vocabulario, optimizado para chino, y reduce el numero de tokens del vocabulario de 250.054 a 32.768 (una reduccion del 86,90 %), lo que se traduce en un modelo del 36,44 % mas pequeno: 388.411.392 parametros frente a los 611.129.542 del original.
 
-La reduccion reportada por el autor es del 86,90% en tamano de vocabulario y del 36,42% en numero de parametros, pasando de aproximadamente 611 millones a 388 millones. El repositorio ocupa 2,0 GB y los metadatos del Hub indican 489.074.688 parametros de pesos completos, cifra que difiere de la reportada en la model card. El modelo se distribuye en formato safetensors y es compatible con la libreria transformers, con licencia MIT.
+El objetivo es permitir el despliegue de un modelo de traduccion de calidad similar en entornos con presupuesto de memoria reducido. Se conservan los 52 codigos de idioma de mBART-50 y el token `<mask>` con el formato de tokenizador original (`[lang_code] X [eos]`), aunque el rendimiento fuera del chino puede degradarse porque se han eliminado tokens poco frecuentes en el idioma seleccionado.
 
-Su relevancia practica es acotada: se trata de un modelo de traduccion especializado en chino que prioriza eficiencia de memoria frente a cobertura multilingue. Es util para pipelines donde solo se necesita traduccion hacia o desde chino y se quiere evitar cargar el vocabulario completo de 250.000 tokens del mBART original.
+Es relevante para desarrolladores que necesiten inferencia de traduccion o generacion texto-a-texto en chino con un footprint de memoria menor, especialmente en GPU de consumo. El modelo esta publicado bajo licencia MIT y es compatible con los endpoints de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (mBART) |
-| Parametros totales | 388.378.624 segun model card; 489.074.688 segun metadatos del Hub |
+| Arquitectura | Transformer encoder-decoder (mBART, seq2seq) |
+| Parametros totales | 388.411.392 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (mBART-large-50 original: 1024 tokens) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion via transformers/bitsandbytes) |
-| Idiomas soportados | chino (zh); el resto de idiomas del mBART original pueden degradarse por el recorte de vocabulario |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precision completa) |
+| Idiomas soportados | zh (optimizado para chino; se conservan los 52 codigos de idioma de mBART-50) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Tamano del repo | 1.6 GB |
+| Tamano de vocabulario | 32.768 tokens (original: 250.054) |
+| Modelo base | facebook/mbart-large-50 |
+| Pipeline | text2text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es mBART-large-50, un transformer encoder-decoder con atencion completa, preentrenado con un objetivo de denoising (reconstruccion de texto enmascarado y permutado) sobre corpus multilingues y posteriormente ajustado para traduccion en 50 idiomas. El modelo base fue publicado en 2020 y su articulo de referencia es arXiv:2008.00401.
+La arquitectura es la de mBART-50: un transformer encoder-decoder con atencion completa, disenado para traduccion automatica multilingue. No es un modelo MoE ni hibrido; todos sus parametros estan activos en cada pasada. El modelo no ha sido reentrenado: la adaptacion consiste en una reduccion de vocabulario (trimming) aplicada sobre el checkpoint base de Facebook, con los parametros de embedding y de salida recortados a las 32.768 entradas mas relevantes para chino.
 
-Esta variante no introduce cambios arquitectonicos: aplica *trimming* de vocabulario, un procedimiento que identifica los tokens mas frecuentes en un corpus del idioma objetivo y elimina el resto del embedding y de la capa de salida. Segun la model card, el corpus de minado consta de 200.000 textos del dataset lbourdois/fineweb-2-trimming. No se documentan fases adicionales de ajuste fino, RLHF ni DPO especificas para esta version, ni el numero de tokens de entrenamiento empleados en el recorte. El recorte reduce las matrices de embedding y de proyeccion de salida, que en mBART representan una fraccion significativa de los parametros totales.
+El vocabulario podado se selecciono minando 200.000 textos del dataset `lbourdois/fineweb-2-trimming`, un conjunto de datos destinado especificamente a la tecnica de trimming descrita en el blog de Hugging Face sobre el tema. Se mantienen intactos los 52 codigos de idioma y el token de mascara, de modo que el formato de entrada sigue siendo `[lang_code] X [eos]`. No se documenta en la informacion disponible si hubo fine-tuning posterior, RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto condicionada (text2text-generation) orientada a traduccion.
-- Traduccion entre chino y otros idiomas, con la salvedad de que los idiomas distintos del chino pueden degradarse por la eliminacion de tokens.
-- Generacion de resumenes y parafrasis en chino, heredada del preentrenamiento denoising del mBART base.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al chino por diseno del recorte.
-- No incluye modo thinking, vision ni audio.
+- Generacion de texto texto-a-texto (seq2seq) en chino.
+- Traduccion automatica desde y hacia chino usando los codigos de idioma de mBART-50.
+- Reescritura, parafraseado y reformulacion de textos en chino.
+- Resumen y simplificacion de texto condicionados por el codigo de idioma de entrada.
+- Razonamiento y codigo: no disponibles de forma especifica; el modelo base no esta optimizado para tareas de codigo ni agentes.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Multilingue: limitado; aunque se conservan los codigos de idioma, el vocabulario recortado esta optimizado para chino y puede degradar el rendimiento en otros idiomas.
 
 ## Casos de uso
 
-- Traduccion chino-ingles en pipelines de preprocesamiento de datos: el modelo puede traducir lotes de documentos en chino antes de alimentar otros sistemas, con menor huella de memoria que el mBART completo.
-- Traduccion de documentacion tecnica: util para convertir manuales o articulos en chino a otros idiomas en entornos con recursos limitados, aceptando la perdida de cobertura en idiomas minoritarios.
-- Normalizacion de texto chino en buscadores: generar variantes o reformulaciones de consultas en chino para indexacion, aprovechando el preentrenamiento denoising.
-- Generacion de resumenes de noticias en chino: el modelo puede producir resumenes extractivos o abstractivos de articulos, aunque requiere validacion por la tendencia a la alucinacion del mBART base.
-- Prototipado rapido en entornos de bajo presupuesto: al pesar aproximadamente 2 GB, cabe en GPUs de consumo y permite experimentar con traduccion chino sin infraestructura dedicada.
-- Servicio de traduccion por lotes en CPU: con cuantizacion o ejecucion en CPU, puede procesar volumenes moderados de texto chino donde la latencia no es critica.
-- Filtrado y clasificacion indirecta de contenido chino: usar la perplejidad o la salida generada para detectar textos anomalos en pipelines de moderacion.
+- Traduccion chino-ingles y ingles-chino en servicios web: el modelo conserva los codigos de idioma y el formato `[lang_code] X [eos]`, por lo que puede integrarse en APIs de traduccion con consumo de memoria un 36,44 % menor que el mBART-50 original.
+- Traduccion de documentacion tecnica y articulos en lotes: con 388 millones de parametros y pesos safetensors de 1,6 GB, es viable el procesamiento por lotes en una sola GPU de consumo.
+- Generacion de texto chino en entornos con GPU limitada (por ejemplo, RTX 3060 de 12 GB): el modelo cabe sin cuantizacion adicional en precision completa o half precision.
+- Reescritura y correccion de textos en chino en herramientas de edicion: la arquitectura seq2seq permite tareas de transformacion condicionadas por el codigo de idioma.
+- Prototipado de pipelines multilingues en investigacion: sirve como base para experimentos de reduccion de vocabulario y comparacion de calidad frente al modelo original.
+- Resumen de texto en chino: el modelo puede emplearse como bloque de resumen dentro de un pipeline mayor cuando el presupuesto de memoria es restrictivo.
+- Traduccion de contenidos para SEO o marketing en chino: con latencia baja al haber menos tokens en el vocabulario, la codificacion y decodificacion son mas rapidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de tamano (reduccion de vocabulario del 86,90% y de parametros del 36,42%), sin evaluaciones de BLEU, MMLU ni otras tareas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,6-2,0 GB para los pesos; en fp16 alrededor de 0,8-1,0 GB.
-- Cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 y similares con holgura.
-- GPU recomendadas para produccion: T4, L4, A10G o A100 para alto throughput; cualquier GPU con al menos 4 GB de VRAM es suficiente.
-- Despliegue compatible con transformers, Text Generation Inference (TGI) y vLLM; llama.cpp y Ollama no tienen soporte nativo documentado para mBART.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en precisión completa (fp32) para los pesos safetensors, mas memoria adicional para el estado de la atencion y los activos; inferior en fp16 o bf16.
+- GPU recomendadas: A100, H100, L4, T4, RTX 4090, RTX 3090 para cargas de produccion; el modelo cabe tambien en GPU de consumo como RTX 3060 (12 GB) o RTX 4060 Ti (16 GB).
+- Cabe en GPU consumer: si, en la mayoria de GPU consumer con 8 GB o mas.
+- Opciones de despliegue: libreria transformers (carga directa con `AutoModel` y `AutoTokenizer`), vLLM, TGI, y conversion a GGUF para llama.cpp u Ollama si se requiere.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| alphaedge-ai/mbart-large-50-zho-32768 | 388 M (card) / 489 M (Hub) | no disponible | chino | MIT | Hugging Face |
-| facebook/mbart-large-50 | 611 M | 1024 tokens | 50 idiomas | MIT | Hugging Face |
-| facebook/mbart-large-50-many-to-many-mmt | 611 M | 1024 tokens | 50 idiomas | MIT | Hugging Face |
-| Helsinki-NLP/opus-mt-zh-en | no disponible | no disponible | chino-ingles | CC-BY-4.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| alphaedge-ai/mbart-large-50-zho-32768 | 388.411.392 | no disponible | MIT | Hugging Face |
+| facebook/mbart-large-50 | 611.129.542 | no disponible | MIT | Hugging Face |
+| facebook/mbart-large-50-many-to-many-mmt | ~611 M | no disponible | MIT | Hugging Face |
+| facebook/nllb-200-distilled-600M | ~600 M | no disponible | CC-BY-NC 4.0 | Hugging Face |
 
-La ventaja principal frente al mBART original es el menor consumo de memoria y un vocabulario mas compacto para chino; la desventaja es la perdida de cobertura multilingue y la ausencia de evaluaciones publicadas que confirmen la calidad de traduccion tras el recorte.
+Frente al mBART-50 original, esta version reduce el tamano un 36,44 % y el vocabulario un 86,90 %, a cambio de un posible peor rendimiento fuera del chino. El modelo distilado de NLLB-200 (600 M) es una alternativa de tamano similar pero con licencia no comercial para su uso, a diferencia de la licencia MIT de esta version.
 
 ## Limitaciones y advertencias
 
-- El recorte de vocabulario elimina tokens no frecuentes en chino, por lo que el rendimiento en otros idiomas puede degradarse de forma significativa.
-- No hay benchmarks publicados que validen la calidad de traduccion frente al modelo original.
-- Existe discrepancia entre el numero de parametros de la model card (388 M) y los metadatos del Hub (489 M); conviene verificar el tamano real antes de planificar recursos.
-- El mBART base tiende a la alucinacion en generacion libre; se recomienda validacion humana en produccion.
-- La longitud de contexto no esta documentada en esta variante; se asume la del mBART original (1024 tokens), insuficiente para documentos largos.
-- La licencia MIT permite uso comercial, pero el modelo base y los datos de minado pueden tener condiciones adicionales que conviene revisar.
-- El modelo tiene muy poca adopcion (25 descargas, 0 likes) y no hay evidencia de uso en produccion.
-- No se documentan sesgos especificos, pero hereda los del corpus multilingue de mBART.
+- El modelo esta optimizado para chino; puede degradarse significativamente en otros idiomas porque se han eliminado tokens que no son frecuentes en el idioma seleccionado.
+- La reduccion de vocabulario incrementa el riesgo de errores en tokens poco frecuentes o fuera del dominio de chino.
+- Riesgo de alucinacion: como cualquier modelo seq2seq, puede generar traducciones plausibles pero incorrectas; conviene validar en dominios tecnicos.
+- No se dispone de datos sobre la longitud de contexto maxima; la arquitectura mBART-50 base suele soportar ventanas de 1024 tokens, pero no hay confirmacion en la informacion proporcionada.
+- La licencia MIT permite uso comercial; no obstante, el modelo base de Facebook mBART-50 tiene su propia licencia MIT, por lo que no se identifican restricciones adicionales.
+- No esta entrenado para tool calling, agentes ni tareas de codigo; no debe usarse en esos escenarios sin adaptacion.
+- El numero de descargas es bajo (44) y no hay valoraciones (0 likes), por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alphaedge-ai/mbart-large-50-zho-32768
 - Modelo base: https://huggingface.co/facebook/mbart-large-50
-- Dataset de minado: https://huggingface.co/datasets/lbourdois/fineweb-2-trimming
-- Blog sobre trimming: https://huggingface.co/blog/lbourdois/introduction-to-trimming
-- Articulo mBART: https://arxiv.org/abs/2008.00401
+- Paper de mBART: https://arxiv.org/abs/2008.00401
+- Blog de introduccion al trimming: https://huggingface.co/blog/lbourdois/introduction-to-trimming
+- Dataset de mineria: https://huggingface.co/datasets/lbourdois/fineweb-2-trimming
+- Imagen de estadisticas: https://raw.githubusercontent.com/lbourdois/blog/refs/heads/master/assets/images/Trimming/mbart-large-50-32768.png

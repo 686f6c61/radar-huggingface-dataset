@@ -44,7 +44,7 @@
     {
       "task": null,
       "dataset": "Terminal Bench 2.1",
-      "metric": "Mean pass@1 (%, 2 runs)",
+      "metric": "Mean pass@1 (%, 3 runs)",
       "value": 75.28
     }
   ],

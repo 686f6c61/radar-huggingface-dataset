@@ -2,99 +2,91 @@
 
 ## Resumen
 
-Phonon 31M (English) en ONNX es una exportación del modelo de síntesis de voz gradium/phonon-31m-en, publicada por Rasa. Se trata de un modelo text-to-speech de 31 millones de parámetros, diseñado para generar voz en inglés a 24 kHz en streaming sobre CPU, sin necesidad de GPU. La exportación mantiene la licencia Apache-2.0 del modelo original y añade una salida de alineamiento que permite obtener los tiempos de inicio y fin de cada palabra mientras se sintetiza el audio.
+Phonon 31M (English) en ONNX es una exportación a ONNX Runtime del modelo de text-to-speech `gradium/phonon-31m-en`, publicado por Rasa en el repositorio `rasa/phonon-31m-en-onnx`. No se trata de una conversión oficial de Gradium, sino de una exportación de terceros con licencia Apache-2.0 que añade dos capacidades sobre el modelo base: síntesis de voz en streaming por partes y marcas temporales de inicio y fin para cada palabra del texto sintetizado.
 
-El modelo está pensado para despliegues ligeros y de baja latencia: según la model card, en un Apple M5 Pro en fp32 el primer audio aparece 12 ms después de la llamada y el texto completo se genera a 16 veces el tiempo real. La exportación incluye dos grafos ONNX (el backbone con la cabeza de flujo y la cabeza de fin de habla, de 124 MB, y el decodificador de audio Mimi, de 42 MB), además de un runtime de referencia de unas 310 líneas que solo depende de ONNX Runtime, NumPy y Tokenizers.
+El modelo genera audio en inglés a 24 kHz y está pensado para ejecutarse enteramente en CPU, sin dependencias de PyTorch ni de Transformers: solo requiere ONNX Runtime, NumPy, tokenizers, safetensors y huggingface-hub. Con 31 millones de parámetros y un repositorio de 0,2 GB, la propuesta encaja en escenarios donde el coste y la portabilidad pesan más que la expresividad de modelos TTS de mayor tamaño.
 
-La relevancia de esta ficha radica en que ofrece una alternativa práctica a las exportaciones para Transformers.js: la de onnx-community fusiona la atención en un operador único y pierde la salida de tiempos por palabra, mientras que esta exportación la conserva a costa de una llamada por cada trama de 80 ms. Es, por tanto, una opción específica para aplicaciones que necesitan sincronizar texto y audio, como subtitulado, karaoke o interfaces conversacionales con resaltado de palabras.
+Su relevancia radica en la combinación de latencia baja (el autor reporta 5 ms hasta el primer audio y 33 veces tiempo real en un Apple M5 Pro) con alineación a nivel de palabra, un requisito habitual en subtitulado, doblaje, lectura asistida y sistemas de voz conversacionales que necesitan sincronizar eventos de interfaz con el habla generada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone autoregresivo, cabeza de flujo (flow head), cabeza de fin de habla y decodificador de audio Mimi; exportado a ONNX |
-| Parametros totales | 31 M (según el nombre del modelo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el runtime trocea textos largos en frases completas) |
-| Tipos de cuantizacion | fp32 en esta exportación; la variante de onnx-community ofrece variantes cuantizadas, pero no se detallan aquí |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Backbone autorregresivo sobre latentes (`flow_lm.onnx`) con 6 capas, 8 cabezas y dimensión de cabeza 64, más decodificador de audio neural `mimi_decoder.onnx` con estado de streaming; cada latente representa 80 ms de audio y se decodifica a 1920 muestras a 24 kHz |
+| Parámetros totales | 31M (denominación del modelo; el desglose por fichero no está detallado en la información disponible) |
+| Parámetros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | Prompt fijo de 125 posiciones de voz más los tokens de texto; los latentes se generan de uno en uno con caché KV persistente. No se documenta un límite explícito de tokens de texto, solo una regla de parada por EOS y un máximo de `ceil((t / 3 + 2) × 12.5)` frames para un texto de `t` tokens |
+| Tipos de cuantización | Pesos exportados en fp32 (`flow_lm.onnx` 124 MB, `mimi_decoder.onnx` 41 MB). No se listan versiones cuantizadas |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (onnx/flow_lm.onnx, onnx/mimi_decoder.onnx); tokenizer.json y phonon.json como artefactos auxiliares |
+| Formato de pesos | ONNX (`onnxruntime`) más `tokenizer.json`, safetensors para la carga de voces y un `phonon.json` con la configuración del runtime |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un TTS de 31 M de parámetros de Gradium. La exportación separa el sistema en dos grafos. flow_lm.onnx contiene el backbone, la cabeza de flujo y la cabeza de fin de habla: recibe input_ids, los frames de voz (voice, [1, n, 512]), el latent previo ([1, n, 32]), ruido gaussiano escalado por la raíz de la temperatura (0,3) y la caché key/value de seis capas con 8 cabezas de 64 dimensiones. Devuelve el siguiente latent, el latent en el espacio del decodificador, el logit de fin de habla, el alineamiento y la caché actualizada. La primera llamada procesa todo el prompt (125 posiciones de voz para las voces de Gradium, los tokens de texto y el id 4); las posteriores procesan una sola posición con id 6.
+La exportación divide la inferencia en dos grafos ONNX. `flow_lm.onnx` integra el backbone, la cabeza flow y la cabeza de fin de discurso (EOS). Respeta un esquema de tokens con posiciones especiales: el id 5 marca posiciones de voz, el id 4 marca la primera posición de audio y el id 6 marca la posición de latente. La primera llamada recibe el prompt completo (125 posiciones de voz, los tokens de texto y el id 4); cada llamada posterior añade una sola posición con id 6. La llamada devuelve `next_latent` (vector de 32 dimensiones), `audio_latent`, `eos_logit`, una señal `alignment` tomada de la atención de la capa 3, cabeza 0, y el nuevo caché KV `present.{0-5}.key` / `present.{0-5}.value` con forma `[1, 8, p + n, 64]`.
 
-mimi_decoder.onnx convierte latentes de audio ([1, f, 32]) en audio mono a 24 kHz ([1, 1, f × 1920]). Es causal y sin estado, de modo que un runtime en streaming decodifica cada bloque nuevo junto con hasta 32 latentes anteriores y conserva solo las muestras nuevas, con una relación señal-ruido de 43 dB respecto a decodificar todo el texto de una vez. El fin de habla se dispara en la primera trama cuyo eos_logit supera 4,0, más 3 tramas adicionales para textos de hasta 4 palabras y 1 trama más para textos más largos; un texto de t tokens genera como máximo ceil((t / 3 + 2) × 12,5) tramas.
+`mimi_decoder.onnx` convierte latentes en audio de 24 kHz con estado persistente entre llamadas (`state.*` como entrada y `next_state.*` como salida), de modo que cada invocación decodifica solo los latentes nuevos. La decodificación en streaming es equivalente a decodificar todos los latentes de una vez dentro del redondeo de float32, con una relación señal-ruido superior a 110 dB. El fin de discurso se decide con una regla heurística: parada tras el primer frame con `eos_logit` superior a 4.0, más 3 frames para textos de cuatro palabras o menos y 1 frame para textos más largos. El ruido gaussiano multiplicado por √0.3 se inyecta en la generación; con ceros la síntesis es determinista.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni el proceso de alineación (RLHF/DPO) del modelo original en la información proporcionada. La innovación destacable de esta exportación es la salida de alineamiento: la atención de la capa 3, cabeza 0, sigue el token de texto que se está pronunciando unas 3 tramas por delante del audio, y phonon_timing.py convierte esas filas en tiempos de palabra. El método proviene de blixt/phonon (Apache-2.0), donde se compara con alineamiento forzado mediante wav2vec2.
+La información proporcionada no detalla datos de entrenamiento del modelo base (composición del corpus, número de tokens, uso de RLHF o DPO). Las marcas temporales de palabra se obtienen sin cabeza dedicada: `phonon_timing.py` transforma las filas de atención de la capa 3, cabeza 0, que siguen el token que el modelo está pronunciando con un desfase aproximado de 3 frames respecto al audio de ese token.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a 24 kHz con salida en streaming: el audio se emite a medida que se genera, trama a trama de 80 ms.
-- Marcas de tiempo por palabra: inicio y fin de cada palabra, derivados de la atención de la capa 3, cabeza 0.
-- Selección de voz: load_voice() descarga voces inglesas del repositorio gradium/phonon-voices; la voz por defecto es "Hadley".
-- Troceado automático de textos largos en frases completas, como hace Transformers, y síntesis secuencial de los fragmentos.
-- Inferencia solo en CPU con ONNX Runtime, NumPy y Tokenizers; no requiere PyTorch ni Transformers.
-- Control de aleatoriedad mediante el vector de ruido (temperatura 0,3); pasar ceros produce una toma fija y determinista.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es un modelo estrictamente text-to-speech.
+- Síntesis de voz en inglés a 24 kHz, en mono, en formato float32.
+- Inferencia en streaming: el audio se emite por partes a medida que se generan los latentes, sin esperar a completar la frase.
+- Marcas temporales de inicio y fin por palabra (`start_s`, `end_s`) emitidas como eventos junto a los fragmentos de audio.
+- Ejecución exclusiva en CPU mediante ONNX Runtime, sin PyTorch ni Transformers.
+- Reutilización del caché de voz: el caché KV de las 125 posiciones de voz se calcula una vez por voz y se reutiliza para todos los textos.
+- Selección de voz mediante `load_voice()` (voz por defecto "Hadley") o identificadores de voz inglesa de `gradium/phonon-voices`, descargados de forma independiente.
+- Generación determinista opcional pasando ruido a ceros.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Subtitulado y karaoke automáticos: la salida de tiempos por palabra permite resaltar cada palabra sincronizada con el audio generado, sin necesidad de un alineador externo como wav2vec2.
-- Asistentes de voz en el navegador o en el edge: al ejecutarse solo en CPU con ONNX Runtime, puede integrarse en aplicaciones de escritorio o servidores sin GPU para leer respuestas de un chatbot.
-- Lectura de notificaciones y alertas: el arranque en 12 ms y la generación a 16 veces el tiempo real permiten sintetizar mensajes cortos casi instantáneamente en un Apple M5 Pro.
-- Accesibilidad: conversión de texto a voz para lectores de pantalla o interfaces para personas con discapacidad visual, con resaltado de la palabra que se está leyendo gracias a los tiempos de alineamiento.
-- Locución de contenido formativo: fragmentación en frases completas y streaming para narrar lecciones o artículos largos sin esperar a que se genere todo el audio.
-- Pruebas de voz en pipelines de CI: al no depender de PyTorch, el runtime de referencia se puede ejecutar en entornos ligeros para validar la síntesis y los tiempos de palabra en tests automatizados.
-- Sistemas de atención al cliente con respuesta hablada: integración en un backend que recibe texto y devuelve audio en streaming con marcas de tiempo para sincronizar la interfaz.
+- Atención al cliente con respuesta vocal inmediata: el streaming permite empezar a reproducir audio 5 ms después de la llamada en el hardware de referencia, lo que reduce la percepción de espera en agentes de voz sobre CPU y evita el coste de GPU en el borde.
+- Subtitulado y karaoke automático: los eventos de inicio y fin por palabra permiten resaltar el texto sincronizado con el audio sin un paso adicional de alineación forzada.
+- Doblaje y locución para vídeo: la generación de audio en partes facilita la integración con pipelines de edición donde el audio debe llegar en tiempo real al mezclador.
+- Lectura asistida y accesibilidad: el modelo cabe en un repositorio de 0,2 GB y corre en CPU, por lo que puede distribuirse dentro de aplicaciones de escritorio o móviles que lean contenido en inglés con resaltado de palabra.
+- Sistemas de megafonía y avisos dinámicos: con 33 veces tiempo real en M5 Pro, un único núcleo puede generar avisos de texto variable a demanda sin infraestructura de GPU.
+- Prototipado de interfaces conversacionales: al eliminar PyTorch y Transformers, el runtime se integra en servicios ligeros con dependencias mínimas (`onnxruntime`, `numpy`, `tokenizers`, `safetensors`, `huggingface-hub`).
+- Pruebas de regresión y evaluación de TTS: el modo determinista con ruido a ceros permite comparar salidas bit a bit dentro del redondeo de float32.
 
 ## Benchmarks y rendimiento
 
-La model card incluye comprobaciones de paridad entre el runtime ONNX y el modelo PyTorch de Transformers, con el mismo ruido para cada trama:
-
-| Texto | Tramas ONNX / PyTorch | Mayor diferencia de latent | Mayor diferencia de alineamiento | SNR de audio frente a la decodificación PyTorch |
-|---|---|---|---|---|
-| Hello! How can I help you today? | 39 / 39 | 5,2e-4 | 1,3e-5 | 68,4 dB |
-| Your balance is $1,234.56 as of 3 PM. | 70 / 70 | 8,5e-4 | 1,9e-4 | 64,2 dB |
-| Okay. | 16 / 16 | 1,4e-5 | 1,5e-6 | 83,1 dB |
-| I can move your appointment to Thursday at ten, … (19 palabras) | No disponible en el fragmento | No disponible | No disponible | No disponible |
-
-En cuanto a velocidad, la model card indica que en un Apple M5 Pro en fp32 la primera muestra de audio llega 12 ms después de la llamada y el texto completo se genera a 16 veces el tiempo real. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un modelo TTS.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento aportados por el autor son de inferencia en CPU: en un Apple M5 Pro, el primer audio llega 5 ms después de la llamada y la velocidad es de 33 veces tiempo real. No hay cifras de MOS, WER ni comparativas con otros modelos TTS.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está pensado para CPU. Los grafos suman 166 MB en fp32 (124 MB + 42 MB), por lo que la memoria RAM necesaria es moderada.
-- GPU recomendadas: no aplica; el diseño es para CPU. No se documentan requisitos de GPU en la información disponible.
-- Cabe en cualquier CPU de consumo moderna; la referencia medida es un Apple M5 Pro.
-- Opciones de despliegue: ONNX Runtime con el runtime de referencia phonon_onnx.py (310 líneas), más NumPy, Tokenizers, safetensors y huggingface_hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este modelo TTS.
-- Latencia y throughput: 12 ms hasta el primer audio y 16× tiempo real en un Apple M5 Pro en fp32; el decodificador Mimi en streaming logra 43 dB de SNR frente a la decodificación completa.
+- VRAM estimada: no aplica para el modo documentado; el modelo está pensado para CPU. Los pesos suman unos 165 MB en fp32 (124 MB `flow_lm.onnx` + 41 MB `mimi_decoder.onnx`), más el tokenizador, la configuración y el caché KV.
+- GPU recomendadas: no se documenta una ruta GPU; el autor valida el modelo en CPU.
+- Cabe en hardware de consumo: sí, en CPU de consumo; el autor reporta 33 veces tiempo real en un Apple M5 Pro. No se aportan datos para otras CPU.
+- Opciones de despliegue: ONNX Runtime con el runtime propio `phonon_onnx.py` y `phonon_timing.py` (o copiando ambos ficheros a otro proyecto uv y añadiendo las dependencias con `uv add`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 5 ms hasta el primer audio y 33x tiempo real en Apple M5 Pro según el autor; sin datos para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Tiempos por palabra |
-|---|---|---|---|---|---|---|
-| rasa/phonon-31m-en-onnx | 31 M | No disponible | Inglés | Apache-2.0 | ONNX (fp32) | Sí |
-| onnx-community/phonon-31m-en-ONNX | 31 M | No disponible | Inglés | Apache-2.0 (heredada del modelo base) | ONNX con variantes cuantizadas | No (atención fusionada) |
-| gradium/phonon-31m-en | 31 M | No disponible | Inglés | Apache-2.0 | Pesos originales (no detallado) | No documentado en esta ficha |
+| Modelo | Parámetros | Contexto / streaming | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `rasa/phonon-31m-en-onnx` | 31M | Streaming por latentes de 80 ms, marcas de palabra | 5 ms al primer audio y 33x RT en Apple M5 Pro (CPU) | Apache-2.0 | ONNX en Hugging Face |
+| `gradium/phonon-31m-en` | 31M | Modelo base; el export añade streaming y marcas de palabra | No disponible en esta ficha | Apache-2.0 | Hugging Face (modelo base) |
+| Otras alternativas TTS en inglés | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La diferencia principal frente a la conversión de onnx-community es la presencia de la salida de alineamiento y el esquema de una llamada por trama de 80 ms, a cambio de renunciar a las variantes cuantizadas. No se dispone de datos de benchmarks comparativos entre ambos en la información proporcionada.
+La información proporcionada no incluye otros modelos comparables de la misma categoría; la única referencia directa es el modelo base `gradium/phonon-31m-en`, del que esta exportación deriva.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- Es un modelo TTS: no realiza razonamiento, tool calling ni generación de texto; no debe evaluarse con benchmarks de LLM.
-- La exportación no la hizo Gradium, sino Rasa; la calidad y el mantenimiento dependen de Rasa.
-- Las voces no se incluyen en el repositorio: load_voice() las descarga de gradium/phonon-voices, lo que introduce una dependencia de red en el primer uso.
-- La salida de tiempos por palabra depende de una heurística de atención (capa 3, cabeza 0) y de reglas de silencio; puede desviarse en textos con números, moneda o puntuación compleja, aunque la paridad medida es alta.
-- El fin de habla usa un umbral fijo (eos_logit > 4,0) y reglas de tramas adicionales; textos muy cortos o muy largos pueden requerir ajuste.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de las voces descargadas de gradium/phonon-voices, que no se detallan aquí.
-- No se documentan sesgos concretos del modelo en la información disponible; al ser un TTS entrenado presumiblemente con voz inglesa, puede reflejar sesgos acentuales o de prosodia del corpus original.
+- Solo soporta inglés (`en`); no hay soporte multilingüe documentado.
+- Es una exportación de terceros (Rasa), no oficial de Gradium; la fidelidad frente al modelo base se respalda con el script de comprobación incluido en `export/`, pero no hay garantía de soporte por parte del autor original.
+- Las voces no están incluidas en el repositorio: `load_voice()` descarga de `gradium/phonon-voices`, lo que introduce una dependencia de red en el primer uso y requiere revisar la licencia de las voces por separado.
+- La parada de la síntesis depende de una heurística sobre `eos_logit` (umbral 4.0 más un número fijo de frames), por lo que textos muy cortos o muy largos pueden requerir ajuste.
+- Las marcas temporales se derivan de la atención de una capa y cabeza concretas (capa 3, cabeza 0) y de un desfase aproximado de 3 frames; son aproximadas y no se reporta su error frente a una alineación de referencia.
+- No hay datos publicados de calidad subjetiva (MOS) ni de inteligibilidad (WER), ni evaluación de sesgos o de riesgo de alucinación en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de las voces externas y de cualquier dato de entrenamiento del modelo base, no detallados aquí.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción por parte de la comunidad.
+- Todos los pesos se distribuyen en fp32; no se ofrecen variantes cuantizadas, lo que limita la reducción de huella si se necesita.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rasa/phonon-31m-en-onnx
+- Repositorio Hugging Face: https://huggingface.co/rasa/phonon-31m-en-onnx
 - Modelo base: https://huggingface.co/gradium/phonon-31m-en
-- Voces de Gradium: https://huggingface.co/gradium/phonon-voices
-- Conversión para Transformers.js: https://huggingface.co/onnx-community/phonon-31m-en-ONNX
-- Implementación del método de tiempos por palabra: https://github.com/blixt/phonon
+- Voces: https://huggingface.co/gradium/phonon-voices
+- Documentación de uv: https://docs.astral.sh/uv/

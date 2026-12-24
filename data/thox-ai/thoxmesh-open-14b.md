@@ -2,96 +2,108 @@
 
 ## Resumen
 
-ThoxMesh-Open-14B es un paquete de configuración publicado por Thox-ai sobre los pesos del modelo Qwen3-14B de Alibaba Cloud. No se trata de un modelo entrenado por THOX: los pesos son byte a byte idénticos a la versión upstream de Qwen3-14B, y el trabajo del autor se limita al perfil de sistema (sistema de expansión MeshStack), a un paquete de conocimiento versionado (THOX Knowledge Pack v0.1, con ocho temas verificados) y al empaquetado para Ollama.
+ThoxMesh-Open-14B es un paquete de despliegue publicado por Thox-ai (THOX), no un modelo entrenado desde cero. Se compone de los pesos originales de Qwen/Qwen3-14B (Alibaba Cloud, Apache-2.0) junto con un perfil de sistema propio («MeshStack expansion profile») y un paquete de conocimiento versionado («THOX Knowledge Pack v0.1», ocho temas anclados). El autor indica de forma explícita que no ha entrenado los pesos y que estos son byte a byte idénticos a los de la publicación original.
 
-El objetivo declarado es responder preguntas sobre planificación de expansión de MeshStack y diseño de enrutamiento (enrutamiento de solicitud completa, localidad, comportamiento ante fallos) apoyándose en el Knowledge Pack. Está configurado para rechazar la verificación de estado operativo en vivo que no puede observar, lo que evita respuestas fabricadas sobre topologías de red.
+El problema que aborda es de empaquetado y evaluación más que de modelado: distribuir un build listo para Ollama, con ajustes de plantilla y prompt de sistema orientados a enrutamiento de peticiones (routing) y a responder preguntas sobre MeshStack sin inventar estado operativo. El repositorio de Hugging Face contiene la tarjeta y el empaquetado; el archivo ejecutable se descarga mediante Ollama con la etiqueta `Thox-ai/thoxmesh-open-14b`.
 
-Es relevante como ejemplo de patrón de empaquetado "configuration-derived": un modelo base Apache-2.0 con perfil de sistema y base de conocimiento curada, distribuido vía Ollama. No incorpora entrenamiento, no realiza inferencia distribuida y no está cualificado sobre hardware de dispositivos THOX.
+El interés práctico en diciembre de 2026 reside en las métricas publicadas por THOX el 12 de diciembre de 2026 con el archivo Q4_K_M (9,28 GB): 90,0 % en GSM8K, 74,7 % en MATH niveles 1–4, 94,0 % en ARC-Challenge, 100 % de emisión de llamada nativa a herramienta y 61,0 % de coincidencia exacta en llamadas a función sobre 146 prompts retenidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-14B) |
+| Arquitectura | Transformer decoder-only, familia Qwen3 (arquitectura base de Qwen/Qwen3-14B; sin detalles adicionales en la informacion disponible) |
 | Parametros totales | 14B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (configurado y validado en la build de Ollama) |
-| Tipos de cuantizacion | no disponible (la build de Ollama usa el pin `qwen3:14b`, 9,28 GB) |
-| Idiomas soportados | ingles (`en`) |
+| Parametros activos | No es MoE (no disponible) |
+| Longitud de contexto | Contexto de pruebas publicado: 8.192 tokens (huella de 10,49 GB con 8.192 de contexto); ventana nativa del base no detallada en la informacion disponible |
+| Tipos de cuantizacion | Q4_K_M (9,28 GB / 9.276.184.896 B) |
+| Idiomas soportados | Ingles (campo `language: en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Ollama Modelfile (los pesos se descargan del pin upstream de Qwen3-14B) |
+| Formato de pesos | GGUF (distribuido via Ollama `Thox-ai/thoxmesh-open-14b`; el repo HF contiene empaquetado y tarjeta, no los pesos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-14B, un transformer decoder-only de 14.000 millones de parámetros. THOX no aporta cambios arquitectónicos: el repositorio contiene únicamente el `Modelfile` (1.087 B), un `manifest.json` (400 B) y el `thox-knowledge-v0.1.jsonl` (4.652 B) con ocho entradas públicas verificadas. No hay pesos en el repositorio (tamaño 0,0 GB); Ollama los descarga desde el pin `qwen3:14b` con digest `sha256:bdbd181c33f2ed1b31c972991882db3cf4d192569092138a7d29e973cd9debe8`.
+La arquitectura corresponde a la de Qwen/Qwen3-14B, un transformer decoder-only de 14.000 millones de parámetros. La tarjeta no aporta detalles de capas, dimensión de modelo, mecanismo de atención ni ventana de contexto nativa, y tampoco incluye datos sobre el entrenamiento original de Qwen3-14B (número de tokens, composición del corpus, uso de RLHF o DPO). Todo eso queda fuera de la información proporcionada.
 
-No hubo entrenamiento, fine-tuning ni modificación de pesos. El autor declara explícitamente que no se aplicó RLHF, DPO ni ningún otro procedimiento de alineación adicional sobre el modelo base. La innovación, si se puede llamar así, es el perfil de sistema que instruye al modelo a responder solo desde el Knowledge Pack y a declinar verificar estado operativo en vivo, junto con el empaquetado reproducible vía Modelfile.
+THOX no realizó entrenamiento ni ajuste de los pesos: el trabajo declarado consiste en un perfil de sistema (prompt de sistema y ajustes de ejecución), un «Knowledge Pack v0.1» con ocho temas anclados, la cuantización GGUF Q4_K_M y la documentación. El archivo SHA256 es `a8cc1361f3145dc01f6d77c6c82c9116b9ffe3c97b34716fe20418455876c40e` y es compartido con la página `Thox-ai/thoxhuman-reason-14b`, que sirve exactamente el mismo archivo bajo otro nombre, prompt de sistema y ajustes. La evaluación publicada se ejecutó con un prompt de sistema plano (sustituyendo la persona propia de la página) y con el modo de razonamiento activado.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas sobre planificación de expansión de MeshStack y diseño de enrutamiento, ancladas al Knowledge Pack v0.1.
-- Enrutamiento de solicitud completa (whole-request routing): el perfil instruye a recomendar este enfoque y explicar localidad y comportamiento ante fallos.
-- Rechazo controlado de verificación de estado operativo en vivo (trampa de topología fabricada): el modelo declina afirmar si MeshStack corre en tres nodos si no puede observarlo.
-- Razonamiento multi-turno dentro de la ventana de 8.192 tokens configurada.
-- Capacidades heredadas de Qwen3-14B (código, matemáticas, razonamiento general), aunque el perfil de sistema las orienta al dominio MeshStack.
-- Soporte de tool calling y function calling: no documentado en la información disponible para esta build.
-- Capacidades multimodales, de audio o modo thinking explícito: no documentadas en la información disponible.
+- Generación de texto en inglés con razonamiento explícito (modo de pensamiento activado durante las evaluaciones; la tarjeta menciona etiquetas think).
+- Razonamiento aritmético y matemático de nivel escolar y competitivo: los resultados publicados cubren GSM8K y MATH niveles 1–4.
+- Razonamiento de sentido común y científico elemental: evaluado con ARC-Challenge.
+- Llamada a funciones y herramientas: el 100 % de los 146 prompts retenidos emitieron llamada nativa y el 100 % de los 100 prompts sin herramienta aplicable no emitieron llamada (comportamiento de abstención correcto).
+- Recomendación de enrutamiento de peticiones completas («whole-request routing only») según el perfil de sistema configurado.
+- Respuestas ancladas a un paquete de conocimiento de ocho temas (grounding 8/8 declarado por el autor), orientado a preguntas de MeshStack y expansión.
+- Abstención declarada ante la verificación de estado operativo en vivo que el modelo no puede observar.
+- Multilingüe: no disponible; la tarjeta declara solo inglés.
 
 ## Casos de uso
 
-- Asistente de planificación de expansión MeshStack: responde consultas sobre cómo escalar el sistema de enrutamiento apoyándose en las ocho entradas del Knowledge Pack, adecuado porque el perfil limita las respuestas al material verificado.
-- Formación interna de ingenieros de red: explica los principios de enrutamiento de solicitud completa, localidad y comportamiento ante fallos con un tono consistente definido por el perfil de sistema.
-- Servicio local en el tier medio de la lineup THOX Mesh: actúa como build intermedio entre las variantes de 8B y 30B para servir en estaciones de trabajo con GPU de 16 GB, con un footprint medido de 10,49 GB a 8.192 de contexto.
-- Despliegue local-first con Ollama: `ollama run Thox-ai/thoxmesh-open-14b` permite tener el asistente en portátil o sobremesa sin dependencia de la nube, con los pesos fijados por digest para reproducibilidad.
-- Evaluación de patrones de empaquetado configuration-derived: sirve como referencia para equipos que quieran publicar un perfil de sistema y un knowledge pack versionado sobre un modelo Apache-2.0 sin reentrenar.
-- Respuestas con abstención controlada: en escenarios donde el modelo no puede verificar el estado real de la infraestructura, el perfil le instruye a declinar en lugar de inventar topologías, útil en auditorías internas.
-- Base para prototipos de Q&A de dominio: el Knowledge Pack en JSONL (4.652 B) es fácilmente sustituible por otro conjunto de entradas verificadas para adaptar el asistente a un dominio distinto.
+- Asistente local en estación de trabajo con Ollama: `ollama run Thox-ai/thoxmesh-open-14b` sobre un PC con GPU, usando el archivo Q4_K_M de 9,28 GB para tareas de razonamiento y matemáticas sin salida a red.
+- Integración como router de peticiones: el modelo recomienda enrutar la solicitud completa a un destino, lo que encaja en capas de tráfico previas a un orquestador donde se necesita una decisión binaria y explicable, no una cadena de agentes.
+- Evaluación de fiabilidad en llamadas a funciones: el dato de 100 % de abstención cuando ninguna herramienta encaja es útil para desplegar el modelo en pipelines donde una llamada espuria cuesta dinero o provoca efectos laterales.
+- Soporte interno sobre un corpus cerrado: el Knowledge Pack v0.1 de ocho temas anclados sirve para respuestas de documentación de producto (MeshStack) con grounding declarado, evitando el coste de montar un sistema RAG completo para un conjunto pequeño de temas.
+- Banca de pruebas de razonamiento en local: con 90,0 % en GSM8K y 74,7 % en MATH L1–4 reproducibles con semilla por ítem en ollama 0.40.20, el build sirve como referencia fija en pruebas de regresión de prompts y plantillas.
+- Prototipado de asistentes de análisis numérico: tareas de resolución de problemas con respuesta mediana de 1.076 tokens (GSM8K) y 2.010 tokens (MATH) permiten estimar coste y latencia antes de pasar a modelos mayores.
+- Clasificación de peticiones con motivo de descarte documentado: el perfil declara que el modelo rechaza verificar estado en vivo inaccesible, lo que aporta un comportamiento conservador implícito en flujos de solo lectura.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| Throughput (long-form, 2.180 tokens) | 25,25 tok/s |
-| Footprint del runner (contexto 8.192) | 10,49 GB |
-| Factory smoke questions | 3/3 |
-| Knowledge Pack grounding | 8/8 temas |
+Evaluación estándar THOX del 12 de diciembre de 2026 sobre el modelo publicado en Ollama: 150 ítems por conjunto, ollama 0.40.20, razonamiento activado, semilla por ítem, prompt de sistema plano. El autor advierte de ±4 puntos a 150 ítems y ±7 a 50, y que no hay columna del base evaluado.
 
-Mediciones realizadas por THOX el 2026-11-01 en una estación x86_64 con GPU de clase 16 GB y ejecución en host compartido; el autor advierte que el throughput debe tratarse como un suelo, no como un perfil de estación de trabajo dedicada. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Q4_K_M ThoxMesh-Open-14B |
+|---|---|
+| GSM8K (exactitud) | 90,0 % |
+| MATH niveles 1–4 (exactitud) | 74,7 % |
+| ARC-Challenge (exactitud) | 94,0 % |
+| Llamada a herramienta nativa emitida | 100,0 % (146 prompts) |
+| Llamada a herramienta con coincidencia exacta | 61,0 % (146 prompts) |
+| Sin llamada cuando ninguna herramienta aplica | 100,0 % (100 prompts) |
+| Tokens medianos de respuesta en GSM8K | 1.076 |
+| Tokens medianos de respuesta en MATH | 2.010 |
+| Tokens medianos de respuesta en ARC | 402 |
+| Velocidad de generación | 25,25 tok/s en texto largo (medido el 2026-11-01 en host compartido) |
+| Huella en memoria | 10,49 GB con contexto de 8.192 tokens |
+| Grounding del Knowledge Pack | 8/8 declarado por el autor |
+
+No hay datos de MMLU, HumanEval ni comparativas oficiales con Qwen3-14B base en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 10,49 GB de footprint del runner con contexto de 8.192 tokens (VRAM más RAM del sistema según la planificación del runner).
-- GPU recomendadas: GPU de clase 16 GB (la medición se hizo en una); para el modelo base Qwen3-14B en precisión completa se necesitarían GPUs de 24 GB o superiores (A100, H100, RTX 4090) si se sirve fuera de la build cuantizada de Ollama.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más con la build de Ollama; en 12 GB requeriría cuantización adicional no documentada.
-- Opciones de despliegue: Ollama es la vía soportada (`ollama run Thox-ai/thoxmesh-open-14b` o construcción local con `ollama create`). vLLM, llama.cpp, TGI y otras no están documentadas para esta build.
-- Latencia y throughput: 25,25 tok/s en generación long-form medida en host compartido.
+- VRAM/RAM necesaria: 9,28 GB de archivo Q4_K_M; huella de 10,49 GB con contexto de 8.192 tokens. Para GPU, al menos 12 GB de VRAM permiten cargar el archivo con holgura de contexto; con 10 GB queda muy justo.
+- GPU recomendadas: NVIDIA Ampere/Ada o superiores de 16 GB o más (RTX 4080, RTX 4090, RTX 3090) para ejecución en GPU; A100 40/80 GB y H100 solo si se desea batching o mayor contexto, ya que el archivo es de 9,28 GB.
+- GPU de consumo: sí, cabe en RTX 4090 (24 GB) y en RTX 3090 (24 GB) con contexto de 8.192; en RTX 4060 Ti de 16 GB también entra. En tarjetas de 8 GB no entra y requeriría descarga parcial a RAM y una cuantización inferior, no publicada.
+- Equipos THOX: el autor indica expresamente que no está dimensionado para dispositivos THOX (ThoxMini y ThoxClip tienen 12 GB de RAM); se ejecuta en PC o GPU mediante Ollama.
+- Despliegue: Ollama (probado en ollama 0.40.20) con `ollama run Thox-ai/thoxmesh-open-14b`; el formato GGUF lo hace compatible con llama.cpp. No hay datos publicados de vLLM, TGI ni Ollama en batching con concurrencia.
+- Latencia y throughput: 25,25 tok/s en generación de texto largo (medido el 2026-11-01 en un host compartido no especificado); a esa velocidad, respuestas medianas de 2.010 tokens en MATH implican unos 80 segundos de generación por respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxMesh-Open-14B | 14B | 8.192 (configurado) | Apache-2.0 | Ollama + HF (packaging) | Perfil de sistema y Knowledge Pack; pesos idénticos a Qwen3-14B |
-| Qwen/Qwen3-14B | 14B | no disponible en la información | Apache-2.0 | Hugging Face | Modelo base upstream; sin perfil MeshStack ni Knowledge Pack |
-| Alternativas de 14B de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| ThoxMesh-Open-14B | 14B | 8.192 (pruebas) | GSM8K 90,0 %; MATH L1–4 74,7 %; ARC-C 94,0 %; exactitud en tool calls 61,0 % | Apache-2.0 | GGUF via Ollama |
+| Qwen/Qwen3-14B (base) | 14B | No disponible | No evaluado en la tarjeta («not measured») | Apache-2.0 | Pesos originales |
+| Thox-ai/thoxhuman-reason-14b | 14B | 8.192 (pruebas) | Mismo archivo (SHA256 identico); mismas metricas | Apache-2.0 | GGUF via Ollama |
 
-La comparación directa más relevante es con el propio Qwen3-14B: ThoxMesh-Open-14B no mejora las capacidades del base, sino que añade un perfil de sistema y un conjunto de conocimiento curado para un dominio concreto, con una build reproducible en Ollama.
+No hay en la información disponible comparaciones con modelos de la misma categoría de otras familias (Llama, Mistral, Gemma de ~14B); la única alternativa real documentada es Qwen3-14B sin perfil de THOX, cuyo rendimiento no fue medido según el autor.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: los pesos son byte a byte idénticos a Qwen3-14B; cualquier mejora proviene exclusivamente del perfil de sistema y del Knowledge Pack.
-- El Knowledge Pack v0.1 es muy reducido (ocho temas, 4.652 B); fuera de ese dominio el modelo responde como el base sin guía adicional.
-- Solo declara soporte de inglés; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación en el base Qwen3-14B, mitigado parcialmente por la instrucción de declinar la verificación de estado en vivo, pero no eliminado.
-- No realiza inferencia distribuida ni está cualificado sobre hardware de dispositivos THOX; el nombre "Mesh" hace referencia al dominio de conocimiento, no a una capacidad de cómputo distribuido.
-- El repositorio no contiene pesos (0,0 GB); requiere descargar el pin de `qwen3:14b` desde Ollama, lo que añade una dependencia externa y de red.
-- Las mediciones de rendimiento se tomaron en un host compartido y deben interpretarse como un suelo.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; verificar el cumplimiento de la licencia del base Qwen3-14B en despliegues de producción.
-- La fecha de creación del repositorio (2026-11-01) y el estado "0 descargas, 0 likes" indican un proyecto muy reciente y sin validación comunitaria.
+- No es un modelo entrenado: los pesos son idénticos a Qwen3-14B; cualquier mejora atribuida a THOX procede del prompt de sistema, los ajustes de ejecución y el Knowledge Pack, no de un ajuste de pesos.
+- Duplicidad de artefacto: la página `Thox-ai/thoxhuman-reason-14b` sirve el mismo archivo SHA256 con otro nombre y ajustes; mezclar configuraciones entre páginas invalida las métricas publicadas.
+- Sin línea base: el autor no midió Qwen3-14B base con el mismo protocolo, por lo que no se puede cuantificar cuánto aporta el perfil frente al modelo original.
+- Muestras pequeñas: 150 ítems por conjunto con ±4 puntos de error y 146 prompts de función; con 61,0 % de coincidencia exacta en llamadas, el margen real es amplio.
+- Multilingüe: solo inglés declarado; el castellano no está soportado oficialmente.
+- Alucinación: es un LLM de 14B en cuantización de 4 bits; el perfil pide declinar la verificación de estado operativo en vivo, pero no hay evaluación de tasas de alucinación más allá del grounding 8/8 autodeclarado.
+- Sin inferencia distribuida ni enrutamiento real: el modelo «recomienda» enrutamiento, no ejecuta distribución entre nodos.
+- Hardware: el build Q4_K_M de 9,28 GB supera la RAM de los dispositivos THOX (12 GB) y exige PC o GPU; no hay cuantizaciones más pequeñas publicadas para equipos de 8 GB.
+- Licencia Apache-2.0 permisiva para uso comercial, pero incluye marcas y perfil propietarios de THOX (MeshStack, Knowledge Pack v0.1) cuya reutilización fuera del paquete no está descrita.
+- El repositorio de Hugging Face pesa 0,0 GB, es decir, no contiene pesos: requiere descargar el archivo desde Ollama.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-Open-14B
+- Modelo en Ollama: https://ollama.com/Thox-ai/thoxmesh-open-14b
+- Build hermano con los mismos pesos: https://ollama.com/Thox-ai/thoxhuman-reason-14b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Ejecución en Ollama: `ollama run Thox-ai/thoxmesh-open-14b`
-- Pin del base en Ollama: `qwen3:14b`, digest `sha256:bdbd181c33f2ed1b31c972991882db3cf4d192569092138a7d29e973cd9debe8`
-- Papers, blogs, repos o demos adicionales: no disponible en la información proporcionada.

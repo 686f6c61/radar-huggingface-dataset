@@ -2,85 +2,96 @@
 
 ## Resumen
 
-`ruslanmv/autoteach-gfootball-ball` es un clasificador de imagenes basado en PyTorch que determina en que tercio del campo se encuentra el balon (defensa, centro del campo o ataque) a partir de una captura de pantalla del videojuego Google Research Football. Lo desarrolla el usuario de Hugging Face ruslanmv dentro del proyecto BOT-MMORPG-AI, y se presenta explicitamente como un "mundo de prueba para desarrolladores" (developer test world), no como un modelo recomendado para produccion.
+`ruslanmv/autoteach-gfootball-ball` es un clasificador de imagen desarrollado por el usuario ruslanmv dentro del proyecto BOT-MMORPG-AI, orientado al juego de fútbol 3D Google Research Football. El modelo recibe una captura del partido y determina en qué tercio del campo está el balón desde la perspectiva del equipo propio, devolviendo una de tres etiquetas: `defence`, `midfield` o `attack`.
 
-El modelo resuelve una tarea concreta de percepcion visual para agentes de juego: dada una imagen del partido, devuelve una de tres etiquetas (`defence`, `midfield`, `attack`) desde la perspectiva del equipo propio. Su relevancia es metodologica: sirve como banco de pruebas para validar el pipeline de entrenamiento automatico Premium AutoTeach de BOT-MMORPG-AI, en el que las etiquetas se generan directamente desde el estado interno del juego (la posicion real del balon) sin anotacion humana.
+El modelo se ha entrenado con la herramienta AutoTeach (edición Premium) del propio proyecto BOT-MMORPG-AI, generando las etiquetas automáticamente a partir de la posición real del balón en el motor del juego, sin anotación humana. Se publica como un repositorio de PyTorch con licencia Apache-2.0 y pipeline `image-classification`, pero el repositorio ocupa 0.0 GB, no registra descargas ni "likes" y no incluye información sobre arquitectura, tamaño ni contexto en la información disponible.
 
-El repositorio ocupa 0.0 GB y no contiene informacion sobre arquitectura, numero de parametros ni longitud de contexto, por lo que los datos tecnicos disponibles son muy limitados.
+Su relevancia es acotada: sirve como pieza de percepción para agentes/bots que juegan a Google Research Football o para investigar entrenamiento de clasificadores de imagen con etiquetas generadas desde el simulador (aprendizaje autoetiquetado). Los resultados publicados en la model card son modestos pero verificables: 744 aciertos de 863 (86 %) y macro-F1 de 0.86 sobre tres partidos no vistos durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador de imagenes; framework PyTorch) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (libreria declarada: PyTorch) |
+| Arquitectura | No disponible (se indica `pytorch` como librería, pero no se especifica la red) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (modelo de clasificación de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (las salidas son etiquetas en inglés: `defence`, `midfield`, `attack`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No disponible (repositorio PyTorch, pero no se especifica safetensors, `.pt`, etc.) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura concreta del modelo (backbone, numero de capas, resolucion de entrada). La model card solo indica que se trata de un clasificador de imagenes en PyTorch con pipeline `image-classification` y tres clases de salida.
+No se ha publicado detalle de la arquitectura en la model card: solo se indica `library_name: pytorch` y `pipeline_tag: image-classification`. No hay información sobre número de parámetros, familia de red (CNN, ViT, híbrida) ni tamaño de entrada de imagen.
 
-El entrenamiento se realizo con el sistema Premium AutoTeach de BOT-MMORPG-AI. Las etiquetas provienen del propio juego: la posicion real del balon en el campo determina el tercio (defensa, centro del campo o ataque) y esa etiqueta se usa como supervision. No hubo etiquetado manual. La evaluacion se hizo sobre tres partidos nuevos que el modelo no habia visto durante el entrenamiento.
+El entrenamiento se realizado con la herramienta AutoTeach (edición Premium) de BOT-MMORPG-AI. Las etiquetas proceden del propio simulador de Google Research Football, que conoce la posición real del balón en cada fotograma; de esa posición se deriva el tercio de campo (`defence`, `midfield`, `attack`) desde el punto de vista del equipo controlado. No se especifica número de pasos, tamaño del dataset, uso de augmentation ni técnicas de regularización.
 
 ## Capacidades
 
-- Clasificacion de imagenes de partidos de Google Research Football en tres clases: `defence`, `midfield` y `attack`.
-- Generacion automatica de etiquetas a partir del estado del juego (AutoTeach), sin intervencion humana.
-- Inferencia sobre capturas de pantalla propias del usuario mediante la interfaz de BOT-MMORPG-AI (ModelHub, seccion Test worlds).
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes multi-paso ni capacidades multilingues.
-- No dispone de modo de razonamiento ni de etiquetas think.
+- Clasificación de imagen de capturas de Google Research Football en tres clases de tercio de campo: `defence`, `midfield`, `attack`.
+- Percepción para agentes/bots que juegan al título, integrable en un bucle de decisión (saber dónde está el balón para elegir acción).
+- Aprendizaje autoetiquetado: las etiquetas se obtienen del motor del juego, sin etiquetado manual, lo que facilita regenerate datos.
+- Sin capacidades de texto, tool calling, agentes multi-paso, visión general fuera del dominio del fútbol, ni audio.
+- Capacidades multilingües no disponibles (la salida son etiquetas en inglés).
 
 ## Casos de uso
 
-- Banco de pruebas del pipeline AutoTeach: validar que el sistema de etiquetado automatico de BOT-MMORPG-AI produce clasificadores utiles antes de aplicarlo a juegos o tareas mas complejas.
-- Investigacion sobre aprendizaje por refuerzo en Google Research Football: usar la salida de tercio de balon como caracteristica de estado para un agente que decide acciones ofensivas o defensivas.
-- Prototipado de bots para juegos deportivos: integrar el clasificador como modulo de percepcion que informa al bot de si el balon esta en zona propia, neutra o rival.
-- Analisis de partidas grabadas: procesar capturas de video de partidos para segmentar el juego por zonas del campo y estudiar patrones de posesion.
-- Docencia y demostracion de vision por computador aplicada a videojuegos: ejemplo reproducible de clasificacion de imagenes con etiquetas derivadas del entorno.
-- Evaluacion de robustez de modelos de vision en entornos 3D: medir el impacto de la camara que sigue al balon y de la miniatura del campo en el rendimiento de clasificacion.
+- Bot de fútbol en Google Research Football: usar el clasificador sobre cada captura del partido para decidir si el equipo debe defender, mantener posesión o atacar, dentro de un agente de control.
+- Dataset de percepción para entrenar una red de política: combinar la etiqueta del tercio de campo con recompensas del entorno para aprender políticas de alto nivel.
+- Investigación de autoetiquetado: usar AutoTeach para generar etiquetas desde el motor del juego y medir la calidad del clasificador con F1 por clase (aquí 0.88 en medio, 0.85 en defensa, 0.84 en ataque).
+- Validación de pipelines de visión en entornos 3D: probar cómo el seguimiento de cámara y el minimapa afectan a la clasificación de tercios de campo.
+- Análisis post-partido: clasificar secuencias de capturas para reconstruir la distribución temporal de posesión por tercios.
+- Prototipado rápido de agentes con BOT-MMORPG-AI: descargar el modelo desde ModelHub y probarlo sobre capturas propias mediante la opción "Try it".
+- Benchmark de referencia para modelos similares que clasifiquen posición de balón en fútbol simulado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre tres partidos nuevos no vistos en entrenamiento:
+Datos publicados en la model card sobre tres partidos nuevos no vistos durante el entrenamiento:
 
 | Clase | F1 |
 |---|---|
 | Midfield | 0.88 |
 | Defence | 0.85 |
 | Attack | 0.84 |
-| Global | 744 / 863 aciertos (86%), macro-F1 0.86 |
+| Global | 744/863 aciertos (86 %), macro-F1 0.86 |
+| Baseline aleatorio | 0.19 |
 
-Referencia aleatoria: 0.19. La model card senala que la mayoria de errores se concentran cerca de las lineas que separan dos tercios, y que las pistas principales para el modelo son la miniatura del campo y las marcas del cesped, ya que la camara sigue al balon.
+Nota del autor: la mayoría de errores se concentran en las fronteras entre dos tercios, porque la cámara sigue al balón y las pistas utilizadas son sobre todo el minimapa y las líneas del campo.
+
+No hay más benchmarks publicados (MMLU, HumanEval, GSM8K no aplican a este tipo de modelo).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamano del repositorio es 0.0 GB, lo que sugiere un modelo pequeno, pero no se confirma).
-- GPU recomendadas: no disponible; al ser un clasificador de imagenes pequeno es probable que funcione en CPU, aunque no hay datos publicados.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card solo menciona la integracion en BOT-MMORPG-AI (ModelHub, seccion Test worlds); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible (no se informa ni tamaño del modelo ni pesos).
+- GPU recomendadas: no disponible.
+- Inferencia en GPU de consumo: no confirmado; probablemente sí dada la naturaleza de clasificador de imagen, pero no hay datos en la información disponible.
+- Opciones de despliegue: no se indican exportaciones a GGUF, ONNX ni motores como vLLM, TGI, llama.cpp u Ollama; el uso descrito es a través de BOT-MMORPG-AI (ModelHub → Download models → Try it) y con PyTorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables publicados en la informacion disponible. Se trata de un clasificador especifico de un unico videojuego, sin alternativas documentadas en la model card ni en los metadatos del repositorio.
+No se han identificado en la información proporcionada modelos comparables en Hugging Face con la misma tarea (clasificación de tercio de campo en Google Research Football). Comparativa no disponible.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ruslanmv/autoteach-gfootball-ball | No disponible | No aplica | 86 % acierto; macro-F1 0.86 | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor lo etiqueta como "developer test world": no es un modelo recomendado para uso en produccion.
-- La tarea es muy restringida: solo clasifica el tercio del campo, no localiza el balon ni estima su posicion exacta.
-- Los errores se concentran en las fronteras entre tercios, donde la camara que sigue al balon y la miniatura del campo son las unicas pistas fiables.
-- El rendimiento se ha medido sobre solo tres partidos nuevos; la muestra es pequena y no hay validacion cruzada publicada.
-- No hay informacion sobre sesgos, alucinacion, idiomas ni cuantizacion.
-- La licencia Apache 2.0 permite uso comercial, pero el juego Google Research Football no se incluye en el repositorio y tiene su propia licencia (Apache-2.0 segun la model card).
-- No se documentan requisitos de hardware ni formatos de pesos alternativos, lo que dificulta su despliegue fuera del ecosistema BOT-MMORPG-AI.
+- Los errores se concentran en las fronteras entre tercios; la decisión depende fuertemente del minimapa y de las líneas del campo.
+- Es un modelo muy específico de dominio: no debe esperarse buen rendimiento fuera de capturas de Google Research Football.
+- No se especifica ni arquitectura ni tamaño: difícilmente auditable y complicado de reproducir.
+- El repositorio ocupa 0.0 GB y registra 0 descargas y 0 likes en la fecha de consulta; disponibilidad y soporte comunitario limitados.
+- Licencia Apache-2.0: permite uso comercial y modificación con atribución y aviso de cambios; conviene revisar el cumplimiento de las condiciones del juego (Google Research Football es Apache-2.0, pero no se incluye en este repo).
+- No se han publicado datos sobre sesgos, idioma o riesgos de alucinación; al ser un clasificador de imagen, el riesgo relevante es de mala clasificación, no de alucinación textual.
+- La model card incluye etiquetas think, lo que sugiere que el proyecto BOT-MMORPG-AI puede formular peticiones en formato conversacional, sin que esto afecte a la naturaleza de clasificador de imagen del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-gfootball-ball
-- Repositorio BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
-- Juego Google Research Football: https://github.com/google-research/football
+- Hugging Face: https://huggingface.co/ruslanmv/autoteach-gfootball-ball
+- Google Research Football: https://github.com/google-research/football
+- Proyecto BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
+- Vídeo de evidencia (referenciado en la model card): evidence.mp4
+- Imagen de ejemplo (referenciada en la model card): example.jpg

@@ -2,86 +2,93 @@
 
 ## Resumen
 
-d1-Omni-2B-oQ8e es una cuantización mixta del modelo multimodal LiquidAI/d1-Omni-2B, publicada por el usuario b2z. El checkpoint resultante ocupa 2,7 GB en disco (2,527 GiB de pesos lógicos) y emplea una combinación de cuantización afín de 8 bits con grupo de 64 y capas en BF16, con un promedio efectivo de 10,018 bits por peso. La cuantización se realizó con la herramienta oQ de oMLX (versión v0.8.6rc2), pensada para ejecución en Apple Silicon mediante MLX.
+d1-Omni-2B-oQ8e es una cuantizacion mixta del modelo multimodal LiquidAI/d1-Omni-2B, publicada por el usuario b2z el 14 de diciembre de 2026. El checkpoint original es un modelo omni (texto, vision y audio) de aproximadamente 2.167B parametros logicos, y esta version lo reempaqueta en formato MLX para su ejecucion en Apple Silicon con una precision efectiva media de 10.018 bits por peso.
 
-El modelo base es un modelo multimodal de aproximadamente 2.167 mil millones de parámetros lógicos, con componentes separados para lenguaje (1.868B), visión (0.189B) y audio (0.110B). La ficha se centra en esta versión cuantizada, orientada a despliegue en hardware Apple con memoria unificada, y no en el modelo original de LiquidAI.
+La cuantizacion se ha realizado con oQ (oMLX v0.8.9), una herramienta de cuantizacion de precision mixta que combina capas en 8 bits afines con grupo 64 y capas mantenidas en BF16. El resultado ocupa 2.527 GiB en disco (2.713 GB), con un 79,763 % de los pesos en 8 bits y un 20,237 % en BF16.
 
-La relevancia de esta publicación es acotada: se trata de un artefacto de cuantización con 13 descargas y sin métricas publicadas, útil únicamente como referencia para quienes necesiten ejecutar el modelo base en entornos MLX con menor huella de memoria. No sustituye a la model card del modelo original para conocer capacidades, entrenamiento o licencia.
+Su relevancia es practica: permite ejecutar un modelo omni de 2B en equipos con memoria unificada (portatiles y Mac mini con Apple Silicon) sin renunciar por completo a la precision en las capas mas sensibles, algo habitual en cuantizaciones uniformes de 8 o 4 bits. No obstante, la informacion publicada es escasa: no hay model card funcional, ni licencia declarada, ni datos de idiomas, benchmarks o pipeline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal con componentes de lenguaje, visión y audio; familia lfm3_omni) |
-| Parametros totales | 2.167B lógicos (1.868B lenguaje, 0.189B visión, 0.110B audio) |
+| Arquitectura | no disponible (tag de la libreria: lfm3_omni, modelo base LiquidAI/d1-Omni-2B) |
+| Parametros totales | 2.167B (pesos logicos; 1.868B en el modelo de lenguaje, 0.189B en vision, 0.110B en audio) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: afín 8 bits con grupo 64 (79,763% de pesos) y BF16 (20,237%); promedio efectivo 10,018 bits/peso |
+| Tipos de cuantizacion | 8 bits afines con grupo 64 (79,763 % de los pesos) y BF16 (20,237 %); precision efectiva media de 10,018 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería MLX, requiere custom_code) |
+| Formato de pesos | safetensors en formato MLX (libreria `mlx`, con `custom_code`) |
+
+Detalle del reparto de almacenamiento:
+
+| Componente | Pesos logicos | Almacenamiento |
+|---|---|---|
+| Modelo de lenguaje | 1.868B | 2.116 GB / 1.970 GiB |
+| Vision | 0.189B | 0.379 GB / 0.353 GiB |
+| Audio | 0.110B | 0.219 GB / 0.204 GiB |
+| Total | 2.167B | 2.713 GB / 2.527 GiB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base LiquidAI/d1-Omni-2B en la documentación proporcionada. La model card de esta versión cuantizada solo describe el proceso de cuantización: 1.728B de pesos se almacenan en formato afín de 8 bits con grupo de 64 (1,710 GiB, 8,50 bits/peso efectivos) y 0.439B en BF16 (0,817 GiB, 16,00 bits/peso). El desglose por componente indica 2,116 GB para el modelo de lenguaje, 0,379 GB para visión y 0,219 GB para audio.
+La informacion disponible no describe la arquitectura interna del modelo base LiquidAI/d1-Omni-2B. Los metadatos indican unicamente el tag `lfm3_omni`, que apunta a la familia omni de Liquid AI, y el desglose de parametros muestra tres componentes diferenciados: un modelo de lenguaje de 1.868B parametros logicos, un codificador de vision de 0.189B y un codificador de audio de 0.110B. El repositorio requiere `custom_code`, lo que implica que la carga depende de codigo personalizado incluido en el propio repositorio o en la libreria MLX.
 
-No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas específicas del modelo base. La cuantización mixta de oQ preserva en BF16 aproximadamente el 20% de los pesos, presumiblemente capas sensibles a la precisión, mientras que el resto se comprime a 8 bits.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo ajuste con RLHF o DPO, ni innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa u otras). La contribucion propia de esta ficha es la cuantizacion: oQ (oMLX v0.8.9) aplica cuantizacion de precision mixta que asigna 8 bits afines con grupo de 64 a la mayoria de tensores (1.728B pesos) y conserva en BF16 los 0.439B restantes, previsiblemente capas o modulos sensibles a la degradacion numerica. Esto contrasta con una cuantizacion uniforme a 8 bits, cuyo tamano seria menor pero con mayor riesgo de perdida de calidad.
 
 ## Capacidades
 
-- Procesamiento multimodal: el checkpoint incluye componentes separados de lenguaje, visión y audio, lo que indica soporte para entradas de texto, imagen y audio.
-- Generación de texto: capacidad inherente al componente de lenguaje de 1.868B de parámetros.
-- Comprensión de imágenes: componente de visión de 0.189B.
-- Procesamiento de audio: componente de audio de 0.110B.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generacion de texto en el componente de lenguaje (1.868B parametros).
+- Procesamiento visual y de audio por la presencia explicita de torres de vision (0.189B) y audio (0.110B), si bien la model card no documenta las tareas concretas soportadas (captioning, VQA, ASR, etc.).
+- Capacidad multimodal omni de forma nominal, segun el tag `lfm3_omni` y el modelo base.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Modo thinking, vision, audio, etc.: vision y audio presentes por arquitectura; modo thinking no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX y el tamaño de 2,7 GB permiten ejecutar el modelo en equipos con memoria unificada de 8 GB o superior, útil para prototipos de asistentes multimodales sin GPU dedicada.
-- Transcripción y análisis de audio en local: el componente de audio de 0.110B permite procesar clips de voz junto con instrucciones de texto, por ejemplo para resumir reuniones o generar notas a partir de grabaciones.
-- Descripción de imágenes en flujos de accesibilidad: el componente de visión puede generar texto alternativo o descripciones para catálogos y contenido visual en aplicaciones de escritorio.
-- Experimentación con cuantización mixta: sirve como referencia para investigadores que quieran comparar el impacto de oQ (8 bits afín más BF16 selectivo) frente a cuantizaciones uniformes en modelos multimodales pequeños.
-- Evaluación de pipelines MLX: útil para desarrolladores que integren modelos en aplicaciones Swift o Python con MLX y necesiten un checkpoint ligero para pruebas de integración.
-- Prototipado de asistentes multimodales en edge: con 2.167B de parámetros lógicos y 10 bits/peso efectivos, encaja en escenarios donde no hay conectividad o se requiere privacidad de datos, como análisis de documentos con imagen y voz en dispositivos personales.
+- Ejecucion local en Apple Silicon: el checkpoint esta en formato MLX y ocupa 2.527 GiB, por lo que se puede cargar en un Mac con 16 GB de memoria unificada (o incluso 8 GB con margen ajustado) usando `mlx-lm` o `mlx-vlm` segun el tipo de entrada, sin depender de CUDA.
+- Prototipado de asistentes multimodales en portatil: para experimentos de investigacion con entrada de texto, imagen y audio en un mismo flujo, el modelo ofrece las tres modalidades en un paquete de 2,7 GB, lo que permite iterar rapido en local.
+- Procesamiento de audio corto en local: la torre de audio de 0.110B permite abordar tareas de transcripcion o descripcion de clips en entornos sin GPU dedicada, siempre que se valide la tarea real soportada por el modelo base.
+- Evaluacion de calidad de cuantizacion mixta: este checkpoint sirve como referencia para comparar la precision efectiva de 10,018 bits/peso frente a cuantizaciones uniformes de 8 o 4 bits sobre el mismo modelo base, midiendo perplejidad o calidad de generacion.
+- Integracion en aplicaciones de escritorio para macOS: al ser un formato MLX nativo, se puede embeber en apps Swift/Python usando el runtime de Apple, con latencias razonables para un modelo de 2B.
+- Pipeline de clasificacion o descripcion de imagenes en local: el codificador de vision de 0.189B es pequeno y adecuado para tareas de etiquetado rapido en lotes pequenos sobre hardware consumer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta la distribucion de bits y el desglose de almacenamiento; no hay cifras de MMLU, HumanEval, GSM8K, MMMU ni de calidad tras cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: los pesos ocupan 2,527 GiB (2,713 GB); con overhead de ejecución MLX, se recomienda al menos 4-6 GB de memoria unificada.
-- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4) con memoria unificada; el formato MLX no está pensado para GPU NVIDIA.
-- Compatibilidad con GPU de consumo: sí, en Mac con 8 GB o más de memoria unificada; no aplica a RTX 4090 u otras GPU NVIDIA sin conversión previa.
-- Opciones de despliegue: MLX (librería nativa), mlx-lm y herramientas compatibles con MLX; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria: el checkpoint ocupa 2.527 GiB (2.713 GB) en disco; en inferencia, con overhead de cache KV y buffers, se estima un consumo de memoria unificado de entre 3,5 y 5 GB segun longitud de contexto, aunque no hay datos publicados que lo confirmen.
+- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra), ya que el formato es MLX. En GPUs NVIDIA no se ejecuta directamente sin reconvertir el formato.
+- Compatibilidad con GPU consumer: si, en cualquier Mac con al menos 8 GB de memoria unificada (16 GB recomendable para contexto amplio). En tarjetas dedicadas NVIDIA no es aplicable sin conversion previa a GGUF/safetensors estandar.
+- Opciones de despliegue: `mlx-lm` para el componente de texto, `mlx-vlm` o el cargador de oMLX para el modelo completo con vision y audio. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en este formato.
+- Latencia y throughput: no disponibles en la informacion. Como referencia cualitativa, un modelo de 2B en MLX con 10 bits/peso efectivos suele generar decenas de tokens por segundo en chips M-series, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| b2z/d1-Omni-2B-oQ8e | 2.167B lógicos (10,018 bits/peso) | no disponible | MLX safetensors | no disponible | Hugging Face, 13 descargas |
-| LiquidAI/d1-Omni-2B | ~2B (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
-| Otras cuantizaciones MLX de modelos ~2B | variable | no disponible | MLX | variable | Hugging Face |
+| b2z/d1-Omni-2B-oQ8e | 2.167B (10,018 bits/peso ef.) | no disponible | MLX safetensors | no disponible | Hugging Face, 50 descargas |
+| LiquidAI/d1-Omni-2B | ~2.167B | no disponible | safetensors | no disponible en esta ficha | Modelo base en Hugging Face |
+| Cuantizaciones uniformes 8-bit del mismo base | ~2.167B | no disponible | MLX/safetensors | depende del base | No verificadas en la informacion disponible |
 
-La comparación con alternativas concretas no está disponible en la información proporcionada. El único punto de referencia claro es el modelo base LiquidAI/d1-Omni-2B, del que esta versión deriva y que conserva la misma arquitectura multimodal con pesos comprimidos.
+La comparativa se limita al modelo base y a versiones cuantizadas del mismo; no se dispone de datos de benchmarks ni de modelos de tamano equivalente (por ejemplo, otros omni de 2B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; hay que consultar la licencia del modelo base LiquidAI/d1-Omni-2B antes de desplegarlo.
-- Idiomas no documentados: se desconoce qué lenguas soporta el modelo base.
-- Riesgo de alucinación: no cuantificado en la documentación; al tratarse de un modelo de ~2B, cabe esperar una tasa superior a la de modelos de mayor tamaño.
-- La cuantización mixta introduce pérdida de precisión en el 79,763% de los pesos (8 bits afín); puede degradar tareas sensibles como matemáticas o generación de código.
-- Requiere `custom_code` y la librería MLX: no es portable directamente a otros runtimes sin conversión.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia objetiva de rendimiento frente al modelo base.
-- Artefacto con muy baja adopción (13 descargas, 0 likes): no hay validación comunitaria ni informes de fallos.
-- El recuento de parámetros no está verificado según la propia ficha de Hugging Face.
+- Sesgos conocidos: no disponible; el modelo base no publica informacion sobre sesgos en esta ficha.
+- Riesgo de alucinacion: no evaluado. Ademas, la cuantizacion mixta puede introducir degradacion en tareas sensibles a la precision, sin datos publicados que la cuantifiquen.
+- Limitaciones de contexto e idioma: no disponible. No se especifica ventana de contexto ni idiomas soportados, lo que impide garantizar su uso en produccion multilingue.
+- Restricciones de licencia: la licencia no esta declarada en los metadatos ni en la model card. Antes de cualquier uso comercial debe verificarse la licencia del modelo base LiquidAI/d1-Omni-2B, que es la que rige la redistribucion.
+- Formato propietario de runtime: al ser MLX, el despliegue en servidores Linux con GPUs NVIDIA requiere conversion previa, con el riesgo de perdida de precision o de codigo personalizado (`custom_code`).
+- Repositorio con muy baja traccion: 50 descargas y 0 likes, sin model card descriptiva del modelo base ni pipeline declarado, lo que limita la trazabilidad y el soporte comunitario.
+- El recuento de parametros no esta verificado segun los metadatos; el tamano en disco (2,7 GB) debe tomarse como referencia mas fiable para planificar memoria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/b2z/d1-Omni-2B-oQ8e
+- Modelo en Hugging Face: https://huggingface.co/b2z/d1-Omni-2B-oQ8e
 - Modelo base: https://huggingface.co/LiquidAI/d1-Omni-2B
-- Herramienta oQ (oMLX): https://github.com/jundot/omlx
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

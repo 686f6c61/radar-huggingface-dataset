@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-MLX-8bit es una cuantizacion en 8 bits, en formato MLX, del modelo multimodal meta-models/Muse-Glimmer-30B, publicada por Xylolabs para su ejecucion en Apple Silicon. El repositorio corresponde a un checkpoint de tipo image-text-to-text, es decir, un modelo capaz de procesar imagenes junto con texto y generar respuestas conversacionales. La cuantizacion emplea cuantizacion afin de 8 bits con grupo de 64 (g=64) y normas, escalas y sesgos en BF16, lo que reduce el peso del checkpoint a 29,60 GB frente al modelo base en BF16.
+Muse-Glimmer-30B-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo multimodal meta-models/Muse-Glimmer-30B, publicada por Xylolabs el 4 de diciembre de 2026 y actualizada el 23 de diciembre del mismo ano. El modelo base es de tipo image-text-to-text, por lo que acepta imagenes y texto como entrada y genera texto como salida. La cuantizacion esta disenada para ejecutarse en Apple Silicon mediante la libreria MLX y su ecosistema mlx-lm.
 
-El modelo base pertenece a la familia Muse-Glimmer de meta-models y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en productos. La relevancia de esta ficha radica en que permite ejecutar un modelo de 30.000 millones de parametros en equipos Mac con memoria unificada de 48 GB o superior, manteniendo una fidelidad muy alta respecto al modelo original: la divergencia KL media frente a la referencia BF16 es de 0,001147 en WikiText-2 y la coincidencia top-1 del 98,63 %.
+La ficha tecnica del repositorio indica 586 descargas y 1 like en el momento de la consulta, con un tamano de repositorio de 29,6 GB. La cuantizacion emplea 8-bit affine con grupo de 64 y normas, escalas y sesgos en BF16, lo que mantiene una divergencia KL media de 0,001147 frente a la referencia BF16 en WikiText-2 y una tasa de coincidencia top-1 del 98,63 %. Existe una variante complementaria de 4 bits (OBS) publicada por el mismo autor.
 
-La ficha se centra en la version cuantizada de Xylolabs, pero conviene tener presente que el modelo original es propiedad de meta-models y que esta publicacion es una derivacion cuantizada. No se dispone de informacion publicada sobre la arquitectura interna, los datos de entrenamiento ni los idiomas soportados del modelo base en la informacion proporcionada.
+Su relevancia actual radica en que permite ejecutar un modelo de 30.000 millones de parametros en memoria unificada de Macs con 48 GB o mas, manteniendo una fidelidad numerica muy cercana al modelo de referencia. La licencia Apache 2.0 facilita el uso comercial, aunque la ausencia de documentacion sobre idiomas, arquitectura detallada y benchmarks de tareas limita la evaluacion completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal image-text-to-text; arquitectura interna no especificada) |
-| Parametros totales | 30B (segun el nombre del modelo base; recuento no verificado) |
+| Arquitectura | Transformer multimodal (image-text-to-text) para la familia muse_glimmer; detalles internos no disponibles |
+| Parametros totales | 30.000 millones (segun denominacion del modelo); recuento no verificado |
 | Parametros activos | no disponible |
 | Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8 bits (cuantizacion afin, grupo g=64, normas/escalas/sesgos en BF16); existe version 4 bits OBS del mismo autor |
+| Tipos de cuantizacion | 8-bit affin con grupo 64 (esta variante); variante de 4-bit OBS disponible; pesos BF16 en la referencia |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (libreria mlx) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (formato MLX); libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo base meta-models/Muse-Glimmer-30B en la informacion disponible. El pipeline declarado es image-text-to-text, lo que indica que el modelo acepta imagenes y texto como entrada y genera texto, pero no se especifica si emplea un transformer denso, una arquitectura mixta o un mecanismo de atencion concreto. Tampoco se detallan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base, meta-models/Muse-Glimmer-30B (referencia `1297fd7d`), sigue un diseno de transformer para tareas image-text-to-text y proporciona una ventana de contexto de 32K tokens. La model card no detalla el numero de capas, cabezas de atencion, dimension de embeddings ni si incorpora mecanismos adicionales como mezcla de expertos o atencion lineal; estos datos figuran como no disponibles.
 
-La innovacion tecnica documentada corresponde a la cuantizacion realizada por Xylolabs. Se trata de una cuantizacion afin de 8 bits con tamano de grupo 64, manteniendo normas, escalas y sesgos en BF16. El autor publica metricas de fidelidad frente a la referencia BF16: divergencia KL media de 0,001147 y coincidencia top-1 del 98,63 % en WikiText-2, y 0,001155 de KL con 98,68 % de top-1 en texto de prosa reservado. Como comparacion, la version 4 bits OBS del mismo autor presenta una KL de 0,019384 y un top-1 del 94,56 % en WikiText-2. El checkpoint ocupa 29,60 GB.
+La cuantizacion de Xylolabs aplica cuantizacion affin de 8 bits con grupo de 64, manteniendo normas, escalas y sesgos en BF16. Segun la model card, la fidelidad frente al modelo BF16 es alta: la divergencia KL media es 0,001147 en WikiText-2 y 0,001155 en prosa de retencion, con coincidencia top-1 del 98,63 % y 98,68 % respectivamente. Para comparar, la variante de 4 bits (OBS) del mismo autor obtiene una KL de 0,01938 en WikiText-2 con coincidencia top-1 del 94,56 %. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat.
-- Procesamiento de imagenes junto con texto (pipeline image-text-to-text), lo que habilita tareas de comprension visual.
-- Razonamiento multimodal a partir de la combinacion de entradas visuales y textuales.
-- Ejecucion local en Apple Silicon mediante la libreria MLX y mlx-lm.
-- No se dispone de informacion sobre soporte de tool calling, function calling, modo de razonamiento explicito, agentes multi-paso, audio u otras capacidades especiales.
+- Generacion de texto a partir de imagenes y texto (pipeline image-text-to-text).
+- Conversacion multi-turno (tag conversational).
+- Procesamiento de contexto de hasta 32K tokens en configuraciones de hardware documentadas.
+- Cuantizacion de 8 bits que preserva la fidelidad numerica del modelo BF16 (98,63 % de coincidencia top-1 en WikiText-2).
+- Ejecucion en Apple Silicon mediante MLX y mlx-lm.
+- No hay informacion disponible sobre tool calling, agentes, razonamiento multi-paso, codigo, matematicas, thinking mode, audio u otras capacidades especiales.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede ejecutarse con mlx-lm en equipos con 48 GB o mas de memoria unificada, gestionando conversaciones multi-turno con una ventana de contexto de 32K tokens, lo que resulta adecuado para usuarios que necesitan privacidad y no quieren depender de APIs externas.
-- Analisis de documentos con imagenes: al aceptar entradas image-text-to-text, puede utilizarse para extraer informacion de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos en un flujo conversacional.
-- Prototipado de aplicaciones multimodales en desarrollo: gracias a la licencia Apache 2.0 y a la disponibilidad del checkpoint en MLX, los equipos pueden integrar el modelo en pruebas de concepto de asistentes visuales sin costes de licencia.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye metricas de KL y top-1 frente a BF16, por lo que sirve como referencia para estudiar el impacto de la cuantizacion de 8 bits en un modelo de 30B antes de desplegarlo en produccion.
-- Generacion de descripciones y resumenes de contenido visual: puede emplearse para etiquetar o describir imagenes en flujos internos de catalogacion, siempre que se valide la calidad en el dominio concreto.
-- Investigacion en eficiencia de inferencia en hardware Apple: el checkpoint permite medir latencia y consumo de memoria de un modelo de 30B cuantizado en 8 bits sobre memoria unificada, comparando con la variante de 4 bits del mismo autor.
+- Asistente conversacional local en macOS: la cuantizacion de 8 bits en MLX permite ejecutar el modelo en Macs con 48 GB de memoria unificada, con hasta 32K tokens de contexto, sin depender de la nube y con fidelidad close al BF16.
+- Analisis de documentos con imagenes en equipos de desarrollo: el pipeline image-text-to-text admite preguntas sobre capturas, diagramas o paginas escaneadas junto a texto de contexto largo.
+- Prototipado de aplicaciones multimodales con exigencia de privacidad: al ejecutarse localmente en Apple Silicon, los datos no salen del dispositivo, lo que encaja en entornos sanitarios, legales o financieros con requisitos estrictos.
+- Evaluacion comparativa de cuantizaciones: para investigadores que desean medir el impacto de 8-bit affine frente a 4-bit OBS y BF16, el repositorio ofrece metricas KL y top-1 frente a la referencia.
+- Pipelines de investigacion con licencia permisiva: la licencia Apache 2.0 facilita la integracion en experimentos academicos y productos comerciales, siempre que se respete la atribucion.
+- Despliegue en Mac Studio con 128 o 256 GB: permite mantener el modelo en memoria con contexto completo de 32K para tareas de analisis documental o generacion extensa en flujos por lotes.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de la cuantizacion frente a la referencia BF16, no benchmarks de tareas estandar como MMLU o HumanEval.
+No se han publicado resultados de benchmarks en la informacion disponible (tipo MMLU, HumanEval o GSM8K). La unica metrica reportada es la fidelidad de la cuantizacion frente a la referencia BF16:
 
-| Metrica | Xylolabs MLX 8-bit | Xylolabs MLX 4-bit (OBS) |
-|---|---|---|
-| Tamano | 29,60 GB | 16,07 GB |
-| WikiText-2 KL | 0,001147 | 0,019384 |
-| WikiText-2 top-1 | 98,63 % | 94,56 % |
-| Held-out KL | 0,001155 | 0,019767 |
-| Held-out top-1 | 98,68 % | 94,45 % |
-
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Retencion KL | Retencion top-1 |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs MLX 8-bit (afinn g=64) | 29,60 GB | 0,001147 | 98,63 % | 0,001155 | 98,68 % |
+| Xylolabs MLX 4-bit (OBS) | 16,07 GB | 0,01938 | 94,56 % | 0,01977 | 94,45 % |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint ocupa 29,60 GB; la model card indica que cabe en equipos con 48 GB de memoria unificada o superior.
-- Equipos recomendados segun la model card: MacBook Pro o Mac mini con 48 GB, MacBook Pro o Mac Studio con 64 GB, Mac Studio con 128 GB y Mac Studio Ultra con 256 GB, todos con contexto de 32K.
-- No esta pensado para GPU NVIDIA ni para CUDA; el formato es MLX, orientado a Apple Silicon.
-- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate`), con integracion en el Model Zoo de Xylolabs.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM o memoria unificada estimada: 29,60 GB para el modelo cuantizado; la model card recomienda un minimo de 48 GB de memoria unificada.
+- Equipos documentados por el autor: MacBook Pro y Mac mini con 48 GB; MacBook Pro y Mac Studio con 64 GB; Mac Studio con 128 GB; Mac Studio Ultra con 256 GB. Todos con contexto de hasta 32K segun la tabla.
+- La cuantizacion es para Apple Silicon (MLX); no se documenta soporte en GPUs NVIDIA ni en consumer GPUs x86.
+- Opciones de despliegue: libreria MLX y mlx-lm (`mlx_lm.generate --model Xylolabs/Muse-Glimmer-30B-MLX-8bit --prompt ...`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/Muse-Glimmer-30B-MLX-8bit | 30B (no verificado) | 32K | MLX safetensors | Apache 2.0 | KL 0,001147 en WikiText-2 |
-| Xylolabs/Muse-Glimmer-30B-MLX-4bit | 30B (no verificado) | no disponible | MLX safetensors | Apache 2.0 | 16,07 GB, KL 0,019384 |
-| meta-models/Muse-Glimmer-30B | 30B (no verificado) | no disponible | no disponible | Apache 2.0 | Modelo base en BF16 |
+Dentro de la informacion disponible solo se puede comparar con la propia referencia y la variante de 4 bits del mismo autor:
 
-No se dispone de datos de rendimiento en tareas estandar para comparar con modelos de otros autores de tamano similar.
+| Modelo | Parametros | Contexto | Tasa top-1 (WikiText-2) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs MLX 8-bit | 30B (no verificado) | 32K | 98,63 % | Apache 2.0 | HF (29,6 GB) |
+| Xylolabs MLX 4-bit (OBS) | 30B (no verificado) | 32K | 94,56 % | Apache 2.0 | HF (16,07 GB) |
+| meta-models/Muse-Glimmer-30B (BF16) | 30B | 32K | Referencia | No disponible en la informacion | HF |
+
+No se dispone de datos de otros modelos comparables de la misma categoria (mismo tamano o misma tarea) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay informacion publicada sobre sesgos del modelo base ni sobre su comportamiento en dominios sensibles.
-- El riesgo de alucinacion no esta cuantificado; como en cualquier modelo generativo, las respuestas deben validarse en aplicaciones de produccion.
-- Los idiomas soportados no estan documentados, por lo que no se puede garantizar un rendimiento adecuado en castellano u otros idiomas sin evaluacion previa.
-- La cuantizacion de 8 bits introduce una degradacion pequena pero no nula frente a BF16 (KL de 0,001147 en WikiText-2); en tareas sensibles conviene comparar con el modelo base.
-- El checkpoint esta en formato MLX y requiere Apple Silicon; no es directamente utilizable en entornos CUDA sin conversion.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base meta-models/Muse-Glimmer-30B.
-- El recuento de parametros de 30B proviene del nombre del modelo y no ha sido verificado.
+- El recuento de parametros no esta verificado; no conviene inferir el tamano de los pesos ni la VRAM a partir de la denominacion del modelo.
+- La cuantizacion en MLX esta orientada a Apple Silicon; no se documenta funcionamiento en CUDA ni en otros backends.
+- La model card no detalla arquitectura interna, datos de entrenamiento, idiomas ni sesgos conocidos; cualquier despliegue en produccion deberia validar esos extremos con pruebas propias.
+- No hay benchmarks de tareas (razonamiento, codigo, matematicas) que permitan estimar el rendimiento real frente a modelos similares.
+- Al ser una cuantizacion, puede introducir degradacion en tareas sensibles a precision numerica aunque la KL sea baja.
+- La licencia Apache 2.0 permite uso comercial con atribucion, pero se recomienda verificar que el modelo base comparte dichos terminos.
+- La existencia de una variante de 4 bits del mismo autor sugiere que las preferencias de calidad/memoria conviene evaluarlas segun el dispositivo target.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-MLX-8bit
+- Repositorio del modelo en Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-MLX-8bit
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Version 4 bits: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-MLX-4bit
-- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-30b-mlx-8bit/
+- Variante de 4 bits: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-MLX-4bit
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-30b-mlx-8bit/
 - Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

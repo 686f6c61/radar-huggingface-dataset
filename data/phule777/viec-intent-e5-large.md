@@ -2,93 +2,116 @@
 
 ## Resumen
 
-`viec-intent-e5-large` es un clasificador de intenciones para mensajes de clientes de comercio electronico en vietnamita, con deteccion explicita de mensajes fuera de alcance (out-of-scope). Lo desarrolla el usuario de Hugging Face `phule777` y parte de `intfloat/multilingual-e5-large`, sobre el que se ha hecho un fine-tuning con una cabeza lineal de 12 clases: 10 intenciones soportadas y 2 clases de fuera de alcance (`ID-OOS`, relacionado con la tienda pero no soportado, y `OOD-OOS`, ajeno a la tienda).
+`viec-intent-e5-large` es un modelo de clasificación de intenciones (intent classification) con detección de fuera de alcance (out-of-scope, OOS) diseñado para mensajes de clientes de comercio electrónico en vietnamita. Lo desarrolla el usuario phule777 como un fine-tuning de `intfloat/multilingual-e5-large`, un encoder multilingüe de aproximadamente 560 millones de parámetros, al que se le añade una cabeza lineal de 12 clases: 10 intenciones de negocio soportadas y 2 clases OOS (`ID-OOS` para mensajes relacionados con la tienda pero fuera de las intenciones soportadas, y `OOD-OOS` para mensajes ajenos a la tienda).
 
-El modelo resuelve un problema clasico en atencion al cliente automatizada: distinguir entre intenciones conocidas y mensajes que deben derivarse o aclararse. Para ello incorpora una capa de calibracion (temperatura y umbral sobre la probabilidad agregada de las dos clases OOS) y un mecanismo de `ask_back` que, cuando la probabilidad de la mejor intencion es baja, sugiere ofrecer las tres mejores opciones en lugar de adivinar.
+Su relevancia radica en el diseño del rechazo: en lugar de forzar una de las 10 etiquetas ante cualquier entrada, el modelo calibra las probabilidades con una temperatura y aplica umbrales para decidir si el mensaje está fuera de alcance, y en caso contrario puede activar un modo `ask_back` que sugiere las tres intenciones más probables. Esto lo hace adecuado para enrutado de conversaciones en sistemas de atención al cliente donde las consultas no soportadas son frecuentes.
 
-Es relevante porque combina un encoder multilingue consolidado con un protocolo de evaluacion que agrupa por clusters de `ID-OOS` y temas de `OOD-OOS` en validacion cruzada, de modo que las metricas reflejan el comportamiento ante temas no vistos. El repositorio ocupa 2.3 GB y la licencia es MIT.
+El repositorio incluye además una variante combinada en la carpeta `combo-qwen3-8b/` que añade un adaptador LoRA sobre `Qwen/Qwen3-8B` junto al encoder, elevando la memoria necesaria de unos 2 GB a unos 19 GB a cambio de una mejora de 3 puntos en macro-F1 de tres vías. La licencia es MIT tanto para el modelo como para su modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (base `intfloat/multilingual-e5-large`) con cabeza lineal 1024 -> 12 |
-| Parametros totales | No disponible (el repo ocupa 2.3 GB; el encoder base no declara conteo en la informacion) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud maxima usada en entrenamiento) |
-| Tipos de cuantizacion | No disponible (entrenamiento en fp32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Vietnamita (`vi`) |
+| Arquitectura | Encoder transformer (`intfloat/multilingual-e5-large`) con cabeza lineal de clasificación (1024 -> 12); variante opcional con adaptador LoRA sobre Qwen3-8B |
+| Parámetros totales | No disponible de forma explícita; el modelo base e5-large ronda los 560 M y la cabeza añade 1024 x 12 pesos más sesgos |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (longitud máxima usada en entrenamiento) |
+| Tipos de cuantización | No disponible (entrenamiento en fp32; no se documentan cuantizaciones publicadas) |
+| Idiomas soportados | Vietnamita (`vi`); otros idiomas no probados |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (encoder), `head.pt` (cabeza lineal), `meta.json`, `parity.json`, script `intent_classifier.py` |
+| Formato de pesos | `safetensors` para el encoder y el tokenizer; `head.pt` para la cabeza lineal; `meta.json` y `parity.json` con metadatos y pruebas de paridad; script `intent_classifier.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer multilingue (`intfloat/multilingual-e5-large`) afinado como clasificador de secuencias. Sobre la representacion del encoder se aplica mean pooling y una cabeza lineal de 1024 a 12 clases. El texto se normaliza (NFC y espacios simples) y se le antepone el prefijo `query: `, coherente con el uso previsto del modelo base.
+El modelo parte de `intfloat/multilingual-e5-large`, un encoder transformer multilingüe, y aplica un fine-tuning supervisado con una cabeza lineal de 1024 a 12 clases sobre representaciones obtenidas mediante mean pooling, con el prefijo `query: ` añadido a cada texto normalizado (NFC, espacios simples). El entrenamiento usa entropía cruzada sobre las 12 clases, 8 épocas, precisión fp32 y longitud máxima de 128 tokens sobre un conjunto propio de 4.435 mensajes etiquetados en vietnamita.
 
-El entrenamiento usa entropia cruzada sobre las 12 clases, 8 epocas, precision fp32 y longitud maxima de 128 tokens. La temperatura (2.276) y los umbrales (0.1222 para OOS y 0.9137 para `ask_back`) se ajustan sobre predicciones out-of-fold y se guardan en `meta.json` junto con los resultados de validacion cruzada. La inferencia divide los logits por la temperatura, aplica softmax y decide: si la suma de probabilidades de `ID-OOS` y `OOD-OOS` es mayor o igual que 0.1222, la etiqueta es la mayor de esas dos clases; en caso contrario se elige la mejor de las 10 intenciones, y se activa `ask_back` si su probabilidad renormalizada baja de 0.9137.
+La innovación técnica principal está en la calibración posterior: los logits se dividen por una temperatura ajustada de 2,276 antes del softmax. Si la suma de probabilidades de `ID-OOS` y `OOD-OOS` alcanza o supera 0,1222, el mensaje se clasifica como fuera de alcance con la clase mayor de las dos; en caso contrario se elige la mejor de las 10 intenciones y se activa `ask_back` si la probabilidad renormalizada baja de 0,9137. La temperatura y los umbrales se ajustan sobre predicciones out-of-fold. La validación cruzada agrupa por clústeres `ID-OOS` y temas `OOD-OOS`, de modo que las métricas reportadas corresponden a temas no vistos durante el entrenamiento.
+
+La variante `combo-qwen3-8b/` añade un adaptador LoRA sobre Qwen3-8B: las probabilidades OOS son la media de ambos modelos y las 10 intenciones provienen de Qwen3-8B. Usa su propia temperatura (2,257) y umbrales (OOS 0,3357, ask-back 0,9537), que no deben reutilizarse con el modelo base.
 
 ## Capacidades
 
-- Clasificacion de mensajes de clientes en 10 intenciones de comercio electronico: `cancel_order`, `checking`, `contact_support`, `modify_order`, `payment`, `product_issue`, `promotion`, `purchase`, `return_refund` y `shipping`.
-- Deteccion de mensajes fuera de alcance en dos categorias: `ID-OOS` (relacionado con la tienda pero no soportado) y `OOD-OOS` (ajeno a la tienda).
-- Salida con probabilidades calibradas mediante temperatura, no solo la etiqueta.
-- Mecanismo `ask_back`: cuando la confianza en la mejor intencion es baja, la aplicacion puede ofrecer las tres mejores intenciones en lugar de asignar una.
-- Procesamiento de una sola frase en vietnamita, sin contexto conversacional previo.
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento; es un clasificador puro de texto.
+- Clasificación de intenciones en vietnamita sobre 10 etiquetas de comercio electrónico: `cancel_order`, `checking`, `contact_support`, `modify_order`, `payment`, `product_issue`, `promotion`, `purchase`, `return_refund` y `shipping`.
+- Detección de fuera de alcance en dos categorías: `ID-OOS` (relacionado con la tienda pero no soportado) y `OOD-OOS` (ajeno a la tienda).
+- Modo `ask_back` con sugerencia de las tres intenciones más probables cuando la confianza es baja.
+- Probabilidades calibradas mediante temperatura y umbrales ajustados sobre predicciones out-of-fold.
+- Clasificación de un único mensaje en vietnamita, sin contexto conversacional previo.
+- Variante combinada con Qwen3-8B (LoRA) para mejorar la precisión en intenciones a costa de mayor memoria.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito; no es un modelo generativo.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de atencion al cliente: el modelo asigna cada mensaje entrante a una de las 10 intenciones para dirigirlo al flujo o al equipo correcto, y marca como OOS los mensajes que no encajan en ningun flujo soportado.
-- Derivacion a agentes humanos: los mensajes clasificados como `ID-OOS` o `OOD-OOS` se envian a un operador o a un formulario generico, evitando que el bot responda fuera de su ambito.
-- Desambiguacion con `ask_back`: cuando la probabilidad de la intencion ganadora es inferior a 0.9137, la interfaz muestra las tres mejores opciones al usuario; segun la evaluacion, esto ocurre en el 19.7 % de los mensajes.
-- Analitica de motivos de contacto: agregar las etiquetas por periodo para medir volumen de `return_refund`, `shipping` o `payment` y priorizar mejoras operativas.
-- Filtrado previo en un pipeline de chatbot: antes de invocar un modelo generativo o un flujo de acciones, el clasificador decide si el mensaje pertenece a un intent soportado o debe descartarse.
-- Control de calidad de conversaciones: etiquetar historicos de mensajes para auditar la cobertura de intenciones y detectar temas recurrentes no soportados (`ID-OOS`).
-- Moderacion de mensajes ajenos a la tienda: `OOD-OOS` permite separar spam, consultas personales o temas no comerciales del flujo de soporte.
+- Enrutado de conversaciones en atención al cliente: el modelo clasifica cada mensaje entrante en una de las 10 intenciones y lo deriva al equipo correspondiente (devoluciones, pagos, envíos) sin invocar un LLM generativo, lo que reduce latencia y coste.
+- Filtrado de mensajes fuera de tema en bandejas de entrada: con los umbrales OOS, los mensajes ajenos a la tienda (`OOD-OOS`) o no soportados (`ID-OOS`) se descartan o redirigen a un flujo genérico en lugar de clasificarse erróneamente.
+- Sistemas de preguntas de aclaración: cuando `ask_back` se activa (en torno al 19,7 % de los mensajes en validación cruzada), la aplicación puede presentar las tres intenciones más probables para que el cliente desambigüe con un clic.
+- Análisis de tickets históricos: procesar lotes de mensajes etiquetados para construir estadísticas de demanda por intención, detectar temas emergentes que caen en `ID-OOS` y priorizar el desarrollo de nuevas categorías.
+- Preprocesado de pipelines de comercio conversacional: usar el modelo como primer filtro antes de un LLM generativo, evitando costes de inferencia en mensajes fuera de alcance o claramente clasificables.
+- Control de calidad en centros de contacto: auditar conversaciones reales frente a las etiquetas asignadas por operadores y detectar discrepancias de forma automática.
+- Integración en APIs de bajo coste: con unos 2 GB de memoria para el checkpoint `e5-large` y 128 tokens de longitud máxima, se puede desplegar en una única GPU de gama media junto a otros servicios.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre un conjunto propio de vietnamita con 4.435 mensajes etiquetados (no publicado). Valores en porcentaje.
+Todas las cifras proceden de un conjunto propio de vietnamita (4.435 mensajes etiquetados, no publicado), en porcentaje. La validación cruzada agrupada de 5 folds reserva clústeres `ID-OOS` y temas `OOD-OOS` completos, de modo que se evalúan temas no vistos.
 
-**Validacion cruzada agrupada en 5 folds** (cada fold retiene clusters completos de `ID-OOS` y temas de `OOD-OOS`; umbrales ajustados en los otros folds):
-
-| Metrica | Media de 5 folds |
+| Métrica | Media de 5 folds |
 |---|---|
-| Macro-F1 de 3 clases (IS / `ID-OOS` / `OOD-OOS`) | 87.8 |
-| Mensajes IS aceptados como dentro de alcance | 97.3 |
-| Precision de intencion en mensajes IS aceptados | 90.0 |
-| `ID-OOS` detectados como fuera de alcance | 89.5 (peor fold 77.4) |
-| `OOD-OOS` detectados como fuera de alcance | 90.8 (peor fold 81.5) |
-| Mensajes que activan `ask_back` | 19.7 |
+| Macro-F1 de tres vías (IS / `ID-OOS` / `OOD-OOS`) | 87,8 |
+| Mensajes IS aceptados como dentro de alcance | 97,3 |
+| Precisión de intención en mensajes IS aceptados | 90,0 |
+| `ID-OOS` detectados como fuera de alcance | 89,5 (peor fold 77,4) |
+| `OOD-OOS` detectados como fuera de alcance | 90,8 (peor fold 81,5) |
+| Mensajes que activan `ask_back` | 19,7 |
 
-**Split de test separado** (5 modelos con la misma receta y semillas distintas, con clusters `ID-OOS` retenidos): macro-F1 de 3 clases 91.28 ± 4.28 e intencion top-1 91.32 ± 1.14. El autor advierte que este protocolo es distinto y no debe compararse con la tabla anterior.
+Split de test separado (cinco modelos con la misma receta y semillas distintas, cada uno con clústeres `ID-OOS` reservados): macro-F1 de tres vías 91,28 ± 4,28 e intent top-1 91,32 ± 1,14. El autor advierte que este protocolo no es comparable con la tabla anterior.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Comparativa entre versiones sobre la misma validación cruzada:
+
+| Métrica | `e5-large` solo | Con Qwen3-8B |
+|---|---|---|
+| Macro-F1 de tres vías | 87,8 | 90,8 |
+| Mensajes IS aceptados | 97,3 | 98,0 |
+| Precisión de intención en IS aceptados | 90,0 | 92,1 |
+| `ID-OOS` detectados | 89,5 (peor fold 77,4) | 88,9 (peor fold 69,6) |
+| `OOD-OOS` detectados | 90,8 (peor fold 81,5) | 93,4 (peor fold 80,8) |
+| Mensajes con `ask_back` | 19,7 | 20,1 |
+
+No constan resultados de benchmarks públicos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 2.3 GB en `safetensors` (encoder en fp32) mas la cabeza `head.pt`, por lo que el peso en memoria es del orden de pocos GB.
-- GPU recomendadas: no se indican; al ser un encoder de ~2 GB en fp32, cabe en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) y en CPU para cargas moderadas.
-- Cabe en GPU consumer: si, aunque el autor no publica mediciones concretas.
-- Opciones de despliegue: el repositorio no es compatible con `pipeline()` ni con el Inference widget de Hugging Face; requiere descargar el snapshot y usar el script `intent_classifier.py` incluido (`torch` 2.11.0 y `transformers` 5.20.2 probados). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para el checkpoint `e5-large` solo: unos 2 GB para los pesos en fp32; con cuantización a fp16 o int8 se reduce aproximadamente a 1 GB o 0,6 GB, aunque no se documentan cuantizaciones publicadas.
+- VRAM estimada para la variante `combo-qwen3-8b`: unos 19 GB para los pesos de ambos modelos.
+- GPU recomendadas: ninguna específica en la model card; para el checkpoint base basta cualquier GPU de gama media con 2-4 GB de VRAM, y para la variante combinada se requiere al menos 24 GB (A10, L4 24GB, RTX 3090/4090 o A100/H100).
+- Cabe en GPU de consumo: sí para el checkpoint base (por ejemplo, RTX 3060, RTX 4060, RTX 4090); la variante combinada requiere GPUs de 24 GB o superiores.
+- Opciones de despliegue: el autor indica que `pipeline()` y el widget de Inference no cargan el modelo por su estructura propia; se debe usar el script `intent_classifier.py` del repositorio con `torch` 2.11.0 y `transformers` 5.20.2. Para la variante combinada se usa `intent_classifier_combo.py` con `peft` y `accelerate`. No se documentan servidores de inferencia como vLLM, TGI o llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la informacion disponible. El propio autor no ofrece tablas frente a otros clasificadores de intenciones en vietnamita; la unica referencia externa es el modelo base `intfloat/multilingual-e5-large`, del que hereda la arquitectura y la licencia MIT.
+No se han publicado comparativas frente a otros modelos de clasificación de intenciones en vietnamita en la información disponible. Una alternativa razonable del mismo autor y familia es el propio modelo base sin fine-tune, si bien no se reportan métricas para él en la model card.
+
+| Modelo | Arquitectura | Contexto | Licencia | Rendimiento (macro-F1 3 vías, CV) |
+|---|---|---|---|---|
+| `phule777/viec-intent-e5-large` | Encoder transformer (e5-large) + cabeza lineal | 128 tokens | MIT | 87,8 |
+| Variante `combo-qwen3-8b` | Encoder e5-large + LoRA sobre Qwen3-8B | 128 tokens para el encoder | MIT (adaptador; Qwen3-8B tiene su propia licencia) | 90,8 |
+| Otros clasificadores de intención en vietnamita | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El checkpoint publicado se entrena con los 4.435 mensajes completos, por lo que no tiene un test propio; las metricas presentadas son estimaciones ligeramente optimistas, ya que el numero de epocas se eligio sobre los folds retenidos.
-- Los temas `ID-OOS` no vistos son el punto debil: algunos mensajes relacionados con la tienda pero no soportados se aceptan como dentro de alcance, y el rendimiento varia mucho entre temas (peor fold de `ID-OOS` en 77.4 %).
-- Confusion conocida entre `modify_order` y `purchase`, por ejemplo cuando un cliente quiere repetir un pedido anterior.
-- Clasifica un unico mensaje en vietnamita sin el historial de conversacion; otros idiomas y dominios no se han probado.
-- Los umbrales (temperatura 2.276, OOS 0.1222, `ask_back` 0.9137) estan ajustados a estos datos y deben recalibrarse antes de usarlos con trafico distinto.
-- Riesgo de sesgo y de alucinacion: no se documentan sesgos especificos; al ser un clasificador, el riesgo de alucinacion se limita a etiquetas incorrectas, no a texto generado.
-- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y la atribucion al modelo base `intfloat/multilingual-e5-large`.
-- El dataset de evaluacion no es publico, por lo que no es posible reproducir las cifras de forma independiente.
+- El checkpoint publicado se entrenó con los 4.435 mensajes completos, por lo que no dispone de conjunto de test propio; las métricas reportadas son estimaciones ligeramente optimistas, ya que el número de épocas se eligió sobre los folds reservados.
+- Los temas `ID-OOS` no vistos son el punto débil: algunos mensajes relacionados con la tienda pero fuera de las intenciones soportadas se aceptan como dentro de alcance, con alta variabilidad entre temas.
+- Confusión posible entre `modify_order` y `purchase`, por ejemplo cuando un cliente desea hacer un pedido parecido a uno anterior.
+- Clasifica un único mensaje en vietnamita sin contexto conversacional previo; no se han probado otros idiomas ni dominios.
+- Los umbrales están ajustados a los datos del autor y deben recalibrarse antes de usar el modelo con tráfico distinto.
+- La variante con Qwen3-8B usa temperatura y umbrales propios; reutilizar los del modelo base produce resultados incorrectos. Además, la licencia del adaptador no exime de cumplir la licencia de Qwen3-8B.
+- Riesgo de deriva en producción: el modelo no dispone de un mecanismo de abstinencia más allá de `ask_back` y de los umbrales OOS; los mensajes ambiguos en las clases de intención pueden clasificarse con confianza alta sin serlo.
+- Sin datos publicados de sesgos, alucinaciones (no aplica a un clasificador) ni comportamientos en dominios ajenos al comercio electrónico vietnamita.
+- Tamaño del repositorio de 2,4 GB, condicionado por la variante `combo-qwen3-8b`; el checkpoint base ocupa del orden de 2 GB.
+- El modelo no tiene descargas ni valoraciones al día de la fecha, por lo que no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/phule777/viec-intent-e5-large
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-large
+- Qwen3-8B (variante combinada): https://huggingface.co/Qwen/Qwen3-8B
+- Repositorio incluido en el modelo: carpeta con `encoder/`, `tokenizer/`, `head.pt`, `meta.json`, `parity.json`, `intent_classifier.py` y `combo-qwen3-8b/`

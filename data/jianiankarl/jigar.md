@@ -2,99 +2,104 @@
 
 ## Resumen
 
-JIGAR (Intrinsic Alignment by Generation) es un conjunto de adaptadores LoRA y clasificadores de superficie publicados por el usuario jianiankarl que permite reconstruir una mano derecha y el objeto que sostiene a partir de una unica fotografia RGB. El modelo genera dos mallas 3D independientes (mano y objeto) en un marco de camara compartido, de modo que pueden visualizarse juntas a la escala y agarre estimados. La arquitectura se apoya en el modelo generativo tencent/Hunyuan3D-2.1 (un DiT con ShapeVAE) al que se anaden matrices LoRA y tensores adaptadores, mas un clasificador de superficie entrenado de forma independiente para separar ambas mallas.
+JIGAR (Intrinsic Alignment by Generation) es un modelo de reconstrucción monocular de mano y objeto a partir de una única fotografía RGB. Lo desarrolla jianiankarl (Jiani Gong) y se presenta como aceptado en ICLR 2027. A diferencia de los modelos de reconstrucción 3D genéricos, JIGAR genera dos mallas separadas —mano derecha y objeto sostenido— en un mismo marco de cámara compartido, de modo que ambas pueden visualizarse juntas con la escala y el agarre estimados.
 
-El bundle pesa 376,23 MB repartidos en tres ficheros safetensors: `u0.safetensors` (generador condicionado por imagen, 176,38 MB), `jig.safetensors` (generacion conjunta con condicionamiento por render de mano, 182,70 MB) y `split.safetensors` (clasificador de superficie, 17,15 MB). Se trata de checkpoints entrenados con datos sinteticos (ObMan, ShapeNet y geometria MANO), antes del refinamiento con DexYCB descrito en el articulo, aceptado en ICLR 2027.
+Técnicamente, JIGAR no es un modelo independiente, sino un conjunto de adaptadores (LoRA y tensores de adapter) que modifican el generador de imagen a 3D tencent/Hunyuan3D-2.1, junto con un clasificador de superficies entrenado de forma independiente para separar mano y objeto en la malla generada. Los tres ficheros suman 376,23 MB y se distribuyen en formato safetensors.
 
-Su relevancia radica en que aborda la reconstruccion monocular de interacciones mano-objeto, un problema dificil por la oclusion mutua y la ambiguedad de escala, mediante un enfoque de "andamiaje de interaccion" que condiciona la generacion del objeto con un render de la mano. La licencia es de investigacion no comercial y el territorio autorizado excluye explicitamente la Union Europea, el Reino Unido y Corea del Sur para los ficheros U0 y JIG.
+Es relevante porque aborda un problema concreto y poco cubierto: la reconstrucción de interacciones mano-objeto desde una sola vista, útil en robótica de manipulación, captura de movimiento, realidad aumentada y generación de datos sintéticos. El pipeline depende de modelos externos (DiT de Hunyuan3D-2.1, DINOv2, SAM 3, FLUX.2-dev 4-bit, WiLoR y MANO) y de un modelo de visión-lenguaje configurable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre DiT + ShapeVAE de Hunyuan3D-2.1, con clasificador de superficie independiente |
-| Parametros totales | No disponible (el bundle contiene 1108 tensores en 376,23 MB; los parametros del DiT base no se detallan) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo image-to-3D, no textual) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el pipeline usa FLUX.2-dev 4-bit como componente auxiliar) |
-| Idiomas soportados | No disponible (entrada multimodal imagen, no texto) |
-| Licencia | jigar-research-weights (uso no comercial en investigacion); restricciones territoriales de Hunyuan3D-2.1 para U0 y JIG |
-| Formato de pesos | safetensors (`u0.safetensors`, `jig.safetensors`, `split.safetensors`) |
+| Arquitectura | Adaptadores LoRA + tensores de adapter sobre DiT de Hunyuan3D-2.1 (generador imagen-a-3D) más clasificador de superficies independiente |
+| Parametros totales | No disponible (pesos del bundle: 376,23 MB en tres safetensors; 420 + 475 + 213 tensores) |
+| Parametros activos | No es MoE |
+| Longitud de contexto | No aplica / no disponible (modelo imagen-a-3D, no de lenguaje) |
+| Tipos de cuantizacion | No disponible para los pesos JIGAR; el pipeline usa FLUX.2-dev en 4-bit y el checkpoint oficial de Hunyuan3D-2.1 en fp16 |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje; la interacción con el VLM depende del proveedor configurado) |
+| Licencia | jigar-research-weights (uso no comercial en investigación; uso comercial, servicios públicos de inferencia y redistribución requieren autorización; código fuente bajo MIT) |
+| Formato de pesos | safetensors (`u0.safetensors`, `jig.safetensors`, `split.safetensors`); salida en PLY (`hand.ply`, `object.ply`) y `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-JIGAR no es un modelo generativo completo, sino un conjunto de adaptadores que modifican el DiT de Hunyuan3D-2.1. El fichero `u0.safetensors` combina 336 matrices LoRA y 84 tensores adaptadores con el DiT oficial para construir un generador condicionado por imagen. El fichero `jig.safetensors` anade condicionamiento por render de mano y actualizaciones aprendidas para reconstruir el agarre. El tercer fichero, `split.safetensors`, es un clasificador de superficie entrenado de forma independiente que separa las superficies de mano y objeto en la malla generada e incluye cuatro contadores.
+JIGAR se compone de tres piezas. `u0.safetensors` (176,38 MB, 420 tensores) es el generador condicionado por imagen: el script de preparación combina 336 matrices LoRA y 84 tensores de adapter con el DiT oficial de Hunyuan3D-2.1. `jig.safetensors` (182,70 MB, 475 tensores) añade condicionamiento por render de la mano y actualizaciones aprendidas para reconstruir el agarre. `split.safetensors` (17,15 MB, 213 tensores) es un clasificador de superficies entrenado de forma independiente que separa las superficies de mano y objeto en la malla generada e incluye cuatro contadores.
 
-El entrenamiento se realizo sobre datos sinteticos: ObMan, ShapeNet y geometria MANO. Los checkpoints publicados corresponden a la etapa condicionada por render de siete epocas, antes del refinamiento con DexYCB descrito en el articulo. El pipeline completo requiere modelos externos: el DiT y ShapeVAE oficiales de Hunyuan3D-2.1, DINOv2-large, SAM 3, FLUX.2-dev 4-bit, WiLoR y MANO, cada uno bajo sus propios terminos. La preparacion de pesos se ejecuta en CPU y necesita unos 12,23 GB adicionales de disco.
+Los checkpoints publicados son los de entrenamiento sintético, anteriores al refinamiento con DexYCB descrito en el artículo. JIG corresponde al final de la etapa condicionada por render de siete épocas. El entrenamiento usa ObMan, ShapeNet y geometría MANO. El pipeline completo integra además DINOv2 (extracción de características), SAM 3 (segmentación), FLUX.2-dev 4-bit (revisión de completitud vía VLM), WiLoR (estimación de pose de mano) y MANO (modelo paramétrico de mano). La preparación de pesos se ejecuta en CPU y requiere unos 12,23 GB de disco adicional.
 
 ## Capacidades
 
-- Reconstruccion 3D monocular de una mano derecha y el objeto que sostiene a partir de una unica imagen RGB.
-- Generacion de dos mallas independientes (`hand.ply` y `object.ply`) en un marco de camara compartido (WiLoR), en metros y sin reescalado ni recentrado.
-- Estimacion de escala y agarre coherentes entre mano y objeto gracias al condicionamiento por render de mano.
-- Separacion automatica de superficies mano/objeto mediante el clasificador `split.safetensors`.
-- Integracion con un modelo vision-lenguaje configurable para revision de completitud de la imagen (modo `--live-vlm`).
-- Exportacion de metadatos (`metadata.json`) con convencion de coordenadas, origen del objeto y sumas de comprobacion.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes.
+- Reconstrucción monocular de una mano derecha y el objeto que sostiene a partir de una única fotografía RGB.
+- Generación de dos mallas 3D separadas (`hand.ply` y `object.ply`) en un marco de cámara compartido (marco de cámara de WiLoR, unidades en metros).
+- Estimación de escala y agarre consistentes entre mano y objeto, sin reescalado ni recentrado posterior.
+- Separación automática de superficies mano/objeto mediante clasificador dedicado.
+- Integración con un VLM configurable (endpoint y credencial vía `configs/local.json`) para revisión de completitud de la imagen de entrada.
+- Flujo de inferencia por línea de comandos con comprobación previa de entradas (`--check`) y verificación de checksums SHA-256.
+- No es un modelo de lenguaje: no ofrece generación de texto, tool calling, agentes ni capacidades multilingües propias.
 
 ## Casos de uso
 
-- Investigacion en reconstruccion mano-objeto: el modelo permite obtener pares de mallas alineadas desde una sola imagen para estudiar agarres y poses sin captura multi-vista, usando ObMan/ShapeNet como referencia sintetica.
-- Generacion de datos sinteticos de agarre: a partir de fotografias etiquetadas se pueden producir mallas de mano y objeto para aumentar datasets de manipulacion robonica, aprovechando la escala coherente en metros.
-- Prototipado en robotica de manipulacion: la reconstruccion del agarre estimado sirve para inicializar planificadores de prension antes de simular o ejecutar en un brazo real.
-- Realidad aumentada y experiencias interactivas: las dos mallas exportadas como PLY pueden cargarse en un motor 3D para superponer el objeto reconstruido sobre la escena del usuario.
-- Analisis ergonomico de agarres: la malla de la mano en la pose estimada permite medir aperturas y contactos para estudios de diseno de producto o evaluacion de accesibilidad.
-- Revision de calidad en pipelines de captura: el modo `--live-vlm` con un VLM configurable filtra imagenes incompletas o ambiguas antes de lanzar la reconstruccion, reduciendo ejecuciones fallidas.
-- Docencia y demostraciones de vision por computador: el pipeline completo (DINOv2, SAM 3, WiLoR, Hunyuan3D-2.1) sirve como caso practico de integracion de modelos de segmentacion, pose y generacion 3D.
+- Robótica de manipulación: reconstruir el agarre y la geometría del objeto sostenido a partir de una imagen para inicializar políticas de agarre o planificación de pinzas; las mallas en metros permiten transferir directamente dimensiones al simulador.
+- Generación de datos sintéticos de interacción mano-objeto: producir pares mano-objeto etiquetados para entrenar detectores de agarre o modelos de pose, aprovechando que el bundle ya se entrenó con datos sintéticos (ObMan, ShapeNet).
+- Captura de movimiento y animación: obtener pose de mano (vía WiLoR) y malla del objeto en un mismo marco para animar avatares o prototipos de RA.
+- Realidad aumentada: insertar el objeto virtual reconstruido en la escena respetando la oclusión y escala respecto a la mano real capturada en una foto.
+- Visión por computador para investigación: banco de pruebas para estudiar reconstrucción monocular de interacciones y comparar con enfoques de reconstrucción 3D genéricos (Hunyuan3D-2.1 sin adaptadores).
+- Catalogación de objetos en escenas domésticas: recuperar malla 3D de un objeto sostenido a partir de una foto de usuario, útil en inventarios o comercio electrónico (con las restricciones de licencia no comercial).
+- Análisis ergonómico preliminar: medir dimensiones mano-objeto y geometría de agarre para estudios de accesibilidad o diseño de herramientas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las puntuaciones del articulo no han sido verificadas para este bundle de checkpoints sinteticos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card indica explícitamente que "las puntuaciones de benchmark del artículo no se han verificado para este bundle", al tratarse de los checkpoints de entrenamiento sintético previos al refinamiento con DexYCB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma aislada; el pipeline completo integra Hunyuan3D-2.1, DINOv2-large, SAM 3, FLUX.2-dev 4-bit y WiLoR, por lo que el consumo agregado es elevado.
-- GPU recomendadas: los autores ejecutaron un ejemplo completo en una RTX 4090 de 24 GiB con decisiones de modelo de vision grabadas; no se probo con un servicio en vivo.
-- Cabe en GPU de consumo: si, en una RTX 4090 de 24 GiB segun la propia model card; no hay datos para GPUs de menor VRAM.
-- Opciones de despliegue: el repositorio oficial proporciona `install.py`, `prepare_weights.py` e `infer.py` sobre un entorno Conda con Python 3.11; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline image-to-3D).
-- Latencia y throughput estimados: no disponibles.
-- Espacio en disco: 376,23 MB de pesos mas unos 12,23 GB adicionales durante la preparacion en CPU.
+- Los autores ejecutaron un ejemplo completo en una RTX 4090 de 24 GiB usando decisiones de visión-grabadas; ese run no probó un servicio VLM en vivo.
+- VRAM estimada para inferencia: no disponible de forma desglosada; el entorno de referencia es 24 GiB de VRAM.
+- GPU recomendadas: RTX 4090 (verificada), y por capacidad superior A100/H100 si se dispone de ellas; no confirmado en la información.
+- Cabe en GPU de consumo: sí, RTX 4090 de 24 GiB verificada; no hay datos para GPUs de menor VRAM.
+- Espacio en disco: 376,23 MB de pesos JIGAR más ~12,23 GB adicionales durante la preparación, más los modelos externos (Hunyuan3D-2.1 DiT y ShapeVAE, DINOv2-large, SAM 3, FLUX.2-dev 4-bit, WiLoR, MANO).
+- Despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI (no es un LLM). Se ejecuta con el repositorio JIGAR (`install.py`, `prepare_weights.py`, `infer.py`) en Linux con Conda y Python 3.11.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JIGAR | Bundle de 376,23 MB (1108 tensores) sobre Hunyuan3D-2.1 | Imagen RGB unica | Sin benchmarks verificados en este bundle | jigar-research-weights (no comercial, territorio restringido) | Hugging Face, descarga directa |
-| Hunyuan3D-2.1 | No disponible en la informacion | Imagen a malla 3D | No disponible | Terminos propios de Tencent | Hugging Face (tencent/Hunyuan3D-2.1) |
-| ObMan | No disponible | Imagen a mano+objeto sintetico | No disponible | Licencia academica propia | Sitio oficial del proyecto |
-| WiLoR | No disponible | Imagen a pose de mano | No disponible | No disponible | GitHub del proyecto |
+| JIGAR (jianiankarl) | Adaptadores LoRA sobre DiT imagen-a-3D + clasificador de superficies | No disponible (bundle 376,23 MB) | No aplica | jigar-research-weights (no comercial) | Abierto en HF, descarga directa |
+| Hunyuan3D-2.1 (Tencent) | Generador imagen-a-3D (DiT + ShapeVAE) | No disponible en la información | No aplica | Licencia de Tencent (consultar términos) | Abierto en HF; modelo base de JIGAR |
+| ObMan (Willow) | Reconstrucción mano-objeto monocular (dataset y método de referencia) | No disponible | No aplica | Licencia ObMan (uso de investigación) | Dataset público; usado en entrenamiento de JIGAR |
 
-La comparativa se limita a los componentes citados en la model card; no se dispone de datos cuantitativos de rendimiento para establecer diferencias numericas.
+JIGAR se distingue de Hunyuan3D-2.1 en que añade condicionamiento específico de mano y separación de superficies mano/objeto, mientras que el modelo base reconstruye un único objeto sin distinción de partes. Frente a ObMan, JIGAR emplea un paradigma generativo con DiT y modelos fundacionales externos en lugar de un enfoque discriminativo puro. No hay datos comparativos de rendimiento publicados para esta versión del bundle.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints son los de entrenamiento sintetico, anteriores al refinamiento con DexYCB; las puntuaciones del articulo no estan verificadas para este bundle.
-- La reconstruccion de vista unica puede perder superficies ocluidas o producir intersecciones entre mano y objeto.
-- Cuando la revision de completitud rechaza una imagen o duda, el pipeline conserva la superficie del objeto extraida de la malla separada.
-- Restriccion territorial: la licencia de Hunyuan3D-2.1 aplicable a U0 y JIG excluye la Union Europea, el Reino Unido y Corea del Sur, tambien al descargar el bundle completo.
-- Licencia de investigacion no comercial: no se autoriza uso comercial de los pesos.
-- El pipeline depende de modelos externos (SAM 3, MANO, FLUX.2-dev, WiLoR, DINOv2) con procedimientos de acceso y terminos propios que el usuario debe cumplir.
-- El modo `--live-vlm` envia la fotografia y las imagenes de revision a un proveedor externo, con posible coste y requisitos de permiso sobre las imagenes.
-- El ejemplo de los autores se ejecuto con decisiones de VLM grabadas, no con un servicio en vivo; el comportamiento con un VLM real no esta validado.
-- El layout de adaptadores es especifico de la implementacion de JIGAR y no es portable a otros loaders.
-- No se dispone de informacion sobre sesgos, idiomas ni comportamiento multilingue (no aplica a un modelo image-to-3D).
+- Checkpoints de entrenamiento sintético: no incluyen el refinamiento con DexYCB y sus puntuaciones de benchmark no están verificadas.
+- Solo admite una mano derecha sosteniendo un único objeto; no se ha documentado soporte para manos izquierdas, múltiples objetos o manos vacías.
+- La reconstrucción de una sola vista puede fallar en superficies ocluidas y producir intersecciones entre mano y objeto.
+- Cuando la revisión de completitud del VLM rechaza la imagen o es incierta, el pipeline conserva la superficie del objeto procedente de la malla separada, lo que puede degradar la fidelidad.
+- El pipeline envía la fotografía e imágenes de revisión a un proveedor VLM externo configurable, con posibles costes y requisitos de permisos sobre las imágenes.
+- Licencia restrictiva: uso no comercial en investigación únicamente; el uso comercial, los servicios públicos de inferencia y la redistribución requieren autorización separada. El código fuente es MIT, pero los pesos no.
+- La distribución de los adaptadores es específica de esta implementación; no funciona con otros loaders sin adaptación.
+- Dependencias externas con sus propios términos y procedimientos de acceso (SAM 3, MANO, FLUX.2-dev, WiLoR, Hunyuan3D-2.1), que pueden restringir el uso en producción o exigir registro.
+- Riesgo de alucinación geométrica inherente a la generación 3D: superficies plausibles pero incorrectas en zonas no visibles de la foto.
+- Sesgos de los datos de entrenamiento (ObMan, ShapeNet) hacia categorías de objetos y formas de mano presentes en esos corpus.
+- Requiere verificación de la jurisdicción ("territorio licenciado") antes de descargar `u0` y `jig`; los términos completos están en el fichero LICENSE del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jianiankarl/JIGAR
-- Codigo fuente: https://github.com/jianiangong/JIGAR
-- Guia de instalacion: https://github.com/jianiangong/JIGAR/blob/main/docs/SETUP.md
-- Guia de pesos: https://github.com/jianiangong/JIGAR/blob/main/docs/WEIGHTS.md
+- Página del proyecto: https://jianiangong.github.io/JIGAR/
+- Galería interactiva: https://jianiangong.github.io/JIGAR/#interactive
+- Código fuente: https://github.com/jianiangong/JIGAR
+- Guía de instalación: https://github.com/jianiangong/JIGAR/blob/main/docs/SETUP.md
+- Guía de pesos: https://github.com/jianiangong/JIGAR/blob/main/docs/WEIGHTS.md
 - Modelo base Hunyuan3D-2.1: https://huggingface.co/tencent/Hunyuan3D-2.1
 - DINOv2-large: https://huggingface.co/facebook/dinov2-large
 - SAM 3: https://huggingface.co/facebook/sam3
 - FLUX.2-dev 4-bit: https://huggingface.co/diffusers/FLUX.2-dev-bnb-4bit
 - WiLoR: https://github.com/rolpotamias/WiLoR
 - MANO: https://mano.is.tue.mpg.de/
-- ObMan: https://www.di.ens.fr/willow/research/obman/data/license.html
+- ObMan (licencia/dataset): https://www.di.ens.fr/willow/research/obman/data/license.html
 - ShapeNetCore: https://huggingface.co/datasets/ShapeNet/ShapeNetCore

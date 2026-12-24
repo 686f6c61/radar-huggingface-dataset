@@ -2,106 +2,110 @@
 
 ## Resumen
 
-`ANANT786/alphazero-four-in-a-row-net` es una red neuronal de política y valor (policy-value network) para el juego cuatro en raya sobre un tablero de 7 columnas por 6 filas, entrenada íntegramente mediante self-play con el algoritmo AlphaZero. No se emplearon partidas humanas ni heurísticas escritas a mano: el entrenamiento parte de juego aleatorio y evoluciona por iteraciones de autoenfrentamiento con búsqueda MCTS (Monte Carlo Tree Search). El autor es ANANT786 y el modelo se publica en Hugging Face con la librería PyTorch.
+`alphazero-four-in-a-row-net` es una red neuronal de política y valor entrenada desde cero mediante autoaprendizaje (self-play) al estilo AlphaZero para el juego cuatro en raya (cuatro en línea) sobre un tablero de 7 columnas por 6 filas. La desarrolla ANANT786 y se publica bajo licencia MIT en Hugging Face, con pesos en formato safetensors y código de inferencia incluido en el propio repositorio.
 
-La arquitectura es una CNN residual pequeña: 5 bloques convolucionales de 64 canales, con 470.984 parámetros según la model card (472.520 según los metadatos del Hub). La entrada es un tensor `(n, 2, 6, 7)` con las fichas del jugador al que le toca mover y las del oponente; la salida consta de logits de política sobre las 7 columnas y un valor escalar en `[-1, 1]` desde la perspectiva del jugador a mover. Los pesos publicados corresponden a la iteración 120, tras 30.720 partidas de self-play (unas 2,2 horas en un Apple M4 Pro).
+El modelo parte de juego aleatorio, sin partidas humanas ni heurísticas escritas a mano, y combina una red residual convolucional de 5 bloques y 64 canales (470.984 parámetros) con búsqueda en árbol de Monte Carlo (MCTS) en el momento de decidir jugada. Tras 120 iteraciones de entrenamiento (30.720 partidas de self-play, unas 2,2 horas en un Apple M4 Pro), la red con 100 simulaciones de búsqueda acierta el 89,0 % de las jugadas en 500 posiciones resueltas exactamente y puntúa 0,838 frente a una búsqueda alfa-beta de profundidad 8 en 40 partidas con aperturas aleatorias.
 
-Su relevancia es fundamentalmente educativa y de investigación: es una implementación reproducible y ligera de AlphaZero desde cero, con código de entrenamiento, búsqueda y juego publicados, y con métricas de fuerza frente a baselines clásicos (alpha-beta de profundidad 8, MCTS con rollouts aleatorios, juego aleatorio). No es un modelo de lenguaje ni un modelo multimodal: no procesa texto ni genera respuestas.
+Es relevante ahora porque emplea un presupuesto mínimo de cómputo (menos de medio millón de parámetros y unas horas de entrenamiento en un portátil) para reproducir el paradigma AlphaZero de principio a fin, lo que lo convierte en una referencia práctica para experimentar con búsqueda y aprendizaje por refuerzo sin infraestructura de gran escala. No es un modelo de lenguaje: no procesa texto ni tiene capacidades multilingües.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN residual: 5 bloques, 64 canales (policy-value network) |
-| Parametros totales | 470.984 (model card); 472.520 (metadatos del Hub) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada fija de tablero 6x7) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | CNN residual: 5 bloques, 64 canales, con cabezas de politica (7 columnas) y valor en [-1, 1] |
+| Parametros totales | 470.984 (según la model card); 472.520 según los metadatos del Hub |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica; la entrada es un tensor `(n, 2, 6, 7)` que representa el tablero |
+| Tipos de cuantizacion | no disponible; pesos distribuidos en safetensors de precisión nativa (se ejecuta en CPU o GPU con PyTorch) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`), con `config.json` y código `az/` en el repo |
+| Licencia | MIT |
+| Formato de pesos | safetensors (`model.safetensors`) más `config.json`; librería PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La red es una CNN residual con 5 bloques de 64 canales que implementa la doble cabeza típica de AlphaZero: una cabeza de política que emite logits sobre las 7 columnas del tablero y una cabeza de valor que emite un escalar en `[-1, 1]` estimando el resultado desde el punto de vista del jugador a mover. La entrada es un tensor de forma `(n, 2, 6, 7)` con dos planos binarios: fichas del jugador actual y fichas del oponente. El tablero es de 7 columnas por 6 filas (conecta cuatro).
+La red es una CNN residual con 5 bloques de 64 canales. La entrada es un tensor `(n, 2, 6, 7)` con dos planos binarios: piedras del jugador al que le toca mover y piedras del oponente. La salida consta de dos cabezas: logits de política sobre las 7 columnas y un escalar de valor en el rango [-1, 1] estimado desde la perspectiva del jugador al que le toca mover. En la decisión de jugada se acopla a una búsqueda MCTS que evalúa las posiciones con la red.
 
-El entrenamiento sigue el bucle estándar de AlphaZero: 256 partidas de self-play por iteración, 100 simulaciones MCTS por movimiento y optimizador AdamW con tasa de aprendizaje 0,001. No se usaron partidas humanas ni estrategia programada a mano; el punto de partida es juego aleatorio. Los pesos publicados son los de la iteración 120, tras 30.720 partidas de self-play, aproximadamente 2,2 horas de cómputo en un Apple M4 Pro. No se documenta en la información disponible el número exacto de tokens, la composición del dataset (no aplica, al ser self-play puro) ni si se aplicaron técnicas de RLHF o DPO (no aplican a este dominio).
+El entrenamiento sigue el esquema AlphaZero: 256 partidas de self-play por iteración, 100 simulaciones por jugada y optimizador AdamW con tasa de aprendizaje 0,001. Los pesos publicados corresponden a la iteración 120, con 30.720 partidas acumuladas y aproximadamente 2,2 horas de self-play en un Apple M4 Pro. No se usaron partidas humanas ni estrategias codificadas a mano. El repositorio incluye las curvas de entrenamiento (`training.png`), la curva de Elo (`elo.png`), el código del juego, la búsqueda y la red en la carpeta `az/`, además del buffer de self-play final y 3.000 posiciones resueltas exactamente en el dataset asociado.
 
 ## Capacidades
 
-- Evaluación de posiciones de cuatro en raya: dado un estado del tablero, devuelve una distribución de política sobre las 7 columnas y una estimación de valor en `[-1, 1]`.
-- Búsqueda guiada por red: se integra con MCTS (`MCTSPlayer` con `NetEvaluator`) para elegir movimientos; con 100 simulaciones alcanza la fuerza reportada en la model card.
-- Juego completo de cuatro en raya en tablero 7x6, tanto como jugador único como en autoenfrentamiento.
-- Inferencia en CPU o GPU mediante PyTorch; el ejemplo de la model card usa `torch.device("cpu")`.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento en lenguaje natural, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo de pensamiento ni etiquetas think; la "reflexión" se implementa externamente mediante la búsqueda MCTS.
+- Seleccion de jugada en cuatro en raya sobre tablero de 7 columnas por 6 filas, mediante politica de red combinada con busqueda MCTS.
+- Evaluacion de posicion mediante cabeza de valor que estima el resultado esperado en [-1, 1] desde la perspectiva del jugador que mueve.
+- Busqueda con un numero configurable de simulaciones (`n_sims`), con interoperabilidad verificada entre 100 y 400 simulaciones.
+- Funcionamiento sin busqueda (solo politica): 79,2 % de acierto en el conjunto de prueba de posiciones resueltas.
+- Inferencia en CPU o GPU con PyTorch; el codigo de ejemplo de la model card usa `torch.device("cpu")`.
+- Integracion como jugador MCTS (`MCTSPlayer`) y exposicion de interfaces de tablero (`Board`, `play(column)`, `choose_moves`).
+- Sin capacidades de herramientas, agentes, texto, visión, audio ni multilingüismo: es un modelo especifico de un unico juego.
 
 ## Casos de uso
 
-- Investigación educativa sobre AlphaZero: el modelo y el código (`az/game.py`, `az/net.py`, `az/players.py`) permiten reproducir el bucle completo de self-play, entrenamiento y evaluación en un equipo de sobremesa, sirviendo como referencia didáctica de policy-value networks y MCTS.
-- Evaluación de algoritmos de búsqueda: como oponente fijo y reproducible para comparar variantes de MCTS, alpha-beta u otros planificadores en un dominio acotado y con posiciones exactamente resolubles.
-- Benchmarking de infraestructura de inferencia: con 470.984 parámetros y entrada `(n, 2, 6, 7)`, es un caso de prueba ligero para medir latencia de inferencia en CPU/GPU y throughput de evaluaciones de red dentro de un bucle MCTS.
-- Demostración interactiva en navegador: la model card enlaza un Space de Hugging Face (`ANANT786/alphazero-four-in-a-row`) donde se puede jugar contra la red sin instalar nada, útil para divulgación.
-- Generación de datos de entrenamiento para modelos más grandes: la red puede actuar como generador de posiciones y etiquetas de política/valor para destilar o preentrenar redes mayores en el mismo juego.
-- Análisis de calidad de la función de valor: la model card reporta que el valor tiene el signo correcto en el 88,1% de posiciones ganadas pero solo en el 71,8% de las perdidas, lo que convierte al modelo en un caso de estudio para calibrar cabezas de valor y detectar optimismo en posiciones perdidas.
-- Prototipado de agentes de juego en entornos de investigación: al ser un modelo pequeño y con código abierto en el repo, se puede integrar en pipelines de experimentación con RL y self-play sin requerir hardware especializado.
+- **Bot de cuatro en raya en navegador**: el modelo se carga en una Space de Hugging Face y responde a las jugadas del usuario ejecutando MCTS con 100 simulaciones; la ventana de estado es fija (6x7) y la latencia es baja al ser una red de 471 mil parámetros.
+- **Banco de pruebas para implementar AlphaZero**: sirve como referencia completa (self-play, buffer, red residual, MCTS) para validar una implementación propia sobre un juego barato de resolver y comparar curvas de Elo.
+- **Generador de posiciones etiquetadas**: el buffer de self-play y las 3.000 posiciones resueltas del dataset asociado permiten construir conjuntos de entrenamiento o de evaluación para políticas de juego.
+- **Comparativa de algoritmos de búsqueda**: la model card documenta enfrentamientos contra alfa-beta de profundidad 6 y 8 y MCTS con rollouts aleatorios, lo que permite reproducir experimentos de ajedrez de jugadores sintéticos sobre el mismo juego.
+- **Jugada en entornos con recursos muy limitados**: al tener menos de medio millón de parámetros y ejecutarse en CPU, se puede integrar en aplicaciones de escritorio, móviles o Raspberry Pi sin GPU.
+- **Base para curricula de aprendizaje por refuerzo**: por su coste de entrenamiento (2,2 horas en un Apple M4 Pro), es útil en docencia y talleres para demostrar self-play y MCTS con resultados medibles.
+- **Investigacion sobre sesgo del cabezal de valor**: los fallos documentados (signo correcto en el 88,1 % de posiciones ganadas frente al 71,8 % de las perdidas) lo convierten en un caso concreto para estudiar la calibración de la estimación de valor.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados de enfrentamientos con 40 partidas por emparejamiento (lados intercambiados) y una búsqueda de 100 simulaciones para la red:
+Datos declarados por el autor en el `model-index` de la model card (no verificados por terceros).
 
-| Oponente (40 partidas, lados intercambiados) | Victorias-empates-derrotas |
+| Prueba | Metrica | Valor |
+|---|---|---|
+| 500 posiciones resueltas (16-28 piedras) | Acierto de jugada, red + 100 simulaciones | 0,890 |
+| 500 posiciones resueltas (16-28 piedras) | Acierto de jugada, red + 400 simulaciones | 0,918 |
+| 500 posiciones resueltas (16-28 piedras) | Acierto de jugada, solo red sin busqueda | 0,792 |
+| 500 posiciones resueltas (16-28 piedras) | Acierto de alfa-beta profundidad 8 (referencia del autor) | 0,896 |
+| 40 partidas contra alfa-beta profundidad 8, aperturas aleatorias, lados intercambiados | Elo (juego aleatorio = 0) | 1042 |
+| 40 partidas contra alfa-beta profundidad 8 | Puntuacion (victorias + tablas/2) | 0,838 |
+
+Enfrentamientos de 40 partidas con lados intercambiados (victorias-tablas-derrotas), declarados en la model card:
+
+| Rival | Resultado |
 |---|---|
-| Aleatorio | 40-0-0 |
+| Juego aleatorio | 40-0-0 |
 | MCTS con rollouts aleatorios, 1000 simulaciones | 33-0-7 |
-| Alpha-beta profundidad 6 | 28-6-6 |
-| Alpha-beta profundidad 8 | 31-5-4 |
+| Alfa-beta profundidad 6 | 28-6-6 |
+| Alfa-beta profundidad 8 | 31-5-4 |
 
-Otros datos reportados:
-
-| Metrica | Valor |
-|---|---|
-| Elo estimado frente a alpha-beta profundidad 8 | ~+200 |
-| Elo estimado frente a juego aleatorio | ~+1040 |
-| Precision en 500 posiciones resueltas exactamente (100 simulaciones) | 89,0% |
-| Precision en 500 posiciones resueltas exactamente (400 simulaciones) | 91,8% |
-| Alpha-beta profundidad 8 en el mismo test de posiciones resueltas | 89,6% |
-| Incertidumbre del Elo con 40 partidas por emparejamiento | ~±50 |
-
-No se han publicado resultados de benchmarks adicionales (tipo MMLU, HumanEval o GSM8K) en la información disponible, ya que no aplican a este dominio.
+Segun el autor, con 100 simulaciones el modelo queda aproximadamente 200 Elo por encima del alfa-beta de profundidad 8 y unos 1040 por encima del juego aleatorio. Cada cifra de Elo procedente de 40 partidas tiene una incertidumbre del orden de ±50. En el conjunto de 3.000 posiciones resueltas del dataset, el autor reporta 80,7 % de acierto con la politica sola (sobre las 1.427 posiciones donde la jugada importa) y 89,6 % con 100 simulaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 470.984 parámetros en precisión completa (float32) los pesos ocupan aproximadamente 1,9 MB, por lo que cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no se requieren GPU dedicadas; el ejemplo de la model card ejecuta la inferencia en CPU (`torch.device("cpu")`). Cualquier GPU con soporte PyTorch (por ejemplo, RTX 3060 o superior) acelera la evaluación de la red dentro de MCTS, pero no es necesaria.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en equipos sin GPU.
-- Opciones de despliegue: PyTorch + safetensors + huggingface_hub (flujo documentado en la model card); el repo incluye el código `az/` para juego, búsqueda y red. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles de forma explícita; el único dato de cómputo es que el entrenamiento completo (30.720 partidas de self-play, 120 iteraciones) llevó unas 2,2 horas en un Apple M4 Pro.
+- **VRAM**: no disponible de forma explícita; con 470.984 parámetros y entrada `(n, 2, 6, 7)`, la huella de pesos es de unos pocos megabytes en punto flotante de 32 bits, por lo que cualquier GPU con al menos 1 GB de memoria es suficiente.
+- **GPU recomendadas**: no hay recomendaciones publicadas. Cualquier GPU con soporte PyTorch (incluidas GTX 1060 o superiores, RTX 3050/4060 y modelos de datacenter como A100 o H100) ejecuta la red sin cuello de botella; la búsqueda MCTS es la parte dominante y depende de CPU y numero de simulaciones.
+- **GPUs de consumo**: cabe en cualquier GPU de consumo, incluso integrada, y la model card documenta ejecución en CPU (`torch.device("cpu")`). El entrenamiento de referencia se hizo en un Apple M4 Pro sin GPU dedicada.
+- **Despliegue**: PyTorch con `huggingface_hub.snapshot_download` y `safetensors.torch.load_file`, acompañado del paquete `az/` incluido en el repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo. Existe una Space de demostración en navegador.
+- **Latencia y throughput**: no se han publicado medidas de latencia ni de partidas por segundo. Como referencia indirecta, el self-play completo de 30.720 partidas con 100 simulaciones por jugada llevó unas 2,2 horas en un Apple M4 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ANANT786/alphazero-four-in-a-row-net | 470.984 | Tablero 6x7 fijo | ~+200 Elo sobre alpha-beta profundidad 8; 89,0% en 500 posiciones resueltas | no disponible | Hugging Face + GitHub |
-| AlphaZero (DeepMind, 2017) | Redes mucho mayores (no disponible en detalle) | Tableros de ajedrez, shogi y Go | Superhumano en los tres juegos | no disponible (no se publicaron pesos) | Solo paper; sin pesos públicos |
-| AlphaZero-from-scratch (repositorios comunitarios) | Variable según implementación | Según juego | Variable | Variable | GitHub |
-| MCTS con rollouts aleatorios (baseline) | 0 (sin red) | Tablero 6x7 | Derrotado 33-0-7 por este modelo con 1000 simulaciones | no aplica | Implementación de referencia |
+No hay comparativas oficiales con otras redes AlphaZero publicadas en la información disponible. Como referencias de la misma tarea (búsqueda y valor en juegos de tablero) pueden considerarse las siguientes, para las que tampoco hay datos de rendimiento facilitados en este material:
 
-No se dispone de comparativas publicadas con otros modelos de AlphaZero para cuatro en raya en la información proporcionada; las alternativas de la tabla son referencias generales del dominio.
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ANANT786/alphazero-four-in-a-row-net | 470.984 | Tablero 6x7 | Elo 1042; 89,0 % con 100 simulaciones | MIT | Hugging Face + Space + GitHub |
+| AlphaZero (Silver et al., 2017) | no disponible | no disponible | no disponible en esta ficha | no disponible | artículo publico, sin pesos oficiales |
+| Redes AlphaZero de referencia para cuatro en raya | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alfa-beta profundidad 8 (referencia del autor) | no aplicable (sin red) | Tablero 6x7 | 89,6 % en posiciones resueltas; queda detrás del modelo con 100 simulaciones | no aplica | implementacion del autor |
 
 ## Limitaciones y advertencias
 
-- Un solo juego y un solo tamaño de tablero: la red está especializada en cuatro en raya 7x6 y no generaliza a otros juegos ni a tableros de distinto tamaño.
-- Fuerza medida solo frente a baselines fijos y posiciones resueltas, no frente a un solucionador perfecto en partidas completas; no hay garantía de juego óptimo.
-- La cabeza de valor es demasiado optimista en posiciones perdidas: acierta el signo en el 88,1% de posiciones ganadas pero solo en el 71,8% de las perdidas, lo que puede sesgar la búsqueda MCTS en estados desfavorables.
-- El Elo reportado tiene una incertidumbre aproximada de ±50 con 40 partidas por emparejamiento; las cifras de fuerza deben interpretarse con ese margen.
-- Licencia no disponible: no se puede asumir uso comercial ni redistribución sin consultar al autor.
-- No es un modelo de lenguaje: no procesa texto, no tiene capacidades multilingües, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de NLP.
-- El modelo se entrenó en un Apple M4 Pro con un presupuesto de cómputo modesto (2,2 horas); el nivel de juego es bueno frente a baselines clásicos, pero no consta que sea competitivo frente a motores de búsqueda muy profundos o solucionadores exactos.
-- Los metadatos del Hub indican 472.520 parámetros mientras la model card indica 470.984; la discrepancia no está explicada en la información disponible.
+- **Un solo juego y un solo tamaño de tablero**: el modelo solo conoce el cuatro en raya de 7x6; no generaliza a otros juegos ni a tableros de distinta dimension.
+- **Evaluacion limitada**: la fuerza se mide frente a basales fijos y posiciones resueltas, no frente a un solucionador perfecto en partidas completas.
+- **Cabezal de valor optimista en posiciones perdidas**: segun la model card, el signo es correcto en el 88,1 % de las posiciones ganadas pero solo en el 71,8 % de las perdidas, lo que puede distorsionar la búsqueda defensiva.
+- **Incertidumbre estadistica**: los datos de Elo y de enfrentamientos provienen de 40 partidas por rival y de un conjunto de 500 posiciones; las cifras de Elo tienen una incertidumbre aproximada de ±50 y los resultados están declarados por el autor, sin verificacion externa (`verified: false` en el model-index).
+- **Dependencia de la búsqueda**: sin MCTS el acierto baja del 89,0 % al 79,2 %, por lo que el rendimiento reportado exige integrar el `MCTSPlayer` y no solo la red.
+- **Sesgos conocidos**: no se documentan sesgos fuera del comportamiento del cabezal de valor descrito.
+- **Licencia**: MIT, permisiva para uso comercial y modificaciones; se recomienda conservar el aviso de copyright. No se documentan restricciones adicionales, pero la licencia MIT no incluye garantias.
+- **Datos y reproducibilidad**: el entrenamiento se hizo en un Apple M4 Pro con 256 partidas por iteración y 100 simulaciones; no se publican semillas, hiperparametros completos de MCTS ni tiempos por fase, lo que limita la reproduccion exacta.
+- **Advertencia sobre el código del repositorio**: la model card indica insertar la ruta del snapshot en `sys.path` para importar `az.*`; en producción conviene instalar el código del repositorio GitHub como paquete en lugar de depender de `sys.path`, y revisar el código antes de ejecutarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ANANT786/alphazero-four-in-a-row-net
-- Space de demostración: https://huggingface.co/spaces/ANANT786/alphazero-four-in-a-row
-- Código y entrenamiento: https://github.com/Anant-srivastav/alphazero-from-scratch
+- Modelo en Hugging Face: https://huggingface.co/ANANT786/alphazero-four-in-a-row-net
+- Demostración en el navegador (Space): https://huggingface.co/spaces/ANANT786/alphazero-four-in-a-row
+- Código y entrenamiento en GitHub: https://github.com/Anant-srivastav/alphazero-from-scratch
+- Dataset de posiciones: https://huggingface.co/datasets/ANANT786/four-in-a-row-positions
+- Paper de referencia de AlphaZero (Silver et al., 2017): no disponible en la información proporcionada

@@ -2,53 +2,48 @@
 
 ## Resumen
 
-HOTICE es una coleccion de checkpoints y escenas para el entrenamiento y la evaluacion de politicas de control de cuerpo completo en robots humanoides, orientada a la tarea de transportar objetos por entornos con obstaculos. Lo publica el autor nanidafvck en Hugging Face con licencia Apache 2.0, y el repositorio ocupa 0,6 GB. El trabajo asociado es el articulo arXiv 2609.25363, titulado "HOTICE: Whole-Body Humanoid Object Transportation in Cluttered Environments", firmado por Toan Nguyen, Weiduo Yuan, Siheng Zhao, Yue Wang y Daniel Seita.
+HOTICE (Whole-Body Humanoid Object Transportation in Cluttered Environments) es un conjunto de checkpoints y escenas para el entrenamiento por refuerzo de politicas de control de cuerpo completo en robots humanoides, orientado al transporte de objetos en entornos con obstaculos. Lo publica el autor `nanidafvck` en Hugging Face, aunque el paper asociado (arXiv:2609.25363) esta firmado por Toan Nguyen, Weiduo Yuan, Siheng Zhao, Yue Wang y Daniel Seita, con codigo en el repositorio GitHub de Toan Nguyen.
 
-No es un modelo de lenguaje ni una red neuronal generativa de texto: es un conjunto de pesos de reinforcement learning para control motor, empaquetado en dos archivos ZIP. El paquete de checkpoints contiene una politica estudiante generalista, 75 politicas profesor (una por escena de entrenamiento) y estados de pre-recorrido en `data/logs/` y `data/warmstart/`. El paquete de escenas contiene las 75 escenas de entrenamiento con sus campos de potencial en `data/assets/`.
+No es un modelo de lenguaje: el pipeline declarado es `reinforcement-learning` y el contenido del repositorio son artefactos de simulacion (politica estudiante generalista, 75 politicas profesor y 75 escenas de entrenamiento con campos potenciales) para MuJoCo. Su relevancia radica en que aborda una tarea de locomanipulacion compleja (transporte de objetos con todo el cuerpo en entornos congestionados) mediante destilacion de politicas profesor-especialista en una unica politica estudiante generalista.
 
-Su relevancia actual radica en que expone de forma abierta el pipeline completo de un sistema de destilacion profesor-estudiante para locomocion y manipulacion humanoides en MuJoCo, lo que permite reproducir el entrenamiento y la evaluacion sin partir de cero. La informacion disponible no especifica parametros, arquitectura de red ni contexto, por lo que esos datos figuran como no disponibles en la ficha.
+El repositorio ocupa 0,6 GB y se distribuye en dos archivos comprimidos (`hotice_checkpoints.zip` y `hotice_scenes.zip`) que deben descomprimirse en la raiz del repositorio de codigo. No se proporciona informacion sobre arquitectura de red, numero de parametros ni datos de entrenamiento en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (politicas de reinforcement learning para control de cuerpo completo; framework de simulacion: MuJoCo) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No aplica (modelo de control motor, no de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | no disponible (politica de control para RL; tipo de red no especificado en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoints empaquetados en ZIP (`hotice_checkpoints.zip`, `hotice_scenes.zip`); formato interno de los ficheros no disponible |
+| Formato de pesos | archivos ZIP con checkpoints de RL y escenas MuJoCo (extension concreta de los checkpoints no disponible) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura de las redes. Lo que si se deduce de los artefactos publicados es un esquema de aprendizaje por refuerzo con destilacion: existen 75 politicas profesor, una por cada escena de entrenamiento, y una politica estudiante generalista que las destila en un unico controlador. Las politicas operan sobre un humanoide simulado en MuJoCo y la tarea es el transporte de objetos por entornos con obstaculos.
+La model card no describe la arquitectura de la red neuronal de las politicas. Lo que si se deduce del contenido del repositorio es un esquema de entrenamiento por refuerzo con destilacion profesor-estudiante: se entrenan 75 politicas profesor, una por cada escena de entrenamiento, y a partir de ellas se obtiene una politica estudiante generalista. Las 75 escenas incluyen campos potenciales (potential fields) definidos en `data/assets/`, lo que sugiere que la recompensa o la guia de navegacion se apoya en campos de potencial para sortear obstaculos.
 
-Las escenas de entrenamiento se distribuyen con campos de potencial en `data/assets/`, lo que sugiere que la recompensa o la guia de navegacion se define mediante funciones de potencial sobre el entorno. Tambien se incluyen estados de pre-recorrido en `data/logs/` y `data/warmstart/`, utilizados presumiblemente para inicializar el entrenamiento o la evaluacion. No se dispone de datos sobre numero de pasos de entrenamiento, algoritmos concretos (PPO, SAC, etc.), arquitectura de red (MLP, transformer, politica recurrente) ni proceso de destilacion.
+El repositorio tambien incluye estados de pre-recorrido (`data/logs/` y `data/warmstart/`), es decir, datos de inicializacion o calentamiento para arrancar el entrenamiento o la evaluacion desde configuraciones ya validas. El simulador empleado es MuJoCo, segun las etiquetas del repositorio. No se especifica el numero de pasos de entrenamiento, el algoritmo de RL concreto (PPO, SAC, etc.), ni la composicion de los datos.
 
 ## Capacidades
 
-- Control de cuerpo completo de un robot humanoide simulado en MuJoCo.
-- Transporte de objetos en entornos con obstaculos, con 75 escenas de entrenamiento distintas.
-- Politica estudiante generalista que cubre las 75 escenas mediante una sola red.
-- Politicas profesor especializadas, una por escena, utiles como referencia o para destilacion adicional.
-- Estados de pre-recorrido (`data/warmstart/`, `data/logs/`) para inicializar rollouts.
-- Campos de potencial por escena para definir recompensas o guias de navegacion.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica.
-- Modo thinking, vision o audio: no disponible.
+- Control de locomanipulacion de cuerpo completo en un robot humanoide simulado en MuJoCo.
+- Transporte de objetos en entornos con obstaculos (cluttered environments), segun el titulo del trabajo.
+- Politica estudiante generalista que agrega el comportamiento de 75 politicas profesor especializadas por escena.
+- Navegacion guiada por campos potenciales en las 75 escenas de entrenamiento.
+- No dispone de generacion de texto, razonamiento simbolico, codigo, vision ni capacidades multilingues: no es un modelo de lenguaje.
+- No se documenta soporte de tool calling, agentes ni modos de razonamiento.
 
 ## Casos de uso
 
-- Investigacion en locomocion humanoide: usar la politica estudiante generalista como linea base para comparar nuevos algoritmos de RL en la tarea de transporte de objetos con obstaculos, aprovechando las 75 escenas ya definidas.
-- Destilacion profesor-estudiante: reentrenar o mejorar la politica estudiante a partir de las 75 politicas profesor publicadas, evaluando el impacto de distintas estrategias de agregacion.
-- Evaluacion reproducible en MuJoCo: cargar las escenas con sus campos de potencial y los estados de warmstart para obtener resultados comparables entre metodos sin redefinir el banco de pruebas.
-- Estudio de generalizacion entre escenas: medir cuanto degrada la politica estudiante al pasar de una escena de entrenamiento a otra, usando las politicas profesor como techo de rendimiento por escena.
-- Desarrollo de planificadores de navegacion: combinar los campos de potencial de `data/assets/` con el controlador aprendido para probar planificadores clasicos sobre un humanoide simulado.
-- Simulacion de tareas de logistica en almacen: emplear las escenas de obstaculos como aproximacion a pasillos y estanterias para estudiar el transporte de cargas antes de trasladar el controlador a hardware real.
-- Benchmark de sim-a-real: usar los checkpoints como punto de partida para experimentos de transferencia a un humanoide fisico, comparando dominios de simulacion.
+- Investigacion en locomanipulacion humanoide: usar los checkpoints como linea base reproducible para comparar nuevos algoritmos de RL en la tarea de transporte de objetos con cuerpo completo, aprovechando las 75 escenas y sus campos potenciales.
+- Destilacion profesor-estudiante: reutilizar las 75 politicas profesor como oraculo para entrenar o evaluar politicas generalistas propias, midiendo la brecha entre especialista y generalista.
+- Evaluacion de robustez en entornos congestionados: ejecutar la politica estudiante en las escenas provistas para medir tasas de exito y colisiones antes de transferir a otro simulador o a hardware.
+- Desarrollo de planificadores jerarquicos: combinar la politica de bajo nivel con un planificador de alto nivel que module los campos potenciales para tareas de transporte especificas.
+- Generacion de datos sinteticos de demostracion: los estados de pre-recorrido (`data/warmstart/`) y los logs pueden servir para inicializar rollouts y construir datasets de imitacion.
+- Benchmark interno de simulacion: emplear el conjunto como suite de evaluacion estandarizada para politicas humanoides de terceros, dado que las escenas y los profesores estan publicados bajo Apache 2.0.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +51,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 0,6 GB, por lo que el almacenamiento necesario es inferior a 1 GB para los dos archivos ZIP descomprimidos, mas el espacio del repositorio de codigo.
-- VRAM estimada para inferencia: no disponible. Al tratarse de politicas de control de un humanoide simulado, el cuello de botella habitual es la simulacion fisica en MuJoCo, no la inferencia de la red.
-- GPU recomendadas: no disponible. No se especifica si el entrenamiento o la evaluacion requieren GPU.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama, TGI no aplican). El despliegue consiste en descomprimir ambos ZIP en la raiz del repositorio de codigo y ejecutar el pipeline de MuJoCo segun el README del repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,6 GB) incluye 76 politicas y 75 escenas, por lo que el checkpoint individual de la politica estudiante es previsiblemente pequeno, pero no se especifica.
+- GPU recomendadas: no disponible. Al tratarse de inferencia de politicas de RL en MuJoCo, la evaluacion suele ejecutarse en CPU o en GPU consumer, pero la model card no lo confirma.
+- Cabe en GPU consumer: no disponible de forma explicita; el entrenamiento de RL con MuJoCo suele requerir GPU para el simulador vectorizado, pero no se detalla.
+- Opciones de despliegue: el flujo indicado es descomprimir los ZIP en la raiz del repositorio de codigo (https://github.com/toannguyen1904/HOTICE) y ejecutar los scripts alli incluidos. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La model card no cita alternativas ni tablas comparativas con otros controladores humanoides.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HOTICE | No disponible | No aplica | No disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (politicas humanoides de cuerpo completo para transporte de objetos en entornos congestionados). No disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, codigo ni mantiene conversaciones; cualquier uso en ese sentido es inadecuado.
-- Los pesos corresponden a politicas entrenadas en simulacion (MuJoCo); el rendimiento en un robot fisico no esta documentado y la transferencia sim-a-real puede degradarse.
-- La politica estudiante generalista cubre las 75 escenas de entrenamiento; no hay datos sobre su comportamiento fuera de esa distribucion.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de validacion por terceros.
-- La documentacion es minima: no se detallan arquitectura de red, hiperparametros, algoritmos ni metricas de exito.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero el codigo de entrenamiento y evaluacion vive en un repositorio externo cuyo README no se ha incluido en la informacion disponible; conviene revisar su licencia por separado.
-- El articulo asociado es un preprint de arXiv (2609.25363); no consta revision por pares en la informacion disponible.
-- No se indican sesgos ni riesgos de alucinacion por no tratarse de un modelo generativo; el riesgo principal es de seguridad fisica si se traslada a hardware real sin validacion.
+- No es un modelo de lenguaje ni un modelo multimodal: no debe evaluarse con criterios de LLM (contexto, idiomas, cuantizacion).
+- La model card no documenta arquitectura de red, numero de parametros, algoritmo de RL ni hiperparametros, lo que dificulta la reproducibilidad del entrenamiento.
+- El rendimiento solo esta validado, segun la informacion disponible, en simulacion MuJoCo; no hay evidencia de transferencia a hardware real.
+- La politica estudiante generalista puede degradarse respecto a las politicas profesor en escenas fuera de la distribucion de las 75 escenas de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; no obstante, el codigo y los datos asociados pueden tener terminos adicionales que deben revisarse en el repositorio GitHub.
+- El paper asociado tiene fecha de 2026 y el repositorio se creo en diciembre de 2026; conviene verificar la vigencia de los enlaces y la disponibilidad del codigo antes de depender de ellos.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de idioma porque no aplican a este tipo de artefacto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nanidafvck/HOTICE
-- Articulo arXiv: https://arxiv.org/abs/2609.25363
-- Sitio web del proyecto: https://hotice2027.github.io
+- Hugging Face: https://huggingface.co/nanidafvck/HOTICE
+- Paper (arXiv): https://arxiv.org/abs/2609.25363
+- Website del proyecto: https://toannguyen1904.github.io/hotice
+- Codigo: https://github.com/toannguyen1904/HOTICE

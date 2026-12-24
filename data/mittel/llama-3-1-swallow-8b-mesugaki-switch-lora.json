@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mittel/Llama-3.1-Swallow-8B-Mesugaki-Switch-LoRA",
+  "slug": "mittel-llama-3-1-swallow-8b-mesugaki-switch-lora",
+  "author": "mittel",
+  "url": "https://huggingface.co/mittel/Llama-3.1-Swallow-8B-Mesugaki-Switch-LoRA",
+  "created_at": "2026-12-24T10:32:49.000Z",
+  "updated_at": "2026-12-24T10:44:32.000Z",
+  "license": "llama3.3-gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-generation",
+    "conversational",
+    "ja",
+    "base_model:tokyotech-llm/Llama-3.1-Swallow-8B-Instruct-v0.5",
+    "base_model:adapter:tokyotech-llm/Llama-3.1-Swallow-8B-Instruct-v0.5",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 185042296,
+  "storage_human": "185 MB",
+  "context_length": null,
+  "base_model": "tokyotech-llm/Llama-3.1-Swallow-8B-Instruct-v0.5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

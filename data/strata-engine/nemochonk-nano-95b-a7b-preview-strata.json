@@ -22,9 +22,9 @@
     "license:other",
     "region:us"
   ],
-  "likes": 178,
+  "likes": 180,
   "downloads_30d": 0,
-  "trending_score": 85,
+  "trending_score": 86,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 91726955781,
@@ -48,24 +48,24 @@
       "snippet": "Sponsors of Strata Support Strata Help keep local AI open to everyone. A GitHub sponsorship or a coffee helps fund development …Read more"
     },
     {
+      "title": "Releases · Niko1221/Strata · GitHub",
+      "url": "https://github.com/Niko1221/Strata/releases",
+      "snippet": "This update updates the Desktop App (0.2.40) and Strata Control / Terminal (0.1.92) while keeping the existing 0.1.91 engine …Read more"
+    },
+    {
+      "title": "下载 Strata 引擎与桌面客户端 · Strata",
+      "url": "https://www.stratat.com/zh/download",
+      "snippet": "9 hours ago · 下载适用于 Windows、Linux、macOS 的 Strata 推理引擎，以及 Windows 与 macOS 的 Strata Desktop 启动器。"
+    },
+    {
+      "title": "Strata —3D Modeling Software",
+      "url": "https://www.strata.com/",
+      "snippet": "Strata is a 3D/VR/AR Developer and Studio that creates powerful 3D modeling software and solutions. Start a free trial and bring …Read more"
+    },
+    {
       "title": "Download Strata engine and desktop app · Strata",
       "url": "https://www.stratat.com/en/download",
       "snippet": "1 day ago · Download the Strata inference engine for Windows, Linux, and macOS, plus the Strata Desktop launcher for Windows …Read more"
-    },
-    {
-      "title": "Local 125B AI · Strata",
-      "url": "https://www.stratat.com/en",
-      "snippet": "Strata 0.2.33 Strata 0.2.33 moves Qwen4-35B-A3B onto the main strata engine on AMD cards, with prompts up to three times faster …Read more"
-    },
-    {
-      "title": "STRATA",
-      "url": "https://strata.fr/",
-      "snippet": "STRATA est une revue non périodique pour les Sciences de la vie et de la Terre consacrée à la géologie sédimentaire, la …Read more"
-    },
-    {
-      "title": "Releases · Niko1221/Strata · GitHub",
-      "url": "https://github.com/Niko1221/Strata/releases",
-      "snippet": "When a tier no longer fits the card's memory and the PC has the RAM for it, Strata now starts it on the main strata engine (experts …Read more"
     }
   ]
 }

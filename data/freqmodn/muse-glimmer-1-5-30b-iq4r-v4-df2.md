@@ -1,101 +1,102 @@
 # freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2
 
 ## Resumen
+Muse-Glimmer-1.5-30B-iq4r-v4-df2 es una conversión cuantizada independiente del modelo multimodal Muse Glimmer 1.5 30B de Meta, publicada por el usuario freqmodn en Hugging Face. El repositorio no es una versión oficial de Meta, sino un contenedor nativo de Radiance (`.rad`) que empaqueta el modelo base junto con su drafter DFlash2 para decodificación especulativa, cuantizado con la receta IQ4R-V4 de Radiance y calibrado con un corpus renderizado por el propio Muse Glimmer 1.5.
 
-Muse-Glimmer-1.5-30B-iq4r-v4-df2 es una conversion cuantizada e independiente del modelo base `meta-models/Muse-Glimmer-1.5-30B` de Meta, empaquetada en el formato nativo `.rad` del runtime Radiance. La conversion, realizada por el usuario freqmodn, aplica la receta de cuantizacion IQ4R-V4 de Radiance sobre el trunk del modelo y sobre el drafter DFlash2 (extraido de `meta-models/Muse-Glimmer-1.5-30B-assistant`), e incluye decodificacion especulativa integrada mediante ese drafter.
+El modelo conserva la arquitectura `museglimmer` del original: 52 capas de tronco, dimensión oculta de 6656, 32 cabezas de atención y 2 cabezas KV, con una contexto de entrenamiento de 1M tokens y una torre de visión en BF16. El pipeline declarado es `image-text-to-text`, aunque la verificación realizada por el autor solo cubrió entradas de texto.
 
-El contenedor conserva la arquitectura original `museglimmer` de 52 capas de trunk, dimension oculta de 6656, 32 cabezas de atencion, 2 cabezas KV y una torre de vision en BF16, con un contexto de entrenamiento de 1M tokens. El objetivo declarado es ejecutar el modelo de 30B en una unica GPU de 32 GB (en concreto una AMD Radeon AI PRO R9700) con un peso total de 24,40 GiB en disco y un rendimiento medido de aproximadamente 75-149 tok/s en decodificacion y 3500 tok/s en prefill.
-
-Es relevante porque demuestra un flujo de cuantizacion extremo (trellis codes de 16 bits con rotacion Hadamard FWHT-128 y calibracion GPTQ) que permite servir un modelo de 30B con contexto de 131.072 tokens en hardware de consumo profesional de gama alta, algo que con pesos BF16 seria inviable en una sola tarjeta de 32 GB.
+Es relevante para desarrolladores que necesiten desplegar un modelo multimodal de 30B en una única GPU de consumo o profesional de 32 GB (concretamente, el autor lo prueba en una AMD Radeon AI PRO R9700) con decodificación especulativa integrada. El contenedor ocupa 24,40 GiB en disco, con 1261 pesos: 395 cuantizados y 866 retenidos en su forma original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `museglimmer` (52 capas de trunk, hidden 6656, 32 cabezas de atencion, 2 cabezas KV) con torre de vision BF16 y drafter DFlash2 acoplado |
-| Parametros totales | 30B (segun nombre del modelo base; no se detalla recuento exacto en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1M tokens en entrenamiento; 131.072 tokens configurados en el ejemplo de serving (`max-model-len: 131072`) |
-| Tipos de cuantizacion | IQ4R-V4 de Radiance: trellis U4/U5 con codigos de 16 bits (tcq=16, tcq_code=mad), rotacion Hadamard FWHT-128, GPTQ-fit en MLP; drafter en U4/U3; pesos no cuantizados (embeddings, head, normas, torre de vision) en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | `museglimmer` (transformer con torre de visión BF16 y drafter DFlash2) |
+| Parametros totales | 30B (según nombre del modelo base; no se detalla el desglose exacto) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1M en entrenamiento; configurado a 131.072 tokens en el servicio de ejemplo |
+| Tipos de cuantizacion | IQ4R-V4 de Radiance: tronco con rotación Hadamard FWHT-128 y códigos trellis TCQ 16-bit (`i8a8h`); U4/U5 trellis por tensor; GPTQ-fit en MLP con Hessians; DFlash2 con U4/U3 trellis |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Contenedor `.rad` (Radiance 2.9.0), 1.261 tensores (395 cuantizados, 866 en forma original) |
+| Formato de pesos | Contenedor `.rad` de Radiance (`muse-glimmer-1.5-30b-iq4r-v4-df2.rad`, 26.207.633.408 bytes) |
 
 ## Arquitectura y entrenamiento
+El contenedor mantiene la arquitectura original de Muse Glimmer 1.5: 52 capas de tronco, dimensión oculta 6656, 32 cabezas de atención, 2 cabezas KV, contexto de entrenamiento de 1M tokens y torre de visión en BF16. Sobre el modelo base se integra el drafter DFlash2 (`meta-models/Muse-Glimmer-1.5-30B-assistant`), que permite decodificación especulativa adaptativa con hasta 30/35 borradores aceptados en la prueba de chat realizada.
 
-El modelo base es un transformer de 52 capas con dimension oculta 6656, 32 cabezas de atencion y solo 2 cabezas KV (GQA muy agresivo), lo que reduce drasticamente el coste del KV cache. Incluye una torre de vision en BF16, por lo que el modelo base es multimodal (texto + vision/video), aunque la conversion solo ha sido probada con texto. El contexto de entrenamiento declarado es de 1M tokens.
+La cuantización se realizó con `rad-convert` de Radiance 2.9.0 usando la receta `museglimmer-30b-iq4r-v4.recipe`. El tronco emplea rotación Hadamard FWHT-128 y códigos trellis TCQ de 16 bits: `attn_q`, `attn_k`, `attn_v` y `attn_gate` en U4 trellis (`tcq_rows=1024` para Q y `128` para K/V), `attn_output` en U5 con `group=128` y escala dinámica, y `ffn_gate_up` y `ffn_down` en U4 con ajuste GPTQ contra Hessians de calibración (`tcq_order=1`). Las proyecciones de atención recurrieron al redondeo nearest-round sin calibración, ya que no se registraron Hessians para esas capas. El drafter DFlash2 usa U4 trellis en `dflash.fc` y proyecciones de atención, y U3 en las proyecciones MLP de `dflash.blk.*`. Se mantienen en su forma original la cabeza de salida, embeddings, normas, torre de visión, selector, codebooks y pesos de convolución.
 
-La cuantizacion emplea la receta IQ4R-V4 de Radiance: rotacion Hadamard de ancho 128 (`transform=fwht128`) para aplanar outliers, codigos trellis de 16 bits con cuantizacion MAD calculada, y lectura en `i8a8h`. Las proyecciones `attn_q`, `attn_k`, `attn_v` y `attn_gate` usan trellis U4 (con `tcq_rows=1024` y 128 para K/V); `attn_output` usa U5 con `group=128` y escala dinamica; `ffn_gate_up` y `ffn_down` usan U4 con ajuste GPTQ contra Hessianas de calibracion de las 52 capas. El drafter DFlash2 usa U4 para `dflash.fc` y proyecciones de atencion, y U3 para las MLP de `dflash.blk.*`. La calibracion se hizo con 341.624 tokens (195 documentos) de un corpus renderizado con la plantilla de chat de Muse Glimmer 1.5, compuesto por 137 conversaciones de tool/reasoning de `hermes_reasoning_tool_use` y extractos de prosa. No se usaron Hessianas para atencion ni para el drafter (fallback a redondeo al vecino mas cercano).
+El corpus de calibración fue `Muse-Glimmer-1.5-30B-calibration-v6.txt` de `bartowski/Muse-Glimmer-1.5-30B-GGUF`: 341.624 tokens divididos en 195 documentos, con 137 conversaciones de tool/reasoning de `interstellarninja/hermes_reasoning_tool_use` más extractos de prosa. Se registraron Hessians de entrada de MLP para las 52 capas (104 pesos) sin avisos de calibración faltante. Se construyó un corpus extendido de 2.542.293 tokens (Bartowski v6 + Ultrachat-200k + Magicoder-OSS-Instruct-75K + MetaMathQA) que finalmente no se utilizó.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva con decodificacion especulativa integrada mediante el drafter DFlash2 (aceptacion observada de 30/35 borradores en una prueba de chat).
-- Razonamiento aritmetico basico verificado en smoke test (`17*23` respondido como `391`).
-- Generacion y edicion de codigo: probado con la herramienta Pi, con la salvedad de que algunas ediciones de fichero requieren repetirse porque la primera version contiene texto antiguo incorrecto.
-- Capacidades multimodales (vision/video) anunciadas por el contenedor al conservar la torre de vision, pero no ejercitadas en las pruebas del autor.
-- Soporte de tool calling y conversaciones multi-turno inferido del corpus de calibracion (conversaciones de tool/reasoning) y de la plantilla de chat adaptada, aunque no se documenta una evaluacion especifica.
-- Contexto largo de hasta 131.072 tokens en la configuracion de serving, con KV cache cuantizado en i8.
-- Idiomas: no disponible (la model card no documenta cobertura linguistica).
+- Generación de texto y chat multi-turno mediante `/v1/chat/completions` con plantilla Jinja adaptada.
+- Razonamiento aritmético básico verificado en pruebas smoke (por ejemplo, `17*23` devolviendo `391`).
+- Decodificación especulativa adaptativa mediante el drafter DFlash2 integrado en el contenedor.
+- Generación de código: el autor indica que, probado con Pi, "parece funcionar", aunque algunas ediciones de archivo requieren repetirse porque la primera aplicación produce un texto antiguo incorrecto.
+- Capacidad multimodal anunciada (image-text-to-text: texto, imagen y vídeo), aunque no ejercitada en las pruebas del autor.
+- Tool calling y modo razonamiento: presentes en el modelo base según las tags y la calibración con `hermes_reasoning_tool_use`, pero sin verificación documentada específica en esta conversión.
+- Capacidades multilingües: no disponible (idiomas no declarados).
 
 ## Casos de uso
-
-- Serving de un modelo de 30B en una unica GPU de 32 GB: el contenedor ocupa 24,25 GiB de pesos en una Radeon AI PRO R9700 con unos 7 GiB de margen, lo que permite desplegar un modelo de esta escala sin paralelismo de tensor (`tp: 1`) en hardware de consumo profesional.
-- Asistencia de programacion en local con contexto largo: la ventana de 131.072 tokens permite cargar repositorios o ficheros extensos; el autor lo probo con Pi para edicion de codigo, con la advertencia de que algunas ediciones deben repetirse.
-- Generacion de texto de alta velocidad en inferencia interactiva: con 93,8-148,7 tok/s de decodificacion y 3500 tok/s de prefill, es adecuado para chat interactivo y continuaciones en tiempo real.
-- Pipelines de razonamiento con tool calling: el corpus de calibracion incluye conversaciones de uso de herramientas y razonamiento, y el modelo base esta disenado para ese tipo de interacciones.
-- Procesamiento de documentos largos en un solo paso: el KV cache i8 y la ventana de 131K tokens permiten analizar contratos, informes o transcripciones extensas sin troceado.
-- Evaluacion e investigacion de tecnicas de cuantizacion extrema: el repositorio incluye la receta, el corpus de calibracion y los ficheros Hessiana RADGRAM2, lo que lo convierte en una referencia reproducible para estudiar IQ4R-V4 y decodificacion especulativa con DFlash2.
-- Despliegue multimodal potencial (vision/video): la torre de vision se conserva en BF16, por lo que el contenedor podria servir entradas visuales, aunque esta capacidad no ha sido verificada por el autor.
+- Despliegue en una única GPU de 32 GB para asistentes de chat autoalojados: el contenedor carga 24,25 GiB de pesos y deja unos 7 GiB de margen, suficiente para KV cache cuantizada i8 y contexto largo.
+- Edición de código asistida en IDE o agente local: el modelo soporta generación de código y el autor lo ha probado con Pi; conviene diseñar reintentos en las operaciones de edición de archivo por el problema de old-text.
+- Generación a alta velocidad en entornos con VRAM limitada: en la verificación se obtuvieron 93,8 tok/s en `/v1/completions` y 148,7 tok/s en chat con DFlash2 aceptando 30/35 borradores.
+- Prellenado de prompts largos: con un prellenado de hasta 3500 tok/s y contexto configurado de 131.072 tokens, es adecuado para tareas de resumen o análisis de documentos extensos en una sola tarjeta.
+- Evaluación experimental de decodificación especulativa: al empaquetar DFlash2 dentro del mismo contenedor `.rad`, sirve como base para medir prestaciones de speculative decoding sin montar dos modelos separados.
+- Investigación con modelos multimodales de código abierto y licencia Apache-2.0: el pipeline image-text-to-text y la torre de visión permiten experimentar con entradas visuales, aunque esas entradas no estén verificadas en este contenedor.
+- Servicio mediante API compatible OpenAI: los endpoints `/v1/completions` y `/v1/chat/completions` de Radiance permiten integrarse como backend en aplicaciones que ya consumen esa interfaz.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, KL frente a BF16, perplejidad) en la información disponible para este contenedor.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son del smoke test en una Radeon AI PRO R9700 (32 GB, Radiance 2.9.0, `tp: 1`, KV cache i8, `max-model-len: 131072`, DFlash2 adaptativo):
+Sí existen métricas de las pruebas smoke realizadas por el autor en una AMD Radeon AI PRO R9700 (32 GB), Radiance 2.9.0, `tp: 1`, `kv-cache-dtype: i8`, `max-model-len: 131072`:
 
-| Prueba | Resultado |
-|---|---|
-| Memoria de pesos cargada | 24,25 GiB en una tarjeta (unos 7 GiB libres) |
-| `/v1/completions` (continuacion, 16 tokens) | Continuacion correcta, 93,8 tok/s de decodificacion |
-| `/v1/chat/completions` (`17*23`) | Respuesta `391`, 37 tokens de salida a 148,7 tok/s, 30/35 borradores DFlash2 aceptados |
-| Prefill (declarado por el autor) | ~3500 tok/s |
-| Decodificacion (declarado por el autor) | ~75 tok/s con KV cache de 100 ktok |
-| KL / perplejidad frente a BF16 | No realizado |
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Carga de pesos | 24,25 GiB en una tarjeta | ~7 GiB de margen |
+| `/v1/completions`, 16 tokens | 93,8 tok/s decode | Continuación correcta |
+| `/v1/chat/completions` (`17*23`) | 391 en 37 tokens, 148,7 tok/s | DFlash2 aceptó 30/35 borradores |
+| Decode típico declarado | ~75 tok/s | Con 100 ktok de KV cache |
+| Prellenado | ~3500 tok/s | — |
+
+No se ha realizado comparación con el modelo BF16 en KL, perplejidad ni suites de tareas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 24,25 GiB de pesos en disco/carga (24,40 GiB el fichero `.rad`), mas el KV cache i8 para hasta 131.072 tokens; el autor reporta unos 7 GiB de margen en una tarjeta de 32 GB.
-- GPU recomendadas: AMD Radeon AI PRO R9700 (32 GB), unica tarjeta validada por el autor; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en tarjetas de 32 GB o mas (la R9700 es el caso validado); no cabe en tarjetas de 24 GB con los pesos a 24,25 GiB sin reducir contexto o cuantizar mas.
-- Opciones de despliegue: Radiance 2.9.0 con `radiance --config radiance-iq4r-v4.yaml` (TP1, KV cache i8, DFlash2 adaptativo, plantilla de chat `muse15.jinja` como override). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.rad`.
-- Latencia y throughput estimados: ~75 tok/s de decodificacion con 100 ktok de KV cache, 93,8-148,7 tok/s en las pruebas de smoke test y ~3500 tok/s de prefill.
+- VRAM estimada: ~24,25 GiB para los pesos del contenedor `.rad`; añadir la memoria de KV cache (i8 en la configuración de ejemplo) y buffers de ejecución.
+- GPU recomendada: AMD Radeon AI PRO R9700 (32 GB) es la plataforma de referencia probada; el autor indica que está pensada para ejecutarse en una tarjeta de 32 GB.
+- Cabe en GPU de consumo de gama alta con 24-32 GB de VRAM, ya que el contenedor ocupa 24,40 GiB en disco; en una tarjeta de 24 GB exactos el margen para KV cache sería insuficiente para contextos largos.
+- Despliegue: Radiance 2.9.0 mediante `radiance --config radiance-iq4r-v4.yaml`. No se mencionan otros motores (vLLM, llama.cpp, Ollama, TGI); el formato `.rad` es específico de Radiance.
+- Latencia y throughput: ~93,8 tok/s en completions y 148,7 tok/s en chat con DFlash2 activo; ~75 tok/s de decode y ~3500 tok/s de prellenado según el autor, con 100 ktok de KV cache.
+- Requiere `override-chat-template` con `muse15.jinja` de `Tangenius/Muse-Glimmer-1.5-30B-U5-DFlash2-Radiance` para que `/v1/chat/completions` funcione en Radiance 2.9.0; sin ese override devuelve 501.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-iq4r-v4-df2 (este) | 30B | 131.072 (1M en entrenamiento) | `.rad` (Radiance) | Apache-2.0 | Cuantizacion IQ4R-V4 + DFlash2, 24,40 GiB |
-| `meta-models/Muse-Glimmer-1.5-30B` (base) | 30B | 1M en entrenamiento | BF16 (formato original) | Apache-2.0 | Pesos sin cuantizar; requiere mucha mas VRAM |
-| `gostar77/muse-glimmer-30b-iq4r-v4-radiance` | 30B | no disponible | `.rad` | no disponible | Receta de conversion de origen para este contenedor |
-| `Tangenius/Muse-Glimmer-1.5-30B-U5-DFlash2-Radiance` | 30B | no disponible | `.rad` | Apache-2.0 | Variante U5 con DFlash2; origen de la plantilla `muse15.jinja` |
-| `bartowski/Muse-Glimmer-1.5-30B-GGUF` | 30B | no disponible | GGUF | Apache-2.0 (metadatos del repo) | Alternativa GGUF para llama.cpp; origen del corpus de calibracion |
+| freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2 | 30B | 1M entrenamiento, 131072 en servicio | `.rad` / Radiance | Apache-2.0 | Conversión independiente cuantizada con DFlash2 integrado |
+| meta-models/Muse-Glimmer-1.5-30B (base) | 30B | 1M | Pesos originales (no especificados en la información) | Apache-2.0 | Modelo oficial de Meta; sin cuantizar; previsiblemente BF16 |
+| meta-models/Muse-Glimmer-1.5-30B-assistant | No detallado | No disponible | No disponible | Apache-2.0 | Drafter DFlash2 oficial de Meta |
+| Tangenius/Muse-Glimmer-1.5-30B-U5-DFlash2-Radiance | 30B | No disponible en la información | `.rad` / Radiance | Apache-2.0 | Conversión Radiance con receta U5 y DFlash2; aporta la plantilla de chat adaptada |
+| gostar77/muse-glimmer-30b-iq4r-v4-radiance | 30B | No disponible en la información | `.rad` / Radiance | No especificada | Origen de la receta IQ4R-V4 empleada en esta conversión |
 
 ## Limitaciones y advertencias
-
-- Es una conversion independiente, no un lanzamiento oficial de Meta; el autor no ha realizado evaluacion de KL, perplejidad ni comparacion de tareas frente al modelo BF16.
-- La plantilla de chat original de Meta falla al compilar en Radiance 2.9.0; es obligatorio usar el override `muse15.jinja`, sin el cual `/v1/chat/completions` no funciona correctamente.
-- Solo se ha probado con texto; las capacidades de vision y video anunciadas por el contenedor no han sido ejercitadas.
-- En edicion de codigo con Pi, algunas ediciones de fichero requieren repetirse porque la primera version contiene texto antiguo incorrecto.
-- La calibracion no incluyo Hessianas de atencion ni del drafter, por lo que esas proyecciones usan redondeo al vecino mas cercano en lugar de ajuste GPTQ.
-- El formato `.rad` esta ligado al runtime Radiance 2.9.0; no es directamente compatible con vLLM, llama.cpp u otros servidores sin conversion adicional.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al tratarse de una cuantizacion de 4-5 bits, cabe esperar degradacion adicional frente al modelo base, aunque no se cuantifica.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones de los modelos base y del corpus de calibracion (tambien Apache-2.0 segun la model card).
-- Los ficheros Hessiana RADGRAM2 (`calib/grams/`, 86 GiB) son artefactos de construccion y no son necesarios para la inferencia.
+- No es una publicación oficial de Meta; es una conversión independiente con controles de verificación limitados (solo smoke tests de texto).
+- No se ha medido el impacto de la cuantización IQ4R-V4 frente al modelo BF16: no hay KL, perplejidad ni comparativa de tareas.
+- Las capas de atención se cuantizaron sin calibración (nearest-round), y el drafter DFlash2 tampoco usó Hessians, lo que puede introducir degradación adicional en esos tensores.
+- La plantilla de chat original de Meta no compila en Radiance 2.9.0; sin el override `muse15.jinja` el endpoint de chat devuelve 501, aunque `/v1/completions` sigue funcionando.
+- El contenedor anuncia entradas de imagen y vídeo, pero no se ejercitaron en las pruebas; el rendimiento multimodal es desconocido.
+- En edición de código, algunas operaciones requieren repetirse porque la primera aplicación produce un texto antiguo incorrecto.
+- Riesgo de alucinación inherente a modelos de lenguaje de 30B cuantizados a 4 bits; sin evaluación de fiabilidad en producción.
+- Sesgos conocidos y cobertura de idiomas no documentados; el repositorio declara idiomas como "no disponibles".
+- Licencia Apache-2.0 en el repositorio, heredada del modelo base; verificar el cumplimiento de las condiciones de los corpus de calibración (Apache-2.0 en `hermes_reasoning_tool_use` y `bartowski/Muse-Glimmer-1.5-30B-GGUF`).
+- El procedimiento de conversión requirió compilar localmente `libquant.so` con OpenBLAS, lo que afecta al proceso de reproducción aunque no a la definición de la cuantización.
+- Descargas registradas: 0; el repositorio es reciente (creado el 2026-12-19) y tiene 2 likes, por lo que no hay validación comunitaria extendida.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B (revision `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa`)
-- Drafter DFlash2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant (revision `f8417c127ef82fd30337acd210ea2a89c9f9f65c`)
-- Receta de conversion de origen: https://huggingface.co/gostar77/muse-glimmer-30b-iq4r-v4-radiance
-- Variante U5 con DFlash2 (origen de `muse15.jinja`): https://huggingface.co/Tangenius/Muse-Glimmer-1.5-30B-U5-DFlash2-Radiance (revision `ddd7b612a25cdc6b9e672ab7f6c731075c66cfd0`)
-- Repositorio GGUF de Bartowski (origen del corpus de calibracion): https://huggingface.co/bartowski/Muse-Glimmer-1.5-30B-GGUF (revision `3c3ccdaf7ac7a143554f67852ad2979e7ceb3733`)
-- Dataset de calibracion: https://huggingface.co/datasets/interstellarninja/hermes_reasoning_tool_use (revision `c27e454925db6295b160d20ad8a756aa75bfdb77`)
+- [Repositorio Hugging Face](https://huggingface.co/freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2)
+- [Modelo base: meta-models/Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+- [Modelo base asistente: meta-models/Muse-Glimmer-1.5-30B-assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant)
+- [bartowski/Muse-Glimmer-1.5-30B-GGUF (origen del corpus de calibración)](https://huggingface.co/bartowski/Muse-Glimmer-1.5-30B-GGUF)
+- [interstellarninja/hermes_reasoning_tool_use (corpus de calibración)](https://huggingface.co/datasets/interstellarninja/hermes_reasoning_tool_use)
+- [Tangenius/Muse-Glimmer-1.5-30B-U5-DFlash2-Radiance (plantilla de chat adaptada)](https://huggingface.co/Tangenius/Muse-Glimmer-1.5-30B-U5-DFlash2-Radiance)
+- [gostar77/muse-glimmer-30b-iq4r-v4-radiance (origen de la receta)](https://huggingface.co/gostar77/muse-glimmer-30b-iq4r-v4-radiance)
+- [Danielkgr/Muse (referencia citada para el ajuste de plantilla)](https://huggingface.co/Danielkgr/Mu)

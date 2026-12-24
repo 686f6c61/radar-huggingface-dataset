@@ -5,7 +5,7 @@
   "author": "ecogpt",
   "url": "https://huggingface.co/ecogpt/dualdet-v3-9b",
   "created_at": "2026-12-17T15:58:06.000Z",
-  "updated_at": "2026-12-23T03:03:51.000Z",
+  "updated_at": "2026-12-24T05:14:22.000Z",
   "license": "ecogpt-attribution",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -27,9 +27,9 @@
     "license:other",
     "region:us"
   ],
-  "likes": 42,
+  "likes": 44,
   "downloads_30d": 0,
-  "trending_score": 39,
+  "trending_score": 41,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 614948632,
@@ -66,6 +66,11 @@
       "title": "ChatGPT",
       "url": "https://chatgpt.com/g/g-674bac0e16e48191a362554505928abe-ecogpt",
       "snippet": "Continue with Google Continue with Apple Continue with phone OR"
+    },
+    {
+      "title": "EcoGPT promises greener AI. Here’s what we found - WRAL",
+      "url": "https://www.wral.com/news/local/eco-gpt-promises-greener-ai-heres-what-we-found-october-2026/",
+      "snippet": "Oct 26, 2026 · An AI app promises to plant trees as you chat. Is it actually greener? We checked EcoGPT’s claims — and found the …Read more"
     }
   ]
 }

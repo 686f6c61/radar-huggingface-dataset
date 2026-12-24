@@ -2,111 +2,96 @@
 
 ## Resumen
 
-Bonsai-2.5-27B-Jetson-Flare es una variante optimizada del modelo multimodal Ternary-Bonsai-2.5-27B (base de prism-ml) preparada por FujitsuPolycom para ejecutarse en NVIDIA Jetson Orin (arquitectura SM87 / ga10b) mediante el runtime Hyperflare, un motor de inferencia nativo en Rust y CUDA Driver API que prescinde de Python, PyTorch, GGUF y vLLM. El modelo combina un tronco ternario cuantizado a 1,625 bits (PTQ1_0), una cabeza MTP cuantizada en Q4_0 para decodificación especulativa y un codificador visual GPTQ, lo que permite desplegar un modelo de 27B de parámetros en una Jetson Orin Nano Super de 8 GB.
+Bonsai-2.5-27B-Jetson-Flare es un paquete de inferencia optimizado, publicado por FujitsuPolycom, que adapta el modelo multimodal Ternary-Bonsai-2.5-27B (base de prism-ml) para ejecutarse en hardware NVIDIA Jetson Orin de 8 GB de memoria (arquitectura SM87/ga10b) mediante el runtime Hyperflare. Se trata de una cuantización ternaria extrema (PTQ1_0, ~1,625 bits por peso) del tronco de un modelo de 27.000 millones de parámetros, acompañada de una cabeza MTP en Q4_0 para decodificación especulativa y de un codificador de visión cuantizado en GPTQ.
 
-La ficha incluye dos ramas: `ga10b` (por defecto, visión y texto) y `text-only` (sin visión, con mayor capacidad de KV). Ambas comparten pesos idénticos del tronco y embeddings descargados a disco (~6,0 GiB deduplicados), y arrancan sobre `flare` v0.5.1+ sin modificaciones. La propuesta es relevante porque demuestra inferencia multimodal de un modelo de 27B en hardware de borde con 8 GB de memoria unificada, con velocidades de prefill superiores a 200 tok/s y decodificación de ~19-21 tok/s.
+El repositorio no contiene un modelo entrenado desde cero, sino una preparación específica de pesos y configuración orientada a dispositivos de borde: embeddings descargados a disco NVMe, corrección de los tokens estructurales de Qwen3.5 y dos variantes (visión+texto y solo texto). Su relevancia radica en que demuestra que un modelo de 27B con capacidades multimodales puede caber en 5,6–5,8 GiB de VRAM en una Jetson Orin Nano de 8 GB, con velocidades de decodificación de unos 21–23 tok/s y ventanas de contexto efectivas de entre 23.600 y 45.700 tokens según la variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida GDN (hybrid-gdn) con tronco ternario PTQ1_0, cabeza MTP Q4_0 y codificador visual GPTQ (Q4_A64/Q2_K16) |
-| Parametros totales | 27B (según nombre del modelo; desglose exacto no disponible) |
+| Arquitectura | Transformer híbrido con Gated-DeltaNet (hybrid-gdn) y cabeza MTP; tronco cuantizado en ternario PTQ1_0 |
+| Parametros totales | 27.000 millones (27B), según el nombre del modelo |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 30,7K tokens (ga10b, `--memory-limit 0.95`) y 45,7K tokens (text-only, `--memory-limit 0.95`); 24,7K-25,9K y 36,7K-37,5K respectivamente con `-200M` |
-| Tipos de cuantizacion | Ternaria 1,625 bits (PTQ1_0) en el tronco; Q4_0 en la cabeza MTP; Q4_A64/Q2_K16 GPTQ en el codificador visual |
+| Longitud de contexto | 23,6K–30,6K tokens (variante `ga10b` con visión); 36,9K–45,7K tokens (variante `text-only`) |
+| Tipos de cuantizacion | Tronco ternario PTQ1_0 (~1,625 bits), MTP en Q4_0, visión en Q4_A64 / Q2_K16 (GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario de Flare/Hyperflare (no GGUF, no safetensors estándar); repo de 7,0 GB |
+| Formato de pesos | Pesos cuantizados para el runtime Hyperflare/flare (66 shards; 7,1 GB de repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `prism-ml/Ternary-Bonsai-2.5-27B-GGUF` (relación `quantized`) y se reempaqueta para el runtime Hyperflare en SM87. La arquitectura es híbrida GDN (hybrid-gdn) con atención y capas recurrentes, e incorpora una cabeza MTP (multi-token prediction) para decodificación especulativa con ventanas W=1,2,4,5 y profundidad D=4. El tronco está cuantizado a 1,625 bits en formato ternario PTQ1_0, lo que reduce drásticamente la huella de memoria frente a pesos de 16 bits.
+El modelo subyacente es Ternary-Bonsai-2.5-27B, un transformer híbrido basado en Gated DeltaNet (hybrid-gdn) con capacidades de visión (image-text-to-text) y una cabeza MTP (Multi-Token Prediction) destinada a decodificación especulativa. Sobre esta base, FujitsuPolycom aplica una cuantización post-entrenamiento ternaria PTQ1_0 al tronco, mantiene la MTP en Q4_0 con D=4 y Auto-TailSkip, y cuantiza el codificador de visión en GPTQ (Q4_A64/Q2_K16).
 
-Las optimizaciones específicas para SM87 incluyen un layout denso dividido `B4b_10` con `BM=64` y 2 CTAs/SM para SwiGLU, `GROUP_M=2` en `ffn_down`, `chunk=512` con guardas de cola `d_active_m`, HMMA para Q4_0 con `GROUP_M=2`, y una `EngramTable` de embeddings de tokens descargada a disco en un solo plano (ahorra 244,8 MiB de RAM unificada). También se aplica Auto-TailSkip sin pérdida en la decodificación especulativa MTP. No se dispone de información sobre el dataset de entrenamiento original, número de tokens, ni si hubo RLHF o DPO.
+La preparación incluye una corrección de los 33 tokens `added_tokens` de Qwen3.5: restaura los seis tokens estructurales `USER_DEFINED` (etiquetas think, `tool_call` y `tool_response`) que la versión base marcaba como `NORMAL`, lo que elimina las paradas prematuras tras la etiqueta de cierre de razonamiento (de 21/59 a 0/59 en las pruebas del autor). Los 66 shards de pesos son idénticos byte a byte a la versión v2. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el tronco ternario de 27B.
-- Capacidad multimodal de imagen a texto (pipeline `image-text-to-text`) en la rama `ga10b`; la rama `text-only` desactiva la visión.
-- Decodificación especulativa mediante cabeza MTP con Auto-TailSkip, que acelera la generación en contextos cortos y largos.
-- Soporte de contexto largo: hasta 30,7K tokens con visión y 45,7K tokens en modo solo texto (con `--memory-limit 0.95`).
-- Ejecución en hardware de borde NVIDIA Jetson Orin (SM87 / ga10b), incluida la Jetson Orin Nano Super de 8 GB.
-- Embeddings de tokens descargados a disco con caché configurable (`--embedding-table-storage disk --embedding-table-cache-size 0`).
-- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think) configurable mediante `enable_thinking`.
+- Comprensión de imágenes y texto (pipeline image-text-to-text); verificado con OCR sobre 4 cuadrantes.
+- Llamada a herramientas (tool calling) con formato OpenAI `<tool_call>` / `<tool_response>`, manteniendo la atomicidad de las llamadas.
+- Decodificación especulativa mediante MTP (D=4) con Auto-TailSkip.
+- Contexto largo con reutilización de caché de prefijo (99,96 % de reuso verificado a 19,3K y 26,9K tokens en la variante text-only).
+- Capacidad de agente multi-paso orientada a prompts de más de 16K tokens (recomendada la variante text-only).
+- Ejecución en Jetson Orin Nano 8 GB y Jetson AGX Orin con el runtime flare.
 
 ## Casos de uso
 
-- Inferencia multimodal en dispositivos de borde: despliegue de un modelo de 27B con visión en una Jetson Orin Nano Super de 8 GB usando la rama `ga10b`, adecuado para aplicaciones robóticas o industriales donde no hay conectividad a la nube.
-- Procesamiento OCR en el dispositivo: la model card reporta 4/4 en una prueba 4-Quad OCR en 3,31 s, lo que permite extraer texto de imágenes en campo sin enviar datos a servidores externos.
-- Asistentes locales con contexto largo: la rama `text-only` soporta hasta 45,7K tokens de contexto, útil para resumir documentos extensos o mantener conversaciones multi-turno en entornos aislados.
-- Análisis de documentos técnicos con imágenes: combinación de visión y contexto de 30,7K tokens para revisar manuales, planos o capturas de pantalla en una estación de trabajo embebida.
-- Prototipado de agentes en borde: la decodificación especulativa MTP con Auto-TailSkip mantiene latencias de ~557 ms en colas cacheadas de 2,9K tokens + 59 tokens, adecuada para bucles de razonamiento cortos.
-- Evaluación de cuantización ternaria: el modelo sirve como referencia para medir el impacto de PTQ1_0 en calidad y velocidad frente a cuantizaciones de mayor precisión en hardware SM87.
-- Despliegue en Jetson AGX Orin de 32 GB o 64 GB: con JetPack estándar y `--memory-limit 0.95` se amplía la capacidad de KV hasta 30,7K (ga10b) o 45,7K (text-only), útil para servidores de borde con múltiples usuarios.
+- Atención al cliente en dispositivo: con 23,6K–45,7K tokens de contexto efectivo y decodificación a 21–23 tok/s, el modelo puede gestionar conversaciones multi-turno localmente en una Jetson, sin enviar datos a la nube.
+- Agentes de código en el borde: la variante `text-only` ofrece 36,9K–45,7K tokens de KV y mantiene la caché de prefijo hasta ~32,8K, adecuada para prompts de sistema largos y tool calling en pipelines de edición de código.
+- Procesamiento de documentos con OCR: la variante `ga10b` integra visión y realiza OCR sobre imágenes (4/4 cuadrantes verificados en 5,60 s), útil para digitalización de formularios o recibos en campo.
+- Análisis de contexto largo (NIAH): supera pruebas de aguja en pajar a 28,2K tokens (ga10b) y 42,9K tokens (text-only), lo que permite resumir informes extensos localmente.
+- Asistente embebido en robótica o vehículos: el consumo de 5,6–5,8 GiB de VRAM cabe en una Orin Nano de 8 GB, permitiendo inferencia multimodal a bordo con baja latencia de prefijo (215 tok/s a 2K).
+- Privacidad y cumplimiento en entornos industriales: al ejecutarse íntegramente en dispositivo con embeddings en NVMe local y licencia Apache 2.0, es apto para entornos donde los datos no pueden salir del equipo.
+- Investigación en cuantización ternaria: sirve como referencia reproducible para evaluar PTQ ternario sobre modelos de 27B con arquitecturas híbridas GDN y decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de mediciones del autor en Jetson Orin Nano Super 8 GB (SM87, 8 SMs, NVMe, `jetson-orin-slim`, `cached_tokens=0`, `-200M`):
+Los datos publicados por el autor miden rendimiento de inferencia en Jetson Orin Nano Super 8 GB (SM87, 8 SM, NVMe local, stock flare 651d2b764989), no benchmarks académicos como MMLU o HumanEval.
 
-| Metrica | ga10b (visión + texto) | text-only |
+| Metrica | `ga10b` (Vision + Text) | `text-only` |
 |---|---|---|
 | VRAM fija | 5,80 GiB | 5,60 GiB |
-| KV en vivo (`-200M` stock / `#1272` / `0.95`) | 24,7K / 25,9K / 30,7K | 36,7K / 37,5K / 45,7K |
-| Cold Prefill 2K / 5K / 10K / 20K | 212,8 / 212,2 / 207,3 / 195,5 tok/s | 213,9 / 212,4 / 206,3 / 194,0 tok/s |
-| Decode corto (T=1.0, 10 prompts) | 19,5 tok/s medio (mediana 19,1, pico 25,9) | 21,1 tok/s medio (mediana 20,3, pico 26,4) |
-| Cola cacheada (2,9K + 59t) | 561 ms | 558 ms |
-| Contexto largo | 23,3 tok/s @ 19,4K; 21,1 tok/s @ 28,2K | 24,1 tok/s @ 20,3K; 25,2 tok/s @ 35,5K; NIAH PASS @ 42,9K |
-| Calidad multimodal | 4/4 4-Quad OCR (3,31 s); vision_test 1,47 s | no aplica |
+| KV en vivo (-200M / -200M #1272 / 0.95) | 23,6K / 25,9K / 30,6K | 36,9K / 37,5K / 45,7K |
+| Prefill en frio (2K / 5K / 10K / 20K) | 214,8 / 212,2 / 209,6 / 195,5 tok/s | 215,1 / 212,4 / 209,9 / 195,1 tok/s |
+| Decodificacion | 20,7–22,9 tok/s | 21,2–22,9 tok/s |
+| Tail cacheado (2,9K + 59t) | 561 ms | 558 ms |
+| Calidad y contexto largo | OCR 4/4 (5,60 s), `vision_test` (4,23 s), NIAH 28,2K PASS | 99,96 % reuso a 19,3K y 26,9K, NIAH 42,9K PASS |
 
-Comparativa Base vs. Rocket (text-only, `flare` sin modificar, `-200M`):
-
-| Metrica | Base (c256, B0, TailSkip OFF) | Rocket (c512, B4b_10, Auto-TailSkip) | Ganancia |
-|---|---:|---:|---:|
-| Cold Prefill 2K-3,7K | 155,1 tok/s | 213,9 tok/s | +37,9% |
-| Cold Prefill 18K-20K | 147,8 tok/s | 194,0 tok/s | +31,3% |
-| Cold Prefill 35,5K-37K | 135,7 tok/s | 176,9 tok/s | +30,3% |
-| Cola corta cacheada (2,9K + 59t) | 836,6 ms | 557,5 ms | 1,50x más rápido |
-| Decode 10 prompts T=1.0 | 17,85 tok/s | 21,07 tok/s | +18,0% |
-| Decode contexto largo 35,5K-37K | 18,77 tok/s | 25,22 tok/s | +34,4% |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparativa base vs. v3 (text-only): prefill en frío a 2K de 155,1 a 215,1 tok/s (+38,7 %), a 19,3–20K de 147,8 a 195,1 tok/s (+32,0 %), a 35,5–37K de 135,7 a 176,9 tok/s (+30,3 %); decodificación corta de 17,85 a 21,24 tok/s (+19,0 %); paradas EOS prematuras de 21/59 (35,6 %) a 0/59.
 
 ## Requisitos de hardware
 
-- VRAM fija: 5,80 GiB (ga10b) y 5,60 GiB (text-only) en Jetson Orin Nano Super 8 GB con `-200M`.
-- GPU recomendadas: NVIDIA Jetson Orin Nano Super 8 GB (SM87, 8 SMs) para la configuración medida; Jetson AGX Orin 32 GB o 64 GB con JetPack estándar para mayor capacidad de KV.
-- No se documenta compatibilidad con GPUs de escritorio (A100, H100, RTX 4090); el runtime está orientado a SM87/ga10b.
-- Despliegue: runtime `flare` v0.5.1+ (Rust + CUDA Driver API) desde NVIDIA/hyperflare-inference; imagen `local-inference-lab/jetson-orin-slim` (7.940 MiB MemTotal) para Orin Nano 8 GB.
-- Latencia y throughput: prefill de ~213 tok/s en 2K y ~194 tok/s en 20K; decode de ~19,5-21,1 tok/s en prompts cortos; cola cacheada de ~558-561 ms.
-- Requiere `--embedding-table-storage disk --embedding-table-cache-size 0` y `drop_caches` en Orin Nano 8 GB para evitar swaps.
+- VRAM: 5,80 GiB fija en variante con visión y 5,60 GiB en text-only, más espacio de KV variable (23,6K–45,7K tokens según variante y límite de memoria).
+- GPU: NVIDIA Jetson Orin Nano 8 GB (SM87/ga10b, recomendado modo Super 25W con `jetson-orin-slim` de 7.940 MiB MemTotal) y Jetson AGX Orin de 32/64 GB con stock JetPack.
+- No es para GPU de consumo x86 (RTX 4090, etc.): el runtime flare apunta a Tegra SM87; no hay datos para otras GPUs.
+- Almacenamiento: SSD NVMe local obligatorio para los embeddings descargados a disco (~6,0 GiB de descarga en `ga10b`, ~5,8 GiB en `text-only`).
+- Despliegue: runtime stock `flare` CLI v0.5.1+ o superior (commit 651d2b764989 o posterior) con `--memory-limit -200M --embedding-table-storage disk --embedding-table-cache-size 0`; nombre servido OpenAI `Ternary-Bonsai-2.5-27B`.
+- Latencia y throughput: prefill 195–215 tok/s, decodificación 20,7–22,9 tok/s, tail cacheado ~558–561 ms; concurrencia C=1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bonsai-2.5-27B-Jetson-Flare (este) | 27B (ternario 1,625 bits) | Hasta 45,7K (text-only) | Prefill ~213 tok/s, decode ~21 tok/s en Orin Nano 8 GB | Apache 2.0 | Hugging Face, runtime Flare |
-| prism-ml/Ternary-Bonsai-2.5-27B-GGUF | 27B (ternario) | no disponible | no disponible | Apache 2.0 | Hugging Face (formato GGUF) |
-| Modelos densos de 27B en 16 bits | ~27B | Típicamente 32K-128K | No ejecutables en 8 GB | Variable | Requieren GPU de 24 GB+ |
+| Bonsai-2.5-27B-Jetson-Flare | 27B | 23,6K–45,7K (efectivo en Jetson) | Ternario PTQ1_0, MTP Q4_0, visión GPTQ | Apache 2.0 | Hugging Face (FujitsuPolycom) |
+| Ternary-Bonsai-2.5-27B-GGUF (prism-ml) | 27B | no disponible | Ternario + GGUF | no disponible | Hugging Face |
+| Bonsai-2-9B | no disponible | no disponible | no disponible | no disponible | Hugging Face (mencionado) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de resultados de benchmarks académicos comparativos con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo está empaquetado exclusivamente para el runtime Hyperflare en SM87/ga10b; no es compatible con llama.cpp, vLLM, Ollama ni TGI.
-- La cuantización ternaria PTQ1_0 a 1,625 bits puede degradar la calidad frente a pesos de mayor precisión; no se publican evaluaciones de calidad estándar.
-- La rama `ga10b` consume más VRAM y reduce el contexto disponible frente a `text-only` (30,7K vs 45,7K con `0.95`).
-- En Jetson Orin Nano 8 GB es necesario vaciar cachés de página y usar `--memory-limit -200M` con embeddings en disco para evitar swaps; sin estas opciones la latencia puede degradarse.
-- No se documentan sesgos conocidos ni idiomas soportados; el modelo base es Qwen3.5 según las etiquetas, pero no hay confirmación explícita de cobertura multilingüe.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el runtime Flare y las dependencias de NVIDIA tienen sus propias condiciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente (creado el 20 de diciembre de 2026) sin validación comunitaria amplia.
+- Es una cuantización ternaria de ~1,625 bits por peso: la pérdida de precisión frente al modelo original es esperable, aunque el autor reporta pruebas de calidad superadas.
+- La cuantización ternaria y la de visión en Q2_K16 pueden degradar tareas sutiles (matemáticas, código complejo, OCR fino) más allá de las pruebas de NIAH y OCR reportadas.
+- Riesgo de alucinación propio de modelos generativos; el contexto efectivo de 23,6K–45,7K es menor que el nominal del modelo base, y superarlo en `ga10b` con -200M desactiva la caché de prefijo (0 % de reuso por encima de ~19,5K).
+- El paquete depende de un runtime específico (flare/Hyperflare) y de hardware Jetson SM87; no es portable directamente a llama.cpp, vLLM u Ollama en GPU x86.
+- Requiere borrar cachés de página de Linux (`drop_caches`) y usar NVMe local; sin ese ajuste puede fallar por memoria.
+- No se dispone de información sobre idiomas soportados ni sesgos conocidos; la licencia Apache 2.0 permite uso comercial, pero el modelo base de prism-ml no especifica su licencia en la información disponible.
+- Las métricas se han medido con concurrencia C=1; el throughput con concurrencia mayor no está documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FujitsuPolycom/Bonsai-2.5-27B-Jetson-Flare
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
 - Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Releases de Flare: https://github.com/NVIDIA/hyperflare-inference/releases
-- PR de glibc heap trimming: https://github.com/NVIDIA/hyperflare-inference/pull/1272
-- Imagen Jetson Orin Slim: https://github.com/local-inference-lab/jetson-orin-slim
+- Proyecto jetson-orin-slim: https://github.com/local-inference-lab/jetson-orin-slim

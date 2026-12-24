@@ -2,103 +2,91 @@
 
 ## Resumen
 
-`saitejabandaru/global-food-delivery-eta` es un modelo de regresion tabular basado en CatBoost (ensemble de arboles con gradient boosting) desarrollado por Sai Teja Bandaru. Su objetivo es predecir el tiempo estimado de llegada (ETA, en minutos) de entregas de comida a partir de variables tabulares como distancia geografica, condiciones meteorologicas, densidad de trafico, tipo de vehiculo, ciudad y marcas temporales.
+Global Food Delivery ETA Intelligence es un modelo de regresión tabular basado en CatBoost, desarrollado por Sai Teja Bandaru y publicado originalmente en Kaggle (con DOI asignado) y replicado en Hugging Face. Su tarea es predecir el tiempo estimado de llegada (ETA, en minutos) de entregas de comida a partir de características tabulares de pedidos, restaurantes, repartidores y condiciones del entorno.
 
-No es un modelo de lenguaje ni una red neuronal: es un regresor tabular entrenado sobre mas de 45.000 registros de entregas, con ingenieria de caracteristicas (distancia Haversine, codificacion ciclica de horas y dias de la semana, terminos de interaccion binarios) y optimizacion de hiperparametros con Optuna (15 trials, validacion cruzada de 5 folds). Se publico originalmente en Kaggle con DOI y se ha replicado en Hugging Face con los mismos archivos.
+No es un modelo de lenguaje: se trata de un ensamblado de árboles de decisión (gradiente boosting) entrenado sobre más de 45.000 registros de entregas con 37 características de ingeniería (distancia haversine, codificación cíclica de hora y día de la semana, binarias de interacción como clima adverso, atasco y hora punta, y variables categóricas como ciudad, tipo de vehículo y tipo de pedido). El modelo se optimizó con validación cruzada de 5 pliegues y 15 pruebas de búsqueda de hiperparámetros con Optuna.
 
-Su relevancia es practica: sirve como linea base de alta precision para problemas de logistica y ETA en plataformas de reparto, con un MAE en validacion cruzada de 3,076 minutos y un R2 de 0,831, lo que supone una reduccion del 59 % del error frente a la prediccion por media (7,59 minutos). El repositorio ocupa 0,0 GB y contiene el modelo en formato binario `.cbm` de CatBoost junto con artefactos de analisis.
+Es relevante como línea base reproducible para problemas logísticos de predicción de ETA, con métricas publicadas (MAE de 3,076 minutos, R² de 0,831) y artefactos de interpretabilidad (SHAP, importancia de características, análisis de errores). Su uso principal es como componente de sistemas de enrutamiento, estimación de tiempos de entrega y planificación de flotas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CatBoost Regressor (ensemble de arboles, gradient boosting) |
-| Parametros totales | no disponible (modelo basado en arboles, no en pesos neuronales) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | no aplica (formato binario `.cbm`) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | CatBoost Regressor (ensamblado de árboles de decisión con gradient boosting) |
+| Parámetros totales | no disponible (modelo de árboles; el número de parámetros no aplica del mismo modo que en redes neuronales) |
+| Parámetros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo tabular, sin ventana de contexto) |
+| Tipos de cuantización | no disponible (formato binario nativo .cbm de CatBoost; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no procesa texto libre; las variables categóricas se codifican internamente) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.cbm` (CatBoost binary model) y `model_metadata.joblib` |
-| Entrada | DataFrame de pandas con 37 caracteristicas tabulares |
-| Salida | float continuo: ETA en minutos |
-| Funcion objetivo | MAE / RMSE |
-| Entrenamiento | Validacion cruzada 5-fold, 15 trials de Optuna HPO |
-| Tamano del repositorio | 0,0 GB |
-| Libreria | catboost |
-| Pipeline | tabular-regression |
+| Formato de pesos | .cbm (formato binario de CatBoost); artefactos adicionales en .joblib y .png |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `CatBoostRegressor`, es decir, un ensemble de arboles de decision entrenado con gradient boosting sobre caracteristicas tabulares. CatBoost gestiona de forma nativa las variables categoricas (City, Vehicle Type, Order Type) mediante codificacion por objetivo y target statistics, sin necesidad de one-hot encoding manual. El objetivo de optimizacion combina MAE y RMSE.
+El modelo es un CatBoostRegressor, un ensamblado de árboles de decisión entrenado mediante gradient boosting. CatBoost maneja de forma nativa las variables categóricas (ciudad, tipo de vehículo y tipo de pedido) sin necesidad de codificación one-hot explícita, y la model card indica que la optimización se orientó a MAE y RMSE. El entrenamiento empleó validación cruzada de 5 pliegues y 15 iteraciones de optimización de hiperparámetros con Optuna.
 
-El conjunto de entrenamiento consta de mas de 45.000 registros de entregas con ubicaciones geoespaciales, densidad de trafico, condiciones meteorologicas y marcas temporales. La ingenieria de caracteristicas incluye: `distance_km` calculada mediante la formula de Haversine a partir de coordenadas; terminos de interaccion binarios como `is_bad_weather`, `is_jam` e `is_lunch_rush`; codificacion ciclica del tiempo (`hour_sin`, `dow_cos`); y una variable numerica de trafico (`traffic_numeric`). En total, el modelo consume 37 caracteristicas. El ajuste se realizo con validacion cruzada de 5 folds y 15 trials de optimizacion bayesiana con Optuna. El modelo puede refinarse posteriormente con `.fit(..., init_model=model)` sobre datos nuevos.
+Las características de entrada (37 en total) incluyen `distance_km` calculada con la fórmula de Haversine a partir de coordenadas, términos binarios de interacción (`is_bad_weather`, `is_jam`, `is_lunch_rush`), codificaciones cíclicas del tiempo (`hour_sin`, `dow_cos`) y variables categóricas. El conjunto de datos comprende más de 45.000 registros de entregas con ubicaciones geoespaciales, densidad de tráfico, condiciones meteorológicas y marcas temporales. No se documenta el uso de RLHF/DPO (no aplica a un modelo tabular). La model card menciona soporte de explicaciones SHAP mediante los artefactos incluidos.
 
 ## Capacidades
 
-- Regresion tabular para prediccion de ETA en minutos a partir de 37 caracteristicas.
-- Manejo nativo de variables categoricas (ciudad, tipo de vehiculo, tipo de pedido) sin preprocesado adicional.
-- Ingenieria de caracteristicas geoespaciales incorporada en el pipeline de entrada (distancia Haversine).
-- Codificacion ciclica de variables temporales (hora del dia, dia de la semana).
-- Modelado de interacciones entre condiciones (clima adverso, atasco, hora punta de almuerzo).
-- Interpretabilidad mediante artefactos SHAP y de importancia de caracteristicas incluidos en el repositorio.
-- No soporta generacion de texto, codigo, vision, audio, tool calling ni razonamiento multi-paso: no es un modelo de lenguaje.
+- Regresión tabular: predice un valor continuo de ETA en minutos a partir de un DataFrame de pandas con 37 características de ingeniería.
+- Ingeniería de características incorporada en el pipeline de entrada: distancia haversine, codificación cíclica de hora y día de la semana, interacciones binarias de clima, tráfico y hora punta.
+- Manejo nativo de variables categóricas (ciudad, tipo de vehículo, tipo de pedido) sin preprocesado one-hot.
+- Explicabilidad: la model card incluye gráficos de importancia de características y resumen SHAP.
+- Ajuste incremental: posibilidad de continuar el entrenamiento con `.fit(..., init_model=model)` sobre nuevos datos.
+- No soporta generación de texto, visión, audio, tool calling ni razonamiento multi-paso; es exclusivamente un modelo de regresión tabular.
 
 ## Casos de uso
 
-- Estimacion de ETA en plataformas de reparto: el modelo predice el tiempo de entrega en minutos a partir de la distancia Haversine, el trafico y el clima, con un MAE de 3,076 minutos en validacion cruzada, adecuado para mostrar al cliente una ventana de entrega fiable.
-- Enrutamiento y asignacion de repartidores: usar la ETA predicha como coste en un optimizador de asignacion de pedidos a repartidores, priorizando pedidos con mayor tiempo estimado o zonas con atasco (`is_jam`).
-- Ajuste dinamico de promesas de entrega: integrar el modelo en el checkout para calcular la ventana de entrega en funcion de la ciudad, el tipo de vehiculo y la hora punta (`is_lunch_rush`), reduciendo incumplimientos.
-- Analisis de impacto del clima y el trafico: emplear los artefactos SHAP y de importancia de caracteristicas para cuantificar cuanto contribuyen `is_bad_weather`, `is_jam` y `traffic_numeric` al retraso, y disenar politicas operativas.
-- Deteccion de anomalias operativas: comparar la ETA real con la predicha; desviaciones grandes pueden senalar incidencias en la ruta, repartidores o restaurantes.
-- Planificacion de capacidad por franjas horarias: agregar predicciones por hora y dia de la semana (gracias a `hour_sin` y `dow_cos`) para dimensionar turnos de repartidores en horas punta.
-- Linea base para modelos mas complejos: el modelo sirve como referencia cuantitativa (MAE 3,076, R2 0,831) frente a la que evaluar modelos de deep learning o de series temporales en el mismo problema de logistica.
+- Estimación de ETA en tiempo real en una plataforma de reparto: el modelo recibe las características del pedido (distancia, ciudad, tipo de vehículo, clima, atasco, hora) y devuelve los minutos estimados de llegada, integrándose en el flujo de asignación de repartidores.
+- Planificación de rutas y asignación de flotas: el ETA predicho permite ordenar pedidos por urgencia y optimizar la carga de trabajo de los repartidores por zona.
+- Comunicación al cliente del tiempo de entrega: el modelo ofrece una estimación cuantitativa (MAE de ~3,08 minutos en validación cruzada) que puede mostrarse en la aplicación de seguimiento del pedido.
+- Detección de anomalías operativas: comparar el ETA predicho con el tiempo real observado para identificar pedidos con retrasos atípicos y disparar alertas de atención al cliente.
+- Análisis de impacto de condiciones: usar el modelo y sus gráficos SHAP para cuantificar cómo afectan clima adverso, atascos o hora punta a los tiempos de entrega en distintas ciudades.
+- Benchmark de modelos logísticos: servir como línea base reproducible (con DOI y código de carga) para comparar nuevos enfoques de predicción de ETA en investigación aplicada.
+- Simulación de escenarios "what-if": evaluar cambios en variables de entrada (por ejemplo, distinta hora o tipo de vehículo) para estimar el efecto en el tiempo de entrega sin necesidad de datos nuevos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| MAE (validacion cruzada) | 3,076 minutos | 5-fold CV |
-| RMSE (validacion cruzada) | 3,856 minutos | 5-fold CV |
-| R2 | 0,831 | 5-fold CV |
-| Reduccion de error vs. media | 59 % | Baseline de media: 7,59 minutos |
+Resultados publicados en la model card (validación cruzada de 5 pliegues):
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+| Métrica | Valor |
+|---|---|
+| MAE (validación cruzada) | 3,076 minutos |
+| RMSE (validación cruzada) | 3,856 minutos |
+| R² | 0,831 |
+| Reducción de error frente a la línea base (media 7,59 min) | 59 % |
+
+No se han publicado comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; CatBoost en inferencia sobre datos tabulares se ejecuta en CPU y el modelo `.cbm` es de tamano reducido (repositorio de 0,0 GB).
-- GPU recomendadas: no requerida; la inferencia es viable en CPU. CatBoost admite entrenamiento con GPU (NVIDIA) de forma opcional, pero no es necesaria para servir el modelo.
-- Cabe en cualquier equipo consumer: si, en CPU; no requiere GPU dedicada.
-- Opciones de despliegue: carga directa con la libreria `catboost` en Python (`CatBoostRegressor().load_model(...)`), descarga via `huggingface_hub.hf_hub_download`, o exportacion a otros formatos soportados por CatBoost. No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada; en la practica, la inferencia de un modelo de arboles de este tamano sobre lotes tabulares es del orden de milisegundos por lote en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible; un modelo CatBoostRegressor tabular de este tamaño no requiere GPU y se ejecuta en CPU.
+- GPU recomendadas: no disponible; el entrenamiento e inferencia son viables en CPU estándar, sin necesidad de GPU.
+- Cabe en hardware consumer: sí, en cualquier equipo con CPU y memoria RAM suficiente para cargar el modelo y el DataFrame de entrada.
+- Opciones de despliegue: carga directa con la librería `catboost` (Python) mediante `CatBoostRegressor().load_model(...)`; descarga del archivo `.cbm` desde Hugging Face con `huggingface_hub.hf_hub_download`; integrable en servicios de inferencia propios basados en Python.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Metrica publicada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `saitejabandaru/global-food-delivery-eta` | CatBoost Regressor | 37 caracteristicas tabulares | MAE 3,076 min, R2 0,831 | Apache 2.0 | Hugging Face y Kaggle |
-| XGBoost Regressor (referencia generica) | Gradient boosting | Tabular | no disponible | Apache 2.0 | Libreria open source |
-| LightGBM Regressor (referencia generica) | Gradient boosting | Tabular | no disponible | MIT | Libreria open source |
-| Random Forest Regressor (referencia generica) | Bagging de arboles | Tabular | no disponible | BSD-3 | scikit-learn |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencias genéricas de la misma categoría (regresión tabular con gradient boosting) pueden considerarse XGBoost, LightGBM y HistGradientBoosting de scikit-learn, pero no se han publicado métricas comparativas en esta ficha.
 
-No se dispone de resultados de benchmarks publicados para los modelos alternativos en el mismo dataset, por lo que la comparacion cuantitativa no esta disponible. La ventaja del modelo presentado es que incluye una linea base medida (MAE 3,076 min) y artefactos de interpretabilidad, mientras que las alternativas genericas requieren entrenamiento propio.
+| Modelo | Arquitectura | Licencia | Datos comparativos |
+|---|---|---|---|
+| Global Food Delivery ETA (CatBoost) | Gradient boosting sobre árboles | Apache 2.0 | MAE 3,076 min, RMSE 3,856 min, R² 0,831 |
+| XGBoost / LightGBM / HistGradientBoosting | Gradient boosting sobre árboles | Licencias respectivas (no verificadas aquí) | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado sobre un dataset concreto de mas de 45.000 registros; su rendimiento fuera de esa distribucion (otras ciudades, paises o condiciones operativas) no esta garantizado.
-- Riesgo de deriva (drift): cambios en trafico, clima o flota pueden degradar las predicciones; se recomienda reentrenar periodicamente con datos recientes.
-- La metrica de validacion es cruzada sobre el mismo dataset; no hay evaluacion en un conjunto de test externo ni en produccion.
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- La licencia Apache 2.0 permite uso comercial, pero el autor pide citar el DOI de Kaggle en publicaciones derivadas.
-- El modelo espera exactamente las 37 caracteristicas con los nombres y codificaciones del pipeline de entrenamiento; un desajuste en el esquema de entrada produce predicciones incorrectas.
-- El repositorio aparece con 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay validacion comunitaria del artefacto.
-- No se dispone de informacion sobre sesgos, cobertura geografica exacta ni composicion detallada del dataset.
+- Sesgos conocidos: no se documentan análisis de sesgo en la model card; al tratarse de un modelo entrenado con datos de 45.000+ entregas, puede heredar sesgos geográficos o de condiciones operativas del conjunto de datos.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de predicciones poco fiables fuera de la distribución de entrenamiento (ciudades, vehículos o condiciones no representadas).
+- Limitaciones de contexto e idioma: no es un modelo de lenguaje; las variables categóricas requieren el mismo esquema de codificación usado en el entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, con atribución y conservación del aviso de licencia; no se indican restricciones adicionales.
+- Caveats para producción: el modelo es una línea base; el MAE de ~3 minutos puede variar en datos reales en producción. Se recomienda validar sobre datos propios y revisar los gráficos de importancia y SHAP incluidos antes de desplegarlo. El repositorio de Hugging Face figura con tamaño de 0.0 GB y 0 descargas, lo que sugiere un uso muy limitado y escasa verificación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/saitejabandaru/global-food-delivery-eta
-- Kaggle (origen): https://www.kaggle.com/models/saitejabandaruin/global-food-delivery-eta
-- DOI: https://doi.org/10.34740/kaggle/m/739532
+- Kaggle (modelo original): https://www.kaggle.com/models/saitejabandaruin/global-food-delivery-eta
+- DOI Kaggle: https://doi.org/10.34740/kaggle/m/739532
 - ORCID del autor: https://orcid.org/0009-0006-7797-2635
-- Libreria CatBoost: https://catboost.ai/

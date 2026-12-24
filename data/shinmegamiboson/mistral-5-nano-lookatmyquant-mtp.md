@@ -1,100 +1,107 @@
 # shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-mtp
 
 ## Resumen
+Mistral-5-Nano-LookAtMyQuant-mtp es una cabecera de prediccion multi-token (MTP, multi-token prediction) publicada por el usuario shinmegamiboson dentro de la coleccion LookAtMyQuant, que adapta el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview a formatos cuantizados y con presupuestos de memoria reducidos (38 GB, 32 GB y 24 GB).
 
-Mistral-5-Nano-LookAtMyQuant-mtp es un repositorio complementario publicado por el usuario shinmegamiboson que contiene la cabeza de prediccion multi-token (MTP, multi-token prediction) nativa del modelo Mistral 5 Nano, derivado de mistralai/NemoChonk-Nano-95B-A7B-Preview. No es un modelo completo, sino un drafter de decodificacion especulativa que propone tres tokens borrador por paso para que el modelo principal verifique las cuatro posiciones en una sola pasada.
+El repositorio concreto contiene unicamente la draft head nativa de MTP de Mistral 5 Nano, no el modelo completo, y se ofrece en dos variantes: una compuerta Row Trellis (`mtp_rtr2`) de 0,88 GB y la version original (`mtp_stock`) de 1,80 GB. Su proposito es la decodificacion especulativa: proponer tres tokens draft por paso y verificar las cuatro posiciones en una sola pasada, lo que permite acelerar la decodificacion autoregresiva sin cambiar la salida greedy.
 
-El repositorio ofrece dos variantes de la cabeza MTP: una version Row Trellis (`mtp_rtr2`) de 0,88 GB y una version original (`mtp_stock`) de 1,80 GB. Esta pensado para acoplarse a los modelos cuantizados Mistral-5-Nano-LookAtMyQuant-38GB y Mistral-5-Nano-LookAtMyQuant-32GB, acelerando la decodificacion autoregresiva sin alterar la salida greedy.
-
-Su relevancia practica es acotada pero concreta: mejora el throughput de decodificacion en un modelo MoE de gran tamano (95B parametros totales, 7B activos segun el nombre del base model) en hardware de consumo y servidor, mediante una tecnica de decodificacion especulativa empaquetada en un runtime propio (`lookatmyquant`). El repositorio ocupa 2,7 GB en total y se distribuye bajo la licencia Mistral 5 Ecosystem Open-Weight License.
+Es relevante porque la decodificacion especulativa con una draft head dedidcada es una de las tecnicas mas efectivas para mejorar el throughput de inferencia de modelos MoE de gran tamano en una sola secuencia, y aqui se publica con mediciones concretas en Apple Silicon y en GPUs NVIDIA. El modelo base es un MoE de 95B parametros totales y 7B activos, si bien el repositorio solo aporta la cabeza de prediccion y las herramientas del runtime `lamq` (LookAtMyQuant).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de prediccion multi-token (MTP) para decodificacion especulativa; el modelo base es un transformer MoE |
-| Parametros totales | No disponible para la cabeza MTP; el modelo base se denomina 95B-A7B (95B totales, 7B activos) |
-| Parametros activos | 7B (segun el nombre del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se mencionan builds cuantizados del modelo principal de 38 GB y 32 GB, y la cabeza MTP en versiones Row Trellis de 0,88 GB y original de 1,80 GB) |
+| Arquitectura | Draft head de prediccion multi-token (MTP) sobre base MoE; sin detalle de la arquitectura interna del modelo base |
+| Parametros totales | No disponible para la draft head (tamano en disco: 0,88 GB variante Row Trellis y 1,80 GB variante original) |
+| Parametros activos | No disponible para la draft head (el modelo base es MoE 95B-A7B segun su identificador) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Formato propietario LookAtMyQuant (`mtp_rtr2` Row Trellis y `mtp_stock`); no se especifican metodos de cuantizacion adicionales |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | No disponible explicitamente; el runtime `lookatmyquant` soporta MLX en Apple Silicon y CUDA en NVIDIA |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `license: other` en Hugging Face) |
+| Formato de pesos | Formato propietario de LookAtMyQuant, consumido por el runtime `lamq` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+La pieza publicada es la draft head nativa de MTP del modelo Mistral 5 Nano. En decodificacion especulativa, esta cabeza propone tres tokens candidatos por paso de generacion y el modelo principal verifica las cuatro posiciones resultantes en una unica pasada, conservando la distribucion greedy. Se ofrecen dos variantes con la misma funcion: la compuerta Row Trellis (`mtp_rtr2`, 0,88 GB), optimizada en tamano, y la version original (`mtp_stock`, 1,80 GB).
 
-El componente distribuido en este repositorio es la cabeza de prediccion multi-token (MTP) del modelo Mistral 5 Nano. La MTP es una tecnica de decodificacion especulativa en la que una cabeza auxiliar predice varios tokens futuros (aqui tres tokens borrador por paso) que el modelo principal verifica en una sola pasada, aceptando los que coincidan con su distribucion greedy y corrigiendo el resto. Esto reduce el numero de pasos de decodificacion necesarios por token generado.
-
-Se ofrecen dos implementaciones de la cabeza: una version Row Trellis (`mtp_rtr2`) de 0,88 GB y una version original (`mtp_stock`) de 1,80 GB. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo etapas de RLHF o DPO. El modelo base, mistralai/NemoChonk-Nano-95B-A7B-Preview, corresponde a un MoE de 95B parametros totales y 7B activos, pero la model card de este repositorio no detalla su arquitectura interna ni su proceso de entrenamiento.
+El modelo base indicado es mistralai/NemoChonk-Nano-95B-A7B-Preview, de arquitectura MoE con 95B parametros totales y 7B activos. No se dispone en la informacion proporcionada de detalles sobre el corpus de entrenamiento, el numero de tokens vistos, si hubo RLHF o DPO, ni sobre la innovacion interna de la draft head mas alla de la descripcion de verificacion multi-posicion en una sola pasada. El runtime LookAtMyQuant (version 0.8.8 o superior para los modelos de 24 GB y su preset de 12 GB) gestiona la carga, el streaming de expertos desde disco o memoria host y la seleccion de la draft head mediante `--drafter auto`.
 
 ## Capacidades
-
-- Decodificacion especulativa multi-token: propone tres tokens borrador por paso y permite verificar cuatro posiciones en una sola pasada.
-- Compatibilidad con los modelos cuantizados Mistral-5-Nano-LookAtMyQuant-38GB y Mistral-5-Nano-LookAtMyQuant-32GB.
-- Preservacion de la salida greedy: en las pruebas reportadas, el drafter de 0,88 GB iguala token a token la salida greedy del modelo de 32 GB.
-- Ejecucion en Apple Silicon (MLX) y en GPU NVIDIA (CUDA), seleccionable mediante `--device cuda`.
-- Integracion con el runtime `lookatmyquant` para generacion puntual (`lamq run`) y servidor local compatible con la API de OpenAI (`lamq serve`).
-- Seleccion automatica del drafter con `--drafter auto`, que descarga la version Row Trellis de 0,88 GB.
-- No se dispone de informacion sobre capacidades de tool calling, agentes, vision, audio, razonamiento extendido ni multilingues en la informacion proporcionada.
+- Decodificacion especulativa con tres tokens draft por paso y verificacion de cuatro posiciones en una pasada con el modelo principal.
+- Aceleracion del throughput en decodificacion de un solo flujo (single-stream) en Apple Silicon y GPU NVIDIA, segun mediciones del autor.
+- Funcionamiento con `--drafter auto`, que descarga automaticamente la draft head Row Trellis de 0,88 GB.
+- Integracion con el runtime `lamq` en modo generacion (`lamq generate`) y servicio (`lamq serve --port 8080`).
+- Compatibilidad con los tres modelos de texto de la coleccion LookAtMyQuant (38 GB, 32 GB y 24 GB).
+- Capacidades del modelo base (lenguaje, codigo, matematicas, vision con los encoders Pixtral, tool calling, etc.) no estan documentadas en la informacion proporcionada para este repositorio.
 
 ## Casos de uso
-
-- Aceleracion de inferencia local en Apple Silicon: en un Apple M5 Max con 128 GB de memoria unificada, el drafter de 0,88 GB eleva el throughput de decodificacion en un solo flujo del modelo de 32 GB de 59,41 a 61,53 tokens/s, manteniendo la salida greedy identica. Es util para asistentes interactivos en macOS con hardware de gama alta.
-- Servicio local compatible con OpenAI: mediante `lamq serve --drafter auto --port 8080` se expone un endpoint local que aplicaciones cliente pueden consumir, aprovechando la decodificacion especulativa sin cambios en el codigo cliente.
-- Despliegue en GPU NVIDIA de centro de datos: en B200 y H100 el drafter original (`mtp_stock`) ofrece mejoras moderadas en el modelo de 38 GB (de 40,47 a 43,55 tokens/s en B200) y resultados mixtos en el modelo de 32 GB, por lo que es adecuado cuando se prioriza el throughput en un solo flujo con expertos residentes en GPU.
-- Evaluacion de tecnicas de decodificacion especulativa: el repositorio permite comparar directamente dos implementaciones de la misma cabeza MTP (Row Trellis frente a original) en distintos aceleradores, con datos de throughput publicados para B200, H100 y M5 Max.
-- Integracion en pipelines de generacion de texto de baja latencia: al reducir el numero de pasos de decodificacion, el drafter es adecuado para tareas interactivas donde la latencia por token es critica.
-- Pruebas de reproducibilidad de salida greedy: dado que el drafter iguala token a token la salida del modelo principal en la configuracion reportada, puede usarse para validar que la aceleracion no introduce deriva en la generacion.
+- Acelerar la inferencia de un modelo MoE de 95B-A7B en Apple Silicon: con el preset 24gb_mac y `--drafter auto`, el runtime reemplaza o mejora la decodificacion autoregresiva con la draft head de 0,88 GB; en el modelo de 32 GB, el autor reporta 61,53 tokens/s frente a 59,41 tokens/s en decodificacion caliente de un flujo, con salida greedy identica token a token.
+- Servicios de generacion interactiva de baja latencia: en un servidor `lamq serve`, el modelo principal y la draft head se cargan de forma también gestionada y se puede reducir el tiempo por token, util en asistentes por streaming aunque el beneficio dependa del modelo y de la GPU.
+- Evaluacion de decodificacion especulativa en GPUs de centro de datos: comparar la linea base sin draft frente a las variantes `mtp_stock` y `mtp_rtr2` en H100 y B200 para decidir la configuracion por carga (en el modelo de 38 GB, por ejemplo, la original llega a 43,55 tokens/s en B200 frente a 40,47 sin draft, mientras que la Row Trellis baja a 34,53).
+- Despliegues con presupuesto de memoria limitado: combinar los presets de 12 GB, 16 GB o 24 GB del runtime con streaming de expertos desde host memory y decidir si el coste de la draft head se justifica en latencia (en el modelo de 24 GB sobre H100 el single-stream sin draft es 46,66 tokens/s frente a 32,14 con draft Row Trellis).
+- Investigacion sobre prediccion multi-token y decodificacion especulativa: usar las dos variantes de la draft head como referencia reproducible para medir tasas de aceptacion, exactitud greedy y coste computacional en una arquitectura MoE 95B-A7B.
+- Integracion de prototipos de generacion de codigo o matematicas en local: el modelo base recibe prompts de tipo "Why is 1 not prime?" o "What is 17 times 23?" desde la CLI de `lamq`, lo que permite construir un asistente local en equipos Apple Silicon de 128 GB de memoria unificada.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). El autor solo proporciona mediciones internas de throughput en tokens/s con la draft head; se reproducen a continuacion tal cual.
 
-La model card reporta throughput de decodificacion en un solo flujo (tokens/s) con un prompt de 22 tokens, usando CUDA Graph replay con diferencia exacta cero frente a la ejecucion directa y todos los expertos residentes en memoria de GPU:
+Apple M5 Max, 128 GB de memoria unificada, modelo de 32 GB, decodificacion caliente single-stream:
 
-| Modelo de texto | GPU NVIDIA | Sin drafter | Drafter original | Drafter Row Trellis |
-|---|---:|---:|---:|---:|
+| Configuracion | Throughput (tokens/s) |
+|---|---|
+| Sin draft | 59,41 |
+| Draft Row Trellis 0,88 GB | 61,53 |
+
+NVIDIA, decodificacion single-stream con todos los expertos en GPU (prompt de 22 tokens, builds ajustados a escala):
+
+| Modelo de texto | GPU | Sin draft | Draft original | Draft Row Trellis |
+|---|---|---:|---:|---:|
 | 38 GB | B200 | 40,47 | 43,55 | 34,53 |
 | 38 GB | H100 | 40,45 | 40,11 | 35,47 |
 | 32 GB | B200 | 40,67 | 40,99 | 36,87 |
 | 32 GB | H100 | 40,26 | 37,05 | 36,78 |
 
-En Apple M5 Max con 128 GB de memoria unificada, el drafter Row Trellis de 0,88 GB aumento el throughput del modelo de 32 GB de 59,41 a 61,53 tokens/s, igualando la salida greedy token a token.
+Modelo de 24 GB en NVIDIA (single-stream, mejor de dos ejecuciones fria y caliente; batch rate es el total de 8 streams):
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| GPU | 1 stream | Batch de 8 | 1 stream a 32.768 tokens | Draft Row Trellis | Draft original |
+|---|---:|---:|---:|---:|---:|
+| H100 | 46,66 | 151,60 | 43,55 | 32,14 | 24,83 |
+| B200 | 50,31 | 162,60 | 46,69 | 35,52 | 30,81 |
 
 ## Requisitos de hardware
-
-- Memoria para la cabeza MTP: 0,88 GB en la version Row Trellis y 1,80 GB en la version original, adicionales a la memoria del modelo principal cuantizado (38 GB o 32 GB).
-- GPU NVIDIA: se reportan mediciones en B200 y H100, con todos los expertos residentes en memoria de GPU. En B200 la mejora es mayor con el drafter original en el modelo de 38 GB (43,55 frente a 40,47 tokens/s).
-- Apple Silicon: medido en Apple M5 Max con 128 GB de memoria unificada mediante MLX; el modelo de 32 GB mas el drafter de 0,88 GB cabe en esa configuracion.
-- GPU de consumo: no se dispone de datos sobre ejecucion en GPUs de consumo como RTX 4090; la memoria total del modelo principal (32-38 GB cuantizado) mas el drafter excede la VRAM de la mayoria de tarjetas de consumo.
-- Despliegue: runtime `lookatmyquant` (`pip install lookatmyquant` en Apple Silicon con MLX, o `pip install 'lookatmyquant[cuda]'` en NVIDIA con `--device cuda`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; el efecto del drafter es positivo en M5 Max y en B200 con el modelo de 38 GB y el drafter original, y negativo en varias combinaciones con el drafter Row Trellis en GPU NVIDIA.
+- Tamano de la draft head: 0,88 GB (Row Trellis) y 1,80 GB (original), adicionales al espacio del modelo de texto principal.
+- Modelo principal de la coleccion: variantes de 38 GB, 32 GB y 24 GB; el preset de 12 GB requiere la version 0.8.8 o superior del runtime. El preset de Mac realiza streaming de expertos desde disco.
+- VRAM estimada: la draft head ocupa menos de 2 GB en GPU; el presupuesto total depende del modelo principal (24-38 GB de pesos, mas cache de expertos y activaciones). En macOS se configura con `--cache-gb` en GB decimales.
+- GPUs recomendadas como referencia: NVIDIA H100 y B200 (datos de throughput del autor); Apple M5 Max con 128 GB de memoria unificada. No se aportan datos para GPUs consumer.
+- Opciones de despliegue: runtime `lamq` (LookAtMyQuant) en modo `generate` o `serve --port 8080`, con `--device cuda` para NVIDIA y presets de memoria (12gb, 16gb, 24gb; 24gb_mac en Apple Silicon). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: ver tablas de benchmarks; destaca 46,66-50,31 tokens/s single-stream en el modelo de 24 GB sobre H100 y B200 sin draft, y 151,60-162,60 tokens/s totales en batch de 8.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Este repositorio no es un modelo independiente sino una cabeza MTP complementaria, por lo que la comparacion natural es entre sus dos variantes:
+| Modelo | Relacion | Tamano en disco | Funcion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mistral-5-Nano-LookAtMyQuant-mtp (este repo) | Draft head MTP, variantes Row Trellis y original | 0,88 GB / 1,80 GB | Tabla mediante decodificacion especulativa sobre Mistral 5 Nano | mistral-5-ecosystem-open-weight-license | HF, via shinmegamiboson |
+| Mistral-5-Nano-LookAtMyQuant-38GB | Modelo completo cuantizado | 38 GB | Generacion de texto | misma licencia | HF |
+| Mistral-5-Nano-LookAtMyQuant-32GB | Modelo completo cuantizado | 32 GB | Generacion de texto | misma licencia | HF |
+| Mistral-5-Nano-LookAtMyQuant-24GB | Modelo completo cuantizado | 24 GB | Generacion de texto | misma licencia | HF |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | Modelo base original | no disponible | Generacion de texto, MoE 95B-A7B | no disponible en la informacion | HF |
 
-| Variante | Tamano | Rendimiento M5 Max (32 GB) | Rendimiento B200 (38 GB) | Rendimiento H100 (38 GB) |
-|---|---:|---:|---:|---:|
-| Sin drafter | 0 GB | 59,41 tokens/s | 40,47 tokens/s | 40,45 tokens/s |
-| Drafter original (`mtp_stock`) | 1,80 GB | No disponible | 43,55 tokens/s | 40,11 tokens/s |
-| Drafter Row Trellis (`mtp_rtr2`) | 0,88 GB | 61,53 tokens/s | 34,53 tokens/s | 35,47 tokens/s |
+No se dispone de datos sobre parametros, contexto ni rendimiento de calidad de los modelos comparables mas alla de lo indicado; la comparativa es, por tanto, de disponibilidad y funcion.
 
 ## Limitaciones y advertencias
-
-- No es un modelo autonomo: requiere uno de los modelos principales Mistral-5-Nano-LookAtMyQuant-38GB o -32GB y el runtime `lookatmyquant`; no funciona de forma independiente.
-- El drafter Row Trellis empeora el throughput en GPU NVIDIA en todas las combinaciones medidas (B200 y H100, modelos de 38 GB y 32 GB), por lo que su uso en CUDA debe evaluarse frente al drafter original o a la ejecucion sin drafter.
-- El drafter original tambien empeora el throughput en H100 con el modelo de 38 GB (40,11 frente a 40,45 tokens/s) y en H100 con el modelo de 32 GB (37,05 frente a 40,26 tokens/s).
-- Los datos de rendimiento provienen de mediciones del autor en hardware concreto (M5 Max, B200, H100) y con un prompt de 22 tokens; no hay garantia de que se reproduzcan en otras configuraciones.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto; estas propiedades dependen del modelo base, cuya model card no se incluye aqui.
-- La licencia es la Mistral 5 Ecosystem Open-Weight License, que no es una licencia open source estandar; deben revisarse sus terminos en LICENSE.md antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin pipeline definido, lo que indica que es un artefacto reciente y poco validado por la comunidad.
-- La fecha de creacion indicada (2026-12-18) y la atribucion a Mistral en 2026 deben tratarse con cautela, ya que no se dispone de verificacion independiente.
+- El repositorio no contiene un modelo generativo completo, sino una draft head de prediccion multi-token; no puede usarse de forma autonoma sin el modelo principal y el runtime `lamq`.
+- No se dispone de datos de contexto, parametros exactos de la draft head, idiomas soportados ni sesgos conocidos.
+- Riesgo de desajuste de version: el preset de 12 GB necesita `lookatmyquant` 0.8.8 o superior.
+- El rendimiento de la decodificacion especulativa depende fuertemente del hardware y del modelo: en el modelo de 24 GB sobre H100 y B200 ambas draft heads reducen el throughput single-stream (de 46,66 a 32,14-24,83 tokens/s en H100, y de 50,31 a 35,52-30,81 en B200); en el de 38 GB sobre H100 la draft original tambien queda por debajo de la linea base (40,11 frente a 40,45).
+- Los datos de throughput de NVIDIA proceden de builds ajustados a escala con el mismo layout empaquetado que los pesos publicados, no de mediciones sobre los pesos finales; ademas, en el modelo de 32 GB sobre Apple Silicon el beneficio medido es pequeno (59,41 a 61,53 tokens/s).
+- La licencia es la Mistral 5 Ecosystem Open-Weight License y no una licencia permisiva tipo Apache 2.0 o MIT; deben revisarse sus condiciones reales antes de cualquier uso comercial.
+- El autor del repositorio es un usuario individual (shinmegamiboson) y no Mistral AI; conviene verificar la trazabilidad y reproducibilidad de las conversiones frente al modelo base.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-mtp
+- Repositorio en Hugging Face: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-mtp
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo complementario 38 GB: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-38GB
-- Modelo complementario 32 GB: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB
-- Licencia: LICENSE.md en el repositorio (https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-mtp/blob/main/LICENSE.md)
+- Coleccion completa: https://huggingface.co/collections/shinmegamiboson/mistral-5-nano-lookatmyquant-6b24b44f638d3be5618e99c8
+- Modelo de 38 GB: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-38GB
+- Modelo de 32 GB: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB
+- Modelo de 24 GB: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-24GB
+- Encoders de imagen Pixtral: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-vision
+- Licencia: LICENSE.md dentro del repositorio (Mistral 5 Ecosystem Open-Weight License)

@@ -2,74 +2,78 @@
 
 ## Resumen
 
-Grandmaster Stacking Meta Learner es un modelo de ensemble por apilamiento (stacking) para regresion tabular, publicado por Sai Teja Bandaru. Combina predicciones de modelos base LightGBM y XGBoost con un meta-aprendiz Ridge que produce la prediccion final, siguiendo el esquema clasico de meta-aprendizaje en dos niveles. No es un modelo de lenguaje ni una red neuronal profunda de gran escala: es un artefacto de machine learning tabular orientado a competiciones de Kaggle y tareas de regresion estructurada.
+Grandmaster Stacking Meta Learner es un ensemble de apilamiento (stacking) para regresion tabular publicado por Sai Teja Bandaru, primero en Kaggle y replicado en Hugging Face con los mismos ficheros. El pipeline combina dos modelos base de arboles impulsados por gradiente (LightGBM y XGBoost) cuyas predicciones alimentan un meta-aprendiz de tipo Ridge, que produce la prediccion final. Se distribuye en dos variantes, una en PyTorch (`model.pt`) y otra en scikit-learn serializada con joblib (`model.joblib`), con pipeline declarado `tabular-regression`.
 
-El repositorio se distribuye en dos variantes: una implementacion en PyTorch (checkpoint `model.pt`) y otra en scikit-learn (meta-aprendiz Ridge serializado como `model.joblib`). El pipeline declarado en Hugging Face es `tabular-regression` y la licencia es Apache 2.0. El modelo se publico originalmente en Kaggle y se ha replicado en Hugging Face con los mismos ficheros.
-
-Su relevancia es limitada fuera del ambito tabular: no dispone de parametros de lenguaje, ventana de contexto ni capacidades generativas. Resulta util como ejemplo de pipeline de stacking reproducible y como componente para ensamblar modelos de regresion en datos estructurados.
+No se trata de un modelo de lenguaje ni de una red neuronal profunda de gran escala: es una pieza de infraestructura de ML clasico, pequena y de proposito especifico, orientada a problemas de regresion con datos estructurados. Su interes es acotado pero real: ofrece un baseline de apilamiento listo para usar via `hf_hub_download` y compartido bajo licencia Apache 2.0, lo que facilita reproducir el pipeline en entornos de competicion o de analitica tabular. No se dispone de informacion sobre el dataset de entrenamiento, el numero de features ni el contexto de aplicacion original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble por stacking: LightGBM + XGBoost como modelos base y Ridge como meta-aprendiz; variante PyTorch del pipeline |
+| Arquitectura | Ensemble de stacking: LightGBM + XGBoost como modelos base, meta-aprendiz Ridge |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible (no aplica en el sentido habitual de LLM) |
+| Idiomas soportados | en (etiqueta de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch checkpoint (`model.pt`) y serializacion joblib de scikit-learn (`model.joblib`) |
+| Formato de pesos | PyTorch checkpoint (`model.pt`) y scikit-learn serializado con joblib (`model.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un stacking clasico de dos niveles. En el primer nivel, dos modelos de gradient boosting (LightGBM y XGBoost) generan predicciones sobre datos tabulares. En el segundo nivel, un meta-aprendiz de regresion Ridge toma esas predicciones como entrada y produce la salida final. El pipeline se ofrece en dos implementaciones equivalentes: una en PyTorch y otra en scikit-learn.
+El pipeline definido en la model card es explicito: las features tabulares entran simultaneamente en un LightGBM y un XGBoost; sus predicciones se concatenan y pasan a un meta-aprendiz Ridge, que genera la prediccion final. Es el esquema clasico de stacking de dos niveles, donde la regresion lineal penalizada actua como agregador para reducir varianza y evitar sobreajuste sobre las salidas de los modelos base. La variante en PyTorch implementa el mismo flujo como red neuronal ("PyTorch implementation of Grandmaster Meta-Stacking Pipeline"), mientras que la variante en scikit-learn encapsula directamente el Ridge Meta Learner.
 
-No se proporciona informacion sobre el dataset de entrenamiento, el numero de filas o caracteristicas, el esquema de validacion cruzada empleado para generar las predicciones out-of-fold, ni hiperparametros de los modelos base o del meta-aprendiz. Tampoco se documenta si hubo ajuste de hiperparametros, seleccion de caracteristicas o tecnicas de regularizacion adicionales. El unico dato de procedencia es que el modelo se publico originalmente en Kaggle y se replico en Hugging Face.
+No se han publicado en la informacion disponible datos sobre volumen de entrenamiento, proceso de validacion, ingenieria de features, hiperparametros, ni uso de tecnicas como regularizacion adicional o metodos de apilamiento out-of-fold. La model card tampoco detalla el dataset concreto sobre el que fue ajustado el ensemble, por lo que la generalizacion del artefacto a dominios distintos del original no puede evaluarse a partir de la ficha.
 
 ## Capacidades
 
-- Regresion tabular: predice una variable objetivo continua a partir de caracteristicas estructuradas.
-- Ensemble por stacking: combina las salidas de LightGBM y XGBoost mediante un meta-aprendiz Ridge.
-- Doble implementacion: variante PyTorch (`model.pt`) y variante scikit-learn (`model.joblib`).
-- Carga sencilla via `huggingface_hub.hf_hub_download` y `joblib.load`.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- No soporta tool calling, function calling ni agentes multi-paso.
-- No tiene capacidades multilingues: la etiqueta `en` es administrativa y el modelo no procesa lenguaje natural.
+- Regresion tabular: prediccion de variables objetivo continuas a partir de features estructuradas, mediante el ensemble LightGBM + XGBoost + Ridge.
+- Dos formatos de consumo: carga directa del Ridge serializado con `joblib` en Python, o carga del checkpoint PyTorch para integrarlo en un pipeline de training/inferencia en PyTorch.
+- Meta-agregacion: el nivel Ridge combina las salidas de los dos modelos base y aporta regularizacion L2 sobre los pesos del ensemble.
+- No soporta generacion de texto, codigo, vision, audio, tool calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- Sin capacidades multilingues: la unica "lengua" relevante es la de los nombres de columna y la salida numerica.
 
 ## Casos de uso
 
-- Prediccion de precios o demanda en datos tabulares: el meta-aprendiz combina las predicciones de LightGBM y XGBoost para reducir la varianza del estimador final en problemas de regresion con caracteristicas numericas y categoricas.
-- Competiciones de Kaggle de regresion tabular: el pipeline sirve como plantilla reproducible de stacking en dos niveles que puede adaptarse a nuevos datasets sustituyendo los modelos base y reentrenando el meta-aprendiz.
-- Baseline para comparar estrategias de ensamblado: permite medir la ganancia del stacking frente a usar solo LightGBM o solo XGBoost en un conjunto de validacion propio.
-- Integracion en pipelines de scikit-learn: la variante `model.joblib` se carga con `joblib.load` y se invoca mediante `meta_learner.predict(base_model_predictions)`, lo que facilita su inclusion en flujos existentes de scikit-learn.
-- Prototipado en PyTorch: la variante `model.pt` permite integrar el pipeline en entornos PyTorch y exportar el modelo a otros formatos de despliegue.
-- Analisis de riesgo crediticio o scoring: en escenarios con variables tabulares y objetivo continuo, el ensemble puede usarse como estimador base, siempre que se valide su calibracion y se auditen sesgos en los datos de entrenamiento.
+- Prediccion de precios o tasaciones: entrenar LightGBM y XGBoost sobre atributos tabulares (superficie, ubicacion, antiguedad) y usar el Ridge meta-aprendiz para combinar ambos, aprovechando que la regresion lineal penalizada reduce el sobreajuste de los arboles en datasets pequenos o ruidosos.
+- Forecast de demanda en series agregadas: si las features ya estan construidas como tabla (lags, medias moviles, calendario), el ensemble sirve como estimador de regresion de referencia en pipelines de planificacion.
+- Puntuacion de riesgo crediticio o de seguros: el stacking de arboles + Ridge se usa habitualmente en scoring tabular; la regularizacion del meta-nivel permite estabilizar predicciones cuando el numero de observaciones es limitado.
+- Baseline de competicion en Kaggle: el modelo se publica originalmente en Kaggle, de modo que puede emplearse como punto de partida reproducible y comparar la mejora de un pipeline propio frente a un stacking ya calibrado.
+- Mantenimiento predictivo con sensores tabulares: cuando las lecturas se agregan en features por ventana (percentiles, medias, conteos), el ensemble predice el tiempo hasta fallo o la magnitud del error.
+- Analitica de marketing mix: estimar contribuciones continuas (ventas, conversion) a partir de variables de inversion y calendario, usando el meta-aprendiz como capa final que amortigua la varianza de los dos boosters.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas (RMSE, MAE, R²) ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,0 GB y no se documentan requisitos de memoria.
-- GPU recomendadas: no disponibles; el modelo es un ensemble tabular y puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU consumer o incluso en CPU, aunque no se proporcionan medidas de memoria.
-- Opciones de despliegue: carga via `huggingface_hub` y `joblib` para la variante scikit-learn; carga de checkpoint PyTorch para la variante `model.pt`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica de forma relevante; el artefacto es un Ridge y un pipeline de arboles (LightGBM/XGBoost), por lo que la inferencia se ejecuta en CPU.
+- GPU recomendadas: ninguna es necesaria. Una GPU solo tendria sentido si se opta por ejecutar el checkpoint `model.pt` en PyTorch sobre lotes grandes; no se especifican requisitos.
+- Cabe en cualquier GPU consumer (o en ninguna): el tamano del repositorio es 0.0 GB, lo que indica artefactos muy ligeros.
+- Opciones de despliegue: `huggingface_hub.hf_hub_download` + `joblib.load` para la variante scikit-learn; PyTorch para el checkpoint `model.pt`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos tabulares.
+- Latencia y throughput: no disponibles. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de stacking tabular con los que contrastar parametros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Grandmaster Stacking Meta Learner | Ensemble tabular (LightGBM + XGBoost + Ridge) | No aplica | Apache 2.0 | Hugging Face y Kaggle |
+| LightGBM solo (referencia) | GBDT tabular | No aplica | MIT | Abierto (Microsoft) |
+| XGBoost solo (referencia) | GBDT tabular | No aplica | Apache 2.0 | Abierto |
+| AutoGluon Tabular | AutoML tabular con stacking | No aplica | Apache 2.0 | Abierto (AWS) |
+
+La comparativa se limita a familias de modelos tabulares, unicos comparables razonables; no hay datos de rendimiento publicados que permitan contrastar metricas con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse sobre datos tabulares no especificados, puede heredar sesgos del dataset original de Kaggle.
-- Riesgo de alucinacion: no aplica en el sentido de modelos generativos, pero el modelo puede producir predicciones erroneas fuera de la distribucion de los datos de entrenamiento.
-- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni tiene ventana de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se declaran restricciones adicionales.
-- Caveats para produccion: no se documentan el dataset de entrenamiento, el esquema de validacion, los hiperparametros ni metricas de rendimiento, por lo que no es posible evaluar su calidad sin reentrenarlo y validarlo en datos propios. El repositorio tiene 0 descargas y 0 likes, y el tamano declarado es de 0,0 GB, lo que sugiere que los ficheros pueden no estar completos o que el modelo no ha sido validado por la comunidad.
-- El modelo no es un modelo de lenguaje: no debe evaluarse con benchmarks de MMLU, HumanEval o GSM8K.
+- No es un modelo de lenguaje: no genera texto, no admite prompts ni instrucciones, y no tiene ventana de contexto ni capacidades multimodales.
+- El dominio y el esquema de features con los que fue entrenado no se documentan en la informacion disponible; aplicar el artefacto a otro conjunto de columnas probablemente falle o produzca predicciones sin sentido.
+- No hay metricas publicadas, por lo que no se puede evaluar su calidad frente a un baseline simple.
+- El repositorio tiene 0 descargas y 1 like en el momento de la ficha, y la propia model card indica que no hay DOI de Kaggle registrado: el soporte de la comunidad es minimo.
+- Riesgo de sesgos y alucinacion en el sentido de LLM: no aplicable; el riesgo propio es de sesgo estadistico derivado de los datos de entrenamiento, que no se documentan.
+- La licencia Apache 2.0 permite uso comercial y modificacion con las obligaciones habituales de atribucion y aviso de cambios; no se indica restriccion adicional alguna.
+- Al no incluirse carpeta de artefactos versionada ni reproduccion del entrenamiento, la trazabilidad del ensemble depende del codigo del autor fuera de la ficha.
 
 ## Enlaces
 

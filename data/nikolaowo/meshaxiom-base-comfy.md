@@ -2,48 +2,58 @@
 
 ## Resumen
 
-MeshAxiom-Base-Comfy es un paquete de conversiones de pesos del modelo MeshAxiom-Base (desarrollado por AlayaLab) preparadas específicamente para su uso en ComfyUI. Se trata de un modelo de generación 3D a partir de una imagen (pipeline `image-to-3d`) que produce geometría mediante dos etapas diferenciadas: una etapa de vértices y otra de topología, más un VAE de topología. La relevancia de este repositorio concreto radica en que ofrece los checkpoints en formatos directamente consumibles por el nodo personalizado ComfyUI-MeshAxiom-Base, incluyendo variantes cuantizadas en int8 con rotación Hadamard (ConvRot) pensadas para tarjetas gráficas de 16 GB.
+MeshAxiom-Base-Comfy es un paquete de pesos convertidos para ComfyUI del modelo MeshAxiom-Base, desarrollado por AlayaLab. La conversion la publica el usuario Nikolaowo bajo el identificador `Nikolaowo/MeshAxiom-Base-Comfy`. El modelo resuelve la tarea de image-to-3D: reconstruye geometria 3D (malla) a partir de una imagen de entrada. Es relevante ahora porque permite usar un modelo de generacion 3D dentro de flujos de trabajo de ComfyUI mediante un nodo personalizado, sin necesidad de ejecutar codigo de inferencia fuera del ecosistema de nodos.
 
-El paquete incluye cinco ficheros safetensors: dos checkpoints en bf16 (vértices de 7,15 GB y topología de 4,72 GB), dos variantes int8_convrot (5,11 GB y 2,37 GB respectivamente) y un VAE de topología de 0,45 GB en fp32. No se trata de un modelo de lenguaje, sino de un modelo de difusión para geometría 3D, por lo que las métricas habituales de benchmarks de texto (MMLU, HumanEval) no aplican. La información disponible no detalla el número de parámetros ni la arquitectura interna más allá de las referencias al paper arXiv:2611.36484.
+El repositorio no contiene un modelo unico, sino cinco ficheros safetensors: dos checkpoints de difusion (`vertex` y `topology`), sus dos variantes cuantizadas a int8 (`int8_convrot`) y un VAE. Los pesos se derivan de los checkpoints `AlayaLab/MeshAxiom-Base` y cada checkpoint de difusion embebe 415 tensores congelados de un backbone DINOv3.
 
-La licencia es un punto crítico: los pesos upstream no tienen una licencia pública emitida por sus autores, y los checkpoints embeben 415 tensores congelados del backbone DINOv3 de Meta, sujeto a la DINOv3 License. El código, en cambio, es Apache-2.0.
+La arquitectura concreta, el numero de parametros, la longitud de contexto y los idiomas no estan disponibles en la informacion proporcionada. La ficha refleja exclusivamente los datos publicados en el repositorio y en su model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para generacion 3D (etapas de vertices y topologia); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica, modelo de difusion 3D) |
-| Tipos de cuantizacion | bf16, int8_convrot (int8 tensorwise con rotacion Hadamard ConvRot, tamano de grupo = mayor divisor potencia de cuatro de K, tope 256) |
-| Idiomas soportados | no disponible |
-| Licencia | other (pesos upstream sin licencia publica; DINOv3 License para tensores embebidos; codigo Apache-2.0) |
-| Formato de pesos | safetensors (bf16 e int8_convrot) |
+| Arquitectura | No disponible (modelo de difusion para generacion 3D con checkpoints separados de vertex y topology; embebe 415 tensores congelados de DINOv3) |
+| Parametros totales | No disponible (tamano del repo: 19,8 GB) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 e int8 (`convrot`) |
+| Idiomas soportados | No disponible |
+| Licencia | `other` (conversion derivada sin licencia publica de los parametros originales; incluye la licencia DINOv3 para los tensores embebidos; el codigo de MeshAxiom es Apache-2.0) |
+| Formato de pesos | safetensors |
+
+Tabla de ficheros incluidos en el repositorio:
+
+| Fichero | Tamano | SHA256 |
+|---|---:|---|
+| `diffusion_models/meshaxiom_vertex_bf16.safetensors` | 7,15 GB | `bf133a715a7f518e9fc907febd3fbed3f3560cecf08fe884a1f43c7928b2b301` |
+| `diffusion_models/meshaxiom_topology_bf16.safetensors` | 4,72 GB | `ee23605503549ed6f420907c66f920d320c514fdde956b95b66d5fc2d22059b2` |
+| `diffusion_models/meshaxiom_vertex_int8_convrot.safetensors` | 5,11 GB | `36ec211860174aaff3169297d0e3a440ad71ffffbd54668a4965f456934ed7dd` |
+| `diffusion_models/meshaxiom_topology_int8_convrot.safetensors` | 2,37 GB | `18d19641d770891cffdb79647ee6edbd26a298fda9fe3bb387927f56f6128611` |
+| `vae/meshaxiom_vae.safetensors` | 0,45 GB | `106bd02fda5f62c216788c72c73e4ef56954c10666adf103410cc125c754dbda` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que MeshAxiom-Base es un modelo de difusion para generacion 3D con dos ramas o etapas: una dedicada a la prediccion de vertices y otra a la topologia, complementadas por un VAE de topologia. Los checkpoints originales son ficheros `.pt` con pesos EMA (exponential moving average): la etapa de vertices corresponde a un EMA de 250K pasos, la de topologia a 11K y el VAE de topologia a 30K. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (poco habituales en generacion 3D).
+Los ficheros corresponden a checkpoints de difusion separados para las componentes de vertex (vertices de la malla) y topology (conectividad/topologia), acompanados de un VAE que actua como codificador/decodificador hacia el espacio latente. Cada checkpoint de difusion embebe 415 tensores congelados de un backbone DINOv3, lo que sugiere el uso de caracteristicas visuales preentrenadas para condicionar la generacion. La definicion exacta de la arquitetura, el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens o pasos de difusion y si hubo etapas de ajuste como RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-Un detalle tecnico relevante es que tanto la etapa de vertices como la de topologia embeben 415 tensores congelados del backbone DINOv3, que actua como torre de condicionamiento visual. En las conversiones bf16, el bloque `net.dit` se convierte a bf16 mientras que la torre de condicionamiento y DINOv3 permanecen en fp32. Las variantes int8_convrot aplican cuantizacion int8 tensorwise con rotacion Hadamard ConvRot sobre las capas lineales cuyo K sea divisible por 4; el resto permanece en bf16. La conversion se valido con `load_state_dict` estricto sobre el stack objetivo y comparacion A/B frente a los ficheros bf16 en una tarjeta de 16 GB.
+Las variantes `int8_convrot` reducen el peso de los checkpoints de difusion (vertex pasa de 7,15 GB a 5,11 GB; topology de 4,72 GB a 2,37 GB) manteniendo el formato safetensors. La conversion es un derivado de los checkpoints `AlayaLab/MeshAxiom-Base` y no anade innovaciones tecnicas propias del publicador de esta version para ComfyUI.
 
 ## Capacidades
 
-- Generacion de mallas 3D a partir de una imagen de entrada (pipeline image-to-3d).
-- Prediccion separada de geometria de vertices y de topologia de la malla.
-- Integracion nativa con ComfyUI mediante el nodo personalizado ComfyUI-MeshAxiom-Base.
-- Ejecucion en tarjetas de 16 GB mediante las variantes int8_convrot.
-- Workflows de ejemplo incluidos con el nodo personalizado.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, tool calling, agentes, vision general ni audio.
+- Generacion de mallas 3D a partir de una imagen de entrada (pipeline `image-to-3d`).
+- Generacion de geometria 3D mediante dos subcomponentes: prediccion de vertices y prediccion de topologia, ejecutables con checkpoints separados.
+- Integracion como nodo personalizado en ComfyUI (nodo ComfyUI-MeshAxiom-Base) con flujos de trabajo de ejemplo.
+- Variantes bf16 e int8 para ajustar el uso de memoria frente a la precision.
+- Codificacion/decodificacion latente mediante un VAE dedicado (`meshaxiom_vae.safetensors`).
+- No se documentan capacidades de texto, vision general, audio, tool calling, agentes, razonamiento multi-paso ni multilingues.
 
 ## Casos de uso
 
-- Prototipado rapido de assets 3D en pipelines de ComfyUI: un artista puede introducir una imagen de referencia y obtener una malla con topologia generada, usando los workflows de ejemplo del nodo para iterar sobre el resultado sin salir del entorno.
-- Evaluacion de investigacion en generacion 3D: los checkpoints bf16 permiten reproducir el comportamiento del modelo original en un entorno ComfyUI, util para comparar con otros metodos de image-to-3d.
-- Despliegue en estaciones de trabajo con GPU de 16 GB: las variantes int8_convrot reducen el peso de 11,87 GB (bf16) a 7,48 GB, permitiendo cargar el modelo completo en tarjetas como RTX 4080 o 4090 con margen para el resto del pipeline.
-- Generacion de geometria para videojuegos y visualizacion: a partir de una imagen conceptual se obtiene una malla base que puede retocarse en Blender u otro DCC antes de su uso final.
-- Previsualizacion de productos en comercio electronico: convertir fotos de producto en representaciones 3D basicas para vistas interactivas, siempre que la licencia de uso lo permita.
-- Docencia y formacion en generacion 3D: el nodo de ComfyUI expone el pipeline de forma visual, lo que facilita explicar las etapas de vertices, topologia y VAE en un aula o taller.
+- Prototipado rapido de assets 3D a partir de una foto o render: el nodo de ComfyUI permite convertir una imagen de entrada en una malla inicial que se puede exportar o retocar en software 3D, adecuado para fases de concepto donde se prioriza velocidad de iteracion.
+- Integracion en pipelines de arte procedimental dentro de ComfyUI: al ejecutarse como nodo, el modelo se encadena con otros nodos de imagen (edicion, upscaling) para producir variantes de mallas 3D sin salir del grafo.
+- Evaluacion de investigacion en image-to-3D: el repositorio separa checkpoint de vertex y de topology, lo que permite analizar el comportamiento de cada componente por separado y comparar con el upstream.
+- Conversion de catalogo de imagenes a mallas de referencia: para equipos con imagenes de producto, el modelo puede generar mallas iniciales que se revisan manualmente antes de un modelado final.
+- Benchmarking de despliegue cuantizado: la pareja bf16/int8 permite medir el impacto en memoria y calidad de la cuantizacion `convrot` en un entorno real de ComfyUI.
+- Generacion de contenido para escenas 3D de baja exigencia: para prototipos de juegos, visualizacion arquitectonica o escenas, las mallas generadas sirven como base bloqueable o como referencia volumetrica.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +61,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: las variantes int8_convrot estan disenadas para caber en tarjetas de 16 GB (peso combinado de 7,48 GB mas el VAE de 0,45 GB y el resto del pipeline). Las bf16 (11,87 GB de pesos mas VAE) requieren aproximadamente 10 GB libres para las etapas de geometria segun la model card.
-- GPU recomendadas: RTX 4080, RTX 4090 o superiores para las variantes int8_convrot; para bf16 se recomienda al menos una GPU con 16 GB o mas, como RTX 4090, A5000, A6000, A100 o H100.
-- Cabe en GPU de consumo: si, en RTX 4080/4090 con las variantes int8_convrot.
-- Opciones de despliegue: ComfyUI con el nodo personalizado ComfyUI-MeshAxiom-Base (unico modo documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion 3D.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible como cifra oficial. Como referencia orientativa por tamano de los pesos, el conjunto bf16 completo (vertex + topology + VAE) ocupa aproximadamente 12,3 GB en disco; el conjunto int8 completo (vertex + topology + VAE) ocupa aproximadamente 7,9 GB en disco. El pico de memoria en ejecucion depende de la resolucion de entrada y del batch, extremo no documentado.
+- GPU recomendadas: no hay recomendaciones publicadas. Por capacidad de memoria, las variantes int8 encajan en GPUs consumer con 12-16 GB de VRAM (por ejemplo, series RTX 4070/4080/4090) siempre que el pico de inferencia no supere el espacio libre; las variantes bf16 requieren previsiblemente GPUs con 16 GB o mas y, con mayor holgura, GPUs de datacenter como A100 o H100.
+- Si cabe en consumer GPU: las variantes `int8_convrot` son las candidatas razonables para tarjetas consumer de 12 GB o mas; no se dispone de mediciones publicadas que lo confirmen.
+- Opciones de despliegue: ComfyUI mediante el nodo personalizado ComfyUI-MeshAxiom-Base (metodo documentado en el repositorio). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que en cualquier caso no aplican a un modelo de difusion 3D.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a las variantes internas del propio paquete:
+No hay datos de benchmarks ni comparativas oficiales en la informacion proporcionada. Se comparan a continuacion las versiones disponibles de la misma familia, que es lo unico con informacion verificable en el repositorio.
 
-| Variante | Tamano | Precision | Uso previsto |
-|---|---|---|---|
-| vertex_bf16 | 7,15 GB | bf16 (torre de condicionamiento y DINOv3 en fp32) | GPUs con ~10 GB libres |
-| topology_bf16 | 4,72 GB | bf16 completo | GPUs con ~10 GB libres |
-| vertex_int8_convrot | 5,11 GB | int8 ConvRot, lineales con K no divisible por 4 en bf16 | GPUs de 16 GB |
-| topology_int8_convrot | 2,37 GB | int8 ConvRot | GPUs de 16 GB |
-| vae | 0,45 GB | fp32 | Comun a todas las variantes |
+| Version | Formato/precision | Peso en disco (vertex + topology + VAE) | Licencia | Notas |
+|---|---|---:|---|---|
+| MeshAxiom-Base-Comfy bf16 | safetensors bf16 | 12,32 GB | other (derivada; tensores DINOv3 bajo licencia DINOv3) | Maxima precision, mayor huella de memoria |
+| MeshAxiom-Base-Comfy int8 convrot | safetensors int8 | 7,93 GB | other (derivada; tensores DINOv3 bajo licencia DINOv3) | Menor huella, posible perdida de calidad no cuantificada |
+| AlayaLab/MeshAxiom-Base | no disponible | no disponible | terminos upstream sin licencia publica | Repositorio original de pesos |
+
+Otros modelos comparables de image-to-3D: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia: los pesos upstream de MeshAxiom-Base no tienen una licencia publica emitida por sus autores; estas conversiones se destinan a evaluacion personal y de investigacion bajo los terminos upstream y no otorgan derechos adicionales.
-- Los checkpoints embeben 415 tensores congelados de DINOv3 de Meta, sujetos a la DINOv3 License, cuya seccion 1.b.i exige distribuir una copia del acuerdo junto con los materiales o derivados (incluida en `external/dinov3/LICENSE.md`).
-- El codigo, incluidos los scripts de conversion, es Apache-2.0, pero eso no se extiende a los pesos.
-- Riesgo de alucinacion geometrica: como modelo generativo 3D, puede producir mallas con topologia defectuosa, agujeros o artefactos; no se documentan tasas de exito ni metricas de calidad.
-- Dependencia estricta del nodo ComfyUI-MeshAxiom-Base y de la version de ComfyUI compatible; no se documentan alternativas de despliegue.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se dispone de informacion sobre sesgos, idiomas ni evaluaciones de robustez.
+- Licencia: los pesos son conversiones derivadas cuyos autores originales no han emitido una licencia publica para sus parametros. El uso previsto es evaluacion personal y de investigacion segun los terminos upstream; nada en este repositorio concede derechos adicionales. El uso comercial no esta garantizado y debe consultarse con el titular upstream.
+- Tensores DINOv3: los checkpoints de vertex y topology embeben 415 tensores congelados de DINOv3; su redistribucion queda sujeta a la DINOv3 License, incluida la obligacion de proporcionar una copia del acuerdo al distribuir materiales o derivados (la copia esta en `external/dinov3/LICENSE.md`).
+- Modelo de difusion 3D sin benchmarks publicados: no hay evidencia documentada de la fidelidad geometrica ni de la calidad topologica de las mallas generadas.
+- No se documenta el numero de parametros, el contexto, los idiomas ni limites tecnicos del modelo; cualquier afirmacion al respecto seria una suposicion.
+- Uso en produccion: la dependencia de un nodo personalizado de ComfyUI y el estado de la licencia hacen que este paquete no sea un candidato directo para despliegues productivos sin verificacion legal y tecnica previa.
+- La cuantizacion `int8_convrot` reduce el tamano de los pesos, pero no se documenta la perdida de calidad asociada.
+- El modelo no incorpora capacidades de texto, razonamiento ni tool calling; no debe plantearse como sustituto de un LLM en flujos de trabajo conversacionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Nikolaowo/MeshAxiom-Base-Comfy
-- Modelo base upstream: https://huggingface.co/AlayaLab/MeshAxiom-Base
+- Repositorio en Hugging Face: https://huggingface.co/Nikolaowo/MeshAxiom-Base-Comfy
+- Pesos upstream: https://huggingface.co/AlayaLab/MeshAxiom-Base
+- Terminos upstream de pesos: https://huggingface.co/AlayaLab/MeshAxiom-Base/blob/main/LICENSE.md
 - Paper: https://arxiv.org/abs/2611.36484
 - Codigo: https://github.com/AlayaLab/MeshAxiom
-- Licencia del codigo: https://github.com/AlayaLab/MeshAxiom/blob/main/LICENSE.md
-- Terminos de pesos upstream: https://huggingface.co/AlayaLab/MeshAxiom-Base/blob/main/LICENSE.md
+- Licencia del codigo (Apache-2.0): https://github.com/AlayaLab/MeshAxiom/blob/main/LICENSE.md
 - Licencia DINOv3: https://huggingface.co/AlayaLab/MeshAxiom-Base/blob/main/external/dinov3/LICENSE.md

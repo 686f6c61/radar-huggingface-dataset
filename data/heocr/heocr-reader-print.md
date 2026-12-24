@@ -2,92 +2,89 @@
 
 ## Resumen
 
-heocr-reader-print v1.1 es un modelo OCR especializado en hebreo impreso histórico, desarrollado por HeOCR. Su tarea es el reconocimiento de una única línea de texto impreso (image-to-text) en hebreo antiguo: imprenta antigua, literatura, texto con niqqud (puntuación vocálica) y escritura Rashi. Se integra en la herramienta heocr, donde Tesseract localiza las líneas de la página y este modelo las lee, conservando el texto de Tesseract cuando la confianza del modelo es baja.
+heocr-reader-print v1.1 es un modelo pequeño de reconocimiento óptico de caracteres (OCR) especializado en una sola línea de texto hebreo impreso antiguo: imprenta histórica, literatura y texto con niqqud (puntuación vocálica), tanto en escritura cuadrada como en escritura Rashi. Lo desarrolla HeOCR, el proyecto autor de la herramienta homónima de digitalización de libros hebreos, y se distribuye como un único archivo ONNX de 16,6 MB.
 
-La arquitectura combina capas convolucionales con un codificador transformer y salida CTC, con 15,3 millones de parámetros entrenados desde cero. El modelo recibe una línea en escala de grises de 48 píxeles de alto y cualquier anchura, y devuelve los caracteres en orden visual de izquierda a derecha con sus niqqud. La versión v1.1 es una copia int8 de v1.0 (misma red y entrenamiento, aproximadamente la mitad de tamaño) para distribuirse dentro del paquete heocr.
+El modelo resuelve un problema concreto del pipeline de HeOCR: Tesseract detecta las líneas en la página y este modelo las transcribe; cuando la confianza de la transcripción cae por debajo de un umbral, HeOCR conserva el texto de Tesseract. Está entrenado desde cero sobre 15,3 millones de parámetros y acepta una línea de 48 píxeles de alto con anchura arbitraria, produciendo caracteres en orden de página.
 
-Es relevante porque cubre un nicho poco atendido: digitalización de escaneos de libros y publicaciones periódicas de finales del siglo XIX y principios del XX, incluido el Talmud de Vilna con sus comentarios, donde los OCR generalistas tienen un rendimiento pobre por la tipografía, el niqqud y la escritura Rashi. Se ejecuta en CPU con ONNX Runtime y se publica bajo licencia Apache 2.0.
+Es relevante ahora porque la versión 1.1 es una copia cuantizada a int8 de la 1.0 (misma red y mismo entrenamiento, aproximadamente la mitad de tamaño) pensada para incluirse dentro del paquete `heocr` sin necesidad de descarga adicional. Su licencia Apache 2.0 y su ejecución sobre CPU con ONNX Runtime lo hacen adecuado para digitalización masiva de fondos históricos en infraestructura modesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN + codificador transformer con salida CTC |
+| Arquitectura | CNN (convoluciones) + encoder transformer con salida CTC |
 | Parametros totales | 15,3 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen de línea, anchura arbitraria) |
-| Tipos de cuantizacion | int8 dinámica (ONNX Runtime 1.32.0, MatMul, una escala por canal de salida); v1.0 en 16 bits |
-| Idiomas soportados | hebreo (he) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada de imagen: línea de 48 px de alto, anchura arbitraria) |
+| Tipos de cuantizacion | v1.1: int8 (cuantización dinámica de ONNX Runtime 1.32.0, int8 con signo, solo MatMul, una escala por canal de salida); v1.0: 16 bits |
+| Idiomas soportados | Hebreo (he) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (`heocr-reader-print-v1.1.onnx`, 16.630.109 bytes; v1.0: 30.638.224 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La red está formada por convoluciones seguidas de un codificador transformer con cabeza CTC, entrenada desde cero (no continúa ningún otro modelo). La entrada es una línea de impresión en gris de 48 píxeles de alto con valores de píxel normalizados como `1 - pixel/255`, de anchura arbitraria, en una línea o en lote. La salida son caracteres en orden visual de izquierda a derecha, con niqqud; heocr se encarga de reordenarlos en orden de lectura. El archivo incluye metadatos con el alfabeto (`heocr.crnn.alphabet`) y el umbral de confianza (`heocr.crnn.min_confidence`, 0,927; 0,80 para impresión con niqqud).
+La red combina capas convolucionales con un encoder transformer y una cabeza de salida CTC (Connectionist Temporal Classification). Se entrenó desde cero, sin continuar ningún modelo previo. La entrada es una línea de texto en escala de grises de 48 píxeles de altura con valores normalizados como `1 - pixel/255`, de anchura variable, en modo línea única o lote. La salida son los caracteres en el orden en que aparecen en la página (izquierda a derecha), con niqqud; HeOCR se encarga de reordenarlos en orden de lectura. El archivo incluye en sus metadatos el alfabeto (`heocr.crnn.alphabet`) y el límite de confianza (`heocr.crnn.min_confidence`, 0,927; HeOCR usa 0,80 para texto puntuado).
 
-Los datos de entrenamiento proceden de: líneas del dataset de Rivok Labs (`Rivok/tesseract-heb-rivok-v2-lines`, CC BY-SA 4.0) con imágenes de escaneos de dominio público de Wikimedia Commons y textos de Wikisource hebreo; líneas de `HeOCR/hebrew-print-line-pairs` (CC BY-SA 4.0) con escaneos de dominio público en Israel de Internet Archive y Wikimedia Commons y textos de Project Ben-Yehuda y Wikisource; actas plenarias de la Knesset y boletines oficiales israelíes (Reshumot), excluidos de derechos de autor por la ley israelí; hojas impresas propias de HeOCR (imágenes CC0, textos mayoritariamente CC BY 4.0); líneas generadas con fuentes abiertas; y 123.032 líneas del Talmud de Vilna (Romm), de las cuales 21.007 son líneas de Guemará con texto del Talmud Bavli de Wikisource hebreo vía Sefaria (CC BY-SA 4.0) y 102.025 son líneas de Rashi, Rashbam y Tosafot con textos de dominio público de la edición de Vilna de Sefaria. No se distribuye ninguna fuente con el modelo.
+Los datos de entrenamiento proceden de varias fuentes: líneas del dataset de Rivok Labs (`Rivok/tesseract-heb-rivok-v2-lines`, CC BY-SA 4.0, imágenes de escaneos de dominio público de Wikimedia Commons y textos de Wikisource hebrea); líneas de `HeOCR/hebrew-print-line-pairs` (CC BY-SA 4.0, escaneos de dominio público en Israel de Internet Archive y Wikimedia Commons, textos de Project Ben-Yehuda y Wikisource); actas plenarias de la Knesset y boletines oficiales de Israel (Reshumot), excluidos de derechos de autor por la legislación israelí; hojas impresas propias de HeOCR fotografiadas y escaneadas (imágenes CC0 1.0, textos mayoritariamente CC BY 4.0); y líneas generadas sintéticamente con fuentes abiertas y textos de dominio público de Project Ben-Yehuda. Además, se incluyeron 123.032 líneas del Talmud de Vilna (Romm), de las cuales 21.007 son líneas de Guemará con texto del Talmud Bavli de Wikisource hebrea vía Sefaria (CC BY-SA 4.0).
 
 ## Capacidades
 
-- Reconocimiento OCR de una línea de texto impreso en hebreo (image-to-text), en orden visual de izquierda a derecha.
-- Soporte de niqqud (puntuación vocálica) y de escritura Rashi además de la escritura cuadrada.
-- Manejo de imprenta antigua, literatura y ediciones históricas, incluido el Talmud de Vilna con comentarios.
-- Entrada de anchura arbitraria y procesamiento por lotes de líneas.
-- Ejecución en CPU con ONNX Runtime (sin GPU obligatoria).
-- Integración con Tesseract mediante umbral de confianza: el texto de Tesseract se conserva cuando la confianza del modelo cae por debajo del límite.
-- No dispone de tool calling, modo de razonamiento, visión general ni capacidades de agente; su única función es el reconocimiento de líneas.
+- Reconocimiento de una línea de texto hebreo impreso, con salida de caracteres en orden de página.
+- Soporte de niqqud (puntuación vocálica) en texto puntuado.
+- Escritura cuadrada y escritura Rashi.
+- Procesamiento de lotes de líneas de anchura arbitraria y altura fija de 48 píxeles.
+- Salida con metadatos de alfabeto y umbral de confianza para integrarse en un sistema de decisión con respaldo (texto de Tesseract por debajo del umbral).
+- Ejecución sobre CPU con ONNX Runtime, sin GPU.
+- No soporta texto moderno de oficina ni escritura manual (para eso existe HeOCR lines modern).
 
 ## Casos de uso
 
-- Digitalización de libros y publicaciones periódicas de finales del siglo XIX y principios del XX: el modelo lee líneas de escaneos históricos con tipografía antigua y niqqud, un escenario para el que fue entrenado y donde los OCR generalistas fallan.
-- Procesamiento del Talmud de Vilna con comentarios: reconoce líneas de Guemará, Rashi, Rashbam y Tosafot en escritura Rashi, lo que permite indexar y buscar ediciones escaneadas.
-- Construcción de corpus de texto hebreo histórico: al integrarse en heocr, se pueden convertir lotes de PDF escaneados de bibliotecas en texto plano con niqqud para investigación lingüística o histórica.
-- OCR asistido con respaldo de Tesseract: en pipelines donde Tesseract ya segmenta líneas, este modelo actúa como lector de respaldo y se descarta su salida cuando la confianza es inferior a 0,927 (o 0,80 en texto con niqqud), reduciendo errores en líneas difíciles.
-- Digitalización de documentos oficiales israelíes históricos: el entrenamiento incluye actas de la Knesset y boletines oficiales, por lo que es adecuado para archivar y buscar este tipo de publicaciones.
-- Despliegue en entornos sin GPU: al ser un modelo ONNX de 16,6 MB que corre en CPU, puede embeberse en aplicaciones de escritorio o servidores modestos para OCR de líneas en tiempo real.
-- Extracción de texto de ediciones de Project Ben-Yehuda y Wikisource: útil para alinear escaneos con transcripciones existentes o para completar textos incompletos.
+- Digitalización de fondos históricos de bibliotecas: el modelo transcribe líneas de libros y publicaciones periódicas de finales del siglo XIX y principios del XX, ámbito para el que fue entrenado explícitamente, en pipelines de OCR masivo sobre ONNX Runtime en CPU.
+- Edición del Talmud de Vilna: se entrenó con 123.032 líneas del Talmud de Vilna (Romm) con comentarios, de modo que puede integrarse en proyectos de digitalización de ediciones talmúdicas con texto complejo.
+- Transmisión de texto puntuado con niqqud: para corpus bíblicos o litúrgicos anotados, el modelo emite los caracteres vocálicos, con umbral de confianza ajustado a 0,80 en texto puntuado.
+- Integración en la herramienta `heocr`: desde la versión 0.4.10 el modelo forma parte del paquete y se activa con `--ocr-model pointed`, `modern-literature` u `old-print`, siendo un componente del pipeline que combina detección de líneas de Tesseract con lectura línea a línea.
+- Revisión asistida en proyectos de crowdsourcing: el umbral de confianza permitido (0,927 por defecto) marca líneas dudosas para que los revisores humanos las corrijan, reduciendo el volumen de revisión manual.
+- Procesamiento en equipos sin GPU: el archivo de 16,6 MB y la cuantización int8 permiten desplegar OCR hebreo en servidores modestos o en entornos embebidos con ONNX Runtime, sin dependencias de servicios en la nube.
+- Digitalización de documentos oficiales históricos: actas de la Knesset y boletines Reshumot formaron parte del entrenamiento, lo que cubre el formato de estos documentos legales hebreos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que v1.1 lee igual que v1.0 con una diferencia de unos pocos caracteres en las líneas de desarrollo de HeOCR, pero se trata de una comprobación de desarrollo, no de un resultado en conjunto reservado. No hay cifras publicadas para este archivo por separado; las métricas de heocr (versión 0.4.4, con el tipo de impresión especificado) se publican en la página de benchmarks de HeOCR y corresponden al sistema completo, no a este archivo.
+No se han publicado resultados de benchmarks de conjunto retardado (held-out) para este archivo concreto. La model card indica que, en las líneas de desarrollo de HeOCR, v1.1 lee igual que v1.0 salvo por unos pocos caracteres, y que HeOCR solo publica cifras de páginas que no participaron en el entrenamiento ni en la selección del modelo, y para sistemas completos en lugar de archivos individuales. Las mediciones de `heocr 0.4.4` con el tipo de imprenta indicado (`old-print`, `modern-literature` o `pointed`) sobre conjuntos retardados registrados de imprenta antigua y literaria están en la página de benchmarks de HeOCR (https://heocr.org/en/benchmarks.html), pero corresponden al sistema completo, no a este archivo.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está pensado para ejecutarse en CPU con ONNX Runtime.
-- Tamaño en disco: 16,6 MB (v1.1) o 30,6 MB (v1.0).
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en cualquier equipo consumer, incluidos portátiles sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (requisito de la cuantización int8: versión 1.32.0), o el paquete heocr (desde 0.4.10 el modelo v1.1 viene incluido; en versiones 0.4.2–0.4.8.4 se descarga con `heocr --download-model heocr_lines_print`).
+- VRAM para inferencia: no aplicable de forma estricta; el archivo pesa 16,6 MB (v1.1, int8) o 30,6 MB (v1.0, 16 bits), por lo que la memoria requerida es mínima.
+- GPU recomendadas: no disponible; el modelo está diseñado para ejecutarse en un procesador corriente con ONNX Runtime.
+- Compatibilidad con GPU de consumo: sí, cualquier GPU, por el tamaño y por la impedancia del modelo; la model card no enumera GPU concretas.
+- Opciones de despliegue: ONNX Runtime (1.32.0 para el trazado de cuantización); integrado en el paquete `heocr` (versión 0.4.10 o superior sin descarga; 0.4.2–0.4.8.4 mediante `--download-model heocr_lines_print`).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Salida | Licencia | Notas |
 |---|---|---|---|---|---|
-| heocr-reader-print v1.1 | OCR de línea hebreo histórico (CNN + transformer + CTC) | 15,3 M | no aplica (imagen de línea) | Apache 2.0 | Hugging Face, incluido en heocr |
-| HeOCR lines modern | OCR de línea hebreo moderno | no disponible | no aplica | no disponible | Hugging Face |
-| Tesseract (modelo hebreo) | OCR de página completo | no disponible | no aplica | Apache 2.0 | open source |
-
-No se dispone de datos de rendimiento comparativos publicados en la información proporcionada. La diferencia funcional principal es el dominio: heocr-reader-print está entrenado para imprenta histórica con niqqud y escritura Rashi, mientras que HeOCR lines modern apunta a documentos de oficina modernos y Tesseract cubre la página completa pero con menor especialización en tipografía histórica hebrea.
+| heocr-reader-print v1.1 | 15,3 M | No aplica (línea de 48 px de alto) | Caracteres hebreos con niqqud, orden de página | Apache 2.0 | Especializado en imprenta hebrea histórica (cuadrada y Rashi) |
+| HeOCR lines modern | No disponible | No disponible | Texto hebreo moderno | No disponible | Orientado a documentos de oficina modernos; el modelo actual no está hecho para ello |
+| Tesseract (heb) | No disponible | No aplica | Texto hebreo | Apache 2.0 (no confirmado en la información disponible) | Usado por `heocr` para detección de líneas y como respaldo textual; el modelo actual se combina con él |
 
 ## Limitaciones y advertencias
 
-- No está hecho para documentos de oficina modernos ni para escritura manuscrita.
-- Puntos débiles conocidos: impresión desvaída; palabras con niqqud junto a texto pequeño sin niqqud en la misma línea, donde se pierden los puntos; confusión entre ג y נ, y entre ה y ח en impresión desgastada.
-- No hay resultado publicado en un conjunto reservado para este archivo por separado; las métricas de heocr corresponden al sistema completo.
-- El modelo solo lee líneas: la segmentación de página y el orden de lectura dependen de heocr y Tesseract.
-- La salida está en orden visual de izquierda a derecha; si se usa fuera de heocr, hay que reordenar al orden de lectura del hebreo.
-- La cuantización int8 requiere ONNX Runtime 1.32.0 para reproducir el comportamiento esperado.
-- Los datos de entrenamiento incluyen material CC BY-SA 4.0 (Rivok Labs, Wikisource hebreo, Sefaria), por lo que conviene revisar las obligaciones de atribución si se redistribuyen derivados del modelo o de los datos.
-- El modelo se publica bajo Apache 2.0, sin restricciones conocidas para uso comercial, pero no se han publicado evaluaciones de sesgo ni de robustez en producción.
+- No está hecho para documentos de oficina modernos ni para escritura manual; para texto moderno existe `HeOCR lines modern`.
+- Puntos débiles conocidos: impresión descolorida; palabras puntuadas junto a texto sin puntuación de pequeño tamaño en la misma línea (donde se pierden los puntos vocálicos); confusión entre ג y נ, y entre ה y ח en impresión desgastada.
+- No hay resultados de conjunto retardado publicados para este archivo; las cifras de la página de benchmarks corresponden al sistema `heocr` completo.
+- Riesgo de alucinación: inherente a los modelos CTC de OCR; la mitigación prevista es el umbral `heocr.crnn.min_confidence` (0,927; 0,80 en texto puntuado), que descarta la salida del modelo y conserva la de Tesseract.
+- Restricción de idioma: solo hebreo (código `he`), en imprenta.
+- Licencia: Apache 2.0 para el modelo; los datos de entrenamiento incluyen material CC BY-SA 4.0 (Rivok Labs, Wikisource hebrea, Sefaria) y CC BY 4.0, cuyas condiciones de atribución conviene revisar si se redistribuyen derivados.
+- Fecha de creación registrada en Hugging Face: 2026-12-04; el repositorio indica un tamaño de 0,0 GB, coherente con un único archivo pequeño.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HeOCR/heocr-reader-print
+- Hugging Face: https://huggingface.co/HeOCR/heocr-reader-print
+- Modelo de texto moderno citado: https://huggingface.co/HeOCR/heocr-lines-modern
 - Repositorio heocr: https://github.com/HeOCR/heocr
-- Benchmarks de HeOCR: https://heocr.org/en/benchmarks.html
-- Dataset Rivok: https://huggingface.co/datasets/Rivok/tesseract-heb-rivok-v2-lines
+- Página de benchmarks de HeOCR: https://heocr.org/en/benchmarks.html
+- Dataset Rivok Labs: https://huggingface.co/datasets/Rivok/tesseract-heb-rivok-v2-lines
 - Dataset HeOCR: https://huggingface.co/datasets/HeOCR/hebrew-print-line-pairs
-- Modelo HeOCR lines modern: https://huggingface.co/HeOCR/heocr-lines-modern
-- Wikisource hebreo: https://he.wikisource.org
+- Wikisource hebrea: https://he.wikisource.org
+- Wikisource hebrea, Talmud Bavli: https://he.wikisource.org/wiki/תלמוד_בבלי
 - Project Ben-Yehuda: https://benyehuda.org

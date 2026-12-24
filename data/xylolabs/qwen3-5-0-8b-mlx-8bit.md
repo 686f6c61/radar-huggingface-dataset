@@ -2,100 +2,94 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-MLX-8bit es una cuantizacion en 8 bits del modelo multimodal Qwen/Qwen3.5-0.8B, publicada por Xylolabs para su ejecucion en Apple Silicon mediante la libreria MLX. Se trata de un modelo de 0,8 mil millones de parametros que procesa entradas de imagen y texto y genera respuestas conversacionales, con la torre de vision preservada en BF16 y el resto de pesos cuantizados a 8 bits con la tecnica OBS/GPTQ. El repositorio ocupa 1,0 GB e incluye, ademas de los pesos principales, un drafter MTP de 24 MB para decodificacion especulativa en oMLX.
+Xylolabs/Qwen3.5-0.8B-MLX-8bit es una conversión cuantizada a 8 bits en formato MLX (Apple Silicon) del modelo multimodal Qwen/Qwen3.5-0.8B. Lo publica el usuario Xylolabs y emplea un esquema de cuantización OBS/GPTQ que preserva la torre de visión en BF16, de modo que el modelo mantiene entrada de imagen y texto. El repositorio ocupa 1,0 GB y la variante de 8 bits pesa 1,02 GB.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de Qwen 3.5 en portatiles y equipos Apple Silicon con una perdida de calidad minima: segun las metricas del autor, la divergencia KL frente a la referencia BF16 es de 0,001132 en WikiText-2 con un 97,99 % de acuerdo top-1. Es una alternativa practica para desarrolladores que necesitan inferencia local de vision-lenguaje sin depender de GPU dedicadas.
+El modelo base es un modelo de 0,8 B de parámetros de la familia Qwen3.5, con pipeline image-text-to-text, orientado a conversación multimodal y ejecución en local. La relevancia de esta ficha está en que permite ejecutar un modelo multimodal en hardware Apple con pérdida mínima de calidad respecto a la referencia en BF16: KL de 0,001132 en WikiText-2 y 98,09 % de coincidencia top-1 en el conjunto de chat.
 
-Al estar cuantizado sobre Qwen/Qwen3.5-0.8B, hereda las capacidades del modelo base (conversacion, razonamiento, codigo, vision), aunque la model card de esta cuantizacion no detalla arquitectura interna, contexto ni datos de entrenamiento, por lo que esos apartados se marcan como no disponibles cuando corresponde.
+La conversión añade además un drafter MTP de 24 MB para decodificación especulativa con oMLX >= 0.8.6rc1. No se dispone de datos sobre arquitectura interna, longitud de contexto ni idiomas soportados en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-0.8B, multimodal image-text-to-text) |
-| Parametros totales | 0,8B (segun el nombre del modelo base) |
+| Arquitectura | no disponible (derivada de Qwen3.5-0.8B; torre de visión en BF16) |
+| Parametros totales | no disponible (nombre comercial: 0,8 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (OBS/GPTQ), torre de vision en BF16; el autor publica tambien variantes 4-bit y 6-bit |
+| Tipos de cuantizacion | 8 bits (OBS/GPTQ), con torre de visión en BF16; existen variantes de 4 y 6 bits publicadas por el mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), incluye `model-mtp.safetensors` de 24 MB |
+| Formato de pesos | safetensors (librería MLX); incluye `model-mtp.safetensors` de 24 MB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base Qwen3.5-0.8B en la informacion proporcionada. La cuantizacion emplea OBS/GPTQ sobre los pesos del modelo base (commit `2fc06364`) manteniendo la torre de vision en BF16, lo que sugiere una arquitectura multimodal con codificador visual separado y un modelo de lenguaje subyacente de 0,8B parametros.
+El modelo es una cuantización de Qwen/Qwen3.5-0.8B (revisión `2fc06364`), con pipeline image-text-to-text, lo que indica una arquitectura multimodal con codificador de imagen y modelo de lenguaje. La cuantización emplea OBS/GPTQ a 8 bits y deja la torre de visión en BF16 para no degradar la entrada de imagen. El tamaño resultante del archivo es de 1,02 GB frente a los 0,65 GB de la variante de 4 bits y 0,84 GB de la de 6 bits.
 
-El repositorio incluye un drafter MTP (multi-token prediction) de 24 MB con 29 tensores `language_model.mtp.*`, destinado a decodificacion especulativa en oMLX >= 0.8.6rc1. No se han publicado datos sobre tokens de entrenamiento, composicion del dataset ni procesos de RLHF/DPO en la informacion disponible.
+Se incluye un drafter MTP de 24 MB con 29 tensores `language_model.mtp.*` extraídos de la revisión `2fc0636471`, destinado a decodificación especulativa en oMLX >= 0.8.6rc1. No se aporta información sobre datos de entrenamiento, número de tokens, composición del dataset ni si el modelo base recibió RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y procesamiento de entradas imagen-texto (pipeline `image-text-to-text`).
-- Razonamiento y respuesta a instrucciones, heredados del modelo base Qwen3.5.
-- Capacidades de codigo y matematicas propias de la familia Qwen3.5 (no verificadas en esta ficha por falta de datos).
-- Decodificacion especulativa mediante drafter MTP en oMLX, que acelera la generacion.
-- Ejecucion local en Apple Silicon mediante MLX y `mlx_lm`.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno (tag `conversational`).
+- Entrada de imagen y texto combinados (pipeline `image-text-to-text`).
+- Soporte de decodificación especulativa MTP mediante oMLX >= 0.8.6rc1 (`mtp_enabled = true`).
+- Ejecución en Apple Silicon mediante la librería MLX y `mlx_lm.generate`.
+- Capacidades de razonamiento, código, matemáticas y tool calling: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en macOS: el modelo puede recibir imagenes y texto en un portatil Apple Silicon y generar descripciones o respuestas conversacionales, aprovechando el formato MLX y el tamano reducido de 1,0 GB.
-- Prototipado rapido de aplicaciones vision-lenguaje: desarrolladores que quieran validar pipelines image-text-to-text en local sin GPU dedicada pueden usar `mlx_lm.generate` con una sola linea de comando.
-- Clasificacion y etiquetado de imagenes en lotes pequenos: con 0,8B parametros y cuantizacion 8-bit, el modelo cabe en memoria unificada de equipos consumer y permite procesar imagenes en local con baja latencia.
-- Generacion de texto en entornos con privacidad estricta: al ejecutarse completamente en local, es adecuado para tareas conversacionales donde los datos no pueden salir del dispositivo.
-- Evaluacion de cuantizaciones: el repositorio publica metricas KL, top-1 y answer check frente a BF16, lo que lo convierte en un caso de estudio para comparar 4-bit, 6-bit y 8-bit en MLX.
-- Integracion en servidores oMLX: mediante `omlx serve --model-dir ./models` se puede exponer el modelo como servicio local con decodificacion especulativa MTP activada.
-- Educacion e investigacion: util como modelo de referencia pequeno para experimentos de cuantizacion y multimodalidad sin requerir infraestructura de datacenter.
+- Inferencia local en portátiles Apple: ejecutar el modelo con `mlx_lm.generate` para prototipar conversaciones multimodales sin GPU dedicada, con un archivo de 1,02 GB.
+- Asistente de escritorio para descripción y preguntas sobre imágenes: al preservar la torre de visión en BF16, mantiene la entrada de imagen con calidad cercana a la referencia (97,99 % de top-1 en WikiText-2).
+- Pruebas de decodificación especulativa: usar el drafter MTP incluido en oMLX >= 0.8.6rc1 para medir aceleración de generación en hardware Apple.
+- Evaluación de cuantización: comparar las variantes de 4, 6 y 8 bits publicadas por el autor para elegir el equilibrio entre tamaño (0,65–1,02 GB) y fidelidad al modelo BF16.
+- Integración en pipelines de aplicaciones macOS: usar `omlx serve --model-dir` para exponer el modelo como servidor local y consumirlo desde una aplicación.
+- Estudio de degradación por cuantización: utilizar las métricas de KL y coincidencia top-1 publicadas (0,001132 y 97,99 % en 8 bits) como referencia para replicar experimentos.
 
 ## Benchmarks y rendimiento
 
-Metricas de precision publicadas por el autor frente a la referencia BF16:
+Métricas de fidelidad respecto a la referencia en BF16 publicadas por el autor:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
+| Variante | Tamaño | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 1,02 GB | 0,001132 | 97,99 % | 0,001239 | 98,09 % | 0,001217 | 97,89 % | 6/7 |
 | Xylolabs MLX 6-bit | 0,84 GB | 0,004391 | 96,00 % | 0,005776 | 95,62 % | 0,005256 | 95,62 % | 6/7 |
 | Xylolabs MLX 4-bit | 0,65 GB | 0,063234 | 84,86 % | 0,082466 | 84,34 % | 0,076741 | 84,17 % | 6/7 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 1,0 GB (pesos 8-bit de 1,02 GB segun la tabla del autor); con overhead de ejecucion, se estima un consumo de memoria unificado de aproximadamente 2-3 GB, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: equipos Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada suficiente; no esta pensado para GPU NVIDIA/AMD por el formato MLX.
-- Cabe en equipos consumer: si, en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada.
-- Opciones de despliegue: `mlx_lm.generate`, `mlx-lm` como libreria Python, y `omlx serve` (oMLX >= 0.8.6rc1) para servidor local con MTP.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia pensada para Apple Silicon con la librería MLX; no se documenta soporte en GPU NVIDIA ni CUDA.
+- Tamaño de archivo de 1,02 GB para la variante de 8 bits (0,84 GB en 6 bits, 0,65 GB en 4 bits); la memoria necesaria en tiempo de ejecución no está disponible.
+- Opciones de despliegue: `mlx_lm.generate`, oMLX (`omlx serve --model-dir`), descarga con `hf download`.
+- Decodificación especulativa MTP disponible solo en oMLX >= 0.8.6rc1.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-0.8B-MLX-8bit | 0,8B | no disponible | MLX safetensors 8-bit | Apache 2.0 | Hugging Face, 160 descargas |
-| Xylolabs/Qwen3.5-0.8B-MLX-6bit | 0,8B | no disponible | MLX safetensors 6-bit | Apache 2.0 | Hugging Face |
-| Xylolabs/Qwen3.5-0.8B-MLX-4bit | 0,8B | no disponible | MLX safetensors 4-bit | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face |
-
-La comparativa se limita a las variantes de cuantizacion del mismo autor y al modelo base, ya que no se dispone de datos de otros modelos comparables en la informacion proporcionada.
+| Xylolabs/Qwen3.5-0.8B-MLX-8bit | 0,8 B (nombre) | no disponible | MLX safetensors 8-bit | Apache 2.0 | Hugging Face (258 descargas) |
+| Xylolabs/Qwen3.5-0.8B-MLX-6bit | 0,8 B (nombre) | no disponible | MLX safetensors 6-bit | Apache 2.0 | Hugging Face |
+| Xylolabs/Qwen3.5-0.8B-MLX-4bit | 0,8 B (nombre) | no disponible | MLX safetensors 4-bit | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-0.8B | 0,8 B (nombre) | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar el comportamiento del modelo base, pueden existir los sesgos tipicos de modelos entrenados con datos web.
-- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje de 0,8B parametros; el tamano reducido aumenta la probabilidad de errores factuales.
-- La cuantizacion 8-bit introduce una divergencia minima pero no nula frente a BF16 (KL de 0,001132 en WikiText-2); para tareas sensibles a precision puede ser preferible el modelo base.
-- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; revisar los terminos de la licencia del modelo base Qwen/Qwen3.5-0.8B.
-- Dependencia de plataforma: el formato MLX solo es ejecutable en Apple Silicon; no es portable a CUDA sin reconversion.
-- El drafter MTP requiere oMLX >= 0.8.6rc1, una version release candidate, lo que implica cierto riesgo de inestabilidad en produccion.
-- El recuento de parametros no esta verificado segun la metadata de Hugging Face; el tamano de 0,8B proviene del nombre del modelo base.
+- El recuento de parámetros del repositorio no está verificado; los datos de tamaño derivan del nombre del modelo base y del tamaño del repo (1,0 GB).
+- Las métricas publicadas son de fidelidad frente al BF16, no de rendimiento absoluto en tareas (MMLU, HumanEval, etc.).
+- Al ser una cuantización, existe degradación esperada respecto al modelo original; en 8 bits la coincidencia top-1 es del 97,89–98,09 %, con pérdida de entre el 2 % y el 3 % de coincidencias.
+- La decodificación especulativa MTP requiere oMLX >= 0.8.6rc1; en versiones anteriores no estará disponible.
+- No se documentan sesgos, idiomas soportados ni limitaciones de contexto del modelo base en la información disponible.
+- Licencia Apache 2.0: permite uso comercial con atribución; revisar avisos de licencia del modelo base Qwen/Qwen3.5-0.8B.
+- No hay datos sobre latencia ni throughput, por lo que no puede garantizarse un rendimiento mínimo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-MLX-8bit
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Variante 4-bit: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-MLX-4bit
-- Variante 6-bit: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-MLX-6bit
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/qwen3.5-0.8b-mlx-8bit/
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante 6 bits: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-MLX-6bit
+- Variante 4 bits: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-MLX-4bit
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/qwen3.5-0.8b-mlx-8bit/
+- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

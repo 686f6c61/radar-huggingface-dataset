@@ -2,91 +2,96 @@
 
 ## Resumen
 
-LPBridge-Qwen3.5-4b-Qwen3.8-27b es un puente de transferencia de estado (state-transfer bridge) desarrollado por latentport que permite continuar en Qwen3.8-27B una conversación iniciada en Qwen3.5-4B. No es un modelo de lenguaje en sentido estricto: es un conjunto de parámetros de inferencia (662 millones de parámetros, 5,3 GB en el repositorio) que traduce las claves y valores de atención, el historial de convolución, la memoria recurrente y el estado oculto terminal del modelo pequeño al espacio de representación del modelo grande.
+LPBridge-Qwen3.5-4b-Qwen3.8-27b es un puente de estado aprendido y direccional desarrollado por Simon P. Villani (LatentPort) que traduce el estado interno de Qwen/Qwen3.5-4B al de Qwen/Qwen3.8-27B. No es un modelo de lenguaje autonomo: es un artefacto de transferencia que convierte claves y valores de atencion, historial de convolucion, memoria recurrente y el estado oculto terminal del modelo origen para que el modelo destino continue la generacion sin tener que hacer prefill del contexto historico completo.
 
-El artefacto resuelve un problema concreto de ingeniería: evitar recalcular en un modelo de 27B todo el prefill de un contexto ya procesado por un modelo de 4B, o permitir que una sesión iniciada con el modelo ligero continúe con el modelo grande sin perder el hilo. El checkpoint publicado es el paso 64 de la variante L127 MIXED_TUNED, con correcciones separadas para modo thinking activado y desactivado.
+El checkpoint ocupa 5,3 GB en el repositorio y expone 662.048.891 parametros segun los metadatos del Hub, que corresponden a los tensores del puente y no a un modelo base. Se distribuye en safetensors y en un GGUF nativo (`bridge/translator.F32.gguf`), y declara compatibilidad con backends bf16 y nf4 a traves del runtime LatentPort 0.4.2 o superior sobre Python 3.11+ y PyTorch con CUDA.
 
-La relevancia es doble: por un lado, abre la puerta a arquitecturas híbridas donde un modelo pequeño hace de front-end y uno grande de back-end; por otro, exige un runtime específico (LatentPort) y ambos modelos base descargados por separado, lo que lo convierte en una pieza de infraestructura más que en un modelo listo para usar. La licencia es Apache 2.0 y el formato de pesos es safetensors más un GGUF para el backend GGUF del runtime.
+Su relevancia actual es de optimizacion de inferencia: permitir que un modelo pequeno atienda la fase de prefill y transfiera el estado a un modelo mayor evita recalcular el contexto en el destino, reduciendo el tiempo hasta el primer token (TTFT) en cargas repetidas o conversaciones largas. La licencia es Apache-2.0 para los pesos del puente y el codigo, mientras que los modelos base conservan sus licencias originales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Puente de transferencia de estado sobre transformers (traduce KV, historial de convolución, memoria recurrente y estado oculto terminal) |
-| Parámetros totales | 662.048.891 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | nf4, bf16 (backend del runtime); GGUF para el backend gguf |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | Puente de transferencia de estado entre dos transformers (no es un transformer autonomo); traduce KV-cache, historial de convolucion, estado recurrente y hidden state terminal |
+| Parametros totales | 662.048.891 (metadatos del Hub, correspondientes a los tensores del puente) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible; depende del par fijado Qwen3.5-4B a Qwen3.8-27B |
+| Tipos de cuantizacion | bf16, nf4 y GGUF (tensor F32 en el artefacto GGUF) |
+| Idiomas soportados | No disponibles (los hereda de los modelos base) |
+| Licencia | Apache-2.0 (pesos del puente y codigo); modelos base bajo sus licencias upstream |
 | Formato de pesos | safetensors y GGUF (`bridge/translator.F32.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El puente opera sobre dos modelos base con arquitecturas presumiblemente híbridas (el material menciona "convolution history" y "recurrent memory", lo que sugiere componentes convolucionales y recurrentes junto a atención). El bridge traduce cuatro tipos de estado: claves y valores de atención, historial de convolución, memoria recurrente y estado oculto terminal. El checkpoint corresponde al paso 64 de la variante L127 MIXED_TUNED, con correcciones diferenciadas para thinking on y thinking off, lo que indica un ajuste supervisado sobre pares de estados fuente-destino.
+El artefacto implementa una transformacion direccional de estado latente entre dos modelos de la familia Qwen: un origen de 4B (Qwen/Qwen3.5-4B) y un destino de 27B (Qwen/Qwen3.8-27B). La operacion `bridge.translate(state)` mapea las claves y valores de atencion, el historial de convolucion, la memoria recurrente y el estado oculto terminal del origen a los tensores equivalentes del destino, de modo que este ultimo puede retomar la generacion sin realizar prefill del historico.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. El repositorio incluye `latentport.json` con revisiones, nombres de fichero y hashes de los modelos base, lo que permite reproducibilidad y verificación de integridad. Los ficheros safetensors contienen los parámetros del grafo de inferencia y estadísticas de población; el GGUF almacena los mismos tensores para el backend GGUF.
+El checkpoint contiene correcciones separadas para el modo con `thinking=True` y `thinking=False`, seleccionables en tiempo de carga. El repositorio incluye `latentport.json` con identidades de modelo, nombres de ficheros y recibos SHA-256, asi como `bridge_config.json` que describe la operacion; los safetensors contienen parametros de inferencia y estadisticas de poblacion. No se documenta en la informacion disponible el volumen de tokens, la composicion del dataset ni el metodo de optimizacion (RLHF, DPO, etc.) empleado para entrenar el puente. Tampoco hay datos sobre tecnicas como decodificacion especulativa o attention linear.
 
 ## Capacidades
 
-- Transferencia direccional de estado de Qwen3.5-4B a Qwen3.8-27B para continuar una conversación sin recalcular el prefill en el modelo grande.
-- Traducción de claves y valores de atención entre espacios latentes de distinta dimensión.
-- Transferencia de historial de convolución y memoria recurrente, lo que sugiere soporte para arquitecturas con estado persistente.
-- Transferencia del estado oculto terminal para continuidad de la generación.
-- Dos modos de corrección: thinking on y thinking off, seleccionables mediante `thinking=True`.
-- Tres backends de inferencia: `nf4`, `bf16` y `gguf`.
-- No es un modelo generativo: no produce texto por sí mismo, sino que habilita la continuación en el modelo destino.
+- Transferencia de estado cross-model entre Qwen3.5-4B y Qwen3.8-27B, incluyendo KV-cache, historial de convolucion, memoria recurrente y hidden state terminal.
+- Continuacion de generacion en el modelo destino sin prefill del contexto historico.
+- Soporte de dos modos de puente diferenciados: `thinking=True` y `thinking=False`.
+- Compatibilidad con backends bf16, nf4 y GGUF dentro del runtime LatentPort.
+- Gestion de conversaciones multi-turno mediante `port.composite.session()`.
+- Captura de estado desde el modelo origen con `port.source.capture(...)` y ejecucion de preguntas sobre la sesion transferida.
+- No es un modelo autonomo: no genera texto por si mismo ni soporta tool calling, agentes, vision, audio ni capacidades multilingues propias.
 
 ## Casos de uso
 
-- Enrutamiento en cascada coste-calidad: un modelo de 4B atiende los primeros turnos de una conversación y, cuando la consulta se complica, el puente transfiere el estado a Qwen3.8-27B para que continúe con mayor capacidad sin repetir el contexto. Reduce el coste de prefill en el modelo grande.
-- Continuidad de sesión en asistentes de larga duración: sesiones que empiezan con un modelo ligero en el edge y migran a un modelo grande en cloud conservan el estado conversacional gracias a la transferencia de KV y estado oculto.
-- Evaluación comparativa de modelos: permite comparar la calidad de respuesta de 4B y 27B sobre exactamente el mismo estado de contexto, aislando el efecto del tamaño del modelo del de la formulación del prompt.
-- Investigación en interpretabilidad de espacios latentes: el puente expone explícitamente las transformaciones entre espacios de representación de dos modelos, lo que facilita estudiar alineación de representaciones y similitud de espacios latentes.
-- Prototipado de arquitecturas híbridas: desarrolladores que quieran experimentar con pipelines pequeño→grande pueden usar el puente como componente listo en lugar de entrenar su propia traducción de estados.
-- Reducción de latencia en despliegues multi-modelo: al evitar el reprocesamiento del contexto en el modelo de 27B, se reduce el tiempo hasta el primer token en la fase de continuación, útil en aplicaciones interactivas con presupuesto de latencia estricto.
-- Fine-tuning con arranque en caliente: inicializar el estado de un modelo grande con el de uno pequeño ya ajustado para una tarea, acelerando la convergencia en escenarios de adaptación de dominio.
+- Aceleracion de conversaciones multi-turno: el modelo origen (4B) atiende el prefill del historico y el puente transfiere el estado al destino (27B), que responde sin recalcular el contexto; adecuado para sesiones largas donde el TTFT del destino resultaria costoso.
+- Enrutado por coste en produccion: usar el modelo pequeno para turnos triviales o de sondeo y delegar en el 27B solo cuando se requiere capacidad, transfiriendo el estado en lugar de repetir el contexto.
+- Sistemas con contexto persistente en servidor: mantener el estado residente en el modelo origen y transferirlo puntualmente al modelo mayor, reduciendo el consumo de memoria del destino al no almacenar el KV-cache historico.
+- Prototipado y evaluacion de arquitecturas: comparar el comportamiento del 27B con estado derivado del 4B frente a un prefill nativo, controlando los dos modos (`thinking=True` y `thinking=False`) con el mismo estado inicial.
+- Investigacion sobre interoperabilidad de representaciones internas: el puente expone una transformacion explicita y verificable (recibos SHA-256 en `latentport.json`) util para estudiar alineamiento de espacios latentes entre modelos de distinto tamano.
+- Optimizacion de presupuesto de GPU en despliegues heterogeneos: ejecutar el prefill en una GPU menor (4B) y mover el estado a una GPU con el 27B, aprovechando la independencia del backend (bf16, nf4, GGUF) frente a la operacion de traduccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que existen registros historicos de exito en tareas y TTFT de un puente 4B a 27B anterior en `docs/benchmarks.md`, pero advierte explicitamente que esas cifras no establecen la calidad de este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM del puente: 5,3 GB en el repositorio; en bf16 el puente ocupa aproximadamente 1,3 GB (662 M de parámetros × 2 bytes), y en nf4 alrededor de 0,4 GB.
-- VRAM total necesaria: la del puente más la de ambos modelos base. Qwen3.5-4B en bf16 requiere unos 8 GB; Qwen3.8-27B en bf16 requiere unos 54 GB (sin contar overhead de KV cache), y en nf4 unos 14-16 GB.
-- GPU recomendadas: para el pipeline completo en bf16, A100 80 GB o H100 80 GB. Para el pipeline con el modelo grande cuantizado en nf4, una RTX 4090 de 24 GB puede ser suficiente si el modelo de 4B se mantiene en nf4 o se descarga tras la captura.
-- Cabe en consumer GPU: sí, en configuración nf4 con RTX 4090 (24 GB) o RTX 3090 (24 GB), siempre que se gestione la memoria de ambos modelos base simultáneamente.
-- Opciones de despliegue: exclusivamente mediante el runtime LatentPort (backends `nf4`, `bf16`, `gguf`). No hay soporte indicado para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. La ganancia esperada proviene de evitar el prefill del contexto en el modelo de 27B, pero no se han publicado mediciones.
+- Runtime: LatentPort 0.4.2 o superior, Python 3.11+, PyTorch con CUDA y las dependencias del backend elegido (bf16, nf4 o gguf).
+- Repositorio del puente: 5,3 GB, a anadir sobre los pesos de los modelos base, que se obtienen por separado.
+- VRAM: no disponible de forma especifica para el puente; como orientacion, el puente en bf16 ocupa del orden de 1,3 GB para 662 M de parametros, a los que se suma el modelo origen (4B) y el destino (27B) en el backend seleccionado; en nf4 o GGUF la huella se reduce proporcionalmente.
+- GPU recomendadas: no disponibles en la informacion. El backend GGUF nativo requiere la libreria nativa compatible de LatentPort y ficheros de modelo cualificados.
+- Cabe en GPU de consumo: no se documenta; los 27B del destino condicionan el requisito y no es un modelo autonomo que pueda ejecutarse solo.
+- Despliegue: integrado en el runtime LatentPort (cargado con `lp.load(...)`), con soporte de backends bf16, nf4 y GGUF.
+- Latencia y throughput: no disponibles para este checkpoint; la model card remite a registros historicos de TTFT de pesos anteriores, sin atribuirlos a este.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LPBridge-Qwen3.5-4b-Qwen3.8-27b | Puente de estado | 662 M | no disponible | Apache 2.0 | Hugging Face + runtime LatentPort |
-| Qwen3.5-4B | LLM base | 4 B (aprox.) | no disponible | no disponible en esta ficha | Hugging Face |
-| Qwen3.8-27B | LLM base | 27 B (aprox.) | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas de state-transfer | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LPBridge-Qwen3.5-4b-Qwen3.8-27b | Puente de estado 4B a 27B | 662.048.891 (puente) | No disponible | Sin benchmarks publicados para este checkpoint | Apache-2.0 (puente); upstream en bases | Hugging Face, runtime LatentPort |
+| Qwen/Qwen3.5-4B | LLM base | 4B | No disponible en la informacion | No disponible en la informacion | Licencia upstream | Hugging Face |
+| Qwen/Qwen3.8-27B | LLM base | 27B | No disponible en la informacion | No disponible en la informacion | Licencia upstream | Hugging Face |
+| Otros puentes LatentPort | Puentes de estado direccionales | No disponible | No disponible | Registros historicos en docs/benchmarks.md | Apache-2.0 (puente) | GitHub LatentPort |
 
-No se conocen en la información proporcionada otros puentes de transferencia de estado comparables publicados. La comparativa directa con modelos de lenguaje de la misma categoría no aplica, porque el artefacto no genera texto de forma autónoma.
+La comparativa no es estrictamente equivalente: los modelos base son generadores de texto autonomos y el articulo analizado es un transformador de estado dependiente de ambos. No se dispone de alternativas publicas del mismo tipo con datos suficientes para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del runtime LatentPort: sin él, los pesos no son utilizables. No hay soporte para ecosistemas estándar como transformers, vLLM o llama.cpp.
-- Requiere descargar por separado ambos modelos base (Qwen3.5-4B y Qwen3.8-27B) y respetar las revisiones y hashes indicados en `latentport.json`; cualquier desviación puede invalidar la transferencia.
-- La transferencia es direccional: solo de 4B a 27B, no al revés.
-- El puente está ajustado al paso 64 de una variante concreta (L127 MIXED_TUNED); no se documenta su robustez ante cambios de prompt, dominios o longitudes de contexto distintas de las de entrenamiento.
-- Los modos thinking on y off tienen correcciones separadas; usar el modo equivocado puede degradar la calidad de la continuación.
-- Riesgo de deriva semántica: al traducir estados entre espacios latentes distintos, la información puede perderse o distorsionarse, especialmente en contextos largos o con referencias anafóricas complejas.
-- Sin datos de benchmarks ni de evaluación de calidad de la continuación; no hay evidencia publicada de la fidelidad de la transferencia.
-- Sin información sobre sesgos, idiomas soportados ni comportamiento multilingüe.
-- Uso comercial permitido por la licencia Apache 2.0 del puente, pero sujeta a las licencias de los modelos base, que no se detallan en esta ficha.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación por la comunidad.
+- Es una transformacion direccional de estado: no sirve como modelo de lenguaje independiente ni como puente inverso (27B a 4B).
+- La compatibilidad esta fijada al par exacto Qwen/Qwen3.5-4B y Qwen/Qwen3.8-27B; las revisiones de ambos modelos estan registradas en `latentport.json`.
+- Los estados residentes del origen compactados o de sufijo acotado no se admiten para la traduccion; se exige estado denso completo y el historial de tokens alineado.
+- Los resultados de paneles de tareas pequenos no establecen la capacidad general del checkpoint.
+- Las comprobaciones de humo del runtime no cualifican la calidad de las respuestas entre backends.
+- No deben atribuirse a este checkpoint los resultados historicos de puentes anteriores (4B a 27B) publicados en la documentacion.
+- El backend GGUF requiere una libreria nativa compatible de LatentPort y ficheros de modelo cualificados.
+- Uso comercial: el puente y el codigo son Apache-2.0, pero los modelos base y las dependencias del runtime mantienen sus licencias upstream, que deben verificarse por separado.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones especificas para el puente; hereda las caracteristicas de los modelos base, cuyos datos no se detallan en la informacion disponible.
+- Idiomas soportados: no se especifican; dependen de los modelos base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/latentport/LPBridge-Qwen3.5-4b-Qwen3.8-27b
-- Runtime LatentPort: https://github.com/LatentPort/latentport
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- GitHub del proyecto: https://github.com/LatentPort/latentport
+- PyPI: https://pypi.org/project/latentport/
+- Guia de instalacion: https://github.com/LatentPort/latentport/blob/main/docs/installation.md
+- API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
+- Benchmarks: https://github.com/LatentPort/latentport/blob/main/docs/benchmarks.md
+- Perfil del autor: https://au.linkedin.com/in/simon-villani
+- Modelo base origen: Qwen/Qwen3.5-4B (repositorio en Hugging Face)
+- Modelo base destino: Qwen/Qwen3.8-27B (repositorio en Hugging Face)

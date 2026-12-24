@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF",
   "created_at": "2026-12-19T05:22:38.000Z",
-  "updated_at": "2026-12-20T16:12:17.000Z",
+  "updated_at": "2026-12-24T07:55:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 5084,
+  "downloads_30d": 5148,
   "trending_score": 0,
   "parameters": 31221488576,
   "parameters_human": "31.22B",

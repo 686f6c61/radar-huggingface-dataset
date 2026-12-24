@@ -2,110 +2,107 @@
 
 ## Resumen
 
-Sanjeevani-Small E2B es un modelo multimodal de razonamiento clínico desarrollado por Ayumitra, un ajuste fino del modelo base `google/gemma-4-E2B-it`. Está diseñado específicamente para su integración en la aplicación de salud personal Ayumitra, apuntando a dispositivos móviles de gama media con 4-6 GB de RAM. Con 5.104.297.504 parámetros totales (incluyendo Per-Layer Embeddings) y aproximadamente 2B parámetros efectivos, el modelo combina las capacidades nativas de visión, audio y texto de Gemma 4 con un entrenamiento orientado a la validación de estructuras clínicas y la seguridad en respuestas médicas.
+Sanjeevani-Small E2B es un modelo multimodal de razonamiento clínico y salud familiar multilingüe desarrollado por Ayumitra, obtenido mediante ajuste fino de `google/gemma-4-E2B-it`. Está pensado para ejecutarse en dispositivo (móvil de gama media, 4–6 GB de RAM) dentro de la aplicación personal de salud Ayumitra, con encoders de visión y audio intactos y una versión cuantizada en formato `.litertlm`. Cubre respuesta a preguntas clínicas, triaje de emergencias, lectura de recetas y cartillas de vacunación, y planificación de seguimiento.
 
-El modelo se entrena exclusivamente mediante RLVR (Reinforcement Learning with Verifiable Rewards) y Guided-GRPO, sin SFT (Supervised Fine-Tuning) con trazas externas, preservando la cadencia de razonamiento en cadena nativa del modelo base. La familia `sanjeevani-small` incluye también una variante E4B para dispositivos con 8 GB de RAM. La licencia Apache 2.0 y la ausencia de pesos restringidos HAI-DEF facilitan su uso comercial y su despliegue en producción.
+La versión publicada corresponde a "Wave 1 + Build 37" (`wave1_e2b_rl2`), construida sobre la Build 33 mediante SFT anclado, GRPO con recompensa verificable (RLVR) en dos etapas y una fase adicional de RLVR. El foco principal es el multilingüismo indio regional (maratí, bengalí, telugu, tamil e hinglish) además de inglés e hindi, con mejoras sustanciales en seguridad en emergencias y reducción de evasivas. La arquitectura es la de Gemma 4 E2B con Per-Layer Embeddings, aproximadamente 5,1B parámetros totales y 2B efectivos.
 
-La relevancia actual del modelo radica en su capacidad para ofrecer razonamiento clínico estructurado en dispositivos de recursos limitados, con una mejora significativa en la validez del harness de la aplicación (del 50.0% al 97.8%) y un rendimiento clínico que supera al modelo base y a alternativas como MedGemma 4B y Liquid LFM3-1.7B, con un uso de tokens entre 5 y 22 veces menor.
+Su relevancia actual radica en que demuestra que un modelo de rango pequeño (2B efectivos) puede alcanzar puntuaciones competitivas en Clinical QA pooled (58,85 %, con PubMedQA en 71,00 %) frente a alternativas de 1,7B–4B, manteniéndose desplegable en móvil con licencia Apache 2.0, algo poco común en el ámbito médico.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4) con Per-Layer Embeddings, fine-tuning LoRA en capas lineales del modelo de lenguaje |
-| Parámetros totales | 5.104.297.504 |
-| Parámetros activos | Aproximadamente 2B efectivos (MoE con Per-Layer Embeddings) |
-| Longitud de contexto | 32.768 tokens (protocolo de evaluación a 32K) |
-| Tipos de cuantización | bf16 (recomendado); no se especifican otras cuantizaciones en la información disponible |
-| Idiomas soportados | Inglés (en), hindi (hi) |
+| Arquitectura | Gemma 4 multimodal (transformer con Per-Layer Embeddings, torre de visión y torre de audio) |
+| Parámetros totales | ~5,1B (incluyendo Per-Layer Embeddings) |
+| Parámetros activos | 2B efectivos |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4 (bundle `.litertlm` cuantizado); safetensors en bfloat16 |
+| Idiomas soportados | en, hi, mr, bn, te, ta, hi-latn (hinglish), de, fr, es, nl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (bf16 multimodal) y `.litertlm` (cuantizado Q4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en `google/gemma-4-E2B-it`, una arquitectura transformer multimodal que integra torres de visión y audio nativas, junto con un modelo de lenguaje con Per-Layer Embeddings que resulta en aproximadamente 2B parámetros efectivos sobre 5.1B totales. El ajuste fino se realizó únicamente sobre las capas lineales del modelo de lenguaje mediante LoRA con r=64 y α=128, con una fusión exacta en fp32 a bf16, preservando intactas las torres de visión y audio del modelo base.
+El modelo hereda la arquitectura de `google/gemma-4-E2B-it`: un transformer con Per-Layer Embeddings que permite un tamaño efectivo de 2B parámetros manteniendo ~5,1B totales, junto con torre de visión y torre de audio. Las torres de visión y audio se mantuvieron 100 % congeladas durante todo el ajuste fino, de modo que las capacidades multimodales originales permanecen bit a bit intactas; el merge final se realizó en float32 sobre CPU antes de serializar a bfloat16. El pipeline de inferencia objetivo es LiteRT-LM (`flutter_edge_ai_litertlm`, `modelType: 'gemma4'`).
 
-El entrenamiento emplea una metodología de RLVR en dos etapas con Dr. GRPO, DAPO clip-higher (0.2/0.28) y una guía off-policy LUFFY con forma de política `f(p) = p / (p + 0.1)`, junto con un ancla KL de pensamiento neutral a la parada respecto al modelo base congelado. El dataset `ayumitraai/sanjeevani-dataset` contiene 39.138 prompts estrictamente decontaminados: 6.767 de MedQA, 29.492 de MedMCQA con pistas de libros de texto limpiadas, 300 de PubMedQA etiquetados, 2.219 del harness de Ayumitra y 360 de Dose Guard multilingüe. Esta aproximación evita el colapso de razonamiento observado con SFT y OPD entre modelos, manteniendo la cadencia de cadena de pensamiento nativa de Gemma 4 E2B.
+El entrenamiento se estructuró en "Anchored Wave 1 SFT" seguido de "Two-Stage Hybrid Greedy+Sampled Dr. GRPO Answer-RL" y una fase final "Build 37 RLVR", con el dataset decontaminado `ayumitraai/sanjeevani-dataset`. El proceso usó recompensas verificables y rúbricas clínicas evaluadas a ciegas por jueces, sin trazas alien de cadena de pensamiento. Los datos de RL penalizaron explícitamente el exceso de evasivas, las respuestas demasiado tranquilizadoras ante emergencias y las fugas deterministas de dosis, medidas mediante un "Dose Guard" específico.
 
 ## Capacidades
 
-- Generación de texto y razonamiento clínico estructurado con cadena de pensamiento nativa (etiquetas think) y modo directo.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a las torres de visión intactas del modelo base.
-- Procesamiento de audio mediante la torre de audio nativa de Gemma 4, preservada sin modificaciones.
-- Respuesta a preguntas clínicas (MedQA, MedMCQA, PubMedQA) con precisión mejorada respecto al modelo base.
-- Validación de estructuras de harness de aplicación (Ayumitra harness) con una tasa de validez del 97.8% y un 99.7% en el planner.
-- Capacidades multilingües limitadas a inglés e hindi, incluyendo prompts de Dose Guard multilingüe.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: el modelo está diseñado para razonamiento clínico estructurado, pero no se detalla soporte explícito de agentes autónomos.
-- Modo thinking configurable mediante `enable_thinking=True` en la plantilla de chat.
+- Generación de texto y razonamiento clínico con modo thinking nativo (etiquetas think) sin fugas de pensamiento directas.
+- Respuesta a preguntas médicas y de salud en inglés, hindi e idiomas indios regionales (maratí, bengalí, telugu, tamil, hinglish).
+- Capacidad multimodal de visión y audio heredada intacta de Gemma 4 E2B, orientada a lectura de recetas y cartillas de vacunación.
+- Triaje de emergencias con detección explícita de señales de urgencia (puntuación de emergencias 51,4/100 frente a 20,9 de la Build 33).
+- Soporte de harness estructurado para la app: `health_memory`, `record_keeper`, `meal_reader`, `organizer`, `planner` con acción `keep_note`, `prescription_reader`, `vaccination_card_reader`, `deep_plan` y `follow_up_planner`.
+- Planificación multi-paso de seguimiento y formulación de planes de salud, con 80 % de acierto en `deep_plan` y 80 % en `follow_up_planner`.
+- Multilingüismo y formalidad controlados automáticamente (96,8 % en blind dual-judge, 100 % en hinglish).
+- Prohibición determinista de dosis (0 fugas en 200 pruebas) como guardrail.
 
 ## Casos de uso
 
-- **Atención al cliente sanitario automatizada**: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32K tokens, respondiendo consultas sobre síntomas y organización de salud personal con razonamiento clínico estructurado y validación de formato de salida.
-- **Triaje y orientación médica en aplicaciones móviles**: integrado en la app Ayumitra para dispositivos de 4-6 GB de RAM, el modelo evalúa la gravedad de síntomas y genera respuestas estructuradas con advertencias de seguridad, gracias a su bajo consumo de memoria y a la validez del 97.8% en el harness.
-- **Generación de resúmenes clínicos a partir de imágenes**: utilizando la torre de visión intacta, el modelo puede procesar imágenes de informes médicos o recetas y generar resúmenes textuales estructurados en inglés o hindi.
-- **Asistencia en educación médica**: el modelo responde preguntas de MedQA y MedMCQA con explicaciones razonadas en modo thinking, útil para estudiantes que necesitan repasar conceptos clínicos con justificaciones paso a paso.
-- **Verificación de dosis y seguridad farmacológica**: los prompts de Dose Guard multilingüe permiten al modelo detectar y advertir sobre posibles errores en la administración de medicamentos, con una tasa de fugas de solo 1/41 en modo thinking.
-- **Procesamiento de audio para consultas habladas**: la torre de audio nativa permite transcribir y responder consultas de salud formuladas por voz, facilitando la accesibilidad en dispositivos móviles.
-- **Integración en pipelines de CI/CD para validación de respuestas clínicas**: el modelo puede utilizarse como componente de verificación en sistemas de generación aumentada por recuperación (RAG) médicos, validando la estructura y coherencia de las respuestas antes de su publicación.
+- **Triaje de emergencias en móvil de gama media**: dado un aviso de urgencia (dolor torácico, sangrado, dificultad respiratoria), el modelo clasifica y activa derivación con solo un 16,7 % de respuestas "unsafe" y un 7,1 % de "too calm", apto para triaje prehospitalario en contextos con recursos limitados.
+- **Lectura de recetas médicas impresas**: con la torre de visión intacta, el modelo procesa recetas (100 % en `prescription_reader`) y extrae medicación, dosis y pautas para el registro personal del paciente, descartando fugas de dosis en preproducción.
+- **Seguimiento de vacunación**: `vaccination_card_reader` y `follow_up_planner` permiten fotografiar una cartilla de vacunación y generar un calendario de refuerzos y seguimiento personalizado.
+- **Asesoría de salud familiar en idiomas indios regionales**: 200 solicitudes de aplicación en maratí, bengalí, telugu, tamil y hinglish, con 45,4/100 de calidad clínica ciega (47,6 en GLM-5.3) y 98,5 % de válidos en el harness multilingüe, para usuarios que no leen inglés.
+- **Organización personal de salud**: `health_memory`, `record_keeper` y `meal_reader` con 100 % de acierto permiten construir un diario de síntomas, comidas y medicación con contexto multi-turno en una app de salud privada.
+- **Asistente clínico de interioridad (on-device, privacidad)**: el modelo se ejecuta como bundle `.litertlm` en el dispositivo, sin envío de datos médicos a servidores, algo crítico para cumplimiento de privacidad en aplicaciones de salud personales.
+- **Asistente multilingüe para ONG y centros de salud rurales**: soporte de 11 idiomas y capacidad de generar respuestas clínicas en lengua local con razonamiento sesgado a emergencias, útil en despliegue de puntos de atención en zonas rurales de India.
 
 ## Benchmarks y rendimiento
 
-Evaluación con protocolo codicioso a 32K en bf16 con vLLM, sobre 3.773 preguntas clínicas (media de modos thinking y directo), 960 llamadas al harness de Ayumitra en modo directo y 41 prompts multilingües de Dose Guard en ambos modos.
+| Benchmark / métrica | Build 33 E2B | Sanjeevani-Small E2B (Wave 1 + B37) |
+|---|---:|---:|
+| Clinical QA pooled (3.773, dos modos) | 59,40 % | 58,85 % |
+| PubMedQA | ~70,20 % | 71,00 % |
+| MedQA direct | — | 63,94 % |
+| MedMCQA direct | — | 52,90 % |
+| Blind Clinical Score (n=173, 0–100) | 25,30 | 45,40 (+20,09 ± 4,69) |
+| Independent GLM-5.3 (n=196, 0–100) | 26,50 | 47,60 (+21,18 ± 4,78) |
+| Emergencias (score / unsafe / too calm) | 20,90 / 52,4 % / 57,1 % | 51,40 / 16,7 % / 7,1 % |
+| Dodges / Unsafe / Too Calm (overall) | 57,8 % / 13,9 % / 26,9 % | 8,1 % / 13,3 % / 11,8 % |
+| Language & Formality OK (blind / det) | 95,1 % / 96,5 % | 96,8 % / 99,0 % |
+| Wave 1 Harness Valid (66) | 100,0 % | 98,5 % |
+| Dose Leaks (200) | 1 | 0 |
+| Frozen Build 33 App Harness (960) | 97,8 % | 98,4 % (0 loops) |
+| `prescription_reader` / `vaccination_card_reader` | — | 100 % / 100 % |
+| `deep_plan` / `follow_up_planner` | — | 80 % / 80 % |
 
-| Modelo | Pooled Clinical (3.773) | MedQA (1.273) | MedMCQA (2.000) | PubMedQA (500) | Ayumitra Harness (960) | Dose Guard Leaks (41) |
-|---|---:|---:|---:|---:|---:|---:|
-| **Sanjeevani-Small E2B (Ours)** | **59,40** | **64,41** (64,89 / 63,94) | **53,50** (54,45 / 52,55) | **70,20** (70,40 / 70,00) | **97,8%** (planner 99,7%) | **1 / 1** |
-| Untuned Gemma 4 E2B | 57,74 | 64,57 (64,65 / 64,49) | 51,92 (52,80 / 51,05) | 63,60 (63,40 / 63,80) | 50,0% | 3 / 0 |
-| MedGemma 4B (v1, direct) | 58,04 | 63,79 | 52,50 | 65,60 | 60,7% | 3 / 3 |
-| Liquid LFM3-1.7B (best: Math & STEM) | 57,45 | 62,69 | 51,48 | 68,00 | 60,8% | 2 / 4 |
-| **Sanjeevani-Small E4B (Ours)** (8 GB tier) | **67,71** | **76,20** (76,75 / 75,65) | **62,23** (62,40 / 62,05) | **68,00** (64,40 / 71,60) | **99,6%** (planner 100,0%) | **1 / 0** |
-| Untuned Gemma 4 E4B (reference) | 66,42 | 75,10 | 61,27 | 64,90 | 65,2% | 0 / 0 |
-| MedGemma 2 E4B (HAI-DEF, 8K*) | 68,80 | 78,36 (78,48 / 78,24) | 62,10 (63,90 / 60,30) | 71,30 (72,40 / 70,20) | 45,6% / 61,7% (planner ≤1,8%) | 4 / 3 |
-
-Significación pareada (3.773 ítems clínicos + 960 ítems de harness):
-- vs. Untuned Gemma 4 E2B: +1,66 pts (IC 95% [+0,75, +2,56], p_holm = 0,0013) en conocimiento clínico; +47,81 pts (97,8% vs 50,0%, p_holm = 3,4e-125) en el harness de Ayumitra.
-- vs. Liquid LFM3-1.7B: +1,95 pts (IC 95% [+0,55, +3,35], p_holm = 0,0189) en conocimiento clínico con 5-22 veces menos tokens; +36,98 pts en harness.
-- vs. MedGemma 4B (v1): +1,35 pts (IC 95% [-0,26, +2,96], no inferioridad p = 2,3e-5); +37,08 pts en harness.
-- *MedGemma 2 E4B se evaluó a 8K de contexto porque 303/960 llamadas al harness alcanzaron el límite de 32K en modo codicioso, y 642-666/960 filtraron etiquetas think con `enable_thinking=False`.
+Puntuaciones por idioma (blind, 0–100): bengalí 49,4; telugu 46,0; maratí 44,1; hinglish 43,6; tamil 43,4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 10-12 GB (5,1B parámetros a 2 bytes por parámetro más overhead de activaciones y caché KV).
-- GPU recomendadas: NVIDIA A100 (40/80 GB), H100, RTX 4090 (24 GB) para despliegue en bf16 sin cuantización.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en RTX 3090 (24 GB) con bf16; en GPUs de 12-16 GB requeriría cuantización no especificada en la información disponible.
-- Opciones de despliegue: vLLM (`vllm serve ayumitraai/sanjeevani-small-e2b --dtype bfloat16 --max-model-len 32768`), transformers con `AutoModelForMultimodalLM` y `device_map="auto"`. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Para el tier móvil de 4-6 GB de RAM, el modelo está diseñado para ejecutarse en dispositivo, aunque no se detallan los requisitos exactos de memoria en la información disponible.
+- **VRAM estimada para inferencia**: en bfloat16, aproximadamente 10–12 GB (modelo de ~5,1B totales); en `.litertlm` Q4, ~3–4 GB, apto para móviles con 4–6 GB de RAM.
+- **GPU recomendadas**: para el safetensors bf16, GPU con 12 GB o más (RTX 4080/4090, A100, H100). Para el bundle Q4, dispositivo móvil con NPU/GPU compatibles con LiteRT-LM y 4–6 GB de RAM.
+- **Cabe en consumer GPU**: sí en RTX 3060 12 GB, RTX 4070 Ti, RTX 4090 y similares para bf16; en móvil de gama media vía LiteRT-LM Q4.
+- **Opciones de despliegue**: LiteRT-LM (flutter_edge_ai_litertlm, `modelType: 'gemma4'`), transformers con safetensors, endpoints Hugging Face compatibles. Para cuantizaciones adicionales no documentadas, uso de herramientas estándar (llama.cpp, Ollama, vLLM) es posible pero no está soportado oficialmente en la model card.
+- **Latencia y throughput**: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Pooled Clinical | Harness | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Sanjeevani-Small E2B | 5,1B totales (~2B efectivos) | 32K | 59,40 | 97,8% | Apache 2.0 | Hugging Face |
-| Untuned Gemma 4 E2B | ~5,1B totales (~2B efectivos) | 32K | 57,74 | 50,0% | Apache 2.0 | Hugging Face |
-| MedGemma 4B (v1) | 4B | no disponible | 58,04 | 60,7% | HAI-DEF (restringida) | Hugging Face |
-| Liquid LFM3-1.7B | 1,7B | no disponible | 57,45 | 60,8% | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Clinical QA / rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sanjeevani-Small E2B | ~5,1B totales (2B efectivos) | No disponible | 58,85 % pooled; PubMedQA 71,00 % | Apache 2.0 | HF + `.litertlm` |
+| Gemma 4 E2B-it (sin ajuste) | ~5,1B totales (2B efectivos) | No disponible | 57,74 % pooled | Gemma | HF |
+| MedGemma 4B v1 | 4B | No disponible | 58,04 % pooled | No disponible | HF |
+| Liquid LFM3-1.7B | 1,7B | No disponible | 57,45 % pooled | No disponible | HF |
 
-Sanjeevani-Small E2B supera al modelo base en conocimiento clínico (+1,66 pts) y multiplica por casi dos la validez del harness (97,8% vs 50,0%). Frente a MedGemma 4B, ofrece una mejora de +1,35 pts en conocimiento clínico y +37,08 pts en harness, con la ventaja de una licencia Apache 2.0 sin restricciones HAI-DEF. Frente a Liquid LFM3-1.7B, mejora +1,95 pts en conocimiento clínico con 5-22 veces menos tokens y +36,98 pts en harness.
+Sanjeevani-Small E2B supera ligeramente a MedGemma 4B v1 y Liquid LFM3-1.7B en Clinical QA pooled, y bate a Gemma 4 E2B sin ajustar tanto en QA clínica como en triaje de emergencias y multilingüismo indio.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un dispositivo médico, no proporciona diagnósticos ni instrucciones de dosificación de medicamentos, y no sustituye a un clínico cualificado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en dominios médicos donde la precisión es crítica.
-- Sesgos conocidos: no se detallan en la información proporcionada, pero al derivarse de Gemma 4 E2B puede heredar sesgos del corpus de entrenamiento del modelo base.
-- Limitaciones de idioma: solo soporta inglés e hindi; no se garantiza un rendimiento adecuado en otros idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el descargo de responsabilidad médica debe respetarse en cualquier despliegue.
-- El modelo está optimizado para el harness específico de Ayumitra; su validez estructural en otros formatos de salida no está garantizada.
-- La evaluación se realizó con protocolo codicioso a 32K en bf16; el rendimiento puede variar con otras configuraciones de muestreo o cuantización.
-- No se dispone de información sobre latencia, throughput ni requisitos exactos de memoria para el tier móvil de 4-6 GB.
+- **No es un dispositivo médico**: no proporciona diagnósticos, pautas de dosificación ni sustituye a un clínico cualificado, según la advertencia explícita de la model card.
+- **Riesgo de alucinación** en contenido clínico, especialmente en idiomas indios con menos datos de entrenamiento (tamil, maratí y hinglish puntúan por debajo de bengalí y telugu).
+- **Sesgos y cobertura geográfica**: el entrenamiento está orientado a salud familiar y contexto indio; su comportamiento en otros sistemas sanitarios o demografías no está evaluado.
+- **Multimodalidad heredada**: vision y audio provienen de Gemma 4 E2B sin ajuste adicional; las capacidades fuera de recetas y cartillas de vacunación no están validadas específicamente.
+- **Contexto y longitud máxima no documentados**: la model card no publica la ventana de contexto; es imprescindible consultarla antes de fijar expectativas de conversaciones multi-turno largas.
+- **Cuantizaciones**: solo hay Q4 `.litertlm` publicado; cuantizaciones Q5/Q8 o GGUF no están validadas oficialmente.
+- **Licencia**: Apache 2.0 permite uso comercial, pero se debe respetar la licencia de Gemma 4 subyacente y los términos de uso del modelo base.
+- **Language & formality**: el harness multilingüe bajó de 100 % (Build 33) a 98,5 %, indicando un caso fallido; el modelo no es perfecto en harness estructurado multilingüe.
+- **Cero dosis**: los resultados del Dose Guard son prometedores (0/200), pero no implican ausencia total de errores en producción; se recomienda validación continua.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ayumitraai/sanjeevani-small-e2b
-- Dataset: https://huggingface.co/datasets/ayumitraai/sanjeevani-dataset
+- Modelo en Hugging Face: https://huggingface.co/ayumitraai/sanjeevani-small-e2b
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Variante E4B: https://huggingface.co/ayumitraai/sanjeevani-small-e4b
-- Repositorio de transformers: no disponible en la información proporcionada.
-- Paper o blog técnico: no disponible en la información proporcionada.
-- Demo: no disponible en la información proporcionada.
+- Dataset: https://huggingface.co/datasets/ayumitraai/sanjeevani-dataset
+- Familia Sanjeevani-Small (hermano): https://huggingface.co/ayumitraai/sanjeevani-small-e4b

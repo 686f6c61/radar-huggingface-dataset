@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Mage-VL es un modelo de visión-lenguaje (VLM) de 4.700 millones de parámetros desarrollado por Microsoft, distribuido bajo licencia Apache-2.0. Combina un codificador visual ViT de 24 capas con embeddings posicionales rotatorios tridimensionales y un decodificador lingüístico Qwen3-4B de 36 capas. La versión aquí descrita es la conversión realizada por la comunidad litert-community al formato LiteRT-LM (`.litertlm`), optimizada para inferencia totalmente local en dispositivos móviles y de escritorio mediante el runtime LiteRT-LM de Google AI Edge.
+Mage-VL es un modelo de vision-lenguaje (VLM) de 4,7 mil millones de parametros desarrollado por Microsoft, que combina un codificador visual ViT de 24 capas con un decodificador de lenguaje Qwen3-4B. Esta ficha corresponde a la conversion de `microsoft/Mage-VL` al formato **LiteRT-LM** (`.litertlm`) realizada por la comunidad `litert-community`, pensada para inferencia multimodal imagen+texto totalmente en dispositivo (on-device), sin depender de la nube.
 
-El modelo resuelve el problema de ejecutar un VLM multimodal en hardware de consumo sin conexión a la nube: el archivo resultante ocupa aproximadamente 2,81 GB, utiliza pesos int8 en el codificador visual y en el adaptador PatchMerger, e int4 con cuantización por bloques de 128 elementos más la técnica OCTAV en el decodificador. La ventana de contexto del caché KV está limitada a 2048 tokens y la entrada de imagen se fija estáticamente a 448×448 píxeles, lo que produce 196 tokens visuales tras la fusión 2×2 de parches.
+La relevancia de esta version radica en que es la primera conversion de Mage-VL disponible en LiteRT-LM, el runtime de Google orientado a edge (moviles, portatiles Apple Silicon y PCs). El paquete cuantiza el decodificador a int4 y el codificador visual y el adaptador a int8, reduciendo el peso total a unos 2,81 GB y permitiendo ejecutar el modelo en un iPhone 17 Pro a ~10 tokens/s con un pico de memoria de ~1,5 GiB.
 
-Su relevancia actual radica en que es la primera conversión de Mage-VL al formato LiteRT-LM y demuestra que un VLM de casi 5.000 millones de parámetros puede describir imágenes y transcribir documentos con precisión verificada en un iPhone 17 Pro, manteniendo una huella de memoria pico de aproximadamente 1,5 GiB. Para desarrolladores que necesitan privacidad de datos, latencia predecible sin red o despliegue en flotas de dispositivos sin GPU dedicada, esta conversión ofrece una alternativa práctica a las API en la nube.
+Segun la model card, el modelo destaca como descripcion general y, muy especialmente, como lector de documentos para su tamano. El contexto de la cache KV esta limitado a 2048 tokens y la entrada de imagen se fija estaticamente a 448x448 pixeles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM: ViT de 24 capas (1024 dim, atención completa, RoPE 3-D) + adaptador PatchMerger + decodificador Qwen3-4B (36 capas, hidden 2560, GQA con 8 cabezas KV) |
-| Parametros totales | 4.700 millones (aproximado, según model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (caché KV) |
-| Tipos de cuantizacion | Visión: int8; adaptador PatchMerger: int8; decodificador: int4 simétrico con bloques de 128 + OCTAV; embedder externo en int8 |
+| Arquitectura | ViT 24 capas (1024-dim, atencion completa, rope 3D) + adaptador PatchMerger + decodificador Qwen3-4B (36 capas, hidden 2560, GQA kv8) |
+| Parametros totales | ~4,7B (modelo base) |
+| Parametros activos | no aplica (arquitectura densa) |
+| Longitud de contexto | 2048 tokens (cache KV) |
+| Tipos de cuantizacion | Decodificador int4 (simetrica, blockwise-128 + OCTAV); ViT y adaptador int8; embedder externo int8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM), archivo único de ~2,81 GB |
-| Modelo base | microsoft/Mage-VL |
-| Entrada de imagen | 448×448 estático, normalización OpenAI-CLIP integrada en el codificador |
-| Tokens de imagen | 784 parches → fusión 2×2 → 196 tokens visuales |
-| Runtime | LiteRT-LM (Google AI Edge) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); dos variantes: `Mage-VL.litertlm` (~2,81 GB) y `Mage-VL_mac_gpu_v0200.litertlm` (2,80 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue un esquema estándar de VLM con torre visual y decodificador de lenguaje acoplados mediante un adaptador. El codificador visual es un ViT de 24 capas con dimensión 1024, atención completa y embeddings posicionales rotatorios tridimensionales, reescrito de forma estática a 448×448 píxeles para eliminar operaciones dinámicas. La salida pasa por un PatchMerger que aplica normalización de capa, agrupación 2×2 y un perceptrón multicapa que proyecta al tamaño oculto del texto (2560). El decodificador es Qwen3-4B, rehospedado como `Qwen3ForCausalLM` independiente con un dict de estados estrictamente 1:1 y `lm_head` no atado, cuantizado con la misma receta int4 por bloques que los LLM Qwen3-4B ya publicados en este formato.
+El modelo sigue una arquitectura VLM clasica de fusion mediante adaptador: un codificador visual ViT de 24 capas con dimension 1024, atencion completa y embeddings posicionales rotatorios tridimensionales (rope 3D) procesa la imagen. En esta conversion, la entrada visual se hace estatica a 448x448 pixeles (con normalizacion OpenAI-CLIP integrada en el encoder), lo que produce 784 parches que, tras una fusion 2x2, se convierten en 196 tokens de imagen. Un adaptador PatchMerger (LayerNorm, agrupacion 2x2 y MLP) proyecta esos tokens a la dimension oculta de texto de 2560.
 
-Un detalle técnico relevante es que el decodificador de Mage-VL utiliza posiciones secuenciales 1-D planas, sin M-RoPE, lo que coincide exactamente con lo que proporciona el runtime `fast_vlm` de LiteRT-LM y evita compromisos posicionales que sí afectan a la familia Qwen2-VL. La verificación reportada incluye correlación 1.0 en fp32 y 0.994 en int8 para la torre visual, cero operaciones FLEX/CUSTOM, y una diferencia máxima de 2,4e-7 entre el pipeline de parches y el procesador de imágenes original del modelo. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en la model card proporcionada.
+El decodificador de lenguaje es Qwen3-4B, de 36 capas, dimension oculta 2560 y GQA con 8 cabezas KV, cuantizado a int4 con embedder externo en int8. La model card no detalla el proceso de entrenamiento (numero de tokens, composicion del dataset ni si se empleo RLHF o DPO); esa informacion no esta disponible en los datos proporcionados. La innovacion principal de este paquete es la conversion al runtime LiteRT-LM con su ruta `fast_vlm`, que permite ejecutar tanto el encoder visual como el decodificador en hardware de consumo. La variante Mac reorganiza las matrices del decodificador en un grafo con menos pasos por token, logrando 141,9 frente a 94,7 tokens/s en texto solo sobre una GPU Apple M5 Max con LiteRT-LM 0.21.0.
 
 ## Capacidades
 
-- Generación de descripciones detalladas de imágenes: la model card reporta descripciones precisas y detalladas de paisajes y escenas fotográficas, idénticas token a token entre el runtime móvil y el de escritorio.
-- Lectura de documentos y OCR: transcripción completa y correcta de una página de informe sintética, incluyendo cifras, direcciones de correo y números de teléfono, a resolución 448×448.
-- Respuesta visual a preguntas (VQA): respuestas fundamentadas en el contenido de la imagen adjunta.
-- Conversación multi-turno con imágenes: permite adjuntar varias imágenes en una misma sesión y continuar con turnos de solo texto, con un tiempo hasta el primer token de aproximadamente 2 segundos en iPhone 17 Pro para turnos textuales de seguimiento.
-- Procesamiento totalmente local: inferencia sin conexión a red, con la codificación visual y el prefill ejecutándose en el dispositivo.
-- Servicio como API local compatible con OpenAI mediante `litert-lm serve`.
-- Capacidades de tool calling, function calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
-- Cobertura multilingüe: no disponible.
+- Generacion de texto condicionada por imagen y descripcion general de escenas.
+- Lectura de documentos: la model card lo describe como un lector de documentos muy bueno para su tamano.
+- Respuesta a preguntas visuales (VQA) con respuestas fundamentadas en la imagen, con seguimiento conversacional posterior en texto.
+- Razonamiento general y conversacion en texto (heredado de Qwen3-4B), aunque con contexto limitado a 2048 tokens.
+- Ejecucion completamente on-device sin conexion a la nube, en movil, macOS, Linux y Windows.
+- Integracion como API local compatible con OpenAI mediante `litert-lm serve`.
+- Soporte de tool calling y agentes: no disponible / no documentado en la model card.
+- Capacidad de audio: no disponible.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en aplicaciones móviles: el modelo procesa una foto y genera una descripción en una frase con aproximadamente 10 tokens por segundo en un iPhone 17 Pro, adecuado para funciones de accesibilidad (lectores de pantalla para personas con discapacidad visual) que deben operar sin conexión y sin enviar imágenes a servidores externos.
-- Digitalización de documentos en campo: la transcripción OCR verificada a 448×448 permite capturar informes, facturas o formularios con la cámara del teléfono y extraer el texto localmente, útil en inspecciones industriales, logística o trabajo de campo sin cobertura de red.
-- Asistentes de atención al cliente con imágenes: un chatbot embebido en una app puede recibir capturas de pantalla o fotos del producto del usuario y responder preguntas de seguimiento en la misma conversación, aprovechando los turnos de solo texto con aproximadamente 2 segundos de latencia en móvil.
-- Moderación y etiquetado de contenido visual en el dispositivo: clasificación y descripción de imágenes generadas por el usuario antes de subirlas, reduciendo costes de backend y mejorando la privacidad al no transmitir el contenido original.
-- Prototipado e investigación en robótica de bajo coste: integración del runtime LiteRT-LM en sistemas embebidos basados en Linux o macOS para tareas de percepción visual descriptiva, con un consumo de memoria pico de aproximadamente 1,5 GiB.
-- Herramientas de escritorio para análisis de imágenes: en Apple Silicon, el backend GPU Metal alcanza 80 tokens por segundo en decodificación y 740 tokens por segundo en prefill, lo que permite flujos interactivos de descripción y pregunta-respuesta sobre lotes de imágenes en un portátil.
-- Evaluación comparativa de runtimes: servir como referencia reproducible para medir el impacto de la cuantización int4 e int8 en la calidad de un VLM, gracias a la verificación token a token entre plataformas documentada por el autor.
+- Descripcion automatica de imagenes en aplicaciones moviles: por ejemplo, accesibilidad para usuarios con discapacidad visual; el modelo puede generar descripciones de una frase con ~10 tokens/s en un iPhone 17 Pro y sin enviar la imagen a un servidor.
+- Lector de documentos en dispositivo: digitalizacion asistida de facturas, recibos o formularios fotografiados; el modelo es especialmente adecuado segun la model card para lectura documental y evita problemas de privacidad al no salir el documento del dispositivo.
+- Asistente visual personal para busqueda de productos o inventario: el usuario hace una foto y el modelo describe o responde preguntas sobre el objeto; el footprint de ~1,5 GiB permite ejecutarlo en terminales de gama alta.
+- Aplicaciones de campo sin conectividad: tecnicos en zonas sin cobertura identifican componentes o leen etiquetas mediante una imagen y preguntas conversacionales, gracias a la inferencia local.
+- Prototipado rapido de aplicaciones edge multimodal: la API local compatible con OpenAI (`litert-lm serve`) permite integrar el modelo en pipelines existentes sin adaptar el codigo cliente.
+- Automatizacion en macOS de clasificacion y filtrado de imagenes: con ~66 tokens/s en CPU de Apple Silicon y la variante Mac con soporte GPU, es viable procesar lotes de imagenes en local.
+- Investigacion en VLM pequenos: sirve como referencia practica de un VLM de 4,7B cuantizado en int4/int8 que cabe en dispositivos de bolsillo.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks académicos estándar (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son mediciones de rendimiento de inferencia y verificaciones cualitativas de precisión:
+La model card solo reporta metricas de rendimiento de inferencia, no benchmarks de calidad (MMLU, HumanEval, etc.).
 
-| Plataforma | Backend | Prefill (256 tokens) | Decodificación | TTFT | Inicialización | Huella pico |
-|---|---|---|---|---|---|---|
-| Apple M4 Max (macOS) | CPU | 65 tok/s | 23,0 tok/s | 4,11 s | no disponible | no disponible |
-| Apple M4 Max (macOS) | GPU (Metal) | 740 tok/s | 80,0 tok/s | 0,37 s | no disponible | no disponible |
-| iPhone 17 Pro | CPU | no disponible | ~10 tok/s | 7,5–9 s (incluye codificación visual y prefill) | 0,8 s en caliente / 3–4 s primera ejecución | ~1,5 GiB |
+| Plataforma | Decodificacion | Time-to-first-token (turno con imagen) | Inicializacion del motor | Pico de memoria |
+|---|---|---|---|---|
+| iPhone 17 Pro (CPU, build release) | ~10 tok/s | ~7,5-9 s (incluye codificacion visual + prefill) | 0,8 s en caliente / ~3-4 s primera ejecucion | ~1,5 GiB |
+| macOS (Apple Silicon, LiteRT-LM CPU) | ~66 tok/s | ~2 s | ~1 s | no disponible |
 
-Las cifras de escritorio corresponden a `litert-lm benchmark` 0.15.0 con `-p 256 -d 256 --runs 3`, máximo de 4096 tokens y sin incluir el codificador visual. La fila del iPhone corresponde a la comprobación del 3 de agosto de 2026 con la compilación de contexto 2048: inicialización del motor en 2,8 s y 1,47 GiB de pico al describir una foto. En cuanto a precisión cualitativa, se reporta correlación de 1.0 en fp32 y 0.994 en int8 para la torre visual, y una comprobación de cordura de 8 preguntas en escritorio con 7 aciertos y sin degeneración.
+Adicionalmente, en texto solo sobre Apple M5 Max con LiteRT-LM 0.21.0: la variante Mac produjo 141,9 tokens/s frente a 94,7 tokens/s de `Mage-VL.litertlm`. Los turnos de seguimiento solo texto en movil tienen ~2 s hasta el primer token. No se han publicado resultados de benchmarks de calidad (MMLU, benchmarks de vision, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: aproximadamente 1,5 GiB de huella pico en inferencia móvil; el archivo en disco ocupa ~2,81 GB.
-- GPU recomendadas: no se especifican modelos concretos de GPU de escritorio; el runtime soporta backend GPU Metal en Apple Silicon. Para A100, H100 o RTX 4090 no hay datos publicados.
-- Compatibilidad con GPU de consumo: el modelo está diseñado para ejecutarse en CPU de dispositivos móviles (iPhone 17 Pro verificado) y en CPU/GPU de Apple Silicon; no se documenta soporte para GPUs NVIDIA de consumo.
-- Opciones de despliegue: runtime LiteRT-LM (`pip install litert-lm`), con los comandos `litert-lm run` para inferencia puntual, `litert-lm serve` para exponer una API local compatible con OpenAI y `litert-lm benchmark` para mediciones. El mismo archivo funciona en macOS, Linux y Windows.
-- Latencia y throughput: 10 tok/s en iPhone 17 Pro (CPU), 23 tok/s en Apple M4 Max (CPU) y 80 tok/s con GPU Metal; TTFT de 7,5–9 s en móvil con imagen y de 0,37 s en M4 Max con GPU.
-- Advertencia operativa: versiones del CLI entre 0.14.0 y 0.19.2 pueden reutilizar descargas incompletas en `~/.litert-lm/cache/huggingface/litert-community/Mage-VL/` sin verificar su tamaño; si el proceso termina con error de bus o con `too large for file size`, debe eliminarse el archivo en caché y repetir la ejecución.
+- Memoria: el pico observado en iPhone 17 Pro es de ~1,5 GiB para inferencia completa (imagen + texto).
+- Peso del modelo: ~2,81 GB (`Mage-VL.litertlm`) o 2,80 GB (variante Mac).
+- GPU recomendadas: Apple Silicon (M4 Max, M5 Max probados); GPUs moviles Snapdragon SM8850 (Galaxy S26) y Pixel 9 Pro (Tensor); en Windows y Linux con GPU no hay tests publicados en la model card.
+- Cabe en GPU de consumo: si, en iPhone 17 Pro (CPU), moviles Android de gama alta y Mac con Apple Silicon; no hay datos de RTX o GPUs de escritorio discretas.
+- Opciones de despliegue: runtime `litert-lm` (CLI `litert-lm run` y servidor `litert-lm serve`); requiere Python >= 3.10 en LiteRT-LM 0.20 y >= 3.11 en 0.21; en Mac el paquete pip ejecuta la parte GPU sobre WebGPU.
+- Latencia y throughput: ~10 tok/s en iPhone 17 Pro CPU; ~66 tok/s en macOS CPU; 141,9 tok/s (variante Mac) en Apple M5 Max GPU en texto solo; TTFT de ~7,5-9 s en movil con imagen.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A continuación se indican únicamente los ejes que pueden contrastarse con alternativas de la misma categoría (VLM de 3.000–5.000 millones de parámetros para despliegue local), sin cifras inventadas:
-
-| Modelo | Parámetros | Contexto | Formato on-device | Licencia |
-|---|---|---|---|---|
-| Mage-VL (LiteRT-LM) | ~4,7 B | 2048 | `.litertlm` (LiteRT-LM) | Apache-2.0 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No hay en la informacion disponible una comparativa con otros VLMs de tamano similar (por ejemplo, familias Qwen2-VL, InternVL o Gemma multimodal) con datos de rendimiento comparables. Se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 2048 tokens de caché KV, insuficiente para documentos extensos o conversaciones muy largas; los documentos deben caber en ese presupuesto tras los 196 tokens de imagen.
-- Entrada de imagen fija a 448×448 píxeles: imágenes de mayor resolución se reescalan, lo que puede degradar la lectura de texto muy pequeño o detalles finos, aunque la transcripción de una página de informe sintética se verificó correcta a esa resolución.
-- Idiomas soportados no documentados: no hay garantía explícita de calidad multilingüe más allá de lo observado en las pruebas en inglés de la model card.
-- Sesgos conocidos: no disponible; no se documenta ninguna evaluación de sesgos demográficos, culturales o de otro tipo.
-- Riesgo de alucinación: no cuantificado; como todo VLM, puede generar descripciones plausibles pero incorrectas, especialmente con imágenes ambiguas o de baja calidad. No se han publicado tasas de error en benchmarks de fidelidad visual.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero debe conservarse el aviso de licencia y tenerse en cuenta que el modelo base es microsoft/Mage-VL, también Apache-2.0 según la model card.
-- Caveat de producción: la cuantización int4 del decodificador y int8 del codificador introducen pérdida de precisión (correlación 0.994 en la torre visual); la comprobación de cordura de 8 preguntas con 7 aciertos sugiere que pueden aparecer errores en tareas exigentes.
-- Gestión de caché del CLI: las versiones 0.14.0 a 0.19.2 no validan el tamaño ni la versión del archivo descargado, lo que puede provocar fallos silenciosos o ejecución de una versión obsoleta si no se limpia el directorio de caché manualmente.
-- Sin soporte documentado de tool calling, agentes o razonamiento multi-paso, lo que limita su uso en pipelines automatizados complejos.
+- Contexto de ventana muy limitado: 2048 tokens de cache KV; las conversaciones largas o documentos voluminosos no caben.
+- Entrada de imagen fija a 448x448, lo que limita la resolucion efectiva y puede degradar la lectura de texto pequeno.
+- Riesgo de alucinacion: como cualquier VLM, puede generar descripciones incorrectas; se observa en la propia model card un ejemplo donde el modelo describio el sofa como rojo ademas del verde de la manta (variacion entre ejecuciones por temperatura).
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; no se garantiza soporte multilingue mas alla del heredado de Qwen3-4B.
+- Variante Mac: el encoder visual no corrio en GPU con LiteRT-LM 0.19; se recomienda `--backend gpu --vision-backend cpu`. Con versiones posteriores a 0.21 conviene medir ambas variantes antes de elegir.
+- Cache del CLI `litert-lm`: versiones 0.14.0-0.19.2 pueden conservar descargas incompletas y reutilizarlas sin verificar su tamano; conviene borrar `~/.litert-lm/cache/huggingface/litert-community/Mage-VL/` si hay errores (bus error, exit 138, `too large for file size`).
+- Si se descargo `Mage-VL.litertlm` antes del 2026-11-09 (hora de Japon), hay que borrar la copia cacheada, ya que el CLI antiguo no la valida contra el repo.
+- Licencia Apache-2.0: uso comercial permitido; verificar las condiciones del modelo base `microsoft/Mage-VL` por si anade restricciones adicionales (no disponible en los datos proporcionados).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Mage-VL
+- Hugging Face: https://huggingface.co/litert-community/Mage-VL
 - Modelo base: https://huggingface.co/microsoft/Mage-VL
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Imagen de ejemplo COCO: https://huggingface.co/huggingface/documentation-images/blob/main/coco_sample.png

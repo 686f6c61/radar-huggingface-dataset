@@ -2,53 +2,54 @@
 
 ## Resumen
 
-bgmtts3-fast es un modelo de síntesis de voz (text-to-speech) en búlgaro, desarrollado por el usuario monydochev en el marco del proyecto Glas BG (Глас БГ), una iniciativa de BRAIN++ y colaboradores para crear modelos abiertos y gratuitos de procesamiento del lenguaje para el búlgaro. El modelo es un ajuste fino (finetune) de SebastianBodza/Kartoffel-TinyVoca-v0.4, una arquitectura TTS compacta, y se distribuye en formato ONNX con el objetivo declarado de ejecutarse en CPU, incluso en dispositivos móviles de gama media-baja.
+bgmtts3-fast es un modelo de síntesis de voz (text-to-speech) en búlgaro desarrollado por monydochev como parte del proyecto Glas BG, una iniciativa de BRAIN++ orientada a crear modelos abiertos y gratuitos para el idioma búlgaro. Se trata de un fine-tuning de SebastianBodza/Kartoffel-TinyVoca-v0.4 (relación `finetune`) que reproduce las seis voces del modelo bgmtts3 en una variante optimizada para velocidad sobre CPU.
 
-La propuesta de valor de bgmtts3-fast es la velocidad: según la model card, ofrece seis voces (tres femeninas y tres masculinas) seleccionables mediante etiquetas en el texto, y es aproximadamente 2 veces más rápido que bgmtts3 en teléfonos y 3 veces más rápido en portátil, ejecutándose en un solo hilo de CPU. El repositorio ocupa 0,1 GB y el modelo completo pesa 59 MB (33 MB en la variante reducida `small=True`), lo que lo hace apto para despliegues con recursos muy limitados.
+El modelo se distribuye en formato ONNX y está diseñado explícitamente para dispositivos con recursos limitados: según la model card, es aproximadamente 2 veces más rápido en teléfono y 3 veces más rápido en portátil que bgmtts3 sobre un único hilo de CPU, lo que lo hace adecuado para inferencia local en navegador (ONNX Runtime Web) o en equipos sin GPU.
 
-Se trata de una versión muy temprana (0.1.0) con entrenamiento breve, por lo que la calidad de síntesis debe evaluarse con cautela. El modelo está publicado bajo licencia CC-BY-4.0 y declara soporte para búlgaro (bg) e inglés (en), aunque los ejemplos y la documentación se centran en el búlgaro.
+La versión actual es una release temprana (0.2.0) entrenada más tiempo que la 0.1.0, con mejoras de error en espectro (31 %), tono (44 %) y duraciones (24 %) sobre textos no vistos. El repositorio ocupa 0,2 GB e incluye pesos en fp16 (59 MB) y una variante cuantizada q8 (33 MB), además de un modelo de acentos de 18 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basada en el modelo base Kartoffel-TinyVoca-v0.4 (detalles internos no disponibles) |
+| Arquitectura | no disponible (modelo TTS derivado de Kartoffel-TinyVoca-v0.4; se distribuye en dos componentes ONNX: texto y sonido) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (es un modelo TTS, no un LLM) |
-| Tipos de cuantizacion | FP16 (modelo completo) y Q8 (modelo reducido, `small=True`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16 y q8 (ONNX) |
 | Idiomas soportados | búlgaro (bg), inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`text.fp16.onnx` + `sound.fp16.onnx`; `text.q8.onnx` + `sound.q8.onnx`) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | ONNX (text.fp16.onnx, sound.fp16.onnx, text.q8.onnx, sound.q8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna en la información proporcionada. El modelo es un finetune de SebastianBodza/Kartoffel-TinyVoca-v0.4, y la distribución en dos componentes ONNX (`text` y `sound`) sugiere una arquitectura en dos etapas típica de los sistemas TTS neuronales: un módulo de procesamiento de texto/fonemas y un módulo de generación de audio. La model card menciona además un "modelo de acentuación" (stress model) de 18 MB, lo que indica que el pipeline incluye predicción de acentos léxicos para el búlgaro.
+No se dispone de detalles completos de la arquitectura interna en la información proporcionada. El modelo es un fine-tuning de SebastianBodza/Kartoffel-TinyVoca-v0.4 y se distribuye en dos modelos ONNX separados: uno de texto (`text`) y otro de sonido (`sound`), disponibles en precisión fp16 (59 MB en total) y cuantización q8 (33 MB, activada con `small=True`). Adicionalmente se incluye un modelo de acentos (stress model) de 18 MB, relevante para la colocación de estrés en búlgaro.
 
-El autor indica explícitamente que el modelo "ha sido entrenado poco" (very early release, versión 0.1.0) y remite a la comparación de muestras de audio para evaluar la calidad. No se especifican el número de tokens o horas de audio de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF/DPO (no aplicables habitualmente a TTS). La innovación técnica destacable es la optimización para inferencia en CPU en un solo hilo mediante ONNX Runtime, con cuantización Q8 opcional.
+Sobre el entrenamiento, la model card indica que la versión 0.2.0 se entrenó más tiempo que la 0.1.0, reduciendo el error espectral en un 31 %, el error de tono en un 44 % y el error en duraciones en un 24 % sobre textos fuera del conjunto de entrenamiento. No se detalla el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en búlgaro con seis voces diferenciadas: tres femeninas (`[жена]`, `[жена2]`, `[жена3]`) y tres masculinas (`[мъж]`, `[мъж2]`, `[мъж3]`).
-- Selección de voz mediante etiquetas en corchetes insertadas en el texto, justo antes de la frase.
-- Soporte declarado de inglés (en), aunque los ejemplos de la model card son en búlgaro.
-- Modelo de acentuación integrado (18 MB) para la correcta pronunciación del búlgaro.
-- Ejecución en CPU en un solo hilo, con soporte para ONNX Runtime Web en navegador (Chrome y Safari en móvil).
-- Dos variantes de tamaño: completa (59 MB, FP16) y reducida (33 MB, Q8) mediante el parámetro `small=True`.
-- No se declara soporte de clonación de voz, control de emociones, tool calling ni capacidades de agente.
+- Síntesis de voz en búlgaro con seis voces seleccionables mediante etiquetas en corchetes: [жена], [мъж], [жена2], [мъж2], [жена3] y [мъж3].
+- Soporte de etiquetas de cambio de voz dentro del texto, lo que permite diálogos multi-voz en una misma generación.
+- Modelo de acentos incluido (18 MB) para la correcta colocación del estrés léxico en búlgaro.
+- Inferencia en CPU sobre un solo hilo, con rendimiento medido desde 1,3 hasta 5,7 segundos de audio por segundo de cómputo en teléfonos y 17 en MacBook (M5 Max).
+- Ejecución en navegador mediante ONNX Runtime Web (Chrome y Safari).
+- Variante cuantizada (q8) para despliegue con menor huella de memoria.
+- No dispone de soporte documentado de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Lectura de textos en búlgaro en aplicaciones móviles: el modelo está optimizado para ONNX Runtime Web y alcanza entre 1,3 y 5,7 segundos de audio por segundo de cómputo en teléfonos, lo que permite integrar lectura en voz alta en apps web sin servidor.
-- Audiolibros y narración de ficción: los ejemplos de la model card (relato, cuento, diálogo directo) muestran que el cambio de voces por etiqueta permite narrar diálogos con personajes diferenciados en un solo pasaje.
-- Anuncios y promociones locutadas: el ejemplo de "Реклама" demuestra el uso para generar locuciones publicitarias con voz femenina energética (`[жена3]`) sin coste de estudio.
-- Accesibilidad para personas con discapacidad visual: al ejecutarse en CPU y ocupar menos de 60 MB, puede empaquetarse en aplicaciones de lectura de pantalla para búlgaro en dispositivos de gama baja.
-- Sistemas de megafonía y avisos automatizados: la velocidad de inferencia en CPU permite generar avisos en tiempo casi real en equipos sin GPU, como quioscos o terminales de transporte.
-- Prototipado de asistentes de voz en búlgaro: el modelo sirve como componente TTS en pipelines de voz (ASR + LLM + TTS) para experimentación en investigación, dado su tamaño reducido y licencia permisiva con atribución.
+- Lectura de noticias o artículos en aplicaciones móviles: con 33–59 MB de pesos y ONNX Runtime, el modelo puede integrarse en apps Android/iOS o web para leer contenido en búlgaro sin conexión, manteniendo 1,3–5,7 segundos de audio por segundo de CPU en teléfonos de gama media y alta.
+- Audiolibros y narración de ficción: las seis voces permiten asignar voces distintas a narrador y personajes mediante etiquetas en corchetes, como demuestran los ejemplos de relato y diálogo de la model card.
+- Accesibilidad en aplicaciones web: la demo en Hugging Face Spaces y el soporte de ONNX Runtime Web permiten leer en voz alta contenido de una página directamente en el navegador del usuario, sin servidor.
+- Publicidad y avisos hablados: el ejemplo de anuncio de la model card muestra que el modelo genera locuciones promocionales con voz [жена3] en un solo paso, útil para campañas o avisos por megafonía.
+- Asistentes de voz locales en dispositivos embebidos: al funcionar en una sola hebra de CPU y con un modelo q8 de 33 MB, es viable en Raspberry Pi o dispositivos IoT con limitaciones de memoria y sin GPU.
+- Cuentacuentos infantiles y contenido educativo: el ejemplo de cuento con alternancia de voces demuestra la capacidad de generar narraciones con varios personajes para apps educativas.
+- Prototipado de sistemas de lectura en búlgaro para investigación: al ser CC BY 4.0, el modelo puede usarse y modificarse libremente en proyectos académicos y comerciales con atribución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye mediciones de velocidad (segundos de audio generados por segundo de cómputo, en un hilo de CPU):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, dado que se trata de un modelo de síntesis de voz. La model card sí proporciona métricas de velocidad en segundos de audio generados por segundo de cómputo sobre un solo hilo:
 
 | Dispositivo | bgmtts3-fast | bgmtts3 (small) |
 |---|---|---|
@@ -61,40 +62,40 @@ No se han publicado resultados de benchmarks en la información disponible. La m
 | iPhone 15 | 5,7 | 2,6 |
 | MacBook (M5 Max), Python | 17 | 5 |
 
-Las mediciones en teléfonos se realizaron con ONNX Runtime Web en Chrome o Safari, con la media de tres frases; en bgmtts3-fast no se contabiliza la preparación del texto.
+Según la model card, estas mediciones en teléfono se realizaron con ONNX Runtime Web en Chrome o Safari, promediando tres frases, y no contabilizan la preparación de texto en el caso de bgmtts3-fast. No se publican métricas de calidad subjetiva (MOS) ni comparaciones con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está diseñado para inferencia en CPU. En memoria del sistema, el modelo completo ocupa 59 MB y la variante reducida 33 MB, más el modelo de acentuación de 18 MB.
-- GPU recomendadas: no aplica; el despliegue objetivo es CPU. No se documenta rendimiento en GPU.
-- Cabe en cualquier dispositivo: desde teléfonos de gama baja (Samsung Galaxy M32) hasta portátiles (MacBook con chip M5 Max) y navegadores móviles.
-- Opciones de despliegue: ONNX Runtime (Python y Web). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo TTS.
-- Latencia y throughput: entre 1,3 y 5,7 segundos de audio por segundo de cómputo en teléfonos (un hilo de CPU) y 17 segundos de audio por segundo en MacBook M5 Max con Python, según la tabla de la model card.
+- VRAM estimada: no requiere GPU; el modelo está diseñado para CPU. El paquete completo fp16 ocupa 59 MB y la variante q8, 33 MB, a los que se suman 18 MB del modelo de acentos.
+- GPU recomendadas: no aplica; no se documenta despliegue con GPU.
+- Cabe en cualquier GPU de consumo y también en dispositivos sin GPU, incluidos teléfonos móviles y portátiles.
+- Opciones de despliegue: ONNX Runtime (incluida la variante Web para navegador) y Python. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento estimado: 1,3–5,7 segundos de audio por segundo de CPU en smartphones y hasta 17 en MacBook M5 Max, sobre una sola hebra (datos de la model card).
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Tamaño | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| bgmtts3-fast | TTS ONNX (CPU) | 59 MB (33 MB reducido) | bg, en | CC-BY-4.0 | Versión rápida, 6 voces, entrenamiento breve |
-| bgmtts3 (small) | TTS ONNX (CPU) | no disponible | bg, en | no disponible | Modelo hermano más lento (0,6-2,6 s audio/s en móvil) y presumiblemente más entrenado |
-| Kartoffel-TinyVoca-v0.4 | TTS (modelo base) | no disponible | no disponible | no disponible | Modelo base sobre el que se ajusta bgmtts3-fast |
+| bgmtts3-fast | TTS ONNX (fine-tune de Kartoffel-TinyVoca-v0.4) | 33–59 MB + 18 MB acentos | bg, en | CC BY 4.0 | Optimizado para CPU; 6 voces; ~2–3× más rápido que bgmtts3 |
+| bgmtts3 (small) | TTS (modelo base de la familia) | no disponible | bg, en | CC BY 4.0 | Mismas 6 voces; menor velocidad (0,6–2,6 en móviles) |
+| Kartoffel-TinyVoca-v0.4 | TTS (modelo base del que deriva) | no disponible | no disponible | no disponible | Relación `finetune` declarada en la model card |
 
-No se dispone de datos de benchmarks comparativos ni de otros modelos TTS búlgaros en la información proporcionada.
+No se dispone de información sobre otros modelos TTS en búlgaro comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Versión muy temprana (0.1.0) con entrenamiento breve: la calidad de la síntesis puede ser irregular y el autor recomienda comparar las muestras de audio antes de usarlo.
-- El soporte de inglés está declarado en los metadatos, pero no hay ejemplos ni documentación que lo respalden; la fiabilidad en inglés es incierta.
-- El modelo de acentuación añade 18 MB y forma parte del pipeline; no se detalla si es obligatorio para un funcionamiento correcto.
-- No se documentan sesgos vocales ni sesgos de género más allá de la disponibilidad de tres voces por género.
-- Riesgo de pronunciación incorrecta en palabras fuera del dominio de entrenamiento, nombres propios o extranjerismos, dado el entrenamiento limitado.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero no se especifican términos adicionales del proyecto Glas BG ni del modelo base Kartoffel-TinyVoca-v0.4 que puedan condicionar la redistribución.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- Versión temprana (0.2.0): la propia model card indica que es una release inicial, entrenada más tiempo que la 0.1.0 pero sin garantías de estabilidad.
+- Riesgo de alucinación o artefactos de voz: no se documentan métricas de naturalidad (MOS) ni de inteligibilidad, por lo que la calidad subjetiva no está cuantificada.
+- Cobertura lingüística limitada: el modelo se ha entrenado para búlgaro, con inglés listado entre los idiomas soportados, pero los ejemplos de la model card son exclusivamente en búlgaro.
+- No hay soporte documentado de tool calling, agentes ni entrada multimodal.
+- Las mediciones de velocidad excluyen la preparación de texto en bgmtts3-fast, por lo que la latencia real en producción será algo mayor que la cifra reportada.
+- Licencia CC BY 4.0: permite uso comercial y modificación siempre que se atribuya la autoría; no se documentan restricciones adicionales.
+- Al ser un modelo basado en ONNX y con dos componentes separados (texto y sonido), su integración requiere gestionar ambos grafos y el modelo de acentos, lo que añade complejidad frente a un modelo TTS monolítico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/monydochev/bgmtts3-fast
-- Modelo hermano bgmtts3: https://huggingface.co/monydochev/bgmtts3
-- Modelo base Kartoffel-TinyVoca-v0.4: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-v0.4
+- Hugging Face: https://huggingface.co/monydochev/bgmtts3-fast
+- Demo en navegador (Space): https://huggingface.co/spaces/monydochev/bgmtts3-fast-demo
+- Modelo bgmtts3 (versión no optimizada): https://huggingface.co/monydochev/bgmtts3
+- Modelo base: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-v0.4
 - Proyecto Glas BG (BRAIN++): https://brainplusplus.bg/bg/glas-bg/
-- Muestras de audio: https://huggingface.co/monydochev/bgmtts3-fast/resolve/main/samples/story.wav (y `six_voices.wav`, `ad.wav`, `direct_speech.wav`, `tale.wav` en la misma ruta)

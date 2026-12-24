@@ -2,84 +2,104 @@
 
 ## Resumen
 
-`parakeet-tdt-0.6b-ultra-onnx` es una exportación a ONNX del modelo de reconocimiento automático de voz (ASR) `moondream/parakeet-ultra`, a su vez un post-entrenamiento de `nvidia/parakeet-tdt-0.6b-v3`. El modelo emplea la arquitectura híbrida TDT (Token-and-Duration Transducer) de NVIDIA, con aproximadamente 600 millones de parámetros, y mantiene el mismo tokenizador y arquitectura que la versión v3 de Parakeet. Esta copia concreta, publicada por el usuario `drakulavich`, es un espejo de `Masterx/parakeet-tdt-0.6b-ultra-onnx` fijado a una revisión concreta para garantizar que las descargas del proyecto `kesha-voice-kit` sobrevivan a cambios en el repositorio original.
+`drakulavich/parakeet-tdt-0.6b-ultra-onnx` es una exportacion a ONNX del modelo de reconocimiento automatico del habla (ASR) Parakeet Ultra 0.6B, un post-entrenamiento de `nvidia/parakeet-tdt-0.6b-v3` realizado por moondream y redistribuido por el usuario drakulavich como copia fijada para su proyecto kesha-voice-kit. El repositorio mantiene los grafos ONNX de `istupakov/parakeet-tdt-0.6b-v3-onnx` con todos los inicializadores sustituidos por los pesos de Parakeet Ultra, de modo que nombres de fichero, tensores, E/S y comportamiento DirectML son identicos a la exportacion v3 y carga en onnx-asr y WinSTT sin cambios.
 
-La relevancia de esta ficha radica en que ofrece una alternativa de ASR de código abierto con licencia permisiva (CC-BY-4.0), distribuida en formato ONNX con variantes en fp32, fp16 e int8 dinámico, lo que facilita su despliegue en entornos de inferencia ligeros como `onnx-asr`, `onnxruntime` o WinSTT, incluyendo aceleración DirectML en Windows. El repositorio ocupa 2,5 GB e incluye únicamente los ficheros que consume el proyecto `kesha-voice-kit`, sin la cabeza VAD del checkpoint original.
+El modelo emplea la arquitectura Token-and-Duration Transducer (TDT) con aproximadamente 0,6 mil millones de parametros (600M) y decodificador conjunto, orientada a transcripcion de voz de alta precision. El repo ocupa 3,2 GB e incluye variantes en fp32, fp16 e int8 dinamico, ademas de un `encoder-model.int8.onnx` propio del autor (655 MB) cuantizado con onnxruntime 1.31.1 que reduce el pico de memoria de 2,5 GB a 1,1 GB con una degradacion minima de WER (FLEURS `ru_ru` 4,74 % frente a 4,59 % en fp32).
+
+Su relevancia radica en que ofrece una alternativa ONNX portable, ejecutable en CPU x86 sin VNNI y en DirectML, de un modelo ASR competitivo de NVIDIA con licencia permisiva CC-BY-4.0, lo que facilita su integracion en aplicaciones de escritorio y pipelines de voz sin depender de CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer), híbrida con convoluciones depthwise y LSTM |
-| Parametros totales | ~0,6 B (600 millones, segun el nombre del modelo) |
+| Arquitectura | Token-and-Duration Transducer (TDT), encoder convolucional + decoder joint; exportada a ONNX |
+| Parametros totales | ~0,6B (0.6b) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16 (pesos fp16 con IO fp32), int8 dinamico (QUInt8 per-tensor) |
-| Idiomas soportados | no disponible |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`encoder-model.onnx`, `decoder_joint-model.onnx` y variantes `.fp16.onnx` e `.int8.onnx`) |
+| Tipos de cuantizacion | fp32, fp16 (pesos fp16, E/S fp32) e int8 dinamico (QUInt8 per-tensor); ademas `encoder-model.int8.onnx` con QUInt8 per-channel y 29 nodos Conv en fp32 |
+| Idiomas soportados | no disponibles (medidas en kesha sobre FLEURS `ru_ru` y `en_us`; el modelo base v3 es multilingue segun NVIDIA) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | ONNX (`.onnx` + `encoder-model.onnx.data` en fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TDT de NVIDIA Parakeet, un transductor que predice conjuntamente tokens y duraciones, lo que permite emitir varios tokens por paso de decodificación y reduce la latencia frente a transductores clásicos. Los grafos ONNX proceden de la exportación `istupakov/parakeet-tdt-0.6b-v3-onnx`, en la que todos los inicializadores se han sustituido por los pesos de Parakeet Ultra: las BatchNorm se han re-plegado en las convoluciones depthwise y las puertas LSTM se han reordenado al orden ONNX. El mapeo se validó reproduciendo los inicializadores de la exportación v3 desde el checkpoint de NVIDIA v3 con un error relativo máximo de 1,3e-7.
+Parakeet Ultra 0.6B deriva de `nvidia/parakeet-tdt-0.6b-v3`, un modelo ASR de arquitectura RNN-T con decodificacion Token-and-Duration (TDT): el encoder procesa el audio mediante convoluciones depthwise y capas LSTM, y el decoder joint predice simultaneamente el token y la duracion, lo que reduce la longitud de la secuencia decodificada frente a un RNN-T clasico. El modelo base fue entrenado por NVIDIA; moondream realizo un post-entrenamiento sobre ese checkpoint y drakulavich exporto los pesos resultantes a grafos ONNX obtenidos de `istupakov/parakeet-tdt-0.6b-v3-onnx`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el post-entrenamiento de Parakeet Ultra. La cabeza VAD presente en el checkpoint original no se incluye en esta exportación. Los ficheros `vocab.txt` y `config.json` son idénticos a los de la versión v3.
+La exportacion reemplaza cada inicializador por los pesos de Parakeet Ultra, vuelve a plegar las BatchNorm en las convoluciones depthwise y reordena las puertas LSTM al orden de ONNX. El mapeo se valido reproduciendo los inicializadores de la exportacion v3 a partir del checkpoint de NVIDIA con un error relativo maximo de 1,3e-7, lo que garantiza equivalencia numerica con el modelo original. No se incluye en la exportacion la cabeza de VAD del checkpoint fuente. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en streaming y offline mediante la arquitectura TDT.
-- Decodificación conjunta de tokens y duraciones, con menor número de pasos que un transductor convencional.
-- Ejecución en `onnxruntime`, con soporte de DirectML en Windows y compatibilidad con `onnx-asr` y WinSTT sin cambios en la interfaz de entrada/salida respecto a la exportación v3.
-- Tres niveles de precisión (fp32, fp16, int8 dinámico) para ajustar el equilibrio entre calidad y recursos.
-- No incluye cabeza VAD, por lo que la detección de actividad de voz debe gestionarse externamente.
-- No se dispone de información sobre soporte de tool calling, agentes, capacidades multilingües ni modos de razonamiento, al tratarse de un modelo específicamente de ASR.
+- Reconocimiento automatico del habla (transcripcion speech-to-text) con modelo TDT de 600M de parametros.
+- Decodificacion joint con prediccion de duracion, que acelera la inferencia al emitir varios tokens por paso.
+- Ejecucion portable en ONNX Runtime: CPU x86, CPUs sin VNNI (con la variante unsigned int8 del autor) y GPUs via DirectML.
+- Compatibilidad directa con `onnx-asr` y WinSTT sin adaptar los archivos.
+- Variantes de cuantizacion para equilibrar memoria (1,1 GB de pico con int8 frente a 2,5 GB en fp32).
+- Capacidades multilingues: la model card no lista idiomas explicitos, pero el modelo base v3 de NVIDIA es multilingue y en kesha se miden FLEURS `ru_ru` y `en_us`.
+- No incluye soporte de tool calling, agentes, vision ni audio generativo; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción de audio en aplicaciones de escritorio en Windows: el modelo puede cargarse con `onnx-asr` o WinSTT y ejecutarse sobre DirectML, aprovechando la variante fp16 o int8 para reducir el consumo de memoria en equipos sin GPU dedicada.
-- Subtitulado y generación de actas de reuniones: la arquitectura TDT permite transcribir audio de forma eficiente en streaming, integrándose en pipelines que segmentan el audio con un VAD externo y alimentan el modelo por fragmentos.
-- Integración en asistentes de voz locales: el proyecto `kesha-voice-kit` lo utiliza como motor ASR fijado a una revisión concreta, lo que garantiza reproducibilidad en despliegues de voz de código abierto.
-- Procesamiento por lotes de grabaciones en servidores CPU: la variante int8 dinámica reduce el tamaño de los pesos y permite ejecutar la inferencia en CPU con `onnxruntime` sin necesidad de GPU.
-- Investigación y evaluación de ASR: al ser una exportación ONNX con pesos verificados frente al checkpoint original, sirve como referencia reproducible para comparar cuantizaciones (fp32 vs fp16 vs int8) sobre el mismo modelo.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia CC-BY-4.0 permite uso comercial con atribución, lo que facilita su incorporación en productos propietarios que necesiten un motor ASR local.
+- Aplicaciones de escritorio de dictado y transcripcion offline: con los grafos ONNX en fp16 o int8 el modelo corre en CPU o DirectML sin CUDA, lo que permite empaquetar transcripcion en tiempo real en herramientas nativas para Windows y Linux.
+- Transcripcion de subtitulos y notas de reunion: el checkpoint optimizado por moondream mantiene la precision del v3 de NVIDIA (WER FLEURS `en_us` 4,84 %/4,92 % y `ru_ru` 4,59 %/4,74 % segun precision) dentro de un presupuesto de memoria de 1,1–2,5 GB.
+- Pipelines de voz en produccion con recursos limitados: servidores x86 sin VNNI pueden usar `encoder-model.int8.onnx` (655 MB) junto con el decoder joint en fp32, evitando el fallo de la variante int8 signed que devolvia texto vacio.
+- Integracion en kits de desarrollo de voz como kesha-voice-kit: al fijar una revision concreta (99b09f030a5a6efeaa13cf2cf54592100ce2c3f1) se evitan roturas por cambios en el upstream.
+- Investigacion ASR multilingue: permite comparar variantes de cuantizacion (fp32 frente a int8, signed frente a QUInt8) sobre corpus como FLEURS sin reentrenar.
+- Aplicaciones en navegador o entornos WebAssembly/ONNX donde no se dispone de GPU: los grafos ONNX simplifican el despliegue frente a dependencias CUDA o TensorRT.
+- Evaluacion rapida de modelos de voz con onnx-asr: los nombres y E/S identicos a la exportacion v3 permiten intercambiar pesos manteniendo el codigo de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks exhaustivos en la informacion disponible. El unico dato cuantitativo aportado en la model card son las mediciones de WER de kesha sobre FLEURS:
+
+| Metrica (kesha) | fp32 | int8 propio (`encoder-model.int8.onnx`) | Diferencia |
+|---|---|---|---|
+| WER FLEURS `ru_ru` | 4,59 % | 4,74 % | +0,15 pp |
+| WER FLEURS `en_us` | 4,84 % | 4,92 % | +0,08 pp |
+| Pico de memoria | 2,5 GB | 1,1 GB | -1,4 GB |
+
+No hay cifras de MMLU, HumanEval ni otros benchmarks al ser un modelo exclusivamente ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 2,5 GB, pero cada variante (fp32, fp16, int8) tiene un tamaño menor que debe consultarse en los ficheros individuales.
-- GPU recomendadas: no disponibles; el modelo está diseñado para ejecutarse en `onnxruntime` con DirectML, por lo que cualquier GPU compatible con DirectML o CUDA puede utilizarse.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna gracias a las variantes fp16 e int8, aunque no se especifican modelos concretos.
-- Opciones de despliegue: `onnxruntime`, `onnx-asr`, WinSTT y cualquier runtime compatible con ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Pico de memoria en inferencia: 2,5 GB con fp32 y 1,1 GB con `encoder-model.int8.onnx` (mediciones de kesha), segun arquitectura y batch.
+- Tamano de ficheros: `encoder-model.int8.onnx` 655 MB; el repo completo 3,2 GB (fp32 con datos externos, fp16 e int8).
+- CPU: puede ejecutarse enteramente en CPU x86, incluidos procesadores sin VNNI (la cuantizacion QUInt8 evita el problema de la variante signed de 8 bits).
+- GPU: compatible con DirectML; la model card no lista GPUs recomendadas ni requisitos de VRAM especificos.
+- Consumer GPU: por el tamano de pesos (0,6B) cabe en cualquier GPU de consumo moderna, pero los requisitos exactos no constan en la informacion disponible.
+- Despliegue: onnxruntime (incluido onnxruntime 1.31.1 usado para cuantizar), onnx-asr y WinSTT de forma nativa; no se documentan otras vias como vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER FLEURS (en_us / ru_ru) | Licencia | Formatos |
 |---|---|---|---|---|---|
-| drakulavich/parakeet-tdt-0.6b-ultra-onnx | ~0,6 B | no disponible | no disponible | CC-BY-4.0 | ONNX (fp32/fp16/int8) |
-| Masterx/parakeet-tdt-0.6b-ultra-onnx | ~0,6 B | no disponible | no disponible | CC-BY-4.0 | ONNX (origen del espejo) |
-| nvidia/parakeet-tdt-0.6b-v3 | ~0,6 B | no disponible | no disponible | no disponible | checkpoint original NVIDIA |
-| istupakov/parakeet-tdt-0.6b-v3-onnx | ~0,6 B | no disponible | no disponible | no disponible | ONNX (base de los grafos) |
+| `drakulavich/parakeet-tdt-0.6b-ultra-onnx` | ~0,6B | no disponible | 4,84 % fp32 / 4,92 % int8 (en_us); 4,59 % / 4,74 % (ru_ru) | CC-BY-4.0 | ONNX fp32, fp16, int8 |
+| `Masterx/parakeet-tdt-0.6b-ultra-onnx` (upstream copiado) | ~0,6B | no disponible | no disponible | CC-BY-4.0 | ONNX (fp32 byte a byte) |
+| `istupakov/parakeet-tdt-0.6b-v3-onnx` | ~0,6B | no disponible | no disponible | CC-BY-4.0 (heredada de NVIDIA) | ONNX (grafo base) |
+| `nvidia/parakeet-tdt-0.6b-v3` | ~0,6B | no disponible | no disponible | CC-BY-4.0 | Checkpoint NVIDIA (safetensors segun repo original; no confirmado) |
+
+La comparativa de rendimiento con otras familias ASR (Whisper, Wav2Vec 2.0, Conformer) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un espejo de terceros: el autor no es el desarrollador original del modelo, y la ficha solo garantiza la correspondencia byte a byte con la revisión `99b09f030a5a6efeaa13cf2cf54592100ce2c3f1` de `Masterx/parakeet-tdt-0.6b-ultra-onnx`.
-- No incluye la cabeza VAD del checkpoint original, por lo que la detección de actividad de voz debe resolverse con un componente externo.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación en la transcripción.
-- La licencia CC-BY-4.0 exige atribución a los autores originales (moondream/parakeet-ultra y nvidia/parakeet-tdt-0.6b-v3) en usos derivados.
-- Al ser una exportación ONNX, la calidad final depende de la cuantización elegida; la variante int8 dinámica puede degradar la precisión respecto a fp32.
-- No se han publicado benchmarks ni métricas de latencia o throughput en la información disponible, lo que dificulta evaluar su rendimiento en producción sin pruebas propias.
+- La model card no documenta sesgos conocidos ni evaluaciones de robustez fuera de FLEURS en dos idiomas.
+- Riesgo de alucinacion y de transcripciones incorrectas en audio ruidoso o con acento no evaluado; los WER reportados solo cubren `ru_ru` y `en_us`.
+- No se incluye la cabeza de VAD del checkpoint fuente, por lo que la deteccion de actividad de voz debe resolverse aparte.
+- La cuantizacion signed int8 del encoder producia texto vacio en CPUs x86 sin VNNI; el autor sustituyo ese fichero por una variante QUInt8 per-channel. Otros consumidores que usen el `encoder-model.int8.onnx` original de Masterx pueden verse afectados.
+- Las cifras de WER y memoria corresponden a mediciones internas de kesha, no a una evaluacion independiente del repositorio.
+- Licencia CC-BY-4.0: permite uso comercial pero exige atribucion a moondream y a NVIDIA (`nvidia/parakeet-tdt-0.6b-v3`) y al exporter original; la copia no es el modelo de referencia para citas academicas.
+- El repositorio no publica el idioma o el alcance multilingue de forma explicita; conviene verificar el soporte de cada idioma en el modelo v3 original.
+- Los ficheros fp32 son byte a byte los del revision `99b09f030a5a6efeaa13cf2cf54592100ce2c3f1`, pero el `encoder-model.int8.onnx` propio del autor no proviene del upstream y debe validarse con su SHA-256 `8124da5362adb8d340a02c0a7a4d5f02946592401651a3f3e75beb6f245181f1`.
+- El modelo es solo ASR: no hay tool calling, agentes, vision ni generacion de texto general.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/drakulavich/parakeet-tdt-0.6b-ultra-onnx
-- Repositorio espejo original: https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/tree/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1
-- Modelo base: https://huggingface.co/moondream/parakeet-ultra
-- Checkpoint NVIDIA v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Exportación ONNX de referencia: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
-- Runtime onnx-asr: https://github.com/istupakov/onnx-asr
-- Proyecto kesha-voice-kit: https://github.com/drakulavich/kesha-voice-kit
-- Issue de referencia: https://github.com/drakulavich/kesha-voice-kit/issues/1740
+- Repositorio upstream copiado: https://huggingface.co/Masterx/parakeet-tdt-0.6b-ultra-onnx/tree/99b09f030a5a6efeaa13cf2cf54592100ce2c3f1
+- Modelo base de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Post-entrenamiento de moondream: https://huggingface.co/moondream/parakeet-ultra
+- Exportacion ONNX de referencia: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
+- onnx-asr: https://github.com/istupakov/onnx-asr
+- kesha-voice-kit: https://github.com/drakulavich/kesha-voice-kit
+- Issare de fijado de descarga: https://github.com/drakulavich/kesha-voice-kit/issues/1740
+- Mediciones de cuantizacion: https://github.com/drakulavich/kesha-voice-kit/issues/1767

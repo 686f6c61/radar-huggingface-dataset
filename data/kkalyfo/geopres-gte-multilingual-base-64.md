@@ -1,88 +1,78 @@
 # kkalyfo/geopres-gte-multilingual-base-64
 
 ## Resumen
+GeoPres projection es un artefacto de reduccion de dimensionalidad para los embeddings del modelo Alibaba-NLP/gte-multilingual-base. Consiste en una matriz lineal W de 64 x 768 entrenada por kkalyfo con la libreria GeoPres para proyectar embeddings de 768 dimensiones a 64 preservando las distancias euclideas por pares.
 
-GeoPres projection: Alibaba-NLP/gte-multilingual-base -> 64 dimensiones es un artefacto de reduccion de dimensionalidad publicado por el usuario kkalyfo. No es un modelo de lenguaje ni un encoder independiente: consiste en una matriz lineal `W` de 64 x 768 entrenada con la herramienta GeoPres para proyectar los embeddings de 768 dimensiones producidos por `Alibaba-NLP/gte-multilingual-base` a un espacio de 64 dimensiones, preservando las distancias euclideas por pares del espacio original.
+No es un modelo de lenguaje ni un encoder autonomo: el backbone GTE multilingual base esta congelado y no se incluye en el repositorio. Su utilidad practica es reducir 12 veces el coste de almacenamiento y de busqueda vectorial en bases de datos de embeddings (FAISS, pgvector, Qdrant, etc.) manteniendo la estructura geometrica del espacio original.
 
-El problema que aborda es el coste de almacenamiento y busqueda en sistemas de recuperacion vectorial: reducir un embedding de 768 a 64 dimensiones rebaja el espacio ocupado y el coste computacional de la busqueda por similitud en un orden de magnitud, manteniendo la geometria relativa de los vectores. El artefacto se apoya en el paper "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027) y en el paquete `geopres` disponible en PyPI.
-
-La relevancia es practica y acotada: el backbone original (gte-multilingual-base, un transformer encoder de aproximadamente 305 millones de parametros con ventana de 8192 tokens, propiedad de Alibaba-NLP) no se incluye en este repositorio y permanece congelado. El repositorio tiene un tamano de 0.0 GB, coherente con una unica matriz de proyeccion de 49 152 parametros (64 x 768).
+Es relevante porque permite aprovechar la calidad de un encoder multilingue ya entrenado sin reentrenar el backbone, aplicando una unica multiplicacion de matrices en inferencia. El paper asociado (EACL 2027) documenta el metodo de entrenamiento GeoPres.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proyeccion lineal post-hoc (matriz W de 64 x 768) sobre embeddings de un transformer encoder congelado |
-| Parametros totales | 49 152 (solo la matriz de proyeccion; el backbone no se incluye) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en este repositorio (heredada del backbone gte-multilingual-base: 8192 tokens) |
-| Tipos de cuantizacion | No disponible (la matriz se usa en el formato original; la cuantizacion afectaria al backbone) |
-| Idiomas soportados | No disponible en la ficha del repositorio; el backbone gte-multilingual-base es multilingue |
-| Licencia | No disponible |
-| Formato de pesos | No disponible explicitamente; se carga mediante `GeoPres.from_pretrained` y `Projection.from_pretrained` del paquete `geopres` |
+| Arquitectura | proyeccion lineal (matriz W 64 x 768) sobre backbone congelado Alibaba-NLP/gte-multilingual-base |
+| Parametros totales | matriz de 49.152 parametros (sin backbone); el backbone no se incluye |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende del backbone GTE multilingual base, no documentada aqui) |
+| Tipos de cuantizacion | no disponible (los pesos de la matriz se almacenan en float) |
+| Idiomas soportados | no disponible (herencia del backbone, no especificada en la ficha) |
+| Licencia | no disponible |
+| Formato de pesos | pesos propios de la libreria geopres (no safetensors ni GGUF; tamano del repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
+El componente entrenado es una transformacion lineal W de dimensiones 64 x 768 que actua sobre embeddings de 768 dimensiones producidos por Alibaba-NLP/gte-multilingual-base. El objetivo de entrenamiento de GeoPres es preservar las distancias euclideas por pares entre los embeddings originales y proyectados, es decir, una incrustacion casi isometrica al espacio reducido. No se especifican el numero de tokens, la composicion del dataset ni si hubo pasos de refinamiento adicionales en la informacion disponible.
 
-El artefacto es una transformacion lineal `W` de 64 x 768 entrenada con GeoPres para preservar las distancias euclideas por pares entre los embeddings de `Alibaba-NLP/gte-multilingual-base`. El backbone esta congelado y no forma parte del repositorio: la inferencia consiste en una unica multiplicacion de matrices sobre embeddings precalculados o calculados al vuelo por el encoder original.
-
-El entrenamiento se realizo sobre embeddings de gte-multilingual-base calculados con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento; el autor advierte explicitamente que la entrada debe respetar esa configuracion. No se detalla en la model card el numero de tokens, la composicion del dataset ni si hubo ajuste adicional mas alla del objetivo de preservacion de distancias. El metodo esta descrito en el paper "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027).
+La inferencia es una simple multiplicacion de matrices; no se ejecuta el backbone si el usuario ya dispone de los embeddings, lo que permite aplicar la proyeccion en pipelines externos (TEI, jobs por lotes, bases vectoriales). Es crucial que los embeddings de entrada se hayan calculado con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento de la proyeccion.
 
 ## Capacidades
-
-- Reduccion de dimensionalidad de embeddings: transforma vectores de 768 a 64 dimensiones mediante una multiplicacion matricial.
-- Preservacion de distancias euclideas por pares, lo que mantiene la utilidad de los embeddings para busqueda por similitud y clustering.
-- Dos modos de uso: codificacion completa (`GeoPres.from_pretrained` + `embed`) o proyeccion de embeddings ya existentes (`Projection.from_pretrained` + `project`), sin descargar el backbone en el segundo caso.
-- Integracion con embeddings generados por TEI, bases de datos vectoriales o trabajos por lotes, segun indica la model card.
-- No realiza generacion de texto, razonamiento, codigo ni tool calling: no es un modelo generativo.
-- No se documentan capacidades multilingues propias; estas dependen integramente del backbone gte-multilingual-base.
+- Reduccion de dimensionalidad de embeddings de 768 a 64 dimensiones.
+- Preservacion de distancias euclideas por pares, util para busqueda por similitud, clustering y visualizacion.
+- Modo doble: encodificar texto y reducir en un paso con la clase GeoPres, o proyectar embeddings ya calculados con la clase Projection.
+- No realiza generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni comportamiento de agente.
+- Capacidad multilingue potencialmente heredada del backbone GTE multilingual base, no documentada en esta ficha.
+- No dispone de modo thinking ni etiquetas think.
 
 ## Casos de uso
-
-- Indexacion vectorial a gran escala: proyectar embeddings de 768 a 64 dimensiones reduce el almacenamiento por vector en un factor de 12 y acelera la busqueda por similitud en bases de datos vectoriales, manteniendo la geometria relativa gracias al objetivo de preservacion de distancias.
-- Busqueda semantica en produccion con latencia ajustada: al sustituir la comparacion de vectores de 768 dimensiones por 64, el coste de la distancia coseno o euclidea por par disminuye de forma proporcional a la dimensionalidad.
-- Deduplicacion y clustering de documentos: la preservacion de distancias euclideas hace que los algoritmos de clustering (k-means, HDBSCAN) operen sobre un espacio mas compacto con resultados comparables al espacio original.
-- Sistemas RAG con presupuesto de memoria limitado: permite almacenar mas vectores por nodo en una base vectorial sin reentrenar el encoder, aplicando la proyeccion como paso posterior a la codificacion.
-- Proyeccion de embeddings ya existentes en pipelines batch: usando `Projection.from_pretrained` se pueden reducir lotes de embeddings precalculados sin volver a ejecutar el backbone, lo que abarata reprocesamientos masivos.
-- Prototipado y evaluacion rapida de recuperacion: al ser una unica multiplicacion matricial, permite comparar configuraciones de recuperacion con un coste computacional minimo antes de fijar el pipeline definitivo.
+- Busqueda semantica a escala: proyectar embeddings de 768 a 64 dimensiones reduce 12 veces el almacenamiento en un indice vectorial y acelera la distancia coseno o euclidea en la busqueda.
+- Deduplicacion de documentos: comparar documentos mediante embeddings proyectados para detectar duplicados o cuasi duplicados con menor coste de memoria.
+- RAG en produccion: sustituir el embedding completo de GTE multilingual por su version de 64 dimensiones en la rama de recuperacion, manteniendo la recuperacion de fragmentos relevantes con menor huella.
+- Clustering y topic modeling: agrupar corpus grandes con KMeans o HDBSCAN sobre embeddings de 64 dimensiones, con tiempos y memoria reducidos.
+- Pipelines offline de reevaluacion: recibir embeddings ya generados por otro servicio (TEI, base vectorial) y reposicionarlos al vuelo sin descargar el backbone.
+- Recomendacion por similitud de contenido: indexar articulos o items en un motor vectorial con vectores compactos para recomendaciones en tiempo real.
+- Visualizacion exploratoria: usar la proyeccion como paso previo a UMAP o t-SNE para analizar colecciones de texto en dashboards.
+- Evaluacion de calidad de embeddings: medir la perdida de rendimiento introducida por la reduccion en tareas de recuperacion o clasificacion antes de adoptar la version de 64 dimensiones.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- La proyeccion en si requiere unicamente memoria para una matriz de 64 x 768 (49 152 parametros, menos de 1 MB en precision completa) y puede ejecutarse en CPU.
-- El coste real de inferencia recae en el backbone gte-multilingual-base (aproximadamente 305 millones de parametros), que no se incluye en este repositorio y debe obtenerse por separado.
-- Para el backbone, una GPU consumer como una RTX 4090 (24 GB) es suficiente en FP16; tambien cabe en GPUs de 8-12 GB con cuantizacion o en CPU con latencia mayor.
-- Para despliegue del backbone se puede usar TEI (Text Embeddings Inference), vLLM con soporte de embeddings, o el propio pipeline de `sentence-transformers`; la proyeccion se aplica despues con el paquete `geopres`.
-- No se dispone de datos de latencia ni throughput medidos para la proyeccion ni para el pipeline completo.
-- Si solo se proyectan embeddings ya calculados, no se requiere GPU: la operacion es una multiplicacion de matrices de coste despreciable.
+- VRAM estimada para inferencia: despreciable; la matriz ocupa unos 49.152 parametros (menos de 0,2 MB en float32) y la proyeccion es una multiplicacion de matrices.
+- GPU recomendadas: no requiere GPU; funciona en CPU sin problema. Para lotes grandes conviene usar GPU, y cualquier tarjeta consumer (RTX 3060, RTX 4090) es sobrada.
+- Cabe en cualquier consumer GPU y en CPU.
+- Opciones de despliegue: la libreria geopres (`pip install geopres`), integrable en servicios que usen embeddings de GTE multilingual base como TEI o bases vectoriales. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; dependen del volumen de embeddings y del hardware.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Dimension de salida | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| geopres-gte-multilingual-base-64 (este) | Proyeccion lineal post-hoc | 64 | 49 152 (matriz) | Heredado del backbone | No disponible | Hugging Face, 51 descargas |
-| Alibaba-NLP/gte-multilingual-base | Encoder de embeddings | 768 | ~305 M | 8192 tokens | No disponible en esta ficha | Hugging Face (backbone original) |
-| PCA post-hoc sobre embeddings | Reduccion lineal clasica | Configurable | Ninguno (se ajusta por datos) | No aplica | No aplica | Implementacion propia |
-| Matryoshka Representation Learning (adaptaciones) | Embeddings truncables entrenados | 64-768 | Depende del modelo base | Depende del modelo base | Depende del modelo base | Requiere reentrenamiento del encoder |
-
-La diferencia clave frente a PCA es que GeoPres optimiza explicitamente la preservacion de distancias euclideas por pares en lugar de la varianza explicada. Frente a Matryoshka, la ventaja es que no requiere reentrenar el encoder: se aplica a posteriori sobre embeddings existentes.
+| Modelo | Tipo | Dimension de salida | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| kkalyfo/geopres-gte-multilingual-base-64 | proyeccion lineal sobre GTE multilingual base | 64 | no disponible | no disponible | reduccion 768 -> 64 preservando distancias |
+| Alibaba-NLP/gte-multilingual-base (backbone) | encoder de texto | 768 | no disponible | no disponible | modelo original que genera los embeddings |
+| PCA o reduccion lineal generica | reduccion estadistica | configurable | no aplica | segun implementacion | no optimiza explicitamente distancias por pares |
+| Otros modelos de embeddings compactos (p. ej. MiniLM o paraphrase-multilingual-minilm) | encoder entrenado desde cero | 384 | no disponible | no disponible | entrenamiento completo, no posproyeccion |
 
 ## Limitaciones y advertencias
-
-- El artefacto solo es valido para embeddings de `Alibaba-NLP/gte-multilingual-base` calculados con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento; cualquier desviacion invalida la proyeccion.
-- No es un modelo autonomo: sin el backbone no puede codificar texto desde cero.
-- La licencia no esta declarada en el repositorio, lo que impide confirmar si el uso comercial esta permitido; conviene verificar la licencia del backbone original por separado.
-- La reduccion a 64 dimensiones implica una perdida de informacion inevitable; no se documentan metricas de recuperacion (recall@k, nDCG) que cuantifiquen esa perdida.
-- El repositorio tiene 51 descargas y 0 likes, y fue creado en noviembre de 2026; no hay evidencia de validacion independiente ni de uso en produccion.
-- No se documentan sesgos especificos del artefacto; los sesgos heredados del backbone gte-multilingual-base no se corrigen con la proyeccion.
-- El riesgo de alucinacion no aplica directamente al no ser un modelo generativo, pero la proyeccion puede degradar la calidad de recuperacion si los embeddings de entrada no siguen la configuracion esperada.
+- No es un modelo autonomo: requiere embeddings de Alibaba-NLP/gte-multilingual-base generados con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento.
+- La licencia no esta declarada en la informacion disponible; no asumir uso comercial sin verificarla.
+- Los idiomas soportados no estan documentados; dependen del backbone y de lo evaluado en el paper.
+- La cuantizacion de la matriz no se especifica; conviene mantener los pesos en float para no degradar la preservacion de distancias.
+- Riesgo de alucinacion no aplica (no genera texto).
+- La preservacion de distancias es aproximada; pueden producirse perdidas en tareas de recuperacion de precision alta, por lo que se recomienda evaluar con el corpus propio.
+- El repositorio tiene muy poca adopcion (34 descargas, 0 likes) y creado recientemente; conviene revisar el codigo y el paper antes de adoptarlo en produccion.
+- El paper asociado es de EACL 2027; su disponibilidad en el repositorio arXiv debe complementarse con el enlace en la ficha.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/kkalyfo/geopres-gte-multilingual-base-64
-- Backbone original: https://huggingface.co/Alibaba-NLP/gte-multilingual-base
-- Paper (EACL 2027): https://openreview.net/forum?id=vAWo3CIzqp
+- Hugging Face: https://huggingface.co/kkalyfo/geopres-gte-multilingual-base-64
+- Paper: https://arxiv.org/abs/2612.29450
 - Codigo: https://github.com/konstantinoskalyfommatos/geopres
-- Paquete PyPI: https://pypi.org/project/geopres/
+- Paquete: https://pypi.org/project/geopres/
+- Backbone: https://huggingface.co/Alibaba-NLP/gte-multilingual-base

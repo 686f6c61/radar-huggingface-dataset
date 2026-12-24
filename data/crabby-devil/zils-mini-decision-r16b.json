@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "santa-paws/zils-mini-decision-r16b",
+  "renamed_at": "2026-12-24T07:56:01.642Z",
   "benchmarks": [],
   "sources": []
 }

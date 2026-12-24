@@ -2,104 +2,112 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-LocalSpark-FLARE es un paquete de runtime firmado para Hyperflare (Flare) v0.7.7 que acompaña al modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral AI (revisión `9cd610c3`) con la técnica LocalSpark Mode B: un predictor multi-token (MTP) de ventana local de 256 tokens y un puente de atención cruzada `GlobalKVTap` pre-atención. El modelo base es un transformer híbrido MoE de 95.000 millones de parámetros totales con 7.000 millones activos por token, que combina bloques Gated DeltaProduct, NoPE Sparse MQA y Shortcut Latent MoE con 512 expertos enrutados en MXFP4 y un experto compartido en MXFP8.
+LocalSpark-FLARE es un paquete de ejecución preparado y firmado para el runtime Hyperflare (Flare) v0.7.7 sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral AI (revisión `9cd610c3`). Lo publica el usuario `brandonmusic` y su propósito no es entrenar un modelo nuevo, sino aplicar un adaptador de decodificación especulativa («LocalSpark Mode B») sobre el predictor multi-token (`mtp_layers.0`) del checkpoint original, dejando los 40 bloques del transformer objetivo, el codificador de visión Pixtral, el tokenizador y la `lm_head` completamente congelados.
 
-El paquete está pensado para decodificación especulativa con verificación exacta: todos los tokens borrador propuestos por `mtp_layers.0` se verifican en paralelo contra el modelo objetivo congelado mediante muestreo de rechazo con vocabulario paralelo entre rangos, preservando la distribución exacta del modelo objetivo en los valores por defecto de Mistral (`temperature=1.0`, `top_p=1.0`, `top_k=-1`, `min_p=0.005`). La innovación clave es que solo se modifica el predictor MTP de una capa, manteniendo el resto del modelo, el codificador de visión Pixtral, el tokenizador y el `lm_head` completamente congelados.
+El modelo base es un transformer híbrido MoE de 95 B de parámetros totales con ~7 B activos, que combina 32 bloques Gated DeltaProduct y 8 bloques NoPE Sparse MQA, con 28 bloques Shortcut Latent MoE (512 expertos enrutados en MXFP4 y 1 experto compartido en MXFP8) y 4 FFN densas MXFP8 con ReLU al cuadrado. Es relevante ahora porque demuestra decodificación especulativa exacta (sin sesgo en la distribución del objetivo) en GPUs Blackwell SM120 con paralelismo tensorial de 2 vías, ampliando la capacidad de KV viva un 22,15 % respecto a la profundidad nativa 7.
 
-Su relevancia radica en que amplía la capacidad de contexto efectiva en GPUs SM120 (RTX PRO 6000 Blackwell, 96 GiB) en tensor-parallel de dos GPUs, pasando de 10,2 millones a 12,47 millones de tokens de KV viva, y reduce la latencia por grafo entre 59 y 318 microsegundos en los grafos dominantes de batch y anchura. No obstante, el formato es propietario de Flare: Transformers, vLLM, SGLang y llama.cpp no pueden cargarlo.
+El paquete incluye pesos preparados, kernels CUDA/Triton compilados para SM120 y grafos de ejecución capturados (59 por rango, 118 en total). No es cargable por Transformers, vLLM, SGLang ni llama.cpp: requiere exclusivamente el runtime nativo en Rust de NVIDIA Hyperflare.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE (32 bloques Gated DeltaProduct + 8 NoPE Sparse MQA; 28 Shortcut Latent MoE con 512 expertos enrutados MXFP4 + 1 experto compartido MXFP8; 4 FFN densas MXFP8 con ReLU al cuadrado) |
-| Parametros totales | 95B (modelo base NemoChonk-Nano-95B-A7B-Preview) |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | Hasta 12.468.224 tokens de KV viva en TP2 SM120 (194.816 paginas), frente a 10.207.232 tokens nativos |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (experto compartido, FFN densas, cabecera draft), FP8 E4M3 block-128 (KV del objetivo), BF16 (ring buffer MTP) |
+| Arquitectura | Transformer híbrido MoE: 40 bloques (32 Gated DeltaProduct + 8 NoPE Sparse MQA), 28 Shortcut Latent MoE + 4 FFN densas; codificador de visión Pixtral |
+| Parametros totales | 95 B (modelo base NemoChonk-Nano-95B-A7B-Preview) |
+| Parametros activos | ~7 B (A7B) |
+| Longitud de contexto | No disponible de forma explícita; la tabla KV viva en TP2 SM120 soporta 12.468.224 tokens agregados (194.816 páginas) |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (experto compartido, FFN densas, cabeza draft, GDP), FP8 E4M3 block-128 (KV del bloque 22), BF16 (ring buffer local del MTP) |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Paquete de runtime Hyperflare/Flare firmado (no safetensors, no GGUF) |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (etiquetada como `other`) |
+| Formato de pesos | Paquete propietario de Hyperflare/Flare (no safetensors ni GGUF estándar); repo de 63,4 GB |
+| Contexto local del MTP | Ventana local `W=256` con ring buffer NoPE en BF16 |
+| Tokens draft por ronda | 7 (`--mtp-draft-tokens 7`) |
+| Hardware objetivo | 2x NVIDIA RTX PRO 6000 Blackwell (`gb202`, SM120, 96 GiB), TP2 |
+| Runtime | NVIDIA Hyperflare v0.7.7 (Rust), commit `7ed1f90e` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base consta de 40 bloques de transformer fusionados: 32 bloques Gated DeltaProduct y 8 bloques NoPE Sparse MQA (atención dispersa sin codificación posicional). De ellos, 28 son Shortcut Latent MoE con 512 expertos enrutados cuantizados en MXFP4 más un experto compartido en MXFP8, y 4 son FFN densas MXFP8 con activación ReLU al cuadrado. El codificador de visión es Pixtral y el pipeline es `image-text-to-text`.
+El modelo base mantiene íntegros los 40 bloques fusionados del transformer objetivo: 32 bloques Gated DeltaProduct (capa híbrida de atención lineal/SSM) y 8 bloques NoPE Sparse MQA (atención dispersa con indexado DSA), repartidos en 28 bloques Shortcut Latent MoE con 512 expertos enrutados empaquetados en MXFP4 más 1 experto compartido en MXFP8, y 4 FFN densas MXFP8 con ReLU al cuadrado. En ramificación MoE, los 512 expertos deciden sobre el residuo del shortcut antes de la atención, detalle que condiciona la colocación del adaptador.
 
-LocalSpark Mode B modifica únicamente `mtp_layers.0` con dos mecanismos. El primero es `GlobalKVTap` pre-atención: un puente de atención cruzada de solo lectura con 7 tensores, 3.673.360 parámetros y 7,01 MiB por rango, con 16 cabezas de consulta NoPE, cuellos de botella de rango 256 en consulta y salida, y un sumidero virtual aprendido. Se inyecta tras `mtp_linear` y antes de `attention_norm` y `shortcut_moe_pre_norm`, leyendo la KV NoPE FP8 E4M3 block-128 congelada del bloque 22 del objetivo (`layers.39`, 57,5 % de profundidad) en los índices DSA top-2048 del bloque 36 (`layers.64`, 92,5 % de profundidad), persistidos por secuencia en almacenamiento de continuación (+8.192 B por fila). La colocación pre-atención multiplica por 5,66 la ganancia de aceptación en contexto largo frente a la colocación `post_ffn` en ablaciones con H100.
+LocalSpark Mode B añade dos mecanismos al predictor multi-token de una sola capa (`mtp_layers.0`). Primero, `GlobalKVTap`, un puente de atención cruzada de solo lectura con 7 tensores y 3.673.360 parámetros (7,01 MiB por rango), 16 cabezas de consulta NoPE, cuellos de botella de rango 256 y un sumidero virtual aprendido, inyectado tras `mtp_linear` y antes de `attention_norm` y `shortcut_moe_pre_norm`. Lee la KV NoPE congelada del bloque 22 (`layers.39`, 57,5 % de profundidad) desde los índices top-2048 DSA del bloque 36 (`layers.64`, 92,5 %), persistidos en almacenamiento de continuación (+8.192 B por fila), sin añadir VRAM de KV paginada ni tráfico AllReduce extra. Segundo, un ring buffer local de 256 tokens con búfer de borrador seguro (`draft_lag=1`), que sustituye las cachés KV BF16 paginadas y las 7 exploraciones del indexador DSA por ronda, elimina 2,38 MiB por rango de pesos del indexador y reduce la página KV especulativa de 411.904 B a 337.920 B (-17,96 %).
 
-El segundo mecanismo es un ring buffer MTP de ventana local `W=256`: sustituye las cachés KV MTP paginadas de contexto completo en BF16 y los 7 escaneos del indexador DSA por borrador por un buffer circular de continuación NoPE BF16 de 256 tokens por petición, invariante a permutaciones, con scratch de borrador seguro ante rollback (`draft_lag=1`). Elimina 2,38 MiB por rango de pesos del indexador de borrador y reduce el tamaño de página KV especulativa de 411.904 B a 337.920 B (−73.984 B por página, −17,96 %).
-
-El entrenamiento del paquete incluyó captura de rollouts on-policy con 31.605 prompts y aproximadamente 131 millones de tokens, inicialización en caliente del decodificador de valores del bloque 22, ablaciones de colocación de 8 brazos y evaluación en retenido, todo ello con cómputo donado por Lambda Labs en 8 GPU NVIDIA H100 80GB SXM5.
+Los tokens propuestos se verifican en paralelo por el modelo objetivo sin modificar mediante muestreo de rechazo con paralelismo de vocabulario, preservando la distribución exacta del objetivo con los valores por defecto de Mistral (`temperature=1.0`, `top_p=1.0`, `top_k=-1`, `min_p=0.005`). El cómputo de entrenamiento y evaluación (8x NVIDIA H100 80GB SXM5) fue donado por Lambda Inc.; la captura de rollouts on-policy abarcó 31.605 prompts y ~131 M tokens. No se indica recuento total de tokens de preentrenamiento ni detalles de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal imagen-texto a texto mediante el codificador de visión Pixtral.
-- Decodificación especulativa con verificación exacta de la distribución objetivo (hasta 7 tokens borrador por ronda con `--mtp-draft-tokens 7`).
-- Razonamiento en contexto largo gracias a la ventana efectiva de más de 12 millones de tokens en TP2 SM120.
-- Verificación adaptativa (`--mtp-adaptive-verification`) para ajustar el número de tokens borrador.
-- Ejecución nativa en Rust sin Python y sin compilación en tiempo de ejecución, con carga desde NVMe en aproximadamente 20,1 segundos.
-- Grafos de ejecución capturados: 59 grafos por rango y 118 grafos subidos en total.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes o modo de razonamiento explícito.
+- Generación de texto y conversación multi-turno (etiqueta `conversational`).
+- Entrada de imagen y texto (`pipeline_tag: image-text-to-text`) mediante el codificador de visión Pixtral.
+- Razonamiento y atención de contexto largo apoyados en el indexado DSA disperso y el puente `GlobalKVTap`.
+- Decodificación especulativa exacta con 7 tokens draft por ronda y verificación adaptativa (`--mtp-adaptive-verification`).
+- Capacidad de contexto útil ampliada a 12.468.224 tokens agregados en TP2 sobre SM120.
+- Ejecución sin Python y sin compilación en tiempo de ejecución (carga estimada de ~20,1 s desde NVMe).
+- Soporte de `tool calling` / agentes: no disponible en la información proporcionada.
+- Capacidad de audio: no disponible.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Atención al cliente automatizada con conversaciones multi-turno muy largas: el ring buffer de 256 tokens y la ventana efectiva de 12,47 millones de tokens permiten mantener historiales extensos sin reindexar el contexto completo en cada ronda.
-- Servicio de inferencia especulativa de baja latencia en estaciones de trabajo Blackwell: el paquete está preparado para TP2 sobre dos RTX PRO 6000 con grafos capturados y carga directa en GPU, reduciendo la latencia por grafo entre 59 y 318 microsegundos.
-- Procesamiento de documentos e imágenes a gran escala: el pipeline `image-text-to-text` con Pixtral permite extraer y razonar sobre contenido visual junto con texto largo en la misma ventana.
-- Evaluación comparativa de técnicas de decodificación especulativa: el paquete incluye metadatos firmados y resultados medidos frente al checkpoint nativo, útil como referencia reproducible en experimentos de MTP.
-- Despliegue en entornos con restricciones de memoria KV: la reducción de página KV del 17,96 % y el aumento del 22,15 % de capacidad viva permiten atender más secuencias concurrentes en el mismo hardware.
-- Investigación sobre atención cruzada en modelos MoE: la colocación pre-atención del `GlobalKVTap` demuestra cómo inyectar contexto recuperado antes de que los 512 expertos enrutados decidan su rama.
+- Atención al cliente automatizada con historiales largos: el modelo puede sostener conversaciones multi-turno sobre documentos extensos porque la tabla KV viva en TP2 alcanza 12,47 M de tokens, con la ventana local de 256 tokens del MTP evitando el coste de reescaneo del indexador en cada ronda.
+- Asistente sobre documentación técnica con imágenes: al aceptar entrada image-text-to-text (Pixtral), permite consultar diagramas, capturas de pantalla o planos junto a texto en una misma conversación.
+- Generación de código asistida en IDE: el paquete de decodificación especulativa está pensado para reducir la latencia por token en entornos interactivos de baja concurrencia, donde la ventaja del borrador de 7 tokens se maximiza.
+- Procesamiento de informes regulatorios o financieros con contexto muy largo: el indexado DSA disperso y el puente `GlobalKVTap` que lee el bloque 22 en el 57,5 % de profundidad facilitan la recuperación de información lejana durante la generación.
+- Despliegue on-premise en estaciones de trabajo Blackwell: con dos RTX PRO 6000 de 96 GiB a 450 W y TP2 se obtiene una configuración de inferencia autoalojada sin dependencia de APIs externas, con arranque de ~20 s y cero Python.
+- Investigación en decodificación especulativa: el repositorio publica datasets JSON verificados, ablaciones de 8 brazos y datos de `lil-bench`, lo que sirve para reproducir y comparar técnicas de draft multi-token en MoE.
+- Inferencia de baja latencia con requisitos de fidelidad: el muestreo de rechazo exacto garantiza la misma distribución que el modelo objetivo, adecuado cuando no se puede aceptar degradación estocástica por usar especulación.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en hardware idéntico (2 GPU NVIDIA RTX PRO 6000 Blackwell Workstation Edition a 450 W, Hyperflare v0.7.7, MXFP8 GDP, cabecera draft MXFP8, `--mtp-adaptive-verification`, valores por defecto `T=1.0`, `min_p=0.005`):
+El autor publica una comparación medida en vivo sobre `2x` NVIDIA RTX PRO 6000 Blackwell Workstation Edition a 450 W con Hyperflare v0.7.7, GDP MXFP8, cabeza draft MXFP8, `--mtp-adaptive-verification` y valores por defecto `T=1.0`, `min_p=0.005`:
 
-| Comparativa | Resultado |
+| Comparación | Resultado declarado |
 |---|---|
-| LocalSpark Mode B (`mode_b_d7`) frente a nativo profundidad 7 (`stock_d7`) | Mejora en 11 de 11 celdas de `lil-bench standard/1` |
-| LocalSpark Mode B frente a nativo profundidad 3 (`stock_d3`) | Mejora en 10 de 11 celdas |
-| Reducción de latencia GPU SM120 por grafo | Entre 59 y 318 microsegundos en los grafos dominantes de batch y anchura |
-| `b1_w2` | −59,2 microsegundos |
-| `b1_w4` | −317,9 microsegundos |
-| `b1_w8` | −15 microsegundos (dato truncado en la información disponible) |
-| Capacidad KV viva TP2 SM120 | 12.468.224 tokens (194.816 páginas) frente a 10.207.232 tokens (159.488 páginas), +22,15 % |
-| Comparación con `jcartu/WARMIND` | +23,39 % sobre 10,10 millones de tokens |
-| Ganancia de aceptación en contexto largo de `pre_attn` frente a `post_ffn` | 5,66 veces en ablación con H100 |
+| LocalSpark Mode B (profundidad 7) vs profundidad nativa 7 | Victoria en 11/11 celdas de `lil-bench standard/1` |
+| LocalSpark Mode B (profundidad 7) vs profundidad nativa 3 | Victoria en 10/11 celdas de `lil-bench standard/1` |
+| Errores de servidor y bucles de repetición en las 4 ramas | 0 y 0 |
+| Colocación `pre_attn` vs `post_ffn` (ablación H100) | Ganancia de aceptación en contexto largo de 5,66x |
+| Capacidad KV viva TP2 SM120 | 10.207.232 tokens (159.488 páginas) nativa profundidad 7 -> 12.468.224 tokens (194.816 páginas) |
+| Capacidad KV vs `jcartu/WARMIND` | +23,39 % (12,47 M frente a 10,10 M) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado en la información disponible cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia absolutos (tokens/s) para este paquete.
 
 ## Requisitos de hardware
 
-- VRAM: el paquete está diseñado para dos GPU con 96 GiB cada una (NVIDIA RTX PRO 6000 Blackwell, `gb202`, SM120). No se especifica el consumo de VRAM para otras configuraciones.
-- GPU recomendadas: 2x NVIDIA RTX PRO 6000 Blackwell Workstation Edition en tensor-parallel TP2. El entrenamiento y las ablaciones se realizaron en 8x NVIDIA H100 80GB SXM5.
-- GPU de consumo: no cabe en GPU de consumo convencionales por el tamaño de 95B parámetros totales y la exigencia de kernels SM120 compilados.
-- Opciones de despliegue: exclusivamente el runtime nativo Hyperflare/Flare (`NVIDIA/hyperflare-inference`). Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato.
-- Latencia y throughput: carga desde NVMe en aproximadamente 20,1 segundos; reducción de latencia por grafo de 59 a 318 microsegundos frente al checkpoint nativo en los grafos dominantes. No se proporcionan cifras absolutas de throughput en tokens por segundo.
+- VRAM: el paquete está dimensionado para 2x NVIDIA RTX PRO 6000 Blackwell (gb202, SM120) de 96 GiB cada una, en configuración TP2. El repo pesa 63,4 GB, por lo que no cabe en una GPU de consumo.
+- No cabe en GPU de consumo (RTX 4090, 3090, etc.) ni en GPU de 24-48 GB; no hay cuantizaciones GGUF ni formato alternativo publicado.
+- GPUs compatibles: exclusivamente familias con SM120 (Blackwell RTX PRO / gb202) según los kernels compilados del paquete. No se indica compatibilidad con H100/A100 en inferencia (estas solo se usaron para entrenamiento y ablaciones).
+- Despliegue: solo runtime NVIDIA Hyperflare v0.7.7 (`NVIDIA/hyperflare-inference`). Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato.
+- Carga: ~20,1 segundos desde NVMe, sin Python ni compilación en tiempo de ejecución.
+- Grafos capturados: 59 por rango, 118 en total.
+- Latencia y throughput absolutos: no disponibles. Solo se informan mejoras relativas de aceptación y capacidad KV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-LocalSpark-FLARE | 95B totales / 7B activos | Hasta 12,47M tokens KV en TP2 SM120 | mistral-5-ecosystem-open-weight-license | Paquete Flare firmado en Hugging Face |
-| NemoChonk-Nano-95B-A7B-Preview (nativo) | 95B totales / 7B activos | 10,21M tokens KV en TP2 SM120 | mistral-5-ecosystem-open-weight-license | Checkpoint base de Mistral AI |
-| `jcartu/WARMIND` | No disponible | 10,10M tokens | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LocalSpark-FLARE (este) | 95 B totales / ~7 B activos | Hasta 12,47 M tokens agregados en KV TP2 | 11/11 celdas vs nativo d7 en `lil-bench standard/1` | mistral-5-ecosystem-open-weight-license | Solo Hyperflare, SM120, TP2 |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 95 B / ~7 B activos | No disponible | Línea base con profundidad especulativa nativa 3 y 7 | Misma licencia | Mismo formato base |
+| `jcartu/WARMIND` | No disponible | ~10,10 M tokens en KV TP2 | -23,39 % de capacidad KV frente a este paquete | No disponible | No disponible |
+| Alternativas fuera de Hyperflare (vLLM/llama.cpp) | No disponibles | No disponible | No aplicable: no cargan este formato | No disponible | No disponible |
+
+La comparación cuantitativa disponible se limita al modelo base y a la variante `jcartu/WARMIND`; no se han encontrado alternativas de la misma categoría con datos publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato de pesos es propietario de Flare: no es compatible con Transformers, vLLM, SGLang ni llama.cpp, lo que limita su portabilidad.
-- Requiere kernels CUDA/Triton compilados para SM120 y grafos de ejecución capturados; no funciona en arquitecturas GPU distintas sin reconstrucción.
-- La licencia `mistral-5-ecosystem-open-weight-license` impone restricciones de uso comercial que deben revisarse en `LICENSE.md` antes de desplegar en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0,0 GB, lo que sugiere que los pesos pueden no estar publicados todavía (la model card indica que la firma y la subida a `gb202` estaban en progreso).
-- No se documentan idiomas soportados ni evaluaciones de sesgo o alucinación.
-- El contexto máximo de 12,47 millones de tokens está medido en una configuración concreta (TP2 SM120, 194.816 páginas); en otros entornos la capacidad será menor.
-- La información disponible está parcialmente truncada (por ejemplo, el dato de latencia para `b1_w8`), por lo que algunas cifras de rendimiento pueden estar incompletas.
+- El modelo solo se ejecuta en Hyperflare v0.7.7 sobre SM120 (gb202) con TP2; no hay ruta documentada para vLLM, SGLang, llama.cpp ni Transformers, lo que bloquearía gran parte de las infraestructuras estándar.
+- El formato de pesos es propietario y está firmado con metadatos criptográficos (`core_sha256`, 90 compañeros verificados); cualquier manipulación rompe la validación.
+- El paquete está verificado con un `commit` y una revisión concretos del modelo base (`9cd610c3`); cambios posteriores del upstream exigen regenerar el paquete.
+- Licencia `mistral-5-ecosystem-open-weight-license` (campo `other`): hay que revisar `LICENSE.md` antes de uso comercial, ya que no es una licencia abierta estándar.
+- Idiomas soportados no documentados: no se puede asumir cobertura multilingüe sin validación propia.
+- Todas las métricas de aceptación se han medido en un único hardware (2x RTX PRO 6000 a 450 W); en otras configuraciones SM120 el comportamiento puede variar.
+- Los datos publicados no incluyen evaluación de seguridad, sesgos ni tasas de alucinación; esta ficha no puede confirmarlos.
+- Con cero descargas y un único «like» en el momento de la consulta, el paquete carece de validación comunitaria amplia: conviene probarlo en staging antes de producción.
+- Los resultados de `lil-bench` provienen del propio autor; no hay replicación independiente publicada en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE
+- Repositorio Hugging Face: https://huggingface.co/brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio técnico: https://github.com/brandonmmusic-max/LocalSpark
-- Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Recetas Hyperflare: https://github.com/local-inference-lab/hyperflare-recipes
-- Pull request de integración: https://github.com/local-inference-lab/hyperflare-recipes/pull/582
-- Lambda Labs: https://lambda.ai
+- Documentación técnica y datasets: https://github.com/brandonmmusic-max/LocalSpark
+- Pull request de recetas: https://github.com/local-inference-lab/hyperflare-recipes/pull/582
+- Runtime Hyperflare (referencia): https://github.com/NVIDIA/hyperflare-inference
+- Cómputo donado: https://lambda.ai

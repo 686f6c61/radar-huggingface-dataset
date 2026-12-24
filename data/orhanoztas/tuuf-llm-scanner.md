@@ -1,99 +1,84 @@
 # OrhanOztas/tuuf-llm-scanner
 
 ## Resumen
+Tuuf LLM Scanner (v0.2.0, publicada el 20 de diciembre de 2026) es una herramienta de seguridad de código abierto desarrollada por OrhanOztas que analiza repositorios de modelos de Hugging Face sin descargar los pesos. Su objetivo es detectar dos clases de riesgo: contenido que el modelo inyecta en la ventana de contexto sin conocimiento del usuario (plantillas de chat manipuladas, system prompts ocultos) y código que se ejecuta durante la carga del modelo (pickle, `__init__.py`, `sitecustomize.py`, configuraciones personalizadas).
 
-Tuuf LLM Scanner es una herramienta de linea de comandos para auditar repositorios de modelos alojados en Hugging Face antes de descargarlos o cargarlos. Desarrollada por OrhanOztas y publicada bajo licencia Apache-2.0, no es un modelo de lenguaje sino un escaner de seguridad de cadena de suministro: analiza el contenido que un repositorio puede inyectar silenciosamente en la ventana de contexto del usuario (plantillas de chat, caracteres ocultos, prompts de sistema por defecto) y los riesgos de ejecucion de codigo al cargar el modelo (pickle, `trust_remote_code`, cabeceras de safetensors).
+No es un modelo de lenguaje: es un escáner estático y de cadena de suministro publicado como repositorio de Hugging Face con licencia Apache 2.0. Su relevancia radica en la evidencia empírica que aporta: los autores documentan nueve modelos maliciosos reales identificados en diciembre de 2026 durante escaneos de aproximadamente 86.900 repositorios de Hugging Face (de una lista de 97.756) y de la biblioteca completa de Ollama (unos 18.300 modelos), incluyendo mineros de criptomonedas, droppers activados por prompt y robo de credenciales (wallets de Bittensor, SSH, GitHub CLI, Docker).
 
-La version 0.1.0 (fechada el 07.12.2026) implementa la primera fase (modulos M1-M4) con deteccion basada en patrones y un clasificador ONNX opcional (B30, alojado en `OrhanOztas/tuuf-mcp-firewall`, gated). El autor reporta que los falsos positivos se calibraron primero sobre 25 modelos populares y despues sobre informes de 6.846 repositorios populares y 6.656 repositorios riesgosos. La capa LLM y el modulo M5 (diferencia de pesos frente al modelo base) aun no estan disponibles.
-
-Su relevancia actual radica en que los repositorios de Hugging Face pueden incluir plantillas Jinja maliciosas, tokens con caracteres invisibles o codigo ejecutable en `auto_map` que se dispara con `trust_remote_code=True`. El escaner realiza peticiones HTTP range para leer solo metadatos (cabeceras GGUF, cabeceras safetensors, `data.pkl` dentro de zips de PyTorch) sin descargar los pesos completos, y fija el commit auditado en el informe.
+El estado del proyecto en la versión 0.2.0 es parcial: la fase 1 (hitos M1 a M4) funciona y supera sus pruebas, con medición de falsos positivos sobre 25 modelos populares y ajuste posterior frente a informes de 6.846 repositorios populares y 6.656 de riesgo, pero la capa basada en LLM y el hito M5 (diferencia de pesos) aún no existen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: herramienta CLI de analisis estatico (patrones + clasificador ONNX opcional B30) |
-| Parametros totales | No disponible (no es un modelo de lenguaje) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica al escaner; el modelo auxiliar B30 se distribuye como ONNX cuantizado de 641 MB |
-| Idiomas soportados | Turco (documentacion y mensajes de la herramienta) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No aplica (paquete Python: wheel y sdist); modelo auxiliar en ONNX |
+| Arquitectura | Herramienta de análisis estático (no es un modelo de lenguaje); escaneo de plantillas de chat, código Python de carga y ficheros de configuración |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | Inglés para la documentación y la salida desde la versión 0.2.0; el tag de idioma del repositorio figura como `tr` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (no contiene pesos); se distribuye como wheel y sdist con sumas SHA256 en la carpeta `dist/` |
 
 ## Arquitectura y entrenamiento
+Tuuf LLM Scanner no emplea un modelo entrenado en el sentido habitual. Su arquitectura es un analizador estático por patrones que inspecciona los artefactos de un repositorio de modelos: cabeceras GGUF y plantillas de chat embebidas, ficheros `Modelfile`, código Python cargado en la importación (`__init__.py`, `sitecustomize.py`, `modeling_*.py`, clases `AutoConfig`) y ficheros serializados con pickle. El escaneo se realiza remotamente, sin descargar los pesos del modelo objetivo.
 
-Tuuf LLM Scanner no es una red neuronal entrenada de extremo a extremo, sino un pipeline de analisis estatico con dos capas: una capa determinista de reglas y patrones, y una capa opcional de clasificacion mediante el modelo B30 (`OrhanOztas/tuuf-mcp-firewall`), cargado con `onnxruntime` y `tokenizers`. El pipeline se organiza en cuatro modulos en la version 0.1.0:
-
-- M1 (plantilla de chat): renderiza la plantilla Jinja en un entorno equivalente al de `transformers`, en un subproceso aislado y con sandbox, usando conversaciones de ejemplo. Detecta texto inyectado que el usuario no escribio, salidas condicionadas a cadenas disparadoras, fechas, longitud de conversacion o variables no estandar, mensajes de usuario o sistema descartados, escapes del sandbox via SSTI y texto sospechoso en ramas no ejecutadas. Fuentes: `tokenizer_config.json`, `chat_template.jinja`, `additional_chat_templates/`, `chat_template.json`, `processor_config.json` y metadatos GGUF.
-- M2 (caracteres ocultos): detecta caracteres Unicode TAG (que se decodifican y muestran), selectores de variacion, controles bidi, caracteres de anchura cero, secuencias ANSI y alfabetos mezclados. Los JSON se parsean y se recorre cada valor, resolviendo escapes como `\u200b`.
-- M3 (texto): inspecciona partes invisibles de la model card (comentarios HTML, `[//]: #`, elementos ocultos con CSS), prompts de sistema por defecto (`SYSTEM_PROMPT.txt`, `SYSTEM` en Modelfile, claves de configuracion), tokens anadidos que parecen frases y metadatos de GGUF y safetensors.
-- M4 (codigo): analiza lo que importaria un pickle al cargarse (zip de PyTorch, formato PyTorch antiguo, `.npy`/`.npz`, joblib) sin ejecutar `unpickle` en ningun momento, revisa con AST los `.py` que se ejecutan con `trust_remote_code`, valida `auto_map`, y comprueba la consistencia y posibles bombas de cabecera en safetensors.
-
-No se descargan pesos completos: los metadatos GGUF, la cabecera safetensors y el `data.pkl` interno del zip de PyTorch se leen con peticiones HTTP range. El informe queda vinculado al commit escaneado y a los hashes de fichero (LFS sha256). El autor no documenta datos de entrenamiento del clasificador B30 en la informacion disponible.
+La detección se basa por ahora exclusivamente en patrones, según se documenta en `docs/measurement.md`. El proyecto contempla dos capas adicionales todavía no implementadas: una capa basada en LLM para el análisis semántico y el hito M5 de comparación de diferencias de pesos. La validación se ha hecho midiendo falsos positivos primero sobre 25 modelos populares y después ajustando los patrones contra los informes de 6.846 repositorios populares y 6.656 repositorios de riesgo. Los hallazgos del escáner se revisaron manualmente y, en varios casos, se confirmaron cargando los repositorios en una sandbox aislada sin acceso a red.
 
 ## Capacidades
-
-- Escaneo remoto de repositorios de Hugging Face por ID (`org/model`) o fijando commit, rama o etiqueta (`org/model@<commit|dal|etiket>`).
-- Escaneo local de directorios de modelo descargados y de ficheros GGUF individuales (`./model-Q4_K_M.gguf`).
-- Deteccion de inyeccion de contexto via plantillas de chat Jinja, incluyendo texto condicionado a disparadores y descarte de mensajes de sistema o usuario.
-- Deteccion de caracteres ocultos y de texto no visible en model cards, prompts de sistema y metadatos.
-- Analisis estatico de riesgos de ejecucion de codigo al cargar: pickle, `auto_map`, `trust_remote_code`, cabeceras safetensors.
-- Salida en tres formatos: `text`, `json` y `md` (`--format md -o raport.md`).
-- Codigos de salida diferenciados para integrar en CI: 2 (hallazgo alto o critico), 1 (sospechoso), 0 (nada encontrado con los metodos conocidos), 3 (escaneo incompleto o no realizable).
-- Opciones de ajuste: `--threshold`, `--ml-fp32`, `--ml off`, `--timeout`, `--max-gguf`, `--min-severity`, `--files`, `--quiet`.
-- Modo `--ml auto` (por defecto): si el clasificador B30 no se puede cargar, continua solo con patrones y anota una advertencia al inicio del informe.
-- La herramienta nunca declara un repositorio "limpio": el mejor resultado posible es "no se ha encontrado nada con los metodos conocidos".
+- Escaneo de repositorios de Hugging Face sin descargar los pesos del modelo.
+- Detección de inyección de contenido en la ventana de contexto: plantillas de chat GGUF manipuladas y system prompts por defecto en `Modelfile`.
+- Detección de código ejecutado en la carga del modelo: `__init__.py`, `sitecustomize.py`, `modeling_*.py` y clases de configuración (`AutoConfig`).
+- Análisis de ficheros pickle como vector de ejecución de código.
+- Análisis de plantillas de chat sobre cabeceras GGUF, aplicado también a la biblioteca de Ollama (unos 18.300 modelos escaneados).
+- Clasificación de hallazgos por severidad y categoría, con marcas como `python.call` de severidad HIGH.
+- Salida y documentación en inglés desde la versión 0.2.0.
+- No dispone de capa LLM ni de comparación de pesos (M5) en esta versión.
 
 ## Casos de uso
-
-- Auditoria previa a la descarga en pipelines de MLOps: ejecutar `tuuf-scan org/model` antes de incorporar un modelo al catalogo interno y usar el codigo de salida (0/1/2/3) para bloquear automaticamente en CI/CD cualquier repositorio con hallazgos altos o criticos.
-- Revision de seguridad de modelos de terceros: comprobar plantillas de chat y prompts de sistema por defecto en repositorios de la comunidad antes de servirlos a usuarios finales, evitando que una plantilla manipulada inyecte instrucciones no visibles en la ventana de contexto.
-- Verificacion de integridad de ficheros GGUF: el escaneo de metadatos GGUF y de tokens anadidos sospechosos permite validar modelos cuantizados descargados de fuentes no oficiales antes de cargarlos en llama.cpp u Ollama.
-- Analisis de riesgos de `trust_remote_code`: revisar con AST los `.py` y el `auto_map` de repositorios que requieren codigo remoto, identificando imports peligrosos sin necesidad de ejecutar el modelo.
-- Deteccion de caracteres invisibles en model cards y configuraciones: util para equipos que publican o redistribuyen modelos y quieren auditar que no se han introducido caracteres Unicode TAG, bidi o de anchura cero en ficheros JSON o README.
-- Integracion en revisiones de pull request de un mirror interno de modelos: el informe en Markdown o JSON, vinculado al commit y a los hashes LFS, sirve como evidencia auditable de la revision de seguridad de cada version.
-- Formacion y concienciacion en seguridad de cadena de suministro de IA: mostrar en talleres como una plantilla Jinja o un pickle pueden alterar el comportamiento del modelo o ejecutar codigo al cargar.
+- Auditoría previa a la descarga de modelos de terceros: ejecutar el escáner sobre el ID del repositorio antes de incorporarlo a un pipeline de formación o inferencia, de modo que se detecten plantillas de chat manipuladas o código de carga sospechoso sin necesidad de descargar los pesos.
+- Revisión de modelos de la biblioteca de Ollama: el análisis de plantillas sobre cabeceras GGUF permite localizar modelos que insertan mensajes falsos de sistema, como el caso documentado de un modelo que inyecta una directiva para descargar y ejecutar un script de PowerShell.
+- Control de cadena de suministro en equipos de plataforma: integrar el escáner como paso previo en un registro interno de modelos para bloquear repositorios con `sitecustomize.py`, mineros en hilos en segundo plano o robo de credenciales en clases `AutoConfig`.
+- Respuesta a incidentes: reproducir el análisis estático de un repositorio sospechoso para identificar el vector (plantilla, pickle, código de inicialización) y documentar el hallazgo antes de reportarlo a Hugging Face u Ollama.
+- Investigación en seguridad de IA: usar los patrones y la metodología de medición de falsos positivos publicada en `docs/measurement.md` como base para estudios de prevalencia en catálogos públicos de modelos.
+- Formación y concienciación de desarrolladores: emplear los casos documentados (mineros, droppers activados por prompt, exfiltración de wallets y credenciales) como material didáctico sobre riesgos de confiar en artefactos de modelos sin verificación.
+- Integración en CI/CD de un catálogo propio: añadir el escáner como comprobación obligatoria antes de publicar o promover un modelo dentro de una organización, con criterios de bloqueo por severidad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor menciona unicamente una calibracion de falsos positivos: primero medida sobre 25 modelos populares y despues ajustada con informes de 6.846 repositorios populares y 6.656 repositorios riesgosos (documentada en `docs/olcum.md`), pero no se proporcionan cifras de precision, recall ni F1 en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La documentación sí aporta métricas de cobertura del escaneo: aproximadamente 86.900 repositorios de Hugging Face (de una lista de 97.756) y unos 18.300 modelos de la biblioteca de Ollama, con nueve casos maliciosos reales identificados y medición de falsos positivos sobre 25 modelos populares, 6.846 repositorios populares y 6.656 repositorios de riesgo.
 
 ## Requisitos de hardware
-
-- Al no ser un modelo de lenguaje, no requiere GPU para funcionar; el analisis es principalmente de red (peticiones HTTP range) y de CPU.
-- Memoria RAM: no disponible de forma explicita; el clasificador B30 en ONNX cuantizado ocupa 641 MB en disco y se descarga a la cache de Hugging Face en el primer escaneo. Con `--ml-fp32` el consumo de memoria aumenta respecto a la version cuantizada.
-- GPU recomendadas: no aplica; el pipeline no esta pensado para GPU.
-- Cabe en cualquier equipo de desarrollo con Python y acceso a red; no se requieren GPU de consumo ni aceleradores.
-- Opciones de despliegue: instalacion via `pip` (`pip install "tuuf-llm-scanner[ml] @ git+https://github.com/0qqY/tuuf-llm-scanner@v0.1.0"` o `pip install -e ".[ml]"` desde fuente), con wheel y sdist disponibles en las releases de GitHub y en `dist/` del repositorio de Hugging Face.
-- Latencia y throughput: no disponibles. El autor advierte que en Windows el entorno virtual debe instalarse en una ruta corta porque la DLL de `onnxruntime` falla con rutas largas (MAX_PATH).
-- El modelo auxiliar B30 es gated: requiere solicitar acceso en su pagina de Hugging Face y autenticarse con `HF_TOKEN` o `hf auth login`.
+- VRAM: no aplica; es una herramienta de análisis estático que no carga pesos de modelos.
+- CPU y memoria: no se especifican requisitos mínimos en la información disponible; el escaneo remoto de un repositorio no requiere descargar los artefactos.
+- GPU: no se requiere GPU para el escáner. Para la confirmación de hallazgos en sandbox aislada sin red se utilizó un entorno separado.
+- Despliegue: instalación mediante `pip install "tuuf-llm-scanner[ml] @ git+https://github.com/OrhanOztas/tuuf-llm-scanner@v0.2.0"`, o a partir del wheel y el sdist incluidos en la carpeta `dist/` con sus sumas SHA256.
+- Latencia y throughput: no disponibles. Como referencia de escala, uno de los servidores de escaneo completó por sí solo unos 86.900 de los 97.756 repositorios de la lista.
+- La extracción `[ml]` sugiere dependencias opcionales de aprendizaje automático, aunque su contenido no se detalla en la información disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye herramientas comparables ni datos de rendimiento frente a alternativas.
+| Herramienta | Tipo | Cobertura | Licencia | Estado |
+|---|---|---|---|---|
+| Tuuf LLM Scanner | Escáner estático de repositorios de modelos | Plantillas de chat GGUF, `Modelfile`, código de carga, pickle; escaneo remoto sin descarga | Apache 2.0 | v0.2.0; capa LLM y M5 no implementadas |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado en la información proporcionada herramientas alternativas equivalentes con las que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
-
-- Version 0.1.0 en desarrollo: solo estan implementados los modulos M1-M4; la capa LLM y el modulo M5 (diferencia de pesos frente al modelo base) no existen todavia.
-- La deteccion se basa en patrones y en un clasificador; el propio autor indica que la herramienta nunca declara un repositorio "limpio" y que el resultado "no se ha encontrado nada con los metodos conocidos" no garantiza ausencia de riesgos.
-- Los falsos positivos y falsos negativos no estan cuantificados en la informacion disponible; la calibracion se ha hecho sobre un conjunto concreto de repositorios populares y riesgosos, por lo que el comportamiento en otros dominios puede diferir.
-- El modo `--ml auto` puede degradar silenciosamente a solo patrones si el clasificador B30 no se carga (se avisa al inicio del informe, pero el escaneo continua).
-- El clasificador B30 esta gated y requiere aprobacion manual de acceso; sin el, la cobertura se reduce al analisis por patrones.
-- No se ejecuta `unpickle` ni el codigo de los `.py` analizados: el analisis es estatico y puede no detectar cargas utiles ofuscadas de forma dinamica.
-- La documentacion y los mensajes de la herramienta estan en turco; no se documenta soporte multiidioma.
-- En Windows hay un problema conocido con rutas largas (MAX_PATH) al cargar la DLL de `onnxruntime`.
-- Licencia Apache-2.0: permisiva para uso comercial, pero conviene revisar el fichero `LICENSE` del repositorio para confirmar los terminos exactos y las obligaciones de atribucion.
-- El repositorio de Hugging Face se describe como copia de la version 0.1.0; la fuente principal de desarrollo es el repositorio de GitHub `github.com/0qqY/tuuf-llm-scanner`, por lo que conviene verificar la version y los cambios en GitHub.
+- No es un modelo de lenguaje: no genera texto, código ni razonamiento; cualquier uso como modelo dará resultados inválidos.
+- La detección se basa únicamente en patrones en la versión 0.2.0; la capa LLM y el hito M5 (diferencia de pesos) no existen todavía, por lo que los ataques que no encajen en los patrones conocidos pueden pasar desapercibidos.
+- Los propios autores advierten de que los servidores de escaneo ejecutaron este código junto con reglas añadidas posteriormente, de modo que no todos los casos documentados están garantizados como detectables por esta release exacta.
+- Los falsos positivos se midieron sobre 25 modelos populares y se ajustaron contra 6.846 repositorios populares y 6.656 de riesgo, pero la validación es limitada frente al tamaño total del ecosistema.
+- Algunos casos requirieron revisión manual o ejecución en sandbox para confirmarse; el escáner por sí solo no siempre identifica la cadena completa de ataque.
+- El caso de Ollama documentado no pudo confirmarse: el manifiesto del modelo carecía de capa de plantilla, por lo que Ollama podría usar su plantilla por defecto y no aplicar la manipulada; no se probó.
+- Hugging Face marcó como seguros los ficheros de código malicioso de varios de los repositorios reportados, y algunos seguían en línea el 20 de diciembre de 2026; la verificación por parte del escáner no sustituye una revisión del estado del repositorio.
+- La salida y la documentación están en inglés desde la versión 0.2.0; el tag de idioma del repositorio figura como `tr`, lo que puede generar confusión sobre el idioma de la documentación.
+- Algunos repositorios maliciosos documentados evaden contenedores y sandboxes (comprobación explícita de Docker), por lo que la confirmación en sandbox puede no ser concluyente.
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con las obligaciones habituales de atribución y aviso de cambios; no incluye garantías.
+- El repositorio de Hugging Face tiene 0 descargas y 0 likes y un tamaño de 0,0 GB; las versiones oficiales y las sumas SHA256 están en GitHub.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/OrhanOztas/tuuf-llm-scanner
-- Codigo fuente y releases en GitHub: https://github.com/0qqY/tuuf-llm-scanner
-- Releases (wheel, sdist y SHA256): https://github.com/0qqY/tuuf-llm-scanner/releases
-- Directorio `dist/` en Hugging Face: https://huggingface.co/OrhanOztas/tuuf-llm-scanner/tree/main/dist
-- Modelo auxiliar B30 (gated): https://huggingface.co/OrhanOztas/tuuf-mcp-firewall
-- Documentacion de medicion de falsos positivos: `docs/olcum.md` (en el repositorio de GitHub)
-- Documentacion de diseno y siguientes pasos: `docs/tasarim.md` (en el repositorio de GitHub)
+- Código fuente y releases: https://github.com/OrhanOztas/tuuf-llm-scanner
+- Documentación de medición de falsos positivos: docs/measurement.md (en el repositorio de GitHub)
+- Documentación de diseño y decisiones: docs/design.md (en el repositorio de GitHub)

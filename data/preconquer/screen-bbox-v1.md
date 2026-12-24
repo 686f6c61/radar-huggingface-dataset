@@ -2,96 +2,111 @@
 
 ## Resumen
 
-`screen-bbox-v1` es un detector de regiones de interfaz (object detection sobre capturas de pantalla) publicado por el usuario `preconquer` dentro del proyecto Self-Improving Computer Use. Su funcion es leer una captura de pantalla en formato PNG, JPEG o WebP y proponer cajas candidatas `[x1,y1,x2,y2]` en coordenadas 0-1000, que despues consume un modelo de decision (`computer-use-2b-v1`) para elegir la accion a ejecutar. El detector opera exclusivamente desde pixeles, sin depender de arboles de accesibilidad (AX) ni de un subproceso de OCR.
+`screen-bbox-v1` es un detector de regiones de interfaz (UI region proposals) desarrollado por `preconquer`, disenado especificamente para tareas de computer use. Recibe una captura de pantalla y devuelve hasta 48 cuadros delimitadores ordenados por objectness. No lee instrucciones, OCR, DOM ni datos de accesibilidad: trabaja exclusivamente sobre pixeles de la captura.
 
-El modelo se distribuye como pesos `safetensors` y se ejecuta mediante una CLI en Rust construida sobre Candle, con backends CPU, Metal (Apple Silicon) y CUDA. Es un modelo agnostico de clase: las cajas de texto son regiones de pixeles y la transcripcion de cadenas queda fuera de su alcance, delegada a un reconocedor OCR independiente. La relevancia practica esta en que permite construir agentes de computer use que localizan elementos de interfaz de forma reproducible y verificable, con huellas SHA-256 de checkpoint y trazabilidad de procedencia.
+El modelo esta construido sobre arquitectura YOLOX y cuenta con 8.072.591 parametros, lo que lo situa en el rango de detectores ligeros. Se integra en el proyecto Self-Improving Computer Use como modulo de propuesta de candidatos que alimenta a un modelo de decision posterior (`computer-use-2b-v1`). Su relevancia radica en que, pese a su tamano reducido y su latencia baja (p95 de 91,9 ms en Metal en el split de desarrollo), permite filtrar y priorizar elementos interactivos en pantallas sin depender de estructuras semanticas.
 
-El checkpoint tiene un SHA-256 documentado (`fe56a324455acaeea727da7d3b6dbf52abe7a08c4666f7adce03f3d8bc9ba83f`) y se publica bajo licencia Apache 2.0. No se han publicado datos de parametros totales, longitud de contexto ni idiomas soportados en la informacion disponible.
+La model card es inusualmente transparente sobre el rendimiento: esta version **empeora notablemente** respecto al detector anterior con anclas en todos los splits evaluados (Recall@48 de 10,67% frente a 32,67% en desarrollo; 0,00% frente a 12,00% en extension; 0,00% frente a 66,67% en holdout). Se trata, por tanto, de un release experimental que reduce la latencia (p95 de 91,9 ms frente a 209,1 ms) a costa de una perdida severa de recall.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional en Rust sobre Candle; stem inicializado con los primeros 24 filtros convolucionales fusionados de PP-OCRv6 Small ONNX detector, mas cabeza de objectness y offsets de caja entrenados desde cero |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible; los pesos y las operaciones del detector usan F32 en todos los backends |
-| Idiomas soportados | no disponible (modelo agnostico de clase, sin capacidad de reconocimiento de texto) |
+| Arquitectura | YOLOX (detector de objetos, backbone convolucional) |
+| Parametros totales | 8.072.591 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no procesa texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), con manifiesto de paquete verificable mediante `verify-package` |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El detector es una red convolucional implementada en Rust y ejecutada con Candle. El stem reutiliza los primeros 24 filtros convolucionales fusionados y sus sesgos del detector oficial PP-OCRv6 Small ONNX (Apache 2.0), que operan sobre parches generados por las propuestas de borde multiescala ya existentes en el motor Rust. La cabeza de objectness y los offsets de caja se inicializan desde cero. La misma red aprende el stem, la capa oculta, las puntuaciones de ranking y los offsets de coordenadas mediante retropropagacion de Candle y el optimizador AdamW del motor. La cabeza DB de PP-OCRv6 y el reconocedor OCR quedan fuera de este modelo.
+`screen-bbox-v1` utiliza una arquitectura YOLOX, un detector de objetos monoeetapa basado en convoluciones y sin anchors (en su variante estandar). El modelo procesa una captura de pantalla y produce hasta 48 bounding boxes ordenados por objectness, sin acceso a OCR, DOM, arboles de accesibilidad ni instrucciones de usuario. La libreria declarada es `sicu`, propia del autor.
 
-El entrenamiento adicional se realiza con el comando `sicu screen_bbox train` a partir de un manifiesto JSON con esquema `sicu-screen-bbox/1`, que declara imagenes y cajas anotadas en coordenadas 0-1000. El campo `coverage` admite `partial` (elementos visibles sin etiquetar, cuyas propuestas no emparejadas no generan gradiente) y `exhaustive` (todos los elementos anotados; los anclajes de bajo solapamiento se usan como fondo y los solapamientos ambiguos se ignoran). Los registros exhaustivos vacios son validos para imagenes de fondo verificado. El entrenamiento es explicito y no lee la coleccion MCP, las trazas ni el almacen de experiencia local.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes utilizadas, el proceso de anotacion, ni sobre si se aplicaron tecnicas de refinamiento como DPO o RLHF (no aplicables en este caso, al no ser un modelo de lenguaje). Tampoco se documenta ninguna innovacion tecnica destacable mas alla del hecho de ser un detector disenado para propuestas de regiones UI en el dominio de computer use. La model card indica que esta version sustituye al detector anterior basado en anchors, pero no detalla que cambios arquitectonicos concretos motivan el cambio.
 
 ## Capacidades
 
-- Deteccion de regiones de interfaz sobre capturas de pantalla PNG, JPEG y WebP, con salida de cajas `[x1,y1,x2,y2]` en coordenadas 0-1000 y puntuacion `confidence` en [0,1] ordenada de forma descendente.
-- Operacion agnostica de clase: propone regiones sin etiquetarlas semanticamente.
-- Modo `locate`: devuelve la caja de la propuesta seleccionada, su centro como `result.point`, las huellas del detector y del checkpoint de decision, y probabilidades de decision separadas.
-- Traza diagnostica de candidatos conforme al esquema `cu_locate`, con esquinas de caja en unidades 0-1.
-- Ejecucion autonoma desde una captura y una instruccion, sin necesidad de AX ni de subproceso OCR.
-- Integracion con servidor MCP mediante `sicu mcp_serve` y llamada `cu_locate` con `proposal_strategy: "bbox"`; el procedimiento de bbox es diagnostico y reporta `act: false`.
-- Ajuste fino supervisado con cajas aprobadas mediante manifiestos `sicu-screen-bbox/1`.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general ni tool calling propios: esas funciones corresponden al modelo de decision `computer-use-2b-v1`.
+- Deteccion de regiones UI en capturas de pantalla, devolviendo hasta 48 bounding boxes ordenados por objectness.
+- Funcionamiento exclusivamente por pixeles: no requiere OCR, DOM ni datos de accesibilidad.
+- Propuesta de candidatos para pipelines de computer use, pensado para alimentar un modelo de decision posterior (`computer-use-2b-v1`).
+- No soporta tool calling, function calling ni agentes de forma autonoma: es un modulo de vision, no un modelo de lenguaje.
+- No tiene capacidades multilingues ni de generacion de texto.
+- Inferencia en Apple Metal con p95 de 91,9 ms en desarrollo y 98,8 ms en extension.
+- Peak RSS de 144 MiB (desarrollo), 253 MiB (extension) y 153 MiB (holdout); asignacion Metal de 86 MiB.
 
 ## Casos de uso
 
-- Agentes de computer use en escritorio: el detector propone regiones candidatas sobre la captura y el modelo de decision elige entre ellas; es adecuado porque separa la localizacion visual de la seleccion semantica y reduce el espacio de acciones a evaluar.
-- Automatizacion de formularios y dialogos: con `locate` y una instruccion como "Click Save", el modelo devuelve la caja y el punto central del elemento seleccionado, lo que permite emitir clics en coordenadas normalizadas sin depender del arbol de accesibilidad.
-- Pipelines de pruebas GUI en CI: al ejecutarse como CLI Rust con backend CPU, puede integrarse en entornos de integracion continua para verificar que elementos de interfaz aparecen en capturas de regresion.
-- Diagnostico de agentes: la traza de candidatos con esquinas en 0-1 y las probabilidades de decision separadas permiten auditar por que un agente eligio una region concreta.
-- Ajuste fino con datos propios: equipos que anotan cajas aprobadas en sus propias capturas pueden entrenar variantes con `sicu screen_bbox train` y mantener los checkpoints derivados fuera del paquete publico.
-- Servidores MCP para asistentes: la exposicion via `sicu mcp_serve` permite que un asistente externo solicite propuestas de regiones sobre una imagen en base64 o una ruta de fichero.
-- Verificacion de cadena de suministro de modelos: el comando `verify-package` y el SHA-256 documentado permiten validar que el checkpoint ejecutado es el esperado antes de desplegarlo.
+- **Agentes de computer use**: integrar el detector como primera etapa de un pipeline que propone regiones candidatas sobre la pantalla; un modelo de decision (como `computer-use-2b-v1`) selecciona el elemento objetivo. Aunque el recall es bajo en esta version, la latencia (p95 < 100 ms) permite iterar rapidamente y repetir la consulta con distintos encuadres.
+- **Automatizacion de tareas GUI offline sin acceso al DOM**: al depender solo de pixeles, el modelo funciona en aplicaciones nativas, escritorios remotos, VNC o maquinas virtuales donde no hay arbol de accesibilidad disponible.
+- **Preprocesado rapido de capturas en pipelines de evaluacion**: usar los 48 bounding boxes como shortlist para un modelo de grounding/verificacion posterior, que decide cual corresponde al objetivo.
+- **Modulo de propuesta de regiones para data augmentation**: generar propuestas de bounding boxes sobre capturas para construir datasets de deteccion UI o para entrenar modelos de seleccion.
+- **Integracion en entornos de escritorio con recursos limitados**: el peso (8M de parametros) y el uso de memoria (144-253 MiB RSS, 86 MiB Metal) permiten ejecutarlo en portatiles sin GPU dedicada o con GPUs integradas.
+- **Prototipado rapido de asistentes visuales**: validar la viabilidad de un sistema de asistencia a usuarios que resalta elementos interactivos en pantalla sin infraestructura de servidor.
+- **Screening visual en pipelines de QA de UI**: detectar si una pantalla contiene los elementos esperados comparando la lista de propuestas con especificaciones de diseno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `BENCHMARK.json` y a un procedimiento de reproduccion en el repositorio del proyecto, pero los valores numericos no aparecen en la informacion proporcionada.
+Resultados de los tres splits publicados por el autor (todos medidos en Apple Metal con predicciones selladas antes de evaluar). Recall@K cuenta pantallas cuyo elemento objetivo se solapa con alguno de los primeros K boxes a IoU >= 0,5.
+
+| Split (n) | Modelo | Recall@8 | Recall@16 | Recall@32 | Recall@48 | Mean best IoU | Center hit | Pixel hit | p50 ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Desarrollo (300) | screen-bbox-v1 (este) | 0,00% | 0,33% | 8,33% | 10,67% | 0,1329 | 28,00% | 28,67% | 87,5 | 91,9 |
+| Desarrollo (300) | detector anterior (anchor) | 11,00% | 18,33% | 26,00% | 32,67% | 0,3363 | 68,67% | 69,00% | 79,0 | 209,1 |
+| Extension (50) | screen-bbox-v1 (este) | 0,00% | 0,00% | 0,00% | 0,00% | 0,0132 | 6,00% | 6,00% | 70,9 | 98,8 |
+| Extension (50) | detector anterior (anchor) | 8,00% | 10,00% | 12,00% | 12,00% | 0,1298 | 26,00% | 26,00% | 334,0 | 623,8 |
+| Holdout (6) | screen-bbox-v1 (este) | 0,00% | 0,00% | 0,00% | 0,00% | 0,0370 | 16,67% | 16,67% | 74,2 | 94,7 |
+| Holdout (6) | detector anterior (anchor) | 16,67% | 33,33% | 50,00% | 66,67% | 0,5675 | 100,00% | 100,00% | 209,5 | 730,3 |
+
+Diferencia frente al detector anterior: desarrollo -22,00 pp Recall@48 y -117,2 ms p95; extension -12,00 pp Recall@48 y -525,1 ms p95; holdout -66,67 pp Recall@48 y -635,6 ms p95.
+
+Recall@48 por tipo de objetivo en desarrollo (n = 300):
+
+| Tipo | Pantallas | Anterior (anchor) | screen-bbox-v1 (este) |
+|---|---:|---:|---:|
+| icon | 4 | 25,00% | 0,00% |
+| mixed | 46 | 10,87% | 13,04% |
+| text | 245 | 37,55% | 10,61% |
+| unclear | 5 | 0,00% | 0,00% |
+
+Tambien se publica una evaluacion integrada con `computer-use-2b-v1` sobre candidatos perfectos (sin deteccion): seleccion one-pass 72,19%, shortlist verification 88,00%, every candidate verified 92,86% en el split confirm de 1.050 muestras. Esa medicion corresponde al modelo de decision, no a este detector.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los pesos y las operaciones del detector usan F32 en todos los backends, pero no se indica el numero de parametros ni el consumo medido.
-- GPU recomendadas: no disponible. El proyecto documenta backends CPU, Metal (Apple Silicon, `--features metal`) y CUDA (`--features cuda`).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; la ejecucion en CPU esta soportada de forma explicita en macOS, Windows y Linux.
-- Opciones de despliegue: CLI `sicu` compilada con `cargo build --release -p sicu-cli`, con subcomandos `screen_bbox verify-package`, `predict`, `locate`, `init` y `train`, ademas de servidor MCP mediante `sicu mcp_serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Ajuste de dispositivo: `--device auto` y `--bbox-device auto` habilitan el sondeo de dispositivo para el detector.
+- **VRAM estimada para inferencia**: 86 MiB de asignacion Metal reportados por el autor. En CUDA se espera un consumo del mismo orden (menos de 1 GiB incluyendo activaciones y buffers), aunque no se publica medicion en CUDA.
+- **Memoria de sistema (RSS)**: 129-367 MiB segun split y modelo.
+- **GPU recomendadas**: no se indica hardware Windows/CUDA; el autor solo reporta mediciones en Apple Metal. Por tamano (8M de parametros) cualquier GPU con >= 2 GiB de VRAM es suficiente.
+- **Cabida en GPU consumer**: si, en cualquier GPU consumer moderna (RTX 3050 o superior, Apple M1 o superior, Grafana integrada con soporte Metal).
+- **Opciones de despliegue**: la libreria declarada es `sicu` (propia del autor). No se publica soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un LLM.
+- **Latencia**: p50 70,9-87,5 ms y p95 91,9-98,8 ms en Metal segun split. No se reporta throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `preconquer/screen-bbox-v1` | Detector de regiones UI (CNN en Rust/Candle) | no disponible | no aplica | Apache 2.0 | Pesos en repositorio del proyecto, tarjeta en Hugging Face |
-| `preconquer/computer-use-2b-v1` | Modelo de decision para computer use | 2B (segun el nombre) | no disponible | no disponible | Hugging Face |
-| PP-OCRv6 Small ONNX detector | Detector de texto en escenas | no disponible | no aplica | Apache 2.0 | Hugging Face (PaddlePaddle) |
+| Modelo | Parametros | Dominio | Recall@48 (desarrollo) | p95 ms | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| screen-bbox-v1 (este) | 8,07M | UI, computer use, por pixeles | 10,67% | 91,9 | Apache 2.0 | Hugging Face |
+| screen-bbox-v1 anterior (anchor) | no disponible | UI, computer use | 32,67% | 209,1 | no disponible | interna (referencia en model card) |
+| Detectores genericos (YOLOX-u, YOLOv8m) | ~3-25M | objetos naturales | no disponible | no disponible | GPL-3 (Ultralytics) / Apache 2.0 (YOLOX) | publicos |
+| Modelos de grounding UI (ScreenSpot et al.) | miles de millones | UI, con instruccion en lenguaje natural | no comparable | no disponible | varias | varios |
 
-La comparativa se limita a los modelos mencionados en la informacion proporcionada. `screen-bbox-v1` no es un detector de texto: reutiliza el stem de PP-OCRv6 pero sustituye la cabeza DB por una cabeza de objectness y offsets de caja orientada a regiones de interfaz. No se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
+No se dispone de datos publicados que permitan comparar `screen-bbox-v1` con detectores de UI por pixeles de otros autores en el mismo protocolo. La comparativa mas significativa es con su version anterior con anclas, que es mejor en recall (-22 pp) pero peor en latencia.
 
 ## Limitaciones y advertencias
 
-- El score `confidence` ordena propuestas de objeto, pero no tiene calibracion de confianza; no debe interpretarse como probabilidad de acierto.
-- El modelo es agnostico de clase y no transcribe texto: las cajas de texto son regiones de pixeles y requieren un reconocedor OCR independiente para obtener cadenas.
-- No se han publicado datos de sesgos, idiomas ni evaluaciones cuantitativas en la informacion disponible.
-- El procedimiento de bbox en MCP es diagnostico y reporta `act: false`, por lo que no ejecuta acciones por si mismo.
-- Las anotaciones `partial` no generan gradiente para propuestas no emparejadas; un uso incorrecto de `exhaustive` con elementos sin anotar introduce ruido en el entrenamiento.
-- Los registros solo de clic necesitan anotaciones reales de caja antes de incluirse en el entrenamiento.
-- Las capturas privadas, los manifiestos de anotacion y los checkpoints derivados de imagenes privadas deben mantenerse fuera del paquete publico.
-- La procedencia del stem esta verificada contra el repositorio ONNX con licencia Apache 2.0; la descarga de entrenamiento de Paddle fue revisada y su fichero externo tiene digest de contenido pero no revision fijada ni copia con licencia coincidente en el repositorio del Hub.
-- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las obligaciones de aviso y atribucion recogidas en `LICENSE`, `NOTICE` y `PROVENANCE.json`.
+- **Regresion de rendimiento**: esta version empeora el detector anterior en todos los splits (Recall@48 de 10,67% frente a 32,67% en desarrollo; 0,00% en extension y holdout). El autor lo reconoce explicitamente en la model card.
+- **Recall muy bajo en elementos textuales**: 10,61% frente a 37,55% del detector anterior en el tipo `text` (245 de 300 pantallas de desarrollo), que es el tipo dominante.
+- **Sin acceso a contexto semantico**: no lee instrucciones, OCR, DOM ni accesibilidad, por lo que no puede desambiguar entre elementos visualmente similares.
+- **Splits pequenos**: extension (50 pantallas) y holdout (6 pantallas) son muestras muy reducidas; los porcentajes tienen alta varianza. El propio holdout de 6 muestras permite un solo acierto para saltar de 0% a 16,67%.
+- **Idiomas**: no aplica, pero la ausencia de OCR implica que no procesa texto de la pantalla, por lo que el comportamiento es independiente del idioma de la interfaz.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de las dependencias de la libreria `sicu` (no documentadas en la model card).
+- **Dependencia del ecosistema**: la libreria `sicu` es propia del autor y no se documenta su soporte en plataformas distintas de Apple Metal; en produccion sobre Linux/CUDA habria que verificar el port.
+- **Cero descargas y un solo "like"** en el momento de la consulta: el modelo es muy reciente (creado el 18 de diciembre de 2026) y no cuenta con validacion comunitaria.
+- **Alucinacion**: no aplica en sentido estricto, pero el bajo recall implica que el sistema puede omitir sistematicamente el elemento objetivo, generando falsos negativos en el pipeline de computer use.
 
 ## Enlaces
 
-- Tarjeta del modelo en Hugging Face: https://huggingface.co/preconquer/screen-bbox-v1
-- Modelo de decision asociado: https://huggingface.co/preconquer/computer-use-2b-v1
-- Repositorio del proyecto (rama `preconquer-gogoymh`): https://github.com/gogoymh/self-improving-computer-use/tree/preconquer-gogoymh
-- Artefactos del checkpoint: https://github.com/gogoymh/self-improving-computer-use/tree/preconquer-gogoymh/artifacts/screen-bbox-v1
-- Procedencia: https://github.com/gogoymh/self-improving-computer-use/blob/preconquer-gogoymh/artifacts/screen-bbox-v1/PROVENANCE.json
-- Licencia: https://github.com/gogoymh/self-improving-computer-use/blob/preconquer-gogoymh/artifacts/screen-bbox-v1/LICENSE
-- Aviso legal: https://github.com/gogoymh/self-improving-computer-use/blob/preconquer-gogoymh/artifacts/screen-bbox-v1/NOTICE
-- Benchmarks: https://github.com/gogoymh/self-improving-computer-use/blob/preconquer-gogoymh/artifacts/screen-bbox-v1/BENCHMARK.json
-- Procedimiento de reproduccion: https://github.com/gogoymh/self-improving-computer-use/tree/preconquer-gogoymh/reports/locat
-- Detector PP-OCRv6 Small ONNX (origen del stem): https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/tree/28fe5895c24fd108c19eb3e8479f4ab385fbfc62
+- Hugging Face: https://huggingface.co/preconquer/screen-bbox-v1
+- Repositorio Self-Improving Computer Use: https://github.com/gogoymh/self-improving-computer-use
+- Modelo relacionado (mencionado en la model card): `computer-use-2b-v1` (no se incluye URL directa en la informacion proporcionada).

@@ -2,101 +2,111 @@
 
 ## Resumen
 
-DepthPro2-S-g5 es un modelo de estimacion de profundidad monoculare (monocular depth estimation) destilado por inspiredlabs a partir del modelo base apple/DepthPro2-S. Toma una unica imagen RGB y estima un mapa de profundidad inversa (que partes de la escena estan mas cerca o mas lejos), ejecutandose integramente en navegador mediante WebGPU sin enviar los fotogramas fuera del dispositivo.
+DepthPro2-S-g5 es un modelo de estimación de profundidad monocular derivado de Depth Pro 2 S (Apple) mediante cinco rondas de destilación recursiva, publicado por el usuario inspiredlabs en Hugging Face. Toma un único fotograma RGB y estima qué regiones de la escena están más cerca o más lejos, produciendo un mapa de profundidad inversa. Su particularidad es que está empaquetado para ejecutarse íntegramente en navegador con WebGPU, sin enviar las imágenes fuera del dispositivo.
 
-Se trata de la quinta generacion aceptada de un proceso de destilacion recursiva por conocimiento: cada generacion estrecha una parte del modelo anterior y aprende tanto de su predecesor como del profesor original. El resultado es un modelo de 21.067.193 parametros y 42,25 MB en exportacion web, con un 22,6 % menos de operaciones multiply-accumulate que el profesor a 384 x 288, manteniendo una precision muy cercana (diferencia media absoluta del 2,86 % respecto al profesor en 320 imagenes de validacion).
+El modelo tiene 21.067.193 parámetros y ocupa 42,25 MB en su exportación web (42.249.168 bytes en `model.bin`), con matrices y kernels convolucionales en float16 y vectores y tokens de prefijo en float32. Frente al modelo profesor usa un 22,6 % menos de operaciones multiply-accumulate por fotograma de 384 × 288 (11,69 GMAC frente a 15,11 GMAC). Está publicado bajo la Apple Machine Learning Research Model License, restringida a investigación científica no comercial y desarrollo académico.
 
-Su relevancia radica en que demuestra que un modelo de profundidad de calidad investigadora puede comprimirse hasta caber en inferencia de navegador con WebGPU, habilitando aplicaciones de vision por computador en el cliente (realidad aumentada, accesibilidad, edicion fotografica) sin coste de servidor ni problemas de privacidad. La licencia es Apple Machine Learning Research Model License, restringida a investigacion no comercial.
+Su relevancia actual reside en la combinación de tamaño reducido, inferencia en cliente vía WebGPU y una interfaz de integración concreta para componentes Svelte. No obstante, la licencia no permite uso comercial, el repositorio declara 0,0 GB (los archivos se enlazan en la model card pero no constan en el tamaño listado) y la propia documentación advierte de que las métricas de error alcanzadas no equivalen a distancia física calibrada. Es, por tanto, un modelo orientado a experimentación y demostraciones académicas, no a producción comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de estimacion de profundidad monoculare con cabeza de profundidad, capas de reensamblaje, decoder y MLP transformer final (detalles internos no disponibles) |
-| Parametros totales | 21.067.193 (exportacion web); 24.310.497 en el profesor g0 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, entrada de imagen 384 x 288 o 288 x 384) |
-| Tipos de cuantizacion | float16 para matrices y kernels de convolucion; float32 para vectores y tokens de prefijo (formato propietario WebGPU) |
-| Idiomas soportados | No disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | apple-amlr (Apple Machine Learning Research Model License Agreement), solo investigacion no comercial |
-| Formato de pesos | Binario propietario WebGPU (model.bin + model.json); no compatible con safetensors, GGUF, ONNX ni LiteRT |
+| Arquitectura | Red neuronal de estimación de profundidad monocular (derivada de Depth Pro 2 S); incluye cabeza de profundidad, capas de reensamblado, decodificador y un MLP final de transformer. Detalles de arquitectura interna no disponibles |
+| Parametros totales | 21.067.193 (exportación navegador); el profesor original: 24.310.497 |
+| Parametros activos | no disponible (no es Mixture of Experts según la información) |
+| Longitud de contexto | no disponible (modelo de visión, entrada por fotograma de 384 × 288 o 288 × 384) |
+| Tipos de cuantizacion | float16 para matrices y kernels convolucionales; float32 para vectores y tokens de prefijo |
+| Idiomas soportados | no disponibles (la tarea es de visión; no depende de idioma textual) |
+| Licencia | apple-amlr (Apple Machine Learning Research Model License Agreement), solo investigación científica no comercial y desarrollo académico |
+| Formato de pesos | `model.bin` binario personalizado (42.249.168 bytes) con `model.json` de manifiesto (configuración, offsets, formas, normalización y métricas); no es safetensors, GGUF ni ONNX estándar |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red de estimacion de profundidad monoculare derivada de apple/DepthPro2-S, con cabeza de profundidad, capas de reensamblaje, decoder y un MLP transformer final. La innovacion principal es el metodo de destilacion recursiva: cada generacion (g1 a g5) estrecha una parte concreta del modelo anterior y se entrena usando tanto el predecesor como el profesor original (g0) como referencias, lo que limita el drift acumulado. Los cambios aceptados en g5 redujeron la cabeza de profundidad, las capas de reensamblaje, el decoder y el MLP transformer final. Una propuesta de sexta generacion fallo las comprobaciones de validacion, por lo que la serie se detiene en g5.
+La arquitectura subyacente pertenece a la familia Depth Pro 2 S, orientada a estimación de profundidad monocular en una sola pasada sobre un fotograma RGB. La derivación publicada aquí no modifica el esquema de inferencia sino que reduce la red: cada ronda de destilación estrecha una parte del modelo previo (cabeza de profundidad, capas de reensamblado, decodificador y MLP final del transformer) y aprende simultáneamente del predecesor y del profesor original. Mantener al profesor original como referencia durante todo el proceso es lo que limita el desplazamiento de la función aprendida. Se aceptaron cinco rondas; una sexta no superó las comprobaciones sobre el conjunto reservado y fue descartada.
 
-Los pesos se exportan en un layout WebGPU personalizado con kernels WGSL especificos: matrices y convoluciones en float16, vectores y tokens de prefijo en float32. El modelo no puede cargarse directamente con LiteRT, ONNX Runtime ni Transformers. Los datos de entrenamiento (numero de tokens o imagenes, composicion del dataset, uso de tecnicas como RLHF o DPO) no estan disponibles en la informacion proporcionada. Las mediciones publicadas indican 15,11 GMAC por fotograma 384 x 288 en el profesor frente a 11,69 GMAC en g5 (22,6 % menos), y un paso forward en PyTorch MPS de 11,94 ms (profesor) frente a 10,42 ms (g5), medido con un fotograma por pasada, tres calentamientos y 20 mediciones sincronizadas.
+El resultado se exporta con un diseño WebGPU propio: el motor `DepthProGpu` consume un manifiesto JSON y un búfer de pesos y ejecuta kernels WGSL específicos. Por ese motivo el modelo no se puede cargar directamente con LiteRT, ONNX Runtime ni Transformers. Los pesos destilados se preservan byte a byte frente al modelo profesor. El proceso de destilación es de tipo knowledge distillation supervisada por la salida del profesor (no se documenta RLHF ni DPO, y no tiene sentido en una tarea de regresión densa).
+
+En la evaluación, la media de la diferencia absoluta frente al profesor en 320 imágenes reservadas es del 2,86 % del rango de profundidad inversa por imagen. En 287 fotogramas LiDAR de iPhone, el estudiante mejora tras alineación por mediana (0,0835 frente a 0,0912), pero empeora ligeramente sin escalado (0,3696 frente a 0,3636).
 
 ## Capacidades
 
-- Estimacion de profundidad monoculare a partir de una unica imagen RGB, produciendo un mapa de profundidad inversa.
-- Inferencia en navegador mediante WebGPU, con los fotogramas de camara procesados localmente en el dispositivo.
-- Exportacion web de 42,25 MB con 21.067.193 parametros, pensada para edge inference.
-- Demo en Svelte que visualiza objetos cercanos en verde y lejanos en azul (solo profundidad relativa, no metros calibrados).
-- Soporte de entradas en dos orientaciones: 384 x 288 y 288 x 384 (retrato).
-- Ficheros de prueba (test.bin y test-portrait.bin) con recortes de la imagen de Eileen Collins de la NASA y su prediccion de profundidad inversa en PyTorch, para verificar la reproduccion en navegador.
-- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas, vision general ni capacidades multilingues.
+- Estimación de profundidad inversa monocular a partir de un único fotograma RGB, resolución de trabajo 384 × 288 (y 288 × 384 en vertical).
+- Inferencia en navegador mediante WebGPU, con los fotogramas procesados localmente en el dispositivo.
+- Visualización relativa: cerca en verde y lejos en morado en la demo Svelte incluida.
+- Verificación de reproducción frente a PyTorch mediante ficheros de prueba con un crop del retrato de Eileen Collins (NASA) y su predicción de profundidad inversa en float32.
+- Ratio de eficiencia de cómputo: 11,69 GMAC por fotograma de 384 × 288, un 22,6 % menos que el profesor (15,11 GMAC).
+- Velocidad de referencia: 10,42 ms de mediana en PyTorch MPS por fotograma (20 mediciones sincronizadas tras 3 calentamientos), frente a 11,94 ms del profesor.
+- No dispone de capacidad textual, de tool calling, de razonamiento multi-paso, de visión general (clasificación, detección, OCR) ni multilingüe: es un estimador de profundidad especializado.
 
 ## Casos de uso
 
-- Realidad aumentada en navegador: el modelo estima la profundidad relativa de la escena desde la camara del usuario y permite colocar objetos virtuales con oclusion correcta, todo en el cliente sin enviar video a un servidor.
-- Edicion fotografica con desenfoque de fondo (bokeh): a partir del mapa de profundidad inversa se separa primer plano y fondo para aplicar desenfoque selectivo en una aplicacion web de edicion.
-- Accesibilidad visual: una aplicacion web puede convertir el mapa de profundidad en avisos de proximidad (objetos cercanos en verde, lejanos en azul) para personas con baja vision, ejecutandose en el dispositivo.
-- Segmentacion por profundidad en pipelines de vision: el mapa de profundidad sirve como entrada auxiliar para tareas posteriores de segmentacion, deteccion de obstaculos o generacion de mascaras de primer plano.
-- Prototipado de investigacion en destilacion: el modelo y sus ficheros de prueba permiten reproducir en navegador las predicciones de PyTorch y validar tecnicas de destilacion recursiva sobre un caso real.
-- Demostraciones educativas de WebGPU: el componente Svelte y los kernels WGSL sirven como ejemplo de carga de pesos binarios, manifiestos y ejecucion de una red de vision en GPU del navegador.
-- Procesamiento de imagenes de retrato: la variante 288 x 384 esta pensada para orientacion vertical, adecuada para fotos de personas y videollamadas.
+- Demostraciones web de profundidad en cliente: la integración con Svelte consume `model.json` y `model.bin` y ejecuta los kernels WGSL; adecuado para prototipos académicos donde no se quiere subir vídeo a un servidor.
+- Investigación en destilación recursiva: el binario de 42,25 MB y la documentación del proceso de cinco rondas sirven como caso de estudio reproducible con métricas frente al profesor.
+- Evaluación de privacidad en visión por computador: al procesar los fotogramas íntegramente en el navegador, es un banco de pruebas para arquitecturas de inferencia sin retorno de datos.
+- Pruebas de despliegue WebGPU en dispositivos de borde: permite medir latencia y compatibilidad de shaders en distintos navegadores y GPU sin infraestructura de backend.
+- Reconstrucción relativa de escenas para experimentos académicos: el mapa de profundidad inversa cualitativa puede alimentar estudios de orden relativo de objetos en imágenes.
+- Validación de una tubería de conversión a formato personalizado: el par manifiesto-binario y los ficheros de prueba con salida de PyTorch permiten comprobar paridad numérica antes de integrar la inferencia en el navegador.
 
 ## Benchmarks y rendimiento
 
-| Medicion | Profesor g0 | Destilado g5 |
+Datos de la model card frente al profesor original (apple/DepthPro2-S):
+
+| Metrica | Profesor | Destilado (S-g5) |
 |---|---:|---:|
 | Parametros | 24.310.497 | 21.067.193 |
-| Exportacion web, MB decimales | 48,74 | 42,25 |
-| GMAC por fotograma 384 x 288 | 15,11 | 11,69 |
-| Mediana de paso forward en PyTorch MPS | 11,94 ms | 10,42 ms |
-| Error relativo absoluto LiDAR sin escalar | 0,3636 | 0,3696 |
-| Error relativo absoluto LiDAR con mediana escalada | 0,0912 | 0,0835 |
+| Exportacion web (MB decimales) | 48,74 | 42,25 |
+| GMAC por fotograma 384 × 288 | 15,11 | 11,69 |
+| Mediana PyTorch MPS forward pass | 11,94 ms | 10,42 ms |
+| Error relativo absoluto LiDAR, sin escalado | 0,3636 | 0,3696 |
+| Error relativo absoluto LiDAR, escalado por mediana | 0,0912 | 0,0835 |
+| Diferencia media absoluta vs. profesor (320 imagenes reservadas) | — | 2,86 % del rango por imagen |
 
-Datos adicionales publicados: en 320 imagenes de validacion, la diferencia media absoluta respecto al profesor fue del 2,86 % del rango de profundidad inversa por imagen. En 287 fotogramas LiDAR de iPhone, el estudiante mejoro tras alineacion por mediana pero tuvo un error ligeramente mayor sin escalar. La metrica sin escalar reporta el error mediano por fotograma; la metrica alineada promedia errores por fotograma con tope en 1. Los tiempos de navegador dependen de la GPU, el navegador y la implementacion de shaders. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de vision sin capacidades de lenguaje.
+No se han publicado resultados de benchmarks con MMLU, HumanEval, GSM8K ni otras tareas estándar, ya que el modelo no las cubre. Las métricas LiDAR se miden sobre 287 fotogramas de iPhone; el error sin escalado representa el error mediano por fotograma y el escalado promedia errores por fotograma con tope de 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el binario de pesos ocupa 42,25 MB (42.249.168 bytes) en float16/float32; el consumo real de VRAM depende de los buffers intermedios de la GPU y del navegador, no disponible con precision.
-- GPU recomendadas: cualquier GPU con soporte WebGPU (Chrome, Edge u otros navegadores compatibles). El autor no especifica modelos concretos.
-- Cabe en GPU de consumo: si, al tratarse de un modelo de 42 MB disenado explicitamente para edge inference en navegador.
-- Opciones de despliegue: exclusivamente mediante el componente WebGPU con kernels WGSL personalizados (DepthProGpu en Svelte). No es compatible con vLLM, llama.cpp, Ollama, TGI, LiteRT, ONNX Runtime ni Transformers.
-- Latencia y throughput: 10,42 ms de mediana por paso forward en PyTorch MPS (un fotograma por pasada, tres calentamientos, 20 mediciones sincronizadas). Los tiempos en navegador no estan disponibles y dependen de la GPU, el navegador y la implementacion de shaders.
+- Huella de memoria en pesos: 42,25 MB en float16/float32 mixto; el búfer de pesos es de 42.249.168 bytes.
+- Inferencia en cliente: requiere WebGPU en el navegador y los kernels WGSL del componente `DepthProGpu`; no hay soporte para LiteRT, ONNX Runtime ni Transformers.
+- GPU de escritorio discretas y Apple silicon son el objetivo; no hay listado oficial de GPU validadas ni requisitos mínimos de VRAM declarados (no disponible).
+- Cabida en GPU consumer: el tamaño del modelo (poco más de 42 MB) no es el factor limitante, sino la disponibilidad de WebGPU en el navegador y el soporte de shaders.
+- Despliegue posible en navegador (WebGPU); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI por no ser formatos compatibles.
+- Latencia de referencia en escritorio: 10,42 ms medianos en PyTorch MPS por fotograma de 384 × 288; las latencias en navegador dependen de GPU, navegador e implementación del shader (no medidas en la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DepthPro2-S-g5 (este) | 21.067.193 | Imagen 384 x 288 / 288 x 384 | apple-amlr (no comercial) | Binario WebGPU propietario |
-| apple/DepthPro2-S (profesor g0) | 24.310.497 | Imagen 384 x 288 / 288 x 384 | apple-amlr (no comercial) | Modelo base en Hugging Face |
-| Otros modelos de profundidad monoculare | No disponible | No disponible | No disponible | No disponible |
+| Aspecto | DepthPro2-S-g5 (este) | apple/DepthPro2-S (profesor) | Otros estimadores de profundidad monocular |
+|---|---|---|---|
+| Parametros | 21,06 M | 24,31 M | no disponible en la información proporcionada |
+| Tamano de exportacion web | 42,25 MB | 48,74 MB | no disponible |
+| Coste por fotograma 384 × 288 | 11,69 GMAC | 15,11 GMAC | no disponible |
+| Latencia MPS (mediana) | 10,42 ms | 11,94 ms | no disponible |
+| Error LiDAR escalado por mediana | 0,0835 | 0,0912 | no disponible |
+| Error LiDAR sin escalado | 0,3696 | 0,3636 | no disponible |
+| Licencia | Apple ML Research (no comercial) | Apple ML Research (no comercial) | no disponible |
+| Formato de ejecucion | WebGPU + WGSL personalizado | no disponible | no disponible |
 
-La unica comparativa disponible en la informacion proporcionada es frente al profesor g0: g5 reduce parametros un 13,3 %, tamano de exportacion un 13,3 % y GMAC un 22,6 %, con un error LiDAR sin escalar ligeramente superior (0,3696 frente a 0,3636) y un error con mediana escalada ligeramente inferior (0,0835 frente a 0,0912). No se dispone de datos de otros modelos comparables de la misma categoria.
+La comparación con otras familias de estimación de profundidad monocular (por ejemplo modelos basados en MiDaS o DA v2, o alternativas de Apple como Depth Pro original) no se puede establecer con datos, ya que la model card no aporta referencias ni cifras de terceros.
 
 ## Limitaciones y advertencias
 
-- Licencia apple-amlr: uso restringido a investigacion cientifica no comercial y desarrollo academico. Apple no respalda esta derivacion.
-- El modelo es una modificacion independiente de apple/DepthPro2-S; existe un aviso de modificacion (NOTICE.txt) y el acuerdo completo (LICENSE.txt).
-- El mapa de profundidad es relativo: los colores de la demo no deben interpretarse como metros calibrados.
-- Los ficheros de prueba solo verifican la reproduccion de PyTorch en navegador; no miden precision de distancia fisica.
-- Error LiDAR sin escalar ligeramente superior al profesor (0,3696 frente a 0,3636), aunque mejora con alineacion por mediana.
-- Formato propietario: requiere los kernels WGSL del componente DepthProGpu; no es portable a otros runtimes.
-- Sin capacidades de lenguaje, texto, codigo ni tool calling; no apto para tareas fuera de estimacion de profundidad.
-- Riesgo de alucinacion en regiones sin textura o con oclusiones, inherente a la estimacion monoculare; no se han publicado analisis especificos de sesgos.
-- La sexta generacion de destilacion fallo la validacion, lo que sugiere que el modelo esta cerca del limite de compresion de esta tecnica.
-- Los tiempos de inferencia en navegador no estan medidos y dependen de la GPU, el navegador y la implementacion de shaders.
+- Licencia: Apple Machine Learning Research Model License Agreement. Uso exclusivamente en investigación científica no comercial y desarrollo académico; no permite uso comercial ni redistribución comercial.
+- Aviso de la propia model card: la demo visualiza profundidad relativa y los colores no deben interpretarse como metros calibrados.
+- En 287 fotogramas LiDAR de iPhone, el error sin escalado empeora respecto al profesor (0,3696 frente a 0,3636): el modelo no está calibrado de forma absoluta y sufre deriva en escala.
+- Formato propietario: el binario necesita los kernels WGSL y el manifiesto `model.json`; no es cargable por ONNX Runtime, LiteRT, Transformers ni otras runtimes estándar.
+- Sin soporte multilingüe relevante ni tareas textuales; cualquier uso fuera de visión por computador está fuera de su ámbito.
+- El repositorio figura con tamaño 0,0 GB en Hugging Face, mientras que la model card enlaza a archivos concretos: conviene verificar antes de integrar que los ficheros referenciados estén realmente accesibles en el repositorio.
+- La model card enlaza a `inspiredlabs/DepthPro2-S`, no a `inspiredlabs/DepthPro2-S-g5`, en la URL del código de carga: riesgo de descargar otro artefacto distinto al descrito.
+- La diferencia frente al profesor es de un 2,86 % de media en 320 imágenes reservadas: en escenas complejas o con objetos finos es esperable una degradación mayor no cuantificada.
+- Sin datos de sesgo demográfico, robustez ante condiciones de iluminación adversas ni pruebas en interiores/outdoors más allá del conjunto LiDAR de iPhone.
+- Apple no respalda ni avala esta derivación, según la propia model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inspiredlabs/DepthPro2-S-g5
-- Modelo base: https://huggingface.co/apple/DepthPro2-S
-- Fichero de pesos: https://huggingface.co/inspiredlabs/DepthPro2-S-g5/resolve/main/model.bin
-- Manifiesto: https://huggingface.co/inspiredlabs/DepthPro2-S-g5/blob/main/model.json
-- Licencia: https://huggingface.co/inspiredlabs/DepthPro2-S-g5/blob/main/LICENSE.txt
-- Aviso de modificacion: https://huggingface.co/inspiredlabs/DepthPro2-S-g5/blob/main/NOTICE.txt
-- Imagen de prueba (retrato de Eileen Collins, NASA): https://flic.kr/p/r9qvLn
+- Repositorio en Hugging Face: https://huggingface.co/inspiredlabs/DepthPro2-S-g5
+- Modelo base (profesor): https://huggingface.co/apple/DepthPro2-S
+- Imagen de prueba (retrato de Eileen Collins, NASA/Flickr): https://flic.kr/p/r9qvLn
+- Ficheros referenciados en la model card: `model.bin`, `model.json`, `test.bin`, `test-portrait.bin`, `LICENSE.txt`, `NOTICE.txt` (dentro del repositorio)
+- SHA-256 de `model.bin`: `4cd2ad44c79309e28222fb39c3eb3a5e40898f2ad3b0963d2242aa8dd2e5d455`
+- Demo Svelte/WebGPU: no disponible como URL pública en la información proporcionada
+- Paper: no disponible en la información proporcionada

@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ashyface/Muse-Glimmer-1.5-30B-Spellbreak-INT4",
+  "renamed_at": "2026-12-24T07:15:20.504Z",
   "benchmarks": [],
   "sources": []
 }

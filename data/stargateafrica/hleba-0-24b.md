@@ -2,103 +2,110 @@
 
 ## Resumen
 
-Hleba-0.24B es un modelo de reconocimiento automático del habla (ASR) desarrollado por StargateAfrica, un proyecto orientado a ampliar la cobertura de tecnologías del habla para las lenguas de Sudáfrica. Se trata de un ajuste fino (fine-tuning) del modelo `openai/whisper-small`, especializado en tres lenguas bantúes: sesoto (sot), sepedi o sotho septentrional (nso) y setsuana (tsn). El modelo se presenta como el miembro de entrada de la familia Hleba, pensada para investigación y uso académico.
+Hleba-0.24B es un modelo de reconocimiento automático del habla (ASR) desarrollado por StargateAfrica, un ajuste fino de OpenAI Whisper Small orientado a tres lenguas bantúes de Sudáfrica: sesotho (sot), northern sotho o sepedi (nso) y tswana o setswana (tn). El modelo se presenta como la variante lingüística de la entrada de gama de la familia Hleba de Stargate Africa, cuyo objetivo declarado es ampliar el acceso a tecnología del habla para lenguas sudafricanas poco representadas.
 
-La propuesta de valor es concreta: Whisper Small, en su versión original, obtiene tasas de error de palabra (WER) superiores al 100 % en estas lenguas, lo que en la práctica lo hace inservible. Hleba-0.24B reduce ese WER a 0,026 en sepedi, 0,659 en sesoto y 0,594 en setsuana según la evaluación publicada por el autor, lo que supone una mejora sustancial para un modelo de apenas 244 millones de parámetros.
+Técnicamente es un transformer encoder-decoder de tipo Whisper con aproximadamente 244 millones de parámetros (de ahí la denominación 0.24B), heredado de la arquitectura de `openai/whisper-small`, y se distribuye principalmente en formato GGML/whisper.cpp, con un tamaño de repositorio de 1,5 GB. Su relevancia actual radica en que cubre un hueco evidente: las lenguas bantúes de Sudáfrica tienen muy poca cobertura en los sistemas ASR comerciales, y este modelo ofrece una línea base reproducible y evaluada con conjuntos de datos propios del autor.
 
-El modelo se distribuye principalmente en formato GGML/GGUF para inferencia con whisper.cpp y ofrece una ventana de contexto de audio de 30 segundos por segmento, heredada de la arquitectura Whisper. Su relevancia actual radica en que cubre un hueco real: lenguas con millones de hablantes y escasísimos recursos ASR de calidad.
+La licencia es Apache 2.0, aunque la model card matiza que el uso previsto es investigación y ámbito académico, y que el uso comercial requiere autorización separada por contacto directo con el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper Small) |
-| Parametros totales | 244 M (0,24 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por ventana (heredado de Whisper) |
-| Tipos de cuantizacion | GGML (`ggml-Hleba-0.24B.bin`); otras cuantizaciones no disponibles |
-| Idiomas soportados | Sesoto (sot), sepedi/sotho septentrional (nso), setsuana (tsn) |
-| Licencia | Apache 2.0 (con restriccion declarada de uso comercial sujeta a autorizacion) |
-| Formato de pesos | GGML/GGUF (binario compatible con whisper.cpp); safetensors no disponible |
+| Parametros totales | 0,24 B (aproximadamente 244 millones, derivado de Whisper Small) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio estándar de Whisper de 30 segundos por segmento) |
+| Tipos de cuantizacion | No disponible de forma explícita; se distribuye un archivo GGML (`ggml-Hleba-0.24B.bin`) |
+| Idiomas soportados | Sesotho (sot), northern sotho/sepedi (nso), tswana/setswana (tn); etiquetado como multilingüe |
+| Licencia | Apache 2.0 (con restricción declarada de uso comercial sujeta a autorización) |
+| Formato de pesos | GGML / whisper.cpp (`ggml-Hleba-0.24B.bin`) |
+| Modelo base | openai/whisper-small |
+| Tarea | Automatic speech recognition (ASR) |
+| Región principal | Sudáfrica |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/whisper-small`, un transformer encoder-decoder con atención completa, entrenado originalmente por OpenAI sobre 680 000 horas de audio supervisado débilmente y orientado a transcripción multilingüe y traducción al inglés. Hleba-0.24B es un ajuste fino sobre ese checkpoint, por lo que conserva la arquitectura, el tokenizador y el mecanismo de prompts especiales de Whisper (tokens de idioma, tarea y timestamps).
+El modelo parte de `openai/whisper-small`, un transformer encoder-decoder con atención estándar y procesamiento de audio en ventanas de 30 segundos convertidas a espectrogramas Mel. StargateAfrica ha realizado un ajuste fino supervisado sobre datos de habla en sesotho, sepedi y setwana, con especial énfasis en acentos y patrones de habla sudafricanos. No se detalla en la información disponible el número de horas de audio empleado, la composición exacta del corpus ni si se aplicaron técnicas de alineación forzada, aumento de datos o decodificación especulativa.
 
-No se han publicado detalles sobre el corpus de ajuste fino: ni el número de horas de audio, ni la composición del dataset, ni si se aplicaron técnicas de aumento de datos, especificación de acentos o filtrado de calidad. Tampoco se documenta el uso de RLHF, DPO ni preferencias humanas, algo esperable en un modelo ASR. La innovación técnica principal es la adaptación del modelo base a tres lenguas de bajos recursos con acentos sudafricanos, junto con la distribución en formato GGML para despliegue ligero mediante whisper.cpp.
+Tampoco se documenta el uso de RLHF, DPO u otras técnicas de optimización por preferencias, algo esperable en un modelo ASR. La innovación principal no es arquitectónica sino de dominio: el ajuste específico a tres lenguas bantúes con evaluación propia mediante los conjuntos Mzansi Voice 100 y Mzansi Lekker Voice 100, que permiten comparar directamente contra el modelo base Whisper Small.
 
 ## Capacidades
 
-- Transcripción de voz a texto en sesoto, sepedi y setsuana, con detección de idioma mediante el token de lenguaje de Whisper.
-- Reconocimiento de acentos y patrones de habla sudafricanos, según declara el autor.
-- Generación de timestamps por segmento (desactivable mediante `no_timestamps`).
-- Soporte de segmentación simple (`single_segment`) para audios cortos.
-- Compatibilidad con la API de Whisper y con `pywhispercpp` y `whisper.cpp`.
-- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente: es un modelo puramente ASR.
-- No dispone de visión, audio generativo ni modo "thinking".
-- Capacidad multilingüe limitada a las tres lenguas objetivo; el resto de lenguas de Whisper no están garantizadas tras el ajuste fino.
+- Transcripción de voz a texto en sesotho, sepedi y setwana.
+- Reconocimiento de habla con acentos y variantes regionales de Sudáfrica.
+- Compatibilidad con el ecosistema whisper.cpp a través de GGML, lo que permite inferencia en CPU.
+- Soporte de códigos de idioma ISO 639-1 (`sot`, `nso`, `tn`) en la API de PyWhisperCPP.
+- Uso en modo de segmento único o multi-segmento con marcas de tiempo (configurable en la API).
+- No se documentan capacidades de traducción, tool calling, agentes, visión ni audio más allá de ASR.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripción de entrevistas y material de campo en investigación lingüística: el modelo permite convertir grabaciones en sesoto, sepedi o setsuana a texto con un WER bajo en sepedi (0,026) y moderado en las otras dos lenguas, útil para corpus académicos.
-- Evaluación comparativa de sistemas ASR: sirve como referencia de ajuste fino frente a Whisper Small original en benchmarks como NCHLT o DSFSI, dado que el autor publica resultados reproducibles sobre esos conjuntos.
-- Subtitulado de contenido audiovisual comunitario: con segmentación de 30 segundos y timestamps, puede generar subtítulos para vídeos en lenguas bantúes sudafricanas en entornos de bajo recurso.
-- Investigación sobre variación dialectal y acentos: al estar ajustado sobre habla sudafricana, permite estudiar el impacto del acento en la precisión del reconocimiento comparando con el modelo base.
-- Desarrollo de tecnologías del habla para comunidades subrepresentadas: base para prototipos de asistentes de voz, dictado o accesibilidad en sepedi, sesoto y setsuana.
-- Despliegue en dispositivos de bajos recursos: al ocupar 1,5 GB en formato GGML y requerir poca memoria, puede ejecutarse en CPU en portátiles o sistemas embebidos para transcripción offline.
-- Docencia y formación en PLN de bajos recursos: ejemplo práctico de ajuste fino de Whisper para lenguas con pocos datos, replicable en cursos de procesamiento del habla.
+- Investigación académica en ASR para lenguas bantúes: sirve como línea base reproducible para comparar técnicas de ajuste fino y aumento de datos en sesotho, sepedi y setwana.
+- Evaluación comparativa de sistemas ASR: los conjuntos Mzansi Voice 100 y Mzansi Lekker Voice 100 permiten medir WER de forma controlada frente a Whisper Small y otros modelos.
+- Desarrollo de tecnologías lingüísticas para comunidades subrepresentadas: integración en proyectos de transcripción de contenido comunitario, radio local o archivos orales en estas lenguas.
+- Estudio de variación dialectal y de acentos regionales: el modelo permite analizar errores de reconocimiento según región y hablante.
+- Prototipado de subtitulado para medios sudafricanos en lenguas minoritarias, siempre en contexto de investigación y con revisión humana.
+- Sistemas de transcripción en entornos con recursos limitados: al ser GGML y ejecutable en CPU con whisper.cpp, puede desplegarse en servidores modestos o equipos locales sin GPU.
+- Análisis de code-switching y vocabulario específico de dominio en estudios lingüísticos, con la advertencia de que el rendimiento puede degradarse en esos escenarios.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación comparativa frente a `ggml-whisper-small.bin` (control) sobre un conjunto de test compuesto al 50/50 por particiones de DSFSI y NCHLT.
+Resultados publicados en la model card con 100 enunciados por lengua, WER más bajo es mejor. Modelo de control: `openai/whisper-small`. Modelo de prueba: `ggml-Hleba-0.24B.bin`.
 
-| Idioma | Enunciados | WER control | WER test | Delta (test - control) |
+Mzansi Voice 100 (dataset: StargateAfrica/mzansi_voice_100):
+
+| Idioma | Enunciados | WER control | WER test | Delta |
 |---|---:|---:|---:|---:|
-| nso (sepedi) | 100 | 1,034 | 0,026 | -1,008 |
-| sot (sesoto) | 95 | 1,169 | 0,659 | -0,510 |
-| tsn (setsuana) | 98 | 1,126 | 0,594 | -0,531 |
+| nso | 100 | 3,213 | 0,026 | -3,187 |
+| st | 100 | 3,585 | 0,688 | -2,897 |
+| tn | 100 | 2,941 | 0,623 | -2,319 |
 
-No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, ya que no aplican a un modelo ASR. No se dispone de comparación con otros modelos ASR especializados en lenguas bantúes.
+Mzansi Lekker Voice 100 (dataset: StargateAfrica/mzansi_lekker_voice_100):
+
+| Idioma | Enunciados | WER control | WER test | Delta |
+|---|---:|---:|---:|---:|
+| nso | 100 | 3,104 | 0,589 | -2,515 |
+| st | 100 | 3,319 | 0,735 | -2,583 |
+| tn | 100 | 2,941 | 0,623 | -2,319 |
+
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otros benchmarks generales, dado que el modelo es exclusivamente de ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP16 (244 M de parámetros); en formato GGML cuantizado, en torno a 0,3-0,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4090, A100, H100); el modelo no aprovecha GPUs de gama alta por su tamaño.
-- Cabe holgadamente en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU y Raspberry Pi.
-- Opciones de despliegue: `whisper.cpp`, `pywhispercpp`, `faster-whisper` (previa conversión), `transformers` con el checkpoint original si se dispone de safetensors (no publicado).
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera inferencia en tiempo real o superior en CPU con 8 hilos, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: inferior a 2 GB en fp16 (244 M de parámetros, aproximadamente 0,5 GB de pesos más activaciones); el archivo GGML ocupa una fracción del repositorio de 1,5 GB.
+- Cabe en cualquier GPU consumer, incluso en tarjetas con 4 GB o menos de VRAM (RTX 3050, GTX 1650, etc.), y en GPUs de datacenter como A100, H100 o L40S sin ninguna limitación de memoria.
+- Ejecución completa en CPU viable mediante whisper.cpp/PyWhisperCPP; el ejemplo de la model card usa `n_threads=8`.
+- Opciones de despliegue: whisper.cpp, PyWhisperCPP (referenciado en la model card), y previsiblemente cualquier runtime compatible con GGML; no se documenta compatibilidad con vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Dependerán del número de hilos, CPU/GPU y duración del audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas objetivo | Licencia | Formato |
+| Modelo | Parámetros | Idiomas objetivo | WER control | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hleba-0.24B | 244 M | 30 s | sot, nso, tsn | Apache 2.0 (uso comercial restringido) | GGML/GGUF |
-| openai/whisper-small | 244 M | 30 s | 99 lenguas (incluye sot, nso, tsn con WER > 100 %) | MIT | safetensors, GGML |
-| openai/whisper-base | 74 M | 30 s | 99 lenguas | MIT | safetensors, GGML |
-| openai/whisper-medium | 769 M | 30 s | 99 lenguas | MIT | safetensors, GGML |
+| StargateAfrica/Hleba-0.24B | 0,24 B | sot, nso, tn | 0,026-0,735 (test) | Apache 2.0 (uso comercial con autorización) | Hugging Face, GGML |
+| openai/whisper-small | 0,24 B | Multilingüe (99 idiomas) | 2,941-3,585 (control) | MIT / Apache 2.0 en pesos | Hugging Face, múltiples formatos |
+| openai/whisper-base | 0,074 B | Multilingüe | no disponible | MIT / Apache 2.0 | Hugging Face |
+| whisper-large-v3 | 1,55 B | Multilingüe | no disponible en esta comparativa | MIT / Apache 2.0 | Hugging Face |
 
-La comparación directa con Whisper Small es la más relevante: mismo tamaño y arquitectura, pero Hleba-0.24B mejora el WER de forma drástica en las tres lenguas. Frente a Whisper Medium, Hleba-0.24B es tres veces más pequeño y presumiblemente más rápido, aunque no hay datos de WER de Whisper Medium en estas lenguas en la información disponible. No se conocen otros modelos ASR especializados en sesoto, sepedi y setsuana con los que comparar directamente.
+Observación: Hleba-0.24B comparte arquitectura y tamaño con Whisper Small, pero está especializado en tres lenguas bantúes concretas, donde supera ampliamente al modelo base en WER según los datos del autor. Otros modelos ASR específicos para lenguas sudafricanas no se han identificado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo no debe asumirse con precisión de producción ni con rendimiento homogéneo entre todas las comunidades hablantes.
-- El WER en sesoto (0,659) y setsuana (0,594) sigue siendo alto en términos absolutos; solo sepedi alcanza un WER bajo (0,026).
-- El rendimiento puede degradarse con acentos, dialectos, velocidad de habla, ruido de fondo, calidad de grabación, cambio de código (code-switching) y vocabulario de dominio específico.
-- La licencia es Apache 2.0, pero la model card declara explícitamente "not intended for commercial use" y exige autorización separada para uso comercial; esta ambigüedad debe resolverse con el autor antes de cualquier despliegue productivo.
-- Riesgo de alucinación: como todo modelo Whisper, puede generar texto plausible en silencios o segmentos ruidosos, especialmente con `single_segment` y `no_timestamps`.
-- Sesgos potenciales derivados de la distribución del corpus de ajuste fino, no documentada: posible infrarepresentación de variedades dialectales o de hablantes no nativos.
-- Sin datos publicados sobre el dataset de entrenamiento, no es posible auditar la composición ni la calidad de las transcripciones de referencia.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validación externa por parte de la comunidad.
-- Solo se distribuye en formato GGML; no hay safetensors ni versión directamente cargable con `transformers` sin conversión.
+- Sesgos conocidos: no documentados explícitamente; el rendimiento puede variar con acento, dialecto, velocidad de habla, ruido de fondo, calidad de grabación, code-switching y vocabulario de dominio específico.
+- Riesgo de alucinación: inherente a los modelos Whisper en segmentos con silencio o audio ruidoso; el autor recomienda evaluar de forma independiente antes de usar en producción.
+- Limitaciones de idioma: solo cubre sesotho, sepedi y setwana; no está destinado a otras lenguas aunque el metadato indique "multilingual".
+- Restricción de licencia: aunque la licencia declarada es Apache 2.0, la model card indica que el uso previsto es investigación y ámbito académico y que el uso comercial requiere autorización separada; conviene verificar esta cláusula antes de desplegar en producto.
+- El autor indica explícitamente que "this release should not be ass..." (texto truncado en la información proporcionada); se desconoce la advertencia completa.
+- Descargas registradas: 0 en el momento de la consulta, lo que sugiere un modelo muy reciente o poco validado por la comunidad.
+- No se documentan horas de entrenamiento ni composición del dataset, lo que dificulta evaluar cobertura y posibles sesgos de dominio.
+- El modelo se distribuye preferentemente en GGML; la disponibilidad de pesos en safetensors no está confirmada en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/StargateAfrica/Hleba-0.24B
+- Dataset de evaluación Mzansi Voice 100: https://huggingface.co/datasets/StargateAfrica/mzansi_voice_100
+- Dataset de evaluación Mzansi Lekker Voice 100: https://huggingface.co/datasets/StargateAfrica/mzansi_lekker_voice_100
+- PyWhisperCPP (referencia de inferencia de la model card): https://github.com/absadiki/pywhispercpp
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Repositorio de pywhispercpp: https://github.com/absadiki/pywhispercpp
-- whisper.cpp: https://github.com/ggerganov/whisper.cpp
-- Contacto del autor: contact@stargateafrica.org
-- Statistics South Africa, Mbalo Brief, noviembre 2023: https://www.statssa.gov.za (referencia citada en la model card; URL completa no disponible)
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Conjunto NCHLT: https://repo.sadilar.org/handle/20.500.12185/7 (referencia estándar para ASR en lenguas sudafricanas; no enlazado explícitamente en la model card)
-- DSFSI: https://dsfsi.github.io (grupo de investigación de la Universidad de Pretoria; no enlazado explícitamente en la model card)

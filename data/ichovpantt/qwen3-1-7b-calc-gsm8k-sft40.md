@@ -2,107 +2,103 @@
 
 ## Resumen
 
-`ichovpanTT/qwen3-1.7b-calc-gsm8k-sft40` es un ajuste fino por SFT (supervised fine-tuning) del modelo base `Qwen/Qwen3-1.7B-Base` de Alibaba, publicado por el usuario ichovpanTT. El entrenamiento, de solo 40 pasos con LoRA r=32 fusionado en los pesos, enseña al modelo a razonar paso a paso dentro de etiquetas think y a invocar una herramienta `calculator` en cada operación aritmética, devolviendo la respuesta final como `<answer>N</answer>`. El dataset utilizado es `MU-NLPC/Calc-gsm8k` (7.273 ejemplos de entrenamiento).
+`ichovpanTT/qwen3-1.7b-calc-gsm8k-sft40` es un ajuste fino supervisado (SFT) de 40 pasos sobre el modelo base `Qwen/Qwen3-1.7B-Base`, desarrollado por el usuario ichovpanTT. Su objetivo es enseñar al modelo a razonar problemas aritmeticos llamando a una herramienta `calculator` en cada paso de calculo, siguiendo el formato estandar de tool calling de Qwen3 y devolviendo la respuesta final como `<answer>N</answer>`.
 
-El modelo no busca maximizar la precisión por sí mismo, sino fijar el formato de tool calling y el bucle multi-turno que después sirve de punto de partida para un entrenamiento GRPO (publicado aparte como `ichovpanTT/qwen3-1.7b-calc-gsm8k-grpo300`). Es relevante como ejemplo reproducible de pipeline SFT → RL para razonamiento aritmético con herramientas externas en un modelo pequeño de 1.700 millones de parámetros, desplegable en hardware modesto.
+El modelo no busca maxima precision por si mismo: es la etapa SFT que fija el formato y sirve como punto de partida para un entrenamiento posterior con GRPO. Segun la model card, ese GRPO posterior (publicado como `qwen3-1.7b-calc-gsm8k-grpo300`) duplica la precision, pasando del 39,6% al 78,6% en el test de Calc-gsm8k y del 22,5% al 48,6% en gsm-hard.
 
-Con 1.103 descargas y licencia Apache 2.0, el checkpoint está pensado para experimentación e investigación en agentes matemáticos con tool calling, no como modelo de producción generalista.
+Es relevante porque documenta de forma reproducible y detallada un pipeline de RL para tool calling en un modelo pequeno (1.7B), incluyendo analisis de fallos de entrenamiento (colapso de recompensa con PPO-IS frente a TIS desacoplado) y evaluacion en hardware Tenstorrent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3), ajustado con LoRA r=32 / alpha=64 fusionado en los pesos |
-| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B-Base); el recuento no está verificado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el entrenamiento usó max length 2048) |
-| Tipos de cuantizacion | No disponible en la información proporcionada; pesos publicados en bf16 safetensors |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16), librería transformers |
+| Arquitectura | Transformer (familia Qwen3), ajuste LoRA fusionado en los pesos base |
+| Parametros totales | 1,7B (modelo base `Qwen/Qwen3-1.7B-Base`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (longitud maxima de entrenamiento: 2048 tokens) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16 safetensors) |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3-1.7B-Base`, un transformer decoder-only de 1.700 millones de parámetros. El ajuste se realizó con TRL `SFTTrainer` usando LoRA r=32 / alpha=64 en todas las capas lineales, con pérdida calculada solo sobre los turnos del asistente. Se ejecutaron 40 pasos con batch 16 (8 × grad-accum 2), lo que equivale a 640 ejemplos, con learning rate 2e-4, longitud máxima 2048 y semilla 42. Los pesos LoRA se fusionaron en el modelo base y se guardaron en bf16 safetensors. El tokenizador incluye la plantilla de chat de entrenamiento y `<|im_end|>` como token EOS.
+El modelo parte de `Qwen/Qwen3-1.7B-Base` y aplica un SFT con TRL `SFTTrainer` usando LoRA con r=32 y alpha=64 sobre todas las capas lineales, con perdida solo en los turnos del asistente. El entrenamiento consistio en 40 pasos con batch 16 (8 x grad-accum 2), es decir, 640 ejemplos, learning rate 2e-4, longitud maxima 2048 y semilla 42. El LoRA se fusiono en los pesos base y se publico en bf16 safetensors.
 
-Cada paso `<gadget>` del dataset `MU-NLPC/Calc-gsm8k` se convirtió en un turno del asistente con etiquetas think y una llamada `<tool_call>`, cada `<output>` en un turno de herramienta y cada `<result>` en `<answer>N</answer>`. Se añadieron tokens especiales para `<answer>` y `</answer>` en filas libres del embedding, y se entrenaron también las filas de embedding de las etiquetas de chat y tool calling (no entrenadas en el modelo base) con lr 1e-3 y lm_head atado. La pérdida final de entrenamiento fue 0.264 (0.413 de media) y la de evaluación 0.261. El número de pasos se eligió tras un barrido de 20 a 100 pasos: a partir de 40 pasos el uso correcto de la herramienta se estabiliza en torno al 94%.
+Los datos provienen de `MU-NLPC/Calc-gsm8k` (split de entrenamiento, 7.273 ejemplos). Cada paso `<gadget>` se convirtio en un turno del asistente con etiquetas think y una llamada a herramienta; cada `<output>` en un turno de herramienta, y cada `<result>` en `<answer>N</answer>`. Se anadieron tokens especiales para todas las etiquetas de formato (`<answer>` y `</answer>` sobre filas de embedding libres) y se entrenaron tambien las filas de embedding de las etiquetas de chat/tool, no entrenadas en el modelo base (lr 1e-3, lm_head atado). El tokenizer incluye la plantilla de chat de entrenamiento y `<|im_end|>` como EOS. La perdida final fue 0,413 de entrenamiento (0,264 en el ultimo paso) y 0,261 de evaluacion. El numero de pasos se eligio tras un barrido de 20 a 100 pasos, observando que el uso correcto de herramientas alcanza el 94% a los 40 pasos y se mantiene plano despues.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento paso a paso dentro de etiquetas think.
-- Tool calling / function calling mediante el formato estándar de chat de Qwen3: el modelo emite `<tool_call>` con nombre `calculator` y argumentos `{"expression": "..."}`.
-- Bucle multi-turno con la herramienta: genera hasta `<|im_end|>`, se ejecuta la llamada, se añade `<tool_response>` y se repite hasta que aparece `<answer>`.
-- Calculadora restringida a números, `+ - * /`, paréntesis y signo unario (no admite `**`).
-- Formato de respuesta final estructurado como `<answer>N</answer>`.
-- Capacidades de agente multi-paso limitadas al bucle de calculadora descrito.
-- No dispone de visión, audio ni otras modalidades.
-- Capacidad multilingüe: solo inglés.
+- Generacion de texto y razonamiento aritmetico paso a paso.
+- Tool calling / function calling en el formato estandar de Qwen3, con una herramienta `calculator` invocada en cada operacion aritmetica.
+- Modo de razonamiento con etiquetas think antes de cada llamada a herramienta.
+- Salida estructurada de respuesta final como `<answer>N</answer>`.
+- Razonamiento multi-turno con alternancia asistente/herramienta (hasta 16 turnos por muestra en evaluacion).
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
+- No dispone de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Investigación en RL para razonamiento matemático: el checkpoint sirve como punto de partida para GRPO. El autor documenta que GRPO desde este modelo duplica la precisión (39,6% → 78,6% en Calc-gsm8k test y 22,5% → 48,6% en gsm-hard), por lo que es útil como baseline reproducible antes de lanzar entrenamientos con recompensa.
-- Evaluación de pipelines de tool calling: permite validar un bucle completo de generación, ejecución de herramienta y realimentación de respuesta en un modelo pequeño, con un formato de chat bien definido y tokens especiales dedicados.
-- Prototipado de asistentes aritméticos con verificación externa: en escenarios donde la exactitud numérica importa, el modelo delega cada operación en una calculadora y devuelve el resultado en `<answer>`, lo que facilita la validación programática de la salida.
-- Educación e I+D en modelos pequeños: con 1.700 millones de parámetros y pesos bf16, cabe en GPU de consumo para experimentar con SFT y RL sin infraestructura de gran escala.
-- Generación de datos sintéticos de trayectorias de tool calling: las trazas generadas (etiquetas think + `<tool_call>` + `<tool_response>` + `<answer>`) pueden usarse para destilar o aumentar datasets de entrenamiento en tareas matemáticas.
-- Benchmarking de motores de inferencia: útil para medir latencia y throughput de un modelo de 1,7B con bucle multi-turno en vLLM, TGI o llama.cpp, ya que el patrón de generación es corto y repetitivo.
+- Evaluacion de pipelines de RL para tool calling: el modelo sirve como checkpoint inicial reproducible para experimentos de GRPO, ya que la model card documenta que el formato correcto de herramienta alcanza el 94% y que la recompensa de GRPO mejora de forma consistente desde aqui.
+- Generacion de trazas sinteticas de tool calling: al producir secuencias bien formadas (etiquetas think, llamadas a herramienta, turnos de herramienta y respuesta final), puede usarse para generar datos de entrenamiento o validar parsers de formato.
+- Prototipos de asistentes matematicos con calculadora externa: integrado en un bucle de agente que ejecute la herramienta `calculator` y devuelva el resultado, resuelve problemas de aritmetica de varios pasos con precision mejorada frente al base (39,6% frente a 31,9% en Calc-gsm8k).
+- Pruebas de infraestructura de inferencia: con 1,7B parametros y bf16, cabe en GPU consumer y sirve para validar servidores TGI/vLLM y clientes compatibles con tool calling antes de desplegar modelos mayores.
+- Investigacion sobre desajuste entrenamiento-inferencia: la model card reporta experimentos de logprob mismatch entre trainer y motor de rollout; el checkpoint permite reproducir esos analisis.
+- Banco de pruebas para evaluacion estricta de formato: util para comparar reglas de evaluacion (por ejemplo, exigir exactamente un par `<answer></answer>`) frente a heuristicas mas laxas.
 
 ## Benchmarks y rendimiento
 
-Validación (200 preguntas × 4 muestras, T=1.0):
+Validacion (200 preguntas x 4 muestras, T=1,0):
 
-| Pasos SFT | Precisión | Uso correcto de herramienta | Todos los pasos vía calculadora | Formato correcto |
+| Pasos SFT | Precision | Uso correcto de herramienta | Cada paso via calculadora | Formato correcto |
 |---|---|---|---|---|
 | 0 (base) | 12,5% | 0% | 0% | 0% |
 | 40 (este modelo) | 47,0% | 94,0% | 76,0% | 95,0% |
 
-Conjuntos de test, pass@1 sobre las 1.319 preguntas, 16 muestras por pregunta:
+Test (pass@1 sobre 1.319 preguntas, 16 muestras por pregunta):
 
 | Modelo | Calc-gsm8k test | gsm-hard |
 |---|---|---|
-| Qwen/Qwen3-1.7B (post-entrenado, sin herramientas) | 72,9% | 27,9% |
-| Qwen/Qwen3-1.7B-Base, zero-shot | 31,9% | 13,9% |
+| `Qwen/Qwen3-1.7B` (post-entrenado, sin herramientas) | 72,9% | 27,9% |
+| `Qwen/Qwen3-1.7B-Base`, zero-shot | 31,9% | 13,9% |
 | Base + SFT 40 (este modelo) | 39,6% | 22,5% |
-| Base + SFT 40 + GRPO 300 en Tenstorrent (`qwen3-1.7b-calc-gsm8k-grpo300`) | 78,6% | 48,6% |
-| Base + SFT 40 + GRPO 300, referencia NVIDIA (TRL, LoRA) | 76,7% | 49,4% |
+| Base + SFT 40 + GRPO 300 (Tenstorrent) | 78,6% | 48,6% |
+| Base + SFT 40 + GRPO 300 (referencia NVIDIA, TRL, LoRA) | 76,7% | 49,4% |
 
-El pass@16 de este modelo es 90,0% en Calc-gsm8k test y 65,9% en gsm-hard. Método de evaluación: temperatura 1.0, top-k 32, máximo 1.024 tokens generados y 16 turnos por muestra; se considera correcta una muestra cuando el número de `<answer>` coincide con la respuesta de referencia o, si no hay `<answer>`, el último número del texto.
+El pass@16 de este modelo es 90,0% en Calc-gsm8k test y 65,9% en gsm-hard. Metodo de evaluacion: temperatura 1,0, top-k 32, maximo 1.024 tokens generados y 16 turnos por muestra. La model card advierte de dos defectos en la evaluacion: cuando una muestra no contiene `<answer>`, se usa el ultimo numero del texto (incluidas llamadas y respuestas de herramienta), y en gsm-hard los valores pequenos en notacion cientifica (por ejemplo 2e-06) no podian coincidir en la comparacion textual. Los numeros no se recalcularon con las reglas corregidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 3,4 GB de pesos más overhead de activaciones y KV cache; el repositorio ocupa 3,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bf16; RTX 3090, RTX 4090, A100, H100 son suficientes y sobradas. En cuantización de 4 bits podría caber en GPUs de 4-6 GB, aunque el autor no publica versiones cuantizadas.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares en bf16; en GPUs de 8 GB conviene cuantizar.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; llama.cpp, Ollama o vLLM no están mencionados explícitamente en la información disponible, pero el formato safetensors permite convertirlo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El bucle multi-turno con hasta 16 turnos y 1.024 tokens por muestra condiciona la latencia efectiva.
+- VRAM estimada: no disponible en la informacion proporcionada; con 1,7B parametros en bf16 el peso ocupa aproximadamente 3,4 GB, y el repo ocupa 3,5 GB.
+- GPU recomendadas: no especificadas; por tamano, cabe en GPU consumer de gama media-alta con suficiente VRAM para pesos y cache KV.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), endpoints compatibles; la model card no detalla configuraciones de vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
+- Nota: el entrenamiento GRPO posterior se ejecuto en hardware Tenstorrent (Blackhole Galaxy), pero la inferencia de este checkpoint no tiene cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calc-gsm8k test | gsm-hard | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ichovpanTT/qwen3-1.7b-calc-gsm8k-sft40 | 1,7B | No disponible | 39,6% | 22,5% | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B-Base | 1,7B | No disponible | 31,9% | 13,9% | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B | 1,7B | No disponible | 72,9% | 27,9% | Apache 2.0 | Hugging Face |
-| ichovpanTT/qwen3-1.7b-calc-gsm8k-grpo300 | 1,7B | No disponible | 78,6% | 48,6% | Apache 2.0 | Hugging Face |
-
-La comparativa se limita a la familia Qwen3-1.7B porque la información proporcionada no incluye otros modelos de referencia. El modelo post-entrenado `Qwen/Qwen3-1.7B` supera a este SFT en precisión sin herramientas (72,9% frente a 39,6%), pero este checkpoint está diseñado para ser entrenado con GRPO, etapa tras la cual supera al modelo post-entrenado (78,6% frente a 72,9%).
+| Modelo | Parametros | Contexto | Calc-gsm8k test | gsm-hard | Licencia |
+|---|---|---|---|---|---|
+| `Qwen/Qwen3-1.7B-Base` | 1,7B | no disponible | 31,9% | 13,9% | apache-2.0 |
+| `Qwen/Qwen3-1.7B` (post-entrenado, sin herramientas) | 1,7B | no disponible | 72,9% | 27,9% | apache-2.0 |
+| Este modelo (SFT 40) | 1,7B | no disponible | 39,6% | 22,5% | apache-2.0 |
+| `qwen3-1.7b-calc-gsm8k-grpo300` | 1,7B | no disponible | 78,6% | 48,6% | apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- Es solo la etapa SFT: enseña el formato, no la precisión. El autor lo indica explícitamente; la precisión en Calc-gsm8k test es 39,6%, inferior al modelo Qwen3-1.7B post-entrenado sin herramientas.
-- El modelo base es de 1.700 millones de parámetros; la capacidad de razonamiento matemático complejo es limitada y depende del bucle con calculadora.
-- Solo soporta inglés; no hay datos de rendimiento en otros idiomas.
-- La calculadora acepta únicamente números, `+ - * /`, paréntesis y signo unario; no admite exponenciación (`**`) ni funciones.
-- El bucle de inferencia debe gestionarse externamente: generar hasta `<|im_end|>`, ejecutar `<tool_call>`, añadir `<tool_response>` y repetir hasta `<answer>`. Sin este bucle el modelo no produce respuestas correctas.
-- Riesgo de alucinación en la respuesta final si el bucle no se implementa correctamente o si el modelo emite `<answer>` antes de completar los pasos.
-- No se han publicado datos sobre sesgos del modelo ni sobre comportamiento fuera del dominio aritmético.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-1.7B-Base tiene sus propios términos que conviene revisar.
-- Los pesos están en bf16; no se publican versiones cuantizadas oficiales, por lo que el despliegue en hardware muy limitado requiere cuantización manual.
+- Es solo la etapa SFT: ensena el formato, no la precision. Su rendimiento (39,6%) es inferior al del `Qwen3-1.7B` post-entrenado sin herramientas (72,9%).
+- Solo ingles declarado; no hay soporte multilingue documentado.
+- La evaluacion publicada tiene defectos reconocidos (heuristica del ultimo numero y comparacion textual en gsm-hard); los numeros no se recalcularon.
+- Riesgo de alucinacion en la respuesta final si el bucle de herramientas no se ejecuta correctamente o si el modelo omite la llamada a la calculadora.
+- La salida depende de un formato estricto (`<answer>N</answer>`); clientes que no respeten la plantilla de chat o el token EOS `<|im_end|>` pueden degradar el comportamiento.
+- Licencia apache-2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base y del dataset `MU-NLPC/Calc-gsm8k`.
+- El contexto maximo de entrenamiento fue 2048 tokens; no hay datos sobre el contexto efectivo en inferencia.
+- No hay informacion sobre sesgos del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ichovpanTT/qwen3-1.7b-calc-gsm8k-sft40
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
 - Modelo post-entrenado de referencia: https://huggingface.co/Qwen/Qwen3-1.7B
-- Checkpoint GRPO derivado: https://huggingface.co/ichovpanTT/qwen3-1.7b-calc-gsm8k-grpo300
-- Dataset: MU-NLPC/Calc-gsm8k (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Checkpoint GRPO posterior: https://huggingface.co/ichovpanTT/qwen3-1.7b-calc-gsm8k-grpo300
+- Dataset: MU-NLPC/Calc-gsm8k (referenciado en la model card; no se proporciona URL directa)

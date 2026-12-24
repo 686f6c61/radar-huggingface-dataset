@@ -2,88 +2,112 @@
 
 ## Resumen
 
-Ukuzola-1.55B es un modelo de reconocimiento automático del habla (ASR) desarrollado por Stargate Africa, una entidad sudafricana centrada en tecnología del lenguaje para lenguas africanas. Se trata de un ajuste fino (finetune) de OpenAI Whisper Large v3 orientado a las lenguas nguni: zulú (isiZulu), xhosa (isiXhosa), ndebele (isiNdebele) y suazi (Siswati), con especial atención a acentos, patrones de habla y usos lingüísticos de Sudáfrica.
+Ukuzola-1.55B es un modelo de reconocimiento automatico del habla (ASR) desarrollado por Stargate Africa, organizacion sudafricana centrada en tecnologia del habla para lenguas africanas. Se trata de un ajuste fino de openai/whisper-large-v3 orientado a las lenguas nguni: zulu (isiZulu), xhosa (isiXhosa), ndebele (isiNdebele) y swati (Siswati), con enfasis en acentos y patrones de habla de Sudafrica.
 
-El modelo se presenta como la variante nguni y la más capaz de la familia Ukuzola de Stargate Africa, con 1,55 mil millones de parámetros. Su relevancia radica en cubrir un vacío histórico: las lenguas nguni están escasamente representadas en los sistemas ASR comerciales y de código abierto, pese a sumar aproximadamente 28 millones de hablantes nativos. La liberación está pensada para investigación académica y evaluación no comercial, con acceso restringido (gated) y licencia propia.
+El modelo esta disenado exclusivamente para investigacion y evaluacion academica no comercial bajo la Stargate Africa Research and Academic Licence, con acceso condicionado (gated) que exige aceptar los terminos y declarar la organizacion y el uso previsto. Su relevancia radica en que las lenguas nguni estan infrarrepresentadas en los sistemas ASR comerciales: el propio autor documenta que el modelo base Whisper Large v3 produce tasas de error de palabras (WER) superiores al 100 % en estos idiomas en sus conjuntos de evaluacion, mientras que Ukuzola-1.55B las reduce hasta cifras de un dígito o dos dígitos bajos.
 
-Es importante señalar que, en el momento de redactar esta ficha, la model card indica que los archivos del modelo de 1,55B se subirán por separado y el repositorio aparece con un tamaño de 0,0 GB, por lo que los pesos no están todavía disponibles públicamente.
+El repositorio incluye un artefacto GGML en F16 de 1.55B de parametros (3.1 GB en total), pensado para ejecucion con whisper.cpp y su envoltorio Python pywhispercpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Large v3) |
-| Parametros totales | 1,55B (según denominación del modelo) |
+| Arquitectura | Transformer encoder-decoder tipo Whisper (ajuste fino de openai/whisper-large-v3) |
+| Parametros totales | 1.55B (según nomenclatura del modelo; tamano de repo 3.1 GB en F16) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper Large v3 usa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | GGML/GGUF (formato ggml-Ukuzola-1.55B.bin citado en el ejemplo de inferencia) |
-| Idiomas soportados | Zulú (zu), xhosa (xh), ndebele (nr), suazi (ss) |
-| Licencia | Stargate Africa Research and Academic Licence (uso no comercial; comercial requiere autorización escrita) |
-| Formato de pesos | GGML (.bin) y presumiblemente safetensors (no confirmado) |
+| Longitud de contexto | No disponible (ventana de audio de 30 s estandar de Whisper, no confirmado explicitamente en la model card) |
+| Tipos de cuantizacion | F16 (unico artefacto publicado: ggml-Ukuzola-1.55B.bin) |
+| Idiomas soportados | Zulu (zu), xhosa (xh), ndebele (nr), swati (ss) |
+| Licencia | stargate-africa-research-academic-licence (uso solo investigacion y academico no comercial; acceso gated) |
+| Formato de pesos | GGML (F16); uso mediante whisper.cpp / pywhispercpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de OpenAI Whisper Large v3, una arquitectura transformer encoder-decoder diseñada para transcripción y traducción de voz, con una ventana de audio de 30 segundos por segmento. Ukuzola-1.55B es un ajuste fino de ese modelo base sobre datos de habla de las cuatro lenguas nguni, con énfasis en acentos y patrones de habla sudafricanos.
+Ukuzola-1.55B es un ajuste fino del modelo openai/whisper-large-v3, un transformer encoder-decoder para transcripcion de audio a texto. El autor no publica detalles sobre la arquitectura interna modificada, el numero de tokens de audio o texto empleados en el ajuste fino, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifica si se congelaron capas o se reentrenaron modulos de atencion o el decoder.
 
-La model card no detalla el número de tokens de audio empleados en el ajuste fino, la composición del dataset, ni si se aplicaron técnicas de refuerzo (RLHF/DPO) o de aumentación de datos. Tampoco se documentan innovaciones técnicas específicas más allá del ajuste fino del modelo base. La inferencia de ejemplo se realiza mediante PyWhisperCPP, lo que confirma compatibilidad con el ecosistema whisper.cpp.
+La model card indica que el modelo debe evaluarse frente a conjuntos de datos de habla nguni para establecer su precision y limitaciones, y proporciona dos benchmarks propios: Mzansi Voice 100 y Mzansi Lekker Voice 100, cada uno con 100 enunciados por idioma (400 en total). El autor senala que los resultados se obtuvieron con el artefacto F16 GGML y enrutado de idioma estandar, sin detallar hiperparametros de decodificacion ni tecnica de ajuste.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en zulú, xhosa, ndebele y suazi.
-- Transcripción de audio con marcas de tiempo opcionales (el ejemplo usa `no_timestamps=True`).
-- Procesamiento de segmentos de audio de hasta 30 segundos, con capacidad de concatenar transcripciones por segmentos.
-- Soporte multilingüe limitado a las cuatro lenguas nguni objetivo; no se documenta detección automática de idioma.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada más allá de la transcripción, ni modo de razonamiento (thinking).
-- Compatibilidad con el formato GGML de whisper.cpp, lo que permite ejecución en CPU y GPU de consumo.
+- Transcripcion automatica de voz (ASR) en zulu, xhosa, ndebele y swati, en escritura latina.
+- Enrutado de idioma estandar de Whisper, con seleccion explicita del idioma de entrada.
+- Reconocimiento orientado a acentos y patrones de habla de Sudafrica, segun el autor.
+- Inferencia offline mediante el formato GGML y whisper.cpp / pywhispercpp.
+- No se documentan capacidades de traduccion automatica, diarizacion de hablantes, timestamps a nivel de palabra, vision, audio clasificacion ni tool calling / function calling.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Investigación académica en ASR para lenguas nguni: el modelo sirve como base para evaluar la precisión de transcripción en zulú, xhosa, ndebele y suazi, y para comparar con otros sistemas en datasets sudafricanos.
-- Transcripción de entrevistas y corpus orales en ciencias sociales: investigadores pueden transcribir grabaciones de campo en lenguas nguni para análisis cualitativo, con la ventaja de un modelo ajustado a acentos locales.
-- Evaluación comparativa de tecnologías de voz para políticas lingüísticas: instituciones sudafricanas pueden usar el modelo para medir la cobertura de ASR en lenguas oficiales y justificar inversiones en tecnología lingüística.
-- Prototipado de aplicaciones educativas no comerciales: integración en herramientas de aprendizaje de lenguas nguni o en proyectos de accesibilidad para comunidades con baja alfabetización digital.
-- Documentación de patrimonio oral: transcripción de cuentos, canciones y tradiciones orales en zulú, xhosa, ndebele y suazi para archivos digitales.
-- Desarrollo de líneas base (baselines) para futuros modelos: al ser un finetune de Whisper Large v3, permite comparar el impacto del ajuste fino específico frente al modelo original en tareas de ASR nguni.
+- Investigacion linguistica computacional sobre lenguas nguni: el modelo sirve como linea base reproducible para medir mejoras en ASR en zulu, xhosa, ndebele y swati frente a Whisper Large v3, cuyos WER superan el 100 % en estos idiomas segun los propios datos del autor.
+- Evaluacion academica y tesis: investigadores pueden transcribir corpus de habla sudafricana para analisis fonetico, morfologico o sociolinguistico con un modelo ajustado al dominio, sin depender de API comerciales con cobertura deficiente de estos idiomas.
+- Construccion de corpus anotados en un proyecto universitario: la transcripcion automatica con Ukuzola-1.55B puede usarse como paso de preanotacion revisada manualmente, dado su WER agregado de 14 % en Mzansi Voice 100.
+- Prototipado de sistemas de accesibilidad para hablantes de lenguas nguni: subtitulacion experimental de contenidos en las cuatro lenguas del modelo, en entornos de investigacion no comerciales.
+- Evaluacion comparativa de pipelines ASR en entornos sin GPU de gran tamano: el formato GGML F16 permite ejecutar el modelo en CPU con whisper.cpp, util para laboratorios academicos con recursos limitados.
+- Estudio de disparidad de rendimiento entre variantes dialectales: los resultados publicados muestran diferencias marcadas por idioma (WER de 4.100 % en xh frente a 20.400 % en zu en Mzansi Voice 100), lo que permite investigar los factores que explican estas brechas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados de benchmarks están pendientes de publicación y que los resultados de la versión anterior no se trasladan a esta release.
+Los datos siguientes proceden de la model card del autor. Control: openai/whisper-large-v3. Modelo de prueba: ggml-Ukuzola-1.55B.bin (F16). 100 enunciados por idioma. WER mas bajo es mejor. La columna de diferencia se expresa en puntos porcentuales (pp).
+
+**Mzansi Voice 100** (WER agregado de Ukuzola: 14.001 %)
+
+| Idioma | Enunciados | Control WER | Test WER | Diferencia (pp) |
+|---|---:|---:|---:|---:|
+| nr (ndebele) | 100 | 119.700 % | 9.000 % | -110.700 |
+| ss (swati) | 100 | 240.500 % | 15.800 % | -224.700 |
+| xh (xhosa) | 100 | 149.600 % | 4.100 % | -145.500 |
+| zu (zulu) | 100 | 118.500 % | 20.400 % | -98.100 |
+
+**Mzansi Lekker Voice 100** (WER agregado de Ukuzola: 26.433 %)
+
+| Idioma | Enunciados | Control WER | Test WER | Diferencia (pp) |
+|---|---:|---:|---:|---:|
+| nr (ndebele) | 100 | 119.700 % | 9.000 % | -110.700 |
+| ss (swati) | 100 | 240.500 % | 15.800 % | -224.700 |
+| xh (xhosa) | 100 | 153.100 % | 39.700 % | -113.400 |
+| zu (zulu) | 100 | 123.400 % | 25.300 % | -98.100 |
+
+No se han publicado resultados en benchmarks externos (FLEURS, Common Voice, MMLU, HumanEval o similares) en la informacion disponible. Las filas de nr y ss son identicas en ambos conjuntos, un detalle que conviene verificar al reproducir los resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, Whisper Large v3 (1,55B) en precisión completa requiere del orden de 6-10 GB de VRAM; en cuantización GGML de 8 bits o inferior puede reducirse a 2-4 GB.
-- GPU recomendadas: no especificadas por el autor. Por tamaño del modelo base, cabría esperar buen rendimiento en A100, H100, RTX 4090, RTX 3090 y GPUs con 8 GB o más de VRAM.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 (12 GB), RTX 4070, RTX 4090 y similares, así como en CPU mediante whisper.cpp.
-- Opciones de despliegue: PyWhisperCPP / whisper.cpp (documentado en la model card); no se documenta soporte de vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- El unico artefacto publicado es GGML F16 de 1.55B parametros, con un repositorio de 3.1 GB.
+- VRAM estimada para inferencia en F16: aproximadamente 3 GB de pesos mas el estado de atencion y buffers de Whisper; en la practica es viable en GPUs consumer con 6-8 GB de VRAM, y tambien en CPU mediante whisper.cpp.
+- GPUs recomendadas: dado el tamano reducido, cualquier GPU consumer NVIDIA con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) es suficiente; no se requieren A100 ni H100.
+- Despliegue: whisper.cpp / pywhispercpp es la via documentada. No se mencionan vLLM, TGI ni Ollama; Ollama no soporta Whisper de forma estandar, por lo que no se recomienda. La cuantizacion a Q8/Q5 con whisper.cpp reduciria el consumo apor debajo de 2 GB, aunque el autor solo publica F16.
+- Latencia y throughput: no disponibles en la model card. La inferencia es offline por lotes sobre ventanas de 30 s de audio.
+- SHA-256 del artefacto F16: `4d34fc5b57a65572b2b694e938d699f7fb25f0e2c41094b1aee6b8cf67f7358e`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ukuzola-1.55B | 1,55B | 30 s por segmento (Whisper) | zu, xh, nr, ss | Research and Academic (no comercial sin permiso) | Gated; pesos pendientes de subida |
-| OpenAI Whisper Large v3 | 1,55B | 30 s por segmento | ~99 idiomas (incluye zu, xh) | MIT | Abierta |
-| Whisper Large v3 Turbo | 809M | 30 s por segmento | ~99 idiomas | MIT | Abierta |
-| Modelos ASR comerciales (Google, Azure) | No disponible | No disponible | Cobertura variable de lenguas nguni | Propietaria | API comercial |
+| Modelo | Parametros | Contexto / audio | Idiomas foco | Licencia | Acceso | Rendimiento en lenguas nguni |
+|---|---|---|---|---|---|---|
+| StargateAfrica/Ukuzola-1.55B | 1.55B | ventana Whisper (30 s, no confirmado) | zu, xh, nr, ss | Research & Academic (solo no comercial) | Gated, requiere solicitud | WER 14.001 % en Mzansi Voice 100; 26.433 % en Mzansi Lekker Voice 100 |
+| openai/whisper-large-v3 | 1.55B | 30 s | multilingue (99 idiomas) | MIT | Abierto | WER 118.500 %-240.500 % en los mismos conjuntos (segun el autor) |
+| Otros ajustes ASR para lenguas nguni | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La principal diferencia frente a Whisper Large v3 es el ajuste fino específico para las cuatro lenguas nguni y acentos sudafricanos, a cambio de una licencia restrictiva y acceso gated. Frente a soluciones comerciales, Ukuzola ofrece transparencia y posibilidad de inspección, pero con restricciones de uso comercial.
+No se dispone de modelos comparables adicionales documentados en la informacion proporcionada. Conviene senalar que Whisper Large v3 y Ukuzola-1.55B comparten arquitectura y numero de parametros, por lo que la comparativa principal es directamente valida.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: uso exclusivamente de investigación, académico y no comercial; cualquier uso comercial requiere permiso escrito previo de Stargate Africa NPC.
-- Acceso gated: requiere aceptar términos y proporcionar organización y uso previsto.
-- Pesos no disponibles todavía: la model card indica que los archivos del modelo de 1,55B se subirán por separado; el repositorio figura con 0,0 GB.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precisión (WER) en las lenguas objetivo.
-- Cobertura lingüística limitada a cuatro lenguas nguni; no se documenta soporte para otras lenguas sudafricanas (afrikáans, sesotho, setsuana, etc.).
-- Riesgo de alucinación y errores de transcripción inherente a los modelos Whisper, especialmente en audio con ruido, acentos no representados en el ajuste o segmentos largos.
-- Sesgos potenciales derivados de la distribución del dataset de ajuste fino, no documentada.
-- No apta para producción comercial sin autorización expresa.
-- Ventana de audio de 30 segundos por segmento, lo que exige segmentación previa para audios largos.
+- Licencia restrictiva: la stargate-africa-research-academic-licence prohibe el uso comercial, en productos comerciales, servicios de pago o para ventaja comercial sin permiso previo por escrito de Stargate Africa NPC. Para uso comercial hay que contactar en contact@stargateafrica.org.
+- Acceso condicionado: el modelo es gated (gated: auto) y exige completar campos de organizacion, uso previsto y aceptar los terminos en https://stargateafrica.org/model-terms.
+- Cobertura limitada a cuatro idiomas nguni; no se documenta comportamiento fuera de ellos.
+- Riesgo de alucinacion: como todo Whisper ajustado, puede generar texto plausible en segmentos de silencio o ruido; no se documentan filtros de confianza ni deteccion de habla no presente.
+- Diferencias de rendimiento notables entre idiomas: en Mzansi Voice 100, el WER del modelo va de 4.100 % en xh a 20.400 % en zu; en Mzansi Lekker Voice 100, de 9.000 % en nr a 39.700 % en xh. El zulu es el idioma con peor rendimiento en ambos conjuntos.
+- Riesgo de sesgo de dominio: los benchmarks provienen de conjuntos del propio autor (100 enunciados por idioma), lo que limita la generalizacion de los resultados.
+- No se publican detalles de entrenamiento, datos de origen ni hiperparametros, lo que complica la reproducibilidad.
+- No se documenta soporte para timestamps, diarizacion ni traduccion, funcionalidades que algunos usuarios pueden asumir en modelos basados en Whisper.
+- En el repositorio solo se publica un artefacto GGML F16 con 0 descargas y 1 like en el momento de redactar la ficha; no hay evidencia comunitaria de calidad en produccion.
+- Las cifras de comparacion frente al control son extremadamente altas (WER superiores al 100 % en Whisper Large v3 para estas lenguas); conviene aplicar procedimientos de normalizacion y verificacion propios antes de citar los deltas como si fueran definitivos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/StargateAfrica/Ukuzola-1.55B
-- Términos y condiciones del modelo: https://stargateafrica.org/model-terms
-- Contacto para acceso comercial: contact@stargateafrica.org
-- PyWhisperCPP (repositorio de inferencia): https://github.com/absadiki/pywhispercpp
+- Modelo en Hugging Face: https://huggingface.co/StargateAfrica/Ukuzola-1.55B
+- Terminos y condiciones de la licencia: https://stargateafrica.org/model-terms
+- Organizacion: https://stargateafrica.org
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
+- Dataset Mzansi Voice 100: https://huggingface.co/datasets/StargateAfrica/mzansi_voice_100
+- Dataset Mzansi Lekker Voice 100: https://huggingface.co/datasets/StargateAfrica/mzansi_lekker_voice_100
+- PyWhisperCPP (cliente Python para whisper.cpp): https://github.com/absadiki/pywhispercpp
+- Contacto comercial: contact@stargateafrica.org

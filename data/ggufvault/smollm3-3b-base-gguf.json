@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/SmolLM3-3B-Base-GGUF",
   "created_at": "2026-12-22T13:52:53.000Z",
-  "updated_at": "2026-12-22T15:26:31.000Z",
+  "updated_at": "2026-12-23T17:10:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -50,7 +50,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 960,
   "trending_score": 0,
   "parameters": 3075098624,
   "parameters_human": "3.08B",

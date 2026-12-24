@@ -5,7 +5,7 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/szl-blocked",
   "created_at": "2026-11-26T03:41:59.000Z",
-  "updated_at": "2026-12-15T00:41:25.000Z",
+  "updated_at": "2026-12-21T19:16:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,8 @@
   "tags": [
     "szl-holdings",
     "doi:10.5281/zenodo.19944926",
+    "szl-kind:card-only",
+    "szl-audit:2026-12-21",
     "license:apache-2.0",
     "region:us"
   ],

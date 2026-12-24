@@ -2,69 +2,68 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-FITQ-t3 es un checkpoint cuantizado mediante post-training quantization (PTQ) con el formato propietario FITQ 1.0 del modelo base meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario hadeok. Se trata de una variante solo texto (se excluye el codificador de vision del modelo original) disenada especificamente para caber en GPUs de 12 GB de VRAM mediante una combinacion de cuantizacion trellis `t3` en las matrices del decodificador (3,002 bpw) y `t4` en la cabeza `lm_head` (4,002 bpw), dejando los embeddings en BF16 exacto en RAM del host.
+Muse-Glimmer-1.5-30B-FITQ-t3 es un checkpoint cuantizado mediante PTQ (post-training quantization) con el formato FITQ 1.0, derivado del modelo meta-models/Muse-Glimmer-1.5-30B de meta-models. Lo publica el usuario hadeok en Hugging Face y su objetivo es reducir el peso del modelo lo suficiente para servir un modelo de 30.000 millones de parametros en GPUs de 12 GB de VRAM. Solo incluye los pesos del decodificador de texto (`language_model`); el codificador de vision del modelo base queda excluido, por lo que es un modelo estrictamente text-only.
 
-El checkpoint reduce los pesos activos en GPU a 10,116 GB (9,424 GiB), lo que permite su despliegue en tarjetas consumer de 12 GB siempre que se use el runtime HLab Lightning (que anade solo 200-350 MiB de overhead) en lugar de stacks convencionales como PyTorch o vLLM, cuyo overhead tipico de 1-4 GiB impediria el ajuste. Incluye soporte para decodificacion especulativa mediante un drafter DFlash-2 separado de 1,393 GiB.
+La cuantizacion utiliza trenzado (trellis) de tipo `t3` para las 416 matrices del decodificador, con 3,002 bits por peso (bpw), y `t4` para el `lm_head`, con 4,002 bpw. El resultado son unos 9,424 GiB de pesos activos en GPU (10,116 GB), un 3,053 bpw de media, con los embeddings `embed_tokens` en BF16 exacto (2,505 GiB) mantenidos en RAM del host. El repo ocupa 12,809 GB en disco.
 
-Su relevancia reside en demostrar que un modelo de 30B parametros puede servirse en hardware de gama media mediante cuantizacion agresiva con perdida de calidad controlada y medida: la perplexity aumenta un 3,90% frente a BF16 y el Top-1 match se mantiene en el 92,26% en el conjunto de evaluacion incluido.
+Su relevancia actual es que demuestra una via practica para llevar modelos de 30B a tarjetas consumer de 12 GB sin perder demasiada fidelidad en dominios tecnicos, siempre que se combine con el runtime HDlab Lightning, disenado especificamente para este formato. El compromiso principal esta en textos multilingues y de chat, donde la degradacion es mas acusada que en agentic o stem.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Muse-Glimmer-1.5-30B; detalles internos no disponibles) |
-| Parametros totales | 30B (segun nombre del modelo base; desglose no disponible) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 39.104 tokens KV en modo target-only con HLab Lightning y RhtInt8Kv en 12 GB VRAM |
-| Tipos de cuantizacion | FITQ 1.0: trellis `t3` (3,002 bpw) en 416 matrices del decodificador, `t4` (4,002 bpw) en `lm_head`, embeddings BF16 exactos en RAM del host |
-| Idiomas soportados | No disponibles en la model card; el conjunto de evaluacion incluye `ja`, `de`, `es` y `pt` (sin coreano) |
+| Arquitectura | Transformer decoder-only (pesos `language_model` del base; vision encoder excluido) |
+| Parametros totales | 30.000 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card (se citan 39.104 tokens KV sin drafter y 107.776 tokens KV con drafter DFlash-2 en 12 GB, cifras de capacidad KV, no de ventana nativa) |
+| Tipos de cuantizacion | FITQ 1.0 trellis `t3` (decodificador, 3,002 bpw), `t4` (lm_head, 4,002 bpw), embeddings BF16 exactos |
+| Idiomas soportados | no disponibles (el set de evaluacion cubre `ja`, `de`, `es`, `pt`; sin documentos en coreano) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | FITQ 1.0 (`model.fitq`, TP=1, sin sharding); drafter separado `drafter.fitq` (DFlash-2) |
+| Formato de pesos | `model.fitq` (FITQ 1.0, `TP=1`, sin sharding); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion PTQ del modelo meta-models/Muse-Glimmer-1.5-30B, del que solo se conservan los pesos del `language_model` (se omite el codificador de vision). La receta FITQ 1.0 aplicada incluye: rotaciones `rot_in=512/4096`, `rot_out=128` en el tronco y `1` en `lm_head`, redondeo `onesided`, `upstream={form: measured-eta/layer, lam: 0.5, rho: 0.25}`, calibracion con 384 x 2.048 tokens sobre 7 dominios sin re-ejecuciones por truncamiento en 52 capas, embeddings exactos (`--embedding exact`) y omision de vision (`--vision omit`). El resultado son 836 tensores con 3.423.552 escalas FP16 finitas, con almacenamiento mixto: 210 tensores exactos, 417 empaquetados (416 `t3` y 1 `t4`) y 209 de signos.
+El modelo base es un transformer decoder-only de 30.000 millones de parametros. Esta ficha no documenta detalles adicionales del base (numero de capas, dimension de atencion, datos de preentrenamiento, RLHF/DPO), por lo que esos puntos quedan como no disponibles. Lo que si documenta es que la cuantizacion se hizo sobre 52 capas y 836 tensores, con 3.423.552 escalas FP16 finitas, y que la receta FITQ 1.0 emplea rotaciones `rot_in=512/4096` y `rot_out=128` para el tronco (`1` para `lm_head`), redondeo onesided y `upstream` con `form=measured-eta/layer`, `lam=0.5`, `rho=0.25`.
 
-No se dispone de informacion sobre los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni sobre innovaciones arquitectonicas del mismo. La innovacion destacable de este checkpoint es el propio formato FITQ 1.0 y su integracion con el runtime HLab Lightning, que habilita decodificacion especulativa sin perdida mediante el drafter DFlash-2 (`glimmer15-dflash2-t4`, 1,393 GiB) con profundidad de borrador 15 y `C=1..3`.
+El proceso de calibracion uso 384 documentos de 2.048 tokens sobre 7 dominios, con cero reejecuciones por truncamiento en las 52 capas, embeddings en modo exacto y vision omitida. El checkpoint fue generado con el runtime HDlab Lightning y usa decodificacion especulativa opcional con un drafter DFlash2-FITQ (`t2` recomendado para 12/16 GB; `t4` para 24 GB o mas), que permite decodificacion sin perdida con `C=1..4` segun la model card. El checkpoint incluye una verificacion `fitq verify PASS` y los hashes SHA-256 de fichero y de pesos.
 
 ## Capacidades
 
-- Generacion de texto conversacional y continuacion de contexto (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y conocimiento STEM: el dominio `stem` del conjunto de evaluacion muestra 0 flips de alta confianza y un incremento de perplexity de solo +0,78%.
-- Generacion de codigo: dominio `code` con Top-1 del 95,2% y +2,65% de perplexity frente a BF16.
-- Salidas estructuradas: dominio `structured` con Top-1 del 97,3% y 1 flip de alta confianza.
-- Flujos agenticos: dominio `agentic` con 0 flips de alta confianza y +0,49% de perplexity; no se detalla si el modelo base soporta tool calling o function calling de forma nativa.
-- Capacidades multilingues: el conjunto de evaluacion cubre `ja`, `de`, `es` y `pt`, pero el rendimiento en `multilingual` es el mas degradado (+8,19% de perplexity, 33 de los 52 flips totales).
-- Decodificacion especulativa con el drafter DFlash-2 para acelerar la generacion en modo greedy.
-- Solo texto: no incluye vision, audio ni otras modalidades.
+- Generacion de texto y conversacion multirrol; el pipeline declarado es `text-generation` y la etiqueta `conversational`.
+- Razonamiento y tareas STEM, con KL bajo y 0 flips de alta confianza en el dominio `stem` de la evaluacion.
+- Codigo y tareas estructuradas, con 95,2% y 97,3% de Top-1 respectivamente en los dominios `code` y `structured`.
+- Escenarios agenticos (etiqueta `agentic` en la evaluacion, con 96,6% Top-1 y 0 flips de alta confianza).
+- Multilingue limitado: la evaluacion cubre `ja`, `de`, `es` y `pt`; no hay documentos en coreano.
+- Modo de pensamiento o capacidades de vision: no disponibles (vision explicitamente excluida).
+- Tool calling y function calling: no documentados en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU de 12 GB: el checkpoint esta calibrado para caber en tarjetas como la RTX 3060 12 GB con HLab Lightning y RhtInt8Kv, permitiendo servir un modelo de 30B en hardware consumer donde un checkpoint BF16 o INT4 convencional no cabria.
-- Asistentes de codigo en local: el dominio `code` mantiene un Top-1 del 95,2% con solo +2,65% de perplexity, lo que lo hace adecuado para autocompletado y generacion de funciones en entornos sin acceso a la nube.
-- Procesamiento de documentos largos: con hasta 39.104 tokens de KV en 12 GB VRAM, puede abordar analisis de contratos, informes o expedientes que superan la ventana tipica de modelos mas pequenos.
-- Pipelines agenticos de bajo coste: el dominio `agentic` no presenta flips de alta confianza, por lo que es viable para tareas de planificacion y ejecucion de pasos multiples siempre que no se requiera calidad multilingue.
-- Extraccion de datos estructurados: con un Top-1 del 97,3% en `structured`, es adecuado para convertir texto libre en JSON, tablas o formularios en procesos de ingesta.
-- Evaluacion e investigacion de cuantizacion: el repositorio incluye el conjunto de evaluacion y las metricas KL, lo que lo convierte en una referencia reproducible para estudiar el compromiso entre bits por peso y calidad.
-- Prototipado de decodificacion especulativa: el drafter DFlash-2 incluido permite experimentar con aceleracion sin perdida en modo greedy.
+- Asistente conversacional de codigo en un portatil con RTX 3060/4070 de 12 GB: el checkpoint activo suma 9,424 GiB, de modo que cabe en GPU junto con el runtime HDlab Lightning y deja hueco para contexto largo via KV cuantizado.
+- Revision de codigo y generacion de tests en pipelines de CI: el dominio `code` mantiene 95,2% de Top-1 y +2,65% de longitud de perplejidad frente al BF16, suficiente para tareas de sugerencia donde un error puntual es tolerable.
+- Extraccion estructurada de informacion (JSON, tablas, campos): el dominio `structured` registra 97,3% de Top-1 y 0,037% de flips de alta confianza, lo que lo hace util para ETL y parseo de documentos.
+- Analisis tecnico y resolucion de problemas STEM en entornos sin servidor: 0 flips de alta confianza en `stem` y 0,0178 de KL medio indican baja deriva frente al modelo original.
+- Despliegue en equipos con 16 GB de RAM de host: los embeddings BF16 exactos (2,505 GiB) se mantienen en RAM con `HDLAB_GLIMMER_HOST_EMBED=1`, reduciendo la presion sobre VRAM.
+- Agentes de un solo paso o tareas de planificacion corta: el dominio `agentic` mantiene 96,6% de Top-1 con cero flips, aunque no se documenta soporte formal de tool calling.
+- Evaluacion comparativa de formatos cuantizados en investigacion: el repo incluye metricas de KL, coincidencia Top-1/Top-5 y perplejidad frente al BF16, utiles como referencia reproducible.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con `fitq eval` frente al modelo base BF16 sobre el conjunto incluido (`default_eval.jsonl.gz`, 24 documentos x 2.048 tokens, 23.893 tokens puntuados de 36.245 validos, 6 dominios, `activation_route: a8`, KV de referencia BF16):
+La model card no publica benchmarks estandar (MMLU, HumanEval, GSM8K). En su lugar reporta una evaluacion de fidelidad frente al modelo base BF16 con `fitq eval` sobre un conjunto retenido de 24 documentos por 2.048 tokens, 23.893 tokens puntuados sobre 36.245 validos, con enmascarado de turnos del asistente:
 
-| Metrica | `t3` (este checkpoint) | `t4` (referencia) |
+| Metrica | `t3` (este repo) | `t4` (referencia) |
 |---|---:|---:|
-| Forward KL media (p95 / p99 / max) | 0,0817 (0,2628 / 1,6212 / 12,2054) | 0,0312 (0,0648 / 0,5407 / 10,6582) |
-| Forward KL macro (mediana / peor fila) | 0,0652 (0,0230 / 0,4337) | 0,0248 (0,0056 / 0,2003) |
-| Reverse KL media (macro) | 0,0881 (0,0695) | 0,0311 (0,0244) |
-| Top-1 match (macro por dominio) | 92,26% (93,45%) | 95,91% (96,54%) |
-| Top-5 match | 99,15% | 99,67% |
+| KL forward medio (p95 / p99 / max) | 0,0817 (0,2628 / 1,6212 / 12,2054) | 0,0312 (0,0648 / 0,5407 / 10,6582) |
+| KL forward macro (mediana / peor fila) | 0,0652 (0,0230 / 0,4337) | 0,0248 (0,0056 / 0,2003) |
+| KL inverso medio (macro) | 0,0881 (0,0695) | 0,0311 (0,0244) |
+| Verdad Top-1 (macro por dominio) | 92,26% (93,45%) | 95,91% (96,54%) |
+| Verdad Top-5 | 99,15% | 99,67% |
 | Flips de alta confianza (p >= 0,90) | 0,417% (52 / 12.478) | 0,088% (11 / 12.478) |
-| Perplexity (original -> cuantizado) | 3,252 -> 3,379 (+3,90%) | 3,252 -> 3,253 (+0,05%) |
+| Perplejidad (original -> cuantizado) | 3,252 -> 3,379 (+3,90%) | 3,252 -> 3,253 (+0,05%) |
 
-Desglose por dominio del checkpoint `t3`:
+Desglose por dominio para `t3`:
 
-| Dominio | Docs | Tokens | KL media | Top-1 | Flips HC | Delta PPL |
+| Dominio | Docs | Tokens | KL medio | Top-1 | Flips HC | Delta PPL |
 |---|---:|---:|---:|---:|---:|---:|
 | `agentic` | 4 | 1.674 | 0,0186 | 96,6% | 0,000% (0) | +0,49% |
 | `stem` | 4 | 4.804 | 0,0178 | 95,0% | 0,000% (0) | +0,78% |
@@ -73,40 +72,51 @@ Desglose por dominio del checkpoint `t3`:
 | `chat` | 4 | 5.072 | 0,1572 | 88,9% | 0,649% (15) | +4,88% |
 | `multilingual` | 4 | 6.298 | 0,1363 | 87,7% | 1,539% (33) | +8,19% |
 
-Paridad frente a BF16 con RhtInt8Kv: `final_logits cos = 0,99800855`, `Greedy8 4/8`. Cada dominio tiene menos de 8.192 tokens puntuados, por lo que los resultados son direccionales.
+Adicionalmente, el repo compara el tamano de variantes de cuantizacion:
+
+| Variante | Metodo | Decodificador | lm_head | Total activo | Embed |
+|---|---|---:|---:|---:|---:|
+| Oficial INT4 | QAT | 12,978 GB (4,126 bpw) | 0,693 GB (4,124 bpw) | 13,671 GB (4,126 bpw) | 0,693 GB (4 bits) |
+| FITQ `t4` | PTQ | 12,589 GB (4,002 bpw) | 1,345 GB (8,002 bpw) | 13,934 GB (4,205 bpw) | 2,690 GB (BF16, RAM) |
+| FITQ `t3` | PTQ | 9,443 GB (3,002 bpw) | 0,673 GB (4,002 bpw) | 10,116 GB (3,053 bpw) | 2,690 GB (BF16, RAM) |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 10,116 GB (9,424 GiB) de pesos activos en GPU, o 10,82 GiB si se anade el drafter DFlash-2 de 1,393 GiB. Los embeddings BF16 (2,690 GB) residen en RAM del host con `HDLAB_GLIMMER_HOST_EMBED=1`.
-- Overhead del runtime: 200-350 MiB con HLab Lightning (incluido contexto CUDA), frente a los 1-4 GiB tipicos de PyTorch o vLLM, que impedirian el ajuste en 12 GB.
-- GPUs soportadas: `sm_80`, `sm_86`, `sm_120`; `sm_89` sin probar. Se ha medido en RTX 3060 12 GB (Linux, `sm_86`).
-- RAM del host: minimo 16 GB, recomendado 32 GB cuando se activa `HDLAB_GLIMMER_HOST_EMBED=1`.
-- Opciones de despliegue: HLab Lightning es el runtime de referencia; no se mencionan vLLM, llama.cpp, Ollama ni TGI como compatibles con el formato FITQ 1.0.
-- Latencia y throughput: el fragmento disponible de la tabla de mediciones muestra 29,23 tok/s en RTX 3060 12 GB con `B=1` sin drafter; el resto de cifras (`B=16`, batch pico, prefill `P=512`, DFlash-2 greedy `C=1`) no esta disponible en la informacion proporcionada.
+- VRAM para pesos activos: 9,424 GiB (10,116 GB) sin contador de borrador; 10,22 GiB si se anade el drafter DFlash2-FITQ-t2 (0,798 GiB).
+- GPU soportadas: Linux y Windows 11 nativo; `sm_80`, `sm_86`, `sm_120` (A100, RTX 30xx, RTX 50xx). `sm_89` (RTX 40xx) no verificado.
+- Cabe en GPUs consumer de 12 GB (RTX 3060 12 GB, RTX 4070 12 GB) y en 16/24 GB con mas holgura; los embeddings BF16 (2,505 GiB) se talarean en RAM del host.
+- RAM de host: minimo 16 GB, recomendado 32 GB cuando se usa `HDLAB_GLIMMER_HOST_EMBED=1`.
+- Opciones de despliegue: runtime propietario HDlab Lightning (unico soportado segun la model card, ya que el formato es `model.fitq`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card solo indica que este checkpoint admite 39.104 tokens KV sin drafter y 107.776 tokens KV con DFlash-2 `t2-ldlq` en 12 GB.
+- Uso de cuBLAS/cuBLASLt: 0 llamadas segun las mediciones del autor; el runtime usa un espacio `F` de 78-240 MiB.
 
 ## Comparativa con modelos similares
 
-| Variante | Metodo | Decoder | `lm_head` | Total activo | Embed |
-|---|---|---:|---:|---:|---:|
-| INT4 oficial | QAT (fijo) | 12,978 GB (4,126 bpw) | 0,693 GB (4,124 bpw) | 13,671 GB (4,126 bpw) | 0,693 GB (4 bits) |
-| FITQ `t4` (`embBF16-head8`) | PTQ | 12,589 GB (4,002 bpw) | 1,345 GB (8,002 bpw) | 13,934 GB (4,205 bpw) | 2,690 GB (BF16, RAM host) |
-| FITQ `t3` (este repo) | PTQ | 9,443 GB (3,002 bpw) | 0,673 GB (4,002 bpw) | 10,116 GB (3,053 bpw) | 2,690 GB (BF16, RAM host) |
+| Modelo | Parametros | Contexto | Calidad relativa (Top-1) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Muse-Glimmer-1.5-30B-FITQ-t3 | 30B (base) | no disponible | 92,26% Top-1 vs BF16 | Apache-2.0 | Hugging Face, runtime HDlab Lightning |
+| Muse-Glimmer-1.5-30B-FITQ-t4 | 30B (base) | no disponible | 95,91% Top-1 vs BF16 | Apache-2.0 | Hugging Face, runtime HDlab Lightning |
+| Muse-Glimmer-1.5-30B (BF16) | 30B (base) | no disponible | referencia | no disponible | Hugging Face (meta-models) |
+| Muse-Glimmer-1.5-30B INT4 oficial | 30B (base) | no disponible | no disponible | no disponible | Hugging Face (meta-models) |
 
-Frente a la variante `t4`, el checkpoint `t3` reduce el espacio activo en 3,818 GB a cambio de una perdida de calidad notable en chat y multilingue (Top-1 del 88,9% y 87,7% frente a 95,91% global en `t4`). Frente al checkpoint INT4 QAT oficial, `t3` ocupa 3,555 GB menos en GPU pero no se han publicado metricas de calidad del INT4 oficial en la informacion disponible para comparar directamente. No se dispone de comparativas con modelos de otros desarrolladores de tamano equivalente.
+No se han publicado comparativas con modelos externos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Degradacion concentrada en chat y multilingue: +4,88% y +8,19% de perplexity respectivamente, con 48 de los 52 flips de alta confianza en esos dos dominios.
-- El conjunto de evaluacion no incluye documentos en coreano y cada dominio tiene menos de 8.192 tokens puntuados, por lo que las cifras son direccionales.
-- No se especifican sesgos conocidos ni tasas de alucinacion del modelo base; la cuantizacion agresiva a 3,002 bpw puede amplificar errores en generacion abierta.
-- El formato FITQ 1.0 solo es compatible con HLab Lightning; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad.
-- Requiere al menos 16 GB de RAM del host (32 GB recomendado) por los embeddings BF16 en memoria, y GPUs de arquitectura `sm_80`, `sm_86` o `sm_120` (`sm_89` sin probar).
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el runtime deben verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el checkpoint se creo el 20 de diciembre de 2026; no hay validacion comunitaria de su comportamiento en produccion.
-- Al ser solo texto, no puede procesar imagenes aunque el modelo base disponga de codificador de vision.
+- Degradacion acusada en multilingue y chat: +8,19% de perplejidad y 33 de los 52 flips de alta confianza se concentran en `multilingual`; en `chat` la caida de Top-1 es de 11 puntos (88,9%). El propio autor recomienda `t4` para calidad general o multilingue en GPUs de 16 GB o mas.
+- El modelo es solo texto: el codificador de vision del base queda excluido, por lo que no hay capacidades de imagen.
+- Riesgo de alucinacion no cuantificado; la evaluacion solo compara con el comportamiento del BF16 y no mide hechos erróneos.
+- Set de evaluacion pequeno: cada dominio tiene 4 documentos y menos de 8.192 tokens puntuados, por lo que las cifras son direccionales.
+- No hay documentos de evaluacion en coreano; el soporte de idiomas del modelo no esta declarado.
+- Restricciones de despliegue: el formato `model.fitq` solo lo carga HDlab Lightning; no hay integracion documentada con vLLM, llama.cpp, Ollama ni TGI.
+- Cobertura de hardware parcial: `sm_89` no esta verificado; el checkpoint ha sido publicado en una cuenta con 0 descargas y 0 likes, sin validacion externa.
+- Licencia Apache-2.0 permite uso comercial del checkpoint, pero conviene verificar la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B`, que no se detalla en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hadeok/Muse-Glimmer-1.5-30B-FITQ-t3
+- Hugging Face (este checkpoint): https://huggingface.co/hadeok/Muse-Glimmer-1.5-30B-FITQ-t3
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Runtime HLab Lightning: https://github.com/pora1245/hdlab-lightning
+- Drafter recomendado (12/16 GB): https://huggingface.co/pora1245/Muse-Glimmer-1.5-30B-DFlash2-FITQ-t2
+- Drafter alternativo (24 GB+): https://huggingface.co/pora1245/Muse-Glimmer-1.5-30B-DFlash2-FITQ-t4
+- Runtime HDlab Lightning: https://github.com/pora1245/hdlab-Lightning
+- Documentacion de benchmarks del runtime: https://github.com/pora1245/hdlab-Lightning/blob/main/docs/BENCHMARKS.md

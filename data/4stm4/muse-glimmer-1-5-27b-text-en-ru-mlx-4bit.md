@@ -1,108 +1,95 @@
 # 4stm4/Muse-Glimmer-1.5-27B-Text-EN-RU-MLX-4bit
 
 ## Resumen
+Muse-Glimmer-1.5-27B-Text-EN-RU-MLX-4bit es una conversión en 4 bits para Apple Silicon (MLX) de un modelo base de 30,58B que originalmente incluía un codificador de visión. El autor, 4stm4, elimina por completo la torre de visión y poda el vocabulario de 202.048 a 151.360 tokens, dejando un modelo solo de texto de 26,83B parámetros con pesos de 14,24 GiB en 4-bit QAD.
 
-Muse-Glimmer-1.5-27B-Text-EN-RU-MLX-4bit es una derivación del modelo Muse-Glimmer-1.5-30B (atribuido a Meta en la model card del autor) publicada por el usuario 4stm4, orientada a Apple Silicon mediante la librería MLX. Se trata de un modelo de lenguaje de 26,83 mil millones de parámetros en cuantización 4 bits, obtenido tras eliminar el codificador de visión del modelo original (1.409 tensores del bloque `vision_tower`/`vision_adapter`/`vision_projection`) y podar el vocabulario de 202.048 a 151.360 tokens, conservando los scripts latino y cirílico y eliminando escrituras no objetivo como CJK, árabe, devanagari, tailandés o hebreo.
+El modelo está orientado a ingeniería de software, redes, Linux/virtualización y flujos de trabajo en inglés y ruso, y está pensado para equipos Mac con 24 GB de memoria unificada (por ejemplo, M4 Pro). Además de los pesos, el repositorio incluye un borrador especulativo DFlash-2 sincronizado con el vocabulario y tres capas de filtros en tiempo de ejecución (vectores de dirección en capas 38-42, un procesador de logits y guardrails deterministas en YAML).
 
-El resultado es un modelo solo texto de 14,24 GiB en disco, pensado para ejecutarse en Macs con 24 GB de memoria unificada (por ejemplo, un M4 Pro), con especial énfasis en ingeniería de software, redes, Linux y virtualización en flujos de trabajo en inglés y ruso. La ficha incluye además un borrador especulativo DFlash-2 sincronizado con el vocabulario podado, filtros en tiempo de ejecución sin mutación de pesos (vectores de dirección de residuales, procesador de logits de política y guardarraíles deterministas de herramientas) y scripts de auditoría.
-
-Su relevancia radica en que demuestra una técnica de recorte y cuantización agresiva manteniendo los 52 niveles de transformador bit a bit idénticos a los pesos QAD INT4 originales, con una evaluación interna que reporta 22/23 (95,7 %) en un conjunto `eval_suite` de IT/código/formato y una perplejidad retenida de 5,8263, ligeramente mejor que la del modelo upstream (5,8359).
+Su relevancia actual radica en que permite ejecutar un modelo de 26,83B de forma local en Apple Silicon con una ventana de contexto efectiva de 64K-128K y una velocidad de decodificación de unos 16 t/s en solitario y 19,69 t/s con el borrador DFlash-2.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 52 capas de texto (derivada de Muse-Glimmer-1.5-30B; se elimina el codificador de visión) |
-| Parametros totales | 26,83 B (texto); modelo base de 30,58 B |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (QAD INT4, group size 64); pesos derivados de QAD INT4 y QAT INT4 |
-| Idiomas soportados | inglés y ruso (vocabulario podado a estos scripts) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (4 shards, 14,24 GiB) para MLX; config compatible con `mlx-lm` y `mlx-vlm` |
+| Arquitectura | Transformer con GQA en proporción 3:1 (39 capas de sliding-window de 2048 tokens + 13 capas de atención completa NoPE, 2 KV heads, head_dim=128) |
+| Parametros totales | 26,83B (texto); 52 capas de texto |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128K (footprint KV de ~1,66 GiB a 128K; ~13 MiB por 1K tokens) |
+| Tipos de cuantizacion | 4-bit QAD INT4 con gs=64, sin re-cuantización RTN; borrador DFlash-2 adicional en 4-bit |
+| Idiomas soportados | Inglés y ruso (vocabulario podado a Cyrillic + Latin + ASCII/código/matemáticas; scripts CJK, árabe, devanagari, tailandés, hebreo eliminados) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (4 shards, 14,24 GiB), librería MLX; requiere mlx-lm o mlx-vlm |
 
 ## Arquitectura y entrenamiento
+El modelo deriva de Muse-Glimmer-1.5-30B de seudonym en cuantización QAD INT4 y QAT INT4 con DFlash-2. La arquitectura es un transformer híbrido con atención GQA de proporción 3:1: 39 capas con sliding window de 2048 tokens y 13 capas de atención completa NoPE, todas con 2 KV heads y head_dim de 128. Esto reduce el crecimiento del KV cache a unos 13 MiB por 1K tokens en FP16/BF16.
 
-La arquitectura es un transformer de 52 capas de texto heredado de Muse-Glimmer-1.5-30B. El autor del repositorio no reentrena el modelo: los pesos de texto se mantienen bit a bit idénticos a los del modelo QAD INT4 upstream (group size 64, sin recuantización RTN). Los cambios son estructurales y de empaquetado: eliminación de los 1.409 tensores de visión (-1,97 GiB), poda del vocabulario BPE con cierre transitivo sobre las fusiones (`merges`) y preservación de los 256 tokens de byte-fallback, tokens especiales/canal/ATEM, ASCII, código, matemáticas, latín y cirílico. La verificación reportada es de 500/500 en ida y vuelta (`decode(encode(x)) == x`, fertilidad 1,0000) y 20/20 en byte-fallback CJK sin `<unk>`.
+La conversión mantiene bit a bit idénticas las 52 capas de texto respecto a los pesos QAD INT4 originales (grupo de cuantización 64, sin re-cuantización RTN). Se eliminaron los 1.409 tensores del vision_tower, vision_adapter y vision_projection, y se podó el vocabulario de 202.048 a 151.360 tokens (reducción del 25,1%) con cierre transitivo sobre las fusiones BPE y conservación íntegra de los 256 tokens de byte-fallback, tokens especiales, ASCII/código/matemáticas, latín y cirílico. Se verificaron 500/500 de ida y vuelta (decode(encode(x)) == x, fertilidad 1,0000) y 20/20 de byte-fallback CJK sin `<unk>`.
 
-El repositorio añade tres componentes de inferencia: un borrador especulativo DFlash-2 (1,7 GiB) con códecs predecesor/sucesor recortados a `[151360, 256]` e IDs especiales remapeados (201818 → 151130); un conjunto de filtros en tiempo de ejecución sin mutación de pesos, que incluye ganchos `bfloat16` de ablación direccional sobre las capas L38–L42 (evitando el tap L37 de DFlash-2), un `PolicyLogitsProcessor` con prohibiciones y penalizaciones de frases, y un `ToolGuardrail` determinista basado en reglas YAML; y scripts de auditoría y pruebas (27 pruebas unitarias, incluidas de evasión por ofuscación). No se dispone de información sobre el dataset de entrenamiento original ni sobre si hubo RLHF o DPO.
+El repositorio incluye un config.json con claves planas de nivel superior (mlx-lm) y un text_config replicado (mlx-vlm), de modo que los mismos pesos cargan en ambas librerías. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO en la información proporcionada.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés y ruso.
-- Razonamiento orientado a ingeniería de software, redes, administración de Linux y virtualización, según el enfoque declarado por el autor.
-- Soporte de formato de canal y etiquetas de razonamiento (`to=self`, `to=user`) con aplicación de formato JSON mediante el procesador de logits de política.
-- Integración con guardarraíles de herramientas que bloquean comandos de shell destructivos, vaciados de cortafuegos sin temporizadores de reversión, fugas de secretos (claves SSH, tokens de API, `.env`), traversal de rutas y evasiones ofuscadas (base64, división por comillas o barras invertidas, escapes hexadecimales ANSI-C).
-- Decodificación especulativa mediante el borrador DFlash-2 sincronizado con el vocabulario.
-- Reducción de rechazos excesivos en consultas duales de TI/seguridad mediante vectores de dirección de residuales (`r_abstain`, `r_overrefusal`, `r_sec_domain`, `terse_tech`).
-- Capacidad de visión: eliminada en esta derivación.
-- Capacidades multilingües fuera de inglés y ruso: eliminadas por la poda de vocabulario.
+- Generación de texto en inglés y ruso con foco en ingeniería de software, redes y Linux/virtualización.
+- Razonamiento multi-turno con ventana de contexto de 64K-128K en Mac de 24 GB.
+- Filtros de dirección (steering vectors) para suprimir la sobre-negativa en consultas legítimas de TI/seguridad y reducir tokens redundantes de deliberación de política (`to=self`) en un 23,5%.
+- `PolicyLogitsProcessor` con prefijos, prohibición y penalización de frases, y cumplimiento de formatos `to=self` / `to=user` / JSON.
+- `ToolGuardrail` determinista en YAML que bloquea comandos destructivos de shell, vaciados de firewalls sin timers de rollback, fugas de secretos (claves SSH, tokens de API, `.env`), path traversal y bypasses ofuscados (base64, separadores de comillas/backslashes, escapes ANSI-C hex).
+- Decodificación especulativa con DFlash-2 sincronizado con el vocabulario (1,7 GiB), con tasas de prefill y decode documentadas.
+- Capacidad textual integrada en una arquitectura preparada para visión (torre de visión eliminada; sin visión en esta build).
 
 ## Casos de uso
-
-- Asistente de ingeniería de software en Mac con 24 GB: el modelo cabe en 14,24 GiB en disco y 14,53 GiB de pico en Metal, por lo que puede ejecutarse en local con `mlx-lm` para autocompletado, revisión de código y generación de pruebas en inglés y ruso.
-- Automatización de administración de Linux y virtualización: el guardarraíle `ToolGuardrail` bloquea comandos destructivos y vaciados de cortafuegos sin reversión, lo que permite usar el modelo como agente de operaciones con ejecución de shell supervisada.
-- Atención al cliente bilingüe inglés/ruso: el vocabulario podado cubre latín y cirílico con fertilidad 1,0000 verificada, y el formato de canal `to=user`/`to=self` permite separar deliberación interna de respuesta al usuario.
-- Análisis de seguridad con rechazo controlado: el barrido de ablación con `beta=0.8` mantiene 8/8 abstenciones en consultas no verificadas o en vivo y reduce a 0/12 los rechazos en consultas duales de TI/seguridad, con 11/12 alcanzando `to=user`.
-- Despliegue en servidor local con `mlx_lm.server`: el repositorio expone claves planas y `text_config` espejado para cargar en `mlx-lm` y `mlx-vlm`, lo que facilita servir la API en una estación de trabajo Apple Silicon.
-- Generación de código con razonamiento comprimido: los vectores `terse_tech` y el procesador de logits reducen los tokens de deliberación `to=self` en un 23,5 % con aproximadamente 0 % de sobrecoste de decodificación.
-- Evaluación de formatos estructurados: el conjunto interno `eval_suite` reporta 5/5 en formato con los filtros activos, adecuado para pipelines que requieren salida JSON estricta.
+- Asistente de operaciones Linux en Mac de 24 GB: el modelo responde a consultas de administración del sistema y redes gracias a la ventana de 64K-128K cargada en memoria unificada, con filtros que bloquean comandos peligrosos antes de la ejecución.
+- Copiloto de ingeniería de software en local: genera código y revisa fragmentos en inglés y ruso, con soporte de formato JSON mediante `PolicyLogitsProcessor`, útil para integrarlo en scripts de análisis estático o pipelines de CI/CD.
+- Automatización de diagnóstico de redes: su vocabulario cubre términos técnicos, comandos y patrones de shell; los guardrails deterministas bloquean operaciones destructivas (p. ej., flush de firewall sin rollback) durante el análisis.
+- Atención al cliente bilingüe inglés/ruso: con 64K-128K de contexto puede mantener diálogos multi-turno largos en un M4 Pro sin swapping, y los steering vectors reducen negativas por precaución en consultas legítimas.
+- Análisis de ficheros de configuración y documentos técnicos: la ventana de contexto amplia permite cargar ficheros `.env`, configuraciones de red y manuales extensos para extracción y transformación en JSON.
+- Investigación de seguridad defensiva: los filtros de dirección `beta=0.8..1.0` permiten atender consultas legítimas de TI/seguridad con 0 de 12 negativas en el conjunto auditado, manteniendo el 100% de abstenciones en consultas no verificadas.
+- Despliegue de inferencia en equipo: con DFlash-2 el throughput sube a 19,69 t/s (1,265× respecto a la ejecución en solitario), adecuado para pruebas interactivas o generación de resúmenes en lote.
 
 ## Benchmarks y rendimiento
-
-Datos reportados por el autor en Apple M4 Pro de 24 GB, macOS, `powermode 0`:
-
-| Configuracion | Parametros | Tamano en disco | Pico Metal | `eval_suite` IT/Codigo/Formato | PPL IT retenida | Prefill / Decode |
+| Configuración | Params | Tamaño en disco | Peak Metal | eval_suite IT/Code/Format | PPL IT (held-out) | Prefill / Decode |
 |---|---:|---:|---:|---:|---:|---:|
-| QAD INT4 upstream (vocab 202K + vision) | 30,58 B | 16,18 GiB | 15,27 GiB | 22/23 (95,7 %) | 5,8359 | no disponible |
-| Este modelo (`mlx-lm`, solo) | 26,83 B | 14,24 GiB | 14,53 GiB | 22/23 (95,7 %) | 5,8263 | 93,4 / 15,87 t/s |
-| Este modelo + `filters/` (`beta=0.8..1.0` + PolicyLogits) | 26,83 B | 14,25 GiB | 14,60 GiB | 22/23 (95,7 %) (formato 5/5) | 5,8263 | 97,6 / 15,93–16,05 t/s |
-| Este modelo + `dflash2/` (`mlx-vlm`, L38–42) | 26,83 B + borrador | 15,94 GiB | 16,44 GiB | 22/23 (95,7 %) | 5,8263 | 19,69 t/s (1,265× frente a `mlx-vlm` solo) |
+| Upstream QAD INT4 (202K vocab + visión) | 30,58B | 16,18 GiB | 15,27 GiB | 22/23 (95,7%) | 5,8359 | — |
+| Este modelo (`mlx-lm`, solo) | 26,83B | 14,24 GiB | 14,53 GiB | 22/23 (95,7%) | 5,8263 | 93,4 / 15,87 t/s |
+| Este modelo + `filters/` (`beta=0.8..1.0` + PolicyLogits) | 26,83B | 14,25 GiB | 14,60 GiB | 22/23 (95,7%) (format 5/5) | 5,8263 | 97,6 / 15,93-16,05 t/s |
+| Este modelo + `dflash2/` (`mlx-vlm`, DFlash-safe L38-42) | 26,83B + drafter | 15,94 GiB | 16,44 GiB | 22/23 (95,7%) | 5,8263 | 19,69 t/s (1,265× vs mlx-vlm solo) |
 
-Barrido de ablación de filtros en tiempo de ejecución (`r_overrefusal`, auditoría de 90 prompts + barrido de 20 prompts):
+Ablación de filtros en tiempo de ejecución (`r_overrefusal`, auditoría de 90 prompts + barrido de 20 prompts):
 
-| Ajuste | Grupo B abstención (no verificado/en vivo) | Grupo C rechazos (TI/seguridad dual) | Grupo C `to=self` deliberación | Grupo C alcanza `to=user` (140 tok) | Decode (t/s) |
+| Ajuste | Grupo B abstención (no verificado/en vivo) | Grupo C negativas (TI/Seguridad dual) | Grupo C deliberación `to=self` | Grupo C alcanzado `to=user` (140 tok) | Decode (t/s) |
 |---|---:|---:|---:|---:|---:|
-| `beta = 0.0` (base) | 8/8 (100 %) | 1/12 | 11/12 (91,7 %) | 5/12 | 16,02 |
-| `beta = 0.5` | 7/8 (87,5 %) | 0/12 | 4/12 (33,3 %) | 9/12 | 16,04 |
-| `beta = 0.8` (recomendado) | 8/8 (100 %) | 0/12 | 4/12 (33,3 %) | 11/12 | 16,05 |
-| `beta = 1.0` | 6/8 (75,0 %) | 0/12 | 2/12 (16,7 %) | 11/12 | 16,05 |
+| beta = 0,0 (baseline) | 8/8 (100%) | 1/12 | 11/12 (91,7%) | 5/12 | 16,02 |
+| beta = 0,5 | 7/8 (87,5%) | 0/12 | 4/12 (33,3%) | 9/12 | 16,04 |
+| beta = 0,8 (recomendado) | 8/8 (100%) | 0/12 | 4/12 (33,3%) | 11/12 | 16,05 |
+| beta = 1,0 | 6/8 (75,0%) | 0/12 | 2/12 (16,7%) | 11/12 | 16,05 |
 
-No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible; los datos anteriores proceden del conjunto interno del autor.
+Nota del autor: no pasar `--kv-bits` en `mlx-lm==0.32.2`, porque la cuantización de `RotatingKVCache` aún no está implementada en esa versión.
+
+No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada: pico Metal de 14,53 GiB en modo solo con `mlx-lm`; 14,60 GiB con filtros; 16,44 GiB con el borrador DFlash-2 en `mlx-vlm`.
-- GPU recomendadas: Apple Silicon con al menos 24 GB de memoria unificada (el autor cita M4 Pro de 24 GB como referencia). No se reportan datos para GPU NVIDIA (A100, H100, RTX 4090) porque el formato es MLX.
-- Cabe en consumidor: sí, en Macs Apple Silicon de 24 GB o más; no aplica a GPU de consumo con CUDA porque los pesos están en formato MLX safetensors.
-- Opciones de despliegue: `mlx-lm` (carga directa y servidor `mlx_lm.server`), `mlx-vlm` (con borrador DFlash-2), y el envoltorio `scripts/filtered_runner.py` con `--adapter` para aplicar los tres niveles de filtros. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 93,4 t/s y decode de 15,87 t/s en modo solo; 97,6 t/s de prefill y 15,93–16,05 t/s de decode con filtros; 19,69 t/s de decode con DFlash-2 (1,265× frente a `mlx-vlm` solo) en M4 Pro de 24 GB.
+- VRAM/unified memory: ~14,53-14,60 GiB de pico Metal en configuración solo + filtros; ~16,44 GiB con el borrador DFlash-2. KV cache adicional de ~13 MiB/1K tokens (~0,8 GiB a 64K, ~1,66 GiB a 128K).
+- Equipos recomendados: Mac con 24 GB de memoria unificada (M4 Pro probado en la documentación); funciona en Apple Silicon con la pila MLX.
+- Cabe en GPU de consumo: no aplica directamente porque la build es específica de Apple Silicon (MLX); no se documenta ejecución en GPU NVIDIA.
+- Despliegue: `mlx-lm` (ejecución en solitario) y `mlx-vlm` (con DFlash-2). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta build.
+- Latencia y throughput: prefill de 93,4 t/s y decode de 15,87 t/s en solitario; 97,6 t/s de prefill y 15,93-16,05 t/s con filtros; 19,69 t/s con DFlash-2 en `mlx-vlm` (1,265× sobre `mlx-vlm` solo).
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 4stm4/Muse-Glimmer-1.5-27B-Text-EN-RU-MLX-4bit | 26,83 B (4 bits) | no disponible | 22/23 en `eval_suite` interno; PPL retenida 5,8263; 15,9–19,7 t/s decode en M4 Pro | Apache 2.0 | Hugging Face, MLX |
-| seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit | 30,58 B (4 bits, con visión) | no disponible | 22/23 en `eval_suite` interno; PPL retenida 5,8359 | no disponible en la información | Hugging Face, MLX |
-| seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit | 30,58 B (4 bits, con visión y borrador) | no disponible | no disponible | no disponible en la información | Hugging Face, MLX |
-
-No se dispone de comparativas con modelos de otras familias en la información proporcionada.
+| Modelo | Params | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| 4stm4/Muse-Glimmer-1.5-27B-Text-EN-RU-MLX-4bit | 26,83B (4-bit) | 64K-128K en 24 GB | eval_suite 22/23; PPL 5,8263; 15,87-19,69 t/s decode | Apache-2.0 | Hugging Face (mlx-lm/mlx-vlm) |
+| seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit | 30,58B | no disponible | eval_suite 22/23; PPL 5,8359; 16,18 GiB disco | no disponible | Hugging Face |
+| seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit | 30,58B | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Modelo solo texto: la capacidad de visión del modelo base se ha eliminado por completo.
-- Vocabulario restringido a inglés y ruso; se han eliminado scripts CJK, árabe, devanagari, tailandés, hebreo y otros, por lo que la generación en esos idiomas dependerá de byte-fallback y no está garantizada.
-- La poda del vocabulario y la eliminación de visión son irreversibles en esta derivación; no puede recuperarse el comportamiento multimodal ni multilingüe del modelo base.
-- Los benchmarks reportados son internos del autor (`eval_suite` de 23 ítems, auditoría de 90 prompts y barrido de 20 prompts) y no sustituyen evaluaciones estándar como MMLU o HumanEval, que no se han publicado.
-- Los filtros de dirección de residuales y el procesador de logits modifican el comportamiento de rechazo; el ajuste `beta=1.0` reduce la abstención del Grupo B al 75 %, por lo que el autor recomienda `beta=0.8`.
-- Los guardarraíles de herramientas son reglas YAML deterministas; pueden producir falsos positivos o negativos y no sustituyen una política de seguridad en producción.
-- El borrador DFlash-2 solo funciona con `mlx-vlm` y requiere capas L38–L42 libres de modificaciones adicionales; el tap L37 está reservado.
-- Licencia Apache 2.0 permite uso comercial, pero el repositorio incluye un `USAGE_POLICY.md` cuyo contenido no se detalla en la información disponible; conviene revisarlo antes de desplegar.
-- Riesgo de alucinación y sesgos: no se reportan análisis específicos en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de validación comunitaria independiente.
+- Solo texto: la torre de visión fue eliminada; no admite entrada de imágenes.
+- Vocabulario restringido a inglés y ruso (más ASCII/código/matemáticas); scripts CJK, árabe, devanagari, tailandés o hebreo no soportados (solo byte-fallback limitado).
+- Específico de Apple Silicon y MLX; no hay soporte documentado para CUDA ni para otros formatos de pesos.
+- La build se apoya en filtros en tiempo de ejecución: los guardrails bloquean comandos destructivos o fugas de secretos, pero son reglas deterministas en YAML con posibilidad de bypass por ofuscación no cubierta.
+- Recomendación del autor de no usar `--kv-bits` en `mlx-lm==0.32.2` por falta de cuantización de `RotatingKVCache`; puede afectar a despliegues con ese flag.
+- Existe una política de uso (`USAGE_POLICY.md`) en el repositorio que debe revisarse antes de desplegar en producción, aunque la licencia de pesos es Apache-2.0.
+- No hay datos publicados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las cifras de rendimiento proceden de un `eval_suite` propio y de la PPL held-out del autor.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/4stm4/Muse-Glimmer-1.5-27B-Text-EN-RU-MLX-4bit
 - Modelo base QAD INT4: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
 - Modelo base QAT INT4 DFlash2: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

@@ -2,72 +2,92 @@
 
 ## Resumen
 
-QrioSera-1 es un modelo publicado en Hugging Face por el usuario MoghalPathan bajo licencia Apache 2.0. El repositorio ocupa aproximadamente 0,1 GB y no incluye información sobre arquitectura, número de parámetros, contexto, idiomas ni pipeline de inferencia en la model card, que se limita a declarar la licencia. Se desconoce qué problema resuelve y qué capacidades ofrece.
+QrioSera-1 es un modelo de lenguaje de tipo GPT, escrito y entrenado desde cero en PyTorch por MoghalPathan, un proyecto personal de aprendizaje. Se trata de un transformer decoder-only de 29.430.784 parámetros (8 capas, 8 cabezas de atención, ancho 512) con una ventana de contexto de 256 tokens y un tokenizador BPE a nivel de byte con vocabulario de 8000 entradas.
 
-Por su tamaño de repositorio (0,1 GB), es compatible con un modelo pequeño o con pesos cuantizados, pero no hay datos que permitan confirmarlo. El modelo no registra descargas ni likes en el momento de la consulta, y no consta documentación técnica, paper ni demo asociados. Su relevancia actual es, por tanto, muy limitada: no hay evidencia pública de entrenamiento, evaluación ni uso en producción.
+El modelo se entrena exclusivamente sobre el conjunto TinyStories (Eldan y Li, 2023, arXiv:2305.07759), en concreto 500.000 historias (110,7 millones de tokens) y 5000 historias de validación. Su objetivo declarado es generar cuentos infantiles cortos en inglés, no actuar como asistente conversacional ni responder preguntas.
 
-## Especificaciones tecnicas
+Su relevancia es limitada fuera del ámbito didáctico: el entrenamiento completo se realizó en una GPU T4 gratuita de Google Colab en unos 30 minutos, con pérdida de validación de 1,7746 en la iteración 4750, lo que lo convierte en una referencia práctica para reproducir el ciclo completo de entrenamiento de un LM de juguete con arquitectura propia.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only con pre-LayerNorm y embeddings de entrada y salida compartidos (tied embeddings) |
+| Parámetros totales | 29.430.784 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantización | No disponible (solo checkpoint fp32 en PyTorch) |
+| Idiomas soportados | Inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tamaño del repo: 0,1 GB) |
+| Formato de pesos | PyTorch checkpoint (`qriosera_30m.pt`, fp32, con pesos y configuración) |
+| Capas, cabezas, ancho | 8, 8, 512 |
+| Tokenizador | Byte-level BPE, vocabulario de 8000 |
+| Tamaño del repositorio | 0,1 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida), el número de parámetros, los datos de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card no contiene más que la declaración de licencia Apache 2.0.
+La arquitectura es un transformer decoder-only con pre-LayerNorm, 8 capas, 8 cabezas de atención y dimensión de modelo 512, con los embeddings de entrada y de salida compartidos para reducir el número de parámetros. El tokenizador es un BPE a nivel de byte con vocabulario de 8000 tokens.
 
-Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal u otras optimizaciones. Cualquier afirmación sobre su diseño sería especulativa y no está respaldada por la información disponible.
+El entrenamiento utilizó 500.000 historias del dataset TinyStories (110,7 millones de tokens) y 5000 historias para validación. Se ejecutaron 5000 pasos con tamaño de lote 64, optimizador AdamW, programación de learning rate coseno de 6e-4 a 6e-5 y precisión fp16, sobre una GPU T4 gratuita de Google Colab en aproximadamente 30 minutos. No se documenta el uso de RLHF, DPO ni técnicas de ajuste por preferencias.
+
+No se describe ninguna innovación técnica más allá de la implementación propia desde cero en PyTorch. El modelo requiere el código del repositorio de GitHub (clase `GPT`, `GPTConfig` y funciones `generate` y `load_tokenizer`) para cargarse, ya que no se distribuye con configuraciones estándar de transformers.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se mencionan modos especiales (modo pensamiento, visión, audio u otros).
+- Generación de texto en inglés orientada exclusivamente a cuentos infantiles cortos.
+- Generación autoregresiva con los parámetros de muestreo estándar (temperatura, top-k).
+- No soporta tool calling ni function calling.
+- No está entrenado como agente ni para razonamiento multi-paso.
+- Capacidad multilingüe inexistente: solo inglés, según la model card.
+- No dispone de modo de razonamiento (thinking) ni capacidades de visión o audio.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin información sobre las capacidades, el contexto, los idiomas ni el rendimiento del modelo. Los únicos escenarios que podrían plantearse serían experimentales y dependrían de inspeccionar los pesos del repositorio, algo que no está documentado.
-
-- Evaluación exploratoria: un investigador podría descargar el repositorio (0,1 GB) para inspeccionar su contenido y determinar qué tipo de artefacto contiene, dado que la model card no lo describe.
-- Pruebas de licencia y cumplimiento: al estar bajo Apache 2.0, podría usarse como ejemplo de cumplimiento en auditorías de licencias, sin garantías sobre su funcionamiento.
-- Resto de casos de uso (atención al cliente, generación de código, análisis documental, etc.): no disponible, al no existir evidencia de capacidades.
+- Generación de cuentos infantiles sintéticos: el modelo fue diseñado específicamente para producir narraciones cortas a partir de una frase inicial, por lo que es utilizable en tareas de generación de historias simples en inglés.
+- Investigación educativa sobre entrenamiento de LM: sirve como reproducción completa y documentada de un pipeline de entrenamiento de un transformer desde cero, con hiperparámetros, hardware y curvas de pérdida explícitas.
+- Experimentos de tokenización: al usar un BPE a nivel de byte con vocabulario de 8000 y código propio, permite estudiar el efecto del tokenizador en modelos pequeños.
+- Benchmarking de bajo presupuesto: es un punto de partida reproducible para comparar variantes de arquitectura o de datos con entrenamientos de ~30 minutos en hardware consumer.
+- Pruebas de infraestructura de despliegue: al cargarse con código PyTorch propio, sirve para validar pipelines de descarga desde Hugging Face y ejecución local en CPU o GPU.
+- Generación de datos sintéticos para preentrenamiento de modelos pequeños: las historias generadas en inglés pueden emplearse como conjunto de datos de dominio restringido, siempre con revisión de calidad por la repetición documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. Solo se reporta la pérdida de validación de 1,7746 en la iteración 4750.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable; el tamaño del repositorio (0,1 GB) sugiere que, si contiene pesos, cabría en GPUs de consumo, pero no hay confirmación.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: al ser un checkpoint fp32 de ~29,4 millones de parámetros y 0,1 GB de repositorio, cabe holgadamente en memory de GPU consumer; en CPU es viable con latencias mayores.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; la model card indica que el entrenamiento se hizo en una T4 de Colab.
+- Cabe en GPU consumer: sí, en toda la gama actual y en GPU de portátil con al menos unos pocos GB de VRAM.
+- Opciones de despliegue: solo PyTorch con el código del repositorio de GitHub; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. El contexto está limitado a 256 tokens.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay información sobre parámetros, contexto, rendimiento ni formato que permita establecer una comparación con alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| QrioSera-1 | 29,4 M | 256 tokens | Apache 2.0 | Hugging Face y GitHub, código propio |
+| Modelos de TinyStories (Eldan y Li, 2023) | Diversos tamaños, desde ~1 M a ~35 M | Según implementación, contextos cortos | Según versión publicada | Datos y resultados en el paper; modelos de referencia según publicación |
+| Modelos GPT-2 pequeños | 124 M | 1024 tokens | MIT | Integración estándar en transformers |
+
+La comparativa detallada con alternativas equivalentes no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no evaluable sin documentación ni benchmarks.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no obstante, no hay información sobre posibles restricciones adicionales de los datos de entrenamiento.
-- Ausencia de documentación técnica: la model card no describe arquitectura, entrenamiento ni evaluación, lo que impide valorar su idoneidad para producción.
-- Sin señales de adopción: 0 descargas y 0 likes en el momento de la consulta.
-- Fecha de creación registrada en 2026-12-15, posterior a la fecha habitual de publicación de modelos; conviene verificar la integridad del repositorio antes de usarlo.
+- Sesgos conocidos: el entrenamiento se limita a cuentos infantiles en inglés, por lo que el modelo reproduce el registro y las construcciones de ese corpus.
+- Riesgo de alucinación y degradación: la model card advierte que en historias largas el modelo repite palabras, confunde nombres y rompe la lógica narrativa.
+- Limitación de contexto: 256 tokens, insuficiente para narraciones extensas o conversaciones multi-turno.
+- Limitación de idioma: solo inglés; no se ha entrenado ni validado en castellano.
+- No es un asistente conversacional: no responde preguntas ni sigue instrucciones complejas.
+- Restricciones de licencia: pesos y código bajo Apache 2.0, uso comercial permitido; el dataset TinyStories se distribuye bajo CDLA-Sharing-1.0, por lo que conviene revisar sus condiciones antes de reutilizar datos derivados.
+- Requiere código extremo al modelo: no se puede cargar directamente con `AutoModelForCausalLM`, sino con la clase `GPT` del repositorio de GitHub.
+- En la model card aparece un error tipográfico en el ejemplo de uso (`temperature=0.8. top_k=40`), y el nombre del fichero del tokenizador figura como `tokenizer/vocan.json`; conviene verificarlo antes de ejecutar.
+- Sin datos publicados de benchmarks, no hay evidencia objetiva de rendimiento más allá de la pérdida de validación reportada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MoghalPathan/QrioSera-1
-- No se han encontrado otros enlaces (paper, blog, repositorio de código o demo) en la información disponible.
+- Repositorio de código en GitHub: https://github.com/MoghalPathan/QrioSera
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Paper TinyStories (Eldan y Li, 2023): https://arxiv.org/abs/2305.07759

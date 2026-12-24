@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "IntuitiveAIAcademy/llama-style-tinystories",
+  "slug": "intuitiveaiacademy-llama-style-tinystories",
+  "author": "IntuitiveAIAcademy",
+  "url": "https://huggingface.co/IntuitiveAIAcademy/llama-style-tinystories",
+  "created_at": "2026-12-24T12:27:26.000Z",
+  "updated_at": "2026-12-24T12:27:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "arxiv:2407.21783",
+    "arxiv:2305.07759",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124288512,
+  "parameters_human": "124.3M",
+  "storage_bytes": 497166280,
+  "storage_human": "497 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

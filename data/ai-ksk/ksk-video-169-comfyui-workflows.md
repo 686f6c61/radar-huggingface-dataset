@@ -2,95 +2,98 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-169-comfyui-workflows no es un modelo de IA en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como acompanamiento del episodio 169 del canal AI-KSK. El contenido consiste en ficheros JSON que describen grafos de nodos para ComfyUI, orientados a la generacion de video e imagen con tecnicas de renderizado segmentado por niveles de ruido (Base+Turbo) y a la generacion de imagenes en dos pasos con el modelo Qwen 2512. El repositorio no contiene pesos de modelo, sino las definiciones de los pipelines que un usuario debe ejecutar en su propia instalacion de ComfyUI.
+AI-KSK Episode 169 — ComfyUI workflows no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el creador AI-KSK. El repositorio acompaña al episodio 169 de su serie de video tutoriales y contiene 17 archivos de workflow en JSON (tres de ellos grafos de ComfyUI documentados nodo a nodo, con 189 nodos en total) y 6 imágenes de portada extraídas de ejecuciones reales.
 
-La relevancia de este repositorio es practica y de tutorial: documenta una tecnica concreta de composicion (el modelo Base fija la estructura en la fase de alto ruido y el modelo Turbo aporta estilo y detalle en la fase de bajo ruido con CFG 1), ademas de incluir variantes de los grafos para la traduccion de subtitulos y la generacion de voz (TTS) en japones, coreano, portugues y espanol. Tambien incorpora flujos de fusion de segmentos y manifiestos de segmentacion a partir de ficheros SRT.
+La aportación del repositorio es la configuración: los grafos encadenan modelos de terceros (Qwen-Image, Qwen-Image-Edit y Z-Image Turbo) para conseguir una renderización segmentada por niveles de ruido, donde la fase base fija la composición en ruido alto y la fase Turbo añade estilo y detalle en ruido bajo con CFG 1. Uno de los grafos emplea una ampliación de 1,5× con image-to-image a denoise 0,95, y otro grafo independiente de dos pasos usa Qwen 2512.
 
-Al tratarse de un paquete de workflows y no de un modelo, no dispone de parametros, contexto, licencia ni idiomas declarados en la informacion disponible. El tamano del repositorio es de 0.0 GB, lo que confirma que solo contiene ficheros de configuracion y recursos ligeros (portadas), no pesos.
+Es relevante para desarrolladores e investigadores de generación de imagen porque documenta una técnica concreta de segmentación por sigma con ajustes reales de ejecución (incluidos errores conocidos), y porque permite reproducir el pipeline sin redistribuir los pesos de los modelos base, que siguen siendo de terceros bajo sus propios términos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows ComfyUI, no un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los workflows incluyen variantes de subtitulos y TTS en japones, coreano, portugues y espanol) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (ficheros JSON de workflows de ComfyUI) |
+| Arquitectura | No aplica: repositorio de workflows (grafos JSON para ComfyUI), no un modelo entrenado. Los grafos referencian Qwen-Image, Qwen-Image-Edit y Z-Image Turbo (modelos de imagen de terceros) |
+| Parametros totales | No disponible (ninguno; los pesos se referencian por nombre de archivo y no se redistribuyen) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | Los grafos referencian archivos bf16 y fp8 (por ejemplo, `qwen_2.5_vl_7b_fp8_scaled.safetensors`, `qwen_image_2512_bf16.safetensors`) |
+| Idiomas soportados | en, zh (etiquetas de la model card) |
+| Licencia | Apache-2.0 (contenido del repositorio); los pesos referenciados son de terceros bajo sus propios términos |
+| Formato de pesos | safetensors (solo referencia; los pesos no se incluyen en el repo) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. Los ficheros son grafos de nodos de ComfyUI exportados en JSON. Segun la model card, el workflow principal "Base+Turbo分段渲染" ejecuta un esquema de renderizado segmentado por ruido: el modelo Base establece la composicion durante la fase de alto ruido y el latente se pasa a Turbo en la fase de bajo ruido con CFG 1. El ejemplo del caballero anade un aumento de escala de 1,5x y un image-to-image con denoise 0,95. El segundo grafo, "2512两步出图", realiza una generacion de imagen en dos pasos con Qwen 2512.
+No hay entrenamiento propio: el repositorio solo contiene grafos de ComfyUI y notas. Los grafos están construidos sobre Qwen-Image (y los modelos de edición Qwen-Image-Edit) y Z-Image (Z-Image Turbo, un modelo de imagen de 8 pasos). El autor indica explícitamente que no entrenó estos modelos, no redistribuye sus pesos y no reclama autoría sobre ellos; lo que aporta es el cableado, los ajustes y el registro de lo que falló.
 
-El resto de ficheros son utilidades de postproduccion: fusion de segmentos (merge_segments) con variantes por idioma, manifiestos de segmentacion, segmentos fuente derivados de SRT ordenado, segmentos traducidos y colas de TTS pendientes para japones, coreano, portugues y espanol. No hay informacion sobre datos de entrenamiento, RLHF ni innovaciones de atencion, porque no hay modelo subyacente propio.
+Los grafos parseados nodo a nodo (3 de 17 archivos, 189 nodos) tienen esta composición: 129 nodos sin identificar, 6 `CLIPTextEncode`, 4 `SamplerCustomAdvanced`, 4 `VAEDecode`, 3 `UNETLoader`, 3 `DetailDaemonSamplerNode` y 1 nodo cargador de LoRA, que permite intercambiar adaptadores sin recablear el grafo. Los archivos documentados son `2512两步出图.json` (21 nodos), `Base+Turbo分段渲染.json` (39 nodos) y `workflows/source_segments_from_srt_sorted.json` (129 nodos). La técnica central es la renderización segmentada por ruido: la base establece la composición en ruido alto y el latente se pasa a Turbo en ruido bajo con CFG 1.
 
 ## Capacidades
 
-- Definicion de pipelines de generacion de imagen y video en ComfyUI mediante grafos JSON ejecutables.
-- Renderizado segmentado Base+Turbo con control de ruido y CFG para separar composicion y detalle.
-- Image-to-image con denoise configurable (ejemplo documentado con denoise 0,95) y escalado 1,5x.
-- Generacion de imagen en dos pasos con Qwen 2512.
-- Fusion de segmentos de video o audio con variantes de idioma.
-- Segmentacion a partir de subtitulos SRT y generacion de manifiestos.
-- Preparacion de colas de TTS en japones, coreano, portugues y espanol.
-- No incluye tool calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- Generación de imagen a partir de texto (entradas: prompts de texto; salidas: PNG).
+- Pipelines de dos etapas (Base a ruido alto y Turbo a ruido bajo con CFG 1) para separar composición y detalle.
+- Ampliación de imagen de 1,5× combinada con image-to-image a denoise 0,95 en el ejemplo del caballero.
+- Grafo independiente de dos pasos con Qwen 2512.
+- Etapa dedicada de upscale/restore.
+- Carga de LoRA mediante nodo dedicado, sin recablear el grafo.
+- Tres grafos conservados tal cual se exportaron, con el diseño de nodos original.
+- Registro de ejecuciones reales: las 6 imágenes del repositorio son fotogramas de la ejecución grabada, no imágenes de stock.
 
 ## Casos de uso
 
-- Reproduccion de tutoriales de ComfyUI: un usuario puede importar los JSON y replicar exactamente el flujo del episodio 169, con la ventaja de que los grafos ya estan cableados y los parametros de ruido y CFG estan fijados.
-- Experimentacion con renderizado segmentado: util para comparar la calidad de un pipeline Base+Turbo frente a un muestreo unico, ajustando el punto de corte de ruido y el CFG del segundo tramo.
-- Postproduccion de video multilingue: los workflows merge_segments y los manifiestos permiten fusionar segmentos y organizar traducciones en japones, coreano, portugues y espanol.
-- Generacion de subtitulos y doblaje: la cadena source_segments_from_srt_sorted, translated_segments y tts_pending facilita preparar un pipeline de TTS a partir de un SRT existente.
-- Prototipado de image-to-image con escalado: el ejemplo del caballero sirve como plantilla para tareas de upscaling con denoise alto y control de estructura.
-- Formacion y docencia: los grafos exportados son material didactico para explicar como se compone un pipeline de difusion en ComfyUI nodo a nodo.
-- Base para automatizacion: los JSON pueden versionarse y parametrizarse en scripts para lanzar lotes de renderizado sin intervencion manual.
+- Reproducción de la técnica de renderización segmentada por ruido: cargar `Base+Turbo分段渲染.json`, apuntar los loaders a los archivos HIGH/LOW emparejados y ejecutar una pasada para validar la composición antes de renderizar en detalle.
+- Ampliación de imágenes generadas con restauración de detalle: usar la etapa de upscale de 1,5× con image-to-image a denoise 0,95 como paso posterior a la generación base.
+- Generación rápida en dos pasos: emplear el grafo de 21 nodos con Qwen 2512 y el LoRA Turbo de dos pasos para obtener borradores de composición en un ciclo corto.
+- Experimentación con LoRA: el nodo cargador dedicado permite probar adaptadores distintos sobre el mismo grafo sin cambiar la topología de nodos.
+- Base para tutoriales y formación: los grafos, las notas y los vídeos de Bilibili y YouTube documentan el flujo completo, incluidos los ajustes que no funcionaron.
+- Despliegue en plataforma gestionada: las cuatro copias en RunningHub permiten ejecutar los mismos grafos sin montar ComfyUI en local.
+- Localización de fallos en pipelines encadenados: el procedimiento documentado recomienda re-ejecutar solo la etapa que falla, ya que relanzar todo oculta qué paso rompió.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se publica ninguna medición de tiempo de pared: el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload, y cualquier cifra sin esos parámetros sería engañosa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende de los modelos referenciados en los workflows (Base, Turbo, Qwen 2512), que deben existir en el entorno local.
-- GPU recomendadas: no disponible en la informacion proporcionada; el requisito real lo impone el modelo de difusion que se cargue en ComfyUI.
-- Compatibilidad con GPU de consumo: no determinable sin conocer los modelos subyacentes; los flujos de difusion de imagen suelen caber en GPUs de consumo con cuantizacion, pero no hay dato confirmado.
-- Despliegue: ComfyUI como entorno de ejecucion; los workflows se importan como JSON. No se documentan opciones de vLLM, llama.cpp, Ollama ni TGI porque no aplican.
-- Latencia y throughput: no disponible.
+- No se publica estimación de VRAM en la información disponible; depende de los modelos referenciados (Qwen-Image 2512, Z-Image y Z-Image Turbo en bf16, además de Qwen 2.5 VL 7B en fp8 escalado y Qwen 3 4B) y de los ajustes de offload de ComfyUI.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- No se indica si cabe en GPU de consumo; los grafos referencian versiones bf16 y fp8, y la documentación no incluye requisitos mínimos de VRAM.
+- Opciones de despliegue: ComfyUI (compilación reciente) con las extensiones ComfyUI-KJNodes, Detail Daemon y ComfyUI-Easy-Use; también copias ejecutables en RunningHub.
+- Latencia y throughput: no disponibles; el autor indica explícitamente que no publica benchmarks de tiempo por depender de GPU, resolución, pasos y offload.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Contenido | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-169-comfyui-workflows | Workflows ComfyUI | 21 JSON, portadas, enlaces | no disponible | Hugging Face, ModelScope, Civitai |
-| Flujos oficiales de ComfyUI | Workflows ComfyUI | Ejemplos de la comunidad | segun repositorio | GitHub de ComfyUI |
-| Workflows de Civitai | Workflows ComfyUI | Miles de grafos de la comunidad | variable por autor | Civitai |
+| Aspecto | Este repositorio | Repositorio de modelo base típico (no disponible) | Alternativa (no disponible) |
+|---|---|---|---|
+| Tipo | Workflows JSON de ComfyUI | Modelo de imagen | Pipeline de vídeo / imagen |
+| Parámetros | No aplica (no contiene pesos) | No disponible | No disponible |
+| Contexto | No aplica | No disponible | No disponible |
+| Rendimiento | Sin benchmarks publicados | No disponible | No disponible |
+| Licencia | Apache-2.0 (grafos); pesos de terceros | No disponible | No disponible |
+| Disponibilidad | Hugging Face, ModelScope, Civitai, RunningHub | No disponible | No disponible |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera nada por si mismo; requiere que los modelos referenciados (Base, Turbo, Qwen 2512) esten instalados en el entorno de ComfyUI.
-- Los workflows son tutoriales, no productos empaquetados; el autor lo indica explicitamente en la model card.
-- Ausencia de licencia declarada: no se puede asumir permiso de uso comercial ni de redistribucion.
-- Los enlaces a RunningHub y 88API incluyen codigos de referido; el autor declara que puede recibir una contraprestacion. No son enlaces neutrales.
-- Dependencia de versiones de ComfyUI y de nodos personalizados: un grafo exportado puede fallar si el entorno no tiene los mismos nodos o versiones.
-- Sin garantias de mantenimiento: el repositorio se actualizo por ultima vez en diciembre de 2026 y no hay informacion sobre soporte.
-- No afiliado a los autores de los modelos subyacentes ni a RunningHub, segun la propia model card.
-- Riesgo de alucinacion y sesgos: no aplica al no ser un modelo generativo propio; los sesgos dependeran de los modelos que se carguen en los workflows.
+- Los grafos resuelven los pesos por nombre de archivo exacto; si los archivos locales están renombrados o en otra subcarpeta, los loaders fallan (de forma silenciosa o ruidosa según el nodo). Es la causa más común de fallo documentada.
+- `merge_segments*.json` son utilidades de segmentación de subtítulos, no grafos de ComfyUI; cargarlas produce un lienzo vacío. Lo mismo aplica a los 14 archivos JSON restantes, que son variantes o utilidades.
+- Los resultados dependen del hardware y de la versión de ComfyUI: un grafo que funciona en una compilación puede fallar en otra sin cambios en el JSON.
+- Los pesos referenciados son de terceros y se rigen por sus propios términos; el repositorio no los redistribuye ni reclama haberlos entrenado, por lo que el uso comercial exige revisar la licencia de cada modelo base.
+- Riesgo de alucinación y sesgos: no disponibles; la información proporcionada no cubre comportamientos del modelo base.
+- El repositorio no incluye pesos, por lo que no es autónomo: requiere descargar los ocho archivos de modelo listados.
+- La model card incluye enlaces de afiliado (88API) y el autor declara que puede recibir comisión por compras elegibles; conviene tenerlo presente al seguir esos enlaces.
+- Descargas y likes registrados en Hugging Face: 0 y 0 en la fecha de la consulta; el repositorio se creó el 2026-11-15 y se actualizó el 2026-12-15, con un tamaño de 0,0 GB.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AI-KSK/ksk-video-169-comfyui-workflows
-- Video original en Bilibili: https://www.bilibili.com/video/BV1DQ61B1Eix/
-- Video original en YouTube: https://youtu.be/Y6L5qkA8ZYs
-- Workflow Base+Turbo en RunningHub: https://www.runninghub.ai/post/2072999268891533312?inviteCode=rh-v1111
-- Workflow 2512 dos pasos en RunningHub: https://www.runninghub.ai/post/2072999268442742784?inviteCode=rh-v1111
-- Recursos del video (Quark): https://pan.quark.cn/s/7f51e959b863
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-169-comfyui-workflows
-- Workflow en Civitai: https://civitai.com/models/3061609
-- RunningHub post 1: https://www.runninghub.cn/post/2017271994244403202/?inviteCode=rh-v1111
-- RunningHub post 2: https://www.runninghub.cn/post/2017532037657272322/?inviteCode=rh-v1111
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-169-comfyui-workflows
+- Civitai (workflow Z-Image Base + Turbo Split-Sigma): https://civitai.com/models/3061609
+- Vídeo tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1DQ61B1Eix/
+- Vídeo tutorial en YouTube: https://www.youtube.com/watch?v=Y6L5qkA8ZYs
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2017271994244403202?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2017532037657272322?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999268442742784?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999268891533312?inviteCode=rh-v1111
+- Paquete en Quark: https://pan.quark.cn/s/7f51e959b863
+- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3

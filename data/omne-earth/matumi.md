@@ -2,91 +2,93 @@
 
 ## Resumen
 
-matumi es un paquete de artefactos compilados para navegador publicado por omne-earth bajo el identificador `omne-earth/matumi`. No es un modelo de lenguaje en el sentido habitual, sino un conjunto de ficheros que carga una pagina web para ejecutar un agente de mundo abierto: nucleos WebAssembly con su codigo JavaScript de pegamento, modelos de voz y reconocimiento de habla con sus runtimes, y avatares en glTF. El repositorio ocupa 0,4 GB y esta etiquetado con los tags webassembly, text-to-speech, speech-recognition, 3d y license:other.
+`omne-earth/matumi` no es un modelo de lenguaje único, sino un paquete de artefactos compilados que carga una página web para ejecutar un agente denominado matumi. El repositorio reúne núcleos WebAssembly (motor del mundo, renderizador, modelado sólido, terreno y avatar), dos modelos pequeños cuantizados a int8 (Kokoro para síntesis de voz y Parakeet Realtime EOU 120M para reconocimiento de voz) junto con sus runtimes, y avatares en formato glTF de Microsoft Rocketbox.
 
-Su relevancia practica radica en que demuestra un patron de despliegue completamente en cliente: sintesis de voz con Kokoro en int8, reconocimiento de voz con Parakeet Realtime EOU 120M en int8, renderizado con three.js sobre WebGPU y WebGL2 compilado a Rust, y modelado solido, terreno y naturaleza como modulos WebAssembly independientes. La pagina que consume estos ficheros y la logica de orquestacion residen en el repositorio matumi, no en este repositorio de artefactos.
+El propósito declarado es permitir que un agente conversacional con avatar en 3D funcione íntegramente en el navegador, sin servidores de inferencia: el oído transcribe, el cerebro del núcleo decide y la boca sintetiza la respuesta, mientras el renderizador WebGPU/WebGL2 y los núcleos de terreno y modelado dibujan el entorno.
 
-Al tratarse de un contenedor de binarios y pesos ya compilados, las metricas tipicas de una ficha de modelo (parametros totales, longitud de contexto, benchmarks) no estan declaradas en la informacion disponible. Los datos tecnicos que si constan son los modelos subyacentes concretos, sus cuantizaciones y la licencia individual de cada componente.
+Es relevante por su enfoque de despliegue en cliente (WebAssembly + modelos int8 de menos de 120 M de parámetros), pero debe tratarse como un repositorio de distribución de artefactos y no como una ficha de modelo preentrenado: no publica arquitectura propia, datos de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica como modelo unico: paquete de nucleos WebAssembly (Rust) y modelos de voz y reconocimiento de habla con sus runtimes |
-| Parametros totales | No disponible como cifra agregada; el componente de reconocimiento de habla es Parakeet Realtime EOU 120M (120 millones de parametros) y la voz es Kokoro-82M |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 para los modelos de voz (Kokoro) y de reconocimiento de habla (Parakeet Realtime EOU 120M) |
-| Idiomas soportados | No disponible |
-| Licencia | Mixta, componente a componente: MIT y Apache-2.0 (threers), GPL-3.0-or-later (sculta), MIT (rootcause), Apache-2.0 (pesos de Kokoro), GPL-3.0 (espeak-ng), licencia de NVIDIA para Parakeet Realtime EOU 120M, MIT (avatares Rocketbox) y la licencia que indique el repositorio matumi para `cores/matumi` |
-| Formato de pesos | WebAssembly con glue JavaScript para los nucleos; manifiestos JSON con tamano y SHA-256 para los modelos; glTF para los avatares |
+| Arquitectura | Paquete de artefactos: núcleos WebAssembly (Rust) y dos modelos int8 empaquetados (Kokoro para TTS y Parakeet Realtime EOU 120M para ASR) |
+| Parametros totales | Kokoro: 82 M; Parakeet Realtime EOU: 120 M; el resto de componentes no son modelos neuronales |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (en ambos modelos de voz y oído); no se documentan otros formatos |
+| Idiomas soportados | no disponible (la model card no declara listado de idiomas; el fonemizador espeak-ng puede soportar varios, pero no se especifican) |
+| Licencia | Múltiple por componente: Apache-2.0 (pesos Kokoro), GPL-3.0 (espeak-ng), licencia NVIDIA de Parakeet Realtime EOU 120M, MIT (threers, rootcause, avatares Rocketbox), GPL-3.0-or-later (sculta), licencia propia del repositorio matumi para `cores/matumi` y `cores/rocketbox` |
+| Formato de pesos | WebAssembly + JavaScript glue para los núcleos; manifiestos JSON (`mouth.json`, `ear.json`) con tamaños y SHA-256; glTF para avatares; paquetes `.clips` para gestos; `SHA256SUMS` por carpeta de núcleo |
+| Tamano del repositorio | 0,5 GB |
+| Pipeline declarado (Hugging Face) | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado de forma unitaria, sino un ensamblaje de piezas heterogeneas. Los nucleos son codigo Rust compilado a WebAssembly: `cores/matumi` implementa el motor del mundo, el cerebro del agente y los calculos de la pagina junto con su shim; `cores/threers` es el renderizador, three.js sobre WebGPU y WebGL2 escrito en Rust; `cores/sculta` aporta modelado solido para los objetos que el agente construye; y `cores/rootcause` cubre terreno y naturaleza, es decir, tierras, agua, cielos y vegetacion.
+El repositorio es una distribución de artefactos, no un modelo entrenado por `omne-earth`. Los componentes neuronales son dos: `models/mouth`, que empaqueta los pesos de Kokoro a int8 junto con su núcleo de texto, su fonemizador (espeak-ng) y su runtime; y `models/ear`, que empaqueta Parakeet Realtime EOU 120M a int8 con su núcleo de dictado y su runtime. Ambos se ejecutan en el navegador a través de esos runtimes.
 
-Los componentes de percepcion y comunicacion son modelos preentrenados de terceros empaquetados para ejecucion en navegador. En `models/mouth` reside la voz: pesos de Kokoro en int8, su nucleo de texto, el fonemizador espeak-ng y el runtime. En `models/ear` reside el oido: Parakeet Realtime EOU 120M en int8, su nucleo de dictado y su runtime. Los avatares son ficheros glTF procedentes de Rocketbox. No se documentan en la informacion disponible datos de entrenamiento, volumen de tokens, composicion del dataset ni tecnicas de ajuste como RLHF o DPO, porque los modelos subyacentes se consumen tal cual y su entrenamiento corresponde a sus autores originales.
+El resto son núcleos WebAssembly con su glue de JavaScript: `cores/matumi` (motor del mundo, cerebro y cálculos de la página), `cores/threers` (renderizador three.js sobre WebGPU y WebGL2, escrito en Rust), `cores/sculta` (modelado sólido), `cores/rootcause` (terreno, agua, cielos y vegetación, con su kit y su playground) y `cores/rocketbox` (rostro, mirada, caminar y almacén de gestos del avatar). Los avatares son ficheros glTF de Microsoft Rocketbox y los gestos del avatar por defecto se distribuyen en un paquete `.clips`.
 
-La innovacion destacable es de empaquetado y despliegue, no de arquitectura de red: cada nucleo incluye un fichero `SHA256SUMS` con los hashes de sus ficheros, y los manifiestos `mouth.json` y `ear.json` listan tamano y SHA-256 de cada pieza. El autor recomienda fijar un commit del repositorio al cargar desde el, de modo que los ficheros con los que se publico una pagina no cambien por debajo.
+No se documentan datos de entrenamiento, número de tokens, composición del dataset, ni etapas de RLHF/DPO para ninguno de los modelos empaquetados en este repositorio. La integridad se garantiza mediante `SHA256SUMS` por cada carpeta de núcleo y mediante `mouth.json` y `ear.json`, que listan tamaño y SHA-256 de cada fichero. El autor recomienda fijar un commit del repositorio al cargar desde él, para que los ficheros con los que se publicó una página no cambien bajo ella.
 
 ## Capacidades
 
-- Sintesis de texto a voz en el navegador mediante Kokoro en int8, con fonemizacion previa a traves de espeak-ng.
-- Reconocimiento de voz en tiempo real con deteccion de fin de turno (EOU) mediante Parakeet Realtime EOU 120M en int8.
-- Renderizado 3D en cliente con three.js sobre WebGPU y WebGL2, compilado desde Rust a WebAssembly.
-- Modelado solido para la creacion de objetos dentro del mundo.
-- Simulacion de terreno y naturaleza: tierras, agua, cielos y vegetacion.
-- Motor de mundo y logica de agente (el cerebro y los calculos de la pagina) en el nucleo `cores/matumi`.
-- Avatares 3D en formato glTF procedentes de Rocketbox.
-- Ejecucion integra en el navegador sin dependencia de servidor de inferencia, al estar todos los componentes compilados a WebAssembly o empaquetados con su runtime.
-- No se documentan capacidades de generacion de texto general, razonamiento, codigo, matematicas, tool calling ni agentes multi-paso fuera del comportamiento propio del agente matumi, que reside en su repositorio y no se describe aqui.
+- Síntesis de voz en el navegador mediante Kokoro cuantizado a int8, con su fonemizador espeak-ng y su runtime.
+- Reconocimiento de voz y dictado mediante Parakeet Realtime EOU 120M a int8, con su núcleo de dictado y su runtime.
+- Renderizado 3D en el cliente sobre WebGPU y WebGL2 con three.js compilado a WebAssembly en Rust.
+- Modelado sólido para los objetos creados por el agente.
+- Generación de terreno y naturaleza: tierras, agua, cielos y vegetación.
+- Avatar 3D con rostro, mirada y locomoción, más un almacén de gestos en formato `.clips`.
+- Integración de todos los componentes se ejecuta en el navegador (WebAssembly + JavaScript), sin backend de inferencia descrito.
 
 ## Casos de uso
 
-- Agente conversacional con voz en una pagina web: el paquete aporta el oido (Parakeet Realtime EOU 120M en int8) y la boca (Kokoro en int8) junto con sus runtimes, de modo que una pagina puede mantener un dialogo hablado sin enviar audio a un servidor, lo que reduce latencia y coste de infraestructura.
-- Dictado y entrada por voz en formularios o interfaces web: el componente de reconocimiento con deteccion de fin de turno permite cerrar la captura de una frase cuando el usuario deja de hablar, sin pulsar un boton.
-- Lectura en voz alta de contenido dinamico: Kokoro con fonemizador espeak-ng permite narrar texto generado en cliente, util para accesibilidad o para guias interactivas.
-- Mundos 3D interactivos en el navegador: el renderizador threers sobre WebGPU y WebGL2, junto con rootcause para terreno y naturaleza, habilita escenas de mundo abierto sin plugin ni instalacion.
-- Construccion de objetos dentro de la escena: el modulo sculta de modelado solido permite que el agente o el usuario creen geometria en tiempo de ejecucion, por ejemplo para un editor o un juego de construccion.
-- Avatares personalizados: los glTF de Rocketbox se cargan directamente en la escena, lo que sirve para prototipos de presencia digital o simulaciones con personajes.
-- Distribucion reproducible de un agente web: los `SHA256SUMS` por nucleo y los manifiestos con tamano y hash de `mouth.json` y `ear.json` permiten fijar un commit y verificar que los binarios servidos son exactamente los de una release, util en auditorias de cadena de suministro.
+- Agente conversacional embebido en una página web: el paquete permite montar un asistente con voz de entrada y salida (Parakeet + Kokoro) y un avatar 3D, ejecutando toda la inferencia en el cliente y evitando enviar audio a un servidor.
+- Demo interactiva de agentes en el navegador: sirve para ilustrar un agente con cuerpo, entorno y voz sin infraestructura de GPU, útil para divulgación y prototipado rápido.
+- Aplicaciones educativas o de museo con asistente guiado: el modelo de voz permite preguntas habladas y respuestas sintetizadas, y el núcleo de terreno genera el escenario 3D de la visita.
+- Cuaderno de notas por dictado en cliente: `models/ear` con Parakeet Realtime EOU puede transcribir voz en el navegador, con privacidad por diseño al no salir el audio del dispositivo.
+- Herramientas de accesibilidad web: lectura en voz alta de contenido y diálogo por voz para personas con limitaciones motoras o visuales, aprovechando TTS y ASR locales.
+- Prototipado de documentos 3D o visores CAD ligeros: el núcleo `sculta` de modelado sólido permite manipular geometrías en la página sin servidor.
+- Gestión determinista de artefactos en producción: los manifiestos `SHA256SUMS`, `mouth.json` y `ear.json` permiten verificar la integridad de los ficheros cargados y fijar versiones por commit.
+- Simulaciones interactivas del mundo: `cores/rootcause` genera paisajes y vegetación para juegos o simuladores educativos dentro del navegador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de evaluacion de los modelos subyacentes ni metricas de latencia o throughput; para Kokoro-82M y Parakeet Realtime EOU 120M habria que consultar las model cards de sus autores originales.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad de voz (MOS), tasa de error de palabra (WER) del reconocimiento ni latencias medidas.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido habitual, ya que la inferencia ocurre en el navegador del cliente. El repositorio completo ocupa 0,4 GB en disco, y los modelos de voz y reconocimiento estan cuantizados a int8, lo que reduce la huella en memoria del dispositivo del usuario.
-- GPU: el renderizado requiere un navegador con soporte de WebGPU o, en su defecto, WebGL2. No se especifican modelos de GPU concretos en la informacion disponible.
-- GPU de consumo: al ejecutarse en cliente, el requisito real es el soporte de WebGPU o WebGL2 del navegador y del sistema operativo del usuario, no una GPU de datacenter.
-- Opciones de despliegue: servido de ficheros estaticos (WebAssembly, JavaScript, JSON, glTF) desde un CDN o servidor web, fijando un commit del repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato de despliegue.
-- Latencia y throughput: no disponibles. La cuantizacion int8 de ambos modelos y la ejecucion local en el navegador son los unicos indicios de rendimiento que constan.
+- El repositorio completo ocupa 0,5 GB; el tamaño de descarga efectivo depende de los núcleos y modelos que cargue la página.
+- Los dos modelos neuronales son pequeños (82 M y 120 M de parámetros, cuantizados a int8), por lo que su huella de memoria está en el orden de cientos de MB o menos; la model card no publica cifras exactas.
+- Al ejecutarse sobre WebGPU y WebGL2 en el navegador, el requisito principal es un navegador con soporte de WebGPU; no se detallan GPU recomendadas ni mínimas.
+- La VRAM exacta para inferencia no está disponible; por el tamaño de los modelos, cabe esperar que sean aptos para GPU de consumo, aunque no hay datos publicados.
+- Opciones de despliegue: carga directa desde el repositorio de Hugging Face fijando un commit, mediante los runtimes incluidos en `models/mouth` y `models/ear` y los núcleos WebAssembly; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- No hay cifras de latencia ni de throughput publicados.
 
 ## Comparativa con modelos similares
 
-No disponible. matumi no es un modelo unico sino un paquete de artefactos de despliegue, por lo que no existe una categoria de comparacion directa. Como referencia de sus componentes, se pueden consultar las model cards originales de Kokoro-82M (hexgrad) y de Parakeet Realtime EOU 120M (NVIDIA), que son los modelos que el paquete empaqueta.
+No se han publicado comparativas en la información disponible. Por componentes, los dos modelos neuronales incluidos son Kokoro-82M (TTS, Apache-2.0) y Parakeet Realtime EOU 120M (ASR, licencia NVIDIA), que disponen de sus propias fichas y comparativas en Hugging Face; este repositorio no las reproduce ni añade métricas propias.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta y no trivial: cada componente conserva su propia licencia, con presencia de GPL-3.0-or-later en sculta y GPL-3.0 en espeak-ng, lo que impone obligaciones de copyleft sobre esas piezas y su distribucion. Los pesos de Parakeet se rigen por la licencia de NVIDIA, no por una licencia permisiva generica.
-- La licencia de `cores/matumi` no se detalla en este repositorio: remite a lo que indique el repositorio matumi, por lo que hay que verificarla antes de un uso comercial.
-- Al ser un contenedor de binarios precompilados, la auditabilidad del codigo depende de los repositorios de origen enlazados; los nucleos GPL tienen sus fuentes publicadas y disponibles bajo peticion.
-- Dependencia fuerte del navegador: el renderizado exige WebGPU o WebGL2, de modo que entornos sin esos soportes quedan fuera.
-- El comportamiento del agente (el cerebro y la logica de la pagina) no esta documentado en esta model card; sin el repositorio matumi no se puede evaluar su calidad, sus sesgos ni su robustez.
-- No se declaran idiomas soportados, por lo que no se puede afirmar cobertura multilingue de la voz ni del reconocimiento.
-- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible, al no haber benchmarks ni descripcion del comportamiento del agente.
-- El autor advierte explicitamente de fijar un commit al cargar desde el repositorio, ya que de lo contrario los ficheros podrian cambiar bajo una pagina ya publicada.
+- No es un modelo de lenguaje: no hay parámetros, contexto ni capacidades de razonamiento documentadas más allá de lo que haga el núcleo `cores/matumi`, cuya licencia y funcionamiento remiten al repositorio separado del autor.
+- La licencia es múltiple y heterogénea; en particular, `cores/sculta` es GPL-3.0-or-later y el fonemizador espeak-ng es GPL-3.0, lo que impone obligaciones de copyleft si se redistribuye o se integra en productos derivados. Los pesos de Kokoro son Apache-2.0 y los de Parakeet se rigen por la licencia NVIDIA, cuyos términos deben revisarse antes de uso comercial.
+- No hay lista de idiomas declarada; el comportamiento multilingüe depende de espeak-ng y no está verificado para este empaquetado.
+- El autor advierte de fijar un commit al cargar desde el repositorio, porque los ficheros pueden actualizarse; sin ese pinning, una página en producción puede cambiar de comportamiento.
+- No se publican benchmarks ni evaluaciones de calidad de voz o de transcripción, por lo que el rendimiento real debe medirse en el caso de uso concreto.
+- Al ejecutarse en el navegador, la compatibilidad real depende del soporte de WebGPU/WebGL2 del cliente y de los límites de memoria del navegador para WebAssembly; no se documentan requisitos mínimos de versiones.
+- El repositorio no incluye documentación de sesgos ni de riesgos de alucinación porque el componente de decisión reside fuera de esta ficha.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/omne-earth/matumi
-- Licencia y README del paquete: https://huggingface.co/omne-earth/matumi/blob/main/README.md
+- README con la tabla de licencias: https://huggingface.co/omne-earth/matumi/blob/main/README.md
 - Renderizador threers: https://github.com/eugenehp/threers
-- Modelado solido sculta: https://github.com/wrong-nebula/sculta
-- Terreno y naturaleza rootcause: https://github.com/wrong-nebula/rootcause
-- Pesos de Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Núcleo de modelado sólido sculta: https://github.com/wrong-nebula/sculta
+- Núcleo de terreno y naturaleza rootcause: https://github.com/wrong-nebula/rootcause
+- Pesos de Kokoro: https://huggingface.co/hexgrad/Kokoro-82M
 - Fonemizador espeak-ng: https://github.com/espeak-ng/espeak-ng
-- Avatares Rocketbox: https://github.com/microsoft/Microsoft-Rocketbox
-- Repositorio matumi (fuente de la pagina y de `cores/matumi`): no disponible como URL en la informacion proporcionada
-- Model card de Parakeet Realtime EOU 120M (NVIDIA): no disponible como URL en la informacion proporcionada
+- Avatares Microsoft Rocketbox: https://github.com/microsoft/Microsoft-Rocketbox
+- Repositorio del proyecto matumi: no disponible (se cita y se vincula en la model card sin URL explícita)
+- Model card de Parakeet Realtime EOU 120M: no disponible (la model card remite a ella sin URL explícita)
+- Paper, blog o demo adicionales: no disponible

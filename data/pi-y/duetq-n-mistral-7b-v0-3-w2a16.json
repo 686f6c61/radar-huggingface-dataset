@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Pi-y/DuetQ-N-Mistral-7B-v0.3-W2A16",
+  "slug": "pi-y-duetq-n-mistral-7b-v0-3-w2a16",
+  "author": "Pi-y",
+  "url": "https://huggingface.co/Pi-y/DuetQ-N-Mistral-7B-v0.3-W2A16",
+  "created_at": "2026-12-24T06:24:38.000Z",
+  "updated_at": "2026-12-24T06:49:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mistral",
+    "duetq",
+    "quantization",
+    "w2a16",
+    "safetensors",
+    "text-generation",
+    "en",
+    "base_model:mistralai/Mistral-7B-v0.3",
+    "base_model:quantized:mistralai/Mistral-7B-v0.3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2293891452,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-7B-v0.3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

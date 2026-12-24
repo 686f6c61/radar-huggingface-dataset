@@ -2,95 +2,103 @@
 
 ## Resumen
 
-Valrico-400M-v4 es un encoder de decisión tipada de 400 millones de parámetros desarrollado por Timothy Epping (usuario `eppingt`), derivado del encoder ModernBERT `jhu-clsp/ettin-encoder-400m`. Su propósito no es generar texto libre, sino puntuar opciones discretas de forma calibrada en una sola pasada: dado un registro, una pregunta y un conjunto de opciones, devuelve una distribución de probabilidad sobre ellas. Está pensado para enrutamiento estructurado local, recorte de registros largos condicionado por la consulta y calibración opcional de flujos de trabajo.
+Valrico-400M-v4 es un encoder de 395,89 millones de parámetros entrenado para puntuar opciones de forma calibrada en una sola pasada (single-pass option scoring). Lo desarrolla Timothy Epping (usuario `eppingt` en Hugging Face) y deriva de `jhu-clsp/ettin-encoder-400m`, un encoder de la familia ModernBERT con ventana de 8.192 tokens y licencia Apache-2.0. El modelo está orientado a decisiones estructuradas: dado un registro (ticket, formulario, informe), una pregunta de política y un conjunto de opciones, devuelve una distribución de probabilidad sobre las opciones.
 
-El modelo se distribuye con código auxiliar (`valrico.py`, `valrico_engine.py`, `ops_router.py`, `record_trim.py`) que implementa un motor de decisión determinista con guardas de presencia de campos y recorte a 8.192 tokens. Frente a enfoques basados en LLM generativos, ofrece latencia de milisegundos —mediana de 8,8 ms en una RTX PRO 6000— y salidas calibradas, lo que lo hace relevante para pipelines de clasificación y enrutamiento de alto volumen donde la previsibilidad y la latencia importan más que la generación abierta. La familia incluye variantes mayores basadas en Gemma-4 (`Valrico-2B-v1` y `Valrico-26B-v1.0`).
+Su relevancia práctica radica en que sustituye a un LLM generativo en tareas de enrutamiento y clasificación con reglas, con una latencia muy baja: 8,8 ms de mediana en una RTX PRO 6000 en el proceso único evaluado por el autor. El repositorio incluye además código auxiliar (`valrico.py`, `valrico_engine.py`, `ops_router.py`, `record_trim.py`) para enrutamiento estructurado local, recorte de registros largos consciente de la consulta y guardas de campos ausentes.
 
-## Especificaciones técnicas
+El modelo está entrenado únicamente en inglés y se publica bajo licencia Apache 2.0. El autor recomienda la versión posterior Valrico-400M-v5 como reemplazo directo, con un Decision Index de 27,75 frente a 26,94 de esta versión.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), derivado de `jhu-clsp/ettin-encoder-400m` |
-| Parámetros totales | 395.892.737 (~400M) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Encoder de tipo transformer (familia ModernBERT, derivado de `jhu-clsp/ettin-encoder-400m`) |
+| Parametros totales | 395.892.737 (metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantización | No disponible (pesos safetensors en precisión completa; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; no se documentan cuantizaciones específicas) |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 0,8 GB) |
+| Formato de pesos | safetensors (librería `transformers`; tamaño del repositorio 0,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-Valrico-400M-v4 es un encoder ModernBERT de ~400M de parámetros con ventana de contexto de 8.192 tokens, construido sobre `jhu-clsp/ettin-encoder-400m` y afinado desde `eppingt/Valrico-400M-v2`. La tarea es de token classification / puntuación de opciones: el modelo produce una puntuación calibrada para cada opción candidata en una única pasada de codificación, sin decodificación autoregresiva. El repo incluye módulos propios (`valrico.py`, `valrico_engine.py`, `ops_router.py`, `record_trim.py`) que añaden enrutamiento estructurado determinista, simetrización de puntuaciones, recorte de registros largos condicionado por la consulta y guardas de presencia de campos.
+La arquitectura corresponde a `jhu-clsp/ettin-encoder-400m`, un encoder ModernBERT de ~400 millones de parámetros con atención de contexto largo de 8.192 tokens. Sobre esa base, el autor ha realizado un ajuste fino orientado a token-classification y a puntuación calibrada de opciones en una única pasada, no a generación autoregresiva. El pipeline declarado en el Hub es `other`, y los tags incluyen `valrico`, `modernbert`, `decision`, `calibrated` y `long-context`.
 
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones técnicas específicas del afinado más allá de la calibración de las puntuaciones y el trims a 8.192 tokens. El modelo base Ettin-encoder-400m es Apache 2.0, y Valrico-400M-v4 mantiene esa misma licencia.
+El material disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo base declarado es `eppingt/Valrico-400M-v2`, a su vez ajustado sobre `jhu-clsp/ettin-encoder-400m`. Como innovaciones técnicas documentadas destacan: la puntuación de opciones calibrada en una sola pasada, el modo `symmetrize` del motor de inferencia, el recorte de registros largos (hasta 8.192 tokens) condicionado por la consulta y las guardas de presencia de campos (`FieldPresenceGuard`) para detectar información ausente antes de decidir.
 
 ## Capacidades
 
-- Puntuación calibrada de opciones discretas en una sola pasada (salida en forma de distribución de probabilidad sobre las opciones).
-- Clasificación y enrutamiento estructurado de registros (tickets, formularios, documentos) hacia etiquetas predefinidas.
-- Recorte de registros largos condicionado por la consulta, con ventana de 8.192 tokens.
-- Guardas de presencia de campos (`FieldPresenceGuard`) para detectar datos faltantes antes de decidir.
-- Simetrización opcional de puntuaciones (`symmetrize=True`) para reducir sesgos de orden entre opciones.
-- Calibración opcional de flujos de trabajo mediante el motor `ValricoEngine`.
-- Capacidades multilingües: no disponibles; el modelo está entrenado y documentado solo para inglés.
-- No soporta generación de texto libre, tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking).
+- Puntuación calibrada de opciones: devuelve probabilidades sobre un conjunto finito de opciones (por ejemplo, niveles de SLA P1-P4) dada una pregunta de política y un registro.
+- Clasificación y enrutamiento estructurado: suitable para decidir categorías, prioridades o destinos en flujos operativos.
+- Manejo de contexto largo: ventana de 8.192 tokens con recorte de registros largos consciente de la consulta (`trim_long_records`).
+- Enrutamiento de operaciones (`ops_router`): decisión determinista con reglas y umbrales.
+- Guardas de campos ausentes: detección de campos requeridos que faltan en el registro.
+- Modo calibración simétrica (`symmetrize=True`).
+- Inferencia de una sola pasada con latencia muy baja.
+- Solo inglés; no se documentan capacidades multilingües.
+- No se documentan tool calling, agentes ni razonamiento multi-paso generativo.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket, una pregunta de política y las opciones de nivel de servicio (P1-P4), y devuelve la probabilidad de cada nivel. Es adecuado porque la decisión es de una sola pasada y la latencia mediana de 8,8 ms permite procesar miles de tickets por segundo en una sola GPU.
-- Clasificación de formularios y solicitudes: con `FieldPresenceGuard` se detectan campos obligatorios ausentes antes de emitir una decisión, evitando clasificaciones sobre registros incompletos. Útil en back-office financiero o administrativo.
-- Enrutamiento de consultas en pipelines de datos: dado un registro largo (hasta 8.192 tokens) y una pregunta, el modelo selecciona la categoría o ruta de procesamiento. El recorte condicionado por la consulta (`trim_long_records=True`) permite manejar documentos extensos sin perder la parte relevante.
-- Moderación y triaje de contenido: puntuación calibrada de opciones como "permitir / revisar / bloquear" sobre textos de entrada, con umbrales ajustables gracias a la calibración de probabilidades.
-- Extracción de decisiones en flujos de compliance: el motor determinista con simetrización reduce la sensibilidad al orden de las opciones, lo que resulta adecuado para auditoría y reproducibilidad en entornos regulados.
-- Pre-filtrado antes de un LLM generativo: usar Valrico para descartar o enrutar la mayoría de casos con latencia de milisegundos y reservar el LLM caro solo para los casos de baja confianza, reduciendo coste y latencia global del pipeline.
-- Evaluación automática de respuestas: puntuar opciones candidatas generadas por otro modelo frente a una rúbrica, aprovechando la salida calibrada para ranking.
+- Priorización de tickets de servicio: dado un ticket con número de clientes afectados y severidad, el modelo puntúa la opción de SLA (P1-P4) aplicando la política indicada en la pregunta; es adecuado porque la tarea es de elección entre opciones discretas y requiere baja latencia.
+- Enrutamiento de incidencias en operaciones: con `ops_router` y `ValricoEngine`, se clasifica un registro en la cola o el equipo responsable usando reglas deterministas y umbrales de confianza.
+- Clasificación de formularios o solicitudes con reglas de negocio: se formula la política como pregunta y las categorías como opciones, y se obtiene una distribución calibrada explotable como confianza.
+- Detección de registros incompletos antes de decidir: con `FieldPresenceGuard`, el modelo evita emitir una decisión cuando faltan campos obligatorios (por ejemplo, clientes afectados o severidad).
+- Procesamiento de registros largos en lote: el recorte condicionado por la consulta y la ventana de 8.192 tokens permiten procesar expedientes extensos en una sola pasada sin truncar la información relevante.
+- Sustitución de un LLM generativo en pipelines de decisión sensibles a coste y latencia: al ser un encoder de ~400 M de parámetros con 8,8 ms de mediana, reduce el coste frente a un LLM para tareas de puntuación entre opciones.
+- Auditoría y banca de pruebas de reglas: el modo de calibración `symmetrize` y la salida probabilística permiten evaluar umbrales y consistencia de políticas sobre conjuntos etiquetados.
 
 ## Benchmarks y rendimiento
 
-Evaluado en la suite pública Decision Index `0.3` (140.178 ítems puntuables):
+Evaluación publicada por el autor sobre el conjunto público Decision Index 0.3 (140.178 ítems puntuables):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Decision Index | 26,94 (Raw: 45,07 · Breadth Skill: 23,77) |
+| Decision Index | 26,94 |
+| Raw | 45,07 |
+| Breadth Skill | 23,77 |
 | Area Skills (K / L / R / T / A) | 9,08 / 28,34 / 45,90 / 39,43 / 8,71 |
-| Latencia en un proceso (1× RTX PRO 6000) | 8,8 ms mediana · 16,2 ms media · 38,8 ms p95 |
+| Latencia en proceso único (1x RTX PRO 6000) | 8,8 ms mediana; 16,2 ms media; 38,8 ms p95 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. La versión posterior Valrico-400M-v5 reporta un Decision Index de 27,75 sobre el mismo índice, frente a 26,94 de esta versión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,8 GB en precisión completa (fp32) para los pesos; con fp16/bf16 rondaría ~0,8 GB de pesos más activaciones, por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU con ≥4 GB de VRAM; el autor reporta latencias en una RTX PRO 6000 (mediana 8,8 ms). En RTX 4090, RTX 3090 o A100 el rendimiento será del mismo orden o mejor en throughput por lote.
-- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4060 Ti, RTX 4070, RTX 4090 y similares; también en CPU para cargas de baja concurrencia.
-- Opciones de despliegue: `transformers` (librería declarada), con los módulos `valrico.py`, `valrico_engine.py`, `ops_router.py` y `record_trim.py` incluidos en el repo. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (el modelo es un encoder, no un modelo generativo, por lo que estos servidores no aplican directamente).
-- Latencia y throughput estimados: mediana de 8,8 ms, media de 16,2 ms y p95 de 38,8 ms por decisión en una RTX PRO 6000 en un solo proceso. El throughput exacto por lote no está documentado.
+- VRAM estimada para inferencia: unos 0,8 GB en pesos de 8 bits y unas 1,6 GB en FP16 considerando solo los pesos (395,89 M de parámetros); el pico real depende del tamaño de lote y de los 8.192 tokens de contexto.
+- GPU recomendadas: la evaluación publicada se realizó en una RTX PRO 6000. Por su tamaño, cualquier GPU con más de 2 GB de VRAM es suficiente para pesos en FP16, y una GPU de consumo (RTX 3060, RTX 4060, RTX 4090) puede ejecutarlo con holgura.
+- Caben en GPU de consumo, incluso en modelos de portátil con 4 GB de VRAM en cuantizaciones de 8 bits, siempre que se ajuste el tamaño de lote.
+- Opciones de despliegue: la librería `transformers` es la vía documentada; el modelo incluye código propio (`valrico.py`, `valrico_engine.py`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, por lo que no hay constancia de despliegue con esos motores.
+- Latencia medida: 8,8 ms de mediana y 38,8 ms p95 en proceso único sobre una RTX PRO 6000. No se ha publicado throughput en tokens por segundo ni latencia en GPU de consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Decision Index | Licencia | Notas |
 |---|---|---|---|---|---|
-| Valrico-400M-v4 | ~400M | 8.192 | Puntuación calibrada de opciones / enrutamiento | Apache 2.0 | Hugging Face (`eppingt/Valrico-400M-v4`) |
-| Ettin-encoder-400m (base) | ~400M | 8.192 | Encoder general (embeddings/clasificación) | Apache 2.0 | Hugging Face (`jhu-clsp/ettin-encoder-400m`) |
-| Valrico-2B-v1 | ~2B (Gemma-4) | No disponible | Puntuación calibrada de opciones | No disponible en la información | Hugging Face (`eppingt/Valrico-2B-v1`) |
-| Valrico-26B-v1.0 | ~26B (Gemma-4) | No disponible | Puntuación calibrada de opciones | No disponible en la información | Hugging Face (`eppingt/Valrico-26B-v1.0`) |
+| Valrico-400M-v4 | 395,89 M | 8.192 | 26,94 | Apache 2.0 | Esta ficha |
+| Valrico-400M-v5 | ~400 M (no detallado) | No disponible | 27,75 | Apache 2.0 | Reemplazo directo según el autor |
+| jhu-clsp/ettin-encoder-400m | ~400 M | 8.192 | No disponible | Apache 2.0 | Modelo base, sin ajuste para elección calibrada de opciones |
+| Valrico-2B-v1 | ~2B (no detallado) | No disponible | No disponible | No disponible en la información | Variante mayor basada en Gemma-4 |
+| Valrico-26B-v1.0 | ~26B (no detallado) | No disponible | No disponible | No disponible en la información | Variante mayor basada en Gemma-4 |
 
-La comparativa con encoders de clasificación genéricos (por ejemplo, DeBERTa o ModernBERT base) no está disponible en la información proporcionada; la diferencia principal de Valrico frente a su base Ettin es el afinado para puntuación calibrada de opciones y el motor determinista asociado.
+No se dispone de comparativas con clasificadores de encoders estándar (DeBERTa, ModernBERT generalista) sobre el Decision Index porque ese índice solo se ha publicado para la familia Valrico.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo no está entrenado ni documentado para otros idiomas; su uso en castellano u otros idiomas no está soportado.
-- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso; solo puntúa opciones discretas predefinidas.
-- Riesgo de alucinación: al ser un clasificador, no "inventa" texto, pero puede asignar alta probabilidad a opciones incorrectas cuando el registro es ambiguo o la pregunta de política no está bien formulada.
-- Sesgos conocidos: no se documentan sesgos específicos; la simetrización de puntuaciones mitiga el sesgo de orden de las opciones, pero no elimina sesgos del corpus de entrenamiento (no documentado).
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; el modelo deriva de `jhu-clsp/ettin-encoder-400m`, también Apache 2.0.
-- Caveats para producción: la calibración de las probabilidades depende de la distribución de opciones y del tipo de registro; conviene validar umbrales en el dominio concreto. El recorte a 8.192 tokens puede descartar información relevante si la consulta no está bien alineada con el contenido. Los módulos auxiliares (`valrico_engine.py`, `ops_router.py`, etc.) son código del autor y deben auditarse antes de desplegar en entornos críticos.
-- El modelo tiene muy pocas descargas (46) y 0 likes en el momento de la consulta; la comunidad de validación es mínima.
+- Sesgos conocidos: no se documentan; el entrenamiento es solo en inglés, por lo que cualquier uso en otros idiomas no está soportado y puede degradar la calibración.
+- Riesgo de alucinación: al ser un encoder de puntuación y no un generador, no produce texto libre; el riesgo principal es la sobreconfianza en la distribución de probabilidad cuando faltan campos, de ahí la guarda `FieldPresenceGuard`.
+- Limitaciones de contexto: la ventana es de 8.192 tokens y la información indica recorte de registros largos; los tokens descartados por el recorte pueden contener datos relevantes.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y conservación del aviso; el modelo deriva de `jhu-clsp/ettin-encoder-400m`, también Apache-2.0.
+- Caveat de versión: el autor indica que hay una versión más reciente (Valrico-400M-v5) como reemplazo directo, con mejor Decision Index; esta versión debería considerarse obsoleta para nuevos despliegues.
+- Fiabilidad: el Decision Index de 26,94 y puntuaciones de área como 9,08 (K) y 8,71 (A) indican rendimiento muy desigual entre áreas; conviene validar con datos propios antes de llevarlo a producción.
+- No se documenta cuantización oficial ni soporte de motores de inferencia como vLLM u Ollama, por lo que el despliegue debe hacerse con `transformers` y el código propio incluido.
+- El código del motor (`valrico.py`, `valrico_engine.py`, `ops_router.py`, `record_trim.py`) se distribuye junto con el modelo; conviene revisarlo antes de ejecutarlo en entornos de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eppingt/Valrico-400M-v4
-- Modelo base Ettin-encoder-400m: https://huggingface.co/jhu-clsp/ettin-encoder-400m
-- Versión anterior: https://huggingface.co/eppingt/Valrico-400M-v2
-- Variante 2B: https://huggingface.co/eppingt/Valrico-2B-v1
-- Variante 26B: https://huggingface.co/eppingt/Valrico-26B-v1.0
+- Versión posterior recomendada: https://huggingface.co/eppingt/Valrico-400M-v5
+- Modelo base (encaje previo): https://huggingface.co/eppingt/Valrico-400M-v2
+- Modelo base de arquitectura: https://huggingface.co/jhu-clsp/ettin-encoder-400m
+- Variante mayor: https://huggingface.co/eppingt/Valrico-2B-v1
+- Variante mayor: https://huggingface.co/eppingt/Valrico-26B-v1.0

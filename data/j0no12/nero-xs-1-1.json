@@ -46,9 +46,9 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": false,
-  "removed_at": null,
-  "removal_pattern": null,
+  "removed": true,
+  "removed_at": "2026-12-24T09:36:07.904Z",
+  "removal_pattern": "author_purge",
   "renamed_to": "nerology/Nero-XS-1.1",
   "renamed_at": "2026-12-09T08:16:38.364Z",
   "benchmarks": [

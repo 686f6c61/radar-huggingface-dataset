@@ -1,93 +1,76 @@
 # StargateAfrica/Fluister-0.77B
 
 ## Resumen
+Fluister-0.77B es un modelo de reconocimiento automático del habla (ASR) desarrollado por StargateAfrica mediante ajuste fino de `openai/whisper-medium`. El modelo está especializado en afrikáans (`af`), una lengua hablada principalmente en Sudáfrica y Namibia, y da respuesta al problema de la escasa cobertura de lenguas africanas en sistemas de transcripción de uso general. Se distribuye en Hugging Face bajo acceso restringido (gated) y con una licencia propia de carácter académico-científico denominada `stargate-africa-research-academic-licence`.
 
-Fluister-0.77B es un modelo de reconocimiento automatico del habla (ASR) publicado por StargateAfrica en Hugging Face. Se trata de un ajuste fino (fine-tune) del modelo `openai/whisper-medium` de OpenAI, orientado especificamente al idioma afrikaans (`af`). El nombre comercial indica 0,77 mil millones de parametros, coherente con el tamano de la arquitectura Whisper medium, que ronda los 769 millones de parametros.
-
-El modelo resuelve la transcripcion de audio a texto en afrikaans, un idioma de bajos recursos comparado con el ingles, para el que los Whisper originales rinden por debajo de su potencial. Al partir de un checkpoint ya entrenado en 680.000 horas de audio multilingue y especializarlo en un solo idioma, se busca mejorar la precision en acentos, vocabulario local y condiciones acusticas propias de la region.
-
-Es relevante ahora porque los modelos ASR especializados por idioma suponen una via practica para mejorar la calidad en lenguas africanas sin necesidad de entrenar desde cero. La ficha debe leerse con cautela: la informacion publica disponible es minima, no hay resultados de benchmarks publicados y el acceso esta restringido mediante solicitud en Hugging Face, con una licencia propia de tipo academico.
+El nombre y el tamaño declarado (0.77B) coinciden con la arquitectura estándar de Whisper medium: un encoder-decoder transformer de aproximadamente 769 millones de parámetros. Su relevancia actual radica en que reutiliza un backbone ampliamente contrastado y lo adapta a un dominio lingüístico poco representado, reduciendo la barrera para investigadores y desarrolladores que necesitan transcripción en afrikáans sin entrenar desde cero. El repositorio ocupa 4.6 GB y fue creado en junio de 2026, con última actualización en diciembre del mismo año.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper medium, ajuste fino) |
-| Parametros totales | 0,77 mil millones (aproximado, segun nombre del modelo) |
+| Arquitectura | Transformer encoder-decoder (Whisper medium, ajuste fino de openai/whisper-medium) |
+| Parametros totales | ~0.77B (769 millones, derivado del tamaño declarado) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible (pesos en formato original del repo) |
-| Idiomas soportados | af (afrikaans) |
-| Licencia | stargate-africa-research-academic-licence |
-| Formato de pesos | no disponible (repo de 4,6 GB, presumiblemente safetensors/bin) |
+| Longitud de contexto | no disponible (Whisper medium emplea ventanas de audio de 30 segundos, dato no aportado en la ficha) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | afrikáans (af) |
+| Licencia | stargate-africa-research-academic-licence (acceso restringido/gated) |
+| Formato de pesos | no disponible (repositorio de 4.6 GB; probablemente safetensors/bin, sin confirmar) |
 
 ## Arquitectura y entrenamiento
+Fluister-0.77B parte de `openai/whisper-medium`, un modelo transformer con encoder y decoder de duración fija, entrenado originalmente por OpenAI para transcripción multilingüe y traducción de audio. Sobre esa base, StargateAfrica ha realizado un ajuste fino supervisado orientado a afrikáans, manteniendo la arquitectura y el tamaño de parámetros. No se ha publicado en la información disponible el volumen de tokens de audio, la composición del dataset, la duración total de las grabaciones ni si se aplicaron técnicas de regularización, destilación o decodificación especulativa.
 
-El modelo hereda la arquitectura de `openai/whisper-medium`: un transformer encoder-decoder entrenado originalmente por OpenAI sobre 680.000 horas de audio supervisado multilingue, con capacidad para transcribir y traducir voz. Whisper medium dispone de 769 millones de parametros y procesa segmentos de audio de 30 segundos como ventana fija. El ajuste fino realizado por StargateAfrica parte de esos pesos y los especializa en afrikaans.
-
-No se dispone de informacion publica sobre el volumen de datos de ajuste fino, la composicion del corpus, el uso de etiquetas de habla espontanea, ni sobre si se aplicaron tecnicas de regularizacion, data augmentation o especificacion de prompt por idioma. Tampoco hay datos sobre RLHF, DPO o decodificacion especulativa. Toda esta seccion debe considerarse incompleta a la espera de la model card completa, que no esta disponible en la informacion proporcionada.
+Tampoco consta si el entrenamiento incluyó datos propios, reutilización de corpus públicos de afrikáans o incremento de datos (data augmentation). Al tratarse de una ficha derivada de una model card de Hugging Face con metadatos mínimos, los detalles de hiperparámetros, tasa de aprendizaje, número de épocas y estrategia de partición de conjuntos no están disponibles.
 
 ## Capacidades
-
-- Transcripcion de audio a texto en afrikaans.
-- Procesamiento de audio en ventanas de 30 segundos, con posibilidad de segmentacion para audios largos mediante pipelines estandar de Whisper.
-- Manejo de audio con ruido moderado y distintos acentos, segun la calidad del ajuste fino (no verificable sin benchmarks).
-- No se documenta soporte de traduccion a ingles ni a otros idiomas en esta variante.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje generativo de proposito general).
-- Capacidades multilingues limitadas al afrikaans segun la etiqueta del modelo.
-- No se documenta vision, audio generativo ni modo thinking.
+- Reconocimiento automático del habla (ASR) en afrikáans: transcripción de audio a texto.
+- Procesamiento de audio en ventanas de duración limitada, conforme al diseño de Whisper medium.
+- Soporte de salida de transcripción con puntuación y segmentación temporal si el pipeline estándar de `automatic-speech-recognition` de Transformers lo permite.
+- Posible traducción de audio a inglés heredada de Whisper medium, aunque no confirmada para este ajuste fino.
+- No hay evidencia en la información disponible de soporte de tool calling, function calling, capacidades multimodales adicionales (visión, vídeo), modo de razonamiento extendido ni agentes multi-paso.
+- Capacidad multilingüe: no disponible más allá del afrikáans declarado en los tags.
 
 ## Casos de uso
-
-- Transcripcion de reuniones y entrevistas en afrikaans: el modelo convierte grabaciones en texto para actas, resumenes o busqueda posterior. Adecuado por su especializacion en un solo idioma, que suele reducir errores frente al Whisper multilingue original.
-- Subtitulado automatico de contenido audiovisual en afrikaans: integrable en pipelines de generacion de subtitulos (SRT/VTT) con segmentacion previa del audio en ventanas de 30 segundos.
-- Atencion al cliente en centros de llamadas: transcripcion de conversaciones telefonicas para analitica, control de calidad y deteccion de incidencias en afrikaans.
-- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en medios y eventos en afrikaans.
-- Investigacion linguistica y corpus: creacion de transcripciones para estudios de afrikaans hablado, con la advertencia de que la licencia es academica y restringe el uso comercial.
-- Digitalizacion de archivos orales: transcripcion de entrevistas, archivos de radio o patrimonio oral en afrikaans para su indexacion y preservacion.
-- Evaluacion comparativa de ASR: uso como referencia en estudios academicos sobre calidad de ASR en lenguas de bajos recursos.
+- Transcripción de entrevistas y estudios de campo en afrikáans: el modelo permitiría convertir grabaciones de investigación cualitativa en texto con un pipeline estándar de ASR, aprovechando el ajuste específico al idioma.
+- Subtitulado de contenido audiovisual regional: plataformas de vídeo o televisiones que emiten en afrikáans podrían generar subtítulos automáticos a partir de las pistas de audio, reduciendo el trabajo manual de transcripción.
+- Sistemas de atención al cliente en centros de contacto sudafricanos: integración en una tubería de ASR para transcribir llamadas en afrikáans antes de pasarlas a un módulo de análisis de intenciones o resumen.
+- Accesibilidad para personas con discapacidad auditiva: generación de subtítulos en tiempo casi real en vídeos formativos o institucionales grabados en afrikáans.
+- Archivo y digitalización de fondos sonoros: bibliotecas, universidades y radios comunitarias podrían indexar y buscar audio en afrikáans mediante transcripciones automáticas alimentadas por este modelo.
+- Investigación lingüística y creación de corpus: investigadores en lenguas bantúes podrían usar el modelo para generar primeras transcripciones que después se corrigen manualmente, acelerando la construcción de corpus anotados.
+- Integración en pipelines de análisis de opinión o minería de medios: una vez transcrito el audio, los textos pueden pasar a modelos de clasificación o resumen para monitorizar tendencias en medios en afrikáans.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de WER (word error rate), CER, MMLU ni de comparaciones con otros modelos ASR en afrikaans.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precision completa (fp32): en torno a 3 GB solo para pesos; con activaciones y buffers, aproximadamente 4-6 GB.
-- En fp16/bf16: aproximadamente 1,6-2 GB de pesos; con overhead, 3-4 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3060, RTX 4060, RTX 4090, A10, L4). Para fp32, 12 GB o mas (RTX 3060 12 GB, A100, H100).
-- Cabe en GPU de consumo: si, en la mayoria de RTX modernas con 8 GB o mas.
-- Opciones de despliegue: `transformers` con pipeline `automatic-speech-recognition`, `faster-whisper` (CTranslate2), `whisper.cpp`, `vLLM` no aplica de forma nativa a Whisper, `TGI` no soporta Whisper de forma estandar.
-- Latencia y throughput: no disponibles. Como referencia generica de Whisper medium, el coste es moderado en GPU y notable en CPU; no se aportan cifras verificadas para este modelo.
+- VRAM estimada para inferencia en precisión fp16: aproximadamente 1.5-2 GB para un modelo de 0.77B, más overhead de memoria de activaciones y buffers de audio; cifra orientativa, no confirmada por el autor.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 0.8-1 GB; en 4 bits, aproximadamente 0.5-0.7 GB (estimaciones derivadas del tamaño, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) debería poder ejecutar la inferencia; para lotes grandes o procesamiento masivo, A100, H100 o L40S aportan margen de paralelismo.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 6 GB o superiores; también es plausible en tarjetas de gama entrada con 4 GB si se aplica cuantización, aunque no hay pruebas publicadas.
+- Opciones de despliegue: Transformers + pipeline `automatic-speech-recognition`, vLLM (soporte de Whisper en evolución), TGI (si soporta Whisper en la versión desplegada), Faster-Whisper (si los pesos son convertibles a CTranslate2), llama.cpp/whisper.cpp (si hay conversión a GGUF o equivalente compatible).
+- Latencia y throughput estimados: no disponibles. En Whisper medium, la transcripción suele ser más lenta que tiempo real en CPU y puede acercarse a tiempo real o mejor en GPU, pero no hay mediciones publicadas para este ajuste fino concreto.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto / audio | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Fluister-0.77B (este modelo) | ~0.77B | no disponible (ventana Whisper medium de 30 s, no confirmado en ficha) | stargate-africa-research-academic-licence, acceso gated | Hugging Face, gated |
+| openai/whisper-medium | ~0.77B | ventana de 30 s (diseño Whisper) | MIT según el repositorio original de OpenAI (no confirmado en la ficha) | Abierto en Hugging Face |
+| openai/whisper-small | ~0.24B | ventana de 30 s (diseño Whisper) | MIT según el repositorio original (no confirmado en la ficha) | Abierto en Hugging Face |
+| Modelos ASR africanos de la comunidad (p. ej. ajustes finos de Whisper para lenguas bantúes) | variable | generalmente 30 s | diversas, con frecuencia abiertas | Hugging Face |
 
-| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Acceso |
-|---|---|---|---|---|---|
-| StargateAfrica/Fluister-0.77B | 0,77 B | ventanas de 30 s | af | research/academic | gated |
-| openai/whisper-medium | 0,769 B | ventanas de 30 s | multilingue | MIT | abierto |
-| openai/whisper-small | 0,244 B | ventanas de 30 s | multilingue | MIT | abierto |
-| openai/whisper-large-v3 | 1,55 B | ventanas de 30 s | multilingue | MIT | abierto |
-
-La comparativa se limita a los modelos base y variantes de Whisper por falta de datos publicos de otros ASR especializados en afrikaans. No hay datos de rendimiento comparado disponibles.
+La comparativa se limita a señalar familias y alternativas reconocibles, ya que no hay benchmarking disponible en la información proporcionada. El principal diferenciador de Fluister-0.77B es la especialización en afrikáans; su desventaja frente a `openai/whisper-medium` es la licencia restrictiva y el acceso gated, que limitan el uso comercial directo.
 
 ## Limitaciones y advertencias
-
-- Licencia `stargate-africa-research-academic-licence`: restringe el uso comercial; es imprescindible revisar los terminos completos antes de cualquier despliegue en produccion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face; no es descargable de forma anonima.
-- Solo afrikaans: no debe usarse para otros idiomas sin validacion previa.
-- Riesgo de alucinacion en audio con ruido, silencios largos o habla solapada, comportamiento comun en modelos Whisper.
-- Ventana fija de 30 segundos: requiere segmentacion para audios largos y puede perder contexto entre segmentos.
-- Sin benchmarks publicados: no se puede verificar la mejora real frente a `whisper-medium` original.
-- Sin informacion sobre sesgos: no se documentan sesgos de genero, acento o dialecto.
-- Modelo con 0 descargas y 1 like en el momento de la consulta: ecosistema minimo, sin garantias de mantenimiento.
-- Fecha de creacion y actualizacion futuras (2026): verificar que los pesos corresponden a la version esperada.
+- Licencia restrictiva: la `stargate-africa-research-academic-licence` está orientada a investigación y uso académico; antes de emplear el modelo en producción o con fines comerciales debe revisarse el texto completo de la licencia y, en su caso, solicitar autorización al autor.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar los pesos, lo que añade fricción a la integración automatizada y a los pipelines de CI/CD.
+- Cobertura lingüística limitada: el modelo solo está etiquetado para afrikáans (`af`); el rendimiento en otras lenguas sudafricanas o en inglés no está respaldado por artefactos de evaluación publicados.
+- Riesgo de alucinación y errores de transcripción: como cualquier modelo Whisper ajustado con datos limitados, puede producir transcripciones plausibles pero incorrectas, especialmente con ruido de fondo, acentos no presentes en el conjunto de entrenamiento o vocabulario técnico.
+- Sin benchmarks publicados: no hay evidencia cuantitativa (WER, CER) que permita comparar su calidad con `whisper-medium` original ni con otros ASR para afrikáans; se recomienda evaluación propia antes de adoptarlo.
+- Información de despliegue incompleta: no se confirman formatos de pesos ni compatibilidad con motores de inferencia habituales, lo que exige verificación previa de los archivos del repositorio.
+- Repositorio con 0 descargas y 1 like en el momento de la ficha: escasa validación comunitaria y posible volatilidad en mantenimiento o soporte por parte del autor.
+- Sesgos potenciales: el modelo hereda los sesgos y limitaciones de `whisper-medium` y refleja la distribución del corpus de ajuste, no descrito en la información disponible.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/StargateAfrica/Fluister-0.77B
+- Modelo en Hugging Face: https://huggingface.co/StargateAfrica/Fluister-0.77B
 - Modelo base: https://huggingface.co/openai/whisper-medium
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Repositorio oficial de Whisper en OpenAI: https://github.com/openai/whisper
-- faster-whisper (CTranslate2): https://github.com/SYSTRAN/faster-whisper
-- whisper.cpp: https://github.com/ggerganov/whisper.cpp
+- No se han encontrado en la búsqueda web otros enlaces a papers, blogs, repositorios de código o demos asociados a Fluister-0.77B.

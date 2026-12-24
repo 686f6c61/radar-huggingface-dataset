@@ -2,86 +2,100 @@
 
 ## Resumen
 
-Villanova2-15B-A3B-Base es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por VillanovaAI, presentado como modelo base preentrenado (no instruido). Con 15.496.409.024 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (según indica el sufijo A3B), emplea la arquitectura `qwen3_next` implementada en la librería transformers. Está orientado a generación de texto y sirve como punto de partida para ajuste fino posterior, no como modelo listo para uso conversacional directo.
+Villanova2-15B-A3B-Base es un modelo fundacional de tipo mixture-of-experts (MoE) disperso, desarrollado por VillanovaAI y entrenado desde cero sobre corpus en inglés, italiano, alemán, español y francés. Utiliza el backbone híbrido Qwen3-Next, con 15.496 millones de parámetros totales y 3.936 millones activos por token, lo que permite un coste de inferencia cercano a un modelo de 4B pese a la capacidad representacional de uno de 15,5B.
 
-El modelo se posiciona explícitamente como "european" y cubre cinco idiomas: inglés, italiano, alemán, español y francés. Su entrenamiento declara el uso de un conjunto amplio de datasets públicos de alta calidad (FineWeb-Edu, FineWeb-2, FinePDFs, FineMath, Stack-Edu, Nemotron-CC, DCLM, Dolmino Mix, entre otros), lo que sugiere un pipeline de preentrenamiento centrado en datos filtrados y educativos.
+El modelo cubre una ventana de contexto de 131.072 tokens y se distribuye como base model (no instruction-tuned), pensado como punto de partida para fine-tuning, alineación y adaptación de dominio. Su relevancia actual radica en la combinación de escala, contexto largo y apertura (pesos Apache 2.0 y datos de entrenamiento documentados fuente a fuente), junto con un enfoque explícito de soberanía tecnológica europea en el entrenamiento multilingüe.
 
-Es relevante ahora porque combina una arquitectura MoE eficiente en cómputo (activa una fracción pequeña de sus 15B parámetros) con licencia Apache 2.0 y cobertura multilingüe europea, un nicho donde las alternativas abiertas de este tamaño son escasas. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+La familia incluye variantes instruction-tuned y visión-lenguaje, así como un modelo dense de 2,4B con el mismo curriculum de pre-entrenamiento de 4,7T tokens, mismo tokenizer y misma receta de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), tipo `qwen3_next` (transformers) |
-| Parametros totales | 15.496.409.024 |
-| Parametros activos | ~3B (indicado por el sufijo A3B; cifra exacta no disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors; sin GGUF publicado) |
-| Idiomas soportados | en, it, de, es, fr |
+| Arquitectura | MoE disperso decoder con backbone híbrido Qwen3-Next |
+| Parametros totales | 15.496.409.024 (15,496B) |
+| Parametros activos | 3.935.858.624 (3,936B); sin embeddings: 14,827B totales / 3,266B activos |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Inglés, italiano, alemán, español, francés (soporte parcial fuera de estos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (librería transformers) |
+
+Datos adicionales: vocabulario de 131.072 tokens (BPE), 130.816 filas de embedding con input/output sin atar (untied). Tamaño del repositorio: 31,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture of Experts basada en la familia `qwen3_next`, lo que implica un transformer con capas MoE donde solo una fracción de los expertos se activa por token (aproximadamente 3B de los 15,5B totales). Esta configuración reduce el coste computacional por token en inferencia manteniendo una capacidad de parámetros totales elevada. No se dispone de información detallada sobre el número de expertos, la estrategia de enrutamiento ni el uso de atención lineal o híbrida más allá de la referencia a `qwen3_next`.
+La arquitectura es un decoder MoE disperso construido sobre el backbone híbrido Qwen3-Next, con 15.496B parámetros totales de los cuales 3,936B se activan por token (14,827B totales y 3,266B activos sin contar embeddings). Emplea un tokenizador BPE de 131.072 tokens con embeddings de entrada y salida sin atar.
 
-El preentrenamiento se apoya en una mezcla de datasets públicos de filtrado educativo y alta calidad: HuggingFaceFW/fineweb-edu, fineweb-2, finepdfs, finepdfs-edu, finewiki; HuggingFaceTB/finemath y stack-edu; nvidia/Nemotron-CC-Math-v1 y Nemotron-CC-v2; mlfoundations/dclm-baseline-1.0; epfml/FineWeb2-HQ; common-pile/comma_v0.1_training_dataset; y allenai/dolmino-mix-1124. No se especifican el número total de tokens de entrenamiento, la composición porcentual por idioma ni si hubo fases de RLHF o DPO; al tratarse de un modelo base, es esperable que no incluya alineamiento por preferencias, pero este dato no está confirmado en la información disponible.
+El pre-entrenamiento cubre 4,7 billones de tokens sobre un curriculum compartido con el resto de la familia Villanova2. Las fuentes documentadas incluyen FineWeb-Edu, FineWeb-2, FinePDFs, FinePDFs-Edu, FineWiki, FineMath, Stack-Edu, Nemotron-CC-Math-v1, Nemotron-CC-v2, DCLM-Baseline-1.0, FineWeb2-HQ, Common Pile (comma v0.1), Dolmino Mix 1124 y un conjunto propio de evaluación de 39 benchmarks. No se indica en la información disponible si hubo RLHF o DPO (al tratarse de un base model, no procede alineación por preferencias).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, italiano, alemán, español y francés.
-- Modelo base preentrenado: no incluye instrucciones ni formato conversacional; requiere ajuste fino (SFT, DPO) para tareas de instrucción.
-- Razonamiento y conocimiento general derivados del preentrenamiento sobre datos educativos y enciclopédicos (FineWeb-Edu, FineWiki, FineMath).
-- Capacidad potencial en matemáticas y código por la inclusión de FineMath, Nemotron-CC-Math-v1 y Stack-Edu en el corpus, aunque no se publican métricas que lo confirmen.
-- Soporte de tool calling / function calling: no disponible de forma nativa en un modelo base.
-- Soporte de agentes y razonamiento multi-paso: no disponible sin ajuste posterior.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generación de texto y continuación de documentos en inglés, italiano, alemán, español y francés.
+- Aprendizaje few-shot mediante prompts con ejemplos y prefixes; el modelo está diseñado para continuar texto, no para responder instrucciones directamente.
+- Ventana de contexto de 131.072 tokens, adecuada para documentos largos y tareas de recuperación.
+- Capacidad de razonamiento básico y matemáticas: el conjunto de entrenamiento incluye FineMath, Nemotron-CC-Math-v1 y Dolmino Mix, aunque el modelo no está optimizado para aritmética fiable ni matemáticas de varios pasos.
+- Capacidades multilingües parciales más allá de los cinco idiomas principales.
+- No soporta tool calling ni function calling de forma nativa (es un modelo base sin alineación).
+- No incluye modo thinking ni capacidades de visión; las variantes VL existen como modelos separados.
+- Soporte de decodificación especulativa y attention lineal dependen del backbone Qwen3-Next, según la información técnica disponible.
 
 ## Casos de uso
 
-- Punto de partida para ajuste fino supervisado (SFT) en tareas específicas de dominio: al ser un modelo base con licencia Apache 2.0, un equipo puede adaptarlo a clasificación, extracción o generación especializada sin restricciones de uso comercial.
-- Investigación en arquitecturas MoE: su relación 15,5B totales / ~3B activos permite estudiar eficiencia de enrutamiento y comparar coste-calidad frente a modelos densos de tamaño similar.
-- Desarrollo de asistentes multilingües europeos: la cobertura de es, fr, de e it lo hace adecuado como base para productos dirigidos al mercado europeo tras el correspondiente ajuste instruccional.
-- Generación aumentada por recuperación (RAG) tras ajuste: puede emplearse como generador en pipelines RAG una vez afinado para seguir instrucciones y citar contexto.
-- Experimentación académica en preentrenamiento y evaluación multilingüe: útil para reproducir y comparar recetas de datos sobre corpus públicos documentados (FineWeb, DCLM, Dolmino).
-- Base para modelos de código o matemáticas: la presencia de Stack-Edu y Nemotron-CC-Math-v1 en el corpus sugiere utilidad como inicialización para ajuste fino en dominios técnicos, previa validación empírica.
-- Destilación y generación de datos sintéticos: un modelo base de este tamaño puede emplearse para producir corpus sintéticos que alimenten modelos menores, sujeto a evaluación de calidad.
+- Continuación de pre-entrenamiento y adaptación de dominio: el modelo sirve como base para seguir entrenando con corpus especializados (legal, sanitario, científico) manteniendo el conocimiento multilingüe adquirido en los 4,7T tokens.
+- Fine-tuning supervisado (SFT) para asistentes de chat o modelos de tarea: se puede aplicar SFT y ajuste por preferencias sobre la variante base para construir asistentes en los cinco idiomas soportados.
+- Generación de texto few-shot en producción: adecuado para tareas de completado de plantillas, redacción asistida y generación de contenido en EN/IT/DE/ES/FR con prompts de ejemplos.
+- Procesamiento de documentos largos: la ventana de 131k tokens permite tareas de resumen, extracción y preguntas sobre documentos extensos sin troceado agresivo.
+- Investigación en modelos multilingües pequeños y de contexto largo: útil para estudiar eficiencia MoE, routing y comportamiento en contexto extendido con datos abiertos.
+- Evaluación comparativa y reproducibilidad: al ser open weight y data, permite reproducir experimentos de escalado y comparar recetas de entrenamiento.
+- Despliegue con decodificación especulativa: el backbone Qwen3-Next soporta esta técnica, lo que reduce la latencia en despliegues con GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Benchmark | Villanova-2B-Base-2603 (dense, 2,4B) | Villanova2-15B-A3B-Base |
+|---|---:|---:|
+| Media de 39 benchmarks (5-shot) | 52,28 | 73,21 |
+| RULER @ 4k | 73,3 | 92,1 |
+| RULER @ 16k | 52,8 | 86,6 |
+| RULER @ 32k | 47,0 | 79,6 |
+
+Los resultados del modelo de 2603 pueden diferir por proceder de una suite más pequeña (18 tareas) no directamente comparable; no se dispone de la evaluación re-evaluada en la suite de 39 tareas en la información proporcionada. No se publican resultados desglosados de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 31 GB solo para pesos (15,5B parámetros × 2 bytes), más memoria para KV cache y activaciones; se recomienda al menos 40-48 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 16 GB para pesos; en 4 bits, en torno a 8-9 GB, aunque no se han publicado pesos cuantizados oficiales.
-- GPU recomendadas para FP16: A100 40/80 GB, H100, L40S; para cuantización 4/8 bits, RTX 4090 (24 GB) o RTX 3090 (24 GB) podrían ser suficientes, pendiente de validación práctica.
-- Cabe en GPU de consumo: probablemente en RTX 4090/3090 con cuantización de 8 o 4 bits, no así en FP16.
-- Opciones de despliegue: transformers (soporte nativo de `qwen3_next`), y previsiblemente vLLM o TGI si incorporan la arquitectura; llama.cpp/Ollama requerirían conversión a GGUF no publicada.
-- Latencia y throughput estimados: no disponibles. La activación de ~3B parámetros por token debería reducir el coste de cómputo frente a un denso de 15B, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: en bf16, los 15.496B parámetros totales ocupan aproximadamente 31 GB de pesos, por lo que se necesita un mínimo de 32 GB de VRAM (más overhead de KV cache). En cuantizaciones de 4 bits (int4) se estima por debajo de 10 GB, aunque el modelo recomienda dtype bfloat16 en los ejemplos oficiales.
+- GPU recomendadas: A100 40/80 GB, H100 (80 GB), L40S (48 GB) para el modelo completo en bf16. RTX 4090 (24 GB) no puede cargar el modelo completo en bf16; sería necesario cuantizar o usar offloading.
+- Cabe en consumer GPU: solo con cuantización agresiva o mediante CPU/offloading; la documentación no confirma soporte de cuantización en esta ficha.
+- Opciones de despliegue: transformers (librería oficial), con soporte de device_map="auto". Otras herramientas como vLLM, llama.cpp, Ollama o TGI no están confirmadas en la información disponible para esta arquitectura híbrida Qwen3-Next.
+- Latencia y throughput estimados: no disponibles. Los parámetros activos de 3,936B sugieren un coste computacional por token cercano a un modelo de 4B, lo que reduce la latencia frente a un dense de 15B en hardware equivalente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Villanova2-15B-A3B-Base | 15,5B | ~3B | no disponible | Apache 2.0 | Gated en HF |
-| Qwen3-30B-A3B (referencia de familia) | ~30B | ~3B | no disponible en esta ficha | Apache 2.0 | Público |
-| Modelos densos de ~14B (p. ej. Qwen2.5-14B) | ~14B | 14B | no disponible en esta ficha | variable | Público |
+| Modelo | Parámetros | Contexto | Licencia | Idiomas |
+|---|---|---|---|---|
+| Villanova2-15B-A3B-Base | 15,496B totales / 3,936B activos (MoE) | 131.072 | Apache 2.0 | EN, IT, DE, ES, FR |
+| Villanova2-2B-Base | 2,4B dense | 32.768 | Apache 2.0 | EN, IT, DE, ES, FR |
+| Villanova2-15B-A3B | 15,496B / 3,936B activos (instruction-tuned) | 131.072 | Apache 2.0 | EN, IT, DE, ES, FR |
 
-No se dispone de datos de rendimiento comparativo para Villanova2-15B-A3B-Base, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (MoE abiertos multilingües de ~15B) con resultados de benchmarks directamente revalidables. La comparativa principal es dentro de la propia familia Villanova2. El modelo de 2603 obtuvo 52,28 en la media de 39 benchmarks y RULER@4k de 73,3, frente a 73,21 y 92,1 del modelo actual.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineamiento: puede generar contenido sesgado, tóxico o factualmente incorrecto; no debe desplegarse directamente en producción orientada a usuario final sin ajuste y filtros.
-- Riesgo de alucinación inherente al preentrenamiento; sin evaluación publicada no es posible cuantificarlo.
-- Longitud de contexto no documentada: limita la planificación de casos de uso con contextos largos.
-- Cobertura lingüística restringida a en, it, de, es, fr; el rendimiento en otras lenguas (incluido el español de variedades no europeas) no está evaluado.
-- Ausencia de benchmarks publicados: no hay evidencia empírica de calidad frente a alternativas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo base la responsabilidad sobre el ajuste y la evaluación recae en el integrador.
-- Sin pesos cuantizados oficiales ni soporte confirmado en motores de inferencia de alto rendimiento distintos de transformers.
+- Es un modelo base, no instruction-tuned: no debe desplegarse directamente como asistente conversacional; requiere SFT o prompt engineering de continuación.
+- Riesgo de alucinación inherente a modelos de lenguaje sin alineación por preferencias y sin filtros de seguridad.
+- No es fiable para aritmética o matemáticas de varios pasos, según la propia model card.
+- Soporte fuera de los cinco idiomas principales no garantizado en calidad.
+- Sesgos conocidos: no disponible; los datos de entrenamiento provienen de corpus web filtrados que tienden a infrarrepresentar contenidos de baja presencia digital.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con las obligaciones estándar (atribución, inclusión de la licencia). No obstante, los datos de entrenamiento están sujetos a sus propios términos individuales.
+- En producción se recomienda validar el comportamiento con cuantización y verificar el soporte de la arquitectura híbrida Qwen3-Next en el framework de despliegue elegido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-Base
-- Datasets referenciados: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu, https://huggingface.co/datasets/HuggingFaceFW/fineweb-2, https://huggingface.co/datasets/HuggingFaceFW/finepdfs, https://huggingface.co/datasets/HuggingFaceFW/finepdfs-edu, https://huggingface.co/datasets/HuggingFaceFW/finewiki, https://huggingface.co/datasets/HuggingFaceTB/finemath, https://huggingface.co/datasets/HuggingFaceTB/stack-edu, https://huggingface.co/datasets/nvidia/Nemotron-CC-Math-v1, https://huggingface.co/datasets/nvidia/Nemotron-CC-v2, https://huggingface.co/datasets/mlfoundations/dclm-baseline-1.0, https://huggingface.co/datasets/epfml/FineWeb2-HQ, https://huggingface.co/datasets/common-pile/comma_v0.1_training_dataset, https://huggingface.co/datasets/allenai/dolmino-mix-1124
+- Modelo en Hugging Face: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-Base
+- Informe técnico (arXiv): https://arxiv.org/abs/2612.35911
+- Variante instruction-tuned: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B
+- Variante visión-lenguaje: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-VL
+- Variante dense 2B base: https://huggingface.co/VillanovaAI/Villanova2-2B-Base
+- Variante dense 2B instruction-tuned: https://huggingface.co/VillanovaAI/Villanova2-2B
+- Variante dense 2B visión-lenguaje: https://huggingface.co/VillanovaAI/Villanova2-2B-VL
+- Logo y recursos: https://huggingface.co/spaces/VillanovaAI/README/resolve/main/Logo_VILLANOVA_colore.svg

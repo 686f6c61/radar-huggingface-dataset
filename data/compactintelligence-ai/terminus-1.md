@@ -1,101 +1,90 @@
 # compactintelligence-ai/Terminus-1
 
 ## Resumen
+Terminus 1 es un modelo de lenguaje multilingue de pesos abiertos desarrollado por Compact Intelligence, orientado a ingles y siete lenguas indias (hindi, bengali, tamil, telugu, marathi, gujarati y kannada). Se trata de un ajuste fino sobre el modelo base Spark-X2.5-1.7B, con una configuracion de transformer decoder-only denso de aproximadamente 1,57 mil millones de parametros entrenables y 1,71 mil millones almacenados en el checkpoint.
 
-Terminus 1 es un modelo de lenguaje multilingüe de pesos abiertos desarrollado por Compact Intelligence, orientado a inferencia eficiente en dispositivo (on-device) en inglés y siete idiomas indios (hindi, bengalí, tamil, telugu, maratí, guyaratí y canarés). Es un transformer decoder-only denso de aproximadamente 1,71B parámetros almacenados (1,57B entrenables en la configuración de investigación), afinado a partir del checkpoint base XHToken/Spark-X2.5-1.7B.
+El modelo combina reconstruccion de vocabulario, preentrenamiento continuo multilingue y destilacion on-policy para mejorar la eficiencia en lenguas indias. Destaca por incorporar modos de razonamiento seleccionables (directo, low y high effort) y por reducir entre un 24,7 % y un 41,9 % el numero de tokens generados por el tokenizador base en hindi, tamil, kannada, marathi, bengali, gujarati y telugu, con solo un 0,9 % de aumento en ingles.
 
-El modelo combina reconstrucción de vocabulario, preentrenamiento continuo multilingüe y destilación on-policy, con modos de razonamiento seleccionables (directo, esfuerzo bajo y esfuerzo alto). Su principal reclamo técnico es la eficiencia de tokenización en lenguas índicas: frente al tokenizador del modelo base Spark, reduce entre un 24,7% y un 41,9% los tokens necesarios en hindi, bengalí, tamil, telugu, maratí, guyaratí y canarés, con solo un 0,9% de aumento en inglés.
-
-Es relevante ahora porque demuestra que un modelo compacto (~1,7B) puede competir en benchmarks índicos con modelos de 12B y 17B cuando se activa el modo de razonamiento, y porque ofrece despliegue práctico en CPU, móvil Android, Apple Silicon (MLX) y formatos GGUF/ONNX, con un peso Q4_K_M de solo 1,30 GB.
+Es relevante para desarrolladores que necesitan un modelo ligero ejecutable en CPU o dispositivos de consumo, con variantes oficiales en GGUF, MLX y ONNX, y un foco explicito en el despliegue on-device en idiomas indicos. La licencia es la Compact Open Model License v1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only denso |
-| Parametros totales | Aproximadamente 1,71B almacenados (1,57B entrenables en la configuración de investigación) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada; la model card recomienda empezar con 8.192 tokens en escritorio y ampliar según memoria |
-| Tipos de cuantizacion | BF16 (principal); GGUF Q4_K_M (1,30 GB), Q4_0 (1,22 GB), Q8_0 (1,94 GB); MLX 4-bit; ONNX |
-| Idiomas soportados | Inglés, hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés (y hinglish como tag) |
-| Licencia | compact-open-model-license-v1.0 (etiquetada como "other") |
-| Formato de pesos | Safetensors (BF16); también GGUF, MLX y ONNX en repositorios derivados |
-| Vocabulario | 65.536 tokens |
-| Entradas / salidas | Texto / texto |
-| Modos de razonamiento | Directo (sin thinking), thinking con esfuerzo bajo, thinking con esfuerzo alto |
-| Modelo base | XHToken/Spark-X2.5-1.7B |
-| Librería | transformers (requiere código personalizado y transformers==5.19.0) |
+| Parametros totales | 1.707.657.216 (checkpoint almacenado); aproximadamente 1,57B entrenables en configuracion de investigacion |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada; la documentacion recomienda iniciar con 8.192 tokens en escritorio |
+| Tipos de cuantizacion | BF16 (pesos originales), GGUF Q4_K_M (1,30 GB), Q4_0 (1,22 GB), Q8_0 (1,94 GB), MLX 4-bit, ONNX |
+| Idiomas soportados | Ingles, hindi, bengali, tamil, telugu, marathi, gujarati, kannada |
+| Licencia | compact-open-model-license-v1.0 |
+| Formato de pesos | Safetensors (BF16), GGUF, MLX, ONNX |
 
 ## Arquitectura y entrenamiento
+Terminus 1 es un transformer decoder-only denso derivado de XHToken/Spark-X2.5-1.7B mediante ajuste fino. El entrenamiento incluye tres fases descritas en la model card: reconstruccion del vocabulario con un tokenizador de 65.536 entradas que reduce significativamente el numero de tokens en lenguas indias, preentrenamiento continuo multilingue, y destilacion on-policy para obtener el modelo asistente final. La model card distingue entre los pesos postentrenados del asistente y el checkpoint base para adaptacion (Terminus 1 Base, actualizacion CPT 720), indicando que las puntuaciones de benchmark del asistente corresponden al modelo postentrenado.
 
-Terminus 1 es un transformer decoder-only denso construido sobre el checkpoint Spark-X2.5-1.7B. El entrenamiento se organiza en tres fases descritas por el autor: reconstrucción de vocabulario (tokenizador ampliado a 65.536 tokens con mejor cobertura de lenguas índicas), preentrenamiento continuo multilingüe (CPT) y destilación on-policy para producir el asistente final. El checkpoint base de adaptación es Terminus-1-Base, correspondiente a la actualización CPT 720, y los resultados de benchmarks de asistente aplican únicamente al modelo post-entrenado.
-
-La innovación técnica destacable es la eficiencia del tokenizador en escrituras índicas: en Belebele se observan reducciones de tokens del 41,9% en telugu, 34,2% en tamil, 32,2% en canarés, 28,7% en maratí, 28,6% en bengalí, 27,0% en guyaratí y 24,7% en hindi respecto al tokenizador base Spark, con un incremento del 0,9% en inglés. El modelo incorpora además un mecanismo de esfuerzo de razonamiento seleccionable mediante los parámetros `enable_thinking` y `reasoning_effort` en la plantilla de chat (etiquetas think internas para el modo de razonamiento). No se han publicado en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset, ni si se empleó RLHF o DPO.
+La innovacion principal es la eficiencia del tokenizador: en Belebele genera un 41,9 % menos de tokens en telugu, 34,2 % menos en tamil, 32,2 % menos en kannada, 28,7 % menos en marathi, 28,6 % menos en bengali, 27,0 % menos en gujarati y 24,7 % menos en hindi respecto al tokenizador de Spark, con un aumento del 0,9 % en ingles. Ademas, el modelo permite controlar el esfuerzo de razonamiento mediante las opciones `enable_thinking` y `reasoning_effort` (valores `"low"` y `"high"`), con etiquetas think internas. El repositorio incluye codigo de modelo personalizado.
 
 ## Capacidades
-
-- Generación de texto conversacional multilingüe en inglés y siete idiomas indios, con soporte de hinglish.
-- Razonamiento en tres modos: directo (non-thinking), esfuerzo bajo y esfuerzo alto.
-- Capacidad declarada de superar a modelos de 12B y 17B (Krutrim-2 12B, Param2 17B) en cinco benchmarks índicos cuando el modo de razonamiento está activado.
-- Eficiencia de tokenización en lenguas índicas, que reduce coste y latencia en inferencia.
-- Ejecución en dispositivo: CPU, Android (app Compact Intelligence), Apple Silicon vía MLX 4-bit, y despliegue en Ollama y LM Studio.
-- Plantilla de chat embebida con controles de razonamiento.
-- No se menciona soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto en ingles y siete lenguas indias, con soporte de intercambio de idioma dentro de una misma conversacion.
+- Razonamiento configurable en tres modos: directo (sin thinking), esfuerzo bajo y esfuerzo alto.
+- Conversacion multi-turno con plantilla de chat integrada y control de thinking.
+- Comprension y generacion de hindi, bengali, tamil, telugu, marathi, gujarati y kannada, con preentrenamiento orientado a estos idiomas.
+- Ejecucion en CPU y dispositivos on-device, con variantes GGUF, MLX y ONNX.
+- Soporte de cuantizacion para escritorio (Q4_K_M, Q4_0, Q8_0) y Apple Silicon (MLX 4-bit).
+- Soporte de tool calling y de agentes multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de codigo, matematicas y vision: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Asistente conversacional en hindi y otras lenguas índicas en dispositivos de gama media: con pesos Q4_K_M de 1,30 GB y ejecución en CPU, el modelo puede atender chat multi-turno localmente sin GPU, lo que lo hace adecuado para apps Android o escritorio con recursos limitados.
-- Atención al cliente multilingüe en India: el modelo cubre inglés, hindi, bengalí, tamil, telugu, maratí, guyaratí y canarés, y la reducción de tokens en escrituras índicas abarata las conversaciones largas en esos idiomas.
-- Generación de contenido educativo en lenguas regionales: los ejemplos de la model card (explicar la fotosíntesis en bengalí, contar una historia en telugu) muestran uso para materiales didácticos y resúmenes en idiomas con poca cobertura en modelos abiertos.
-- Razonamiento asistido en modo thinking para tareas de varios pasos: activando `reasoning_effort` alto, el modelo puede abordar problemas que requieren cadena de razonamiento, con la advertencia de que consume más presupuesto de salida.
-- Prototipado e investigación en NLP índico: al publicar el checkpoint base (Terminus-1-Base, actualización CPT 720), el modelo sirve como punto de partida para adaptaciones posteriores (fine-tuning) en lenguas índicas.
-- Despliegue embebido en aplicaciones de escritorio con Ollama o LM Studio: el comando `ollama run compactintelligence/terminus-1 --think=false` permite integrar el modelo en flujos locales de productividad sin infraestructura cloud.
-- Evaluación comparativa de tokenizadores: la eficiencia medida en Belebele lo convierte en referencia práctica para estudiar el impacto de la tokenización en coste de inferencia multilingüe.
+- Asistente conversacional en lenguas indias on-device: el modelo se distribuye como GGUF Q4_K_M de 1,30 GB y puede ejecutarse con Ollama (`ollama run compactintelligence/terminus-1 --think=false`), una opcion viable para despliegues en escritorio o dispositivos con poca memoria.
+- Atencion al cliente en hindi, tamil o telugu: su tokenizador reduce hasta un 41,9 % los tokens en hindi y tamil, con lo que cada conversacion consume menos presupuesto de contexto y menos computo, un factor critico para servicios de alto volumen.
+- Aplicaciones moviles para Android: existe una app oficial de Compact Intelligence para Android, lo que permite integrar el modelo como asistente local en dispositivos de consumo.
+- Generacion de contenido educativo en bengali, marathi o gujarati: los ejemplos de la model card (explicacion de la fotosintesis en bengali, resumen personal en tamil, cuentos en telugu) muestran su uso para generacion de texto tipo explicativo.
+- Chat en navegador sin infraestructura propia: la demo en Spaces permite probar el modelo antes de decidir su despliegue.
+- Investigacion en eficiencia multilingue de tokenizadores: el modelo se puede usar como referencia para evaluar el impacto de reconstruir vocabularios en tareas indicas (Belebele u otras).
+- Razonamiento paso a paso en lenguas indias: los modos low y high effort permiten ajustar la profundidad del razonamiento segun el presupuesto de latencia, especialmente util en entornos donde el tiempo de respuesta es critico.
 
 ## Benchmarks y rendimiento
+La model card afirma que el modelo de investigacion lidera entre los modelos comparados de hasta 2,5B parametros en cinco benchmarks de lenguas indias tanto en modo thinking como sin thinking, y que con thinking habilitado supera a Krutrim-2 12B y Param2 17B en esos mismos cinco benchmarks. Sin embargo, la informacion proporcionada no incluye las cifras concretas de esos benchmarks (ni MMLU, HumanEval, GSM8K u otros), por lo que no se pueden presentar valores numericos.
 
-No se han publicado resultados numericos de benchmarks detallados (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo afirma cualitativamente que el modelo lidera todos los modelos comparados de hasta 2,5B parámetros en cinco benchmarks de lenguas índicas, en modos thinking y non-thinking, y que con thinking supera a Krutrim-2 12B y Param2 17B en esos cinco benchmarks. También reporta las cifras de eficiencia de tokenización en Belebele citadas en la sección de arquitectura.
+No se han publicado resultados numericos de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: BF16 requiere aproximadamente 3,4 GB de pesos (tamaño del repo 3,4 GB); Q8_0 ocupa 1,94 GB; Q4_K_M ocupa 1,30 GB; Q4_0 ocupa 1,22 GB; MLX 4-bit disponible para Apple Silicon.
-- GPU recomendadas: no se especifican GPU concretas en la información disponible; por tamaño, cabe en GPUs consumer con 4-8 GB de VRAM en cuantización 4-bit y en GPUs de datacenter (A100, H100) sin problema en BF16.
-- Cabe en GPU consumer: sí, en tarjetas con al menos ~4 GB de VRAM usando cuantizaciones Q4; también en CPU y en Android.
-- Opciones de despliegue: transformers (con `trust_remote_code=True` y transformers==5.19.0), Ollama, LM Studio, MLX (Apple Silicon), ONNX, y GGUF para llama.cpp y derivados.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. La model card recomienda iniciar con contexto de 8.192 tokens y aumentarlo según memoria; advierte de que el esfuerzo de razonamiento alto puede agotar el presupuesto de salida.
-- Requisitos de software: Python ≥ 3.10 y transformers==5.19.0; transformers 4.x no carga el tokenizador `TokenizersBackend` y 5.27.x genera resultados incorrectos según la model card.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,4 GB solo de pesos (1,71B parametros x 2 bytes), mas memoria de activaciones y KV-cache, por lo que se recomienda como minimo 6-8 GB de VRAM para uso comodo.
+- VRAM en cuantizacion: Q4_K_M (1,30 GB), Q4_0 (1,22 GB) y Q8_0 (1,94 GB) permiten ejecutarlo en equipos de consumo sin GPU dedicada, en CPU o en Apple Silicon.
+- GPU recomendadas: no hay recomendaciones especificas en la informacion disponible. Por tamano, el modelo cabe en cualquier GPU de consumo moderna (por ejemplo, RTX 3060 o superior) y en aceleradores de datacenter (A100, H100) con amplio margen.
+- Cabe en consumer GPU y en dispositivos: si, gracias a las cuantizaciones de 1-2 GB. Ademas existe una app para Android y MLX 4-bit para Apple Silicon.
+- Opciones de despliegue: Ollama (con control de thinking `--think=false`), LM Studio (familia GGUF), Python con `transformers==5.19.0` y `trust_remote_code=True`, MLX en Apple Silicon, ONNX, y una demo en Hugging Face Spaces.
+- Latencia y throughput: no disponible en la informacion proporcionada. La model card advierte de que un esfuerzo de thinking alto puede tardar mas y agotar el presupuesto de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Terminus 1 | ~1,71B almacenados (1,57B entrenables) | No disponible (recomendado iniciar en 8.192) | Lidera modelos hasta 2,5B en 5 benchmarks índicos; con thinking supera a Krutrim-2 12B y Param2 17B | compact-open-model-license-v1.0 | Hugging Face (BF16, GGUF, MLX, ONNX), Ollama, LM Studio, app Android |
-| Spark-X2.5-1.7B (modelo base) | ~1,7B | No disponible | Base del que deriva Terminus 1; tokenizador menos eficiente en lenguas índicas | No disponible | Hugging Face (XHToken/Spark-X2.5-1.7B) |
-| Krutrim-2 12B | 12B | No disponible | Superado por Terminus 1 en 5 benchmarks índicos con thinking | No disponible | No disponible |
-| Param2 17B | 17B | No disponible | Superado por Terminus 1 en 5 benchmarks índicos con thinking | No disponible | No disponible |
+| Terminus 1 | 1,71B almacenados / 1,57B entrenables | no disponible (recomienda iniciar en 8.192) | 8 (ingles + 7 indicos) | compact-open-model-license-v1.0 | HF, GGUF, MLX, ONNX, Ollama, LM Studio |
+| Krutrim-2 12B | 12B | no disponible | no disponible | no disponible | mencionado en la model card como comparacion; no disponible en esta fuente |
+| Param2 17B | 17B | no disponible | no disponible | no disponible | mencionado en la model card como comparacion; no disponible en esta fuente |
+| Spark-X2.5-1.7B (base) | 1,7B | no disponible | no disponible | no disponible | HF (modelo base del que deriva Terminus 1) |
 
-Los datos de Krutrim-2 y Param2 provienen únicamente de las afirmaciones de la model card de Terminus 1; no se han verificado de forma independiente en la información disponible.
+Terminus 1 se posiciona como un modelo ligero de 1,7B que, segun el autor, supera en cinco benchmarks indicos a modelos mucho mayores (12B y 17B) cuando el modo thinking esta activado. Los detalles de contexto, licencia y disponibilidad de Krutrim-2 12B y Param2 17B no estan en la informacion proporcionada y no se han verificado aqui.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo entrenado sobre datos web multilingües, cabe esperar sesgos propios de esos corpus.
-- Riesgo de alucinación: no se cuantifica; el modo thinking con esfuerzo alto puede consumir el presupuesto de salida y producir respuestas truncadas o incompletas si no se ajusta `max_new_tokens`.
-- Limitaciones de contexto e idioma: la longitud de contexto no está especificada; la model card sugiere empezar en 8.192 tokens. La cobertura se limita a inglés y siete lenguas índicas (más hinglish); no hay soporte declarado para otras lenguas.
-- Restricciones de licencia: la licencia es compact-open-model-license-v1.0 (etiquetada como "other"); no se detallan en la información disponible las condiciones de uso comercial, por lo que debe revisarse el archivo LICENSE antes de un despliegue en producción.
-- Caveats de producción: el repositorio incluye código personalizado (`custom_code`) y requiere `trust_remote_code=True`, lo que implica revisar el código antes de habilitar ejecución remota. La versión de transformers es crítica: 4.x no carga el tokenizador y 5.27.x genera basura según la model card; solo 5.19.0 está verificada.
-- Los benchmarks de asistente aplican al modelo post-entrenado, no al checkpoint base Terminus-1-Base (actualización CPT 720), que tiene sus propias limitaciones de procedencia.
-- No se menciona soporte de tool calling, agentes, visión ni audio, por lo que no debe asumirse su disponibilidad.
+- Sesgos: no se documentan sesgos concretos en la informacion proporcionada, aunque un entrenamiento centrado en ingles y siete lenguas indias puede mostrar desequilibrios entre idiomas y variedades dialectales.
+- Riesgo de alucinacion: no se cuantifica, pero es relevante en tareas de generacion abierta y en modos de razonamiento alto, donde el modelo puede agotar el presupuesto de salida.
+- Contexto e idioma: no se especifica la longitud de contexto maxima; la model card recomienda iniciar con 8.192 tokens. El modelo solo cubre ingles y siete lenguas indias; otras lenguas no estan garantizadas.
+- Restricciones de licencia: la licencia compact-open-model-license-v1.0 es una licencia personalizada ("other"); deben revisarse las condiciones concretas del archivo LICENSE antes de uso comercial.
+- Requisitos tecnicos criticos: el modelo necesita codigo personalizado (`trust_remote_code=True`) y `transformers==5.19.0`; segun la model card, Transformers 4.x no puede cargar el tokenizador `TokenizersBackend` y 5.27.x carga el modelo pero genera texto incorrecto.
+- Presupuesto de generacion: en modo thinking alto conviene ampliar `max_new_tokens`; de lo contrario la respuesta puede truncarse antes de cerrar el razonamiento.
+- Benchmarks no reproducibles en esta fuente: las afirmaciones comparativas del autor (liderazgo frente a modelos de hasta 2,5B y superioridad con thinking frente a Krutrim-2 12B y Param2 17B) no incluyen cifras en la informacion entregada y deben verificarse contra los espacios o el blog del autor.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/compactintelligence-ai/Terminus-1
-- Checkpoint base de adaptación: https://huggingface.co/compactintelligence-ai/Terminus-1-Base
+- Modelo base: https://huggingface.co/XHToken/Spark-X2.5-1.7B
+- Checkpoint base para adaptacion: https://huggingface.co/compactintelligence-ai/Terminus-1-Base
 - GGUF: https://huggingface.co/compactintelligence-ai/Terminus-1-GGUF
-- MLX: https://huggingface.co/compactintelligence-ai/Terminus-1-MLX
 - MLX 4-bit: https://huggingface.co/compactintelligence-ai/Terminus-1-MLX-4bit
 - ONNX: https://huggingface.co/compactintelligence-ai/Terminus-1-ONNX
-- Modelo base Spark-X2.5-1.7B: https://huggingface.co/XHToken/Spark-X2.5-1.7B
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Salvor-Hardin/Terminus-1
-- Blog de investigación: https://compactintelligence.in/blog/terminus-1
-- Repositorio GitHub: https://github.com/varun29-git/terminus-1
-- Página del producto/app: https://compactintelligence.in/terminus
+- Demo en Spaces: https://huggingface.co/spaces/Salvor-Hardin/Terminus-1
+- Blog de investigacion: https://compactintelligence.in/blog/terminus-1
+- Repositorio en GitHub: https://github.com/varun29-git/terminus-1
+- App para Android: https://compactintelligence.in/terminus

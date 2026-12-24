@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Hammett-LoRA es un adaptador LoRA de estilo literario entrenado sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos. Lo publica el usuario paulmonday en Hugging Face bajo licencia Apache 2.0 y su propósito es generar pasajes breves de ficción (250-450 palabras) imitando la prosa del escritor estadounidense Dashiell Hammett, autor de novela negra como *El halcón maltés*.
+`paulmonday/Qwen4-35B-A3B-Hammett-LoRA` es un adaptador LoRA publicado en Hugging Face que se aplica sobre el modelo base `Qwen/Qwen4-35B-A3B` para generar pasajes breves de ficcion en el estilo del escritor estadounidense Dashiell Hammett (novela negra de los anos veinte y treinta). No es un modelo autonomo: el propio autor lo presenta como el paso 2 de un proceso de tres fases en el que un LLM general mas potente elabora primero un esquema detallado de escenas y revisa despues los borradores producidos por el adaptador.
 
-El adaptador no está pensado para usarse de forma autónoma: el propio autor advierte de que tiene buen oído para el estilo pero mal criterio narrativo, por lo que pierde la coherencia de la trama. Se integra como paso 2 de un proceso de tres fases en el que un modelo general fuerte (Claude, GPT, Gemini, etc.) planifica el argumento antes y edita el texto después. Según las pruebas del autor, el 84 % de las palabras del texto final provienen de los borradores del adaptador.
+El adaptador fue entrenado con 1.279 pasajes extraidos de tres novelas y 28 relatos de Hammett procedentes de Standard Ebooks, con un metodo LoRA de rango 32 y una unica epoca. Su interes practico reside en que demuestra un patron de uso muy concreto: especializar un modelo MoE grande y abierto en un estilo literario muy marcado mediante un adaptador ligero (el repositorio ocupa 2,3 GB frente a las decenas de GB del modelo base) y orquestarlo con un modelo general que aporta la coherencia narrativa.
 
-Es relevante como ejemplo de especialización estilística mediante LoRA sobre un modelo MoE grande, y por documentar un flujo de trabajo híbrido (modelo fuerte + adaptador especializado) con instrucciones concretas de despliegue en vLLM.
+La relevancia actual es doble: por un lado, ilustra el flujo de trabajo de LoRA sobre modelos MoE con expertos compartidos y capa de salida adaptada, que requiere flags especificos en vLLM; por otro, documenta de forma honesta las limitaciones del adaptador (pierde el hilo argumental si se usa solo), lo que resulta util para quien disene pipelines de generacion creativa con modelos especializados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador) sobre modelo base MoE Qwen/Qwen4-35B-A3B |
-| Parametros totales | 35B en el modelo base (adaptador LoRA: rango 32; `in_proj_qkv` almacenado como rango 96) |
-| Parametros activos | 3B (A3B) en el modelo base |
-| Longitud de contexto | 8192 tokens en la configuración de referencia (`--max-model-len 8192`) |
-| Tipos de cuantizacion | No disponible (el autor indica que las versiones cuantizadas no se han probado) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Adaptador LoRA sobre modelo base MoE (Qwen/Qwen4-35B-A3B); rango 32 (96 en `in_proj_qkv` por fusion de tres adaptadores) |
+| Parametros totales | No disponible para el adaptador; el modelo base se denomina 35B-A3B (35.000 millones totales, 3.000 millones activos, segun su nomenclatura) |
+| Parametros activos | 3.000 millones (modelo base, segun nomenclatura A3B) |
+| Longitud de contexto | 8.192 tokens en la configuracion de servicio de referencia (`--max-model-len 8192`) |
+| Tipos de cuantizacion | No disponible (el autor indica que las versiones cuantizadas no han sido probadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA; repositorio de 2,3 GB) |
+| Formato de pesos | Safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base de arquitectura MoE con expertos compartidos y una tabla de n-gramas (engram) de aproximadamente 41 GB que, en la configuración recomendada, se mantiene en RAM convencional mediante `--engram-config '{"cpu_offload":true,"dp_shared_memory":false}'`. El LoRA cubre también los expertos compartidos y la capa de salida, lo que obliga a usar las banderas `--enable-moe-shared-loras` y `--enable-lora-embedding-modules` en vLLM. El campo `in_proj_qkv` aparece con rango 96 porque almacena tres adaptadores de rango 32 combinados, tal como exige vLLM.
+El adaptador se aplica sobre `Qwen/Qwen4-35B-A3B`, un modelo de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura del identificador. El LoRA cubre no solo las capas de atencion, sino tambien los expertos compartidos y los modulos de embedding de salida, lo que obliga a activar en vLLM las opciones `--enable-moe-shared-loras`, `--enable-lora-embedding-modules` y `--max-expert-lora-rank 32`. La capa `in_proj_qkv` aparece con rango 96 porque almacena tres adaptadores de rango 32 fusionados en uno, tal y como exige vLLM.
 
-El entrenamiento empleó 1.279 pasajes extraídos de 3 novelas y 28 relatos de Dashiell Hammett procedentes de Standard Ebooks (*Red Harvest*, *The Dain Curse*, *The Maltese Falcon* y relatos como *Arson Plus*, *The Big Knock-Over* o *$106,000 Blood Money*). Un LLM generó un brief estructurado para cada pasaje y el adaptador aprendió a escribir el pasaje a partir del brief; se reservaron 40 pasajes para validación. Hiperparámetros: LoRA de rango 32, una época, tasa de aprendizaje 1,9e-4, tamaño de lote 16, entrenado en la plataforma Tinker. No se probó la integración con PEFT/transformers, SGLang, llama.cpp ni la fusión del adaptador en el modelo base.
+El entrenamiento uso 1.279 pasajes de tres novelas (*Red Harvest*, *The Dain Curse*, *The Maltese Falcon*) y 28 relatos de Hammett obtenidos de Standard Ebooks, con 40 pasajes adicionales reservados como conjunto de validacion. Para cada pasaje, un LLM genero un breve esquema (brief) y el adaptador aprendio a escribir el pasaje a partir de ese esquema. Se empleo LoRA de rango 32, una epoca, tasa de aprendizaje 1,9e-4 y tamano de lote 16, entrenado en la plataforma Tinker. El formato de entrada es fijo y consta de cinco etiquetas en orden obligatorio: `Setting`, `Characters`, `Narration`, `Context` y `Events` (entre cinco y siete eventos concretos). El autor indica que los esquemas detallados funcionan mucho mejor que los escuetos, porque el adaptador no inventa por si solo una trama coherente. No se ha probado el adaptador con PEFT/transformers, SGLang, llama.cpp ni su fusion en el modelo base.
 
 ## Capacidades
 
-- Generación de texto creativo en inglés con estilo de prosa negra de Dashiell Hammett (frases cortas, primera persona, diálogo seco).
-- Generación de pasajes de 250 a 450 palabras a partir de un brief estructurado de cinco etiquetas (`Setting`, `Characters`, `Narration`, `Context`, `Events`).
-- Transferencia de estilo literario sobre contenido nuevo definido por el brief.
-- Funciona con decodificación a temperatura 0,7 y con las etiquetas think desactivadas en el prompt de entrenamiento.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de texto en ingles con estilo literario especifico: prosa de novela negra en la manera de Dashiell Hammett.
+- Generacion de pasajes breves de 250 a 450 palabras a partir de un esquema estructurado de escena.
+- Transferencia de estilo: reproduce rasgos de estilo (fraseo, ritmo, registro) de los textos de entrenamiento.
+- Integracion en pipelines multi-modelo: el adaptador actua como generador de borradores dentro de un proceso en el que un LLM general planifica y revisa.
+- Servido mediante vLLM con soporte de LoRA dinamico (`--lora-modules`).
+- No dispone de tool calling, razonamiento multi-paso, vision, audio ni modo de pensamiento; el prompt de entrenamiento se envia con el pensamiento desactivado.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Generación de ficción negra por capítulos: el adaptador redacta escenas individuales a partir de briefs detallados elaborados por un LLM fuerte, manteniendo un estilo coherente a lo largo de una novela o relato largo.
-- Escritura asistida con flujo editorial en tres fases: el pipeline `pipeline.py` automatiza planificación (paso 1), borrador (paso 2, este adaptador) y refinado (paso 3), de modo que un equipo editorial puede revisar los archivos intermedios entre fases.
-- Prototipado de estilo para guiones o audiolibros: permite obtener rápidamente borradores con voz narrativa homogénea antes de una reescritura profesional.
-- Generación de diálogos y descripciones de época (San Francisco de los años 20, agencias de detectives): útil para ambientación en videojuegos narrativos o proyectos transmedia.
-- Investigación sobre transferencia de estilo con LoRA: el repositorio documenta dataset, hiperparámetros y métrica de solapamiento de palabras (84 % de palabras compartidas en tramos de cuatro), lo que facilita reproducir el experimento.
-- Evaluación de pipelines híbridos modelo fuerte + adaptador especializado: sirve como caso de estudio de cómo delegar la coherencia estructural al modelo general y el registro estilístico al adaptador.
+- Generacion de relatos negros en estilo clasico: el adaptador redacta escenas de 250 a 450 palabras a partir de un esquema con personajes, escenario y eventos, y un LLM general completa el esquema y revisa el resultado final. Es el flujo documentado por el autor, con un 84 % de las palabras del texto final procedentes de los borradores del adaptador.
+- Escritura asistida por capitulos con control editorial: el guionista escribe los esquemas de escena, el adaptador produce el borrador y el editor humano o un LLM corrige coherencia y continuidad, manteniendo el estilo de forma consistente entre escenas.
+- Prototipado rapido de ficcion de genero: para autores que quieren explorar variaciones de una escena (distintos esquemas de eventos) con un tono homogeneo, generando dos borradores por escena como en el ejemplo del repositorio.
+- Experimentacion academica en transferencia de estilo: el adaptador sirve como caso de estudio reproducible de LoRA sobre un MoE con expertos compartidos, con datos y prompts publicados en el repositorio.
+- Evaluacion de pipelines de generacion creativa multi-agente: permite medir cuanto de la calidad final depende del modelo planificador frente al especialista de estilo, con la metrica de palabras compartidas que usa el autor.
+- Generacion de dialogos y descripciones para narrativa interactiva o juegos de rol: los esquemas de escena encajan con la estructura de nodos de una aventura, y el adaptador produce la prosa de cada nodo.
+- Demostracion tecnica de despliegue LoRA en vLLM: el repositorio documenta los flags necesarios para servirlo junto al modelo base en una GPU de 96 GB, util como referencia de configuracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo del autor es que el 84 % de las palabras del texto final de sus historias de prueba proceden de los borradores del adaptador, medido como tramos compartidos de cuatro palabras.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta una metrica interna del proceso: en sus relatos de prueba, el 84 % de las palabras del texto final de Hammett proceden de los borradores del adaptador, medido como secuencias compartidas de cuatro palabras.
 
 ## Requisitos de hardware
 
-- VRAM estimada en la configuración de referencia: aproximadamente 87 GB en una GPU de 96 GB (RTX PRO 6000), con la tabla de n-gramas del modelo base (unos 41 GB) en RAM convencional.
-- GPU recomendadas: RTX PRO 6000 (96 GB) es la única probada por el autor; por tamaño encajarían también A100/H100 de 80 GB solo si se reduce el uso de memoria, algo no verificado.
-- No cabe en GPU de consumo (RTX 4090 de 24 GB u otras) según los datos disponibles; las versiones cuantizadas no se han probado.
-- Despliegue: vLLM nightly (`0.36.0rc1.dev304+g11fe12931`) con transformers 5.27.1; vLLM 0.35.0 no soporta el modelo base. Se requieren `--trust-remote-code`, `--enable-lora`, `--max-lora-rank 128`, `--max-expert-lora-rank 32`, `--enable-moe-shared-loras` y `--enable-lora-embedding-modules`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el autor probo una GPU de 96 GB (RTX PRO 6000) con un uso de aproximadamente 87 GB con la configuracion de referencia, manteniendo la tabla de n-gramas del modelo base (unos 41 GB) en RAM convencional mediante `--engram-config '{"cpu_offload":true,"dp_shared_memory":false}'`.
+- GPU recomendadas: RTX PRO 6000 de 96 GB (probada); no se han probado tarjetas mas pequenas ni versiones cuantizadas.
+- Compatibilidad con GPU de consumo: no verificada por el autor.
+- Opciones de despliegue: vLLM en build nocturna `0.36.0rc1.dev304+g11fe12931` con transformers 5.27.1; la version estable vLLM 0.35.0 no soporta este modelo base. PEFT/transformers, SGLang y llama.cpp no han sido probados.
+- Flags necesarios en vLLM: `--trust-remote-code`, `--language-model-only`, `--enable-lora`, `--max-lora-rank 128`, `--max-expert-lora-rank 32`, `--enable-moe-shared-loras`, `--enable-lora-embedding-modules`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Hammett-LoRA | 35B totales / 3B activos (base) + LoRA rango 32 | 8192 tokens (config. de referencia) | Apache 2.0 | Adaptador de estilo; requiere modelo base y pipeline de tres fases |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Apache 2.0 | Modelo generalista; sin especialización estilística |
-| Adaptadores LoRA de estilo literario en Hugging Face | Variable | Variable | Variable | No disponible una comparación concreta con datos publicados |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento del adaptador frente a alternativas de la misma categoría.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparaciones con otros adaptadores de estilo o modelos de generacion creativa.
 
 ## Limitaciones y advertencias
 
-- El adaptador no debe usarse solo: pierde la coherencia de la trama y no inventa argumentos consistentes; requiere briefs detallados con cinco a siete eventos concretos.
-- Solo admite el formato de brief de cinco etiquetas en el orden indicado; desviarse de él degrada la salida.
-- Entrenado únicamente en inglés y sobre el corpus de Hammett; el estilo puede resultar repetitivo o demasiado marcado fuera de ese registro.
-- Riesgo de alucinación narrativa: el autor documenta que el modelo pierde el control de qué sabe cada personaje.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B y el uso de `--trust-remote-code`, que ejecuta código Python del repositorio base.
-- No probado con PEFT/transformers, SGLang, llama.cpp, cuantización ni fusión en el modelo base; el despliegue en producción está limitado a la configuración vLLM documentada.
-- Requiere hardware de gama alta (96 GB de VRAM en la configuración probada) y vLLM nightly, lo que añade riesgo de inestabilidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación externa de la comunidad.
+- El adaptador no debe usarse solo: el autor advierte que tiene buen oido para la prosa pero mal criterio para la trama, pierde el rastro de quien sabe que y sus historias no cuadran. Requiere un modelo general para el esquema previo y la revision posterior.
+- Formato de entrada rigido: solo funciona con las cinco etiquetas (`Setting`, `Characters`, `Narration`, `Context`, `Events`) en ese orden; desviarse del formato puede degradar la calidad.
+- Solo ingles: el adaptador fue entrenado y etiquetado unicamente para ingles.
+- Dependencia de esquemas detallados: con esquemas escuetos el resultado empeora; los eventos concretos deben estar en el brief.
+- Temperatura recomendada de 0,7; el prompt debe replicar exactamente la plantilla de entrenamiento (`TEMPLATE` en `pipeline.py`) con el pensamiento desactivado.
+- Requisitos de despliegue exigentes: necesita una build nocturna concreta de vLLM y una GPU de 96 GB en la configuracion probada; las versiones cuantizadas no estan validadas.
+- `--trust-remote-code` ejecuta codigo Python del repositorio del modelo base, lo que implica un riesgo de seguridad a evaluar en produccion.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B y de los textos fuente de Standard Ebooks.
+- Riesgo de alucinacion narrativa: al no gestionar la coherencia argumental, puede introducir contradicciones en la trama si no se revisa.
+- Sin soporte verificado en PEFT/transformers, SGLang, llama.cpp ni fusion de pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/paulmonday/Qwen4-35B-A3B-Hammett-LoRA
+- Repositorio Hugging Face: https://huggingface.co/paulmonday/Qwen4-35B-A3B-Hammett-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de vLLM nightly: https://wheels.vllm.ai/nightly/cu132
-- Standard Ebooks (fuente del corpus): https://standardebooks.org
+- Ejemplo completo del proceso (esquema, borradores y relato final): `examples/teller/story.md` y `examples/teller/drafts.md` en el repositorio
+- Plantillas de prompt: `prompts/outline.md` y `prompts/refine.md` en el repositorio
+- Script del pipeline: `pipeline.py` en el repositorio
+- Fuente de los textos de entrenamiento: Standard Ebooks (https://standardebooks.org)

@@ -2,93 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-FITQ-3.5bpw es un checkpoint cuantizado del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario karwin7664 mediante el formato FITQ 1.0 (Fewest-Instruction Trellis Quantization). El objetivo es reducir un modelo de 30.000 millones de parametros a un presupuesto de 20 GiB de VRAM manteniendo una ventana de contexto de 32k, lo que permite ejecutarlo en GPUs de gama profesional con 20 GB como la NVIDIA RTX A4500 (arquitectura Ampere, `sm_86`).
+karwin7664/Muse-Glimmer-1.5-30B-FITQ-3.5bpw es un checkpoint cuantizado del modelo multimodal meta-models/Muse-Glimmer-1.5-30B en formato propietario FITQ 1.0 (Fewest-Instruction Trellis Quantization), una cuantizacion por trellis que el autor define como agnostica al hardware. El modelo es de tipo image-text-to-text (entrada de imagen y texto, salida de texto) y esta pensado para ejecutarse en un presupuesto de 20 GiB de VRAM con un contexto objetivo de 32k tokens y KV cache en q8, tomando como referencia una NVIDIA RTX A4500 (sm_86).
 
-La cuantizacion emplea cuantizacion trellis con un bitrate efectivo de 3,50 bits por peso (bpw), lo que da un tamano de pesos de 15,66 GB y un repositorio de 15,7 GB. El pipeline declarado es `image-text-to-text`, por lo que el modelo base es multimodal de entrada imagen y texto. La relevancia de esta ficha radica en que documenta una alternativa de despliegue portatil para un modelo de 30B que, en precision completa, no cabria en hardware de consumo o de gama de estacion de trabajo.
+El checkpoint ocupa 15,66 GB a una tasa efectiva de 3,50 bits por peso (bpw), con el repositorio completo en 17,1 GB, lo que lo situa en el rango de inferencia local en GPUs de gama profesional de 20 GB o consumer de 24 GB. Destaca porque incorpora un drafter especulativo DFlash-2 en GGUF (`muse_glimmer_1_5_30b_dflash2_vtq_t4.gguf`, 1,49 GB, 5 capas, B=16) que permite decodificacion especulativa sin perdida con los runtimes AmpereXceed-Dense (`axd`) y VoltaXceed-Dense (`vxd`).
 
-El checkpoint hereda la licencia Apache 2.0 del modelo original y se distribuye en el formato propietario `.fitq`, que segun la documentacion del autor es neutral respecto al hardware y se ejecuta sin reconversion en CUDA (`sm_70` a `sm_120`) y Apple Metal. No se dispone de informacion sobre el rendimiento en benchmarks ni sobre los datos de entrenamiento del modelo base.
+Es relevante ahora, a diciembre de 2026, porque el formato FITQ 1.0 promete portabilidad entre arquitecturas CUDA (sm_70 a sm_120) y Apple Metal sin reconversion especifica, y porque permite ejecutar un modelo etiquetado como de 30B en 20 GiB de VRAM con cuantizacion por debajo de 4 bits. No obstante, el modelo es una derivada publicada por un usuario y el soporte de runtimes se limita por ahora a herramientas de su mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal de 30B; arquitectura interna no documentada en la informacion disponible) |
-| Parametros totales | 30B (segun el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32k (objetivo de conversion) |
-| Tipos de cuantizacion | FITQ 1.0 con cuantizacion trellis, 3,50 bpw efectivos; KV cache en `q8` |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | `.fitq` (FITQ 1.0), 15,66 GB |
+| Arquitectura | No disponible (modelo base multimodal image-text-to-text; arquitectura interna no especificada en la informacion proporcionada) |
+| Parametros totales | 2.772.159.744 segun metadatos del Hub; el nombre del modelo indica 30B y no hay explicacion de la discrepancia |
+| Parametros activos | No disponible (no se indica que sea un modelo MoE) |
+| Longitud de contexto | 32k (contexto objetivo declarado para la conversion) |
+| Tipos de cuantizacion | FITQ 1.0 (trellis quantization) a 3,50 bpw; KV cache q8; drafter DFlash-2 en GGUF VTQ_T4 (T4) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (heredada de meta-models/Muse-Glimmer-1.5-30B) |
+| Formato de pesos | FITQ 1.0 (`.fitq`); GGUF para el drafter especulativo |
+| Tamano del checkpoint | 15,66 GB (3,50 bpw); repositorio 17,1 GB |
+| Presupuesto de VRAM | 20 GiB |
+| Hardware objetivo de referencia | NVIDIA RTX A4500 20 GB (sm_86) |
+| Plataformas CUDA soportadas | sm_70, sm_80, sm_86, sm_89, sm_90, sm_100, sm_120 y Apple Metal |
+| Pipeline | image-text-to-text |
+| Libreria | fitq |
+| Verificacion de integridad | fitq verify PASS, SHA-256 53568e8a86cc1bf7cc6422d3... |
+| Fecha de publicacion | 2026-12-20 05:31:02 UTC |
+| Descargas / likes | 28 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base meta-models/Muse-Glimmer-1.5-30B: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de capas, dimensiones de atencion o tipo de atencion. El pipeline declarado (`image-text-to-text`) indica que el modelo acepta imagenes y texto como entrada y genera texto, pero no se documenta el codificador visual ni el mecanismo de fusion multimodal.
+No se dispone de informacion sobre la arquitectura interna del modelo base meta-models/Muse-Glimmer-1.5-30B en la documentacion proporcionada. La unica informacion arquitectonica concreta se refiere a la capa de cuantizacion: FITQ 1.0 (Fewest-Instruction Trellis Quantization), un esquema de codificacion por trellis deterministico con distribucion de bits variable sobre el presupuesto total de VRAM. Segun la model card, la asignacion de cuantizacion depende exclusivamente del presupuesto de VRAM (20 GiB), del contexto (32k) y del tipo de KV cache (q8), lo que hace que el archivo `.fitq` generado sea identico entre arquitecturas CUDA soportadas y Apple Metal.
 
-Respecto al proceso de cuantizacion, el checkpoint se genero en la "EPYC2 FITQ Model Factory" (3x Tesla V100, `sm_70`) usando el fork publico `wjsghk7664/fitq-Volta`, derivado de `Morrowmake/fitq` bajo licencia Apache 2.0. La conversion fija tres parametros de asignacion: presupuesto de 20 GiB de VRAM, contexto de 32k y KV cache en `q8`, con modo de calidad `--quality fast`. El autor indica que el formato `.fitq` es determinista y neutral respecto al hardware, de modo que el mismo fichero se ejecuta en CUDA (`sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100`, `sm_120`) y Metal sin reconversion. Se incluye verificacion de integridad con `fitq verify PASS` y un fichero `SHA256SUMS.txt`. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni si el modelo base recibio RLHF o DPO.
+La conversion se realizo en el FITQ Model Factory de EPYC2 (equipado con 3x Tesla V100 sm_70) usando el fork publico `wjsghk7664/fitq-Volta`, derivado de `Morrowmake/fitq` (Apache-2.0) y compatible bit a bit con la especificacion FITQ 1.0. El repositorio incluye ademas un drafter especulativo DFlash-2 de 5 capas en GGUF, con tamano de bloque B=16, que soporta decodificacion especulativa 100% sin perdida mediante el flag `--no-relax` en `axd` y `vxd`. No se dispone de datos sobre el entrenamiento del modelo base: numero de tokens, composicion del dataset, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno, segun el tag `conversational`.
-- Comprension de imagenes combinada con texto (pipeline `image-text-to-text`): el modelo recibe imagenes y texto y produce respuestas textuales.
-- Ventana de contexto de 32k tokens, adecuada para conversaciones largas y documentos extensos.
-- Capacidades de codigo, matematicas y razonamiento: no disponible (no se documentan en la informacion proporcionada).
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta poblado en la ficha de Hugging Face).
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Capacidades de audio: no disponible.
+- Generacion de texto conversacional a partir de entradas multimodal image-text-to-text, segun la etiqueta de pipeline.
+- Procesamiento de imagenes y texto conjuntamente, con salida textual.
+- Compatibilidad con decodificacion especulativa sin perdida mediante el drafter DFlash-2 incluido.
+- Ejecucion en un presupuesto de 20 GiB de VRAM con contexto de 32k tokens.
+- Portabilidad de checkpoint entre CUDA sm_70/80/86/89/90/100/120 y Apple Metal sin reconversion.
+- Soporte de conversaciones multi-turno (etiqueta conversational).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (la model card esta en ingles y coreano, pero no detalla un listado de idiomas del modelo).
+- Modo thinking/especial: no disponible.
 
 ## Casos de uso
 
-- Asistente visual para documentacion tecnica: el modelo puede recibir capturas de diagramas de arquitectura o esquemas de red y responder preguntas sobre ellos en conversaciones multi-turno, aprovechando la ventana de 32k para mantener el contexto de varios documentos.
-- Analisis de imagenes en estaciones de trabajo con GPU de 20 GB: al caber en una RTX A4500 con KV cache en `q8`, es adecuado para prototipos de vision por computador asistida por lenguaje en entornos donde no hay acceso a GPUs de centro de datos.
-- Atencion al cliente con soporte de imagenes: el modelo puede gestionar conversaciones en las que el usuario adjunta capturas de pantalla de errores o productos y el sistema responde con diagnostico o instrucciones, manteniendo el historial dentro de los 32k tokens.
-- Procesamiento de documentos escaneados en local: al ser un checkpoint portatil de 15,66 GB, permite desplegar un pipeline de extraccion y resumen de informacion de imagenes de documentos sin enviar datos a servicios externos, relevante para entornos con requisitos de privacidad.
-- Evaluacion comparativa de cuantizaciones: investigadores que necesitan medir la degradacion de calidad de un modelo de 30B a 3,50 bpw frente a precision completa pueden usar este checkpoint como referencia reproducible, dado que el formato es determinista y verificable por SHA-256.
-- Despliegue en Apple Silicon: la portabilidad declarada a Metal permite ejecutar el mismo fichero `.fitq` en equipos Mac con memoria unificada suficiente, sin reconversion, para tareas de asistencia multimodal en desarrollo local.
-- Integracion en pipelines de investigacion multimodal: el pipeline `image-text-to-text` y la licencia Apache 2.0 facilitan su uso en proyectos academicos y comerciales que requieran un modelo de 30B con entrada de imagen ejecutable en hardware modesto.
+- Analisis documental con imagen y texto en entornos locales: el pipeline image-text-to-text permite pasar capturas o paginas escaneadas junto a una instruccion y obtener texto descriptivo, con 32k tokens de contexto para varios documentos en una misma conversacion, sin salida a servicios en la nube.
+- Asistente conversacional en puesto de trabajo con GPU de 20 GB: la ventana de 32k y el soporte de etiqueta conversational permiten sesiones multi-turno largas en una RTX A4500 o una GPU consumer de 24 GB, manteniendo el modelo completamente en local.
+- Generacion y revision de codigo en pipelines de desarrollo: aunque la model card no confirma tool calling, la naturaleza multimodal y la inclusividad del drafter especulativo permiten usarlo como asistente de codigo con baja latencia (`axd --drafter` con `--no-relax` preserva la salida exacta del modelo sin cuantizacion del muestreo).
+- Despliegue en infraestructura heterogenea con modelo unico: al ser el archivo `.fitq` hardware-neutral entre sm_70, sm_80, sm_86, sm_89, sm_90, sm_100 y sm_120, un equipo puede servir el mismo checkpoint en estaciones con V100, A100, RTX 40 o H100 sin reconvertir, lo que simplifica la gestion de artefactos.
+- Evaluacion comparativa de cuantizaciones de muy baja bitrate (3,5 bpw): su interes tecnico como caso de estudio de trellis quantization permite comparar contra GGUF o AWQ a bitrate similar midiendo si el modelo base pierde capacidades en tareas multimodales.
+- Prototipado de aplicaciones de accesibilidad: descripcion de imagenes a texto desde una GPU RTX con 20 GB, util para lectores de pantalla o generacion de pies de foto automaticos con un modelo de 30B cuantizado.
+- Decodificacion especulativa en produccion: el drafter DFlash-2 incluido (1,49 GB) es reutilizable con los checkpoints original y sin censura de Muse-Glimmer-1.5-30B, lo que permite acelerar cualquier variante sin volver a entrenar un drafter.
+- Investigacion sobre cuantizacion por trellis: el formato FITQ esta documentado en formato abierto y su verificacion `fitq verify` produce un SHA-256 auditable, lo que interesa a grupos que replican resultados de compresion extrema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales, ni comparaciones con la version sin cuantizar del modelo base. Tampoco se documentan metricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye la verificacion de integridad (`fitq verify PASS`) y las sumas SHA-256; no aporta MMLU, HumanEval, GSM8K ni ninguna otra metrica de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 20 GiB, segun el presupuesto de conversion declarado, con KV cache en `q8` y contexto de 32k.
-- GPU de referencia: NVIDIA RTX A4500 de 20 GB (`sm_86`).
-- GPUs compatibles segun el formato: CUDA `sm_70` (Volta, V100), `sm_80` (A100), `sm_86` (RTX 30 y A4500), `sm_89` (RTX 40), `sm_90` (H100), `sm_100` y `sm_120` (Blackwell), ademas de Apple Metal.
-- Cabe en GPU de consumo: no disponible con certeza; el presupuesto de 20 GiB supera la VRAM de las RTX 4090 (24 GB, si cabria) y queda por encima de las RTX 3090 (24 GB, si cabria) y de las GPUs de 16 GB (no cabria). No se documenta una variante de menor presupuesto.
-- Opciones de despliegue: el checkpoint usa la libreria `fitq` y el runtime FITQ 1.0; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: 20 GiB en el presupuesto declarado, repartidos entre pesos (15,66 GB a 3,50 bpw), KV cache en q8 y el drafter opcional (1,49 GB). Solo el fichero `.fitq` cabe en GPUs de 24 GB con algo de margen para el runtime; en 20 GB entra justo.
+- GPUs recomendadas: RTX A4500 20 GB (objetivo de referencia, sm_86), A100 (sm_80), H100 (sm_90), RTX 30/40/50 en versiones con 24 GB o mas, y V100 (sm_70, 32 GB) mediante el fork `fitq-Volta`. No se soportan explicitamente GPUs con menos de 20 GB de VRAM.
+- Consumer: cabe en RTX 4090 (24 GB), RTX 3090/3090 Ti (24 GB), RTX 5090 si es compatible con sm_120 y tiene 32 GB. En tarjetas de 16 GB o menos no es adecuado sin reducir contexto.
+- Opciones de despliegue: los runtimes `axd` (AmpereXceed-Dense) y `vxd` (VoltaXceed-Dense) del autor soportan oficialmente el formato `.fitq` y la decodificacion especulativa con DFlash-2. No hay soporte documentado en vLLM, llama.cpp, Ollama o TGI para `.fitq`. El drafter DFlash-2 en GGUF es compatible con `axd`/`vxd`, no con llama.cpp.
+- Latencia y throughput: no disponible. No hay cifras medidas de tokens por segundo ni de aceleracion esperada del drafter.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue disponible |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-FITQ-3.5bpw | 30B | 32k | `.fitq` (3,50 bpw) | Apache 2.0 | Checkpoint cuantizado, 15,66 GB, 20 GiB VRAM |
-| meta-models/Muse-Glimmer-1.5-30B | 30B | no disponible | no disponible | Apache 2.0 | Modelo base sin cuantizar; requisitos de VRAM no documentados |
-| Alternativas de 30B multimodal | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| karwin7664/Muse-Glimmer-1.5-30B-FITQ-3.5bpw | 2,77B segun metadatos (30B en nombre) | 32k | FITQ 1.0 3,50 bpw + drafter DFlash-2 GGUF | Apache-2.0 | axd/vxd (runtimes del autor) |
+| meta-models/Muse-Glimmer-1.5-30B | 30B (base) | No disponible | Sin cuantizar | Apache-2.0 | No disponible en la info proporcionada |
+| Checkpoints sin censura de Muse-Glimmer-1.5-30B | 30B (base) | No disponible | Depende de la variante | Apache-2.0 (heredada) | Compartible con el drafter DFlash-2 |
+| Cuantizaciones GGUF de la misma familia | No disponible | No disponible | GGUF (tipos no especificados) | Apache-2.0 | llama.cpp / Ollama (si existe la variante, no confirmado aqui) |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (30B multimodales cuantizados a ~3,5 bpw) en el material proporcionado, por lo que la comparativa se limita al modelo base.
+No se dispone de informacion sobre otros modelos directamente comparables de la misma categoria publicados en la documentacion facilitada; la comparativa se limita a las variantes citadas en la propia model card.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3,50 bpw con modo `--quality fast` implica una perdida de precision frente al modelo base; no se han publicado evaluaciones que cuantifiquen esa degradacion.
-- No hay datos de benchmarks ni de evaluacion de calidad, por lo que no es posible verificar el rendimiento real en tareas de razonamiento, codigo o vision.
-- Riesgo de alucinacion: no documentado; es aplicable el riesgo general de los modelos de lenguaje, agravado potencialmente por la cuantizacion agresiva.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; no se puede garantizar un buen rendimiento fuera del idioma o idiomas de entrenamiento del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el checkpoint deriva de un modelo base cuyos terminos completos deben consultarse en el fichero `LICENSE` del repositorio.
-- El formato `.fitq` requiere el runtime FITQ 1.0; no es compatible con ecosistemas estandar como GGUF, safetensors o vLLM sin conversion, lo que limita la integracion en infraestructura existente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue publicado el 20 de diciembre de 2026; no hay evidencia de uso comunitario ni de validacion independiente.
-- La verificacion de integridad se declara con `fitq verify PASS` y un SHA-256 truncado en la model card; conviene comprobar el fichero `SHA256SUMS.txt` antes de usar los pesos en produccion.
-- No se documenta el comportamiento del modelo con imagenes de alta resolucion ni el coste de tokens de las imagenes dentro de la ventana de 32k.
+- Discrepancia de parametros: el repositorio declara 2.772.159.744 parametros en metadatos del Hub mientras el nombre y la descripcion indican 30B. No hay explicacion en la model card; conviene verificar el modelo base antes de asumir procedencia o rendimiento de un 30B.
+- Ecosistema de ejecucion muy restringido: solo los runtimes `axd` y `vxd` (mismo autor) soportan oficialmente `.fitq`. No hay soporte declarado en vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Riesgo de alucinacion y perdida de calidad a 3,50 bpw: cuantizar por debajo de 4 bits introduce degradacion; no hay benchmarks que cuantifiquen cuanto pierde el modelo base en tareas multimodales.
+- Sin datos de idiomas ni de seguridad del modelo base: no se puede confirmar el soporte de castellano ni el comportamiento en dominios sensibles.
+- Procedencia y gobernanza: modelo publicado por un usuario individual (karwin7664) a partir de un base model llamado meta-models/Muse-Glimmer-1.5-30B; el licenciamiento Apache-2.0 se hereda, pero conviene revisar `LICENSE` del repositorio.
+- Hardware: la ejecucion en GPUs con menos de 20 GB de VRAM no esta contemplada; incluso en 20 GB el margen es muy ajustado si se aumenta el contexto o se activa el drafter.
+- Totalizacion de datos: la model card contiene secciones en coreano e ingles, y algunas etiquetas de interfaz; no se ha publicado informacion sobre el proceso de entrenamiento del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/Muse-Glimmer-1.5-30B-FITQ-3.5bpw
+- Repositorio Hugging Face: https://huggingface.co/karwin7664/Muse-Glimmer-1.5-30B-FITQ-3.5bpw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Repositorio FITQ: https://github.com/Morrowmake/fitq
-- Especificacion del formato FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
-- Fork Volta de FITQ: https://github.com/wjsghk7664/fitq-Volta
+- Especificacion FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
+- Repositorio FITQ (Morrowmake): https://github.com/Morrowmake/fitq
+- Fork FITQ Volta (wjsghk7664): https://github.com/wjsghk7664/fitq-Volta
+- Runtime AmpereXceed-Dense (`axd`): https://github.com/wjsghk7664/AmpereXceed-Dense
+- Runtime VoltaXceed-Dense (`vxd`): https://github.com/wjsghk7664/VoltaXceed-Dense
+- Sumas SHA-256 del repositorio: https://huggingface.co/karwin7664/Muse-Glimmer-1.5-30B-FITQ-3.5bpw/blob/main/SHA256SUMS.txt
+- Licencia del repositorio: https://huggingface.co/karwin7664/Muse-Glimmer-1.5-30B-FITQ-3.5bpw/blob/main/LICENSE

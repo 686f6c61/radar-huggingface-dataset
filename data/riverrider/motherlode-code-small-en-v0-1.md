@@ -1,111 +1,96 @@
 # RiverRider/motherlode-code-small-en-v0.1
 
 ## Resumen
+motherlode-code-small-en-v0.1 es un modelo de embeddings (feature extraction y sentence similarity) desarrollado por RiverRider, orientado a búsqueda y recuperación de código y texto en inglés. Se trata de un fine-tune de BAAI/bge-small-en-v1.5 de 33,4 millones de parámetros, con la misma arquitectura, tokenizador y salida CLS de 384 dimensiones que el modelo base, por lo que es intercambiable donde ya se use bge-small.
 
-`motherlode-code-small-en-v0.1` es un modelo de embeddings de 33,4 millones de parámetros desarrollado por RiverRider, especializado en recuperación de código (code retrieval) y búsqueda semántica sobre repositorios. Se construye como un finetune de `BAAI/bge-small-en-v1.5`, del que hereda arquitectura BERT, tokenizador y salida CLS de 384 dimensiones, por lo que es intercambiable en cualquier pipeline donde ya funcione bge-small sin cambios de integración.
+Su rasgo diferencial es que combina, mediante un model soup (media parámetro a parámetro), dos fine-tunes: uno entrenado para localizar el código que un issue de GitHub necesita modificar y otro entrenado para reproducir la geometría de gte-modernbert-base, un modelo 4,5 veces mayor. Está pensado para pipelines de code-search, code-retrieval y sistemas de memoria de agentes, y se distribuye con pesos safetensors, ONNX y GGUF f16.
 
-El modelo se obtiene mediante un *model soup*: la media parámetro a parámetro de dos finetunes del modelo base, uno entrenado para localizar el fichero de código que un issue de GitHub requiere modificar y otro entrenado para reproducir la geometría de `gte-modernbert-base`, un modelo 4,5 veces mayor. El objetivo declarado es mejorar la recuperación de ficheros relevantes en tareas tipo SWE-bench manteniendo el coste de inferencia de un modelo pequeño.
+Su relevancia reciente deriva de su uso como encoder de ranking en Sunstone Memory, un servicio presentado en la segunda edición del Agent Memory Leaderboard (publicado el 19 de noviembre de 2026), que quedó empatado en tercer puesto entre 11 productos comerciales en dos métricas de código. No obstante, la puntuación corresponde al sistema completo (encoder fusionado con BM25), no al modelo aislado.
 
-Es relevante ahora porque demuestra que técnicas de destilación geométrica y mezcla de pesos pueden cerrar parte de la brecha con modelos mucho mayores en tareas de code search, con evidencia por instancia publicada y comparaciones pareadas con tests de signo. No es un modelo generativo: es un encoder de embeddings para similitud semántica, orientado a indexación y búsqueda, no a generación de texto.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer), basada en BAAI/bge-small-en-v1.5 |
-| Parametros totales | 33.360.000 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (truncado en transformers.js; el pipeline de referencia corta en 510 y añade tokens especiales) |
-| Tipos de cuantizacion | f16 (GGUF publicado); int4 mencionado en la ruta de evaluación del motor Black Window; ONNX y safetensors disponibles |
-| Idiomas soportados | inglés (en) |
-| Licencia | BUSL-1.1 (Business Source License 1.1, etiquetada como "other") |
+| Arquitectura | BERT (fine-tune de BAAI/bge-small-en-v1.5, pooling CLS) |
+| Parámetros totales | 33,4 M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (truncado en transformers.js) |
+| Tipos de cuantización | f16 (GGUF) y fp32 (ONNX y transformers.js); no se documentan otras |
+| Idiomas soportados | Inglés (en) |
+| Licencia | BUSL-1.1 (etiquetada como "other" en la model card) |
 | Formato de pesos | safetensors, ONNX, GGUF (f16) |
-| Dimension de embedding | 384 (salida CLS) |
-| Pooling | CLS, con normalización L2 |
-| Prompts de query/passage | ninguno (a diferencia de otros modelos BGE) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de BAAI/bge-small-en-v1.5, un encoder BERT pequeño con salida CLS de 384 dimensiones. Sobre esa base se han realizado dos fine-tunes independientes que después se fusionan mediante una media ponderada parámetro a parámetro (model soup): uno destinado a encontrar el código que un issue de GitHub necesita cambiar y otro destinado a aproximar la geometría de representación de gte-modernbert-base. La ficha no documenta el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
-La arquitectura es un transformer encoder BERT de 33,4 M de parámetros con tokenizador y salida CLS de 384 dimensiones idénticos a `bge-small-en-v1.5`. El modelo final no se entrena directamente: es una media parámetro a parámetro (*model soup*) de dos finetunes del mismo modelo base. El primero se entrena para la tarea de localizar el fichero que un issue de GitHub necesita cambiar; el segundo se entrena para reproducir la geometría de embeddings de `gte-modernbert-base`, un modelo de mayor tamaño, lo que actúa como una forma de destilación geométrica.
-
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO (no aplicables en un encoder de similitud, pero no se detalla el proceso de optimización). La model card sí documenta el proceso de evaluación con comparaciones pareadas por ítem, tests de signo exactos bilaterales y artefactos por instancia publicados en un dataset de evidencia. También se publican tres vectores de centrado (media sobre código, sobre captions COCO y sobre prosa de wikitext-103) para corregir la anisotropía de los embeddings cuando importa la magnitud de las puntuaciones.
+Un detalle técnico destacable es el tratamiento de la longitud de contexto y del token [SEP]: en transformers.js 3.7.1, los textos de más de 512 tokens se truncan tras añadir los tokens especiales y se pierde el [SEP], mientras que en Python se conserva; las diferencias de coseno entre ambas salidas son mínimas. Además, el autor distribuye tres vectores de centrado (`centring/`): `mean_shipped.json`, `mean_code_pilot64k.json` y `mean_captions_coco20k.json`. Restar la media antes del coseno es importante cuando importa la magnitud del score: el coseno medio crudo en 20.000 pasajes de código es 0,2192 para este modelo y 0,6233 para bge-small; tras centrar con la media distribuida baja a 0,1314.
 
 ## Capacidades
-
-- Generación de embeddings de texto y código para similitud semántica y recuperación.
-- Búsqueda de código (code search) y recuperación de ficheros relevantes para un issue.
-- Recuperación de pasajes en dominios científicos (evaluado en scifact).
-- Recuperación multimodal texto-imagen vía embeddings de captions (evaluado en COCO captions).
-- Compatible con `sentence-transformers` (versiones 5.1.0 y 6.0.1 probadas).
-- Compatible con `transformers.js` 3.7.1 para inferencia en navegador o Node.
-- Compatible con llama.cpp mediante GGUF f16 con pooling CLS.
-- Compatible con text-embeddings-inference y endpoints compatibles.
-- Centrado opcional mediante vectores medios publicados para calibración de umbrales.
-- No soporta tool calling, agentes ni generación de texto: es exclusivamente un encoder.
+- Generación de embeddings de 384 dimensiones para texto y código (feature extraction y sentence similarity).
+- Recuperación de código y búsqueda semántica de pasajes de código y documentación.
+- Localización de archivos afectados por un issue de GitHub (SWE-bench Verified, recall@1).
+- Búsqueda de código evaluada con CoIR (nDCG@10).
+- Integración en sistemas de memoria de agentes (uso del encoder como ranker de pasajes fusionado con BM25 en Sunstone Memory).
+- Compatibilidad con transformers.js 3.7.1, ONNX y llama.cpp (GGUF f16) con pooling CLS y normalización.
+- Sin prompt de consulta ni de pasaje, al igual que bge-small en las mediciones publicadas.
+- No soporta tool calling, generación de texto, visión ni audio.
 
 ## Casos de uso
-
-- Búsqueda de código en repositorios: indexar todos los ficheros de un repositorio y recuperar los más relevantes para una consulta en lenguaje natural, usando los 384 dims y la normalización L2 para similitud coseno. Adecuado por su rendimiento en CoIR (nDCG@10 de 0,5758 frente a 0,4673 de bge-small).
-- Triaje de issues en GitHub: dado un issue, rankear los ficheros del repositorio que probablemente requieran cambios, como en la tarea de SWE-bench Verified donde obtiene 178 aciertos frente a 145 de bge-small en 411 instancias.
-- Asistente de documentación técnica: indexar documentación y código para responder consultas de desarrolladores con recuperación aumentada, aprovechando el contexto de 512 tokens por pasaje.
-- Deduplicación y clustering de código: generar embeddings de fragmentos de código para agrupar funciones similares o detectar duplicados en bases de código grandes.
-- Búsqueda semántica en navegador: desplegar con transformers.js 3.7.1 para búsqueda local sin servidor, con la salvedad del truncado a 512 tokens y la pérdida del [SEP] final.
-- Recuperación en pipelines RAG sobre repositorios: usar como retriever en sistemas de pregunta-respuesta sobre código, con centrado opcional para calibrar umbrales de relevancia.
-- Búsqueda de pasajes científicos: recuperación sobre abstracts (evaluado en scifact con nDCG@10 de 0,7150 en crudo).
+- Búsqueda de código en repositorios grandes: indexar funciones y archivos y recuperar los pasajes relevantes para una consulta en lenguaje natural, aprovechando que el modelo está afinado para code-retrieval (0,5758 de nDCG@10 en la sonda CoIR frente a 0,4673 de bge-small).
+- Agentes de resolución de issues: localizar los archivos que un issue de GitHub necesita modificar como paso previo a un agente de parcheo, con recall@1 de 178 frente a 145 de bge-small en los 411 casos de SWE-bench Verified de la comprobación de contaminación (gate 1).
+- Memoria de agentes en producción: ranking de pasajes de código y documentación dentro de un sistema de memoria (caso del servicio Sunstone Memory, cuarto de 11 en el tablero de código, 57,67 %), previa sustracción del vector de centrado.
+- Asistentes de documentación: enlazar preguntas en lenguaje natural con fragmentos de documentación técnica o comentarios de código, con el modelo ejecutándose en navegador vía transformers.js.
+- Indexación de código integrada en CI: generación de embeddings de repositorios Python y otros lenguajes con ONNX o GGUF f16, con una ventana de 512 tokens adecuada para funciones y bloques de código.
+- Recuperación aumentada bilingüe solo en inglés: pipelines RAG sobre documentación técnica en inglés, dado que el modelo solo está entrenado para inglés.
+- Reranker ligero en pipelines existentes de bge-small: sustitución directa sin cambios de arquitectura ni de dimensiones, por compartir tokenizador y salida CLS de 384 dimensiones.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Poblacion | Este modelo | bge-small-en-v1.5 | Diferencia pareada |
-|---|---|---|---|---|
-| SWE-bench Verified, recall@1, pipeline base float32 512 tokens | 411 instancias | 178 | 145 | +0,0803 (61 victorias, 28 derrotas, p=0,00061) |
-| SWE-bench Verified, mismo pipeline | 500 instancias | 219 | 181 | 73 victorias, 35 derrotas, p=0,00033 |
-| SWE-bench Verified, ruta del motor Black Window, filas int4 | 411 instancias | 230 | 192 | +0,0925 (67 victorias, 29 derrotas, p=0,00013) |
-| SWE-bench Verified, misma ruta | 500 instancias | 278 | 230 | 82 victorias, 34 derrotas, p=0,00001 |
-| SWE-bench Verified, media de código propia | 411 instancias | 221 | 180 | +0,0998 (70 victorias, 29 derrotas, p=0,00005) |
-| CoIR, nDCG@10 | 144.461 queries | 0,5758 | 0,4673 | no disponible |
-| scifact, nDCG@10 (crudo) | no disponible | 0,7150 | no disponible | no disponible |
-| scifact, nDCG@10 (centrado) | no disponible | 0,7093 | no disponible | no disponible |
+Los resultados publicados se comparan con bge-small-en-v1.5 en los mismos casos pareados:
+
+| Evaluación | motherlode v0.1 | bge-small-en-v1.5 | Comparación |
+|---|---|---|---|
+| SWE-bench Verified recall@1, gate 1, 411 instancias | 178 | 145 | 61 victorias, 28 derrotas, p = 0,00061 |
+| SWE-bench Verified recall@1, ruta publicada del motor Black Window (con media propia) | 230 | 192 | 67 victorias, 29 derrotas, p = 0,00013 |
+| SWE-bench Verified recall@1, motor versión a3738ff sin bonus léxico | 221 | 194 | 59 victorias, 32 derrotas, p = 0,0061 |
+| CoIR nDCG@10 (sonda, 144.461 consultas) | 0,5758 | 0,4673 | +0,1085 |
+
+Además, el Agent Memory Leaderboard (segunda edición, productos comerciales, pista de código) registra para el servicio Sunstone Memory:
+- Todas las tareas con memoria ruidosa (150 tareas): 59,33 %, empatado en 3.º lugar con otros dos.
+- Corrección de bugs con memoria relevante (99 tareas): 52,53 %, empatado en 3.º lugar con otro.
+- Total del tablero comercial de código: 57,67 %, 4.º de 11. El servicio se cerró el 22 de diciembre de 2026 y usaba el encoder en la revisión `10c3db34` con la media descontada, fusionado con BM25; la puntuación no debe atribuirse al encoder aislado.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33,4 M de parámetros, ~134 MB de pesos), menos de 70 MB en f16.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, e incluso en CPU.
-- Cabe en cualquier GPU consumer y en CPU para volúmenes moderados de indexación.
-- Opciones de despliegue: `sentence-transformers` (5.1.0 y 6.0.1), `transformers.js` 3.7.1, llama.cpp (commit 465e49b9c para el GGUF f16), text-embeddings-inference y endpoints compatibles.
-- Latencia y throughput: no se publican cifras de latencia o throughput en la información disponible. El tamaño reducido sugiere inferencia en milisegundos por lote en GPU consumer, pero no hay medición oficial.
-- Precisión numérica: el GGUF f16 iguala a PyTorch float32 con coseno mínimo de 0,9999957 sobre 2.000 textos; transformers.js iguala a PyTorch con coseno mínimo de 0,99999988 sobre 200 textos usando la ruta `embedKeepSep`.
+- Al ser un BERT de 33,4 M de parámetros con salida de 384 dimensiones, se ejecuta en CPU y GPU de consumo; la ficha no publica cifras de VRAM, latencia ni throughput.
+- Por tamaño (0,4 GB de repositorio con safetensors, ONNX y GGUF), cabe en cualquier GPU consumer, incluida una CPU moderna, aunque no se especifica VRAM concreta; las GPU recomiendas como A100 o H100 no tienen justificación para este tamaño.
+- Opciones de despliegue: sentence-transformers 5.1.0 y 6.0.1 (probadas), transformers.js 3.7.1, llama.cpp (commit `465e49b9c` del conversor, GGUF f16), ONNX, y etiquetas `text-embeddings-inference` y `endpoints_compatible`.
+- Precisión verificada: en transformers.js, la diferencia frente a PyTorch es de coseno mínimo 0,99640 en los 13 de 200 textos de más de 512 tokens; con tokenización manual de 510 tokens y [SEP] conservado, el coseno mínimo es 0,99999988 en los 200 textos. En llama.cpp a f16 con CLS normalizado, coseno mínimo 0,9999957 en 2.000 textos.
+- Se recomienda restar la media de `centring/` antes de calcular cosenos cuando se usen umbrales o comparaciones entre consultas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | CoIR nDCG@10 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| motherlode-code-small-en-v0.1 | 33,4 M | 512 | 384 | 0,5758 | BUSL-1.1 | Hugging Face, ONNX, GGUF |
-| BAAI/bge-small-en-v1.5 | 33,4 M | 512 | 384 | 0,4673 | MIT | Hugging Face, amplia adopción |
-| gte-modernbert-base | ~150 M (4,5x) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| CompendiumLabs/bge-small-en-v1.5-gguf | 33,4 M | 512 | 384 | no disponible | no disponible | GGUF f16 |
+| Modelo | Parámetros | Contexto | SWE-bench recall@1 (gate 1) | CoIR nDCG@10 | Licencia |
+|---|---|---|---|---|---|
+| motherlode-code-small-en-v0.1 | 33,4 M | 512 tokens | 178 | 0,5758 | BUSL-1.1 |
+| BAAI/bge-small-en-v1.5 (base) | 33,4 M | 512 tokens | 145 | 0,4673 | MIT (según modelo base; no se indica en la ficha) |
+| gte-modernbert-base | ~4,5 veces mayor | no disponible | no disponible | no disponible | no disponible |
 
-La comparación principal es con bge-small-en-v1.5, del que hereda arquitectura y tokenizador. La mejora en CoIR (+0,1085 nDCG@10) y en SWE-bench recall@1 (+0,08 a +0,10 según configuración) es consistente y estadísticamente significativa en las comparaciones pareadas publicadas. Frente a gte-modernbert-base, el modelo busca aproximar su geometría con 4,5 veces menos parámetros, aunque no se publican métricas directas de esa comparación.
+El único comparable con datos en la ficha es bge-small-en-v1.5, que comparte arquitectura y tokenizador; gte-modernbert-base solo se menciona como referencia geométrica del entrenamiento.
 
 ## Limitaciones y advertencias
-
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- Es un encoder de similitud, no un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
-- Contexto limitado a 512 tokens por pasaje; textos más largos se truncan. En transformers.js 3.7.1 se pierde el token [SEP] final, con coseno mínimo de 0,99640 frente a PyTorch en textos largos.
-- Licencia BUSL-1.1: restricciones para uso comercial; es necesario revisar el fichero LICENSE del repositorio antes de desplegar en producción.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero sí puede recuperar pasajes irrelevantes con alta similitud coseno si no se calibra el umbral.
-- Los embeddings presentan anisotropía: la media de cosenos crudos es 0,2192 sobre pasajes de código, lo que puede inflar similitudes. El centrado corrige esto pero no mejora el ranking (en scifact cuesta 0,0057 nDCG@10).
-- Un vector de centrado ajustado en un dominio subcorrige otro: sobre captions COCO, el coseno medio es 0,2865 tras el centrado con media de código y 0,0286 tras el centrado con media de captions.
-- El modelo es un *model soup*; no se documentan sesgos específicos más allá de los heredados del corpus de entrenamiento (no detallado).
-- No se publican datos sobre composición del dataset de entrenamiento ni número de tokens, lo que limita la reproducibilidad.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Ventana de 512 tokens: los textos más largos se truncan, y en transformers.js además se pierde el [SEP] al truncar con tokens especiales ya añadidos.
+- Licencia BUSL-1.1: restringe usos comerciales y de producción según los términos de Business Source License; no es una licencia de código abierto permisiva y debe revisarse antes de desplegar comercialmente.
+- Los scores deben interpretarse con cautela: sin centrar con el vector de media, los cosenos crudos son altos (0,2192 de media en código) y los umbrales pueden ser engañosos.
+- La puntuación de los benchmarks prueba frente a bge-small en los mismos casos pareados, pero el resultado de Sunstone Memory en Agent Memory Leaderboard corresponde al sistema completo (encoder + BM25 + ranking), no al encoder aislado.
+- Sin datos publicados sobre sesgos, alucinación (no aplica a generación de texto) ni número de tokens de entrenamiento.
+- El modelo es un encoder: no genera texto, no hace tool calling y no sirve como modelo de razonamiento o agente por sí mismo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/RiverRider/motherlode-code-small-en-v0.1
-- Dataset de evidencia por instancia: https://huggingface.co/datasets/RiverRider/motherlode-code-small-en-v0.1-evidence
+- Hugging Face: https://huggingface.co/RiverRider/motherlode-code-small-en-v0.1
+- Dataset de evidencia (ficheros por instancia y claims ledger): https://huggingface.co/datasets/RiverRider/motherlode-code-small-en-v0.1-evidence
 - Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Modelo de referencia geométrica: https://huggingface.co/Alibaba-NLP/gte-modernbert-base
-- GGUF de referencia para comparación: https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf
-- Paper citado (arXiv:2407.02883): https://arxiv.org/abs/2407.02883
-- Repositorio llama.cpp (commit 465e49b9c): https://github.com/ggml-org/llama.cpp
-- Librería sentence-transformers: https://github.com/UKPLab/sentence-transformers
-- Librería transformers.js: https://github.com/huggingface/transformers.js
+- Agent Memory Leaderboard: https://agentmemoryleaderboard.ai/
+- Paper citado en los tags (arXiv:2407.02883): https://arxiv.org/abs/2407.02883
+- Gráfico AML ciclo 2, código con memoria ruidosa: https://huggingface.co/RiverRider/motherlode-code-small-en-v0.1/resolve/main/assets/aml-cycle2-coding-noisy-resolved.png
+- Gráfico AML ciclo 2, bug fixes con memoria relevante: https://huggingface.co/RiverRider/motherlode-code-small-en-v0.1/resolve/main/assets/aml-cycle2-coding-relevant-bugfix.png

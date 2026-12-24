@@ -45,6 +45,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Four-in-a-row move choice against perfect play",
+      "dataset": "500 exactly solved four-in-a-row positions (16-28 stones)",
+      "metric": "Right moves, network + 100 simulations",
+      "value": 0.89
+    },
+    {
+      "task": "Four-in-a-row move choice against perfect play",
+      "dataset": "500 exactly solved four-in-a-row positions (16-28 stones)",
+      "metric": "Right moves, network + 400 simulations",
+      "value": 0.918
+    },
+    {
+      "task": "Four-in-a-row move choice against perfect play",
+      "dataset": "500 exactly solved four-in-a-row positions (16-28 stones)",
+      "metric": "Right moves, network alone (no search)",
+      "value": 0.792
+    },
+    {
+      "task": "Four-in-a-row match play",
+      "dataset": "40 games vs depth-8 alpha-beta, random openings, sides swapped",
+      "metric": "Elo (random play = 0)",
+      "value": 1042
+    },
+    {
+      "task": "Four-in-a-row match play",
+      "dataset": "40 games vs depth-8 alpha-beta, random openings, sides swapped",
+      "metric": "Score vs depth-8 alpha-beta (wins + draws/2)",
+      "value": 0.838
+    }
+  ],
   "sources": []
 }

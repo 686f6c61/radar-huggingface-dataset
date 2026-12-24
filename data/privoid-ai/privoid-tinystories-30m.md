@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Privoid-TinyStories-30M es un modelo de lenguaje pequeno (SLM) de 29,9 millones de parametros entrenado completamente desde cero por Privoid-ai. No parte de pesos preentrenados de terceros: el autor desarrollo su propio tokenizador BPE de 8k vocabulario, su propio codigo de modelo con arquitectura Llama y su propio bucle de entrenamiento, partiendo de pesos aleatorios hasta obtener un generador de cuentos en 140 minutos sobre una unica GPU NVIDIA L4. El objetivo es demostrar que un modelo diminuto, entrenado con recursos minimos, puede igualar en calidad de modelado de lenguaje a los modelos TinyStories de Microsoft Research con menos de la mitad de parametros.
+Privoid-TinyStories-30M es un modelo de lenguaje de 29,9 millones de parámetros entrenado desde cero por Privoid-ai para generar cuentos cortos en inglés con vocabulario y estructuras gramaticales propias de la lectura infantil temprana. Se distribuye como un transformer de arquitectura tipo Llama, con su propio tokenizador BPE de 8.000 tokens, su propio código de modelo y su propio bucle de entrenamiento, partiendo de pesos aleatorios.
 
-El modelo se especializa en generar cuentos cortos y simples en ingles, del tipo que puede leer un nino pequeno, siguiendo la estela del trabajo TinyStories de Microsoft. Su relevancia actual radica en que sirve como referencia reproducible de entrenamiento from-scratch a bajo coste, como banco de pruebas para tecnicas de tokenizacion y arquitectura, y como modelo desplegable en practicamente cualquier hardware, incluidos dispositivos de bajos recursos, gracias a su tamano de repositorio de 0,1 GB y a la disponibilidad de cuantizaciones GGUF desde 32 MB.
+El modelo destaca por su eficiencia en parámetros: según sus métricas declaradas, iguala a Microsoft TinyStories-33M en el conjunto de validación V1 de TinyStories (0,4768 frente a 0,4772 bits por byte) con menos de la mitad de parámetros (29,9 millones frente a 68,5 millones), y supera a Microsoft TinyStories-28M y TinyStories-8M en ambos conjuntos de validación.
 
-La arquitectura es un transformer decoder-only con esquema Llama, contexto corto y licencia Apache 2.0, lo que permite uso comercial sin restricciones. Su rendimiento declarado en bits por byte (0,4768 en la validacion V1 de TinyStories y 0,3759 en la V2 con historias de GPT-4) lo situa a la altura del modelo TinyStories-33M de Microsoft en el split mas estricto.
+Es relevante ahora porque demuestra que un modelo de lenguaje puede entrenarse íntegramente desde cero, con tokenizador propio, en un dominio restringido y con una licencia Apache-2.0 permisiva, alcanzando calidad comparable a referentes de investigación de Microsoft Research. Además, sus pesos están disponibles en formato safetensors y GGUF, lo que permite desplegarlo desde un ordenador de sobremesa hasta un entorno de producción ligero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, esquema Llama (codigo propio, from-scratch) |
-| Parametros totales | 29.893.120 (29,9M, incluyendo embeddings) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF disponible (desde 32 MB); niveles concretos no disponibles |
+| Arquitectura | Transformer tipo Llama (familia llama), entrenada desde cero con código propio |
+| Parametros totales | 29.893.120 (29,9 M), incluidos embeddings |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (ficheros desde 32 MB); el resto de cuantizaciones no disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (transformers) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer decoder-only con esquema Llama, implementada desde cero por el autor sin reutilizar pesos ni codigo de modelos existentes. Incluye un tokenizador SentencePiece/BPE propio con vocabulario de 8k tokens, tambien entrenado desde cero, lo que hace que las comparaciones de perplejidad entre modelos sean menos fiables y que el autor opte por bits por byte como metrica principal, ya que es justa entre tokenizadores distintos.
+El modelo es un transformer decoder-only de arquitectura Llama, con 29,9 millones de parámetros totales contando embeddings, ajustado a las convenciones de la librería transformers para que sea compatible con text-generation-inference, endpoints de Hugging Face y llama.cpp. No es un modelo MoE ni híbrido: la arquitectura es densa, lo que simplifica inferencia y despliegue en hardware modesto.
 
-El entrenamiento se realizo sobre el dataset TinyStories de roneneldan, concretamente sobre la version V2 (solo historias generadas por GPT-4), partiendo de pesos aleatorios. El proceso completo duro 140 minutos en una unica GPU NVIDIA L4. Se eliminaron del conjunto de entrenamiento las historias que aparecian en cualquiera de los dos conjuntos de validacion. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion posteriores al preentrenamiento; se trata de un modelo puramente preentrenado para modelado de lenguaje. Tampoco se detalla el numero total de tokens de entrenamiento ni la composicion exacta del dataset mas alla de la fuente TinyStories V2.
+El entrenamiento partió de pesos aleatorios y empleó el dataset roneneldan/TinyStories, concretamente el fichero V2 (solo historias generadas por GPT-4), con las historias que aparecen en los conjuntos de validación eliminadas del entrenamiento. El tokenizador fue desarrollado por el autor (BPE de 8.000 tokens) y el bucle de entrenamiento también es propio. No hay datos en la información disponible sobre número de tokens de entrenamiento, composición exacta del dataset, ni sobre uso de RLHF o DPO. Tampoco se detallan innovaciones técnicas en la atención o en la decodificación.
 
 ## Capacidades
 
-- Generacion de texto narrativo corto en ingles: cuentos infantiles simples con estructura de principio, desarrollo y desenlace.
-- Modelado de lenguaje autoregresivo: predice el siguiente token, lo que permite continuar prompts arbitrarios en el dominio de historias simples.
-- Coherencia local a corto plazo: mantiene personajes y objetos dentro de una misma historia breve.
-- Generacion con muestreo configurable: la model card demuestra el uso con temperatura 0,7 y top-k 40.
-- Compatibilidad con el ecosistema Llama: funciona en transformers, llama.cpp y Ollama.
-- No dispone de tool calling ni function calling.
-- No dispone de capacidades de agente ni razonamiento multi-paso.
-- No dispone de vision, audio ni modo de razonamiento explicito.
-- Multilingue: solo ingles.
+- Generacion de cuentos cortos en ingles sencillo, con frases cortas y vocabulario infantil.
+- Continuacion de texto a partir de un prompt parcial ("Once upon a time...").
+- Modelo de lenguaje autoregresivo de dominio restringido: no se han documentado capacidades de razonamiento general, matematicas o codigo.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta capacidad de agentes ni razonamiento multi-paso.
+- Capacidad multilingue: solo ingles.
+- Capacidad especial: no se documenta modo de pensamiento (etiquetas think), vision ni audio.
 
 ## Casos de uso
 
-- Generacion de cuentos infantiles a demanda: el modelo produce historias cortas y simples en ingles adecuadas para lectores jovenes, con vocabulario controlado y estructura narrativa basica, gracias a su entrenamiento especifico en el corpus TinyStories.
-- Prototipado educativo de modelos de lenguaje: sirve para ensenar el ciclo completo de entrenamiento (tokenizador, arquitectura, bucle de entrenamiento) con un coste de computo de 140 minutos en una sola GPU L4.
-- Banco de pruebas de tokenizadores: al tener un tokenizador BPE propio de 8k, permite experimentar con decisiones de vocabulario y medir su impacto en bits por byte frente a modelos con tokenizadores distintos.
-- Inferencia en dispositivos de bajos recursos: con cuantizaciones GGUF desde 32 MB, puede ejecutarse en moviles, Raspberry Pi o navegadores mediante llama.cpp, para demos de generacion de texto offline.
-- Generacion de datos sinteticos simples: puede producir grandes volumenes de historias cortas para aumentar datasets de entrenamiento de modelos mayores o para pruebas de pipelines de NLP.
-- Evaluacion comparativa de modelos pequenos: sirve como baseline reproducible en benchmarks de modelado de lenguaje con bits por byte, especialmente en el dominio de historias simples.
-- Aplicaciones de juguete y demos interactivas: su latencia baja y su huella minima lo hacen adecuado para demos en vivo, chatbots narrativos simples o instalaciones artisticas.
+- Generacion de cuentos infantiles: el modelo puede completar prompts de inicio de historia y producir relatos cortos coherentes en ingles sencillo, utiles para herramientas educativas de lectura temprana.
+- Creacion de materiales de lectura en aplicaciones de aprendizaje de ingles: puede servir como generador de microtextos para ejercicios de lectura graduados por dificultad, dado su vocabulario limitado.
+- Data augmentation para modelos mas grandes: puede generar historias sinteticas de dominio infantil que sirvan como corpus de entrenamiento o de validacion para modelos de lenguaje pequenos.
+- Demostracion de pipelines de entrenamiento desde cero: el repositorio incluye tokenizador y bucle de entrenamiento propios, por lo que puede usarse como referencia didactica para investigar preentrenamiento con presupuesto minimo.
+- Inferencia local en dispositivos con memoria reducida: gracias a los ficheros GGUF desde 32 MB y a sus 29,9 M de parametros, cabe en Raspberry Pi, portatiles sin GPU o entornos embebidos con llama.cpp u Ollama.
+- Generacion en entornos de bajo coste con la API de transformers: es compatible con text-generation-inference y endpoints de Hugging Face, lo que permite servirlo en contenedores de CPU sin GPU dedicada.
+- Benchmark de tokenizadores y metricas: al usar un tokenizador propio, sirve para experimentos academicos sobre comparabilidad de bits por byte frente a perplejidad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (model-index). Metrica: bits por byte (menor es mejor), sobre 5.000 historias retenidas de cada conjunto de validacion, puntuadas desde su inicio.
+Resultados declarados por el autor (model-index y model card). Menor valor de bits por byte es mejor.
 
 | Modelo | Parametros totales | TinyStories V1 validation (split de Microsoft) | TinyStories V2 validation (historias GPT-4) |
 |---|---|---|---|
-| Privoid-TinyStories-30M | 29,9M | 0,4768 | 0,3759 |
-| Microsoft TinyStories-33M | 68,5M | 0,4772 | 0,4389 |
-| Microsoft TinyStories-28M | 52,0M | 0,4846 | 0,4392 |
-| Microsoft TinyStories-8M | 19,7M | 0,5562 | 0,5113 |
+| Privoid-TinyStories-30M | 29,9 M | 0,4768 | 0,3759 |
+| Microsoft TinyStories-33M | 68,5 M | 0,4772 | 0,4389 |
+| Microsoft TinyStories-28M | 52,0 M | 0,4846 | 0,4392 |
+| Microsoft TinyStories-8M | 19,7 M | 0,5562 | 0,5113 |
 
-Nota del autor: el modelo se entreno sobre TinyStories V2 (solo GPT-4), mientras que los modelos de Microsoft se entrenaron sobre V1 (mezcla de GPT-3.5 y GPT-4), por lo que la validacion V2 favorece al modelo de Privoid. La validacion V1 es la prueba mas estricta y justa. Los recuentos de parametros son totales, incluyendo embeddings, contados desde los pesos publicados.
+El autor advierte de que los modelos de Microsoft se entrenaron con TinyStories V1 (mezcla de historias GPT-3.5 y GPT-4), mientras que este modelo se entrenó con el fichero V2 (solo GPT-4), lo que le da ventaja en el conjunto V2. Por tanto, la métrica V1 es la comparación más estricta. Ninguno de los resultados está marcado como verificado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (29,9M parametros); en torno a 32 MB en las cuantizaciones GGUF mas agresivas.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el entrenamiento se realizo en una unica NVIDIA L4. Para inferencia basta con GPU integradas o incluso CPU.
-- Cabe en cualquier GPU de consumo: RTX 4090, RTX 3060, GTX 1650, e incluso en GPUs integradas y dispositivos moviles.
-- Opciones de despliegue: transformers, llama.cpp, Ollama, text-generation-inference (el modelo declara compatibilidad con endpoints), y cualquier runtime compatible con Llama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera latencia de milisegundos por token en hardware moderno, pero no hay cifras publicadas.
+- VRAM estimada: por debajo de 1 GB en cualquier cuantizacion relevante; los ficheros GGUF del repositorio de cuantizacion parten de 32 MB.
+- Cabe en GPU de consumo: cualquier GPU con 1-2 GB de memoria, incluidas GTX 1050, RTX 3060 y superiores; tambien en GPU integradas.
+- Puede ejecutarse en CPU sin problema: el modelo completo ocupa alrededor de 0,1 GB en el repositorio.
+- Opciones de despliegue: transformers, llama.cpp, Ollama, text-generation-inference y endpoints compatibles de Hugging Face, gracias a las etiquetas endpoints_compatible y text-generation-inference.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Bits por byte V1 | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | V1 validation (bits/byte) | Revision de datos |
 |---|---|---|---|---|---|
-| Privoid-TinyStories-30M | 29,9M | no disponible | 0,4768 | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| Microsoft TinyStories-33M | 68,5M | no disponible | 0,4772 | no disponible en la informacion | Hugging Face |
-| Microsoft TinyStories-28M | 52,0M | no disponible | 0,4846 | no disponible en la informacion | Hugging Face |
-| Microsoft TinyStories-8M | 19,7M | no disponible | 0,5562 | no disponible en la informacion | Hugging Face |
+| Privoid-TinyStories-30M | 29,9 M | No disponible | Apache-2.0 | 0,4768 | Datos V2 (solo GPT-4), historias de validación eliminadas |
+| Microsoft TinyStories-33M | 68,5 M | No disponible | Microsoft Research License (no disponible en esta ficha) | 0,4772 | Datos V1 (GPT-3.5 + GPT-4) |
+| Microsoft TinyStories-28M | 52,0 M | No disponible | Microsoft Research License (no disponible en esta ficha) | 0,4846 | Datos V1 (GPT-3.5 + GPT-4) |
+| Microsoft TinyStories-8M | 19,7 M | No disponible | Microsoft Research License (no disponible en esta ficha) | 0,5562 | Datos V1 (GPT-3.5 + GPT-4) |
 
-El modelo de Privoid iguala al TinyStories-33M de Microsoft en el split V1 con menos de la mitad de parametros y supera a los modelos de 28M y 8M. En el split V2 obtiene el mejor resultado de los cuatro, aunque con la ventaja de haberse entrenado sobre esa misma distribucion.
+La comparativa clave es de parámetros y de licencia: Privoid-TinyStories-30M iguala en V1 al modelo de Microsoft de 68,5 M con menos de la mitad de parámetros y ofrece licencia Apache-2.0 permisiva, lo que facilita su uso comercial y la reutilización de sus pesos.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo genera cuentos infantiles simples en ingles; no es util para codigo, matematicas, razonamiento complejo ni conversacion general.
-- Solo ingles: no soporta castellano ni otros idiomas.
-- Riesgo de alucinacion y perdida de coherencia: al ser un modelo de 30M, las historias largas pueden desviarse, repetir frases o introducir elementos incongruentes, como se observa en los ejemplos de la model card.
-- Contexto limitado: la longitud de contexto no esta documentada, pero por el diseno del entrenamiento en historias cortas se espera una ventana reducida.
-- Sin alineacion: no consta RLHF ni DPO, por lo que no hay garantias de filtrado de contenido inapropiado.
-- Sesgos: al entrenarse solo con historias sinteticas de GPT-4 del corpus TinyStories, puede heredar sesgos de ese generador y del estilo narrativo occidental infantil.
-- Caveat de evaluacion: la ventaja en la validacion V2 se debe en parte a que el modelo se entreno sobre esa distribucion; la comparacion justa es la V1.
-- Licencia Apache 2.0: permite uso comercial sin restricciones, pero el modelo no esta pensado para produccion en tareas generales.
+- Dominio muy restringido: solo genera cuentos infantiles sencillos en inglés; no es un modelo de lenguaje general.
+- Idiomas: únicamente inglés, según la model card.
+- Alucinación: en su dominio declarado no se ha publicado evaluación específica; fuera del dominio puede producir texto incoherente o repetitivo.
+- Sin datos de entrenamiento detallados: se desconoce el número de tokens, la composición exacta del dataset y si hubo ajuste con RLHF o DPO.
+- Los benchmarks declarados no están verificados por terceros y, según el propio autor, el conjunto V2 favorece a este modelo porque comparte distribución de entrenamiento; la comparación fiable es V1.
+- Licencia Apache-2.0: permisiva y apta para uso comercial, siempre que se cumplan las condiciones de atribución y aviso de licencia.
+- Sin metadatos de longitud de contexto: es necesario revisar la configuración de transformers o la model card para conocer el máximo de contexto antes de desplegarlo en producción.
+- Sin soporte documentado de tool calling, agentes, vision o audio: no apto para tareas que requieran esas capacidades.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Privoid-ai/Privoid-TinyStories-30M
-- Repositorio GGUF: https://huggingface.co/Privoid-ai/Privoid-TinyStories-30M-GGUF
+- Version GGUF en Hugging Face: https://huggingface.co/Privoid-ai/Privoid-TinyStories-30M-GGUF
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Paper TinyStories (Microsoft Research): no disponible en la informacion proporcionada
-- Repositorio de codigo: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Paper original de TinyStories: no disponible en la información proporcionada
+- Otros enlaces (blog, repositorio, demo): no disponible en la información proporcionada

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mahesh-domyn/domyn-edge-fin-embed-v3",
+  "slug": "mahesh-domyn-domyn-edge-fin-embed-v3",
+  "author": "mahesh-domyn",
+  "url": "https://huggingface.co/mahesh-domyn/domyn-edge-fin-embed-v3",
+  "created_at": "2026-12-24T04:51:23.000Z",
+  "updated_at": "2026-12-24T04:53:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "domynedge",
+    "sentence-similarity",
+    "feature-extraction",
+    "finance",
+    "custom_code",
+    "en",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3928787968,
+  "parameters_human": "3.93B",
+  "storage_bytes": 7873581981,
+  "storage_human": "7.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

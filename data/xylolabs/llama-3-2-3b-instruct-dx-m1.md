@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Llama-3.2-3B-Instruct-DX-M1 es un empaquetado cuantizado a INT8 del modelo meta-llama/Llama-3.2-3B-Instruct, preparado por Xylolabs para ejecutarse sobre la NPU DEEPX DX-M1 (formato M.2) mediante el runtime abierto dx-open-runtime y el formato de grafos DXNN v9. No es un modelo nuevo: reutiliza los pesos del Llama 3.2 3B Instruct de Meta (commit `0cb88a4f764b`) y los convierte en un paquete ejecutable para aceleración en el borde.
+Llama-3.2-3B-Instruct-DX-M1 es un pack cuantizado a 8 bits del modelo meta-llama/Llama-3.2-3B-Instruct, empaquetado por Xylolabs en formato DXNN v9 para su ejecución en la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. No se trata de un modelo entrenado desde cero, sino de un port optimizado del transformer de Llama 3.2 de 3.000 millones de parámetros a un acelerador de borde con interfaz M.2, con el objetivo de habilitar inferencia local de un LLM de talla media en hardware de bajo consumo.
 
-El interés practico reside en que permite desplegar un modelo instructivo de 3.000 millones de parametros en un acelerador de bajo consumo (NPU DX-M1) con un footprint de 3,00 GiB en decodificacion y 5,64 GiB con prefill de secuencia 16, manteniendo una fidelidad alta respecto al modelo original (KL en WikiText-2 de 0,03548, equivalente al 92,9% de la distribucion original, y KL de chat de 0,01206, 97,5%).
+El interés del proyecto radica en que demuestra que un modelo Instruct de 3B puede ejecutarse íntegramente en una NPU de borde con cuantización INT8, manteniendo una fidelidad alta respecto al modelo FP32 original (KL de 0,0013 en WikiText-2 y 98,6 % de coincidencia top-1). El pack se distribuye con grafos precompilados, tokenizer y scripts de prefill, e incluye benchmarks reproducibles sobre hardware real.
 
-El modelo hereda la licencia Llama 3.2 Community License y la politica de uso aceptable de Meta. La relevancia actual esta en la tendencia a llevar LLMs de 3B a NPUs dedicadas para inferencia local en dispositivos empotrados, con latencias controladas y sin depender de GPU de escritorio.
+El modelo base Llama 3.2 3B Instruct es un transformer denso con ventana de contexto de 128.000 tokens, entrenado por Meta para tareas de conversación, razonamiento y generación de código. La versión DX-M1 hereda la licencia Llama 3.2 Community License y está pensada para despliegues en dispositivos edge con NPU DEEPX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2), empaquetado como grafo DXNN v9 |
-| Parametros totales | Aproximadamente 3.000 millones (base Llama-3.2-3B-Instruct) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso emplea `--ctx 512`) |
-| Tipos de cuantizacion | INT8 (unica cuantizacion publicada en este repositorio) |
-| Idiomas soportados | No disponibles en la informacion proporcionada (heredados del modelo base) |
-| Licencia | Llama 3.2 Community License |
-| Formato de pesos | Paquete DXNN v9 (directorio `pack` y `graphs`), no safetensors ni GGUF |
+| Arquitectura | Transformer decoder-only denso (Llama 3.2), empaquetado DXNN v9 para NPU DEEPX DX-M1 |
+| Parametros totales | 3B (modelo base Llama-3.2-3B-Instruct) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens en el modelo base; el ejemplo de ejecución del pack usa ctx 512 |
+| Tipos de cuantizacion | INT8 (W8) |
+| Idiomas soportados | no disponibles |
+| Licencia | Llama 3.2 Community License + Llama 3.2 Acceptable Use Policy |
+| Formato de pesos | Pack DXNN v9 (grafos precompilados + tokenizer.json), librería dxrt |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 3B Instruct: un transformer decoder-only denso con atencion causal, normalizacion RMSNorm y capas MLP con activacion SwiGLU. El repositorio no incluye detalles de entrenamiento propio; los pesos provienen del checkpoint oficial de Meta (`0cb88a4f764b`) y se han transformado a un grafo DXNN v9 cuantizado a INT8 para la NPU DX-M1.
+El modelo subyacente es Llama 3.2 3B Instruct, un transformer decoder-only denso con atención por grupos (GQA), normalización RMSNorm y activación SwiGLU, entrenado por Meta con ajuste por instrucciones y preferencias. Xylolabs no reentrena el modelo: aplica un pipeline de cuantización a 8 bits (los tags del repo apuntan a tensix-bfp-gptq) y compila los grafos para la NPU DEEPX DX-M1 en formato DXNN v9.
 
-La innovacion tecnica del paquete es el pipeline de conversion y ejecucion: el modelo se distribuye como grafo compilado (`graphs`) mas un `pack` de pesos, con un directorio adicional `prefill_s16` para prefill de secuencia 16. El runtime `dx_open_llm` (Rust, compilado con Cargo) ejecuta inferencia sobre la NPU con soporte para `--fast` y `--fast-math`, y el repositorio de herramientas asociado es `tensix-bfp-gptq`, lo que sugiere un flujo de cuantizacion basado en GPTQ con representacion BFP (block floating point) antes del empaquetado final.
-
-No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si el modelo base empleo RLHF o DPO; esos detalles corresponden a la model card original de meta-llama/Llama-3.2-3B-Instruct.
+El pack incluye grafos de decodificación, grafos de prefill (prefill_s16), tokenizer y un manifiesto (MANIFEST.json) con detalles del empaquetado. La ejecución se realiza con el runtime dx-open-runtime (binario dx_open_llm, versión v0.5.0) sobre firmware DX-M1 2.8.1. La cuantización W8 se valida frente al modelo FP32 mediante métricas de divergencia KL y coincidencia top-1 sobre WikiText-2 y un conjunto de chat.
 
 ## Capacidades
 
-- Generacion de texto instructiva y conversacional, heredada del modelo base Llama 3.2 3B Instruct.
-- Razonamiento de proposito general y respuesta a instrucciones en formato chat.
-- Generacion de codigo y tareas de programacion basicas propias de un modelo de 3B.
-- Capacidades multilingues heredadas del modelo base (no se detallan idiomas concretos en la informacion disponible).
-- Inferencia en el borde sobre NPU DEEPX DX-M1 con cuantizacion INT8.
-- Soporte de prefill optimizado para secuencias de 16 tokens (`prefill_s16`).
-- No se documenta soporte de tool calling, function calling, agentes, vision ni modo de razonamiento extendido en la informacion proporcionada.
+- Generación de texto conversacional en inglés y otros idiomas del modelo base (los idiomas concretos del pack no están listados).
+- Razonamiento de varios pasos y seguimiento de instrucciones, heredados de Llama 3.2 Instruct.
+- Generación de código y resolución de problemas matemáticos básicos, según las capacidades del modelo base.
+- Soporte de plantilla de chat (chat template) del modelo Llama 3.2; el pack incluye tokenizer.json para aplicar la plantilla.
+- Ejecución en NPU de borde con grafos precompilados para prefill y decode.
+- No se documentan capacidades de visión, audio ni tool calling específicas en la información disponible del pack.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivo: el modelo puede gestionar dialogos multi-turno en un dispositivo empotrado con NPU DX-M1, con un footprint de 3,00 GiB en decodificacion y 10,05 tok/s, adecuado para interfaces de voz o texto en local sin conexion a la nube.
-- Automatizacion de atencion al cliente en el borde: despliegue en kioscos o terminales con NPU que necesitan respuestas generativas sin enviar datos a servidores externos, aprovechando la licencia Llama 3.2 para uso comercial bajo sus terminos.
-- Generacion de texto en sistemas industriales o de automatizacion: resumen de registros, generacion de informes cortos y clasificacion de incidencias en entornos con restricciones de conectividad, donde una NPU de bajo consumo es preferible a una GPU.
-- Prototipado de aplicaciones de IA en el borde: uso del paquete DXNN junto con `dx-open-suite` para validar pipelines de inferencia INT8 antes de portar modelos mayores a la misma plataforma.
-- Educacion e investigacion en hardware de IA: el repositorio sirve como referencia reproducible de cuantizacion INT8 y empaquetado DXNN v9 para estudiar el impacto de la cuantizacion (KL de 0,03548 en WikiText-2 y 0,01206 en chat).
-- Evaluacion comparativa de NPUs: el benchmark publicado (TTFT de 1080,8 ms, 99,49 ms/token, acierto 24/33) permite comparar la DX-M1 frente a otras plataformas de inferencia en el borde.
-- Despliegue de chat local en hardware dedicado: con `--ctx 512` y `--max-new 128` en el ejemplo oficial, es viable para respuestas cortas en asistentes de dispositivo.
+- Asistente conversacional local en dispositivos edge: el pack permite ejecutar un LLM Instruct de 3B en una NPU DX-M1 M.2 con 3,03 GiB de memoria NPU, adecuado para asistentes embebidos sin conexión a la nube.
+- Generación de texto en tiempo real en hardware embebido: con 11,4 tokens/s de decode y 1,30 s de primer token para un prompt de 128 tokens, es viable para interfaces de chat de baja latencia en dispositivos industriales.
+- Procesamiento de documentos con contexto moderado: aunque el modelo base soporta 128K tokens, el ejemplo de ejecución usa ctx 512; sirve para resúmenes y preguntas sobre fragmentos cortos en local.
+- Automatización de atención al cliente en kioscos o terminales: el modelo puede gestionar conversaciones multi-turno aplicando la plantilla de chat antes de la codificación.
+- Prototipado de pipelines de IA en borde: el repositorio dx-open-suite y el runtime dx-open-runtime permiten integrar el pack en aplicaciones C/Rust con grafos precompilados.
+- Evaluación de cuantización INT8: los benchmarks incluidos (KL, top-1, respuestas correctas) sirven para validar la pérdida de calidad frente a FP32 antes de desplegar en producción.
+- Investigación en aceleradores NPU: el pack es un caso reproducible para estudiar el rendimiento de LLMs en NPUs de borde con firmware y runtime concretos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para DEEPX DX-M1 M.2 (`dx_open_llm`, `dxm1-open 3.2.2`, 128-in / 128-out greedy, mediana de 10 ejecuciones):
+Datos publicados por el autor sobre DEEPX DX-M1 M.2 (firmware 2.8.1, dxm1-open 3.2.2, dx_open_llm v0.5.0), 128 tokens de entrada, 128 tokens greedy de salida, mediana de 2 ejecuciones a 62-70 °C:
 
-| Metrica | Valor |
-|---|---|
-| Footprint (decodificacion) | 3,00 GiB |
-| Footprint con prefill S=16 | 5,64 GiB |
-| TTFT | 1080,8 ms |
-| Velocidad de decodificacion | 10,05 tok/s (99,49 ms/tok) |
-| KL WikiText-2 | 0,03548 (92,9%) |
-| KL Chat | 0,01206 (97,5%) |
-| Answer check | 24/33 |
+| Metrica | W8 |
+|---|---:|
+| Decode | 11,4 tok/s (87,56 ms) |
+| Primer token (prompt de 128 tokens) | 1,30 s |
+| WikiText-2 KL / top-1 (4.088 filas) | 0,0013 / 98,6 % |
+| Chat KL / top-1 (483 filas) | 0,0023 / 99,4 % |
+| Respuestas correctas (FP32: 24/33) | 26/33, ninguna perdida |
+| Memoria NPU con grafos de prompt | 3,03 GiB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El runtime propio de DEEPX decodifica más rápido según sus cifras (79,4 ms por token). No hay comparación con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/espacio de memoria: 3,00 GiB para decodificacion y 5,64 GiB con prefill S=16, segun el benchmark del autor.
-- Acelerador objetivo: NPU DEEPX DX-M1 en formato M.2; no se documenta ejecucion en GPU convencional.
-- GPU recomendadas: no aplica; el paquete DXNN v9 esta compilado para DX-M1.
-- Compatibilidad con GPU de consumo: no disponible; el runtime `dx_open_llm` y los grafos DXNN estan orientados a la NPU DEEPX.
-- Opciones de despliegue: `dx-open-runtime` (binario `dx_open_llm` compilado con Cargo) y `dx-open-suite`; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 1080,8 ms y 10,05 tok/s en decodificacion sobre DX-M1 M.2 con configuracion greedy 128-in/128-out.
-- Tamano del repositorio: 8,3 GB.
+- NPU DEEPX DX-M1 en formato M.2, con firmware 2.8.1 y runtime dx-open-runtime v0.5.0 (dxm1-open 3.2.2).
+- Memoria NPU estimada: 3,03 GiB con grafos de prompt incluidos.
+- No es ejecutable en GPU consumer (RTX 4090, etc.) sin reconvertir el pack: los grafos DXNN son específicos de la NPU DX-M1.
+- Tamaño del repositorio: 15,1 GB (incluye grafos, tokenizer y artefactos de empaquetado).
+- Opciones de despliegue: dx_open_llm del repositorio dx-open-runtime (compilación con cargo build --release), o el flujo del Model Zoo de Xylolabs.
+- Rendimiento: 11,4 tok/s de decode y 1,30 s de primer token en las condiciones de benchmark; latencia dependiente de firmware y temperatura.
+- No se documentan opciones para vLLM, llama.cpp, Ollama o TGI en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.2-3B-Instruct-DX-M1 (este) | ~3B | No disponible | DXNN v9 INT8 | Llama 3.2 Community | NPU DEEPX DX-M1 |
-| meta-llama/Llama-3.2-3B-Instruct | ~3B | No disponible en la informacion | safetensors (BF16) | Llama 3.2 Community | GPU/CPU generica |
-| Otros empaquetados Llama 3.2 3B para edge (p. ej. GGUF INT8/INT4) | ~3B | No disponible | GGUF | Llama 3.2 Community | CPU/GPU de consumo |
+| Llama-3.2-3B-Instruct-DX-M1 | 3B (INT8) | 128K en base; 512 en ejemplo del pack | 11,4 tok/s decode en DX-M1; top-1 98,6 % vs FP32 | Llama 3.2 Community | Hugging Face (pack DXNN) |
+| meta-llama/Llama-3.2-3B-Instruct | 3B (FP16/BF16) | 128K | Referencia FP32; requiere GPU o CPU | Llama 3.2 Community | Hugging Face |
+| Otros packs NPU de 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base y a empaquetados genericos, ya que no se proporcionan datos de otros modelos especificos para DX-M1. La diferencia clave frente al checkpoint original es el formato y la plataforma: este paquete solo es ejecutable en DX-M1, mientras que el checkpoint de Meta es portable a GPU y CPU.
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT8 introduce una perdida de fidelidad medible: KL de 0,03548 en WikiText-2 (92,9%) y 0,01206 en chat (97,5%); puede degradar tareas sensibles a precision.
-- El answer check es 24/33, lo que indica que aproximadamente un 27% de las respuestas evaluadas no superan la comprobacion del autor.
-- El paquete esta acoplado a la NPU DEEPX DX-M1 y al runtime `dx-open-runtime`; no es portable a GPU ni a otros aceleradores sin reconversion.
-- El repositorio no documenta la longitud de contexto soportada; el ejemplo oficial usa `--ctx 512`, por lo que contextos largos no estan garantizados.
-- No se detallan los idiomas soportados en la informacion proporcionada; conviene verificar el comportamiento multilingue del modelo base.
-- La licencia Llama 3.2 Community License impone restricciones de uso (politica de uso aceptable de Meta) y requisitos de atribucion; el uso comercial esta permitido bajo esos terminos, pero debe revisarse la politica completa.
-- El proyecto es una iniciativa comunitaria independiente, no afiliada ni respaldada por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni validacion externa.
-- Riesgo de alucinacion propio de un modelo de 3B, agravado por la cuantizacion; no se recomienda para tareas de alta precision sin verificacion.
+- El pack está acoplado al hardware DEEPX DX-M1 y al runtime dx-open-runtime; no es portable a GPU o CPU sin reconversión.
+- La cuantización INT8 introduce divergencias: KL de 0,0013 en WikiText-2 y 0,0023 en chat, con 26/33 respuestas correctas frente a 24/33 en FP32 (el pack acierta más en ese conjunto, pero no garantiza paridad general).
+- El ejemplo de ejecución limita el contexto a 512 tokens, muy por debajo de los 128K del modelo base; el soporte real de contexto largo en el pack no está documentado.
+- Riesgo de alucinación inherente al modelo base Llama 3.2 3B, agravado por la cuantización.
+- Restricciones de licencia: Llama 3.2 Community License y Acceptable Use Policy; el uso comercial está sujeto a sus términos.
+- Los idiomas soportados por el pack no están listados; el modelo base está orientado principalmente al inglés.
+- Proyecto comunitario independiente, no afiliado ni respaldado por DEEPX Co., Ltd.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte limitados.
+- No se documentan capacidades de tool calling, visión ni agentes en el pack.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-DX-M1
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-3B-Instruct-DX-M1
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct/tree/0cb88a4f764b7a12671c53f0838cd831a0843b95
-- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/llama-3.2-3b-instruct-deepx/
-- Suite de herramientas: https://github.com/XylolabsInc/dx-open-suite
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Politica de uso aceptable de Llama 3.2: https://www.llama.com/llama3_2/use-policy
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/llama-3.2-3b-instruct-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Pipeline tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia Llama 3.2: LICENSE (en el repositorio)
+- Política de uso aceptable: https://www.llama.com/llama3_2/use-policy

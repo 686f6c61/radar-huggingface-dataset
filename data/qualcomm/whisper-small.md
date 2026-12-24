@@ -1,91 +1,80 @@
 # qualcomm/Whisper-Small
 
 ## Resumen
+Whisper-Small optimizado por Qualcomm es una variante de Whisper-Small, el sistema de reconocimiento automatico del habla (ASR) de OpenAI basado en arquitectura transformer. Qualcomm ha reorganizado el modelo para inferencia en el borde (edge inference) sustituyendo la atencion multi-cabeza (MHA) por atencion de una sola cabeza (SHA) y las capas lineales por capas convolucionales, con el objetivo de ejecutarlo en aceleradores Hexagon NPU de Qualcomm.
 
-Whisper-Small (qualcomm/Whisper-Small) es una exportación optimizada del modelo Whisper Small de OpenAI, adaptada por Qualcomm para su despliegue en dispositivos con hardware Snapdragon y Dragonwing. El modelo original es un sistema de reconocimiento automático del habla (ASR) basado en arquitectura transformer encoder-decoder, diseñado para transcribir audio en texto. Qualcomm ha modificado la arquitectura para inferencia en el borde (edge inference), sustituyendo la atención multi-cabeza (MHA) por atención de una sola cabeza (SHA) y las capas lineales por capas convolucionales, con el objetivo de reducir el coste computacional y facilitar la compilación para la NPU Hexagon de sus chips.
+El uso previsto es transcribir audio de hasta 30 segundos por ventana en dispositivos con chipset Snapdragon y Dragonwing, mediante los runtimes QNN ONNX y context binaries precompilados que el repositorio distribuye por chipset. El modelo se ofrece en precision float, con la licencia Apache 2.0 heredada de la variante original de Whisper-Small.
 
-El repositorio no contiene los pesos en formato estándar (safetensors o GGUF), sino artefactos precompilados para el runtime QNN de Qualcomm en formato ONNX precompilado y binarios de contexto QNN. Esto lo hace inutilizable directamente en frameworks como PyTorch, Transformers o llama.cpp sin un proceso de exportación previo mediante la librería Qualcomm AI Hub Models.
-
-La relevancia de esta ficha radica en que ejemplifica el flujo de despliegue de modelos ASR en el borde para aplicaciones móviles, IoT y automoción, donde la latencia, la privacidad y el consumo energético son críticos. No obstante, su utilidad para desarrolladores fuera del ecosistema Qualcomm es muy limitada, y la información pública sobre el modelo es escasa.
+Es relevante porque demuestra el patron actual de despliegue de ASR en origen: modelos whisper recompilados y con capas ajustadas para NPU moviles, integrables en el SDK Qualcomm Voice AI y evaluables con Qualcomm AI Hub Workbench.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Small) con atención de una sola cabeza (SHA) y capas convolucionales en lugar de lineales |
-| Parametros totales | no disponible (el Whisper Small original tiene aproximadamente 244 millones, pero la model card no lo confirma para esta exportación) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | audio de hasta 30 segundos por fragmento |
-| Tipos de cuantizacion | float (precisión flotante); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder-decoder de Whisper con atencion de una sola cabeza (SHA) y capas lineales reemplazadas por convolucionales para inferencia en NPU |
+| Parametros totales | No disponible en la model card |
+| Parametros activos | No aplicable (no es MoE) |
+| Longitud de contexto | Audio de hasta 30 segundos por ventana de transcripcion; longitud maxima de salida decodificada no disponible |
+| Tipos de cuantizacion | Precompilado en float (PRECOMPILED_QNN_ONNX y QNN_CONTEXT_BINARY); exportacion con configuraciones personalizadas via Qualcomm AI Hub Models |
+| Idiomas soportados | No disponible en la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX precompilado para QNN (PRECOMPILED_QNN_ONNX) y binarios de contexto QNN (QNN_CONTEXT_BINARY); no incluye safetensors ni GGUF |
+| Formato de pesos | ONNX precompilado para QNN, context binary QNN; libreria pytorch en el repositorio |
 
 ## Arquitectura y entrenamiento
+El modelo parte de la implementacion de Whisper-Small en `transformers` (version v4.42.3). Qualcomm aplica modificaciones de arquitectura orientadas a la eficiencia en NPU: replaza Multi-Head Attention por Single-Head Attention y sustituye capas lineales por convoluciones. El modelo mantiene el esquema encoder-decoder de Whisper: el tiempo hasta el primer token corresponde a la latencia del encoder y el tiempo hasta cada token adicional, a la latencia del decoder, considerando una longitud maxima decodificada no especificada en la model card.
 
-El modelo parte de Whisper Small de OpenAI, un transformer encoder-decoder entrenado con datos de audio y texto multilingüe a gran escala para tareas de ASR, traducción de voz y detección de idioma. Qualcomm ha realizado una optimización estructural orientada a la inferencia en el borde: reemplaza la atención multi-cabeza por atención de una sola cabeza y sustituye las capas lineales por capas convolucionales. Estas modificaciones buscan mejorar la eficiencia en la NPU Hexagon y reducir el tiempo de primera token (latencia del encoder) y el tiempo por token adicional (latencia del decoder).
-
-No se proporcionan en la model card detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La información sobre el proceso de entrenamiento original corresponde al modelo Whisper de OpenAI, no a esta exportación específica. La innovación técnica destacable es la reestructuración de la arquitectura para su compilación con Qualcomm AI Hub Workbench y su ejecución en el runtime QNN con QAIRT 2.51 y ONNX Runtime 1.30.0.
+No se aporta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF/DPO). El repositorio incluye artefactos preexportados compilados, perfilados y evaluados con Qualcomm AI Hub Workbench para distintos chipsets, con versiones QAIRT 2.51 y ONNX Runtime 1.30.0.
 
 ## Capacidades
-
-- Transcripción de voz a texto en entornos ruidosos, con especial énfasis en transcripción de formato largo (hasta 30 segundos por clip).
-- Reconocimiento automático del habla (ASR) como tarea principal del pipeline.
-- Capacidad de traducción de voz y detección de idioma, heredadas del modelo Whisper original, aunque no se documentan explícitamente en esta exportación.
-- Despliegue en dispositivos Qualcomm mediante el SDK Voice AI SDK y el runtime QNN.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multimodales más allá del audio de entrada.
+- Reconocimiento automatico del habla: transcripcion de voz a texto para clips de hasta 30 segundos por ventana.
+- Transcripcion de formato largo: encadenamiento de ventanas de audio, segun la model card, para clips mas extensos.
+- Robustez en entornos ruidosos y realistas, segun el fabricante.
+- Compatible con despliegue en dispositivos Qualcomm mediante Qualcomm Voice AI SDK.
+- Sin capacidades de vision, tool calling, agentes ni razonamiento multi-paso (no son propias de un ASR).
+- Multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Transcripción de reuniones y notas de voz en dispositivos móviles: el modelo puede ejecutarse en la NPU de un Snapdragon 8 Gen 3 o superior, transcribiendo clips de hasta 30 segundos sin enviar audio a la nube, lo que preserva la privacidad y reduce la latencia.
-- Subtitulado en tiempo real en aplicaciones de vídeo y streaming: gracias a su baja latencia de encoder y decoder en hardware Qualcomm, puede integrarse en apps Android para generar subtítulos automáticos en directo.
-- Asistentes de voz embebidos en automoción: los chips Dragonwing (QCS8550, QCS9075) están diseñados para entornos de vehículo, donde el modelo puede gestionar comandos de voz y transcripción de conversaciones sin conexión.
-- Dictado por voz en aplicaciones de productividad: integración mediante el SDK Voice AI SDK para convertir voz en texto en editores, correos y mensajería en dispositivos Snapdragon X Elite (portátiles Windows).
-- Transcripción de llamadas en centros de atención al cliente: despliegue en dispositivos de borde para procesar audio de llamadas y generar registros textuales sin depender de servicios cloud.
-- Accesibilidad para personas con discapacidad auditiva: transcripción en vivo de conversaciones en smartphones y tablets con chip Snapdragon, mostrando el texto en pantalla con latencia reducida.
-- Análisis de audio en IoT industrial: los chips Dragonwing IQ-8275 e IQ-9075 permiten ejecutar el modelo en gateways y dispositivos de campo para transcribir avisos y alarmas sonoras.
+- Subtitulado y transcripcion en movil: integrar el modelo en un telefono Snapdragon para transcribir notas de voz o reuniones sin enviar audio a la nube, aprovechando los binarios QNN precompilados.
+- Dictado por voz en aplicaciones Android: usar el modelo como motor ASR local en un IME o app de notas, con latencia limitada al encoder (tiempo hasta el primer token).
+- Transcripcion offline en vehiculos o dispositivos industriales con chipset Dragonwing IQ-8275/IQ-9075, donde no hay conectividad fiable.
+- Atencion al cliente en quioscos o auriculares: pretranscripcion local de consultas para reducir datos enviados a sistemas backend.
+- Analisis de llamadas en borde: transcribir audio de hasta 30 segundos por segmento para clasificacion posterior en dispositivos con Snapdragon X Elite/X2 Elite.
+- Evaluacion comparativa de chipsets: Qualcomm AI Hub Workbench permite perfilado y evaluacion reproducible del modelo en cada chipset, util para seleccionar hardware de despliegue.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una sección de "performance summary" con detalles de rendimiento en varios dispositivos, pero no se incluyen cifras concretas (WER, latencia, throughput) en el contenido proporcionado. No se inventan números.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la seccion de performance summary y a Qualcomm AI Hub Workbench, pero no incluye cifras numericas (WER ni latencias concretas) en los datos proporcionados.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El modelo está pensado para ejecutarse en NPU Hexagon de Qualcomm, no en GPU convencional.
-- GPU recomendadas: no aplica; el despliegue objetivo son chips Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, X Plus 8-Core, Dragonwing IQ-8275, IQ-9075 y QCS8550.
-- ¿Cabe en consumer GPU? No es el objetivo; los artefactos son ONNX precompilados para QNN y no se pueden ejecutar en una GPU NVIDIA o AMD sin reexportación.
-- Opciones de despliegue: Qualcomm AI Hub Workbench, Qualcomm Voice AI SDK, ONNX Runtime 1.30.0 con QAIRT 2.51, y la librería ai-hub-models para exportación personalizada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. La model card indica que el tiempo hasta el primer token corresponde a la latencia del encoder y el tiempo por token adicional a la del decoder, pero sin cifras.
+- VRAM estimada para inferencia: no disponible en la model card; un Whisper-Small estandar de aproximadamente 244 millones de parametros en float ocupa del orden de 1 GB, pero la cifra exacta para esta variante no se especifica.
+- GPU recomendadas: no se recomienda GPU; el destino son NPU Hexagon en chipsets Qualcomm (Snapdragon 8 Elite Gen 5, 8 Elite, 8 Gen 1, X2 Elite, X Elite, X Plus 8-Core, Dragonwing IQ-8275, IQ-9075, QCS8550).
+- Cabe en GPU consumer: la model card no indica compatibilidad con CUDA; las opciones son ONNX Runtime con QNN o despliegue en dispositivo Qualcomm.
+- Opciones de despliegue: QNN ONNX precompilado, QNN context binary, Qualcomm Voice AI SDK, exportacion personalizada con Qualcomm AI Hub Models.
+- Latencia y throughput: no se proporcionan cifras; la model card define el tiempo hasta el primer token como latencia del encoder y el tiempo por token adicional como latencia del decoder.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Destino | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qualcomm/Whisper-Small | no disponible (Whisper Small original ~244M) | audio de 30 s | Apache 2.0 | Solo artefactos QNN/ONNX precompilados | Optimizado para NPU Qualcomm |
-| openai/whisper-small | ~244M | audio de 30 s | Apache 2.0 | Pesos PyTorch/safetensors en Hugging Face | Modelo original, ejecutable en GPU/CPU |
-| openai/whisper-base | ~74M | audio de 30 s | Apache 2.0 | Pesos PyTorch/safetensors | Menor precisión, menor coste |
-| openai/whisper-medium | ~769M | audio de 30 s | Apache 2.0 | Pesos PyTorch/safetensors | Mayor precisión, mayor coste |
+| qualcomm/Whisper-Small | No disponible | Audio de 30 s por ventana | NPU Qualcomm | Apache 2.0 | Hugging Face, AI Hub Models |
+| Whisper-Small (OpenAI) | No disponible en la informacion | Audio de 30 s por ventana | GPU/CPU | Apache 2.0 | Hugging Face y transformers |
+| Whisper-Tiny (OpenAI) | No disponible en la informacion | Audio de 30 s por ventana | Dispositivos de menor capacidad | Apache 2.0 | Hugging Face y transformers |
 
-La comparativa se limita a la familia Whisper porque no se dispone de datos de benchmarks de esta exportación que permitan comparar rendimiento con alternativas. La diferencia clave frente al Whisper Small original es el formato de despliegue y las modificaciones arquitectónicas para NPU Qualcomm.
+La comparativa cuantitativa de parametros, contexto y rendimiento no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: heredados del modelo Whisper original de OpenAI; no se documentan sesgos específicos de esta exportación.
-- Riesgo de alucinación: el modelo puede generar transcripciones plausibles pero incorrectas en audio con ruido extremo, acentos no representados en el entrenamiento o idiomas de bajos recursos.
-- Limitaciones de contexto: solo procesa clips de hasta 30 segundos; para audio más largo es necesario segmentar y gestionar la continuidad entre fragmentos.
-- Limitaciones de idioma: no se especifica la lista de idiomas soportados en esta exportación; se desconoce si se mantienen los 99 idiomas del Whisper original.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el despliegue está ligado al SDK y runtime de Qualcomm, cuyos términos pueden imponer condiciones adicionales.
-- Caveat para producción: los pesos no están en formato estándar (safetensors/GGUF) y requieren hardware Qualcomm o un proceso de reexportación; no es posible ejecutarlo directamente en vLLM, llama.cpp, Ollama o TGI.
-- El repositorio tiene 50.1 GB, lo que sugiere que contiene múltiples artefactos precompilados para distintos chipsets, no un único conjunto de pesos.
-- No se documentan resultados de benchmarks ni métricas de calidad (WER) en la información disponible.
+- El modelo esta optimizado para chipsets Qualcomm; no hay garantia de ejecucion en GPU o CPU convencionales mediante los artefactos precompilados.
+- La longitud de audio por ventana es de 30 segundos; la transcripcion de audio largo requiere segmentacion o encadenamiento.
+- No se especifican los idiomas soportados ni el rendimiento en castellano.
+- No se publican metricas de calidad (WER) ni cifras de latencia en la model card; el rendimiento debe medirse en el dispositivo destino.
+- Riesgo de alucinacion en transcripcion sobre audio silencioso o muy ruidoso, comun en modelos Whisper; no se documenta mitigacion especifica.
+- Licencia Apache 2.0: permite uso comercial sin restricciones relevantes siempre que se cumplan las condiciones de atribucion.
+- El repositorio ocupa 50,1 GB por los multiples artefactos precompilados; el despliegue debe seleccionar solo el chipset objetivo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/qualcomm/Whisper-Small
-- Repositorio ai-hub-models (Whisper Small): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/whisper_small
-- Implementación de Whisper en Transformers: https://github.com/huggingface/transformers/tree/v4.42.3/src/transformers/models/whisper
+- Qualcomm AI Hub Models (Whisper-Small): https://github.com/qualcomm/ai-hub-models/tree/v0.70.0/src/qai_hub_models/models/whisper_small
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Qualcomm Package Manager (Voice AI SDK): https://qpm.qualcomm.com/#/main/tools/details/VoiceAI_ASR
+- Implementacion Whisper en transformers v4.42.3: https://github.com/huggingface/transformers/tree/v4.42.3/src/transformers/models/whisper
+- Qualcomm Package Manager (Voice AI ASR): https://qpm.qualcomm.com/#/main/tools/details/VoiceAI_ASR
+- Qualcomm: https://www.qualcomm.com/
 - Qualcomm Software Center: https://softwarecenter.qualcomm.com/
-- Qualcomm (sitio corporativo): https://www.qualcomm.com/

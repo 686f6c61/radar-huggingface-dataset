@@ -2,112 +2,102 @@
 
 ## Resumen
 
-Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX es un empaquetado cuantizado en INT8 del modelo de sintesis de voz Qwen3-TTS-12Hz-1.7B-CustomVoice de Qwen, publicado por Xylolabs para su ejecucion en aceleradores NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. El pack contiene 51 grafos fusionados (28 capas Talker, 5 capas Code Predictor y 16 cabezas de codec) que permanecen residentes en 1,43 GiB de DRAM de la NPU, mientras que embeddings, atencion, RoPE, caches KV y el decodificador de forma de onda a 12 Hz se ejecutan en el host.
+Xylolabs/Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX es un pack de cuantizacion INT8 en formato DXNN v9 del modelo de sintesis de voz Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice, preparado por Xylolabs para aceleradores neuronales DEEPX DX-M1. Se trata de un modelo de text-to-speech de 1.700 millones de parametros que emplea un codec de audio a 12 Hz (80 ms por trama) y una arquitectura tipo Talker con 28 capas mas un Code Predictor de 5 capas y 16 cabezas de codec.
 
-El modelo resuelve la sintesis de voz (text-to-speech) con voces personalizables, generando codigos de audio a 12 Hz que posteriormente se decodifican a audio de 24 kHz con el tokenizer de voz original de Qwen. Es relevante porque demuestra la viabilidad de ejecutar un TTS de 1,7B parametros en hardware de borde con NPU dedicada, manteniendo una fidelidad alta respecto al modelo FP32 de referencia (KL de 0,03489 en Talker y 0,04495 en Code Predictor, con top-1 del 93,5% y 79,3% respectivamente).
-
-La ficha se centra en el pack DEEPX; el modelo base es Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice, con licencia Apache 2.0 heredada.
+El pack incluye 51 grafos fusionados que permanecen residentes en 1,43 GiB de DRAM del NPU DX-M1; las embeddings, la atencion, RoPE, las cachés KV y el decodificador de forma de onda a 24 kHz se ejecutan en el host. Es relevante porque demuestra la viabilidad de ejecutar TTS de 1,7B en hardware edge con NPU dedicado manteniendo una fidelidad frente a FP32 de 93,5% top-1 en el Talker y 79,3% en el Code Predictor, con una velocidad de decodificacion de 85,27 ms/trama (1,07x tiempo real).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de sintesis de voz (TTS) con arquitectura Talker + Code Predictor + cabezas de codec; 51 grafos fusionados en el pack DXNN v9 |
-| Parametros totales | 1,7B (segun nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Talker (28 capas) + Code Predictor (5 capas) + 16 cabezas de codec, con codec de audio a 12 Hz |
+| Parametros totales | 1.700 millones (modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | INT8 (DXNN v9) |
-| Idiomas soportados | no disponible (los benchmarks mencionan utterances en ingles y coreano) |
+| Idiomas soportados | no disponible (los benchmarks citan utterances en ingles y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pack DXNN v9 (grafos fusionados) + ficheros auxiliares (prompt_embeds.f32, trailing.f32, pad_embed.f32); salida codes.u16 decodificada con el tokenizer de Qwen |
-| Tamano del repo | 1,7 GB |
-| Memoria residente en NPU | 1,43 GiB (51 grafos) |
-| Frecuencia de codigos de audio | 12 Hz (80 ms por frame) |
-| Frecuencia de audio de salida | 24 kHz (via tokenizer original) |
-| Libreria | dxrt |
-| Pipeline | text-to-speech |
+| Formato de pesos | DXNN v9 (51 grafos fusionados) y pack de runtime para DEEPX DX-M1 |
 
 ## Arquitectura y entrenamiento
 
-El pack DEEPX es una cuantizacion INT8 del modelo base Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice (commit 0c0e3051f131). La arquitectura del modelo base combina un modulo Talker (28 capas), un Code Predictor (5 capas) y 16 cabezas de codec, que generan codigos de audio a 12 Hz. En el pack, estos 51 grafos fusionados se ejecutan en la NPU DX-M1, mientras que las operaciones de embeddings, atencion, RoPE, caches KV y el decodificador de forma de onda a 12 Hz se mantienen en el host.
+El modelo subyacente, Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice, es un sistema TTS de Qwen con 1.700 millones de parametros que genera tokens de audio a 12 Hz (80 ms por trama) y despues decodifica a forma de onda a 24 kHz mediante un speech tokenizer de 12 Hz. La arquitectura se compone de un Talker de 28 capas, un Code Predictor de 5 capas y 16 cabezas de codec; en este pack esas 51 piezas se exportan como grafos fusionados DXNN v9.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La innovacion tecnica del pack es la fusion de grafos y la cuantizacion INT8 mediante DXNN v9, que permite mantener todos los grafos residentes en 1,43 GiB de DRAM de la NPU y ejecutar la inferencia con el runtime dx-open-runtime. El pack incluye un modo `--fast` con `--spin-us 2000` para reducir latencia.
+La cuantizacion a INT8 se genera presumiblemente con la herramienta tensix-bfp-gptq de Xylolabs, orientada a cuantizacion GPTQ/INT8 para NPUs. Respecto a los datos de entrenamiento originales (numero de tokens, composicion del dataset, RLHF/DPO) no se ha publicado informacion en la ficha proporcionada. El pack solo modifica la representacion numerica y el plan de ejecucion; no hay evidencia de reentrenamiento adicional.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) con voces personalizables (CustomVoice).
-- Generacion de codigos de audio a 12 Hz decodificables a 24 kHz mediante el tokenizer de voz de Qwen.
-- Ejecucion en NPU DEEPX DX-M1 con el runtime dx-open-runtime (Linux, /dev/dxrt0).
-- Soporte de prefill de prompt (10 tokens en 371,6 ms) y generacion por frames con limite configurable (`--max-frames`).
-- Idiomas: no disponible; los benchmarks del pack incluyen utterances en ingles y coreano.
-- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada.
+- Sintesis de voz (text-to-speech) con voces personalizadas (CustomVoice).
+- Generacion de audio a 24 kHz mediante el speech tokenizer de 12 Hz del modelo base.
+- Soporte de utterances multilingues (los benchmarks del pack incluyen ingles y coreano; los idiomas completos no estan especificados).
+- Ejecucion en NPU DEEPX DX-M1 con todos los grafos residentes en 1,43 GiB de DRAM.
+- Decodificacion de codigos `codes.u16` en host para generar el audio final.
+- No se documenta soporte de tool calling, function calling ni agentes.
 
 ## Casos de uso
 
-- Sintesis de voz en dispositivos de borde: el pack permite ejecutar un TTS de 1,7B parametros en una tarjeta NPU DX-M1 M.2 con 1,43 GiB de memoria residente, adecuado para asistentes locales sin depender de la nube.
-- Generacion de audio en tiempo casi real: con 85,27 ms por frame a 12 Hz (1,07x tiempo real), es viable para respuesta de voz en aplicaciones interactivas con latencia controlada.
-- Voces personalizadas en aplicaciones de accesibilidad: el modelo base CustomVoice permite generar locuciones con voces especificas para lectores de pantalla o interfaces habladas.
-- Integracion en pipelines de robotica o automocion: al ejecutarse en NPU de bajo consumo, puede integrarse en sistemas embebidos que requieren sintesis de voz local.
-- Prototipado de asistentes conversacionales multilingues: los benchmarks en ingles y coreano sugieren soporte para al menos esos idiomas, util en demos y pruebas de concepto.
-- Evaluacion de cuantizacion INT8 para TTS: el pack publica metricas de fidelidad frente a FP32 (KL, top-1, top-5) y round-trip ASR con Whisper, util para investigar el impacto de la cuantizacion en modelos de voz.
-- Despliegue en entornos con requisitos de privacidad: al no requerir conexion externa, encaja en escenarios donde el audio no puede salir del dispositivo.
+- **Sintesis de voz en dispositivos edge con NPU DX-M1**: el pack esta pensado para ejecutarse en tarjetas M.2 DX-M1 con `dx-open-runtime` (Linux, `/dev/dxrt0`, firmware 2.7.6) y permite generar audio 24 kHz a 1,07x tiempo real sin depender de GPU.
+- **Integracion en asistentes offline**: al ser un TTS cuantizado INT8 con 1,43 GiB de huella en NPU, encaja en dispositivos de bajo consumo que requieren generacion de voz local sin conexion a la nube.
+- **Prototipado de voces personalizadas**: el modelo base es CustomVoice, por lo que puede emplearse para clonar o seleccionar voces en aplicaciones de locucion automatica.
+- **Accesibilidad y lectura de textos**: uso como motor de lectura en tiempo real para interfaces, con latencia controlada por el codec de 80 ms/trama.
+- **Generacion de audio para videojuegos y aplicaciones interactivas**: la latencia de 85,27 ms/trama y la carga del pack de 987 ms lo hacen adecuado para lineas de dialogo pregrabadas o generadas al vuelo.
+- **Canal de voz en telefonia/IVR**: combinado con ASR Whisper (validado en el pack con 3/4 transcripciones exactas), sirve para pipelines conversacionales completos en hardware dedicado.
 
 ## Benchmarks y rendimiento
 
-Medidos en una tarjeta DEEPX DX-M1 M.2 (PCIe 3.0 x4, firmware 2.7.6, dxm1-open 3.2.2, host Ryzen 5 9600X, Ubuntu 26.04.1 LTS) con `dx_open_tts --fast --spin-us 2000` (mediana de 5 ejecuciones) frente a PyTorch FP32, sobre 4 utterances en ingles y coreano (292 pasos Talker, 4.380 pasos Code Predictor):
+Resultados medidos en DEEPX DX-M1 M.2 (PCIe 3.0 x4, firmware 2.7.6, `dxm1-open 3.2.2`, host Ryzen 5 9600X, Ubuntu 26.04.1 LTS) con `dx_open_tts --fast --spin-us 2000` (mediana de 5 ejecuciones) frente a PyTorch FP32 sobre 4 utterances en ingles y coreano (292 pasos de Talker, 4.380 pasos de Code Predictor):
 
 | Metrica | Valor |
 |---|---:|
 | Memoria residente DX-M1 (51 grafos) | 1,43 GiB |
 | Carga del pack / prefill de prompt de 10 tokens | 987 ms / 371,6 ms |
-| Velocidad de decodificacion de codec (12 Hz, 80 ms/frame) | 85,27 ms/frame (1,07x tiempo real) |
-| Reparto de firmware NPU (54 frames + prefill) | 4,30 s / 4,98 s wall |
+| Velocidad de decodificacion del codec (12 Hz, 80 ms/trama) | 85,27 ms/trama (1,07x tiempo real) |
+| Reparto de firmware NPU (54 tramas + prefill) | 4,30 s / 4,98 s wall |
 | Talker KL / top-1 / top-5 vs FP32 | 0,03489 / 93,5% / 99,7% |
 | Code Predictor KL / top-1 / top-5 vs FP32 | 0,04495 / 79,3% / 98,7% |
 | Round-trip Whisper ASR (4 utterances EN/KO) | 3/4 exactas, 12/13 palabras en la cuarta |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, al no tratarse de un modelo de lenguaje general.
+No se publican resultados en benchmarks estandar de TTS (MOS, CMOS, WER de referencia) en la informacion disponible. Los datos de la tabla son mediciones del pack frente a FP32 del mismo modelo, no frente a otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- NPU requerida: DEEPX DX-M1 (tarjeta M.2, PCIe 3.0 x4), con firmware 2.7.6 y dxm1-open 3.2.2.
-- Memoria residente en NPU: 1,43 GiB para los 51 grafos fusionados.
-- Host: Linux con /dev/dxrt0; los benchmarks usan un Ryzen 5 9600X con Ubuntu 26.04.1 LTS.
-- GPU consumer: no aplica; el pack esta disenado para NPU DEEPX, no para GPU NVIDIA/AMD.
-- Despliegue: runtime dx-open-runtime (binario `dx_open_tts`), descarga del pack con `hf download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: carga del pack 987 ms; prefill de 10 tokens 371,6 ms; decodificacion de codec 85,27 ms/frame (1,07x tiempo real); 4,98 s wall para 54 frames + prefill.
-- El decodificador de forma de onda a 12 Hz y el tokenizer de voz de Qwen se ejecutan en el host, por lo que se requiere CPU suficiente para esa parte.
+- NPU DEEPX DX-M1 en formato M.2 (PCIe 3.0 x4), con firmware 2.7.6 y runtime `dxm1-open 3.2.2`.
+- DRAM del NPU: 1,43 GiB para los 51 grafos residentes.
+- Host Linux con el endpoint `/dev/dxrt0` y el binario `dx_open_tts` compilado desde XylolabsInc/dx-open-runtime; la atencion, RoPE, cachés KV, embeddings y el decodificador de 24 kHz corren en CPU del host.
+- Host de referencia del benchmark: Ryzen 5 9600X con Ubuntu 26.04.1 LTS.
+- No es compatible con GPU convencionales ni con llama.cpp/Ollama/vLLM: el formato DXNN v9 es especifico de DEEPX.
+- Latencia observada: carga 987 ms, prefill de 10 tokens 371,6 ms, generacion 85,27 ms/trama (1,07x tiempo real) y 4,98 s wall para 54 tramas mas prefill.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX (este) | 1,7B (INT8) | no disponible | 85,27 ms/frame, KL Talker 0,03489 vs FP32 | Apache 2.0 | Hugging Face, requiere NPU DX-M1 |
-| Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice (base) | 1,7B (FP32/FP16) | no disponible | Referencia FP32 del pack | Apache 2.0 | Hugging Face |
-| Otros TTS de ~1-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX | 1,7B (INT8) | no disponible | 85,27 ms/trama en DX-M1; top-1 Talker 93,5% vs FP32 | Apache 2.0 | Hugging Face (0 descargas) |
+| Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | 1,7B (FP32/BF16) | no disponible | Referencia FP32 del pack | Apache 2.0 | Hugging Face |
+| Otros TTS edge cuantizados | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS en la informacion proporcionada.
+No se dispone de datos publicados para modelos comparables de otros fabricantes (Kokoro, Piper, Coqui XTTS, etc.) en la informacion proporcionada, por lo que la comparativa se limita a la version original de Qwen frente al pack INT8.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: el pack solo funciona en NPU DEEPX DX-M1 con firmware 2.7.6 y dxm1-open 3.2.2; no es portable a GPU ni CPU sin reconvertir.
-- El decodificador de forma de onda y el tokenizer de voz se ejecutan en el host, por lo que el rendimiento depende tambien de la CPU.
-- Fidelidad limitada en Code Predictor: top-1 del 79,3% frente a FP32, lo que puede introducir diferencias audibles respecto al modelo original.
-- Round-trip ASR: 3 de 4 utterances exactas y 12/13 palabras en la cuarta, lo que indica errores ocasionales de pronunciacion o inteligibilidad.
-- Idiomas soportados no documentados oficialmente; solo se evidencian ingles y coreano en los benchmarks.
-- No se documentan sesgos conocidos ni riesgos de alucinacion especificos del pack; al ser un TTS, el riesgo principal es la generacion de audio incorrecto o ininteligible.
-- Licencia Apache 2.0 heredada del modelo base; se debe revisar el fichero NOTICE para atribuciones.
-- Proyecto comunitario independiente: no afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX Co., Ltd.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- La licencia Apache 2.0 proviene del modelo base Qwen; es permisiva para uso comercial, pero el aviso de marcas indica que es un proyecto comunitario independiente, no afiliado a DEEPX Co., Ltd.
+- El pack solo es compatible con hardware DEEPX DX-M1 y el runtime `dx-open-runtime`; no funciona en GPU ni en otras NPU sin reconvertir.
+- Fidelidad limitada en el Code Predictor (top-1 del 79,3%), lo que puede degradar la calidad percibida de algunas tramas de audio.
+- La cuantizacion INT8 introduce desviacion frente a FP32 (KL del Talker de 0,03489), detectable en aplicaciones de alta exigencia auditiva.
+- El pack no incluye el speech tokenizer de 12 Hz ni el decodificador de forma de onda: se deben descargar del repositorio base Qwen para generar audio 24 kHz.
+- Los idiomas soportados no estan documentados en el pack; la validacion ASR solo cubre ingles y coreano con 4 utterances, por lo que el rendimiento en otros idiomas es desconocido.
+- Al ser un modelo de 0 descargas y recien publicado (18-12-2026), carece de validacion de la comunidad y de benchmarks de MOS/calidad subjetiva.
+- Riesgo de alucinacion o artefactos en el audio en entradas fuera de dominio; no hay datos de sesgo del modelo base en la ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX
-- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-- Commit del modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice/tree/0c0e3051f131929182e2c023b9537f8b1c68adfe
-- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks cruzados entre NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Hugging Face del pack: https://huggingface.co/Xylolabs/Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX
+- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice/tree/0c0e3051f131929182e2c023b9537f8b1c68adfe
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-tts-12hz-1.7b-customvoice-deepx/
+- Runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Suite abierta: https://github.com/XylolabsInc/dx-open-suite
+- Herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks entre NPU: https://github.com/XylolabsInc/npu-benchmarks
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX/blob/main/BENCHMARKS.md
 - Licencia: https://huggingface.co/Xylolabs/Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX/blob/main/LICENSE
 - NOTICE: https://huggingface.co/Xylolabs/Qwen3-TTS-12Hz-1.7B-CustomVoice-DEEPX/blob/main/NOTICE

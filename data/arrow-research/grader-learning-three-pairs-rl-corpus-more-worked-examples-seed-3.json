@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "arrow-research/grader-learning-three-pairs-rl-corpus-more-worked-examples-seed-3",
+  "slug": "arrow-research-grader-learning-three-pairs-rl-corpus-more-worked-examples-seed-3",
+  "author": "arrow-research",
+  "url": "https://huggingface.co/arrow-research/grader-learning-three-pairs-rl-corpus-more-worked-examples-seed-3",
+  "created_at": "2026-12-23T23:55:53.000Z",
+  "updated_at": "2026-12-24T00:12:34.000Z",
+  "license": "nvidia-nemotron-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "grader-learning-from-rl",
+    "base_model:nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 19961228184,
+  "storage_human": "20.0 GB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Arrow (série télévisée) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Arrow_(s%C3%A9rie_t%C3%A9l%C3%A9vis%C3%A9e)",
+      "snippet": "Arrow est une série télévisée américaine en 170 épisodes de 42 minutes créée par Andrew Kreisberg, Greg Berlanti et Marc …Read more"
+    },
+    {
+      "title": "Arrow Special Parts, design, production et distribution de systèmes d ...",
+      "url": "https://www.arrow.it/fr/",
+      "snippet": "Depuis 1985, Arrow Special Parts conçoit, produit et exporte, dans 60 pays, des systèmes d’échappement de motos, de …Read more"
+    },
+    {
+      "title": "Arrow Electronics: Connect with Electronic Components | Arrow.com",
+      "url": "https://www.arrow.com/fr/home.html",
+      "snippet": "Les solutions de chaîne d'approvisionnement d'Arrow vous aident à obtenir plus de contrôle, de résilience et de visibilité sur votre …Read more"
+    },
+    {
+      "title": "Arrow Electronics: Connect with Electronic Components | Arrow.com",
+      "url": "https://www.arrow.com/",
+      "snippet": "Arrow provides technology solutions, electronic components, and engineering services to help businesses source, build, and launch …Read more"
+    },
+    {
+      "title": "Arrow - Série TV 2012 - AlloCiné",
+      "url": "https://www.allocine.fr/series/ficheserie_gen_cserie=10839.html",
+      "snippet": "Jan 13, 2012 · Les nouvelles aventures de Green Arrow/Oliver Queen, combattant ultra efficace issu de l'univers de DC Comics et …Read more"
+    }
+  ]
+}

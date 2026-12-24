@@ -2,101 +2,124 @@
 
 ## Resumen
 
-ArifiLabs/Qwen4-35B-A3B-PLE-DF11 es un sidecar de embeddings por capa (per-layer token embedding, PLE) para el modelo Qwen4-35B-A3B, comprimido con DFloat11 (DF11) de forma matematicamente sin perdida. No es un modelo completo, sino un fichero auxiliar de 27,32 GiB que sustituye a la tabla PLE en BF16 original (38,15 GiB) cuando se ejecuta con ArifiLabs/llama.cpp y la opcion `--ple-df11`.
+Qwen4-35B-A3B-PLE-DF11 es un sidecar (artefacto auxiliar) de pesos comprimidos sin pérdida para la tabla de embeddings por capa (per-layer token embedding, PLE) del modelo Qwen4-35B-A3B, publicado por ArifiLabs. No es un modelo generativo independiente: es un fichero `.df11` que sustituye al shard BF16 de la tabla `per_layer_token_embd.weight` (`[160003584, 128]`, 38,15 GiB en bruto) cuando se ejecuta con el fork `ArifiLabs/llama.cpp` y la bandera `--ple-df11`.
 
-El problema que resuelve es concreto: Qwen4-35B-A3B emplea una tabla PLE de 160.003.584 x 128 en BF16 que se lee de forma perezosa desde RAM/NVMe sin ocupar VRAM. Cuantizarla a 3 bits (IQ3_XXS) reduce el espacio en disco pero introduce deriva medible (+0,0158 KLD), mientras que mantenerla en BF16 cuesta 38,15 GiB de disco y trafico NVMe. DF11 comprime el exponente redundante de cada peso BF16 con un codigo Huffman canonico de 4 flujos y longitud limitada (L_max = 11), preservando signo y mantisa de forma literal, con decodificacion O(1) por fila desde mmap.
+El problema que resuelve es el coste en disco y en tráfico de lectura NVMe de mantener una tabla PLE grande en BF16 sin cuantizar. Aplicar cuantización agresiva (por ejemplo `IQ3_XXS`) reduce el tamaño pero introduce deriva medible en el embedding (`+0,0158` de KLD); mantener BF16 crudo preserva la precisión exacta pero ocupa 38,15 GiB. DF11 comprime el exponente redundante de cada BF16 mediante Huffman canónico de cuatro flujos y reduce el fichero a 27,32 GiB (-28,38 %, -10,83 GiB) con reconstrucción bit a bit idéntica sobre los 20.480.458.752 pesos.
 
-Es relevante porque permite combinar precision BF16 exacta en los embeddings con un nucleo cuantizado a 3 bits del modelo, ahorrando 10,83 GiB en SSD y 0 MiB de VRAM adicional, con un coste de CPU de aproximadamente 0,63 us por fila en cache caliente.
+La relevancia en el momento actual se debe a que permite combinar un núcleo Qwen4-35B-A3B cuantizado a 3 bits con una tabla PLE en precisión BF16 completa, con 0 MiB de VRAM GPU adicional (la tabla se lee de forma perezosa desde RAM del host vía `mmap`/NVMe) y un coste de decodificación de aproximadamente 0,63 µs por fila en caché caliente. El repo no registra descargas ni likes en el momento de la consulta y fue creado el 2026-12-15.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sidecar de tabla de embeddings por capa (PLE) para Qwen4-35B-A3B; no es un modelo completo |
-| Parametros totales | 20.480.458.752 pesos BF16 en la tabla `per_layer_token_embd.weight` (160.003.584 x 128) |
-| Parametros activos | No aplica (no es MoE; el modelo base Qwen4-35B-A3B si lo es, pero este fichero no) |
-| Longitud de contexto | No disponible (depende del modelo base y del motor; el ejemplo de uso indica `-c 131072`) |
-| Tipos de cuantizacion | DF11 (DFloat11) sin perdida sobre BF16; formato `ARIFIDF1` v1 con `u8_slens=1` |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Fichero `.df11` (sidecar binario) compatible con llama.cpp; no es safetensors ni GGUF |
+| Arquitectura | No aplica: artefacto de compresión de pesos (sidecar PLE) para un transformer MoE; DFloat11 con Huffman canónico de 4 flujos (L_max = 11, LUT L1 de 4 KiB) sobre exponentes BF16 |
+| Parametros totales | No disponible para el modelo base en la información proporcionada; el sidecar cubre 20.480.458.752 pesos (160.003.584 filas x 128 columnas) |
+| Parametros activos | No disponible (el nombre "A3B" sugiere un MoE con ~3B activos, pero no se confirma en los datos) |
+| Longitud de contexto | No disponible en la información del modelo; el ejemplo de lanzamiento usa `-c 131072` |
+| Tipos de cuantizacion | No aplica al sidecar (es sin pérdida, 0 bits de error); el núcleo Qwen4-35B-A3B se distribuye en GGUF como `Q3_K_S`, `UD-IQ3_S`, `IQ3_XXS`, entre otros. Alternativas PLE: `Q8_0` (20,27 GiB) e `IQ3_XXS` (~10,7 GiB) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (pesos del modelo base); el motor y los conversores de Arifi Labs se rigen por MITNC-1.0 |
+| Formato de pesos | DF11 (`ARIFIDF1` v1, `u8_slens=1`), fichero `Qwen4-35B-A3B-PLE-BF16.df11` de 27,32 GiB; el modelo base en GGUF |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado, sino un artefacto de compresion. El objeto comprimido es la tabla `per_layer_token_embd.weight` de Qwen4-35B-A3B, de forma [160003584, 128] en BF16. DF11 adapta DFloat11 (arXiv:2504.11651) al acceso aleatorio por filas de tablas PLE cargadas de forma perezosa desde host: el exponente de 8 bits de cada peso BF16 (entropia Shannon de 2,55 bits/parametro) se codifica con un codigo Huffman canonico de 4 flujos con longitud limitada (L_max = 11) y una LUT de decodificacion L1 de 4 KiB; el bit de signo y la mantisa de 7 bits se conservan literalmente.
+El objeto empaquetado es la tabla `per_layer_token_embd.weight` de Qwen4-35B-A3B, con forma `[160003584, 128]` en BF16, que el motor lee de forma perezosa fila a fila desde la RAM del host o NVMe sin ocupar VRAM. DFloat11 adapta la compresión de exponentes descrita en el artículo arXiv:2504.11651 a un acceso aleatorio por filas: el exponente redundante de 8 bits de cada valor BF16 (2,55 bits/parámetro de entropía de Shannon según la documentación) se codifica con un código Huffman canónico de longitud limitada en cuatro flujos, mientras que el bit de signo y la mantisa de 7 bits se conservan literalmente. Cada fila se decodifica de forma independiente en tiempo O(1) desde `mmap`/NVMe.
 
-El resultado verificado es de 0 bits erroneos en 20.480.458.752 pesos, es decir, reconstruccion matematicamente identica al BF16 original (0,0000 KLD). La codificacion se realiza en streaming con memoria acotada (menos de 256 MiB de RAM) y la verificacion bit a bit en aproximadamente 60 MiB de RAM; con 24 hilos, la codificacion tarda 71,01 s y la verificacion 35,32 s. No hay datos de entrenamiento, RLHF ni DPO porque no es un modelo generativo.
+No se trata de un proceso de entrenamiento ni de fine-tuning: el sidecar se genera de forma determinista a partir del shard BF16 original (`unsloth/Qwen4-35B-A3B-GGUF`, `Qwen4-35B-A3B-BF16-00003-of-00003.gguf`). El proceso de codificación con 24 hilos tarda 71,01 s y la verificación bit a bit 35,32 s, con un uso de RAM acotado en streaming de aproximadamente 60 MiB. No se dispone de información sobre la arquitectura interna del modelo base, la composición del dataset de entrenamiento ni el uso de RLHF o DPO, porque la información proporcionada solo documenta el sidecar.
+
+Métricas verificadas del artefacto:
+
+| Métrica | BF16 PLE en bruto | Sidecar DF11 |
+|---|---|---|
+| Tamaño en disco | 39.063,38 MiB (38,15 GiB) | 27.977,61 MiB (27,32 GiB), -28,38 % |
+| Error de reconstrucción | 0 bits (referencia) | 0 bits discrepantes en 20.480.458.752 pesos (0,0000 KLD) |
+| VRAM GPU extra | 0 MiB | 0 MiB |
+| Coste de decodificación CPU | memcpy directo | ~0,63 µs/fila en caché caliente (3,26 GB/s, 1 núcleo F32) |
+| Tiempo de codificación / verificación (24 hilos) | - | 71,01 s / 35,32 s |
 
 ## Capacidades
 
-- Proporciona la tabla de embeddings por capa de Qwen4-35B-A3B en precision BF16 exacta, sin cuantizacion con perdida.
-- Decodificacion por fila en tiempo O(1) directamente desde mmap o NVMe, con 0 MiB de VRAM adicional.
-- Compatible con cualquier nucleo GGUF de Qwen4-35B-A3B (por ejemplo D-Q3_K_S, UD-IQ3_S) y con cualquier drafter (DFlash2, D-MTP o Plain).
-- Integracion con ArifiLabs/llama.cpp (v1.2.8-dev, commit 98ce60c571 o posterior) mediante la opcion `--ple-df11`, sin variables de entorno.
-- Incluye herramienta Python de referencia (`df11_ple_codec.py`) para codificar, decodificar y verificar.
-- Incluye sumas de comprobacion SHA-256 (`SHA256SUMS.txt`).
-- No ofrece generacion de texto, razonamiento, codigo, vision ni tool calling por si mismo: esas capacidades dependen del modelo base Qwen4-35B-A3B y del motor.
+- Sustitución sin pérdida de la tabla PLE BF16 del modelo Qwen4-35B-A3B dentro de una pila GGUF cuantizada a 3 bits, preservando la precisión exacta de los embeddings (0 bits de error, 0,0000 KLD).
+- Acceso aleatorio perezoso por filas (`O(1)`) desde `mmap`/NVMe, sin asignar VRAM GPU a la tabla.
+- Compatibilidad con cualquier GGUF base de Qwen4-35B-A3B (por ejemplo `dondon-Q3_K_S` o `UD-IQ3_S`) y con cualquier drafter (`DFlash2`, `D-MTP` o `Plain`) para decodificación especulativa.
+- Codificación y decodificación deterministas y reproducibles bit a bit: la herramienta `llama-df11` permite inspeccionar la entropía de exponentes, codificar, verificar y hacer bench; se incluye un codec Python de referencia (`df11_ple_codec.py`).
+- Verificación de integridad mediante `SHA256SUMS.txt`.
+- No es un modelo autónomo: no genera texto por sí mismo; requiere `ArifiLabs/llama.cpp` `v1.2.8-dev+` (versión recomendada `v1.3.0-b13203`) con soporte portable Vulkan/CPU.
+- Capacidades de generación, razonamiento, código, visión o tool calling dependen exclusivamente del modelo base Qwen4-35B-A3B; no se detallan en la información disponible.
+
+Ejemplo de lanzamiento documentado:
+
+```bash
+llama-server \
+  -m Qwen4-35B-A3B-dondon-Q3_K_S.gguf \
+  --ple-df11 Qwen4-35B-A3B-PLE-BF16.df11 \
+  -md dflash2-Qwen4-35B-A3B-Q8_0.gguf \
+  -ngl 999 -fa on -c 131072 --kv-tail 256
+```
 
 ## Casos de uso
 
-- Despliegue de Qwen4-35B-A3B con precision exacta en embeddings: usar `--ple-df11` junto a un nucleo cuantizado a 3 bits permite mantener la tabla PLE en BF16 sin perdida mientras el resto del modelo ocupa mucho menos espacio, evitando la deriva de +0,0158 KLD que introduce IQ3_XXS.
-- Servidores con almacenamiento limitado: ahorra 10,83 GiB en SSD frente al shard PLE en BF16 bruto (27,32 GiB frente a 38,15 GiB), util en estaciones de trabajo con NVMe de capacidad ajustada.
-- Inferencia en GPUs de consumo: el sidecar se lee de forma perezosa desde host con 0 MiB de VRAM adicional, por lo que no reduce el presupuesto de VRAM disponible para el nucleo del modelo y el contexto KV.
-- Pipelines de evaluacion reproducibles: el repositorio incluye codificador, verificador y sumas SHA-256, lo que permite reconstruir bit a bit el sidecar desde el shard BF16 de unsloth y auditar la integridad en entornos de CI.
-- Investigacion sobre compresion sin perdida: DF11 sirve como caso practico de compresion Huffman de exponentes BF16 aplicada a tablas de embeddings de acceso aleatorio, con metricas de coste de decodificacion (aproximadamente 0,63 us por fila, 3,26 GB/s en un nucleo en F32).
-- Comparativas de calidad de cuantizacion: permite aislar el efecto de la cuantizacion del nucleo (3 bits) manteniendo los embeddings en BF16 exacto, de modo que las diferencias observadas en KLD o perplejidad se atribuyan al nucleo y no a la tabla PLE.
-- Entornos sin GPU dedicada con Vulkan/CPU: el motor ArifiLabs/llama.cpp es portable Vulkan/CPU, y el coste de decodificacion Huffman (aproximadamente 1% de CPU por token) queda oculto tras el calculo en GPU cuando esta existe.
+- Despliegue de Qwen4-35B-A3B cuantizado a 3 bits en equipos con almacenamiento NVMe limitado: el sidecar ahorra 10,83 GiB frente al shard PLE BF16 en bruto, manteniendo la tabla PLE en precisión completa para no degradar la calidad de las representaciones de token.
+- Inferencia en estaciones de trabajo con GPU de consumo: como la tabla PLE se lee de forma perezosa desde RAM del host con 0 MiB de VRAM GPU, el presupuesto de memoria gráfica se dedica íntegramente al núcleo cuantizado y a la caché KV (`-c 131072 --kv-tail 256`).
+- Evaluación de la deriva de cuantización en tablas de embeddings: siendo un artefacto sin pérdida (0 bits de error, 0,0000 KLD), sirve de referencia para medir el efecto de sustituir PLE por `Q8_0` (20,27 GiB) o `IQ3_XXS` (~10,7 GiB).
+- Decodificación especulativa con contexto largo: el sidecar se combina con drafters `DFlash2`, `D-MTP` o `Plain`, y la lectura perezosa de filas permite operar con ventanas muy amplias sin penalizar la VRAM con la tabla de embeddings.
+- Reproducción y auditoría de artefactos de compresión: el repo incluye codec Python y sumas SHA-256, lo que permite verificar de forma independiente que cada peso reconstruido coincide bit a bit con el shard BF16 de origen.
+- Servidor local multiusuario con Vulkan o CPU: el motor `llama.cpp` de Arifi Labs es portable en Vulkan/CPU, y el coste de decodificación por fila (~0,63 µs en caché caliente, ~1 % de sobrecarga de CPU por token según la documentación) queda oculto tras el cómputo en GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad del modelo en la informacion disponible. Los datos verificados que si aparecen en la model card son de compresion y rendimiento del sidecar:
+No se han publicado resultados de benchmarks de calidad del modelo en la información disponible (MMLU, HumanEval, GSM8K, etc.). Las únicas métricas documentadas son las de compresión y verificación del sidecar:
 
-| Metrica | BF16 PLE bruto | Sidecar DF11 | Diferencia |
-|---|---:|---:|---:|
-| Tamano en disco | 39.063,38 MiB (38,15 GiB) | 27.977,61 MiB (27,32 GiB) | -28,38% (-10,83 GiB) |
-| Error de reconstruccion | 0 bits (referencia) | 0 bits erroneos en 20.480.458.752 pesos | Sin perdida (0,0000 KLD) |
-| VRAM adicional | 0 MiB | 0 MiB | +0,0 MiB |
-| Coste de decodificacion CPU | memcpy bruto | ~0,63 us/fila en cache caliente (3,26 GB/s, 1 nucleo F32) | Aproximadamente 1% de CPU por token |
-| Tiempo de codificacion / verificacion (24 hilos) | - | 71,01 s / 35,32 s | RAM acotada (~60 MiB) |
+| Métrica | Valor |
+|---|---|
+| Error de reconstrucción | 0 bits discrepantes en 20.480.458.752 pesos (0,0000 KLD) |
+| Reducción de tamaño | -28,38 % (-10,83 GiB) frente a BF16 PLE en bruto |
+| VRAM GPU adicional | 0 MiB |
+| Decodificación de fila en caché caliente | ~0,63 µs/fila (3,26 GB/s, 1 núcleo, F32) |
+| Codificación (24 hilos) | 71,01 s |
+| Verificación bit a bit (24 hilos) | 35,32 s |
+| RAM requerida en streaming | ~60 MiB |
+| Deriva de cuantización de referencia | `+0,0158` KLD con PLE `IQ3_XXS` (valor que DF11 evita) |
 
 ## Requisitos de hardware
 
-- VRAM adicional para el sidecar: 0 MiB; la tabla se lee de forma perezosa desde RAM o NVMe mediante mmap.
-- Almacenamiento: 27,32 GiB para el fichero `.df11`, mas el espacio del nucleo GGUF de Qwen4-35B-A3B y del drafter si se usa.
-- RAM: la codificacion y la verificacion en streaming usan menos de 256 MiB y aproximadamente 60 MiB respectivamente; la inferencia depende del nucleo y del contexto KV.
-- GPU: no se especifican modelos recomendados en la informacion disponible; el motor ArifiLabs/llama.cpp es portable Vulkan/CPU y el ejemplo de uso emplea `-ngl 999 -fa on`.
-- Despliegue: ArifiLabs/llama.cpp v1.2.8-dev (commit 98ce60c571 o posterior) con `llama-server`, `--ple-df11`, `-md` para el drafter, `-c 131072` y `--kv-tail 256` en el ejemplo. No se indica compatibilidad con vLLM, Ollama o TGI.
-- Throughput y latencia del modelo completo: no disponibles; solo se documenta el coste de decodificacion por fila del sidecar (aproximadamente 0,63 us en cache caliente).
+- VRAM GPU añadida por el sidecar: 0 MiB (la tabla PLE se lee de la RAM del host o NVMe mediante `mmap` perezoso).
+- Almacenamiento: 27,32 GiB para el fichero `.df11`, más el GGUF base cuantizado a 3 bits y el drafter si se usa decodificación especulativa. Frente al shard BF16 en bruto se ahorran 10,83 GiB; frente a `Q8_0` PLE (20,27 GiB) ocupa 7,05 GiB más, y frente a `IQ3_XXS` (~10,7 GiB) ocupa 16,62 GiB más.
+- RAM del host: streaming con aproximadamente 60 MiB durante la codificación y verificación; en inferencia depende del tamaño de las filas mapeadas y de la caché del sistema operativo (el coste de decodificación medido, 0,63 µs/fila, corresponde a caché caliente).
+- GPU no especificadas por el autor: la documentación solo indica que el motor tiene backend portable Vulkan/CPU y recomienda `-ngl 999`. No se citan modelos concretos (A100, H100, RTX 4090) ni estimaciones de VRAM total para el modelo base.
+- Despliegue: `ArifiLabs/llama.cpp` `v1.3.0-b13203` o superior (`v1.2.8+`), con `llama-server` y la bandera `--ple-df11`. No se documenta compatibilidad con vLLM, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras de tokens por segundo; el único dato de coste es el de decodificación de fila PLE (~0,63 µs/fila; ~1 % de sobrecarga de CPU por token, oculta tras el cómputo en GPU).
+- Compatibilidad de banderas: hay que pasar `--ple-df11` o un fichero `--shard` PLE, nunca ambos.
 
 ## Comparativa con modelos similares
 
-La comparativa relevante es entre variantes del shard PLE de Qwen4-35B-A3B, segun la propia model card:
+No se dispone de datos del modelo base ni de alternativas comparables en la información proporcionada. La única comparación documentada es entre variantes del propio shard PLE de Qwen4-35B-A3B:
 
-| Variante PLE | Tamano en disco | Precision | Perdida | Uso recomendado |
-|---|---:|---|---|---|
-| BF16 bruto | 38,15 GiB | BF16 exacta | 0 KLD | Referencia sin compresion |
-| DF11 (este repo) | 27,32 GiB | BF16 exacta | 0,0000 KLD | Maxima exactitud con -10,83 GiB |
-| Q8_0 (`--shard`) | 20,27 GiB | 8 bits | Practicamente sin perdida | Menor huella en SSD |
-| IQ3_XXS (`--shard`) | ~10,7 GiB | 3 bits | +0,0158 KLD | Portatiles con poco almacenamiento |
+| Variante PLE | Tamaño en disco | Precisión | Nota |
+|---|---:|---|---|
+| BF16 en bruto | 38,15 GiB | Exacta (referencia) | Máximo tamaño y tráfico NVMe |
+| DF11 BF16 (este repo) | 27,32 GiB | Sin pérdida (0 bits de error, 0,0000 KLD) | -10,83 GiB, 0 MiB VRAM GPU |
+| `Q8_0` PLE (`--shard`) | 20,27 GiB | Prácticamente sin pérdida (-0,0158 KLD recuperados frente a PLE de 3 bits) | Menor huella en disco |
+| `IQ3_XXS` PLE (`--shard`) | ~10,7 GiB | Con pérdida (+0,0158 KLD) | Huella mínima para portátiles con poco almacenamiento |
 
-No se dispone de comparativa con otros modelos de la misma categoria en la informacion proporcionada.
+Frente a modelos completos de categoría similar (mismo tamaño o tarea): no disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el nucleo GGUF de Qwen4-35B-A3B y el motor ArifiLabs/llama.cpp no genera texto ni ejecuta tareas.
-- Requiere una version concreta del motor (v1.2.8-dev, commit 98ce60c571 o posterior); no se documenta compatibilidad con llama.cpp upstream, vLLM, Ollama ni TGI.
-- `--ple-df11` y `--shard` son mutuamente excluyentes: no se pueden pasar ambos ficheros PLE a la vez.
-- El sidecar es mas grande que las alternativas con perdida (27,32 GiB frente a 20,27 GiB en Q8_0 y aproximadamente 10,7 GiB en IQ3_XXS); la ganancia solo se justifica si se necesita exactitud BF16 en los embeddings.
-- La decodificacion Huffman anade aproximadamente un 1% de coste de CPU por token, oculto tras el calculo en GPU pero perceptible en despliegues solo CPU.
-- El acceso perezoso depende de RAM o NVMe: en almacenamiento lento el rendimiento puede degradarse respecto a cache caliente.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion propios, ya que el artefacto no genera contenido; esos aspectos dependen del modelo base Qwen4-35B-A3B.
-- Licencia Apache-2.0 heredada del modelo base; no se indican restricciones adicionales para uso comercial en la informacion disponible.
+- Solo es apto con `ArifiLabs/llama.cpp` `v1.2.8+` (recomendado `v1.3.0-b13203`); no funciona con `llama.cpp` upstream, vLLM, Ollama ni TGI según la documentación.
+- Incompatibilidad de bandera: no se puede combinar `--ple-df11` con un fichero `--shard` PLE.
+- Ocupa 7,05 GiB más que el shard PLE `Q8_0` y 16,62 GiB más que `IQ3_XXS`; en discos muy ajustados la variante `IQ3_XXS` puede ser preferible asumiendo una deriva medible de calidad (`+0,0158` KLD).
+- Depende de lectura aleatoria de filas desde RAM o NVMe: en almacenamiento lento o con caché fría, la latencia de decodificación puede degradarse respecto al valor medido en caché caliente (~0,63 µs/fila).
+- Licencia dual: los pesos heredan Apache-2.0 del modelo base Qwen4-35B-A3B; el motor, conversores, benchmarks y documentación de Arifi Labs se rigen por MITNC-1.0, cuyos términos concretos (restricciones de uso comercial) no se detallan en la información disponible y conviene revisar antes de un despliegue en producción.
+- No hay resultados de benchmarks de calidad del modelo base en la información suministrada, ni datos sobre idiomas soportados, sesgos o riesgo de alucinación; estas limitaciones deben evaluarse sobre Qwen4-35B-A3B.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria pública del artefacto más allá de las verificaciones bit a bit y los checksums SHA-256 incluidos por el autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ArifiLabs/Qwen4-35B-A3B-PLE-DF11
+- Modelo en Hugging Face: https://huggingface.co/ArifiLabs/Qwen4-35B-A3B-PLE-DF11
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Shard BF16 de origen (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Paper de DFloat11: https://arxiv.org/abs/2504.11651
-- Motor llama.cpp de ArifiLabs: https://github.com/ArifiLabs/llama.cpp
+- Shard BF16 de origen: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Artículo DFloat11: https://arxiv.org/abs/2504.11651
+- Motor llama.cpp de Arifi Labs: https://github.com/ArifiLabs/llama.cpp
+- Release del motor: https://github.com/ArifiLabs/llama.cpp/releases/tag/v1.3.0-b13203
 - Benchmarks interactivos: https://arifilabs.com/llama-cpp/

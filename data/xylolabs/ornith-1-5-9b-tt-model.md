@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Ornith-1.5-9B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de lenguaje ornith-ai/Ornith-1.5-9B sobre hardware Tenstorrent Blackhole (un chip P150 con 32 GB de GDDR6), sirviéndolo mediante un servidor HTTP compatible con la API de OpenAI. No es un modelo entrenado desde cero, sino un artefacto de inferencia que empaqueta pesos cuantizados en formato bfp4 (bloque de punto flotante de 4 bits empaquetado) junto con scripts de instalación, kernels Tensix y configuración para `tt-model-manager`.
+Ornith-1.5-9B-tt-model es un paquete de despliegue listo para ejecutar el modelo Ornith-1.5-9B (desarrollado por ornith-ai) sobre hardware Tenstorrent Blackhole, publicado por Xylolabs. No es un entrenamiento nuevo, sino un artefacto de inferencia: agrupa scripts, servidor compatible con OpenAI y pesos cuantizados en formato bfp4 empaquetado que se cargan desde un repositorio complementario (Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix, commit b0c2a7070b5e, 9,65 GB).
 
-El interés técnico reside en que demuestra la ejecución de un transformer de aproximadamente 9.000 millones de parámetros sobre aceleradores no convencionales (arquitectura Tensix de Tenstorrent), con pesos que ocupan 9,65 GB en `bfp4-packed/` y un stack que combina `ttnn==0.83.0`, `tensix-runner` y `tensix-kernels`. El repositorio incluye perfiles de rendimiento medidos para configuraciones de 1, 2 y 4 chips (p150, p300 y p300x2).
+Resuelve un problema concreto: la mayoría de los modelos de 9B se distribuyen para GPU NVIDIA o Apple Silicon, y no existe un camino sencillo para ejecutarlos en aceleradores Tensix. Este bundle lo permite mediante tensix-runner y tensix-kernels fijados a commits en install.sh, sobre ttnn 0.83.0, exponiendo un servidor HTTP compatible con OpenAI y utilizando tt-model-manager para gestionar descarga, arranque, verificación y parada del servicio.
 
-La relevancia actual es acotada pero específica: sirve como referencia para quienes evalúan alternativas de hardware de inferencia fuera del ecosistema NVIDIA, y para equipos que quieran desplegar un modelo de 9B en una TT-QuietBox 2 con un consumo medido de 77,7 W a 131,7 W según la configuración. El modelo base se distribuye bajo licencia MIT, y los scripts del bundle bajo Apache-2.0.
+Es relevante porque documenta rendimiento medido en placas Blackhole P150/P300 y TT-QuietBox 2 con telemetría hwmon a 4 Hz, lo que permite evaluar la viabilidad de inferencia local alternativa a GPU con cifras reales de TTFT, tokens por segundo y vatios por token. El modelo subyacente tiene 9B de parámetros, licencia MIT y contexto por defecto de 4.224 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base ornith-ai/Ornith-1.5-9B); detalles internos no disponibles |
-| Parametros totales | 9B (según el nombre del modelo base; recuento exacto no disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4.224 tokens por defecto en la configuración de servicio |
-| Tipos de cuantizacion | bfp4 (bfp4-packed, bloques de punto flotante de 4 bits) |
+| Arquitectura | transformer (no se detallan capas ni dimensiones en la informacion disponible; los perfiles mencionan d4096) |
+| Parametros totales | 9B (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4.224 tokens por defecto (max_num_seqs: 1, un solo usuario) |
+| Tipos de cuantizacion | bfp4 empaquetado (bfp4-packed) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos); Apache-2.0 (scripts del bundle y servidor) |
-| Formato de pesos | bfp4-packed (9,65 GB), cargados desde Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix (commit `b0c2a7070b5e`) |
+| Licencia | MIT para los pesos; Apache-2.0 para scripts y servidor del bundle |
+| Formato de pesos | safetensors del modelo base convertidos a bfp4-packed en Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix (9,65 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no documenta la arquitectura interna del modelo base más allá de su naturaleza de transformer de 9B para generación de texto. Lo que sí detalla es la pila de ejecución: `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`, con pesos cuantizados a bfp4 empaquetado (9,65 GB) y compilación de kernels TT-NN por longitud de prompt en `.tt-cache` durante el primer arranque.
+La arquitectura subyacente es la de ornith-ai/Ornith-1.5-9B, un transformer de 9B de parámetros del que no se publica en la información disponible el número de capas, las dimensiones internas ni la composición del dataset de entrenamiento. Los perfiles de rendimiento del bundle indican una dimensión de modelo de 4096 (columna d4096), coherente con un transformer de tamaño medio.
 
-No se proporciona información sobre el dataset de entrenamiento, el número de tokens, ni si hubo etapas de RLHF o DPO. Tampoco se mencionan innovaciones como decodificación especulativa o atención lineal; de hecho, las mediciones indican "plain decode without MTP" (decodificación simple sin multi-token prediction). El soporte de tool calling se verifica mediante el comando `tt-model check --tools`, pero no se detalla el mecanismo.
+La innovación relevante de este paquete no está en el entrenamiento sino en la adaptación a hardware: los pesos se almacenan en un formato bfp4 empaquetado (bloque de punto flotante de 4 bits) que se ajusta a la memoria de un chip Blackhole de 32 GB GDDR6, y se ejecutan con kernels tensix personalizados de Xylolabs. No se documentan etapas de RLHF, DPO ni decodificación especulativa; la inferencia se mide en modo decode simple sin MTP.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas (idiomas exactos no disponibles).
-- Soporte de tool calling / function calling, verificable con `tt-model check --tools`.
-- Servidor HTTP compatible con la API de OpenAI, lo que facilita la integración con clientes existentes.
-- Ejecución en hardware Tenstorrent Blackhole (P150, p300, p300x2) mediante `tt-model-manager`.
-- Modo de servicio de un solo usuario (`max_num_seqs: 1`).
-- Capacidades de razonamiento, código o matemáticas: no documentadas en la información disponible.
+- Generación de texto en inglés y otros idiomas: no se especifica la cobertura idiomática del modelo base en la información disponible.
+- Tool calling / function calling: soportado y verificable mediante el comando `tt-model check --tools` incluido en el flujo de arranque.
+- Servidor HTTP compatible con OpenAI: permite integrar el modelo con clientes que hablan la API de OpenAI sin adaptadores adicionales.
+- Agentes y razonamiento multi-paso: el soporte de herramientas lo habilita, aunque con restricción de concurrencia (max_num_seqs: 1).
+- Ejecución en acelerador Tensix: primera ruta documentada para correr este modelo concreto sobre Blackhole P150/P300.
+- Modo thinking: no disponible (no se referencia en la información proporcionada).
 
 ## Casos de uso
 
-- Inferencia local en hardware Tenstorrent: desplegar un modelo de 9B en una TT-QuietBox 2 (Blackhole p300c, 180 W TDP) usando `tt-model serve`, útil para laboratorios que evalúan aceleradores alternativos a NVIDIA con un consumo medido de 131,7 W en configuración de 2 chips.
-- Servicio compatible con OpenAI para prototipos: el servidor HTTP expone una API compatible, de modo que aplicaciones existentes pueden apuntar a `http://localhost:20000` sin cambiar el cliente.
-- Evaluación de cuantización bfp4: comparar la calidad y el rendimiento de pesos bfp4-packed frente a otras precisiones en un modelo de 9B, con métricas de TTFT y throughput publicadas.
-- Automatización con tool calling: usar `tt-model check --tools` y el soporte de function calling para integrar el modelo en flujos de agentes simples de un solo usuario.
-- Benchmarking de escalado multi-chip: los perfiles p150, p300 y p300x2 permiten medir el escalado de throughput (58,05 a 119,62 tokens/s) y TTFT (170,7 a 92,2 ms) al añadir chips.
-- Investigación en compilación de kernels: el mecanismo de compilación de kernels TT-NN por longitud de prompt en `.tt-cache` sirve para estudiar el coste de arranque en pilas de inferencia no convencionales.
+- Atención al cliente automatizada en despliegue local: con 4.224 tokens de contexto y soporte de tool calling, el modelo puede gestionar conversaciones multi-turno en un servidor compatible con OpenAI instalado en un TT-QuietBox 2, evitando el envío de datos a la nube.
+- Asistente interno de código en estación de trabajo con acelerador Tensix: el servidor OpenAI-compatible se conecta a extensiones de editor y ejecuta operaciones de autocompletado o generación de parches sin GPU dedicada.
+- Evaluación de infraestructura Tenstorrent para equipos de investigación: las métricas publicadas (TTFT 170,7 ms a ISL 512/OSL 128 en un P150; 58,05 tokens/s) permiten decidir si el hardware cumple un SLA concreto antes de comprar.
+- Prototipado de agentes con herramientas en entornos aislados: el flujo `tt-model pull --with-weights`, `serve` y `check --tools` permite validar un agente end-to-end en un chip, sin exponer la red.
+- Inferencia de un solo usuario con alto rendimiento por vatio: el consumo medido es de 1,246 J/token en p150 y 1,807 J/token en una configuración de cuatro chips; útil en instalaciones con presupuesto térmico estricto (180 W TDP en QuietBox 2).
+- Generación offline por lotes de baja concurrencia: para procesar documentos secuencialmente con `max_num_seqs: 1` en un servidor local, con la ventaja de que los kernels se compilan una sola vez por longitud de prompt y se cachean en `.tt-cache`.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados en la model card (medidos en Blackhole p300c, TT-QuietBox 2, 180 W TDP, batch 1, decodificación simple sin MTP, ttnn 0.83.0, telemetría hwmon a 4 Hz):
-
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/token | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | p150 | 512 | 128 | 1 | 170,7 | 2.999,1 | 58,05 | 77,7 | 1,246 | 1 chip bfp4-packed (d4096: 55,41) |
 | p300 | 512 | 128 | 1 | 175,3 | 2.920,0 | 77,74 | 131,7 | 1,485 | 2 chips bfp4-packed (d4096: 77,68) |
 | p300x2 | 512 | 128 | 1 | 92,2 | 5.554,3 | 119,62 | 236,2 | 1,807 | 4 chips bfp4-packed (d4096: 118,19) |
 
+Mediciones realizadas en Blackhole p300c (TT-QuietBox 2, 180 W TDP) con batch 1, decode simple sin MTP, ttnn 0.83.0 y telemetría hwmon a 4 Hz.
+
 No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: los pesos bfp4-packed ocupan 9,65 GB; el chip Blackhole P150 dispone de 32 GB de GDDR6.
-- GPU/acelerador recomendado: un chip Tenstorrent Blackhole (P150) como mínimo; configuraciones validadas de 1, 2 y 4 chips (p150, p300, p300x2).
-- No cabe en GPU consumer NVIDIA: el artefacto está específicamente compilado para Tensix/Blackhole y no incluye pesos GGUF ni safetensors para CUDA.
-- Sistema operativo: Linux x86_64.
-- Requisitos de software: TT-KMD >= 2.11, `ttnn==0.83.0`, SFPI 7.96.0 (instalado por `install.sh` en el venv del bundle) y `tt-model-manager`.
-- Despliegue: `tt-model pull Xylolabs/Ornith-1.5-9B-tt-model --with-weights` y `tt-model serve Xylolabs/Ornith-1.5-9B-tt-model --port 20000`. No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones para este artefacto (la etiqueta `vllm` aparece en los tags, pero el servidor documentado es el de `tt-model`).
-- Latencia y throughput: TTFT de 170,7 ms (p150), 175,3 ms (p300) y 92,2 ms (p300x2); generación de 58,05, 77,74 y 119,62 tokens/s respectivamente; consumo de 77,7, 131,7 y 236,2 W; eficiencia de 1,246, 1,485 y 1,807 J/token.
+- VRAM/unificada: 1 chip Tenstorrent Blackhole con 32 GB GDDR6; el bloque de pesos bfp4 empaquetado ocupa 9,65 GB.
+- GPU/aceleradores compatibles: Blackhole P150 (un chip), P300 (dos chips) y configuraciones de cuatro chips (p300x2 en TT-QuietBox 2). No compatible con NVIDIA ni AMD según la información disponible.
+- Cabe en GPU de consumo: no aplica; requiere hardware Tenstorrent Blackhole.
+- Requisitos de sistema: Linux x86_64, TT-KMD >= 2.11, ttnn 0.83.0, SFPI 7.96.0 (se instala en el venv del bundle si falta) y tt-model-manager.
+- Despliegue: tensix-runner y tensix-kernels con commits fijados en install.sh; servidor HTTP compatible con OpenAI en el puerto 20000; gestión mediante `tt-model pull`, `serve`, `check` y `stop`.
+- Latencia y throughput: TTFT entre 92,2 ms y 175,3 ms según configuración con ISL 512/OSL 128; generación de 58,05 a 119,62 tokens/s; consumo de 77,7 a 236,2 W.
+- Compilación inicial: el primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que añade latencia de preparación no incluida en las cifras de régimen estable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ornith-1.5-9B-tt-model | 9B | 4.224 tokens (por defecto) | Tenstorrent Blackhole (1-4 chips) | MIT (pesos) / Apache-2.0 (scripts) | Hugging Face, 0 descargas, 0 likes |
-| ornith-ai/Ornith-1.5-9B | 9B | no disponible | Genérico (según model card del base) | MIT | Hugging Face (modelo base) |
-| Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix | 9B | no disponible | Tenstorrent (pesos bfp4) | MIT | Hugging Face (repositorio de pesos) |
+| Criterio | Ornith-1.5-9B-tt-model | Ornith-1.5-9B (modelo base) | Llama 3.1 8B (referencia de categoría, datos no verificados en esta ficha) |
+|---|---|---|---|
+| Parámetros | 9B | 9B | 8B |
+| Contexto | 4.224 tokens (por defecto en el servidor) | no disponible | no disponible en esta ficha |
+| Hardware | Tenstorrent Blackhole (1 chip, 32 GB) | GPU convencional | GPU convencional |
+| Cuantización del artefacto | bfp4-packed (9,65 GB) | no disponible | no disponible |
+| Licencia | MIT (pesos) / Apache-2.0 (scripts) | MIT | no disponible en esta ficha |
+| Throughput documentado | 58,05 tok/s en P150; 119,62 tok/s en p300x2 | no disponible | no disponible en esta ficha |
+| Tool calling | Sí (`tt-model check --tools`) | no disponible | no disponible en esta ficha |
 
-No se dispone de datos de rendimiento de calidad ni de modelos comparables de otros fabricantes en la información proporcionada, por lo que no es posible establecer una comparativa de benchmarks frente a alternativas de la misma categoría.
+La comparativa frente a modelos de 8-9B en GPU no puede cerrarse con datos homogéneos porque la información proporcionada no incluye benchmarks de calidad del modelo base ni cifras de los modelos alternativos. La ventaja específica del bundle es la ruta de despliegue en hardware Tensix, no una mejora del modelo.
 
 ## Limitaciones y advertencias
 
-- Servicio de un solo usuario (`max_num_seqs: 1`): no apto para cargas concurrentes sin rediseño.
-- Contexto por defecto de 4.224 tokens, reducido frente a modelos actuales de 32K o más.
-- El primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que añade latencia inicial y requiere almacenamiento persistente.
-- Requiere Linux x86_64, un chip Tenstorrent Blackhole (32 GB GDDR6) y TT-KMD >= 2.11; no es portable a CUDA ni a CPU.
-- Licencia MIT en los pesos y Apache-2.0 en los scripts: uso comercial permitido, pero el proyecto es una iniciativa comunitaria independiente no afiliada a Tenstorrent Inc.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Idiomas soportados no especificados; no se garantiza cobertura multilingüe.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que no hay evidencia de rendimiento cognitivo del modelo base en este artefacto.
+- Concurrencia estrictamente de un usuario (`max_num_seqs: 1`): no sirve para servicios con tráfico simultáneo sin escalado horizontal por chip.
+- Contexto por defecto de 4.224 tokens, notablemente inferior a los 32K-128K habituales en modelos de 8-9B recientes.
+- Solo Linux x86_64 y chips Blackhole; requiere TT-KMD >= 2.11 y ttnn 0.83.0, lo que limita su uso a infraestructura controlada.
+- El primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`: hay que planificar el tiempo de compilación y el tamaño en disco de la caché.
+- La cuantización bfp4 de 4 bits puede degradar la calidad respecto a los pesos originales en fp16/bf16; no se publican evaluaciones de calidad que lo cuantifiquen.
+- Riesgo de alucinación: no se documentan evaluaciones de fiabilidad ni de sesgos en la información disponible.
+- Idiomas y sesgos del modelo subyacente no documentados; no asumir cobertura multilingüe.
+- Licencia: los pesos mantienen MIT, permisible para uso comercial; los scripts y el servidor del bundle son Apache-2.0. Verificar el cumplimiento de ambas al redistribuir.
+- Proyecto comunitario independiente: no está afiliado ni respaldado por Tenstorrent Inc.; las marcas citadas pertenecen a sus propietarios.
+- Descargas y likes en el repositorio: 0 en el momento de la información; ecosistema y soporte comunitario sin verificar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-tt-model
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Pesos empaquetados: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/eabf478dc37db5707bebb437646cad58eba2d7b6
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/be7b4e29f02362d2dd1900a6bf79036f4742c750
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pesos en formato bfp4-packed: https://huggingface.co/Xylolabs/Ornith-1.5-9B-Tenstorrent-Tensix
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- tt-model-manager (Tenstorrent): https://github.com/tenstorrent/tt-model-manager

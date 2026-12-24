@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "zhoushengzs/Qwen3-VL-4b-sft-clean-recoil",
+  "slug": "zhoushengzs-qwen3-vl-4b-sft-clean-recoil",
+  "author": "zhoushengzs",
+  "url": "https://huggingface.co/zhoushengzs/Qwen3-VL-4b-sft-clean-recoil",
+  "created_at": "2026-12-24T10:03:11.000Z",
+  "updated_at": "2026-12-24T10:18:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_vl",
+    "qwen3-vl",
+    "visual-search",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4437815808,
+  "parameters_human": "4.44B",
+  "storage_bytes": 8887141398,
+  "storage_human": "8.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

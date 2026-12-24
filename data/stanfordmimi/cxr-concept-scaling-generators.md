@@ -2,77 +2,83 @@
 
 ## Resumen
 
-`stanfordmimi/cxr-concept-scaling-generators` es un repositorio de Hugging Face publicado por el usuario `stanfordmimi`, presumiblemente vinculado al laboratorio MIMI (Medical Information and Machine Intelligence) de la Universidad de Stanford. Por el nombre del repositorio, el contenido parece orientado a generadores de conceptos para radiografias de torax (CXR, *chest X-ray*) en el contexto de estudios de *concept scaling*, es decir, la relacion entre la escala del modelo o del conjunto de conceptos clinicos y el rendimiento en tareas de interpretacion radiologica.
+`stanfordmimi/cxr-concept-scaling-generators` es una familia de generadores text-to-image especializados en radiografías de tórax (chest X-ray, CXR), publicada por el grupo Stanford MIMI. El modelo parte de un ajuste fino de `stabilityai/stable-diffusion-3.5-medium` y está orientado al estudio de leyes de escala (scaling laws) de conceptos radiológicos: generar imágenes controladas por conceptos clínicos para analizar cómo varía la fidelidad de la generación según el número de parámetros o datos empleados.
 
-La informacion publica disponible es muy limitada: el repositorio no declara pipeline, no especifica idiomas y no incluye descripcion textual en los metadatos consultados. Ademas, el acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos o artefactos.
+El repositorio no es un modelo aislado, sino un conjunto de generadores con distintos tamaños, empaquetados en formato `diffusers` con pesos `safetensors` y un tamaño total de 129,4 GB. Se distribuye bajo licencia `stabilityai-ai-community` con acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-Por tanto, esta ficha se limita a documentar los metadatos verificables y a marcar explicitamente como "no disponible" cualquier dato tecnico no confirmado. No debe interpretarse como una evaluacion funcional del modelo, ya que no se han podido inspeccionar pesos, configuracion ni model card completa.
+Su relevancia actual es metodológica: proporciona una base reproducible para investigar generación sintética de radiografías de tórax con control de conceptos, un área con aplicaciones en aumento de datos para modelos diagnósticos, privacidad y evaluación de sesgos, aunque con restricciones claras de uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Diffusion transformer (hereda la arquitectura de Stable Diffusion 3.5 Medium, MMDiT) |
+| Parametros totales | No disponible de forma explícita; el modelo base SD 3.5 Medium tiene aproximadamente 2,5 mil millones de parámetros |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de difusión, no de lenguaje; la longitud de prompt depende del text encoder) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | No disponible (los tags no declaran idiomas; los prompts suelen formularse en inglés) |
+| Licencia | `stabilityai-ai-community` (etiqueta `license:other` en Hugging Face) |
+| Formato de pesos | `safetensors`, librería `diffusers` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en los metadatos disponibles. El nombre del repositorio sugiere un trabajo sobre *concept scaling* aplicado a generadores de conceptos en radiografias de torax, posiblemente con modelos generativos multimodales o modelos de lenguaje adaptados a dominios clinicos, pero no se confirma ni la familia de modelos, ni el numero de parametros, ni el volumen de datos de entrenamiento.
+El modelo se construye como un ajuste fino (`finetune`) de `stabilityai/stable-diffusion-3.5-medium`, un modelo de difusión con arquitectura MMDiT (Multimodal Diffusion Transformer) que combina atención sobre tokens de texto y de imagen. El repositorio agrupa varios generadores con escalados distintos de parámetros, coherentemente con su propósito de estudio de leyes de escala.
 
-Tampoco hay datos sobre composicion del dataset, uso de RLHF/DPO, tecnicas de alineacion, ni innovaciones de inferencia (decodificacion especulativa, atencion lineal, etc.). Toda esta seccion queda pendiente de la model card asociada, que no es accesible sin aceptar las condiciones del repositorio.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset de radiografías, ni si se emplearon técnicas de preferencia como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá del ajuste fino sobre SD 3.5 Medium y el control por conceptos radiológicos.
 
 ## Capacidades
 
-- No se dispone de documentacion que confirme capacidades concretas del modelo.
-- Por el nombre del repositorio, es plausible que este orientado a generacion o extraccion de conceptos clinicos en radiografias de torax, pero no esta verificado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo *thinking*, vision o audio: no disponible.
+- Generación text-to-image de radiografías de tórax a partir de prompts descriptivos.
+- Control de conceptos radiológicos (el nombre del repositorio indica condicionamiento por conceptos clínicos).
+- Generación condicionada por prompt textual en inglés, heredada del pipeline de SD 3.5.
+- Integración con la librería `diffusers` para inferencia programática.
+- Estudio experimental de scaling laws: comparación entre generadores de distinto tamaño.
+- No se documentan capacidades de visión, audio, tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Investigacion en *concept scaling* para imagen medica: el repositorio podria emplearse como artefacto de referencia en experimentos que estudien como escala el rendimiento al aumentar el numero de conceptos clinicos anotados o la capacidad del generador. Requiere validacion previa del contenido real del repositorio.
-- Analisis de radiografias de torax en entornos de investigacion: si el modelo genera o etiqueta conceptos CXR, podria usarse para tareas exploratorias de etiquetado asistido, siempre con supervision clinica.
-- Reproducibilidad de estudios academicos: util para replicar resultados de un paper asociado al repositorio, una vez aceptadas las condiciones de acceso.
-- Benchmarking de modelos medicos: podria servir como baseline en comparaciones de generadores de conceptos, sujeto a la disponibilidad de la model card y de los pesos.
-- Docencia y formacion en IA medica: como ejemplo de artefacto de investigacion en cursos sobre modelos generativos aplicados a radiologia.
-- Prototipado interno en hospitales o grupos de investigacion: para explorar integraciones con sistemas PACS o visores DICOM, unicamente en fases de prueba y con las cautelas regulatorias correspondientes.
-
-En todos los casos, la idoneidad real depende de informacion no disponible en los metadatos publicos.
+- Aumento de datos para modelos de diagnóstico: generar radiografías sintéticas con conceptos controlados para equilibrar clases poco representadas en datasets de entrenamiento, aprovechando el ajuste específico sobre radiografía de tórax.
+- Investigación en scaling laws: comparar generadores de distinto tamaño del repositorio para medir cómo escala la fidelidad de generación con el número de parámetros.
+- Evaluación de sesgos en datos médicos sintéticos: producir radiografías bajo prompts controlados y analizar la distribución de hallazgos generados.
+- Docencia y simulación: crear ejemplos ilustrativos de hallazgos radiológicos para material educativo, siempre que no se usen como diagnóstico.
+- Pruebas de pipelines de visión médica: alimentar sistemas de clasificación o segmentación con imágenes sintéticas para test de estrés antes de usar datos clínicos reales.
+- Investigación en privacidad: estudiar la generación de imágenes que no correspondan a pacientes reales como alternativa a la compartición de datos clínicos.
+- Benchmarking de generadores médicos: usar los pesos como referencia en comparativas de modelos text-to-image ajustados a dominio clínico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, desconocido).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial. Como referencia, un ajuste fino de SD 3.5 Medium (unos 2,5 mil millones de parámetros) requiere típicamente entre 8 y 12 GB de VRAM en fp16 para inferencia, pero el repositorio contiene múltiples generadores y suma 129,4 GB en disco, por lo que el requisito depende del subconjunto que se cargue.
+- GPU recomendadas: no documentadas por el autor. Por tamaño del modelo base, caben en GPU consumer de gama alta (RTX 4090, RTX 3090) y en GPU de datacenter (A100, H100) para lotes mayores.
+- Compatibilidad con GPU consumer: previsiblemente sí para los generadores individuales heredados de SD 3.5 Medium, siempre que se cargue un único subconjunto; no disponible confirmación oficial.
+- Opciones de despliegue: `diffusers` (librería declarada). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables a partir de la informacion proporcionada, y el repositorio no declara categoria, tamano ni tarea concreta que permita establecer una comparacion fiable.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `stanfordmimi/cxr-concept-scaling-generators` | No disponible (base SD 3.5 Medium, ~2,5B) | No aplica | No disponible | `stabilityai-ai-community` | Gated en Hugging Face |
+| `stabilityai/stable-diffusion-3.5-medium` | ~2,5 mil millones | No aplica | No disponible en esta ficha | `stabilityai-ai-community` | Público en Hugging Face |
+| Otros generadores médicos text-to-image | No disponible | No aplica | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre otros generadores de radiografías de tórax comparables en la búsqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar pesos o artefactos, lo que puede limitar la reproducibilidad y el uso en pipelines automatizados.
-- Ausencia de model card publica en los metadatos consultados: no se pueden verificar arquitectura, datos de entrenamiento ni evaluaciones.
-- Ambito medico: cualquier uso en contexto clinico requiere validacion regulatoria y supervision profesional; no debe emplearse como dispositivo medico sin las certificaciones oportunas.
-- Riesgo de sesgo y alucinacion: no evaluable sin documentacion, pero inherente a modelos generativos en dominios clinicos.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero conviene revisar si el repositorio anade condiciones adicionales al ser gated.
-- Idiomas y cobertura linguistica: no disponibles.
-- Sin descargas ni *likes* registrados en el momento de la consulta, lo que sugiere un artefacto de investigacion reciente o de circulacion limitada.
+- Riesgo de alucinación visual: como modelo generativo, puede producir hallazgos radiológicos plausibles pero inexistentes; no debe usarse con fines diagnósticos.
+- Sesgos conocidos: no documentados por el autor; los modelos ajustados sobre datasets médicos suelen heredar sesgos de población y de equipamiento del conjunto de entrenamiento.
+- Limitaciones de idioma: no se declaran idiomas soportados; los prompts se formulan habitualmente en inglés.
+- Restricciones de licencia: licencia `stabilityai-ai-community` con etiqueta `license:other`; es necesario revisar los términos de Stability AI para uso comercial y aceptar las condiciones de acceso en Hugging Face.
+- Acceso restringido (gated): la descarga requiere aceptar condiciones, por lo que no es un modelo de uso inmediato en pipelines automatizados sin gestión previa de credenciales.
+- Tamaño del repositorio: 129,4 GB, lo que exige planificación de almacenamiento y ancho de banda.
+- No apto para producción clínica: no hay validación clínica documentada, ni métricas de fidelidad diagnóstica publicadas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stanfordmimi/cxr-concept-scaling-generators
+- Hugging Face: https://huggingface.co/stanfordmimi/cxr-concept-scaling-generators
+- Modelo base: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium

@@ -2,118 +2,120 @@
 
 ## Resumen
 
-Strelka-V2 es un adaptador LoRA multimodal de tipo "System-One" (modelo de decisión de un solo paso) desarrollado por Roman Khomutov (Winvestor & DSTU) y Artem Parshin (DSTU). Se distribuye como un paquete INT8 por canal de 210,8 MiB que se ejecuta sobre el backbone multimodal `Qwen4-35B-A3B`, estrictamente congelado, con 3B de parámetros activos. Su función no es generar texto libre, sino resolver de forma conjunta un esquema de 4 a 20 preguntas de decisión (clasificación, grounding espacial, seguridad, triaje visual) en un único prefill causal, con `output_tokens = 0`.
+Strelka-V2 es un adaptador ligero de tipo "System-One" publicado por Roman Khomutov (Winvestor & DSTU) y Artem Parshin (DSTU) sobre el modelo multimodal base `Qwen/Qwen4-35B-A3B`, con 35.000 millones de parámetros totales y 3.000 millones activos. No es un modelo autónomo: es un delta LoRA en INT8 por canal más una cabeza `JointSchemaHead` de 6 capas que se ejecuta sobre el backbone congelado y resuelve un esquema completo de entre 4 y 20 preguntas en un único prefill causal, con `output_tokens = 0`.
 
-La relevancia técnica reside en que conserva la compatibilidad bit-exacta con el prefijo y la caché KV de un chat causal estándar (`kjev=0`, 0,000 ms de sobrecoste) y, al mismo tiempo, empaqueta varias preguntas en un solo prefill, lo que reporta aceleraciones de 3,07× a 3,85× frente a prefills separados. El repositorio incluye además un adaptador complementario de grounding espacial (`strelka_v2_box_60m.kjl`, 65,0 MiB) con IoU@50 del 94,0 % y 95,62 % de click accuracy en ScreenSpot-v2.
+Su relevancia está en la eficiencia y en la compatibilidad: el adaptador ocupa 210,8 MiB en formato `.pt` (211,95 MiB en el binario nativo `.sv2`), es unas 340 veces más pequeño que un modelo independiente equivalente, y al usar prefill causal estándar mantiene intacta la compatibilidad con la caché KV de un chat abierto. Según la model card, empaquetar todas las preguntas en un solo prefill ofrece aceleraciones de 3,07x a 3,85x frente a prefills separados, con exactitud en `eval_600` del 92,00 % en INT8 (FP16/BF16) y del 91,83 % en IQ3_XXS de 3 bits servido en una RTX 3090.
 
-El proyecto se publica bajo licencia Apache 2.0, con soporte bilingüe ruso-inglés, y está orientado a cargas de trabajo de computer-use, GUI grounding y decisión calibrada (ECE de 0,018 en INT8) en entornos de producción con una sola GPU.
+El repositorio incluye además un adaptador complementario (`strelka_v2_box_60m.kjl`, 65 MiB) para grounding espacial con cajas de 128 bins, orientado a computer-use y GUI grounding.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA causal (System-One) sobre backbone transformer multimodal Qwen4-35B-A3B congelado, más cabecera `JointSchemaHead` de 6 capas (`2R+4D`, `W=1024`, `16h`, `ff=4096`) |
-| Parametros totales | No disponible para el adaptador (250 deltas LoRA con rango medio 80,29 + 60 deltas 1D FP16 + cabecera); el backbone Qwen4-35B-A3B tiene 35B totales |
-| Parametros activos | 3B (backbone MoE Qwen4-35B-A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 por canal (pesos del adaptador); backbone servido en BF16 o IQ3_XXS de 3 bits; formato FP16 disponible (410,0 MiB) |
+| Arquitectura | Adaptador LoRA causal de tipo System-One (250 deltas LoRA adaptativos por energía, rango medio 80,29, más 60 deltas 1D en FP16) y cabeza `JointSchemaHead` de 6 capas sobre backbone transformer MoE congelado (Qwen4-35B-A3B) |
+| Parametros totales | Backbone: 35B (Qwen4-35B-A3B); adaptador: no disponible en número de parámetros, 210,8 MiB en INT8 |
+| Parametros activos | 3B (backbone MoE); adaptador no disponible |
+| Longitud de contexto | Longitud del backbone `Qwen4-35B-A3B` (no disponible en la información proporcionada); compatible con prefill causal estándar y caché KV de chat abierto (`kjev=0`, 0,000 ms de sobrecarga) |
+| Tipos de cuantizacion | INT8 por canal (producción, 210,8 MiB), FP16 (410 MiB) y cuantización de 3 bits `IQ3_XXS` del backbone para el modo servido en RTX 3090 |
 | Idiomas soportados | Ruso (ru) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.sv2` (binario CUDA nativo para Strata v10), `.pt` (bundle PyTorch INT8), `.kjl` (adaptador KJL v2 para el módulo de grounding) |
+| Formato de pesos | `.pt` (bundle PyTorch INT8), `.sv2` (binario nativo CUDA de Strata v10) y `.kjl` (adaptador complementario de grounding) |
 
 ## Arquitectura y entrenamiento
 
-Strelka-V2 es un adaptador de decisión que no modifica el backbone: opera sobre `Qwen4-35B-A3B` congelado mediante 250 deltas LoRA causales con adaptación energética (rango medio 80,29, que captura el 95 % de la energía) más 60 deltas 1D en FP16 exacto. Sobre esas representaciones se monta una `JointSchemaHead` de 6 capas que resuelve simultáneamente todas las preguntas de un esquema en una única pasada de prefill causal. A diferencia de Strelka-S1-30M, que empleaba atención no causal top-8 y lectura de vector único `h[T-1]`, V2 usa prefill causal estándar al 100 %, lo que permite reutilizar la caché KV de conversaciones abiertas sin penalización.
+El adaptador sustituye el esquema anterior de Strelka-S1-30M (atención top-8 no causal con lectura de vector único `h[T-1]`) por un flujo de prefill causal 100 % estándar. Sobre el backbone multimod以往的 `Qwen4-35B-A3B` congelado se aplican 250 deltas LoRA de rango adaptativo seleccionados por energía (rango medio 80,29, que concentran el 95 % de la energía), 60 deltas 1D exactos en FP16 y una cabeza `JointSchemaHead` de 6 capas con configuración `2R+4D`, ancho 1024, 16 cabezas y feed-forward de 4096, más una temperatura plegada de `s=1,080`. Todo ello resuelve las preguntas del esquema en paralelo dentro del mismo pase de prefill.
 
-El entrenamiento se realizó sobre conjuntos hash-deduplicados contra todas las fuentes de entrenamiento, con evaluación en splits estrictamente held-out. La calibración se ajusta mediante temperatura plegada (`s=1.080`). El repositorio incluye un paper científico en PDF, LaTeX, Markdown y bundle de arXiv. No se detalla en la información disponible el número total de tokens de entrenamiento ni la composición del dataset, ni si se empleó RLHF o DPO.
+La model card documenta explícitamente correcciones de implementación relevantes para la reproducibilidad: aislamiento del scratch de GDN sin estado y permutación de la cabeza V del GDN al cargar de HF `[16,2]` a GGUF `[2,16]` en 150 tensores. Según esas notas, el modo servido en 3 bits `IQ3_XXS` iguala al BF16 de 70 GB con una diferencia de −0,17 pp, sin QAT, un error de calibración `ECE` de 0,0378 en `eval_600` y determinismo bit-exacto en cuatro ejecuciones (`max_diff = 0.000000`). No se detalla la composición del dataset de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO.
+
+El adaptador complementario `strelka_v2_box_60m.kjl` aplica grounding espacial con 128 bins y cuatro aristas (cajas) y se describe con `IoU@50 = 94,0 %`, `ScreenSpot-v2 click = 95,62 %` y `CU-Octopus = 100,0 %`.
 
 ## Capacidades
 
-- Decisión multi-pregunta en un solo prefill: resuelve esquemas de 4 a 20 preguntas de forma conjunta con `output_tokens = 0`.
-- Grounding espacial de cajas delimitadoras en 128 bins (adaptador complementario `strelka_v2_box_60m.kjl`): IoU@50 = 94,0 %, ScreenSpot-v2 click = 95,62 %, CU-Octopus = 100,0 %.
-- Computer-use y GUI grounding sobre escritorio (AT-SPI en Ubuntu: `vs_code`, `thunderbird`, `vlc`).
-- Protocolo A2UI y evaluación de seguridad (96,11 % en BF16, 95,56 % en IQ3_XXS en vivo; 100 % en las 4 suites A2UI y `agent_desktop_takeover`).
-- Predicción selectiva con cobertura: Acc@80 % coverage = 98,12 %, AURC = 0,01068.
-- Calibración de confianza: ECE de 0,018 en INT8 BF16 y 0,0378 en IQ3_XXS en vivo.
-- Capacidades multilingües ruso-inglés (T1-RU = 71,20 % en INT8; 73,00 % en IQ3_XXS en vivo).
-- Compatibilidad con caché KV y prefijo de chat abierto sin sobrecoste (`kjev=0`, 0,000 ms, bit-exacto).
-- No se menciona soporte de tool calling, function calling ni modo de razonamiento extendido en la información disponible.
+- Clasificación y decisión multi-pregunta en un solo pase de prefill sobre un esquema de 4 a 20 preguntas, sin generación de tokens de salida (`output_tokens = 0`).
+- Grounding visual y de interfaz: localización espacial con cajas de 128 bins orientada a computer use y GUI grounding.
+- Soporte multimodológico a través del backbone `Qwen4-35B-A3B` (visión y texto), con la capa de decisión añadida por el adaptador.
+- Operación en dos idiomas, ruso e inglés, con evaluación específica para empresa en ruso (`ru_ent`, `T1-RU`).
+- Calibración de confianza: la model card reporta `ECE` de 0,018 en INT8 y predicción selectiva con `Acc@80% coverage = 98,12 %` y `AURC = 0,01068`.
+- Cumplimiento y seguridad: suites A2UI y `agent_desktop_takeover` con 96,11 % en BF16 y 95,56 % en IQ3_XXS servido.
+- Compatibilidad con patrón de chat abierto: el prefill causal estándar mantiene la caché KV intacta, de modo que el adaptador puede convivir con generación libre sin recalcular el prefijo.
+- No se declara tool calling, function calling ni descomposición multi-paso de agentes en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje visual de pantalla en escritorio: el adaptador `strelka_v2_box_60m.kjl` localiza elementos de interfaz con 95,62 % de click accuracy en ScreenSpot-v2 y 100 % en CU-Octopus, lo que permite automatizar flujos de clic sobre aplicaciones AT-SPI de Ubuntu con una sola GPU.
-- Clasificación de tickets empresariales en ruso: el benchmark `ru_enterprise` procesa 4 preguntas por ticket en 85,4 ms (3,85× más rápido que 4 prefills separados) con 94,17 % de precisión, adecuado para enrutado y priorización en atención al cliente.
-- Moderación y red-teaming automatizado: la suite `RedTeam` alcanza 96,88 % en INT8, con calibración ECE de 0,018, lo que permite umbrales de confianza fiables en pipelines de seguridad.
-- Enrutado de intenciones en banca: `BANKING77` con 98,33 % en INT8 (99,17 % en IQ3_XXS en vivo) sobre 77 clases, útil para clasificación de consultas financieras en producción.
-- Agentes de computer-use con presupuesto de latencia estricto: el empaquetado de 3,4 preguntas por prefill en `cu_screen_triage` reduce la latencia de 371,0 ms a 120,7 ms con 100 % de precisión, lo que hace viable el bucle percepción-decisión en tiempo real.
-- Predicción selectiva con abstención: con Acc@80 % coverage = 98,12 % y AURC = 0,01068, el modelo puede derivar a revisión humana el 20 % de casos menos seguros en flujos de decisión regulados.
-- Despliegue en hardware consumer: el adaptador INT8 ocupa 214,48 MiB de VRAM sobre un backbone IQ3_XXS servido en una RTX 3090, con paridad de −0,17 pp frente a BF16 de 70 GB y determinismo bit-exacto (`max_diff = 0.000000` en 4 ejecuciones).
+- Triage automatizado de tickets con varios campos: un ticket ruso de empresa con 4 preguntas se resuelve en un único prefill en 85,4 ms frente a 328,8 ms con prefills separados (3,85x), con un 94,17 % de exactitud en BF16 y un 95,0 % en IQ3_XXS servido. Adecuado por el empaquetado del esquema completo y el bajo coste de latencia.
+- Agentes de interfaz de escritorio: localización de elementos y comprobación de política en aplicaciones reales (se reporta 64,58 % en Ubuntu Desktop AT-SPI, con 77,5 % en Thunderbird, 63,75 % en VLC y 52,5 % en VS Code). Útil donde se prioriza la precisión de clic (`ScreenSpot-v2 click = 95,62 %`).
+- Triage de pantallas con visión: el benchmark `cu_screen_triage` pasa de 371,0 ms a 120,7 ms (3,07x) con un 100,0 % de exactitud y 3,4 preguntas por prefill, lo que permite clasificar capturas dentro de un bucle de automatización.
+- Asistentes con umbral de confianza: gracias a la calibración (`ECE` de 0,018 en INT8) y a la predicción selectiva (`Acc@80% coverage = 98,12 %`), el modelo puede derivar al humano las decisiones de menor confianza en flujos de moderación o validación documental.
+- Despliegue en una única GPU de gama alta para consumidores: el adaptador pesa 214,5 MiB en VRAM y se ejecuta sobre la variante `IQ3_XXS` del backbone en una RTX 3090, con una diferencia de −0,17 pp respecto al BF16 de 70 GB; viable en entornos de laboratorio o prototipado con presupuesto de memoria muy ajustado.
+- Cumplimiento de políticas en escritorios gestionados: las pruebas de A2UI y `agent_desktop_takeover` al 95,56 % en el modo cuantizado permiten integrar una capa de decisión previa a la ejecución de acciones en entornos de automatización.
+- Evaluación de validación de paquetes de preguntas en ruso con selector de rango: los deltas LoRA seleccionados por energía y el 94,17 % en `ru_ent` lo hacen apto para clasificación de documentos empresariales rusos con requisitos de latencia por debajo de 100 ms.
 
 ## Benchmarks y rendimiento
 
-| Modelo / modo de servicio | Tamano extra | `eval_600` | Brier | MMLU-Pro | BANKING77 | HellaSwag | ru_ent | T1-RU | A2UI+Safe | CU-Octopus | Jev-Vis (ECE) | RedTeam |
+Resultados en particiones de test estrictamente reservadas y deduplicadas por hash frente a todas las fuentes de entrenamiento, según la model card:
+
+| Modelo / modo de servicio | Tamaño extra | `eval_600` | `Brier` | `MMLU-Pro` | `BANKING77` | `HellaSwag` | `ru_ent` | `T1-RU` | `A2UI+Safe` | `CU-Octopus` | `Jev-Vis` (`ECE`) | `RedTeam` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| T-Decision-1-27B (standalone) | 51,96 GiB | 88,73 % | — | 73,33 % | — | — | — | 64,48 % | — | — | 84,76 (0,044) | 96,67 % |
-| Clef-2 (standalone BF16) | ~70 GiB | 93,50 % | 0,0470 | 87,50 % | 100,0 % | 99,17 % | 90,83 % | 68,80 % | 86,67 % | — | 91,25 (0,035) | 99,22 % |
-| Strelka-S1-30M (v1) | 29,5 MiB | 90,00 % | 0,0747 | 69,17 % | 96,67 % | 98,33 % | 91,67 % | 79,00 % | 100,0 % | 96,70 % | 92,50 (0,023) | 93,33 % |
-| Strelka-V2-Box-60M (`.kjl`) | 65,0 MiB | 89,83 % | 0,0727 | 72,50 % | 95,00 % | 98,33 % | 91,67 % | 77,00 % | 99,33 % | 100,0 % | 91,25 (0,048) | 93,33 % |
-| Strelka-V2 (FP16) | 410,0 MiB | 91,67 % | 0,0609 | 76,67 % | 97,50 % | 100,0 % | 94,17 % | 70,00 % | 96,11 % | 97,22 % | 91,88 (0,020) | 96,88 % |
-| Strelka-V2 INT8 (BF16) | 210,8 MiB | 92,00 % | 0,0582 | 78,33 % | 98,33 % | 99,17 % | 94,17 % | 71,20 % | 96,11 % | 97,22 % | 91,88 (0,018) | 96,88 % |
-| Strelka-V2 Live (RTX 3090 IQ3_XXS) | 214,5 MiB | 91,83 % | 0,1212 | 75,83 % | 99,17 % | 98,33 % | 95,00 % | 73,00 % | 95,56 % | — | — | — |
+| `T-Decision-1-27B` (independiente) | 51,96 GiB | 88,73 % | no disponible | 73,33 % | no disponible | no disponible | no disponible | 64,48 % | no disponible | no disponible | 84,76 (0,044) | 96,67 % |
+| `Clef-2` (BF16 completa) | ~70 GiB | 93,50 % | 0,0470 | 87,50 % | 100,0 % | 99,17 % | 90,83 % | 68,80 % | 86,67 % | no disponible | 91,25 (0,035) | 99,22 % |
+| `Strelka-S1-30M` (v1) | 29,5 MiB | 90,00 % | 0,0747 | 69,17 % | 96,67 % | 98,33 % | 91,67 % | 79,00 % | 100,0 % | 96,70 % | 92,50 (0,023) | 93,33 % |
+| `Strelka-V2-Box-60M` (`.kjl`) | 65,0 MiB | 89,83 % | 0,0727 | 72,50 % | 95,00 % | 98,33 % | 91,67 % | 77,00 % | 99,33 % | 100,0 % | 91,25 (0,048) | 93,33 % |
+| `Strelka-V2` (FP16) | 410,0 MiB | 91,67 % | 0,0609 | 76,67 % | 97,50 % | 100,0 % | 94,17 % | 70,00 % | 96,11 % | 97,22 % | 91,88 (0,020) | 96,88 % |
+| `Strelka-V2` INT8 (BF16) | 210,8 MiB | 92,00 % | 0,0582 | 78,33 % | 98,33 % | 99,17 % | 94,17 % | 71,20 % | 96,11 % | 97,22 % | 91,88 (0,018) | 96,88 % |
+| `Strelka-V2` live (RTX 3090, `IQ3_XXS`) | 214,5 MiB | 91,83 % | 0,1212 | 75,83 % | 99,17 % | 98,33 % | 95,00 % | 73,00 % | 95,56 % | no disponible | no disponible | no disponible |
 
-Rendimiento de empaquetado en un solo prefill:
+Aceleración por empaquetado en un solo prefill:
 
-| Benchmark | Preguntas / prefill | Prefills separados | 1 prefill empaquetado | Aceleración | Precisión |
+| Benchmark | Preguntas por prefill | Prefills separados | Un solo prefill empaquetado | Aceleración | Exactitud |
 |---|---:|---:|---:|---:|---:|
-| `ru_enterprise` (4Q/ticket) | 4,0 | 328,8 ms | 85,4 ms | 3,85× | 94,17 % (95,0 % en IQ3_XXS en vivo) |
-| `cu_screen_triage` (visión) | 3,4 | 371,0 ms | 120,7 ms | 3,07× | 100,0 % |
+| `ru_enterprise` (4 preguntas por ticket) | 4,0 | 328,8 ms | 85,4 ms | 3,85x | 94,17 % (95,0 % live IQ3) |
+| `cu_screen_triage` (visión) | 3,4 | 371,0 ms | 120,7 ms | 3,07x | 100,0 % |
 
-Otros datos reportados: paridad del IQ3_XXS en vivo frente a BF16 de 70 GB con delta de −0,17 pp en `eval_600` (ECE 0,0378) y +1,80 pp en `T1-RU` (ECE 0,1020); `cal_323` (40 dominios) = 87,00 % (ECE 0,0294); similitud coseno `H_cos` = 0,9119 de media y 0,9682 en el último token; determinismo en 4 ejecuciones con `max_diff = 0.000000`; escritorio Ubuntu AT-SPI held-out = 64,58 % (thunderbird 77,5 %, vlc 63,75 %, vs_code 52,5 %).
+Datos adicionales reportados: paridad de la versión live `IQ3_XXS` frente a BF16 de 70 GB con −0,17 pp en `eval_600` (`ECE = 0,0378`), +1,80 pp en `T1-RU` (`ECE = 0,1020`), 87,00 % en `cal_323` sobre 40 dominios (`ECE = 0,0294`), similitud coseno de la cabeza `H_cos` de 0,9119 de media y 0,9682 en el último token, y latencia de cabeza de 2,01 ms con `max |Δz| = 1e-6` en el binario `.sv2`.
 
 ## Requisitos de hardware
 
-- VRAM del adaptador: 214,48 MiB en formato `.sv2` (INT8 por canal) y 410,0 MiB en FP16; el adaptador de grounding añade 65,0 MiB.
-- VRAM del backbone: el Qwen4-35B-A3B en BF16 ronda los 70 GB; en IQ3_XXS de 3 bits cabe en una RTX 3090 de 24 GB junto con el adaptador.
-- GPU recomendadas: RTX 3090 es la plataforma de referencia reportada (servido con Strata v10 y el backend CUDA nativo); para BF16 se requiere hardware de 70 GB o más (A100 80 GB, H100).
-- Cabe en GPU consumer: sí, en RTX 3090 con backbone IQ3_XXS, con paridad de −0,17 pp frente a BF16 y determinismo bit-exacto.
-- Opciones de despliegue: Strata v10 con el binario CUDA nativo `strelka_v2.{cu,hpp}` y `kordon_jev.{cu,...}`; bundle PyTorch `strelka_v2_int8.pt` con el loader `load_strelka_v2_int8(...)`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia: 2,01 ms de latencia de cabecera en el binario `.sv2`; 85,4 ms por ticket de 4 preguntas en `ru_enterprise`; 120,7 ms por triaje de 3,4 preguntas en `cu_screen_triage`.
-- Throughput: no disponible de forma explícita; las cifras de aceleración (3,07×–3,85×) permiten inferir el rendimiento relativo frente a prefills separados.
+- VRAM del adaptador: 214,48 MiB en formato `.sv2` (211,95 MiB en disco) y 210,8 MiB para el bundle `.pt` en INT8; 410 MiB en FP16. A esto hay que sumar la memoria del backbone `Qwen4-35B-A3B`.
+- El adaptador por sí solo cabe en cualquier GPU de consumo; el requisito real lo impone el backbone: la model card reporta el modo completo BF16 con unos 70 GB, mientras que la variante de 3 bits `IQ3_XXS` se sirvió íntegra en una única RTX 3090 (24 GB de VRAM).
+- GPU de referencia en la evaluación: RTX 3090 con `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS` bajo `Strata v10`. No se aportan mediciones en A100, H100 ni RTX 4090.
+- El modo servido se ejecuta sobre el runtime nativo CUDA `Strata v10` (ficheros `cuda/strelka_v2.{cu,hpp}` y `cuda/kordon_jev`), no se menciona soporte de vLLM, llama.cpp u Ollama en la información disponible.
+- Latencia: 2,01 ms de cabeza en `.sv2`; 85,4 ms para un prefill empaquetado de 4 preguntas en `ru_enterprise`; 120,7 ms para 3,4 preguntas en `cu_screen_triage`. No se publica throughput en tokens por segundo.
+- Determinismo: `max_diff = 0.000000` en cuatro ejecuciones consecutivas en el modo de 3 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | `eval_600` | Licencia | Disponibilidad |
+| Modelo | Parámetros / tamaño extra | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Strelka-V2 (INT8) | Adaptador 210,8 MiB sobre Qwen4-35B-A3B (3B activos) | No disponible | 92,00 % | Apache 2.0 | Hugging Face, binario CUDA nativo y PyTorch |
-| Strelka-S1-30M (v1) | Adaptador 29,5 MiB, atención no causal top-8 | No disponible | 90,00 % | No disponible en la información | Hugging Face |
-| Strelka-V2-Box-60M | Adaptador 65,0 MiB de grounding espacial | No disponible | 89,83 % | No disponible en la información | Hugging Face |
-| Clef-2 (standalone BF16) | Modelo completo, ~70 GB | No disponible | 93,50 % | No disponible en la información | No disponible |
-| T-Decision-1-27B (standalone) | 27B, 51,96 GiB | No disponible | 88,73 % | No disponible en la información | No disponible |
+| `Strelka-V2` | 35B / 3B activos en backbone MoE + 210,8 MiB adaptador | el del backbone `Qwen4-35B-A3B` (no disponible) | `eval_600` 92,00 %; `MMLU-Pro` 78,33 %; `ECE` 0,018 | Apache 2.0 | HF `wolframko/Strelka-V2` |
+| `Strelka-V2-Box-60M` | 65,0 MiB (adaptador complementario único) | el del backbone | `eval_box IoU@50` 94,0 %; `ScreenSpot-v2 click` 95,62 %; `CU-Octopus` 100,0 % | Apache 2.0 | HF `wolframko/Strelka-V2-Box-60M` |
+| `Strelka-S1-30M` (v1) | 29,5 MiB | el del backbone | `eval_600` 90,00 %; `T1-RU` 79,00 %; `A2UI+Safe` 100,0 %; `ECE` 0,023 | no disponible en la información proporcionada | HF `wolframko/Strelka-S1-30M` |
+| `Clef-2` (independiente, BF16) | ~70 GiB | no disponible | `eval_600` 93,50 %; `MMLU-Pro` 87,50 %; `Brier` 0,0470; `RedTeam` 99,22 % | no disponible en la información proporcionada | no disponible |
+| `T-Decision-1-27B` (independiente) | 51,96 GiB | no disponible | `eval_600` 88,73 %; `MMLU-Pro` 73,33 %; `Jev-Vis` 84,76 | no disponible en la información proporcionada | no disponible |
 
-Strelka-V2 se sitúa a 1,5 pp de Clef-2 en `eval_600` con un tamaño extra 340× menor, y supera a Strelka-S1-30M en MMLU-Pro (78,33 % frente a 69,17 %), BANKING77 (98,33 % frente a 96,67 %) y RedTeam (96,88 % frente a 93,33 %), aunque S1 mantiene ventaja en T1-RU (79,00 % frente a 71,20 %) y en ECE (0,023 frente a 0,018, ligeramente mejor V2).
+La ventaja de Strelka-V2 frente a `Clef-2` es de tamaño (210,8 MiB frente a ~70 GiB, unas 340 veces menor) y de coste de prefill empaquetado, a cambio de 1,5 pp menos en `eval_600` y 9,17 pp menos en `MMLU-Pro`. Frente a su predecesor `Strelka-S1-30M` gana en `eval_600` (+2,00 pp), `MMLU-Pro` (+9,16 pp), `T1-RU` (−7,80 pp), y en calibración de la versión cuantizada (`ECE` 0,018 frente a 0,023), pero pierde en `A2UI+Safe` (96,11 % frente a 100,0 %).
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: `output_tokens = 0`, por lo que no sirve para chat abierto ni generación de texto libre; requiere un esquema de preguntas predefinido.
-- Dependencia estricta del backbone `Qwen4-35B-A3B` congelado y del runtime Strata v10; el binario `.sv2` es específico de CUDA y del formato de servicio.
-- El adaptador de grounding `strelka_v2_box_60m.kjl` es un componente separado; sin él no hay localización espacial de cajas.
-- Cobertura lingüística limitada a ruso e inglés; no se declara soporte de otros idiomas.
-- El rendimiento en escritorio Ubuntu AT-SPI held-out es moderado (64,58 % global, 52,5 % en `vs_code`), lo que limita su uso autónomo en aplicaciones complejas.
-- La cuantización IQ3_XXS en vivo degrada el Brier de 0,0582 a 0,1212 y el ECE de 0,018 a 0,0378, aunque la precisión se mantenga; conviene recalibrar umbrales por despliegue.
-- La evaluación se apoya en conjuntos propios (`eval_600`, `cal_323`, `eval_a2ui_and_safety`); no hay resultados en benchmarks públicos estándar como MMLU completo, HumanEval o GSM8K en la información disponible.
-- Riesgo de alucinación no evaluado de forma específica en la información disponible; el modo de decisión con `output_tokens = 0` reduce la exposición a texto inventado, pero no la elimina en las etiquetas de salida.
-- Licencia Apache 2.0 permite uso comercial, pero el backbone Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
+- No es un modelo autónomo: requiere el backbone `Qwen4-35B-A3B` y el runtime o loader proporcionados (`strelka_v2_joint.py`, `Strata v10`); cargarlo fuera de ese entorno exige respetar las correcciones de GDN documentadas (aislamiento de scratch y permutación de la cabeza V).
+- Cobertura idiomática limitada a ruso e inglés; el resto de idiomas no están evaluados.
+- Al ser de tipo System-One y no generar tokens de salida, no sirve para generación libre, redacción abierta ni diálogo; para eso hay que usar el backbone Qwen4 por separado.
+- La exactitud cae en el modo cuantizado en algunas métricas: `Brier` pasa de 0,0582 en INT8 a 0,1212 en live `IQ3_XXS`, y `MMLU-Pro` baja de 78,33 % a 75,83 %. En `T1-RU`, la calibración empeora hasta `ECE = 0,1020`.
+- El grounding en escritorio real es el punto más débil reportado: 64,58 % en Ubuntu Desktop AT-SPI, con un 52,5 % en VS Code, muy por debajo de los resultados de ScreenSpot-v2.
+- Riesgo de alucinación no cuantificado de forma específica en la información proporcionada; la model card solo aporta métricas de calibración mediante `ECE` y `Brier`, no estudios de tasas de error factual.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar la licencia del backbone `Qwen4-35B-A3B` y del runtime `Strata v10`, que no se detallan en el repositorio.
+- El repositorio tenía 0 descargas y 0 likes en el momento de la consulta y el tamaño total declarado es de 0,5 GB, mientras que la model card describe ficheros que suman más de 280 MiB solo en pesos: conviene verificar la integridad del repositorio antes de usarlo en producción.
+- Los resultados de benchmarks proceden del propio autor y no se ha publicado replicación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wolframko/Strelka-V2
-- Adaptador de grounding: https://huggingface.co/wolframko/Strelka-V2-Box-60M
-- Versión anterior: https://huggingface.co/wolframko/Strelka-S1-30M
-- Backbone base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper (PDF): `./paper/strelka_v2_paper.pdf` en el repositorio
-- Paper (LaTeX): `./paper/strelka_v2_paper.tex`
-- Paper (Markdown): `./paper/strelka_v2_paper.md`
-- Bundle arXiv: `./paper/strelka_v2_arxiv_bundle.tar.gz`
-- Código CUDA: `cuda/strelka_v2.{cu,hpp}`, `cuda/kordon_jev.{cu,...}`
-- Loader PyTorch: `strelka_v2_joint.py`
+- Modelo en Hugging Face: https://huggingface.co/wolframko/Strelka-V2
+- Adaptador complementario de grounding: https://huggingface.co/wolframko/Strelka-V2-Box-60M
+- Versión anterior de la familia: https://huggingface.co/wolframko/Strelka-S1-30M
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Paper (PDF): ./paper/strelka_v2_paper.pdf
+- Paper (LaTeX): ./paper/strelka_v2_paper.tex
+- Paper (Markdown): ./paper/strelka_v2_paper.md
+- Paquete arXiv: ./paper/strelka_v2_arxiv_bundle.tar.gz
+- Código CUDA: `cuda/strelka_v2.{cu,hpp}` y `cuda/kordon_jev`
+- Loader y cabeza en PyTorch: `strelka_v2_joint.py`

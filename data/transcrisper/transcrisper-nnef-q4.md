@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Transcrisper-NNEF-Q4 es un repositorio de pesos cuantizados en formato NNEF (`Q4_0` e `INT8`) que empaqueta conversiones de diez modelos de reconocimiento automático del habla (ASR) y diarización de hablantes, destinados a ejecutarse íntegramente en el navegador mediante `tract` (Sonos) sobre WebGPU y WebAssembly. Lo publica el proyecto Transcrisper, que utiliza estos artefactos en su producto de transcripción local (transcrisper.com), de modo que el audio del usuario no abandona el dispositivo.
+Transcrisper-NNEF-Q4 es un repositorio de pesos NNEF preconvertidos y cuantizados a Q4_0/INT8 que recopila una docena de modelos de reconocimiento automático del habla (ASR) y diarización de hablantes, empaquetados para su ejecución 100 % local en navegador mediante `tract` (WebGPU y WebAssembly). El objetivo no es entrenar un modelo propio, sino ofrecer derivados listos para usar de modelos upstream de terceros (Cohere Labs, Qwen, OpenAI, NVIDIA, IBM, Meta FAIR, AI4Bharat, Salute Devices, entre otros) en un formato de inferencia adecuado para entornos web sin servidor.
 
-No se trata de un modelo único entrenado por el autor, sino de un conjunto de derivados cuantizados de modelos de terceros: Cohere Transcribe 2 Nano, FluidVoice Fluid Speech Pro, Qwen3-ASR 0.6B, Whisper Large v3 Turbo, GigaAM Multilingual v2, Granite Speech 5.0 470M TurboCTC, Parakeet Ultra, Parakeet TDT 0.6B v3, Nemotron 3.5 ASR Streaming 0.6B, Nemotron 3 Diarization y Sortformer v2.1. El repositorio ocupa 4,8 GB y su relevancia radica en que ofrece una vía práctica para desplegar ASR y diarización de calidad en el cliente sin servidor, algo poco habitual en este ecosistema.
+El repositorio tiene un tamaño de 6,7 GB y agrupa modelos con prefijos de fichero diferenciados (`parakeet-v3-*`, `qwen3-asr-0.6b-*`, `thewhisper-large-v3-turbo-*`, `granite-speech-5.0-470m-turboctc*`, etc.), junto con un vocabulario compartido `parakeet-vocab.txt` y un diarizador NVIDIA (`nemotron-3-diarizer.q40.nnef.tar`). La relevancia actual radica en la combinación de cuantización a 4 bits, formato NNEF y ejecución vía tract sobre WebGPU/WASM: permite transcripción y diarización en el propio cliente sin enviar audio a un servidor.
 
-La licencia es múltiple: cada archivo hereda la licencia de su modelo original (Apache 2.0, MIT, CC BY 4.0, OpenMDW-1.1 y NVIDIA Open Model License), documentadas en el directorio `licenses/` y en el fichero `NOTICE`.
+La licencia es múltiple y heredada: cada peso conserva la licencia de su modelo upstream (Apache 2.0, MIT, CC BY 4.0, OpenMDW-1.1), documentada en el fichero `NOTICE` y en el directorio `licenses/`. No hay información sobre parámetros totales, longitudes de contexto ni idiomas por cada submodelo más allá de lo que indican los propios nombres y las fichas upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto heterogéneo de modelos ASR y diarización (encoder-decoder tipo Whisper, CTC/TDT, streaming ASR, diarización tipo Sortformer); cada submodelo conserva su arquitectura original |
-| Parametros totales | Variable por submodelo; los identificados en los nombres van de 0,47B a ~0,6B (p. ej. Granite 470M, Qwen3-ASR 0.6B, Parakeet TDT 0.6B, Nemotron 0.6B); Whisper Large v3 Turbo y otros no especifican cifra en la información disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende de la ventana de audio de cada submodelo) |
-| Tipos de cuantizacion | `Q4_0` (cuantización simétrica por bloques de 32, 4 bits) en capas lineales de encoder/diarizador; `INT8` en embeddings de tokens de Qwen3-ASR |
-| Idiomas soportados | No disponibles en la ficha; algunos submodelos son multilingües por su origen (Whisper, GigaAM Multilingual, Nemotron Streaming Multilingual) |
-| Licencia | Múltiple (`multi-license-see-notice`): Apache 2.0, MIT, CC BY 4.0, OpenMDW-1.1 y NVIDIA Open Model License según el submodelo |
-| Formato de pesos | NNEF sin comprimir (`.nnef.tar`) y binarios de embeddings cuantizados; origen ONNX |
+| Arquitectura | ASR y diarizacion sobre modelos upstream heterogeneos (Whisper, Conformer/CTC, RNN-T/TDT, etc.), convertidos a NNEF |
+| Parametros totales | No disponible de forma agregada; los submodelos declarados rondan entre 300M y 600M (p. ej. IndicConformer 600M, Parakeet TDT 0.6B v3, Qwen3-ASR 0.6B, OmniASR CTC 300M v2) |
+| Parametros activos | No disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_0 e INT8 (hf: NNEF, uncompressed Q4_0/INT8) |
+| Idiomas soportados | No disponible a nivel de repositorio; los submodelos upstream cubren multilingue varIO (p. ej. IndicConformer para lenguas indicas, GigaAM v2 multilingual, Nemotron 3.5 ASR Streaming Multilingual) |
+| Licencia | Multi-licencia heredada (`multi-license-see-notice`): Apache 2.0, MIT, CC BY 4.0 y OpenMDW-1.1 segun submodelo |
+| Formato de pesos | NNEF (`.nnef.tar`) y vocabulario `parakeet-vocab.txt` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos nuevos: realiza normalización de grafos para compatibilidad con WebGPU y WebAssembly en `tract` 0.23.11+, cuantización selectiva a 4 bits (`Q4_0`, bloques simétricos de 32) de las capas lineales de encoder y diarizador, cuantización `INT8` de los embeddings de tokens de Qwen3-ASR, y exportación a archivos `.nnef.tar` sin compresión. Los modelos base proceden de fuentes ONNX publicadas por la comunidad (por ejemplo, `onnx-community`, `istupakov`, `andrewleech`) o directamente de los creadores originales.
+El repositorio no describe un entrenamiento propio: recoge conversiones de pesos procedentes de checkpoints ONNX o upstream y las compila a NNEF con cuantización Q4_0/INT8. La familia incluye arquitecturas de reconocimiento de habla muy distintas: CTC/Conformer (`indic-conformer-600m-*`, `omniasr-ctc-300m-v2*`), Transducers TDT/RNN-T (`parakeet-v3-*`, `parakeet-ultra-*`, `gigaam-v4-rnnt-*`), encode-decoder tipo Whisper (`thewhisper-large-v3-turbo-*`) y modelos más recientes como Qwen3-ASR 0.6B, Cohere Transcribe 2 Nano, Fluid Speech Pro, IBM Granite Speech 5.0 470M TurboCTC, Reson8 Rumble-2-Flash y Haas-ja v1.5, además de un diarizador específico (Nemotron 3 Diarization). Cada submodelo mantiene su arquitectura original; el aporte del repositorio es el formato de ejecución portable.
 
-Las arquitecturas subyacentes son diversas: Whisper Large v3 Turbo (encoder-decoder transformer), Parakeet TDT 0.6B v3 (transducer TDT), Granite Speech 5.0 470M TurboCTC (CTC), Qwen3-ASR 0.6B (modelo basado en Qwen3), GigaAM Multilingual v2, Nemotron 3.5 ASR Streaming 0.6B (streaming) y los diarizadores Nemotron 3 Diarization y Sortformer v2.1 (streaming de hasta 4 hablantes). No se detallan en la información disponible los datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO en los modelos originales.
+No se documentan volúmenes de tokens de entrenamiento, composición del dataset, ni si hubo ajuste con RLHF/DPO. La innovación práctica reside en el pipeline de despliegue: los pesos NNEF se ejecutan con `tract` tanto sobre WebGPU como sobre WebAssembly, lo que habilita inferencia en navegador o en entornos embebidos sin dependencias de backend de red neuronal fuera del propio runtime.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) con múltiples motores alternativos según el caso de uso (precisión, streaming, multilingüe, tamaño reducido).
-- Diarización de hablantes, incluyendo streaming con Sortformer v2.1 (hasta 4 hablantes) y Nemotron 3 Diarization.
-- Ejecución 100% local en navegador mediante `tract` sobre WebGPU y WebAssembly, sin envío de audio a servidores.
-- Compatibilidad con modelos multilingües (Whisper Large v3 Turbo, GigaAM Multilingual v2, Nemotron 3.5 ASR Streaming Multilingual 0.6B).
-- Soporte de streaming ASR con Nemotron 3.5 ASR Streaming 0.6B.
-- No se documentan capacidades de tool calling, agentes, razonamiento multimodal ni visión: el ámbito es exclusivamente audio a texto y diarización.
+- Reconocimiento automático del habla (ASR) offline en navegador mediante tract/WebGPU/WASM.
+- Diarización de hablantes mediante el submodelo `nemotron-3-diarizer.q40.nnef.tar`.
+- Cobertura multilingüe heterogénea según el submodelo elegido (IndicConformer para lenguas indicas, GigaAM v2 multilingual, Nemotron 3.5 ASR Streaming Multilingual, etc.).
+- Reconocimiento en streaming en los submodelos que lo soportan (p. ej. Nemotron 3.5 ASR Streaming 0.6B).
+- Salidas CTC, TDT/RNN-T y encode-decoder según el modelo activo.
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo de instrucciones).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales adicionales (visión, audio a texto con grounding): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Transcripción en el navegador con privacidad por diseño: integrar los `.nnef.tar` en una aplicación web con `tract` + WebGPU para transcribir reuniones o notas de voz sin que el audio salga del dispositivo; adecuado por la naturaleza local y por la variedad de motores disponibles.
-- Actas de reuniones con separación de hablantes: combinar un motor ASR (p. ej. Parakeet TDT 0.6B v3 o Whisper Large v3 Turbo) con Sortformer v2.1 para etiquetar intervenciones de hasta cuatro participantes en tiempo real.
-- Subtitulado y transcripción de vídeo en el cliente: usar Whisper Large v3 Turbo cuantizado para generar subtítulos multilingües en editores web o extensiones de navegador sin backend.
-- Dictado y accesibilidad: emplear un motor ligero (Granite Speech 470M TurboCTC o Qwen3-ASR 0.6B) para dictado en campos de formulario con baja latencia y bajo consumo de memoria.
-- Transcripción en streaming para atención al cliente: Nemotron 3.5 ASR Streaming 0.6B permite transcripción incremental en llamadas o chats de voz dentro de una aplicación web.
-- Procesamiento offline en dispositivos con recursos limitados: los modelos cuantizados `Q4_0` reducen la huella de memoria y permiten ejecución en portátiles sin GPU dedicada mediante WebAssembly.
-- Anonimización y análisis de audio sensible: al ejecutarse localmente, encaja en flujos con requisitos de cumplimiento (sanidad, legal) donde no se permite subir grabaciones a la nube.
+- Transcripción en el navegador por privacidad: integrar el paquete NNEF con tract sobre WebGPU/WASM para transcribir reuniones o notas de voz sin enviar audio a un servidor, usando los 4 bits de cuantización para reducir transferencia.
+- Diarización de grabaciones: combinar el submodelo ASR elegido con `nemotron-3-diarizer.q40.nnef.tar` para segmentar quién habla en entrevistas, pódcast o llamadas, ejecutado íntegramente en el cliente.
+- Subtitulado/grabación asistida en aplicaciones web: pipeline ligero en WASM que puede correr en dispositivos sin cuota de GPU usando cualquiera de los checkpoints convertidos a INT8.
+- Reconocimiento multilingüe en aplicaciones para lenguas indicas: usar `indic-conformer-600m-*` para transcripción en lenguas de la India sin dependencia de servicios en la nube.
+- Procesado offline en campo: en entornos con conectividad limitada, desplegar un runtime tract embebido con un submodelo de 300–600M y cuantización Q4_0 para dictado o informes por voz en dispositivo.
+- ASR en streaming para asistencia en tiempo real: emplear `nemotron-3.5-*` (0.6B streaming) para alimentar un panel de transcripción casi en vivo dentro de la página.
+- Evaluaciones comparativas de checklist de ASR sin infraestructura: cargar varios submodelos en un mismo entorno tract y comparar calidad/velocidad sobre el mismo corpus antes de fijar un modelo para producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de WER, DER ni comparativas numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio completo ocupa 4,8 GB; cada submodelo individual es mucho menor (los identificados rondan 0,47B–0,6B parámetros, con cuantización `Q4_0`/`INT8`, lo que sugiere huellas del orden de cientos de MB por modelo, aunque no se detalla cifra exacta).
-- GPU recomendadas: no se especifican; el diseño apunta a WebGPU en el navegador, por lo que cualquier GPU con soporte WebGPU (integrada o dedicada) es candidata.
-- Compatibilidad con GPU de consumo: sí, el objetivo declarado es ejecución en navegador sobre hardware de consumo; no se indican modelos concretos (RTX 4090, etc.).
-- Opciones de despliegue: `tract` 0.23.11+ (WebGPU y WebAssembly); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- VRAM estimada: no disponible de forma agregada. Los modelos individuales rondan 0,3–0,6B y con cuantización Q4_0/INT8 caben en rangos de pocos cientos de MB a ~1 GB en memoria durante inferencia.
+- GPU recomendadas: cualquiera con soporte WebGPU (p. ej. Apple M-series, NVIDIA RTX, AMD Radeon recientes). No se indican requisitos específicos de A100/H100.
+- GPU de consumo: por tamaño (submodelos de 300M–600M) y cuantización de 4 bits, es razonable ejecutar en GPU integradas o de gama de entrada con soporte WebGPU; el repositorio no publica listados de compatibilidad verificados.
+- Opciones de despliegue: tract (WebGPU y WebAssembly) es el runtime objetivo declarado. vLLM, llama.cpp, Ollama o TGI no figuran en la información proporcionada.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Transcrisper-NNEF-Q4 | 0,47B–0,6B por submodelo (aprox.) | No disponible | No disponible | Múltiple (Apache 2.0, MIT, CC BY 4.0, OpenMDW-1.1, NVIDIA OML) | Hugging Face, formato NNEF para `tract` |
-| Whisper Large v3 Turbo (original) | No disponible en la ficha | No disponible | No disponible | MIT | Hugging Face, múltiples formatos (safetensors, GGUF, ONNX) |
-| NVIDIA Parakeet TDT 0.6B v3 (original) | 0,6B | No disponible | No disponible | CC BY 4.0 | Hugging Face, NeMo |
-| Qwen3-ASR 0.6B (original) | 0,6B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-
-La diferencia clave frente a los originales es el formato: NNEF cuantizado para `tract` en navegador, no safetensors ni GGUF. No hay datos de rendimiento comparativo en la información disponible.
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia |
+|---|---|---|---|---|
+| Transcrisper-NNEF-Q4 | 300M–600M por submodelo (agregado no disponible) | No disponible | NNEF cuantizado Q4_0/INT8, tract WebGPU/WASM | Multi-licencia heredada (Apache 2.0, MIT, CC BY 4.0, OpenMDW-1.1) |
+| Whisper large-v3-turbo (OpenAI) | Turbo aproximadamente 809M | 30 s por ventana | PyTorch, safetensors, CTranslate2, ONNX | MIT |
+| Parakeet TDT 0.6B v3 (NVIDIA) | 600M | No disponible | PyTorch, ONNX | CC BY 4.0 |
+| Qwen3-ASR 0.6B (Alibaba) | 600M | No disponible | PyTorch, ONNX | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Licencia múltiple: cada submodelo conserva su licencia original; es obligatorio revisar `NOTICE` y `licenses/` antes de uso comercial. Sortformer v2.1 está bajo NVIDIA Open Model License y Qwen3-ASR requiere mantener el aviso de copyright de Alibaba Cloud.
-- Los creadores originales no respaldan Transcrisper ni el uso de estos modelos.
-- La cuantización `Q4_0` e `INT8` puede degradar la precisión respecto a los modelos originales en fp16/fp32; no se documenta el impacto medido en WER o DER.
-- No se especifican idiomas soportados ni longitud de contexto; conviene validar por submodelo antes de producción.
-- La ejecución en navegador depende de WebGPU y de `tract` 0.23.11+; la compatibilidad con navegadores y dispositivos concretos no está documentada.
-- Riesgo de alucinación típico de modelos ASR en audio ruidoso o con solapamiento de hablantes; no hay métricas publicadas que lo cuantifiquen.
-- El repositorio no incluye código de inferencia ni pipeline de referencia; el usuario debe integrar `tract` por su cuenta.
+- Al ser un agregado de conversiones, la calidad final depende del submodelo upstream y de la fidelidad de la cuantización Q4_0/INT8; no se han publicado métricas que cuantifiquen la pérdida por cuantización.
+- La licencia es múltiple y distinta por submodelo; es imprescindible revisar `NOTICE` y `licenses/` antes de uso comercial para cada archivo empleado.
+- No hay datos de idiomas por submodelo ni de sesgos disponibles en la información del repositorio.
+- No es un modelo de instrucciones: no hay soporte de tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de alucinación y errores de transcripción en condiciones de ruido o acentos no representados en los datasets upstream; no medido en el repositorio.
+- Restricciones de contexto y latencia no documentadas; el rendimiento real depende del soporte WebGPU del navegador y del modelo elegido.
+- El tamaño del repositorio (6,7 GB) implica que no todo el paquete se carga en memoria simultáneamente; es necesario seleccionar submodelos y gestionar la descarga de forma específica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/transcrisper/Transcrisper-NNEF-Q4
-- Aviso de licencias: https://huggingface.co/transcrisper/Transcrisper-NNEF-Q4/blob/main/NOTICE
+- Repositorio en Hugging Face: https://huggingface.co/transcrisper/Transcrisper-NNEF-Q4
+- NOTICE de licencias: https://huggingface.co/transcrisper/Transcrisper-NNEF-Q4/blob/main/NOTICE
 - Directorio de licencias: https://huggingface.co/transcrisper/Transcrisper-NNEF-Q4/tree/main/licenses
-- Producto Transcrisper: https://transcrisper.com
-- `tract` (Sonos): https://github.com/sonos/tract
-- Cohere Transcribe 2 Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- FluidVoice Fluid Speech Pro: https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-onnx
-- Qwen3-ASR 0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Whisper Large v3 Turbo: https://huggingface.co/openai/whisper-large-v3-turbo
-- GigaAM Multilingual v2: https://huggingface.co/ai-sage/GigaAM-Multilingual-v2
-- Granite Speech 5.0 470M TurboCTC: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
-- Parakeet Ultra: https://huggingface.co/moondream/parakeet-ultra
-- Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Nemotron 3.5 ASR Streaming 0.6B: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Nemotron 3 Diarization: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Sortformer v2.1: https://huggingface.co/nvidia/diar_streaming_sortformer_4spk-v2.1
+- Tract (runtime): https://github.com/sonos/tract
+- Transcrisper (producto): https://transcrisper.com
+- Cohere Transcribe 2 Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano y https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX
+- FluidVoice Fluid Speech Pro: https://huggingface.co/FluidVoice-Labs/fluid-speech-pro-onnx (base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+- Qwen3-ASR 0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B y https://huggingface.co/andrewleech/qwen3-asr-0.6b-onnx
+- Whisper large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo y https://huggingface.co/subthx/thewhisper-large-v3-turbo-onnx
+- GigaAM Multilingual v2: https://huggingface.co/ai-sage/GigaAM-Multilingual-v2 y https://huggingface.co/moonbox-dev/GigaAM-Multilingual-v2-ONNX
+- GigaAM v4: https://huggingface.co/ai-sage/GigaAM-v4 y https://huggingface.co/ai-babai/gigaam-v4-onnx
+- IBM Granite Speech 5.0 470M TurboCTC: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc y https://huggingface.co/diarizeapp/granite-speech-5.0-470m-turboctc-onnx
+- Reson8 Rumble-2-Flash: https://huggingface.co/Reson8/Rumble-2-Flash y https://huggingface.co/csukuangfj/sherpa-onnx-rumble-2-flash-2026-12-04
+- AI4Bharat IndicConformer 600M: https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual y https://huggingface.co/WhyInat1/indic-conformer-600m-onnx
+- Haas-ja v1.5: https://huggingface.co/third-intelligence/Haas-ja-v1.5 y https://huggingface.co/third-intelligence/Haas-ja-v1.5-ONNX
+- OmniASR CTC 300M v2: https://huggingface.co/facebook/omniASR-CTC-300M-v2 y https://huggingface.co/EmreAkgul/omniASR-CTC-300M-v2-ONNX
+- Moondream Parakeet Ultra: https://huggingface.co/moondream/parakeet-ultra y https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx
+- Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3, https://huggingface.co/grikdotnet/parakeet-tdt-0.6b-fp16 y https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx
+- Nemotron 3.5 ASR Streaming 0.6B: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b y https://huggingface.co/soniqo/Nemotron-3.5-ASR-Streaming-Multilingual-0.6B-ONNX-FP16
+- Nemotron 3 Diarization: https://huggingface.co/nvidia/Nemotron-3-Diarization y https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX

@@ -5,7 +5,7 @@
   "author": "keptn",
   "url": "https://huggingface.co/keptn/nemochonk-nano-95B-a7b-uncensored-ktq",
   "created_at": "2026-12-20T11:04:42.000Z",
-  "updated_at": "2026-12-23T06:21:40.000Z",
+  "updated_at": "2026-12-23T12:24:58.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,7 +26,7 @@
     "rdna4",
     "image-text-to-text",
     "base_model:OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored",
-    "base_model:finetune:OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored",
+    "base_model:quantized:OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored",
     "license:other",
     "region:us"
   ],

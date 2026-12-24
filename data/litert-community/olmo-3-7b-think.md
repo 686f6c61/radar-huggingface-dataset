@@ -1,52 +1,51 @@
 # litert-community/Olmo-3-7B-Think
 
 ## Resumen
+Olmo-3-7B-Think es un modelo denso de 7.298 millones de parametros desarrollado por el Allen Institute for AI (Ai2), orientado a razonamiento con cadena de pensamiento larga. La comunidad litert-community lo ha convertido al formato LiteRT-LM (.litertlm) para ejecucion on-device en CPU y GPU, con archivos cuantizados en int8 e int4 y una variante especifica con cache reducida para telefonos. El modelo base es allenai/Olmo-3-7B-Think, entrenado sobre Dolma 3 y postentrenado sobre Dolci con un flujo completo SFT, DPO y RLVR.
 
-Olmo-3-7B-Think es un modelo de razonamiento de 7.298 millones de parametros desarrollado por el Allen Institute for AI (Ai2), publicado como parte de la familia Olmo 3. Se trata de un transformer denso de 32 capas entrenado con un flujo completamente abierto: preentrenamiento sobre Dolma 3, postentrenamiento sobre Dolci y una secuencia final de SFT, DPO y RLVR. Su rasgo distintivo es que siempre razona: la plantilla de chat abre una etiqueta think antes de la respuesta y el modelo cierra el bloque de pensamiento antes de emitir el texto visible, sin posibilidad de desactivar ese modo.
+La relevancia actual del modelo reside en dos factores: por un lado, es una liberacion totalmente abierta (pesos, datos y receta de entrenamiento) que sirve como referencia reproducible para investigacion en razonamiento; por otro, la disponibilidad de pesos en formato LiteRT-LM permite desplegar un modelo de 7B con razonamiento en equipos de escritorio y telefonos, sin depender de servidores externos.
 
-Esta ficha concreta corresponde a la conversion comunitaria de litert-community al formato LiteRT-LM (`.litertlm`), pensada para ejecucion en dispositivo (on-device) y en el borde mediante el runtime LiteRT-LM de Google. Se ofrecen tres ficheros: int8, int4 y una variante int4 con cache KV de 2.048 tokens para telefonos de 12 GB. La conversion recorta el contexto original de 65.536 posiciones a 4.096 (o 2.048 en la variante movil), lo que la convierte en una opcion interesante para prototipos de razonamiento local en Mac, Android de gama alta y entornos sin GPU dedicada, aunque con perdidas medibles frente al modelo bf16 original.
+La principal restriccion practica es la ventana de contexto efectiva en estos archivos: 4.096 tokens en las variantes int8 e int4, y 2.048 en el archivo para movil, frente a los 65.536 posiciones del modelo original, lo que limita conversaciones largas y obliga a gestionar con cuidado el presupuesto de tokens de pensamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (32 capas: 24 con sliding-window attention de 4.096 y 8 con atencion completa cada cuatro capas) |
+| Arquitectura | Transformer denso, 32 capas (24 con atencion de ventana deslizante de 4.096 y 8 con atencion completa cada cuatro capas) |
 | Parametros totales | 7.298.011.136 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens en estos ficheros (65.536 en el modelo original); 2.048 en la variante `int4_c2048` |
-| Tipos de cuantizacion | int8 dinamico por capa lineal + embedding int8; int4 blockwise-32 (OCTAV) + embedding int8; activaciones en float (fp16 por defecto en GPU) |
-| Idiomas soportados | Ingles |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 65.536 posiciones en el modelo original; 4.096 en los archivos LiteRT-LM int8 e int4; 2.048 en el archivo int4 c2048 para movil |
+| Tipos de cuantizacion | int8 (lineales y tabla de embeddings), int4, int4 con cache de 2.048 tokens |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`); modelo base en safetensors |
+| Formato de pesos | LiteRT-LM (.litertlm); modelo base en el repositorio allenai/Olmo-3-7B-Think |
 
 ## Arquitectura y entrenamiento
+Se trata de un transformer denso con 32 capas, tamaño oculto de 4096, tamaño intermedio de 11008, 32 cabezas de atencion y 32 cabezas KV de 128 dimensiones (atencion multi-head sin agrupacion). Veinticuatro capas emplean atencion de ventana deslizante con ventana de 4.096 y las ocho restantes, una de cada cuatro, usan atencion completa. Incorpora QK-norm sobre el ancho completo de la proyeccion de consultas y claves, un bloque post-norm, RoPE con theta de 500.000 y YaRN (factor 8 sobre 8.192 posiciones originales) aplicado en las capas de atencion completa. El vocabulario tiene 100.278 tokens con embeddings no compartidos. En los archivos int8 e int4, cada capa mantiene una cache KV de longitud completa de 4.096 posiciones, igual a la ventana deslizante, de modo que las capas deslizantes ven todos los tokens anteriores, como ocurre en el modelo original en conversaciones de hasta 4.096 tokens.
 
-El modelo base es un transformer denso con 32 capas, hidden size 4.096, intermediate size 11.008, 32 cabezas de atencion y 32 cabezas KV de dimension 128 (multi-head attention sin agrupacion). Usa QK-norm sobre toda la anchura de la proyeccion, bloque post-norm, RoPE con theta 500.000 y extension YaRN (factor 8 sobre 8.192 posiciones originales) aplicada en las capas de atencion completa. El vocabulario tiene 100.278 tokens con embeddings no atados. El entrenamiento se realizo sobre Dolma 3 (preentrenamiento) y Dolci (postentrenamiento), con una cadena final de SFT, DPO y RLVR que produce este checkpoint de razonamiento; la fecha de corte de datos es diciembre de 2024 y el trabajo se describe en el paper de Olmo 3 (arXiv 2512.13961).
-
-La conversion a LiteRT-LM mantiene en todas las capas una cache KV de longitud completa de 4.096 posiciones, igual a la ventana deslizante, de modo que las capas sliding-window ven todos los tokens anteriores para conversaciones de hasta 4.096 tokens, replicando el comportamiento del modelo original en ese rango. Los ficheros int4 aplican cuantizacion blockwise-32 (OCTAV) con escalas de bloque con suelo en 2^-14, mientras que el fichero int8 usa cuantizacion dinamica por capa lineal. La conversion se hizo con litert-torch 0.9.4 y se probo con litert-lm 0.18.0.
+El entrenamiento parte del modelo base Olmo-3-1025-7B preentrenado sobre el dataset Dolma 3 y postentrenado sobre Dolci en tres fases sucesivas: SFT para razonamiento (Think-SFT), DPO (Think-DPO) y finalmente entrenamiento reforzado con recompensa verificable (RLVR), que produce este checkpoint. El corte de conocimiento es de diciembre de 2024. La conversion a LiteRT-LM se realizo con litert-torch 0.9.4 y la herramienta hf-to-litertlm; la variante GPU se genero el 2026-12-23.
 
 ## Capacidades
-
-- Generacion de texto en ingles con modo de razonamiento obligatorio: el modelo abre y cierra etiquetas think antes de la respuesta, y el runtime devuelve el razonamiento por separado (canal `thought`).
-- Razonamiento matematico y de sentido comun de varios pasos, con cadenas de pensamiento largas (media de ~1.600 tokens de respuesta en GSM8K con presupuesto de 2.048).
-- Generacion de codigo y resolucion de problemas algorítmicos, segun los resultados de HumanEval+ y LiveCodeBench reportados por Ai2 para el modelo base.
-- Seguimiento de instrucciones (IFEval) y tareas de conocimiento general (MMLU, GPQA, BBH).
-- Ejecucion local en dispositivo mediante LiteRT-LM, con soporte de GPU y CPU en macOS y Android.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues mas alla del ingles en la informacion disponible.
+- Generacion de texto y razonamiento con cadena de pensamiento always-on: el modelo emite siempre etiquetas think antes de la respuesta, y la plantilla de Ai2 cierra el prompt con un bloque `assistant` y una etiqueta think abierta; el runtime declara el canal de pensamiento y lo devuelve por separado del texto de respuesta.
+- Razonamiento matematico y logico: el modelo esta orientado a tareas de matematicas (MATH, AIME) y razonamiento complejo (BBH).
+- Generacion de codigo: evaluado en HumanEval+ y LiveCodeBench v3 en la tarjeta del modelo.
+- Seguimiento de instrucciones: evaluado en IFEval.
+- Conocimiento general: evaluado en MMLU y GPQA.
+- No soporta desactivacion del modo pensamiento: `--thinking false` y `--thinking-budget 0` en la CLI dejan la salida identica byte a byte; un presupuesto positivo cierra el canal think en el limite, pero el modelo continua razonando en el texto visible.
+- Sin capacidades declaradas de tool calling, agentes, vision ni audio en la informacion disponible.
+- Multilingue limitado al ingles.
 
 ## Casos de uso
-
-- Asistente de razonamiento en macOS: el fichero int4 sobre GPU de un Mac Studio M4 Max decodifica a 34,8 tok/s, suficiente para un asistente interactivo local que resuelve problemas matematicos o de logica sin conexion.
-- Aplicacion movil de resolucion de problemas en Android de gama alta: la variante `int4_c2048` arranca el motor GPU en un Galaxy S26 de 12 GB y decodifica a 7,0 tok/s, adecuada para consultas puntuales de matematicas o programacion en el dispositivo.
-- Prototipado offline de cadenas de razonamiento: util para investigar el comportamiento de modelos que siempre piensan en un entorno controlado y reproducible, con el canal de pensamiento separado del texto visible.
-- Evaluacion comparativa de cuantizacion: los tres ficheros permiten medir el impacto de int8 frente a int4 (81 frente a 80 en GSM8K con presupuesto de 2.048, frente a 84 del bf16) en el mismo runtime.
-- Generacion de codigo asistida en local: el modelo base obtiene 89,9 en HumanEval+ y 75,2 en LiveCodeBench v3, por lo que el fichero int8 sobre GPU de escritorio puede usarse para autocompletado y explicacion de codigo en entornos sin acceso a la nube.
-- Educacion y tutoria paso a paso: el razonamiento expuesto (canal `thought`) permite mostrar al estudiante el desarrollo de la solucion antes de la respuesta final, algo aprovechable en aplicaciones didacticas.
-- Validacion de pipelines de despliegue en el borde: util para equipos que quieran verificar la integracion de LiteRT-LM en Android o macOS antes de adoptar modelos mayores o con contexto mas largo.
+- Razonamiento matematico en entorno de escritorio: con el archivo int4 GPU en LiteRT-LM 0.20.0 o superior, el modelo resuelve problemas de algebra y olimpiadas locales; su MATH de 95,1 y AIME 2024 de 71,6 lo hacen adecuado para asistir a estudiantes sin enviar datos a la nube.
+- Asistencia de programacion offline: el modelo puede generar y corregir funciones cortas con HumanEval+ de 89,9 y LiveCodeBench v3 de 75,2, desplegado en una estacion de trabajo sin conexion gracias al formato LiteRT-LM.
+- Prototipado de agentes de razonamiento en movil: el archivo int4 c2048 cabe en un Galaxy S26 de 12 GB y construye su motor GPU decodificando a 7,0 tok/s, util para demostraciones de razonamiento en dispositivo con prompts y respuestas de hasta 2.048 tokens.
+- Analisis de preguntas de opcion multiple en local: con MMLU 77,8 y GPQA 46,2, el modelo sirve para clasificar grandes lotes de preguntas en un servicio interno sin GPU de datacenter, usando int8 en CPU para mayor velocidad de lectura de prompt.
+- Investigacion reproducibilidad: al liberarse Dolma 3, Dolci y la receta completa SFT/DPO/RLVR, el modelo permite reproducir experimentos de RLVR en academica con un 7B denso.
+- Generacion de datos sinteticos de razonamiento en ingles: las trazas de pensamiento largas (media de unos 1.600 tokens en GSM8K) pueden usarse para crear datasets de distilacion, siempre que se respete el limite de ventana de 4.096 tokens.
+- Evaluacion comparativa de runtimes: los tres archivos permiten medir latencias de LiteRT-LM en CPU, GPU de escritorio y movil con el mismo modelo base.
 
 ## Benchmarks y rendimiento
-
-Resultados reportados por Ai2 para el modelo base Olmo-3-7B-Think (con sus ajustes de evaluacion):
+Resultados publicados por Ai2 en su tabla, con los ajustes de generacion recomendados (temperatura 0,6, top_p 0,95, max_tokens 32.768):
 
 | Benchmark | Resultado |
 |---|---|
@@ -60,60 +59,50 @@ Resultados reportados por Ai2 para el modelo base Olmo-3-7B-Think (con sus ajust
 | MMLU | 77,8 |
 | GPQA | 46,2 |
 
-Rendimiento medido en los ficheros LiteRT-LM (GSM8K, presupuesto de salida de 2.048 tokens, respuestas puntuadas tras cerrar el bloque think):
+Rendimiento de los archivos LiteRT-LM medido por el conversor:
 
-| Modelo | GSM8K |
+| Escenario | Metrica |
 |---|---|
-| bf16 en transformers | 84 |
-| int8 `.litertlm` (GPU Mac) | 81 |
-| int4 `.litertlm` (GPU Mac) | 80 |
-
-Tiempos para prefill de 1.024 tokens mas 256 tokens decodificados con contexto 2.048:
-
-| Configuracion | Mac M4 Max | Galaxy S26 | Pixel 8a |
-|---|---|---|---|
-| int4 GPU | 8,59 s | El motor GPU no compila | No ejecutado |
-| int4 con cache 2.048, GPU | 6,58 s | 41,32 s | No ejecutado |
-| int8 GPU | 9,64 s | No ejecutado | No ejecutado |
-| int8 CPU | 46,04 s | No ejecutado | No ejecutado |
-| int4 CPU | 51,97 s | No ejecutado | No ejecutado |
-
-En el Mac, el fichero int4 es mas rapido en GPU (34,8 frente a 30,4 tok/s de decodificacion) y el int8 en CPU (prefill de 131 frente a 64 tok/s). La variante con cache de 2.048 alcanza 46,6 tok/s de decodificacion en GPU del Mac.
+| Mac Studio M4 Max, GPU, int4, litert-lm 0.18.0 | 34,8 tok/s en decodificacion |
+| Galaxy S26 12 GB, GPU, int4 c2048, relojes limitados | 7,0 tok/s en decodificacion |
+| Mac, CPU, int4, litert-lm 0.21.0 | 7,1 tok/s de escritura |
+| Mac, CPU, int8, litert-lm 0.21.0 | 6,7 tok/s de escritura; lectura de prompt el doble de rapida que int4 |
+| Mac, GPU, archivo GPU v0200 frente a int4 con 0.21.0 | lectura de prompt de 1.024 tokens 1,19 veces mas rapida y escritura 2,34 veces mas rapida |
 
 ## Requisitos de hardware
-
-- VRAM estimada: el fichero int8 ocupa 7,43 GB y el int4 4,31 GB; con activaciones en fp16 y cache KV de 4.096 posiciones, el int4 cabe en torno a 5-6 GB de memoria y el int8 en torno a 8-9 GB.
-- GPU recomendadas: cualquier GPU Apple Silicon con al menos 16 GB unificados (probado en Mac Studio M4 Max); en Android, telefonos de 12 GB como el Galaxy S26 con la variante de cache 2.048.
-- Cabe en GPU de consumo: si, el int4 en tarjetas con 8 GB o mas; el int8 requiere 12 GB o mas.
-- Opciones de despliegue: exclusivamente el runtime LiteRT-LM (CLI y libreria `litert-lm`); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para estos ficheros.
-- Latencia y throughput: 34,8 tok/s (int4, GPU Mac), 30,4 tok/s (int8, GPU Mac), 46,6 tok/s (int4 con cache 2.048, GPU Mac) y 7,0 tok/s en Galaxy S26 con la variante de cache 2.048. En CPU del Mac los tiempos son 4-6 veces mayores. No se probo en iOS ni en Pixel 8a; en el Galaxy S26 los ficheros con cache de 4.096 no consiguen compilar el motor GPU.
+- Archivo GPU (`Olmo-3-7B-Think_int4_gpu_composite_v0200.litertlm`, 4,30 GB): requiere LiteRT-LM 0.20.0 o superior; verificado en Mac M4 Max y en PC Windows con GeForce RTX 5080 Laptop.
+- Archivo int4 (4,31 GB): necesita unos 31,1 GB en el Mac; funciona en GPU de escritorio y en el Galaxy S26 de 12 GB solo con la variante c2048.
+- Archivo int8 (7,43 GB): necesita unos 50,5 GB en el Mac; recomendado en CPU para mayor velocidad de lectura de prompt.
+- Archivo int4 c2048 (4,31 GB): disenado para moviles con 12 GB de RAM, como el Galaxy S26, con cache limitada a 2.048 tokens.
+- No cotiza GPU de datacenter (A100/H100) ni RTX 4090 con datos medidos; solo RTX 5080 Laptop.
+- Opciones de despliegue: runtime LiteRT-LM (repositorio google-ai-edge/LiteRT-LM), con CLI soportada; no se mencionan vLLM, llama.cpp, Ollama ni TGI como formatos disponibles.
+- Latencia y throughput: ver tabla de benchmarks de conversor; en Mac M4 Max GPU int4 se midieron 34,8 tok/s y en Galaxy S26 7,0 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Olmo-3-7B-Think (LiteRT-LM, esta ficha) | 7,30 B | 4.096 (2.048 en variante movil) | Apache 2.0 | `.litertlm`, solo runtime LiteRT-LM |
-| allenai/Olmo-3-7B-Think (original) | 7,30 B | 65.536 | Apache 2.0 | safetensors, transformers y ecosistema estandar |
-| Modelos de razonamiento de ~7-8 B de otras familias | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato on-device | Datos destacados |
+|---|---|---|---|---|---|
+| Olmo-3-7B-Think (LiteRT-LM) | 7,298B denso | 4.096 (65.536 original) | Apache 2.0 | Si (.litertlm) | MATH 95,1; MMLU 77,8; HumanEval+ 89,9 |
+| allenai/Olmo-3-7B-Think (original) | 7,298B denso | 65.536 | Apache 2.0 | No especificado en esta ficha | Mismos resultados del modelo base |
+| Otros 7B de razonamiento | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con alternativas de la misma categoria no puede completarse con datos verificados en la informacion disponible; la diferencia principal frente al modelo original es el recorte de contexto (4.096 frente a 65.536) y la perdida de 3-4 puntos en GSM8K a cambio de ejecucion en dispositivo.
+En la informacion proporcionada no se incluyen comparativas con otros modelos de 7B; la unica alternativa documentada es el propio modelo base de Ai2, que ofrece la ventana completa de 65.536 tokens frente a los 4.096 de los archivos LiteRT-LM.
 
 ## Limitaciones y advertencias
-
-- El modo de razonamiento no se puede desactivar: las opciones `--thinking false` y `--thinking-budget 0` del CLI producen la misma salida byte a byte, y un presupuesto positivo cierra el canal pero el modelo sigue razonando en el texto visible.
-- Las respuestas son largas: en GSM8K la media fue de unos 1.600 tokens y un tercio de las respuestas del modelo bf16 agotaron el presupuesto de 2.048 tokens, frente a los 32.768 recomendados por Ai2; con el contexto de 4.096 de estos ficheros, prompt, pensamiento y respuesta comparten ese limite.
-- El contexto se reduce de 65.536 a 4.096 posiciones (2.048 en la variante movil), lo que limita conversaciones largas y documentos extensos.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- La cuantizacion int4 introduce una perdida medible (80 frente a 84 en GSM8K) y el prefill en CPU del int4 es mas lento que el del int8 (64 frente a 131 tok/s).
-- En el Galaxy S26 probado, los ficheros con cache de 4.096 no consiguen construir el motor GPU; solo funciona la variante de 2.048 tokens.
-- No se ha medido en iOS ni en Pixel 8a, y el grafo decodificador de cada fichero es unico, sin variantes adicionales.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y esta conversion no incluyen garantias de exactitud; el riesgo de alucinacion en tareas de conocimiento (GPQA 46,2) es relevante para produccion.
-- El modelo esta limitado al runtime LiteRT-LM, lo que restringe la portabilidad frente a formatos como GGUF o safetensors.
+- El modelo piensa siempre; no existe forma de desactivar el canal think en la runtime. Un presupuesto de pensamiento positivo cierra la etiqueta think pero el razonamiento continua en el texto visible.
+- Las respuestas de razonamiento son extensas: en GSM8K la media de respuesta fue de unos 1.600 tokens y un tercio de las respuestas del modelo bf16 agoto el presupuesto de 2.048 tokens de las pruebas, muy por debajo de los 32.768 recomendados por Ai2.
+- La ventana de 4.096 tokens de los archivos LiteRT-LM (2.048 en la variante movil) debe cubrir sistema, prompt, pensamiento y respuesta, lo que deja poco margen con razonamiento largo.
+- Problema conocido: con LiteRT-LM 0.21.0, el archivo int4 copia mal numeros largos de prompts de mas de unos 2.048 tokens; 0.19.x no fue probado.
+- El archivo GPU no se ha probado con versiones anteriores a LiteRT-LM 0.20.0.
+- La variante int4 c2048 actual no se ha probado en telefono; solo una version anterior se ejecuto el 2026-10-16.
+- El modelo solo soporta ingles.
+- Riesgo de alucinacion: modelo de 7B con conocimiento hasta diciembre de 2024; puede inventar datos o citas. No hay datos de sesgos en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial con atribucion y conservacion de avisos.
+- La cuantizacion int4 degrada la precision numerica en prompts largos y en copia de cifras.
 
 ## Enlaces
-
-- Ficha en Hugging Face: https://huggingface.co/litert-community/Olmo-3-7B-Think
+- Modelo en Hugging Face: https://huggingface.co/litert-community/Olmo-3-7B-Think
 - Modelo base: https://huggingface.co/allenai/Olmo-3-7B-Think
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Script de conversion hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- Script de conversion: https://github.com/john-rocky/hf-to-litertlm
 - Paper de Olmo 3: https://arxiv.org/abs/2512.13961

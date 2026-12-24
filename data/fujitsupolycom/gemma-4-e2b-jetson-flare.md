@@ -2,105 +2,124 @@
 
 ## Resumen
 
-Gemma-4-E2B-Jetson-Flare es una distribucion optimizada de Gemma 4 E2B (variante instruct, con cuantizacion QAT Q4_0) preparada por FujitsuPolycom para ejecutarse en GPUs NVIDIA Jetson Orin (arquitectura SM87 / ga10b) mediante el runtime Hyperflare, escrito en Rust y sobre la CUDA Driver API. El modelo original es multimodal (imagen-texto-a-texto) y esta disenado para despliegue en el borde: en una Jetson Orin Nano Super de 8 GB ocupa 1,86 GiB de VRAM fija y libera 2,19 GiB de embeddings por capa (PLE) a disco NVMe, lo que permite mantener hasta 245,8K tokens de KV cache (por encima del limite de contexto de 131.072 tokens) sin swap.
+Gemma-4-E2B-Jetson-Flare es un paquete de pesos y configuracion preparado por FujitsuPolycom para ejecutar el modelo multimodal `google/gemma-4-E2B-it-qat-q4_0-unquantized` (6befbaca7398) sobre el runtime Hyperflare (`flare`) de NVIDIA en placas NVIDIA Jetson Orin. No es un modelo entrenado desde cero: es una distribucion optimizada del Gemma 4 E2B instruct con cuantizacion W4A16 (cuantizacion consciente de cuantizacion, QAT), el codificador de vision Gemma 4 de 16 capas en BF16 y las tablas de embeddings por capa (PLE) de 2,19 GiB en FP8 descargadas a NVMe en lugar de residir en VRAM.
 
-La relevancia de esta ficha radica en que demuestra una via practica para servir un modelo multimodal de contexto largo en hardware de borde con 8 GB de memoria unificada, combinando kernels INT4 W4A16 group-32 sin spill, decodificacion especulativa MTP (multi-token prediction) con asistente QAT emparejado y un encoder de vision BF16 de 16 capas. No requiere Python, PyTorch, GGUF ni vLLM.
+El objetivo es habilitar un modelo vision-lenguaje con contexto arquitectonico completo de 131.072 tokens en una Jetson Orin Nano de 8 GB (arquitectura SM87 / ga10b), un dispositivo donde el presupuesto de memoria es el cuello de botella principal. El paquete incluye un asistente de borrador especulativo MTP emparejado y ramas de despliegue para concurrencia 1 y 2, con un consumo fijo de 1,83-1,84 GiB de VRAM.
 
-El repositorio principal es solo de metadatos; los pesos reales residen en la rama `ga10b`, que `flare run` selecciona automaticamente en SM87. El frontend de audio esta deshabilitado de forma deliberada para mantener compatibilidad con `flare` upstream sin parches.
+Es relevante ahora porque demuestra que un modelo multimodal con ventana de 131K puede caber en inferencia local de borde con cero intercambio a swap, apoyandose en offload de PLE a disco, kernels HMMA especificos para SM87 y decodificacion especulativa, aunando OCR, comprension de documentos largos e inferencia en tiempo real en hardware embebido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4 E2B) con encoder de vision BF16 de 16 capas, decodificacion especulativa MTP y PLE (Per-Layer Embeddings) offloadables a disco |
-| Parametros totales | no disponible (el identificador E2B sugiere ~2B efectivos, dato no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (limite del modelo); la KV cache provisionada alcanza 245,8K tokens en configuracion `-200M` con `#1272` |
-| Tipos de cuantizacion | W4A16 group-32 INT4 (QAT Q4_0) en 276 lineales del decoder; PLE en FP8_E4M3_GLOBAL; encoder de vision en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (Gemma 4) con atencion FlashAttention-2 y GQA; codificador de vision de 16 capas en BF16 |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens maximo arquitectonico (pool KV de 233,5K-241,7K tokens con `--memory-limit -400M`) |
+| Tipos de cuantizacion | W4A16 (QAT q4_0) para el modelo principal; BF16 para el codificador de vision; FP8 (E4M3, GLOBAL) para las tablas PLE |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario de Hyperflare/Flare (no GGUF, no safetensors estandar); repo de 4,2 GB con pesos en rama `ga10b` |
+| Formato de pesos | Shards de pesos del runtime Hyperflare (`flare`), descarga de ~3,88 GiB; cuantizacion W4A16 y PLE FP8 |
+| Modelo base | google/gemma-4-E2B-it-qat-q4_0-unquantized |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 4,3 GB |
+| Runtime requerido | `flare` CLI v0.5.1+ (stock, sin modificaciones), arm64 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it-qat-q4_0-unquantized` y su asistente especulativo `google/gemma-4-E2B-it-qat-q4_0-unquantized-assistant`, ambos Apache 2.0. La adaptacion de FujitsuPolycom introduce kernels INT4 W4A16 group-32 especificos para SM87 con fidelidad numerica declarada de `avg_r = 0.9999975` en 276 lineales del decoder y `r = 0.9999976` en el par `embed_tokens`/`lm_head` atado. El MTP GEMM usa `mma.sync.aligned.m16n8k16` con 40 registros de Tensor Core. El encoder de vision es BF16 exacto de 16 capas con resoluciones `vision630`/`1260`/`2520`.
+El modelo subyacente es Gemma 4 E2B en su variante instruct sometida a QAT con cuantizacion q4_0, y este paquete la redistribuye con pesos W4A16 para el cuerpo del modelo y un codificador de vision Gemma 4 de 16 capas en BF16. La innovacion central del paquete es la gestion de memoria: las tablas de embeddings por capa (PLE) de 2,19 GiB se almacenan en FP8 con escala global (`FP8_E4M3_GLOBAL`) y se descargan de forma individualizada a NVMe mediante una `EngramTable` de plano unico, de modo que no ocupan VRAM. Los datos de entrenamiento del modelo base (numero de tokens, composicion del corpus, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-La innovacion principal es el offload de PLE (Per-Layer Embeddings) mediante `EngramTable` Helios en `FP8_E4M3_GLOBAL`, que mueve 2,19 GiB a NVMe con 0 B de VRAM ocupada. Esto libera memoria para KV cache: en Jetson Orin Nano Super de 8 GB, con `--memory-limit -400M`, se provisionan 217,1K tokens de KV (1,66x el contexto maximo) manteniendo >= 200 MiB de headroom para el sistema operativo y VmSwap = 0 kB. La decodificacion especulativa MTP usa ventanas W=1,2,4 con profundidad D=3 y una tasa de aceptacion del 44,5%. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+En el plano de kernels, la version v2 del paquete introduce mejoras especificas para SM87 con cero derrame de registros (`STACK:0`, `LOCAL:0`) en los 21 kernels: FlashAttention-2 con Tensor Cores HMMA para cabezas de dimension 256 y 512, FlashDecode con GQA Split-KV (3,6x-7,6x mas rapido en prefill en frio que v1), GEMM de prefill W4A16 fusionado con `cp.async` que elimina el buffer de descompresion BF16 de 24 MiB (ahorro de ~30 MiB de VRAM y +20K-24K tokens de KV), y decodificacion HMMA con agrupacion de 128B en memoria compartida (2,1x mas rapida en decode que v1). Tambien se integran kernels BF16 fusionados (rms_norm, residual + rms_norm + layer_scalar, qk_norm + RoPE, gelu_tanh * up, softcap_logits) y decodificacion especulativa mediante MTP (Multi-Token Prediction) con ventana W=1,2,4, profundidad D=3 y una tasa de aceptacion del 44,6%. El frontend de audio esta desactivado intencionadamente para mantener compatibilidad total con `flare` upstream sin modificar.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo instruct (`-it`).
-- Capacidades multimodales de imagen-a-texto: el pipeline es `image-text-to-text` y la rama `ga10b` acepta PNG, JPEG y WebP como data URI o URL.
-- OCR verificado: 4/4 en prueba 4-Quad OCR con 1,25 s y 48,4 tok/s; `vision_test` en 1,06 s y 54,7 tok/s.
-- Contexto largo con recuperacion verificada: NIAH `PASS` a 24,6K y 41,0K tokens.
-- Decodificacion especulativa MTP integrada (W=1,2,4, D=3, 44,5% de aceptacion).
-- API compatible con OpenAI (`/v1/chat/completions`, modelo servido como `Gemma-4-E2B`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Audio: deshabilitado intencionalmente para mantener compatibilidad con `flare` upstream.
+- Generacion de texto y comprension de imagenes en un unico pipeline image-text-to-text (vision + texto).
+- OCR sobre documentos: validado con 4/4 aciertos en pruebas de 4 cuadrantes (0,75 s, 77,5 tok/s).
+- Contexto largo: pruebas de aguja en pajar (NIAH) superadas a 24,6K y 41,0K tokens, con pool KV que puede superar la ventana arquitectonica.
+- Modo de razonamiento opcional: por defecto desactivado en Gemma 4; se activa con `"chat_template_kwargs": {"enable_thinking": true}`.
+- Decodificacion especulativa MTP integrada para reducir la latencia de generacion.
+- Concurrencia de servidor: la rama `c2` admite C=2 peticiones simultaneas con aislamiento verificado (2/2 PASS).
+- API compatible con OpenAI (nombre de modelo servido: `Gemma-4-E2B`).
+- Captura de pantalla de vision segun el modelo base Gemma 4 (no se detalla lista de tareas).
+- No se documenta soporte explicito de tool calling, function calling ni flujos de agentes multi-paso en la informacion proporcionada; dado que el modelo base es instruct, la disponibilidad real de esas capacidades no esta confirmada para este paquete.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- OCR y transcripcion en el borde: el modelo procesa imagenes PNG/JPEG/WebP y transcribe texto visible con 4/4 en la prueba 4-Quad OCR a 1,25 s. Adecuado para digitalizacion de documentos en dispositivos Jetson sin conectividad a la nube.
-- Asistencia visual en robotica o inspeccion industrial: al ejecutarse en Jetson Orin Nano/AGX con 1,86 GiB de VRAM fija, cabe junto a otros procesos de percepcion en el mismo dispositivo y responde consultas sobre imagenes capturadas por camaras locales.
-- Analisis de documentos largos con contexto extendido: la KV cache de 245,8K tokens (1,66x el limite de 131.072) permite procesar contratos, informes o logs extensos con recuperacion verificada (NIAH PASS a 41K) en un solo dispositivo de 8 GB.
-- Servicio de chat multimodal autoalojado: la API compatible con OpenAI permite integrar el modelo como backend de un asistente conversacional con soporte de imagenes, sin dependencias de Python/PyTorch/vLLM.
-- Inferencia en entornos aislados o air-gapped: al ejecutarse con `flare` (binario Rust + CUDA Driver API) y pesos descargados localmente, es desplegable en instalaciones sin acceso a internet, como plantas industriales o vehiculos.
-- Prototipado de agentes multimodales en hardware de bajo consumo: la decodificacion especulativa MTP (44,5% de aceptacion) y el throughput de 28,4 tok/s en decode con 8 prompts a T=1,0 permiten iterar en prototipos de agentes visuales sobre Jetson Orin Nano sin necesidad de GPU de datacenter.
+- OCR en dispositivos de borde: procesar tickets, facturas o formularios en una Jetson Orin Nano sin acceso a la nube. La validacion de 4/4 en OCR y los 0,75 s por imagen lo hacen apto para lineas de inspeccion o escaneo en campo donde la conectividad es limitada.
+- Analisis de documentos tecnicos largos: con una ventana de 131K tokens y un pool KV de hasta 241,7K, el modelo puede resumir manuales, informes de ingenieria o expedientes completos en una sola pasada, evitando chunking y perdida de referencias cruzadas.
+- Asistencia en inspeccion visual industrial: la rama `ga10b` con C=1 permite que un operario solicite descripciones de piezas fotografiadas y preguntas de seguimiento, con un prefill de ~1.533 tok/s y ~60,7 tok/s de decode, adecuado para interaccion conversacional casi en tiempo real.
+- Servidor local de preguntas y respuestas sobre corpus privados: desplegar el modelo con API OpenAI y `--embedding-table-storage ram` en AGX Orin de 32/64 GB para escenarios sensibles a la privacidad donde los datos no pueden salir de la instalacion.
+- Copiloto en vehiculos o sistemas embebidos: con 1,83 GiB de VRAM fija y cero uso de swap, el modelo deja margen en el SoC para otros procesos, lo que permite integrarlo en un vehiculo o robot junto con la pila de percepcion.
+- Generacion de contenido multimodal en offload a disco: el PLE de 2,19 GiB en NVMe hace viable ejecutar el modelo en placas de 8 GB; util para prototipado de aplicaciones de vision sobre ASIL o entornos de pruebas sin acceso a GPU de datacenter.
+- Procesamiento por lotes en tiempo real con concurrencia: la rama `c2` con 78,1 tok/s agregados y aislamiento verificado sirve para atender dos usuarios o dos flujos de camara simultaneos en una unica Orin Nano.
+- Revision de codigo y asistencia tecnica en entornos OT: aunque no hay validacion publicada de HumanEval para este paquete, el modelo base instruct permite autocompletado y explicacion de fragmentos de codigo en estaciones aisladas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de rendimiento del runtime en Jetson Orin Nano Super 8 GB (SM87, 8 SMs, NVMe, `jetson-orin-slim`, `cached_tokens=0`, VmSwap = 0 kB a `-400M`):
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Si se reportan metricas de rendimiento de inferencia medidas en Jetson Orin Nano Super 8 GB (SM87, 8 SMs, NVMe local, `jetson-orin-slim`, `--memory-limit -400M`, `cached_tokens=0`, `VmSwap = 0 kB`).
 
-| Metrica | Valor |
-|---|---|
-| VRAM fija / PLE en disco | 1,86 GiB / 2,19 GiB |
-| KV cache provisionada (`-200M` / `-400M` / `-200M` `#1272` / `0.95`) | 225,3K / 217,1K / 237,6K / 245,8K tokens |
-| Prefill en frio (2,1K / 8,4K / 16,8K, `cached=0`) | 426,6 / 229,2 / 138,1 tok/s |
-| Decode con 8 prompts a T=1,0 (`-200M` / `-400M`) | 24,3 (24,8 med) / 28,4 tok/s (29,2 med, pico 40,4) |
-| Tiempo de arranque (`-200M` / `-400M`) | 7,0 s / 8,2 s |
-| OCR 4-Quad | 4/4, 1,25 s, 48,4 tok/s |
-| `vision_test` | 1,06 s, 54,7 tok/s |
-| NIAH | PASS a 24,6K y 41,0K tokens |
-| Aceptacion especulativa MTP | 44,5% (W=1,2,4, D=3) |
+| Metrica | `ga10b` (C=1) | `c2` (C=2) |
+|---|---|---|
+| Tiempo de arranque | 7,2-7,7 s | 7,2-7,7 s |
+| VRAM fija / PLE en NVMe | 1,83 GiB / 2,19 GiB | 1,84 GiB / 2,19 GiB |
+| Pool KV (`-400M` / `-200M` / `0.95`) | 241,7K / 245,8K / 266,2K | 233,5K / 245,8K / 266,2K |
+| Prefill en frio (2,1K / 8,4K / 16,8K) | 1.532,6 / 1.305,4 / 1.043,6 tok/s | 1.530,5 / 1.304,4 / 1.043,0 tok/s |
+| Decode C=1 (8 prompts, T=1,0) | 52,6-60,7 tok/s (mediana 55,2-57,7; pico 76,1) | 61,0 tok/s (mediana 57,2; pico 83,7) |
+| Decode concurrente C=2 | — | 78,1 tok/s agregados (38,3 + 40,9; aislamiento 2/2 PASS) |
+| Aceptacion MTP | 44,6% (W=1,2,4, D=3) | 44,6% (W=1,2,4, D=3) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Resultados de validacion funcional:
+
+| Prueba | `ga10b` | `c2` |
+|---|---|---|
+| OCR de 4 cuadrantes | 4/4, 0,75 s, 77,5 tok/s | 4/4, 0,74 s |
+| `vision_test` | 0,66 s, 90,2 tok/s | no disponible |
+| NIAH 24,6K | PASS, 857 tok/s de prefill | PASS |
+| NIAH 41,0K | PASS, 641 tok/s de prefill | PASS |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,86 GiB fijos en GPU (rama `ga10b`, `--offload-ple`) mas 2,19 GiB de PLE en disco NVMe (o en RAM host en AGX Orin con `--embedding-table-storage ram`).
-- GPU recomendadas: NVIDIA Jetson Orin Nano Super 8 GB (SM87, 8 SMs) con imagen `local-inference-lab/jetson-orin-slim` (7.940 MiB MemTotal) para headroom completo de KV; Jetson AGX Orin 32 GB / 64 GB con JetPack estandar.
-- Cabe en GPU consumer: no aplica; esta compilado especificamente para SM87 (Jetson Orin / ga10b) y no para GPUs de escritorio.
-- Opciones de despliegue: exclusivamente `flare` (v0.5.1+) de `NVIDIA/hyperflare-inference`, binario Rust con CUDA Driver API. No soporta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: prefill en frio de 426,6 tok/s a 2,1K y 138,1 tok/s a 16,8K; decode de 24,3 a 28,4 tok/s (pico 40,4) con 8 prompts; arranque de 7,0-8,2 s.
-- Requisitos de sistema: Ubuntu 24.04 / JetPack 7.2.2, paquetes `libibverbs1` e `ibverbs-providers`, y en 8 GB se recomienda `sudo sh -c 'sync && echo 3 > /proc/sys/vm/drop_caches'` antes del arranque.
+- VRAM: 1,83 GiB fijos en `ga10b` y 1,84 GiB en `c2`, mas el pool KV configurable (241,7K tokens de pool con `--memory-limit -400M`). El PLE de 2,19 GiB reside en disco, no en VRAM.
+- GPU objetivo: NVIDIA Jetson Orin Nano 8 GB (SM87 / ga10b, modo Super 25W con imagen `jetson-orin-slim` de 7.940 MiB de MemTotal recomendada); tambien funciona en Jetson AGX Orin de 32 GB y 64 GB con JetPack stock, donde se puede usar `--embedding-table-storage ram`.
+- No esta pensado para GPU de escritorio o datacenter: los kernels son especificos de SM87 y el runtime `flare-linux-arm64` es para arm64. No se proporciona informacion sobre RTX 4090, A100 o H100.
+- Opciones de despliegue: `flare` CLI de NVIDIA (v0.5.1+, commit 651d2b764989 o posterior), con API compatible OpenAI y ramas `@ga10b` y `@c2`. No se documentan alternativas como vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Almacenamiento: es necesario un SSD NVMe local (descarga de ~3,88 GiB) porque las lecturas de PLE se hacen desde disco a razon de 2,19 GiB de tablas.
+- Latencia y throughput: prefill de 1.532,6 tok/s a 2,1K tokens, 1.305,4 tok/s a 8,4K y 1.043,6 tok/s a 16,8K; decode de 52,6-60,7 tok/s en C=1 y 78,1 tok/s agregados en C=2.
+- Recomendacion de operacion: ejecutar `sync && echo 3 > /proc/sys/vm/drop_caches` antes de arrancar y usar `--memory-limit -400M --embedding-table-storage disk --embedding-table-cache-size 0` para alcanzar el punto dulce de 0 MiB de swap.
+- Compatibilidad de software: Ubuntu 24.04 / JetPack 7.2.2, con los paquetes `libibverbs1` e `ibverbs-providers`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Runtime / disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Gemma-4-E2B-Jetson-Flare | no disponible (~2B efectivos por nombre) | 131.072 (KV hasta 245,8K) | Apache 2.0 | Hyperflare (`flare`), SM87 exclusivo | Multimodal, PLE en disco, MTP especulativo |
-| google/gemma-4-E2B-it-qat-q4_0-unquantized | no disponible | no disponible | Apache 2.0 | Pesos base; runtime generico | Modelo origen sin optimizacion Jetson |
-| google/gemma-4-E2B-it-qat-q4_0-unquantized-assistant | no disponible | no disponible | Apache 2.0 | Asistente de draft para especulacion | Emparejado con el modelo principal |
-| Alternativas de borde comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos en la informacion proporcionada |
+| Gemma-4-E2B-Jetson-Flare (este paquete) | No disponible | 131.072 tokens | Pesos Hyperflare W4A16 + PLE FP8 en disco | Apache 2.0 | Jetson Orin (SM87) con `flare` |
+| google/gemma-4-E2B-it-qat-q4_0-unquantized | No disponible | No disponible | Pesos sin cuantizar del modelo base | Apache 2.0 (segun el paquete derivado) | GPU general con frameworks habituales |
+| Gemma 4 E2B no modificado en Jetson Orin Nano 8 GB | No disponible | Limitado por la VRAM disponible | Requiere cuantizacion y offload no resueltos en el paquete base | Apache 2.0 | Requiere integracion manual |
+| Modelos vision-lenguaje de ~2B en orin | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparativa se limita a las variantes del mismo modelo: el paquete Jetson-Flare anade el runtime optimizado para SM87, el offload de PLE a NVMe y el borrador especulativo MTP, que no estan presentes en el modelo base. No se dispone de datos comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Exclusividad de hardware: los kernels estan compilados para SM87 (ga10b, Jetson Orin); no funciona en GPUs de escritorio ni en otras arquitecturas sin recompilacion.
-- Dependencia de runtime: solo es ejecutable con `flare` v0.5.1+ de NVIDIA/hyperflare-inference; no hay soporte para vLLM, llama.cpp, Ollama, TGI ni GGUF.
-- El frontend de audio esta deshabilitado intencionalmente, por lo que el modelo no procesa audio aunque el modelo base pudiera soportarlo.
-- En Jetson Orin Nano de 8 GB es necesario el offload de PLE a NVMe y limpiar caches de pagina antes de lanzar; sin ello no hay headroom suficiente para KV cache.
-- La rama `main` es solo de metadatos; los pesos reales estan en la rama `ga10b` y el repo pesa 4,2 GB.
-- Licencia Apache 2.0 declarada en la model card, pero el modelo base es Gemma 4 de Google; conviene verificar las condiciones de uso del modelo origen antes de produccion.
-- Sesgos conocidos, riesgo de alucinacion y limitaciones idiomaticas: no disponibles en la informacion proporcionada.
-- El modelo se sirve bajo el nombre `Gemma-4-E2B` en la API; verificar compatibilidad de clientes que validen el nombre del modelo.
-- Descargas y likes registrados: 0; el repositorio es reciente (creado 2026-12-20) y no hay evidencia de adopcion en produccion.
+- Rendimiento acoplado al hardware: los numeros publicados corresponden a Jetson Orin Nano Super en modo 25W, con `jetson-orin-slim` y `flare` stock; en otras configuraciones (por ejemplo AGX Orin o mayor consumo) pueden variar y no se reportan.
+- Dependencia de NVMe: el PLE de 2,19 GiB se lee de disco; usar almacenamiento lento o compartido degradara el decode y puede provocar swap. El paquete advierte de que debe ejecutarse con caches de pagina limpias.
+- Frontend de audio desactivado intencionadamente para mantener compatibilidad con `flare` upstream: no se puede esperar procesamiento de audio, pese a que el modelo base sea multimodal.
+- Modo de razonamiento desactivado por defecto: sin pasar `"chat_template_kwargs": {"enable_thinking": true}`, las trazas de razonamiento no se generan.
+- Capacidades de tool calling, agentes y multilingues no documentadas en la informacion disponible; conviene validarlas antes de usarlas en produccion.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, no se reportan evaluaciones de fiabilidad o alucinacion especificas para este paquete.
+- Sesgos: no se documentan sesgos conocidos del modelo base ni del paquete.
+- Idiomas soportados: no disponibles; la ficha del paquete no lista idiomas.
+- Licencia: Apache 2.0 en la metadata del paquete, pero el modelo base es Gemma 4 de Google, cuya licencia original debe revisarse antes de un uso comercial, ya que la informacion proporcionada no aclara la relacion entre ambas.
+- Etiquetas think: el modelo base usa etiquetas think en modo de razonamiento; en este paquete el modo esta desactivado por defecto.
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente (creado el 20 de diciembre de 2026) sin validacion comunitaria extendida.
+- No se documenta soporte para GPU de escritorio o datacenter; no debe asumirse que los pesos funcionen en otras plataformas sin adaptacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FujitsuPolycom/Gemma-4-E2B-Jetson-Flare
+- Repositorio en Hugging Face: https://huggingface.co/FujitsuPolycom/Gemma-4-E2B-Jetson-Flare
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized
-- Asistente especulativo: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized-assistant
-- Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Imagen para Jetson Orin Nano 8 GB: https://github.com/local-inference-lab/jetson-orin-slim
+- Runtime Hyperflare de NVIDIA: https://github.com/NVIDIA/hyperflare-inference
+- Descarga de release de `flare`: https://github.com/NVIDIA/hyperflare-inference/releases/latest/download/flare-linux-arm64.tgz
+- Imagen `jetson-orin-slim`: https://github.com/local-inference-lab/jetson-orin-slim
+- API OpenAI en `flare`: el README del paquete incluye ejemplos con `curl http://127.0.0.1:...` y el nombre de modelo servido `Gemma-4-E2B` (la URL concreta de ejemplo no esta completa en el extracto).

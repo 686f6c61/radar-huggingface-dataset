@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cyttic/hmt-trocrctc-stroke3-s42 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/hmt-trocrctc-stroke3-s42",
-      "snippet": "Machine learning model with 87.3M parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

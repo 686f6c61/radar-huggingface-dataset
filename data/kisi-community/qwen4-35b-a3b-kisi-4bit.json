@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kisi | Cloud-Based Access Control & Security Platform",
-      "url": "https://www.getkisi.com/",
-      "snippet": "Streamline operations and minimize security threats by integrating Kisi with your existing tech stack. Integrate security cameras, data …"
-    },
-    {
-      "title": "Kisi France | Redéfinir le contrôle d'accès",
-      "url": "https://www.kisi-france.com/",
-      "snippet": "La technologie KISI permet aux organisations de gérer leurs installations de manière plus intelligente, plus sûre et plus efficace. …"
-    },
-    {
-      "title": "getkisi.com",
-      "url": "https://web.kisi.io/users/sign_in",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
-    },
-    {
-      "title": "About Kisi - Security, Access Control & Space Management Platform",
-      "url": "https://www.getkisi.com/about",
-      "snippet": "A prototype built in the kitchen in 2012 has turned into the highest-rated security and access control solution known as Kisi (kē-zē). …"
-    },
-    {
-      "title": "Dashboard | Kisi Product Documentation",
-      "url": "https://docs.kisi.io/dashboard/",
-      "snippet": "3 days ago · Leverage all key capabilities across your Kisi product portfolio from one central hub."
-    }
-  ]
+  "sources": []
 }

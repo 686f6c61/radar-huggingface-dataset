@@ -2,97 +2,98 @@
 
 ## Resumen
 
-ETA0-27B-tt-model es un paquete de despliegue de terceros publicado por Xylolabs que permite ejecutar el modelo base OpenMOSS-Team/ETA0-27B (27.000 millones de parametros) sobre aceleradores Tenstorrent Blackhole. No es un modelo nuevo: es un bundle de scripts, manifiesto y pesos cuantizados en formato bfp4-packed (18,41 GB) que se sirve mediante un servidor HTTP compatible con la API de OpenAI, construido sobre tensix-runner, tensix-kernels y ttnn 0.83.0.
+ETA0-27B-tt-model es un paquete de despliegue de Xylolabs que permite ejecutar el modelo base OpenMOSS-Team/ETA0-27B en hardware Tenstorrent Blackhole (chip P150) mediante un servidor HTTP compatible con la API de OpenAI. Incluye los scripts, el manifiesto y el flujo de instalación basados en `tensix-runner`, `tensix-kernels` y `ttnn==0.83.0`, así como la referencia a los pesos cuantizados en formato bfp4 (`bfp4-packed/`, 18,41 GB) alojados en Xylolabs/ETA0-27B-Tenstorrent-Tensix.
 
-El interes practico del paquete es que demuestra la viabilidad de servir un modelo de 27B en hardware no-GPU (un chip Blackhole P150 de un solo die, o configuraciones p300/p300x2 de 2 y 4 chips) con un throughput de 21,13 tokens/s en un chip y 48,73 tokens/s en cuatro chips, con un consumo de 77,8 W y 261,0 W respectivamente.
+El modelo base ETA0-27B tiene 27.000 millones de parámetros y se orienta a generación de texto. La integración busca cubrir la demanda de alternativas de inferencia fuera del ecosistema NVIDIA/AMD, aprovechando las unidades Tensix de Blackhole con cuantización BFP4 y un gestor propio de modelos (`tt-model-manager`).
 
-El modelo base ETA0-27B es un transformer de texto con licencia Apache-2.0, y este bundle hereda esa licencia para los pesos. La ficha describe tanto el modelo base como las particularidades del despliegue en Tenstorrent, que es lo que distingue a este repositorio.
+Es relevante ahora porque publica métricas de rendimiento reproducibles sobre QuietBox 2 (4x Blackhole p300c, 180 W TDP), incluyendo TTFT, throughput por usuario y consumo energético por token, datos pocas veces disponibles para aceleradores de Tenstorrent. La licencia Apache-2.0 tanto del bundle como de los pesos facilita su evaluación en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base OpenMOSS-Team/ETA0-27B); bundle de despliegue sobre TT-NN |
-| Parametros totales | 27B (segun el nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4224 tokens (`max_model_len = 4224` en el servidor HTTP) |
-| Tipos de cuantizacion | bfp4-packed (formato Tensix BFP4) |
+| Arquitectura | no disponible (paquete de despliegue de OpenMOSS-Team/ETA0-27B; no se detalla en la informacion disponible) |
+| Parametros totales | 27B (derivado del nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4224 tokens en el servidor HTTP del bundle (`max_model_len = 4224`); la del modelo base no esta detallada |
+| Tipos de cuantizacion | BFP4 (`bfp4-packed/`, 18,41 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto; pesos heredan la licencia de OpenMOSS-Team/ETA0-27B) |
-| Formato de pesos | bfp4-packed (18,41 GB), cargados desde Xylolabs/ETA0-27B-Tenstorrent-Tensix |
+| Licencia | Apache-2.0 (scripts, manifiesto y pesos del modelo base) |
+| Formato de pesos | bfp4-packed (pesos cuantizados para Tenstorrent); no disponible en safetensors/GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ETA0-27B es un transformer de 27.000 millones de parametros desarrollado por OpenMOSS-Team. La informacion disponible no detalla la arquitectura interna del modelo base (numero de capas, dimension de atencion, tipo de atencion, datos de entrenamiento, uso de RLHF/DPO o composicion del dataset). El bundle de Xylolabs no modifica el modelo: lo cuantiza a bfp4-packed y lo ejecuta en el stack de software de Tenstorrent.
+No se dispone de detalles sobre la arquitectura del modelo base OpenMOSS-Team/ETA0-27B ni sobre su proceso de entrenamiento en la informacion proporcionada. Lo que si documenta esta ficha es la capa de despliegue: Xylolabs empaqueta una cuantizacion BFP4 (block floating point de 4 bits) compatible con las unidades Tensix de Tenstorrent, cargada a traves de `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`. El repositorio de pesos asociado, Xylolabs/ETA0-27B-Tenstorrent-Tensix (commit `2679433df1bb`), contiene los tensores empaquetados (`bfp4-packed/`) con un tamano total de 18,41 GB.
 
-La innovacion tecnica del paquete reside en la cadena de ejecucion: tensix-runner y tensix-kernels sobre ttnn 0.83.0 exponen un servidor HTTP compatible con OpenAI, y el primer arranque compila kernels TT-NN por longitud de prompt en un directorio `.tt-cache`. El peso cuantizado ocupa 18,41 GB, lo que permite cargar un modelo de 27B en un unico chip Blackhole P150.
+El flujo de ejecucion se gestiona mediante `tt-model-manager`, que descarga, arranca y para el servidor HTTP. En el primer lanzamiento se compilan kernels TT-NN por longitud de prompt en el directorio `.tt-cache`, lo que supone un coste inicial de compilacion pero reduce la latencia posterior. No se documentan metodos de alineacion como RLHF o DPO, ni innovaciones como decodificacion especulativa, en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto en modo servidor HTTP compatible con la API de OpenAI.
-- Soporte de tool calling: el README incluye `tt-model check --tools` como verificacion.
-- Servicio de un solo request simultaneo (`max_num_seqs = 1`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: el modelo base podria soportarlos, pero este bundle solo sirve texto; las entradas de imagen y audio no se enrutan por el endpoint HTTP.
+- Generacion de texto mediante servidor HTTP compatible con la API de OpenAI.
+- Soporte de tool calling: el README incluye la comprobacion `tt-model check --tools`.
+- Despliegue en hardware Tenstorrent Blackhole (chips P150 y p300c en QuietBox 2), con configuraciones de 1, 2 y 4 chips.
+- Ejecucion con pesos cuantizados en BFP4 y un consumo energetico medido por token (3,593 J/tok en una sola Blackhole P150).
+- Modo texto unico en este bundle: las entradas de imagen y audio no se enrutan a traves del endpoint HTTP.
+- Capacidades multilingues, de razonamiento o matematicas del modelo base: no detalladas en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado en hardware Tenstorrent: evaluar el rendimiento real de un modelo de 27B en un chip Blackhole P150 antes de invertir en configuraciones p300 o p300x2, usando `tt-model serve` y las metricas de TTFT y tokens/s publicadas.
-- Inferencia de baja potencia en edge: desplegar un modelo de 27B con 77,8 W de consumo en un chip P150 para entornos donde el consumo electrico es una restriccion dura (por ejemplo, estaciones de trabajo o equipos embebidos con QuietBox 2).
-- Asistente de texto en un servidor local compatible con OpenAI: integrar el endpoint en aplicaciones existentes que ya hablan con la API de OpenAI sin cambiar el codigo cliente, aceptando la restriccion de un request simultaneo.
-- Evaluacion de cuantizacion bfp4: comparar la divergencia KL y la precision de respuesta del modelo cuantizado frente al modelo base en fp16/bf16, usando los datos de referencia publicados en Xylolabs/ETA0-27B-Tenstorrent-Tensix.
-- Pruebas de tool calling en pipelines de agentes: verificar con `tt-model check --tools` que el modelo responde correctamente a esquemas de funciones antes de integrarlo en un flujo de agente.
-- Benchmark de escalado multi-chip: medir el escalado de throughput de 1 a 2 y 4 chips (21,13 -> 31,64 -> 48,73 tokens/s) para dimensionar una infraestructura de inferencia basada en Blackhole.
+- Evaluacion de aceleradores Tenstorrent en servidor: desplegar un modelo de 27B cuantizado a BFP4 sobre una o varias Blackhole P150 para medir TTFT, throughput y consumo energetico con las metricas publicadas (508,4 ms de TTFT y 21,13 tok/s en 1 chip; 235,5 ms y 48,73 tok/s en 4 chips).
+- Inferencia energéticamente eficiente en entornos con limites de potencia: el perfil de 4 chips consume 261,0 W medidos frente a alternativas GPU; util para despliegues con TDP restringido o refrigeracion pasiva como QuietBox 2.
+- Integracion con pipelines existentes basados en API OpenAI: sustituir un endpoint convencional por el servidor de `tt-model` sin cambiar el codigo cliente, gracias a la compatibilidad de la API.
+- Asistentes internos con tool calling: el soporte de herramientas (`tt-model check --tools`) permite conectar el modelo a APIs externas en flujos de automatizacion sencillos con una unica peticion concurrente.
+- Prototipado en I+D de cuantizacion de bajo bit: la combinacion de BFP4 con un modelo base de 27B sirve para estudiar la perdida de calidad frente a precision completa (el autor remite a los valores de divergencia KL publicados en el repo del modelo Tenstorrent).
+- Pruebas de portabilidad de modelos: validar el comportamiento de un modelo Apache-2.0 existente en un stack distinto (ttnn) antes de invertir en fine-tuning o en la adaptacion de modelos propios.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0), con ISL 512 y OSL 128, un usuario:
+Rendimiento medido por el autor sobre QuietBox 2 (4x Blackhole p300c, 180 W TDP, `ttnn==0.83.0`):
 
-| Perfil | Chips | TTFT (ms) | pp (tokens/s) | tg (tokens/s) | Potencia (W) | J/tok |
-|---|---:|---:|---:|---:|---:|---:|
-| p150 | 1 | 508,4 | 1.007,0 | 21,13 | 77,8 | 3,593 |
-| p300 | 2 | 322,0 | 1.590,1 | 31,64 | 141,7 | 4,254 |
-| p300x2 | 4 | 235,5 | 2.173,8 | 48,73 | 261,0 | 5,015 |
+| Perfil | ISL | OSL | Usuarios | TTFT | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 | 512 | 128 | 1 | 508,4 | 1.007,0 | 21,13 | 77,8 | 3,593 | 1 chip, bfp4-packed (d4096: 20,68) |
+| p300 | 512 | 128 | 1 | 322,0 | 1.590,1 | 31,64 | 141,7 | 4,254 | 2 chips, bfp4-packed (d4096: 31,15) |
+| p300x2 | 512 | 128 | 1 | 235,5 | 2.173,8 | 48,73 | 261,0 | 5,015 | 4 chips, bfp4-packed (d4096: 48,01) |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El README remite a Xylolabs/ETA0-27B-Tenstorrent-Tensix para datos de divergencia KL y precision de respuesta.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor remite al repositorio Xylolabs/ETA0-27B-Tenstorrent-Tensix para las metricas de divergencia KL y exactitud de respuestas.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria del acelerador: 18,41 GB de pesos en bfp4-packed; cabe en un unico chip Blackhole P150.
-- GPU/acelerador recomendado: Tenstorrent Blackhole P150 (1 chip), p300 (2 chips) o p300x2 (4 chips); el entorno de referencia es QuietBox 2 con 4x Blackhole p300c a 180 W TDP.
-- Requisitos de sistema: Linux x86_64, TT-KMD >= 2.11, tt-model-manager, ttnn 0.83.0. El script `install.sh` instala SFPI 7.96.0 en el venv del bundle si es necesario.
-- No es compatible con GPU consumer NVIDIA/AMD: el bundle esta atado al stack TT-NN de Tenstorrent.
-- Despliegue: `tt-model pull`, `tt-model serve` (servidor HTTP compatible con OpenAI en el puerto 20000), `tt-model check`, `tt-model stop`.
-- Latencia y throughput: TTFT de 508,4 ms (1 chip) a 235,5 ms (4 chips); generacion de 21,13 a 48,73 tokens/s segun configuracion.
-- Primer arranque: compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que anade latencia inicial.
+- VRAM equivalente: los pesos BFP4 ocupan 18,41 GB; los requisitos de memoria del acelerador Blackhole dependen del numero de chips configurados (1, 2 o 4).
+- GPU recomendadas: no aplica; el bundle esta pensado para Tenstorrent Blackhole P150 y p300c (QuietBox 2).
+- Compatibilidad con GPU de consumo: no disponible (el bundle esta limitado aBlackhole).
+- Requisitos de plataforma: Linux x86_64, chip Blackhole P150, TT-KMD >= 2.11, `tt-model-manager` y `ttnn==0.83.0`; `install.sh` instala SFPI 7.96.0 en el entorno virtual del bundle si es necesario.
+- Opciones de despliegue: `tt-model pull`, `tt-model serve` (servidor HTTP compatible con OpenAI, puerto 20000 por defecto), `tt-model check` y `tt-model stop`.
+- Latencia y throughput medidos: TTFT 508,4 ms y 21,13 tok/s en 1 chip; 48,73 tok/s en 4 chips (ISL 512, OSL 128, 1 usuario), con el primer lanzamiento penalizado por la compilacion de kernels TT-NN en `.tt-cache`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Notas |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ETA0-27B-tt-model (este) | 27B | 4224 | Apache-2.0 | Tenstorrent Blackhole | Bundle bfp4, servidor OpenAI, 1 request |
-| OpenMOSS-Team/ETA0-27B | 27B | no disponible | Apache-2.0 | GPU generica | Modelo base sin cuantizar |
-| Xylolabs/ETA0-27B-Tenstorrent-Tensix | 27B | no disponible | Apache-2.0 | Tenstorrent Blackhole | Pesos bfp4-packed y metricas de calidad |
+| ETA0-27B-tt-model (Xylolabs) | 27B (base) | 4224 tokens en el servidor | Tenstorrent Blackhole | Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
+| OpenMOSS-Team/ETA0-27B | 27B | no disponible | generico (GPU) | Apache-2.0 | Hugging Face |
+| Xylolabs/ETA0-27B-Tenstorrent-Tensix | 27B | no disponible | Tenstorrent Blackhole | disponibilidad: Hugging Face | Hugging Face |
 
-No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
+No se dispone en la informacion proporcionada de modelos comparables de otros proveedores en el mismo formato de despliegue (Tenstorrent Blackhole con cuantizacion BFP4), por lo que no se ofrece comparativa de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Servidor de un solo request (`max_num_seqs = 1`): no apto para cargas concurrentes sin desplegar varias instancias.
-- Contexto limitado a 4224 tokens (`max_model_len = 4224`), muy por debajo de los modelos actuales de contexto largo.
-- Solo texto: las entradas de imagen y audio no se enrutan por el endpoint HTTP, aunque el modelo base pudiera soportarlas.
-- La primera ejecucion compila kernels TT-NN por longitud de prompt, lo que introduce latencia inicial y consume espacio en `.tt-cache`.
-- Dependencia fuerte del stack Tenstorrent (TT-KMD >= 2.11, ttnn 0.83.0, SFPI 7.96.0) y de Linux x86_64; no hay soporte para GPU convencional.
-- Proyecto comunitario independiente: no esta afiliado ni respaldado por Tenstorrent Inc.
-- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones de calidad en la informacion disponible; el modelo base es de terceros y sus sesgos no estan documentados aqui.
-- Uso comercial: los scripts y el manifiesto son Apache-2.0; los pesos siguen la licencia Apache-2.0 de OpenMOSS-Team/ETA0-27B, por lo que el uso comercial esta permitido con las obligaciones habituales de atribucion.
+- Servidor de peticion unica: `max_num_seqs = 1`, por lo que no sirve cargas concurrentes sin escalar horizontalmente.
+- La ventana efectiva del servidor se limita a `max_model_len = 4224` tokens, muy inferior a contextos habituales en modelos de 27B.
+- Solo texto: en este bundle no se enrutan entradas de imagen ni audio al endpoint HTTP.
+- Primer lanzamiento costoso: compila kernels TT-NN por longitud de prompt en `.tt-cache`; la latencia inicial puede ser alta.
+- Dependencias fijas: `ttnn==0.83.0`, SFPI 7.96.0, TT-KMD >= 2.11 y Linux x86_64; cualquier actualizacion fuera del pin puede romper el despliegue.
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible; deben considerarse los del modelo base.
+- Licencia: el bundle y los pesos son Apache-2.0, sin restricciones documentadas para uso comercial; revisar `NOTICE` para atribuciones.
+- Marcas: proyecto de comunidad no afiliado a Tenstorrent Inc.
+- Madurez: repositorio con 0 descargas y 0 likes publicados; no hay evidencia de uso en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/ETA0-27B-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/ETA0-27B-tt-model
 - Modelo base: https://huggingface.co/OpenMOSS-Team/ETA0-27B
-- Pesos cuantizados: https://huggingface.co/Xylolabs/ETA0-27B-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/a3c29e141217ef172358f0f30cc47465f9adde4d
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/be7b4e29f02362d2dd1900a6bf79036f4742c750
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Pesos Tenstorrent/Tensix: https://huggingface.co/Xylolabs/ETA0-27B-Tenstorrent-Tensix
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Gestor de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager

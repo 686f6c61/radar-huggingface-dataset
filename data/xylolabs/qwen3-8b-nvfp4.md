@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Xylolabs/Qwen3-8B-NVFP4 es una version cuantizada en formato NVFP4 (FP4 de 4 bits con escalas de grupo) del modelo Qwen/Qwen3-8B, publicada por Xylolabs. El checkpoint reproduce el modelo base fijado en la revision `b968826d9c46dd6066d109eabc6255188de91218` y se ha generado con el formato de pesos ModelOpt NVFP4, cuantizando con OBS/GPTQ en grupos de 16 pesos. El objetivo es reducir el peso del modelo a 6,397 GB manteniendo la fidelidad respecto al BF16 original, medida mediante divergencia KL y coincidencia top-1 en WikiText-2, conversacion y texto reservado (held-out).
+Xylolabs/Qwen3-8B-NVFP4 es una version cuantizada en NVFP4 del modelo Qwen3-8B de Alibaba, publicada por Xylolabs. El objetivo es reducir el peso del modelo a 6,40 GB manteniendo una divergencia KL baja respecto al modelo original en BF16, de modo que pueda servirse en GPUs con soporte de FP4 (como NVIDIA H200 o DGX Spark) con una perdida de calidad muy contenida.
 
-El modelo hereda las capacidades de Qwen3-8B: generacion de texto, razonamiento, codigo, matematicas y modo de pensamiento con etiquetas think. La relevancia de esta variante radica en que permite ejecutar un modelo de 8B en GPUs con poca memoria y en que la aceleracion nativa W4A4 solo esta disponible en arquitecturas NVIDIA Blackwell (Hopper ejecuta el checkpoint con kernel de solo pesos, W4A16, con activaciones BF16).
+La cuantizacion se ha realizado con ModelOpt y GPTQ con observacion (OBS) en grupos de 16 pesos, con escalas FP4 globales compartidas entre proyecciones fusionadas por vLLM. El modelo conserva la arquitectura y las capacidades del Qwen3-8B original (generacion de texto, razonamiento, codigo y modo think), pero esta pensado para despliegue en vLLM con el backend `modelopt_fp4`.
 
-La licencia es Apache 2.0, heredada de la revision fijada del modelo base. El repositorio ocupa 6,4 GB y esta etiquetado como compatible con text-generation-inference y endpoints.
+Es relevante ahora porque permite ejecutar un modelo de 8B parametros en precision FP4 nativa en hardware Blackwell, con un coste de memoria muy reducido y una degradacion medida y documentada mediante KL divergence y top-1 agreement frente a BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-8B, modelo base Qwen/Qwen3-8B) |
-| Parametros totales | 8B (segun el nombre del modelo base; recuento de parametros sin verificar en la model card) |
+| Arquitectura | Transformer (heredada de Qwen3-8B) |
+| Parametros totales | 8B (modelo base Qwen/Qwen3-8B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de vLLM fija `--max-model-len 1024` |
-| Tipos de cuantizacion | NVFP4 (FP4 de 4 bits, grupos de 16 pesos, OBS/GPTQ); soporta W4A16 (solo pesos, activaciones BF16) y W4A4 (activaciones FP4 simuladas/calibradas) |
+| Longitud de contexto | 32768 tokens (segun el comando de vLLM de la model card) |
+| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), grupos de 16 pesos, GPTQ con OBS, escalas FP4 globales |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada de la revision fijada del modelo base) |
-| Formato de pesos | safetensors (formato ModelOpt NVFP4) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 6,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-8B, un transformer denso de 8.000 millones de parametros. Esta variante no se entrena desde cero: es un proceso de cuantizacion post-entrenamiento (PTQ) aplicado sobre los pesos del modelo base fijado en la revision `b968826d9c46dd6066d109eabc6255188de91218`.
+El modelo es una cuantizacion del Qwen3-8B fijado en la revision `b968826d9c46dd6066d109eabc6255188de91218`. La cuantizacion se aplica con ModelOpt en formato NVFP4, usando GPTQ con observacion (OBS) y grupos de 16 pesos. Las proyecciones que vLLM fusiona comparten sus escalas FP4 globales, lo que permite servir el modelo con el backend `modelopt_fp4` sin reescalados adicionales por capa.
 
-La cuantizacion emplea OBS/GPTQ en grupos de 16 pesos y genera pesos ModelOpt NVFP4. Las proyecciones fusionadas por vLLM comparten sus escalas globales FP4. Segun la model card, el checkpoint se ejecuto con vLLM 0.34.0 en NVIDIA Hopper usando `HummingNvFp4LinearKernel` para GEMM FP4 de solo pesos con activaciones BF16; la aceleracion nativa W4A4 requiere NVIDIA Blackwell. No se detallan datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO) porque la cuantizacion no implica reentrenamiento; esa informacion corresponde al modelo base Qwen3-8B y no se reproduce en esta ficha.
+La model card documenta dos variantes de cuantizacion: W4A16 (pesos en FP4, activaciones en BF16) y W4A4 (pesos y activaciones en FP4). La variante W4A16 presenta una divergencia KL media de 0,03028 y un top-1 agreement del 93,73% frente a BF16; la W4A4 presenta una KL media de 0,08345 y un top-1 del 89,36%. No se detallan en la informacion disponible los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y modo de pensamiento heredados de Qwen3-8B (etiquetas think), aunque la model card no detalla su comportamiento tras la cuantizacion.
-- Generacion de codigo y matematicas: capacidades del modelo base Qwen3-8B, no verificadas especificamente en esta variante cuantizada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
-- Capacidad especial: cuantizacion NVFP4 con dos modos de ejecucion (W4A16 en Hopper, W4A4 nativo en Blackwell).
+- Generacion de texto conversacional en ingles y otros idiomas (idiomas no listados en la ficha).
+- Razonamiento multi-paso y modo think (etiquetas think heredadas de Qwen3).
+- Generacion de codigo y matematicas, segun las capacidades del Qwen3-8B base.
+- Soporte de tool calling y function calling (heredado de Qwen3-8B).
+- Capacidades de agente y razonamiento multi-paso.
+- No se documentan capacidades de vision ni audio en esta cuantizacion.
 
 ## Casos de uso
 
-- Despliegue de un modelo de 8B en GPUs con memoria limitada: el checkpoint ocupa 6,397 GB, por lo que cabe en tarjetas de 8-16 GB y permite servir Qwen3-8B donde el BF16 (aproximadamente 16 GB) no cabria.
-- Servicio de generacion de texto con vLLM: la model card proporciona el comando `vllm serve Xylolabs/Qwen3-8B-NVFP4 --quantization modelopt_fp4 --max-model-len 1024`, lo que facilita integrarlo en un endpoint compatible con la API de OpenAI.
-- Evaluacion de fidelidad de cuantizacion: los datos de KL y top-1 frente a BF16 permiten usar este checkpoint como referencia para comparar estrategias de cuantizacion (NVFP4 frente a GGUF Q4_K_M).
-- Prototipado de asistentes conversacionales: el modelo mantiene coherencia en prompts greedy (31/33 + 7/7 respuestas correctas en W4A16), adecuado para pruebas de chat de un solo turno o contexto corto.
-- Inferencia en Hopper con kernel de solo pesos: entornos con H100 que no disponen de aceleracion FP4 nativa pueden ejecutar el checkpoint con activaciones BF16 mediante `HummingNvFp4LinearKernel`.
-- Inferencia acelerada en Blackwell: en GPUs Blackwell se puede aprovechar la ruta W4A4 nativa, con la precision documentada (KL medio 0,083454, top-1 medio en torno al 88-91 %).
-- Pipeline de CI para validacion de modelos cuantizados: los scripts de evaluacion y las metricas publicadas (WikiText-2, chat, held-out) permiten montar comprobaciones automatizadas de regresion de calidad.
+- Despliegue en vLLM sobre NVIDIA H200 o DGX Spark: el modelo esta pensado para servirse con `vllm serve Xylolabs/Qwen3-8B-NVFP4 --quantization modelopt_fp4 --max-model-len 32768`, aprovechando el backend FP4 nativo de Blackwell.
+- Atencion al cliente automatizada: con 32768 tokens de contexto, el modelo puede gestionar conversaciones multi-turno largas con historial extenso.
+- Generacion de codigo en pipelines de CI/CD: el soporte de tool calling permite integrarlo en flujos de revision y generacion de parches.
+- Asistentes de razonamiento en produccion: el modo think permite tareas de analisis y resolucion de problemas con cadenas de razonamiento explicitas.
+- Evaluacion de cuantizacion: util como referencia para comparar el impacto de NVFP4 frente a BF16 en tareas de generacion de texto y chat.
+- Prototipado en entornos con VRAM limitada: el peso de 6,40 GB permite cargar el modelo en GPUs consumer con soporte de FP4 o mediante offload.
+- Investigacion sobre cuantizacion de modelos: la model card incluye datos de KL divergence y top-1 agreement que sirven como benchmark reproducible.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad frente al modelo BF16 (divergencia KL y coincidencia top-1) en tres conjuntos: WikiText-2, chat y texto reservado. La media pondera los tres por igual.
+La model card proporciona metricas de fidelidad frente a BF16, no benchmarks estandar como MMLU o HumanEval.
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Mean KL | Respuestas greedy |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4-W4A16 | 6,397 GB | 0,028690 | 93,18 % | 0,029141 | 94,80 % | 0,033022 | 93,20 % | 0,030284 | 31/33 + 7/7 |
-| Xylolabs NVFP4-W4A4 | 6,397 GB | 0,079699 | 88,52 % | 0,081698 | 91,04 % | 0,088966 | 88,53 % | 0,083454 | 30/33 + 7/7 |
-| llama.cpp Q4_K_M (referencia) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | 0,043833 | 38/40 |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 6,40 GB | 0,02869 | 0,02914 | 0,03302 | 0,03028 | 93,73% |
+| Xylolabs NVFP4 (W4A4) | 6,40 GB | 0,07970 | 0,08170 | 0,08897 | 0,08345 | 89,36% |
 
-Segun la model card, W4A16 obtuvo 38/40 con KL medio 0,030284, frente a 38/40 y KL medio 0,043833 de llama.cpp Q4_K_M. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA H200 | solo pesos | 14,7 | 11,8 |
+| BF16, NVIDIA H200 | - | 14,5 | 11,7 |
+| Xylolabs NVFP4, NVIDIA DGX Spark | pesos y activaciones | 15,0 | 12,0 |
+| BF16, NVIDIA DGX Spark | - | 14,5 | 11,7 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 6,397 GB en disco; la VRAM real depende del runtime, la longitud de contexto y el overhead de activaciones y cache KV (no cuantificada en la model card).
-- GPUs recomendadas: NVIDIA Hopper (H100) para el modo W4A16 con `HummingNvFp4LinearKernel`; NVIDIA Blackwell para aceleracion nativa W4A4.
-- GPU de consumo: no se documenta compatibilidad con GPUs consumer en la model card; el kernel citado es especifico de Hopper y la ruta W4A4 de Blackwell.
-- Opciones de despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4`; etiquetado como compatible con text-generation-inference y endpoints.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 6,40 GB de pesos en NVFP4, mas overhead de KV cache y activaciones; con contexto de 32768 tokens el consumo total depende de la configuracion de vLLM.
+- GPU recomendadas: NVIDIA H200 y NVIDIA DGX Spark segun la model card; requiere hardware con soporte FP4 (familia Blackwell) para aprovechar la cuantizacion nativa.
+- Cabe en GPU consumer: no disponible; no se documenta compatibilidad con RTX 4090 ni otras consumer.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (probado en vLLM 0.35.0rc1.dev499); no se documenta soporte en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Rendimiento documentado |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-8B-NVFP4 | 8B | no disponible | NVFP4 (safetensors), 6,397 GB | Apache 2.0 | KL medio 0,030284 (W4A16), 38/40 greedy |
-| Qwen/Qwen3-8B (BF16) | 8B | no disponible en esta ficha | BF16 (safetensors) | Apache 2.0 | Referencia de fidelidad; no se publican metricas en esta ficha |
-| llama.cpp Q4_K_M de Qwen3-8B | 8B | no disponible | GGUF Q4_K_M | Apache 2.0 | KL medio 0,043833, 38/40 greedy |
+| Xylolabs/Qwen3-8B-NVFP4 | 8B | 32768 | NVFP4 (W4A16/W4A4) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-8B (BF16) | 8B | 32768 | BF16 | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones de Qwen3-8B (GGUF, AWQ, GPTQ) | 8B | variable | GGUF/AWQ/GPTQ | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a las variantes de cuantizacion del mismo modelo base documentadas en la model card; no se dispone de datos de modelos alternativos de otros autores.
+No se dispone de datos comparativos de rendimiento frente a otras cuantizaciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de fidelidad: la KL media es 0,030284 en W4A16 y 0,083454 en W4A4; la coincidencia top-1 baja al 88,52-91,04 % en W4A4.
-- La aceleracion nativa W4A4 requiere NVIDIA Blackwell; en Hopper solo se ejecuta la ruta W4A16 con activaciones BF16.
-- La model card indica que el modelo genero texto coherente en dos prompts greedy, con 8 y 0 tokens coincidentes antes de divergir del BF16; la evaluacion de coherencia es muy limitada.
-- El ejemplo de vLLM fija `--max-model-len 1024`; no se documenta la longitud de contexto soportada tras la cuantizacion.
-- No se informan los idiomas soportados ni capacidades de tool calling, agentes o vision.
-- El recuento de parametros no esta verificado en la model card; no se debe inferir tamano de pesos o VRAM a partir de el.
-- Licencia Apache 2.0: permite uso comercial, pero se deben conservar los avisos de atribucion al modelo upstream y a Xylolabs incluidos en el repositorio.
-- Riesgo de alucinacion y sesgos: no documentados especificamente para esta variante; heredados del modelo base Qwen3-8B.
+- La cuantizacion NVFP4 introduce una degradacion medible: KL media de 0,03028 en W4A16 y 0,08345 en W4A4, con top-1 agreement del 93,73% y 89,36% respectivamente.
+- Requiere hardware con soporte FP4 (Blackwell) y vLLM con backend `modelopt_fp4`; no se documenta funcionamiento en otras plataformas.
+- Los idiomas soportados no estan listados en la ficha; se heredan del Qwen3-8B base.
+- Riesgo de alucinacion inherente al modelo base Qwen3-8B; la cuantizacion puede amplificarlo ligeramente.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las notas de atribucion incluidas en el repo.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- No se documentan sesgos especificos de esta cuantizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-8B-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-8B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
 - Revision fijada del modelo base: https://huggingface.co/Qwen/Qwen3-8B/tree/b968826d9c46dd6066d109eabc6255188de91218
-- Model card upstream: https://huggingface.co/Qwen/Qwen3-8B/blob/b968826d9c46dd6066d109eabc6255188de91218/README.md
 - Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-8b-nvfp4/
-- Repositorio vLLM: https://github.com/vllm-project/vllm
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- vLLM: https://github.com/vllm-project/vllm
+- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks: https://huggingface.co/Xylolabs/Qwen3-8B-NVFP4/blob/main/BENCHMARKS.md
+- CSV de precision por tamano: https://huggingface.co/Xylolabs/Qwen3-8B-NVFP4/blob/main/accuracy-by-size.csv

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "sakasegawa/vap_jp_kyoto-GGUF",
+  "slug": "sakasegawa-vap_jp_kyoto-gguf",
+  "author": "sakasegawa",
+  "url": "https://huggingface.co/sakasegawa/vap_jp_kyoto-GGUF",
+  "created_at": "2026-12-24T09:23:10.000Z",
+  "updated_at": "2026-12-24T09:26:42.000Z",
+  "license": "maai-vap-and-encoder-licenses",
+  "license_family": "unknown",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "ggml",
+    "speech.cpp",
+    "maai-vap",
+    "turn-taking",
+    "audio-classification",
+    "ja",
+    "base_model:kyutai/mimi",
+    "base_model:quantized:kyutai/mimi",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4133816663,
+  "parameters_human": "4.13B",
+  "storage_bytes": 14343694112,
+  "storage_human": "14.3 GB",
+  "context_length": null,
+  "base_model": "maai-kyoto/vap_jp_kyoto, kyutai/mimi, nvidia/nemotron-3.5-asr-streaming-0.6b, maai-kyoto/nemotron-streaming-onnx, mistralai/Voxtral-Mini-4B-Realtime-2602",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,102 +2,96 @@
 
 ## Resumen
 
-KO-VoicePersona-E4B es un ajuste fino (LoRA fusionado y publicado también como adaptador PEFT) del modelo nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, desarrollado por ThakiCloud. Su objetivo es actuar como capa de persona conversacional para asistentes de voz en coreano: recibe texto ya transcrito por un ASR externo y genera la respuesta que diría una persona concreta (la mascota "콩이" de la oficina de ThakiCloud), en frases cortas aptas para TTS (máximo 90 caracteres, números y términos en inglés escritos fonéticamente en hangul) y manteniendo el registro formal cortés (해요체 o 합니다체).
+KO-VoicePersona-E4B es un ajuste fino (LoRA) de nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 publicado por ThakiCloud, orientado a construir la capa de "persona hablada" en asistentes de voz en coreano. El modelo recibe texto ya transcrito (no hace ASR) y genera la respuesta que diria la persona, en frases cortas aptas para TTS (maximo 90 caracteres, numeros y terminos en ingles escritos foneticamente) o bien una llamada a herramienta (`emote`, `move`, `lookup`, `calendar_lookup`).
 
-El modelo no es un sistema de voz completo: no incluye reconocimiento ni síntesis de habla, y no ha sido evaluado dentro de un bucle real ASR-TTS. Su función es la de un componente intermedio que decide entre responder con una o dos frases o emitir una llamada a herramienta (`emote`, `move`, `lookup`, `calendar_lookup`), absteniéndose de inventar datos cuando la herramienta no devuelve resultados.
+La propuesta relevante es que el modelo combine retencion de registro (해요체 o 합니다체) con uso disciplinado de herramientas: los datos de calendario y hechos deben provenir del resultado de una tool, y el modelo se entrena para decir que no ha encontrado un dato en lugar de inventarlo. Es una "research preview" v1.0.0, con apenas 1.557 descargas y sin likes, destinada a investigacion sobre modelos pequenos en dispositivo, no a produccion cerrada.
 
-Se publica como research preview (versión 1.0.0-preview) con 7.996.156.490 parámetros reales en safetensors, licencia OpenMDW-1.1, idioma coreano exclusivamente y un tamaño de repositorio de 35,7 GB que incluye el adaptador, el modelo fusionado en BF16 y tres ficheros GGUF. Es relevante para quienes investigan modelos pequeños en dispositivo (on-device) que deban preservar una persona estable y encadenar llamadas a herramientas sin alucinar datos de calendario o hechos.
+El modelo no incorpora reconocimiento ni sintesis de voz, y no ha sido evaluado dentro de un bucle real de ASR y TTS. El autor recomienda colocarlo detras de una capa propia de seguridad y de un sistema de voz propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Nemotron-3.5-Bolt-E4B; tag `gemma4` en la model card, sin detalle arquitectónico adicional) |
-| Parametros totales | 7.996.156.490 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (tres ficheros publicados; niveles concretos no disponibles), BF16 fusionado, adaptador LoRA |
-| Idiomas soportados | coreano (ko) |
-| Licencia | OpenMDW-1.1 (`license: other`, `license_name: openmdw-1.1`) |
-| Formato de pesos | safetensors (adaptador PEFT en `adapter/` y modelo fusionado BF16), GGUF |
+| Arquitectura | Transformer decoder-only con adaptador LoRA sobre Nemotron-3.5-Bolt-E4B (tag del modelo: gemma4, nemotron) |
+| Parametros totales | No disponible (el recuento del repositorio no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (tres ficheros GGUF publicados, cuantizacion con imatrix); adaptador PEFT en `adapter/`; fusión en BF16 |
+| Idiomas soportados | Coreano (ko) |
+| Licencia | OpenMDW-1.1 (`other`), enlace: https://openmdw.ai/license/1-1/ |
+| Formato de pesos | safetensors (adaptador PEFT y fusion BF16), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 y se obtiene mediante un ajuste fino con LoRA sobre ese checkpoint base, con relación declarada `finetune`. La model card no detalla la arquitectura interna del base (número de capas, atención, posibles componentes MoE o híbridos) ni el volumen de tokens de entrenamiento, la composición del dataset o si se aplicaron fases de RLHF o DPO. Tampoco se especifica la longitud de contexto efectiva.
+El modelo parte del checkpoint base nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 y se publica como adaptador LoRA entrenado sobre el mismo, ademas de una version fusionada en BF16 y tres ficheros GGUF. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO u otras etapas de alineamiento; esos datos no estan disponibles.
 
-La innovación principal no es arquitectónica sino de formato y comportamiento: el prompt de sistema define la persona (nombre, registro, reglas de longitud y forma hablada, reglas de herramientas) y los esquemas de herramientas se inyectan a través de la plantilla de chat (`tools=` en `apply_chat_template`), no en el texto del prompt. El modelo opera con el pensamiento desactivado (`enable_thinking=False`) y sigue un flujo de un turno por llamada: o responde con una o dos frases cortas, o emite una llamada a herramienta; tras añadir el resultado de la herramienta se vuelve a invocar para producir la respuesta hablada. Las horas de agenda y los hechos solo pueden provenir de resultados de herramientas.
+Lo que si se especifica es el diseno de entrenamiento en cuanto a comportamiento: una llamada por turno del asistente, con el prompt de sistema definiendo la persona (nombre, registro, reglas de longitud y forma hablada, reglas de herramientas) y los esquemas de herramientas pasados a traves de la plantilla de chat (`tools=` en `apply_chat_template`), no escritos en el texto del prompt. Las herramientas son `emote`, `move`, `lookup` y `calendar_lookup`. El modelo debe emitir o bien una o dos frases cortas en coreano (sin digitos ni letras latinas, hasta 90 caracteres) o bien una llamada a herramienta; tras anadir el resultado, responde de nuevo. Tambien se indica que la plantilla de chat se usa con las etiquetas think desactivadas (`enable_thinking=False`).
 
 ## Capacidades
 
-- Generación de texto conversacional en coreano con persona fija y registro controlado (해요체 o 합니다체).
-- Salida optimizada para TTS: una o dos frases, máximo 90 caracteres, sin dígitos ni letras latinas (números y términos en inglés se escriben fonéticamente en hangul).
-- Llamada a herramientas (tool calling) con cuatro esquemas: `emote` (expresión), `move` (movimiento), `lookup` (consulta de hechos) y `calendar_lookup` (consulta de agenda).
-- Encadenamiento de un paso de herramienta más respuesta final dentro del mismo turno de asistente.
-- Abstención explícita: si el resultado de la herramienta no contiene el dato, indica que no lo ha encontrado en lugar de fabricarlo.
-- Repregunta cuando detecta que la transcripción del ASR parece corrupta.
-- No incluye reconocimiento de voz ni síntesis de voz; no procesa audio ni imagen pese al tag `image-text-to-text` del repositorio.
-- Capacidades multilingües: únicamente coreano.
+- Generacion de texto conversacional en coreano, con registro controlado (해요체 o 합니다체) segun la persona definida en el prompt de sistema.
+- Formato de salida orientado a TTS: maximo 90 caracteres, una o dos frases, numeros y terminos en ingles escritos de forma fonetica en hangul.
+- Tool calling / function calling con cuatro herramientas declaradas: `emote`, `move`, `lookup` y `calendar_lookup`.
+- Flujo de agentes de un paso con realimentacion: emite la llamada, se ejecuta la herramienta, se anade el mensaje de herramienta y el modelo responde con la frase hablada.
+- Abstencion ante datos desconocidos: instruido para decir que no ha encontrado un hecho o una hora en lugar de inventarlo.
+- Capacidad de re-preguntar cuando el texto transcrito parece corrupto (fallo de ASR).
+- No incluye vision, audio ni reconocimiento o sintesis de voz: es un modelo de lenguaje que consume transcripcion ya existente.
 
 ## Casos de uso
 
-- Asistente de voz doméstico o de oficina: se coloca un ASR delante y un TTS detrás; el modelo recibe la transcripción y devuelve la frase que pronunciará la mascota, respetando el límite de 90 caracteres que evita respuestas largas en audio.
-- Consulta de agenda por voz: ante preguntas del tipo "¿qué tengo el jueves?", el modelo emite `calendar_lookup` y solo verbaliza las horas presentes en el resultado, reduciendo el riesgo de inventar citas.
-- Consulta de hechos con abstención: preguntas sobre datos internos se resuelven con `lookup`; si la herramienta no devuelve nada, el modelo dice que no lo ha encontrado, lo que resulta adecuado para entornos donde una respuesta inventada es peor que un "no lo sé".
-- Personaje virtual con expresividad: integración de `emote` y `move` con un motor de animación o un robot, de modo que el modelo decida la expresión o el movimiento junto con el texto hablado.
-- Investigación sobre modelos pequeños en dispositivo: sirve como punto de partida para estudiar la retención de persona y la precisión de argumentos de herramienta en modelos de ~8.000 millones de parámetros ejecutados localmente en coreano.
-- Base para ajustes de persona propios: la estructura (prompt de sistema con persona y reglas, herramientas inyectadas por plantilla, salida corta apta para TTS) se puede reutilizar con otra persona y otro conjunto de herramientas mediante un nuevo ajuste LoRA.
-- Evaluación de pipelines de voz completos: al ser un preview, es útil como componente sometido a pruebas A/B frente a otras capas de persona antes de integrarlo en producción tras una capa de seguridad propia.
+- Capa de persona en un asistente de voz domestico: se situa un ASR delante y un TTS detras; el modelo recibe la transcripcion y devuelve una respuesta de una o dos frases, en coreano, con longitud limitada a 90 caracteres, lo que reduce la latencia y el coste del TTS.
+- Control de expresiones y movimientos de un avatar o robot: mediante las herramientas `emote` y `move` el modelo puede desacoplar la parte verbal de la parte no verbal, util en mascotas virtuales o robots sociales.
+- Consulta de agenda por voz: `calendar_lookup` se usa para obtener las horas reales y el modelo solo puede enunciarlas si aparecen en el resultado, lo que evita que invente citas o fechas.
+- Consulta de hechos con evidencia: `lookup` permite que el modelo conteste con datos recuperados y se abstenga ("no lo he encontrado") cuando el resultado no contiene la informacion, util en asistentes de empresa con base documental propia.
+- Investigacion sobre modelos coreanos pequenos en dispositivo: sirve como punto de partida para estudiar retencion de persona y uso de herramientas en modelos pequenos ejecutables en local, con versiones GGUF para pruebas en CPU o portatiles.
+- Punto de partida para fine-tuning propio de una persona: el autor indica que puede reutilizarse con otro prompt de persona y otro conjunto de herramientas.
+- Evaluacion comparativa interna: util para montar una bateria de pruebas de registro, llamadas a herramienta y abstenion antes de adoptar una solucion comercial, aunque el propio autor advierte que sus tests no usan voz real de usuario.
 
 ## Benchmarks y rendimiento
 
-La model card indica que, en un conjunto independiente pequeño, el modelo supera al base Bolt y al adaptador v2 anterior en llamada a herramientas y retención de rol. No se publican cifras concretas de MMLU, HumanEval, GSM8K ni de ninguna otra métrica en la información disponible, por lo que no se presenta tabla numérica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Comparación cualitativa | Resultado declarado |
-|---|---|
-| Frente al base Nemotron-3.5-Bolt-E4B | Mejor en tool calling y retención de rol (sin cifras) |
-| Frente al adaptador v2 anterior | Mejor en tool calling y retención de rol (sin cifras) |
-| Repetición en respuestas genéricas | Persiste según el autor |
-| Exactitud de argumentos de herramienta | No siempre exacta según el autor |
+El unico dato de evaluacion que figura en la model card es interno y no estandarizado: sobre un conjunto independiente pequeno, el modelo obtiene 57 llamadas a herramienta correctas de 73 turnos, frente a 52 de un adaptador v2 anterior, y supera tambien al modelo base Bolt en tool calling y retencion de rol. El autor aclara que no se calculo intervalo de confianza, por lo que el margen frente a v2 no esta verificado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: alrededor de 16 GB solo para pesos (7.996 millones de parámetros a 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda 24 GB o más para contexto amplio.
-- Cuantizaciones GGUF: los tres ficheros publicados permiten reducir el requisito por debajo de los 16 GB; los niveles concretos no están disponibles en la información proporcionada.
-- GPU recomendadas: A100 o H100 para servir en BF16 con concurrencia; RTX 4090 (24 GB) para BF16 en un solo dispositivo; RTX 3090 o RTX 4080 para cuantizaciones GGUF.
-- Cabe en GPU de consumo: sí, especialmente en formato GGUF cuantizado; en BF16 encaja en tarjetas de 24 GB.
-- Opciones de despliegue: transformers con PEFT (adaptador sobre el base), transformers con el modelo fusionado, llama.cpp u Ollama con los GGUF, y servidores compatibles con endpoints (tag `endpoints_compatible`).
-- Latencia y throughput: no disponibles.
+- No se publican cifras de VRAM ni requisitos oficiales; el recuento de parametros del repositorio esta sin verificar y no debe usarse para inferir el tamano de los pesos ni la VRAM.
+- El repositorio ocupa 35,7 GB e incluye adaptador PEFT, fusion en BF16 y tres ficheros GGUF; la huella de inferencia dependera de la variante elegida (adaptador sobre base, fusion BF16 o GGUF).
+- Se distribuyen ficheros GGUF con imatrix, lo que habilita despliegue en CPU o en GPU de consumo mediante llama.cpp o herramientas compatibles; la cuantizacion concreta de cada fichero no se detalla en la informacion disponible.
+- Opciones de despliegue: Transformers con PEFT (`PeftModel.from_pretrained` sobre el base en bfloat16 con `device_map="auto"`), y llama.cpp/Ollama u otros runners compatibles con GGUF. No se mencionan integraciones verificadas con vLLM o TGI.
+- Incluye `inference_example.py` con el flujo completo y los cuatro esquemas de herramientas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| KO-VoicePersona-E4B (este) | 7.996 M | no disponible | ko | OpenMDW-1.1 | Persona de voz coreana con tool calling, research preview |
-| MetisRCA-E4B (ThakiCloud) | mismo base E4B | no disponible | en | OpenMDW-1.1 | Diagnóstico de causa raíz con abstención |
-| FleetWorker-E4B (ThakiCloud) | mismo base E4B | no disponible | en, ko | OpenMDW-1.1 | Etiquetado de tareas con confirmación humana |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | mismo base | no disponible | no disponible | no disponible | Modelo base generalista sin ajuste de persona |
+| Modelo | Tarea | Idioma | Base y licencia | Disponibilidad |
+|---|---|---|---|---|
+| KO-VoicePersona-E4B | Respuestas de persona hablada y llamadas a herramienta (research preview) | ko | Nemotron-3.5-Bolt-E4B-BF16, OpenMDW-1.1 | Hugging Face, adaptador PEFT + BF16 + GGUF |
+| MetisRCA-E4B | Causa raiz de incidentes a partir de runbooks y observaciones, o abstenerse | en | Mismo base, OpenMDW-1.1 | Hugging Face, misma estructura de ficheros |
+| FleetWorker-E4B | Titulo de tarea a etiqueta de proyecto | en, ko | Mismo base, OpenMDW-1.1 | Hugging Face, misma estructura de ficheros |
+| Nemotron-3.5-Bolt-E4B-BF16 (base) | Modelo generalista del que derivan los tres | No disponible | Licencia del base | Hugging Face |
 
-Los tres especialistas de ThakiCloud comparten base, licencia y estructura de ficheros (adaptador PEFT, BF16 fusionado y tres GGUF), por lo que la elección entre ellos depende de la tarea y del idioma, no de la arquitectura.
+Los tres especialistas de ThakiCloud comparten base, licencia y layout de ficheros, por lo que la comparacion es directa en terminos de despliegue; difieren en tarea, idioma y comportamiento esperado. No se dispone de comparativa con modelos externos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un research preview: los tests no se hicieron con habla real de usuarios, por lo que debe evaluarse detrás de una capa de seguridad propia antes de cualquier uso en producción.
-- No es un sistema de voz: no realiza ASR ni TTS y no se ha evaluado dentro de un bucle ASR-TTS real.
-- Las respuestas genéricas tienden a repetirse según el propio autor.
-- Los argumentos de las herramientas no siempre son exactos, lo que puede provocar consultas fallidas o parámetros incorrectos.
-- Riesgo de alucinación mitigado pero no eliminado: el prompt prohíbe inventar horas, fechas y hechos, pero no hay garantía formal de cumplimiento.
-- Solo coreano: no hay soporte multilingüe ni evaluación en otros idiomas.
-- Licencia OpenMDW-1.1: es una licencia "other" con nombre específico; deben revisarse sus términos en el enlace oficial antes de un uso comercial.
-- El repositorio incluye el tag `image-text-to-text`, pero la model card no describe ninguna capacidad de visión; no debe asumirse procesamiento de imagen.
-- El tamaño del repositorio (35,7 GB) incluye varias versiones del modelo; conviene descargar solo el subdirectorio necesario (`adapter/` o el GGUF adecuado).
+- Es una research preview (v1.0.0-preview): los tests no usan voz real de usuario y el modelo no ha sido evaluado dentro de un bucle real de ASR y TTS.
+- Las respuestas genericas tienden a repetirse, y los argumentos de las llamadas a herramienta no siempre son exactos.
+- Riesgo de alucinacion persistente: aunque el entrenamiento instruye a abstenerse cuando el resultado de la herramienta no contiene el dato, no hay garantia formal de que no se inventen horas, fechas o cifras.
+- Solo coreano (ko); no se declara soporte multilingue ni de otros idiomas.
+- Formato de salida muy restringido (sin digitos ni letras latinas): no es adecuado para tareas que requieran cifras literales, codigo o identificadores.
+- Licencia OpenMDW-1.1 (`other`): deben revisarse las condiciones de uso comercial y de redistribucion en el enlace de la licencia antes de integrarlo en un producto.
+- No incluye ASR ni TTS: es necesario aportar ambos componentes y gestionar la latencia total del bucle.
+- Recomendacion explicita del autor: desplegarlo detras de una capa de seguridad propia y con evaluacion adicional antes de cualquier uso real.
+- El recuento de parametros del repositorio figura sin verificar; no debe usarse para dimensionar infraestructura.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThakiCloud/KO-VoicePersona-E4B
-- Model card en coreano: https://huggingface.co/ThakiCloud/KO-VoicePersona-E4B/blob/main/MODEL_CARD.ko.md
+- Tarjeta en coreano: https://huggingface.co/ThakiCloud/KO-VoicePersona-E4B/blob/main/MODEL_CARD.ko.md
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Colección ThakiCloud Bolt E4B Specialists: https://huggingface.co/collections/ThakiCloud/thakicloud-bolt-e4b-specialists-6ade97db98b0258cb49447a0
-- Colección Thaki Speech — Korean Voice AI: https://huggingface.co/collections/ThakiCloud/thaki-speech-korean-voice-ai-asr-tts-voice-command-6adbf55ee3bd2eea8d503227
-- MetisRCA-E4B: https://huggingface.co/ThakiCloud/MetisRCA-E4B
-- FleetWorker-E4B: https://huggingface.co/ThakiCloud/FleetWorker-E4B
+- Coleccion ThakiCloud Bolt E4B Specialists: https://huggingface.co/collections/ThakiCloud/thakicloud-bolt-e4b-specialists-6ade97db98b0258cb49447a0
+- Coleccion Thaki Speech — Korean Voice AI: https://huggingface.co/collections/ThakiCloud/thaki-speech-korean-voice-ai-asr-tts-voice-command-6adbf55ee3bd2eea8d503227
+- Modelo hermano MetisRCA-E4B: https://huggingface.co/ThakiCloud/MetisRCA-E4B
+- Modelo hermano FleetWorker-E4B: https://huggingface.co/ThakiCloud/FleetWorker-E4B

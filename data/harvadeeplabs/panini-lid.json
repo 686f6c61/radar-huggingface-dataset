@@ -249,67 +249,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Spoken language identification",
-      "dataset": "Common Voice, 15 languages, 7,500 clips of 5 to 30 seconds",
-      "metric": "language identification accuracy",
-      "value": 0.98
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "Common Voice, 15 languages, 7,500 clips of 5 to 30 seconds",
-      "metric": "recognizer routing accuracy",
-      "value": 0.99
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "VoxPopuli, 16 languages, 3,221 clips of 5 to 30 seconds",
-      "metric": "language identification accuracy",
-      "value": 0.993
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "VoxPopuli, 16 languages, 3,221 clips of 5 to 30 seconds",
-      "metric": "recognizer routing accuracy",
-      "value": 0.998
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "Multilingual LibriSpeech, 7 languages, 2,660 clips of 5 to 30 seconds",
-      "metric": "language identification accuracy",
-      "value": 0.992
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "Multilingual LibriSpeech, 7 languages, 2,660 clips of 5 to 30 seconds",
-      "metric": "recognizer routing accuracy",
-      "value": 0.997
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "NST, Norwegian and Swedish, 1,000 clips of 5 to 30 seconds",
-      "metric": "language identification accuracy",
-      "value": 0.996
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "NST, Norwegian and Swedish, 1,000 clips of 5 to 30 seconds",
-      "metric": "recognizer routing accuracy",
-      "value": 1
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "English in four conditions (LibriSpeech, AMI, CHiME-6, NOTSOFAR-1), 1,660 clips of 5 to 30 seconds",
-      "metric": "language identification accuracy",
-      "value": 0.977
-    },
-    {
-      "task": "Spoken language identification",
-      "dataset": "English in four conditions (LibriSpeech, AMI, CHiME-6, NOTSOFAR-1), 1,660 clips of 5 to 30 seconds",
-      "metric": "recognizer routing accuracy",
-      "value": 0.98
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

@@ -2,100 +2,93 @@
 
 ## Resumen
 
-decider-2b-vision es un modelo de decisión multimodal desarrollado originalmente por Mapika y convertido a formato LiteRT por la comunidad litert-community. A diferencia de un modelo generativo convencional, no produce texto libre: recibe una imagen y una serie de preguntas con opciones etiquetadas con letras, y devuelve una distribución de probabilidad sobre cada opción. Esta conversión es de terceros y solo cambia el formato de los pesos; el entrenamiento, los resultados y las limitaciones se documentan en la model card del modelo original.
+decider-2b-vision-LiteRT es una conversión a formato LiteRT-LM de `Mapika/decider-2b-vision`, un modelo de decisión multimodal de 2.000 millones de parámetros que, a partir de una imagen y de preguntas con opciones etiquetadas, devuelve una probabilidad para cada opción en lugar de generar texto libre. El desarrollador original es Mapika; esta versión la publica la comunidad `litert-community` como conversión de terceros (revisión `863e290863655f1d6b69324d77d09ac972d21609`) y solo cambia el formato de los pesos.
 
-El modelo parte de Qwen3.5-2B vision-language, al que se le injertan los pesos de texto de decider-2b v5. El decodificador consta de 24 capas, de las cuales 18 son de atención lineal gated-delta y 6 son de atención completa, lo que configura una arquitectura híbrida. El codificador visual tiene 24 bloques con un merger 2×2, de modo que una imagen de 256×256 se comprime a 64 tokens. El contexto declarado es de 4096 tokens.
+El modelo deriva de Qwen3.5-2B, un modelo de visión-lenguaje que incorpora los pesos de texto decider-2b v5. Su arquitectura es híbrida: el decodificador tiene 24 capas, de las cuales 18 son gated-delta (atención lineal) y 6 de atención completa, mientras que el codificador visual cuenta con 24 bloques y un merger 2×2 que comprime una imagen de 256×256 en 64 tokens. Está disponible en tres variantes de cuantización (fp16, fp16-int8vocab e int8) orientadas a escritorio y móvil.
 
-La relevancia de esta ficha radica en que el modelo se distribuye en tres variantes LiteRT optimizadas para distintos entornos (escritorio, GPU de escritorio y móvil), con resultados verificados en un Galaxy S26. Es un caso poco habitual de modelo de decisión estructurada empaquetado para inferencia en dispositivo, con licencia Apache 2.0 y solo inglés.
+Su relevancia radica en el caso de uso: sustituir la generación de texto por un cálculo de probabilidades sobre opciones discretas, con salida estructurada y determinista. Es útil en entornos de agentes, videojuegos o control donde la decisión debe ser un valor de confianza numérico y no un texto que después haya que parsear. La versión int8 se ha probado en LiteRT-LM 0.17.1 sobre Mac (CPU y GPU) y en LiteRT-LM v0.16.0 sobre un Galaxy S26 (CPU y GPU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 24 capas de decodificador (18 gated-delta linear-attention + 6 full-attention) con codificador visual de 24 bloques y merger 2×2 |
-| Parametros totales | 2B (según denominación del modelo base Qwen3.5-2B) |
+| Arquitectura | Transformer híbrido (18 capas gated-delta linear-attention + 6 capas de atención completa) con codificador visual de 24 bloques y merger 2×2 |
+| Parametros totales | 2 B (modelo base Qwen3.5-2B con pesos de texto decider-2b v5) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (cache declarada en los tres ficheros) |
-| Tipos de cuantizacion | fp16; fp16 con cabeza de salida int8 dinámica y embedding int8 por canal; int8 dinámico con embedding int8 por canal; codificador visual y adaptador en fp16 en todas las variantes |
-| Idiomas soportados | Inglés (`en`) |
+| Longitud de contexto | 4.096 tokens (caché de 4.096 tokens configurada en los archivos LiteRT-LM) |
+| Tipos de cuantizacion | fp16; fp16 con vocabulario int8 (fp16-int8vocab); int8 dinámico (variante int8) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`); no se distribuyen safetensors ni GGUF en este repositorio |
+| Formato de pesos | LiteRT-LM (.litertlm); tres archivos: fp16 (5,51 GB), fp16-int8vocab (4,50 GB), int8 (3,17 GB) |
 
 ## Arquitectura y entrenamiento
 
-El decodificador combina atención lineal gated-delta (18 capas) con atención completa (6 capas), un patrón híbrido pensado para reducir el coste de atención en contextos largos manteniendo capacidad expresiva. El codificador visual procesa una única imagen de 256×256 y la proyecta a 64 tokens mediante un merger 2×2. La lectura de salida no es generativa: se extraen los logits de las letras en una posición de respuesta por pregunta y se normalizan en probabilidades sobre las opciones.
+El decodificador tiene 24 capas: 18 de atención lineal gated-delta y 6 de atención completa, una combinación híbrida que busca reducir el coste de atención en contextos largos. El codificador visual dispone de 24 bloques con un merger 2×2, de modo que una imagen de 256×256 se tokeniza en 64 tokens. El modelo incorpora los pesos de texto del checkpoint decider-2b v5 sobre Qwen3.5-2B.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada; la model card de esta conversión remite a la del modelo original Mapika/decider-2b-vision. La conversión a LiteRT fija un tokenizador y metadatos de prompt comunes: plantilla de identidad sin marcadores de rol, sin token de inicio, token de parada 248044, una imagen de 256×256, caché de 4096 tokens y metadatos de ejecución para 48 buffers de estado, con preferencia de activaciones fp32 en el decodificador.
+En lugar de generar texto, el modelo lee los logits de las letras en un único slot de respuesta por pregunta y los convierte en probabilidades sobre las opciones. No produce texto de respuesta. Este repositorio es una conversión de formato: el entrenamiento, los resultados y las limitaciones originales se encuentran en la tarjeta del modelo upstream (`Mapika/decider-2b-vision`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en esta model card.
 
 ## Capacidades
 
-- Decisión estructurada sobre imagen: devuelve una probabilidad por cada opción etiquetada con letras, en lugar de texto generado.
-- Comprensión de imagen-texto: pipeline `image-text-to-text` con entrada de una imagen de 256×256.
-- Salida de confianza calibrada: distribución de probabilidad normalizada por pregunta, apta para umbrales y políticas de decisión.
-- Soporte de múltiples preguntas por imagen: la interfaz de referencia acepta una lista de objetos con pregunta y opciones.
-- Ejecución en dispositivo: variantes para CPU y GPU en escritorio y en móvil (probado en Galaxy S26).
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de agentes generativos; la salida es una elección entre opciones.
-- Capacidad multilingüe limitada al inglés.
+- Decisión multimodal a partir de una imagen y preguntas con opciones etiquetadas, devolviendo una probabilidad por opción en lugar de texto.
+- Salida estructurada (probabilidades por opción y opción ganadora con su confianza).
+- Comprensión de escenas visuales: el encoder procesa imágenes de 256×256 y las convierte en 64 tokens.
+- Soporte de múltiples preguntas por petición (cada una con su conjunto de opciones).
+- Preguntas tipo opción múltiple en inglés (idioma soportado: en).
+- No genera texto libre ni soporta tool calling ni razonamiento multi-paso en el sentido habitual; su interfaz es la lectura de logits sobre opciones.
+- Compatible con LiteRT-LM en escritorio (CPU/GPU) y móvil (CPU/GPU).
 
 ## Casos de uso
 
-- Agentes de juego por refuerzo con percepción visual: dado un fotograma de Pong a 256×256, el modelo devuelve la probabilidad de "subir pala", "bajar pala" o "quedarse"; el ejemplo publicado da 0.99986 a "move paddle up" en fp32, lo que permite usarlo como política de decisión de baja latencia.
-- Control de robots o simuladores con acciones discretas: se formula cada acción como una opción y se selecciona la de mayor probabilidad, con umbral de confianza para derivar a un controlador clásico si la distribución es ambigua.
-- Clasificación visual con etiquetas en lenguaje natural: en lugar de entrenar un cabezal de clasificación, se enumeran las categorías como opciones y se lee la probabilidad, lo que facilita cambiar el conjunto de clases sin reentrenar.
-- Triaje en dispositivos móviles: la variante int8 (3,17 GB) está probada en un Galaxy S26 con CPU y GPU, adecuada para decisiones locales sin enviar imágenes a la nube.
-- Validación de pipelines de percepción: la coincidencia de 51/53 respuestas con el modelo original en CPU y 52/53 en GPU de Mac permite usarlo como referencia rápida en pruebas de regresión de sistemas de visión.
-- Investigación en evaluación de modelos de decisión: la lectura de logits por posición de respuesta permite estudiar calibración y sensibilidad al troceado del prompt (se documenta una variación de max |Δp| 0.233 según el chunking de prefill).
+- Control de agentes en videojuegos: dada una captura del estado del entorno (por ejemplo, una pantalla de Pong), el modelo devuelve la probabilidad de cada acción (mover pala arriba, abajo, quedarse). En la imagen publicada `game_pong_atari_up` asigna 0.99986 a "move paddle up".
+- Automatización de decisiones en robótica o domótica visual: el modelo puede puntuar opciones discretas (ir, detenerse, girar) a partir de una imagen de cámara y convertirlas en la acción del bucle de control.
+- Sistemas de recomendación basados en imagen: puntuar opciones etiquetadas (categorías, etiquetas de producto) como probabilidades para integrarlas en un ranking.
+- Automatización de pruebas de selección de opciones en interfaces: dado un elemento visual (por ejemplo, un botón o estado), obtener la probabilidad de cada acción candidata para aserciones automatizadas.
+- Evaluación de políticas de decisión en entornos simulados: al devolver distribución de probabilidad, permite comparar políticas y umbrales de confianza sin parsear texto generado.
+- Integración en flujos de agentes con salida estructurada: en lugar de forzar a un LLM a generar JSON, el modelo devuelve directamente las probabilidades y se puede encajar en un router de decisiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son de fidelidad frente al modelo original y de consumo de recursos:
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). La model card únicamente proporciona datos de fidelidad de la cuantización frente al modelo upstream en fp32:
 
-| Metrica | Resultado |
-|---|---|
-| Coincidencia de respuestas, fp16-int8vocab en CPU (Mac) | Mismo valor que upstream a cinco dígitos en la imagen publicada |
-| Coincidencia de respuestas, int8 en CPU (Mac) | 51/53 respuestas; max \|Δp\| 0.429; p95 0.164 |
-| Coincidencia de respuestas, int8 en GPU (Metal, Mac) | 52/53 respuestas; max \|Δp\| 0.032; p95 0.011 |
-| Coincidencia de respuestas, fp16-int8vocab en GPU (Mac) | Dentro de 0.0085 del original en las filas publicadas |
-| Primer token correcto, int8 en Galaxy S26 (CPU y GPU) | 6/6 filas |
-| Memoria pico GPU (Mac), fp16-int8vocab | 7,0 GB frente a 15,6 GB de fp16 |
-| Tamano de fichero | 5,51 GB (fp16); 4,50 GB (fp16-int8vocab); 3,17 GB (int8) |
+| Variante | Fidelidad frente a upstream | Notas |
+|---|---|---|
+| fp16 | Empata a cinco cifras con el fp32 en las filas publicadas (petición Pong) | No apta para móviles: XNNPACK expande los pesos a 7,5 GB |
+| fp16-int8vocab | Probabilidades dentro de 0,0085 del upstream; 52/53 en GPU Metal (max |Δp| 0,032, p95 0,011) | Memoria GPU Mac de pico 7,0 GB frente a 15,6 GB en fp16 |
+| int8 | CPU: 51/53 con max |Δp| 0,429, p95 0,164; GPU Mac: 52/53 con max |Δp| 0,032; en Galaxy S26 el primer token coincidió con la letra del upstream en 6/6 filas en ambos backends | En CPU las probabilidades dependen del troceado del prompt: max |Δp| 0,233 con un único chunk rellenado |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: fp16 requiere expansión de pesos a 7,5 GB en XNNPACK (CPU), por lo que no es apta para teléfonos; fp16-int8vocab necesita unos 7,0 GB de pico en GPU de Mac; int8 es la única variante probada en móvil.
-- GPU recomendadas: Apple M4 Max (CPU y GPU) para las tres variantes; Galaxy S26 (CPU y GPU) para int8; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, la variante int8 en un Galaxy S26; fp16-int8vocab en GPU de escritorio con al menos 8 GB de memoria efectiva.
-- Despliegue: LiteRT-LM 0.17.1 en Mac y LiteRT-LM v0.16.0 en el Galaxy S26; la lectura de referencia usa `ai-edge-litert` 2.2.0, numpy, Pillow y tokenizers, sin torch ni transformers. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento en caché de LiteRT-LM: 7,54 GB (decodificador fp16), 6,02 GB (fp16-int8vocab) o 1,90 GB (int8), más 1,31 GB de codificador visual y adaptador; con backend GPU se añade una caché de programa de decodificador de 270,7 MB por creación de motor y 508,6 MB de caché de pesos para la cabeza int8.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: en fp16 los pesos ocupan 5.509.356.416 B; en fp16-int8vocab, 4.498.210.816 B; en int8, 3.171.155.968 B. La caché de CPU de LiteRT-LM para el decodificador ocupa 7.540.052.280 B (fp16), 6.016.360.768 B (fp16-int8vocab) o 1.896.902.288 B (int8), más 1.312.687.576 B para el encoder y el adaptador.
+- GPU recomendadas: no se especifican modelos concretos. Se ha probado con éxito en Apple M4 Max (CPU y GPU) y en Galaxy S26 (int8, CPU y GPU).
+- Cabe en GPU de consumo: la variante fp16-int8vocab usa 7,0 GB de RSS de pico en GPU de Mac (frente a 15,6 GB en fp16), lo que la hace apta para GPU de escritorio con al menos 8 GB. La variante fp16 no se recomienda en móvil (XNNPACK expande a 7,5 GB).
+- Opciones de despliegue: LiteRT-LM 0.17.1 en Mac (CPU/GPU) y LiteRT-LM v0.16.0 en Galaxy S26; el script de lectura de referencia requiere `ai-edge-litert==2.2.0`, `numpy`, `Pillow` y `tokenizers<1` (sin PyTorch ni Transformers).
+- Latencia y throughput: no disponibles. La model card indica únicamente que el primer token coincidió con la letra del upstream en 6/6 filas en el Galaxy S26 y avisa de que el backend GPU acumula una caché de programa de 270.663.680 B por creación de motor (821.634.912 B tras tres) más 508.563.920 B de caché de pesos para la cabeza int8 de la variante fp16-int8vocab.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| decider-2b-vision-LiteRT | 2B | 4096 | Probabilidades por opción | Apache 2.0 | LiteRT-LM en este repositorio |
-| Mapika/decider-2b-vision (original) | 2B | No disponible | Probabilidades por opción | No disponible en la información | Hugging Face, pesos originales |
-| Qwen3.5-2B-Base (base) | 2B | No disponible | Texto generativo | No disponible en la información | Hugging Face |
+No se han encontrado modelos comparables directos en la información proporcionada (mismo tamaño y tarea de decisión multimodal con salida de probabilidades por opción). Como referencia de la familia:
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas alternativas.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| decider-2b-vision-LiteRT | 2 B | 4.096 tokens | LiteRT-LM (.litertlm) | Apache 2.0 | Hugging Face (litert-community) |
+| Mapika/decider-2b-vision (upstream) | 2 B | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 (según esta ficha) | Hugging Face |
+| Qwen/Qwen3.5-2B-Base | 2 B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: solo devuelve probabilidades sobre opciones predefinidas; no sirve para diálogo abierto ni generación libre.
-- Solo admite inglés; no hay soporte multilingüe declarado.
-- Una única imagen de 256×256 por inferencia; no se documenta entrada de vídeo ni múltiples imágenes.
-- En CPU, la variante int8 cuantiza activaciones en vuelo y sus probabilidades se desvían del original (max |Δp| 0.429, p95 0.164) y dependen del troceado del prompt (max |Δp| 0.233 con un chunk rellenado).
-- En el Galaxy S26 no se midieron probabilidades porque el runtime devuelve solo texto; la validación se limita al primer token.
-- La variante fp16 no es apta para móviles por la expansión de pesos a 7,5 GB en XNNPACK.
-- Es una conversión de terceros: los sesgos, la calibración y las limitaciones del entrenamiento original no se documentan aquí y deben consultarse en la model card de Mapika.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-2B y del original, no disponibles en la información proporcionada.
-- Riesgo de alucinación no evaluado en esta conversión; al tratarse de una salida acotada a opciones, el riesgo se traslada a una elección incorrecta con confianza alta.
+- Riesgo de alucinación inherente a un modelo de visión-lenguaje; la salida es una distribución de probabilidad, no una verificación de la decisión.
+- Solo soporta inglés como idioma.
+- El contexto está limitado a 4.096 tokens y la imagen de entrada a 256×256 (64 tokens tras el merger 2×2).
+- En la variante int8 ejecutada en CPU, las probabilidades varían según el troceado del prompt en chunks (max |Δp| 0,233 con un único chunk rellenado) y difieren más del upstream (max |Δp| 0,429). Para la probabilidad exacta en producción se recomienda GPU o la variante fp16-int8vocab.
+- La variante fp16 no es apta para móviles (XNNPACK expande los pesos a 7,5 GB) y no se probó en Galaxy S26.
+- La variante fp16-int8vocab no cupo en la GPU del Galaxy S26.
+- En el teléfono no se pudieron medir probabilidades porque el runtime solo devuelve texto; la validación se limitó al primer token.
+- Licencia Apache 2.0, sin restricciones conocidas de uso comercial en la información disponible; se recomienda revisar la tarjeta del modelo upstream para condiciones adicionales.
+- Este repositorio es una conversión de terceros; el autor original no la mantiene y solo cambia el formato de los archivos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/decider-2b-vision-LiteRT
-- Modelo original: https://huggingface.co/Mapika/decider-2b-vision
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Sumas de verificación: https://huggingface.co/litert-community/decider-2b-vision-LiteRT/blob/main/SHA256SUMS
-- Ejemplo de petición de referencia: `reference/example_request.json` (en el repositorio)
-- Script de lectura de referencia: `reference/decider_litert.py` (en el repositorio)
+- Modelo en Hugging Face: https://huggingface.co/litert-community/decider-2b-vision-LiteRT
+- Modelo base (upstream): https://huggingface.co/Mapika/decider-2b-vision
+- Modelo base de texto: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Checksums de archivos: https://huggingface.co/litert-community/decider-2b-vision-LiteRT/blob/main/SHA256SUMS

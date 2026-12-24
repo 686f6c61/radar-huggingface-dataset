@@ -2,96 +2,101 @@
 
 ## Resumen
 
-SKOPION Verdict 9B v23.0 SOVEREIGN-ZK-HORIZON es un modelo de clasificación de texto de 9.000 millones de parámetros desarrollado por SKOPION Intelligence, orientado a la evaluación automatizada de decisiones (llm-as-a-judge y reward modeling) en entornos regulados. Se presenta como un componente de verificación formal para flujos de auditoría en materia de ciberseguridad y cumplimiento normativo europeo, con etiquetas declaradas para KRITIS, NIS2, DORA, EU AI Act, NATO STANAG y CNSA 2.0.
+SKOPION Verdict 9B v23.0 SOVEREIGN-ZK-HORIZON es un modelo de 9.000 millones de parametros desarrollado por SKOPION-Intelligence, orientado a clasificacion de texto y a la evaluacion de decisiones en entornos de cumplimiento normativo europeo y de seguridad (KRITIS, NIS2, DORA, EU AI Act, NATO STANAG y CNSA 2.0). El modelo se presenta como un componente de tipo "LLM-as-a-judge" y reward model, no como un generador de texto generalista.
 
-El checkpoint pertenece a la línea de investigación abierta SKOPION Verdict y se distribuye como un artefacto archivístico de la generación v23.0 (fases 101-120). Según la model card, los pesos entrenados son 100% propietarios, mientras que los registros de evaluación a nivel de ítem y los compromisos criptográficos se publican para verificación independiente.
+Su propuesta tecnica combina verificacion formal mediante Control Barrier Functions (CBF), compromisos criptograficos Zero-Knowledge Proof-Carrying Verdict Commitments (ZK-PCVC) sobre el campo primo Goldilocks (p = 2^64 - 2^32 + 1) con validacion de Freivalds, y prediccion conforme. Segun el autor, el checkpoint alcanza un 99,59 % de precision media en la matriz externa Strict-178 (180 suites, 53.340 evaluaciones) y un 100,00 % en las 60 suites JSONL de la ola Wave-21..26.
 
-La relevancia del modelo reside en su propuesta de combinar evaluación de decisiones con atestación criptográfica (ZK-PCVC sobre el campo primo Goldilocks) y envolventes de seguridad basadas en funciones de barrera de control (CBF). No obstante, la información pública disponible es limitada: no se detalla la arquitectura interna, la composición del dataset de entrenamiento ni el proceso de alineamiento, y los resultados declarados no están verificados de forma independiente.
+Es relevante ahora porque enlaza la evaluacion automatizada de decisiones criticas con requisitos regulatorios emergentes (EU AI Act, NIS2, DORA), aunque su licencia propietaria y la ausencia de verificacion independiente de los resultados exigen cautela antes de adoptarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer de clasificación de texto según pipeline; detalles internos no publicados) |
-| Parametros totales | 9B |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
+| Arquitectura | no disponible (la model card no detalla la topologia interna; el pipeline es text-classification sobre transformers) |
+| Parametros totales | 9B (9.000 millones) |
+| Parametros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Edge-FP8, PQ2_0 (precisión nativa declarada) |
+| Tipos de cuantizacion | BF16 y Edge-FP8, con soporte declarado de precision nativa PQ2_0 |
 | Idiomas soportados | en, de, pl |
-| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (license: other) |
-| Formato de pesos | no disponible (pesos propietarios; no se especifica safetensors ni GGUF) |
+| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (licencia propietaria "other"; pesos 100 % propietarios segun la model card) |
+| Formato de pesos | no disponible de forma explicita; se menciona bfloat16 / PQ2_0 y un tamano de 18,3 GB para el checkpoint |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de su encuadre como modelo de clasificación de texto de 9B parámetros en precisión BF16/Edge-FP8, con un tamaño de checkpoint declarado de 18,3 GB. Se mencionan componentes adicionales acoplados al modelo: compromisos ZK-PCVC basados en pruebas de Freivalds sobre el campo primo Goldilocks (p = 2^64 - 2^32 + 1), envolventes de seguridad mediante funciones de barrera de control (CBF) y primitivas post-cuánticas CNSA 2.0 (ML-KEM-1024 y ML-DSA-87).
+La model card no proporciona informacion sobre la arquitectura interna (si es transformer denso, MoE o hibrido), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco detalla la capa concreta que produce la cabecera de clasificacion o de "decision head".
 
-No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Las evaluaciones declaradas se ejecutaron de forma determinista (temperature = 0.0, precisión bfloat16 / PQ2_0) en asignaciones de HPC académicas alemanas y europeas. Los pesos y los parámetros de la cabeza de decisión permanecen propietarios; solo se publican los registros de evaluación a nivel de ítem con digests SHA-256 y los compromisos ZK.
+Las innovaciones tecnicas que el autor destaca son de tipo verificacion y seguridad, no de arquitectura del modelo: por un lado, los compromisos ZK-PCVC basados en el campo primo Goldilocks y en la tecnica de Freivalds para demostrar sin revelar la correccion algebraica de una decision (el autor indica 0/64 discrepancias residuales); por otro, un envoltorio de barreras de control (Control Barrier Function) que actua como contencion de seguridad continua, combinado con prediccion conforme y primitivas post-cuanticas CNSA 2.0 (ML-KEM-1024 y ML-DSA-87). Las evaluaciones declaradas se ejecutaron de forma determinista (temperature = 0.0, precision bfloat16 / PQ2_0) en asignaciones de HPC academicas alemanas y europeas.
 
 ## Capacidades
 
-- Clasificación de texto y emisión de veredictos de decisión en dominios de cumplimiento normativo y seguridad.
-- Evaluación automatizada tipo llm-as-a-judge y reward modeling sobre salidas de otros modelos.
-- Verificación formal con atestación criptográfica ZK-PCVC (compromisos verificables de la decisión).
-- Aplicación de envolventes de seguridad CBF para acotar decisiones fuera de rango.
-- Soporte multilingüe limitado a inglés, alemán y polaco.
-- Alineamiento declarado con marcos regulatorios KRITIS, NIS2, DORA, EU AI Act, NATO STANAG y CNSA 2.0.
-- Predicción conforme (conformal prediction) según las etiquetas del modelo.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Clasificacion de texto y emision de "veredictos" de decision con etiquetas y compromisos criptograficos asociados.
+- Uso como LLM-as-a-judge para comparar o validar respuestas de otros modelos.
+- Uso como reward model en pipelines de evaluacion o de entrenamiento por refuerzo.
+- Verificacion formal de cumplimiento normativo: KRITIS, NIS2, DORA, EU AI Act y NATO STANAG.
+- Soporte declarado de criptografia post-cuantica CNSA 2.0 (ML-KEM-1024, ML-DSA-87) en el flujo de compromiso de veredictos.
+- Cobertura multilingue en ingles, aleman y polaco.
+- No se declara soporte de tool calling, ni modo thinking, ni capacidades de vision, audio o agentes multi-paso.
 
 ## Casos de uso
 
-- Auditoría de cumplimiento NIS2 y DORA: el modelo puede clasificar decisiones y evidencias documentales de proveedores críticos, emitiendo un veredicto con compromiso ZK verificable por un tercero.
-- Evaluación de salidas de otros modelos (llm-as-a-judge) en pipelines de control de calidad, usando la cabeza de clasificación para aceptar o rechazar respuestas según criterios regulatorios.
-- Verificación de decisiones en infraestructuras KRITIS: las envolventes CBF permiten acotar y marcar decisiones que caen fuera de los límites de seguridad definidos.
-- Reward modeling en entrenamiento por refuerzo: el modelo puede puntuar trayectorias de agentes en entornos simulados de ciberseguridad, con registros SHA-256 auditables.
-- Triaje documental multilingüe en alemán y polaco para equipos de cumplimiento en la UE, aprovechando los tres idiomas soportados.
-- Atestación post-cuántica de registros de auditoría: el uso declarado de ML-KEM-1024 y ML-DSA-87 encaja en flujos que requieren firmas resistentes a ataques cuánticos.
-- Validación de configuraciones NATO STANAG en entornos de defensa que exigen trazabilidad criptográfica de las decisiones.
+- Auditoria de cumplimiento regulatorio: el modelo clasifica evidencias o respuestas de cumplimiento respecto a requisitos de NIS2, DORA o EU AI Act y emite un veredicto acompanado de un compromiso ZK-PCVC, lo que permite conservar una prueba verificable sin exponer los pesos ni la logica interna.
+- Componente de juez en pipelines de evaluacion de LLM: integrado como clasificador determinista (temperature 0.0) para puntuar respuestas candidatas en pruebas de regresion de modelos, con la ventaja de que cada veredicto puede auditarse algebraica y criptograficamente.
+- Reward model en entrenamiento por refuerzo: sirve como senal de recompensa binaria o categorica en entornos donde se necesita reproducibilidad y trazabilidad de la senal, requisito habitual en procesos de validacion de sistemas criticos.
+- Control de seguridad en sistemas de infraestructura critica (KRITIS): el envoltorio CBF actua como capa de contencion que detecta decisiones fuera de un dominio seguro y las bloquea antes de que se ejecuten, algo aplicable a autorizaciones operativas en entornos OT.
+- Verificacion en contextos de defensa y NATO STANAG: clasificacion de eventos o comunicaciones en entornos multilingues (en, de, pl) donde se requiere integridad criptografica post-cuantica de las decisiones registradas.
+- Evaluacion de reclamaciones o transacciones con prediccion conforme: el modelo puede asignar una etiqueta acompanada de un intervalo de confianza calibrado, util para flujos financieros sujetos a DORA en los que se necesita cuantificar el riesgo de error de la decision automatizada.
+- Filtrado de contenido y politicas internas en organizaciones europeas con requisitos de residencia de datos: el checkpoint se ejecuta en infraestructura propia con peso de 18,3 GB en BF16/Edge-FP8, lo que facilita despliegues on-premise sin salida de datos a terceros.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente; el campo `verified` del model-index es `false`):
 
-| Benchmark | Metrica | Valor |
+| Benchmark | Metrica | Resultado |
 |---|---|---|
-| Strict-178 External Decision, ZK-PCVC & CBF Safety Benchmark Matrix (180 suites / 53.340 evaluaciones / 126 modelos) | Accuracy media (%) | 99,59 |
-| Empirical Wave-21..26 JSONL Suites (60 suites / 18.000 ítems con digests SHA-256) | Accuracy media (%) | 100,00 |
+| Strict-178 External Decision, ZK-PCVC & CBF Safety Benchmark Matrix (180 suites, 53.340 evaluaciones, 126 modelos) | Precision media externa Strict-178 (%) | 99,59 |
+| Empirical Wave-21..26 JSONL Suites (60 suites, 18.000 items con digests SHA-256) | Precision media (%) | 100,00 |
 
-Además, la model card declara un consumo energético verificado de 1,85 julios por decisión en ejecución determinista de referencia HPC/edge, y 0/64 desajustes residuales algebraicos en la verificación ZK-PCVC. No se han publicado resultados en benchmarks estándar de la industria (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor informa ademas de una energia verificada de 1,85 julios por decision en ejecucion de referencia HPC/edge, aunque no se especifica el hardware exacto ni la metodologia de medicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo denso de 9B en BF16 serían necesarios aproximadamente 18 GB solo para pesos, más overhead de activaciones y contexto.
-- GPU recomendadas: no especificadas por el autor; por tamaño, encajaría en A100 40/80 GB, H100 y L40S.
-- GPU de consumo: un modelo de 9B en BF16 no cabe en GPUs de 8-12 GB; en FP8 o cuantizaciones de 4 bits podría caber en RTX 4090 (24 GB) o RTX 3090, aunque no se documentan formatos GGUF ni soporte de llama.cpp.
-- Opciones de despliegue: no se documentan integraciones con vLLM, TGI, llama.cpp u Ollama; la librería declarada es transformers.
-- Latencia y throughput: no disponibles; solo se declara el consumo energético de 1,85 J por decisión en la configuración de referencia.
+- Tamano del checkpoint: 18,3 GB declarados en BF16 / Edge-FP8 / PQ2_0, con lo que la inferencia en BF16 requiere al menos unos 20 GB de VRAM y en FP8 aproximadamente 10-12 GB.
+- GPU compatibles: no se indica una lista oficial; por volumen, una RTX 4090 (24 GB) puede alojar el modelo en BF16, y tarjetas con 12-16 GB pueden servir para la variante FP8.
+- Opciones de despliegue: el pipeline es text-classification con libreria transformers, por lo que encajan vLLM, TGI, Text Embeddings Inference o un servidor de inferencia custom; no se menciona compatibilidad con llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles; el autor solo aporta la cifra de 1,85 J por decision, que es un dato energetico y no temporal.
+- Entorno de evaluacion declarado: asignaciones academicas HPC alemanas y europeas con ejecucion determinista (temperature 0.0, bfloat16 / PQ2_0).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con modelos de la misma categoría (evaluadores o reward models de 7-9B) ni datos de rendimiento en benchmarks estándar que permitan una comparación rigurosa.
+No se ha publicado en la informacion disponible una comparativa con modelos comparables. El benchmark propio del autor menciona 126 modelos evaluados en la matriz Strict-178, pero no aporta los nombres ni los resultados individuales de esos modelos, por lo que no es posible construir una tabla comparativa fiable.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SKOPION Verdict 9B v23.0 | 9B | no disponible | 99,59 % (Strict-178, autor); 100,00 % (Wave-21..26, autor) | propietaria (skopion-sovereign-kritis-audit-license-v1.0) | pesos propietarios, no descargables |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Pesos propietarios: aunque el modelo se publica en Hugging Face, los pesos entrenados y la cabeza de decisión no son abiertos, lo que impide reproducir el entrenamiento o auditar internamente el modelo.
-- Licencia restrictiva: skopion-sovereign-kritis-audit-license-v1.0 (license: other); es necesario revisar los términos antes de cualquier uso comercial.
-- Resultados no verificados: los benchmarks del model-index están marcados como verified: false y se basan en suites propias del autor, no en benchmarks estándar de la comunidad.
-- Cobertura lingüística limitada a inglés, alemán y polaco; no se declara soporte de castellano.
-- No se documentan la longitud de contexto, el proceso de entrenamiento ni los datos utilizados, lo que dificulta evaluar sesgos y riesgo de alucinación.
-- El uso de etiquetas regulatorias (EU AI Act, NIS2, DORA) no implica certificación oficial; el modelo no sustituye una auditoría legal o de cumplimiento.
-- El pipeline declarado es text-classification, no generación de texto; no debe asumirse capacidad conversacional o de razonamiento abierto.
-- No se documentan salvaguardas frente a prompt injection ni robustez adversarial, aspecto crítico en contextos de seguridad.
+- Pesos no publicos: la model card indica que los pesos entrenados y los parametros de la cabeza de decision siguen siendo propietarios y no se descargan, lo que impide reproducir o auditar el modelo de forma independiente.
+- Resultados sin verificar: el model-index marca las metricas como `verified: false` y provienen del autor; no hay evaluacion externa independiente.
+- Licencia restrictiva: la licencia `skopion-sovereign-kritis-audit-license-v1.0` es propietaria, por lo que el uso comercial, la redistribucion y el despliegue en produccion dependen de condiciones que deben consultarse con el titular (SKOPION Intelligence).
+- Cobertura linguistica limitada a tres idiomas (en, de, pl); no hay datos sobre rendimiento en castellano ni en otros idiomas.
+- Contexto no declarado: la model card no publica la longitud de ventana, lo que impide planificar casos de uso que dependan de entradas largas.
+- Arquitectura y datos de entrenamiento no documentados: sin datos sobre dataset, numero de tokens ni metodologia de alineacion, no es posible evaluar sesgos ni riesgo de alucinacion de forma sistematica.
+- Capacidad generativa no acreditada: el pipeline declarado es text-classification; no hay evidencia de que el modelo genere texto libre de calidad, por lo que no debe adoptarse como chat o generador general.
+- Riesgo de sobreajuste al propio benchmark: la coincidencia del autor con el desarrollo tanto del modelo como de la matriz Strict-178 y de las suites Wave-21..26 exige cautela al extrapolar los resultados a dominios externos.
+- Cifras criptograficas y de seguridad (0/64 discrepancias, CNSA 2.0) son declaraciones del autor y no cuentan con verificacion independiente en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SKOPION-Intelligence/skopion-verdict-9b-v23.0-sovereign-zk-horizon
-- DOI del checkpoint v23.0: https://doi.org/10.5281/zenodo.24591232
+- Licencia y portal de investigacion (EN): https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
+- Portal de investigacion (DE): https://skopion.de/de/forschung-innovation/skopion-verdict-ki-forschungsprogramm
+- Portal de investigacion (PL): https://skopion.de/pl/badania-innowacje/program-badawczy-ai-skopion-verdict
+- DOI de la release: https://doi.org/10.5281/zenodo.25422892
 - DOI conceptual: https://doi.org/10.5281/zenodo.24005152
-- DOI v24.0 OMNI-SENTINEL: https://doi.org/10.5281/zenodo.24295340
+- DOI del baseline v24.0: https://doi.org/10.5281/zenodo.24295340
 - Comunidad Zenodo: https://zenodo.org/communities/skopion-intelligence/
 - Dataset de benchmarks en Kaggle: https://www.kaggle.com/datasets/skopionintelligence/skopion-verdict-v20-singularity-benchmarks
-- Repositorio GitHub: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks
+- Repositorio de benchmarks en GitHub: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks
 - ORCID del autor: https://orcid.org/0009-0002-1713-9490
-- Portal EN: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
-- Portal DE: https://skopion.de/de/forschung-innovation/skopion-verdict-ki-forschungsprogramm
-- Portal PL: https://skopion.de/pl/badania-innowacje/program-badawczy-ai-skopion-verdict

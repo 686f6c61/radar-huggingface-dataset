@@ -2,79 +2,84 @@
 
 ## Resumen
 
-Timestral-28M-FT-Eurostat-Turnover-IT es un modelo de series temporales de 27,8 millones de parámetros, desarrollado por VillanovaAI como ajuste fino (fine-tuning) del modelo base mistralai/Timestral-28M. Está especializado en la predicción del volumen de negocio mensual del sector turístico italiano a partir de datos de Eurostat, tal y como indica su pipeline `time-series-forecasting` y el dataset de entrenamiento `VillanovaAI/Eurostat-Tourism-Turnover-IT-Monthly`.
+Timestral-28M-FT-Eurostat-Turnover-IT es un modelo de prediccion de series temporales de 27,8 millones de parametros, desarrollado por VillanovaAI como ajuste fino del modelo base mistralai/Timestral-28M. Esta especializado en el pronostico mensual del indice de volumen de negocio del sector turistico en Italia, a partir del conjunto de datos VillanovaAI/Eurostat-Tourism-Turnover-IT-Monthly.
 
-El modelo se distribuye en formato safetensors con la librería `timestral` y una licencia derivada de Mistral (mistral-modified-mit). Su relevancia radica en ser un ejemplo de modelo fundacional compacto para series temporales ajustado a un dominio muy concreto (turismo en Italia), lo que permite inferencia en hardware muy modesto. El acceso está restringido (gated) en Hugging Face, por lo que es necesario aceptar condiciones antes de descargarlo.
+El modelo resuelve la tarea concreta de forecasting economico sobre datos oficiales de Eurostat, lo que resulta relevante para analistas que trabajan con indicadores turisticos y necesitan estimaciones automaticas sin construir modelos estadisticos ad hoc. Su tamano reducido (27,8 M de parametros y un repositorio de 0,1 GB) permite inferencia en hardware modesto, incluidas CPU.
 
-No hay información pública sobre idiomas soportados ni sobre el proceso de entrenamiento más allá de los metadatos del Hub.
+Es, por tanto, un modelo de nicho orientado a una serie estadistica especifica, no un modelo de proposito general. La informacion publica disponible es limitada: no se documentan idiomas, datos de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de series temporales basado en mistralai/Timestral-28M) |
-| Parametros totales | 27.821.184 (27,8 M) |
+| Arquitectura | Transformer (heredada de mistralai/Timestral-28M); detalles especificos no disponibles |
+| Parametros totales | 27.821.184 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-modified-mit (etiquetada como "other" en el Hub) |
+| Licencia | mistral-modified-mit |
 | Formato de pesos | safetensors |
+| Libreria | timestral |
+| Pipeline | time-series-forecasting |
+| Repo | 0,1 GB; acceso restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base mistralai/Timestral-28M. Por el nombre y la librería asociada (`timestral`), se trata de un modelo de series temporales de escala reducida (27,8 M de parámetros) sobre el que se ha realizado un ajuste fino supervisado con el dataset `VillanovaAI/Eurostat-Tourism-Turnover-IT-Monthly`, orientado a la predicción mensual del volumen de negocio turístico en Italia según datos de Eurostat.
+El modelo se presenta como un ajuste fino (finetune) de mistralai/Timestral-28M, un modelo de 28 millones de parametros disenado para series temporales bajo la libreria `timestral`. La arquitectura concreta, el numero de capas, la dimension del estado oculto y el mecanismo de atencion no se detallan en la informacion proporcionada; solo se confirma su naturaleza transformer y su formato de pesos safetensors.
 
-No se han publicado en la información proporcionada datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se especifica si el ajuste fue completo o mediante técnicas como LoRA, aunque la etiqueta `base_model:finetune` sugiere un fine-tuning del modelo base.
+El entrenamiento partie del modelo base y se especializo mediante ajuste fino sobre el dataset VillanovaAI/Eurostat-Tourism-Turnover-IT-Monthly, que recoge la serie mensual del volumen de negocio del turismo en Italia. No se informa del numero de tokens o puntos de datos de entrenamiento, de la composicion del dataset ni de si se aplicaron tecnicas de RLHF, DPO o entrenamiento supervisado exclusivamente. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Predicción de series temporales univariadas o multivariadas (pipeline `time-series-forecasting`).
-- Especialización en el volumen de negocio mensual del sector turístico italiano (datos Eurostat).
-- Inferencia sobre datos mensuales con periodicidad estacional (turismo).
-- No hay evidencia de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No se documentan capacidades de visión, audio ni modo "thinking".
-- El modelo está pensado para uso como modelo de forecasting, no como modelo de lenguaje general.
+- Prediccion de series temporales univariadas/multivariadas segun el esquema `timestral`, aplicada aqui al indice de volumen de negocio turistico mensual de Italia.
+- Generacion de pronosticos mensuales a partir de contexto historico de la serie de Eurostat.
+- Integracion con el ecosistema de la libreria `timestral` (carga de pesos en safetensors).
+- No se documenta soporte de tool calling, function calling ni de agentes.
+- No se documenta capacidad multilingue ni de generacion de texto abierto.
+- No se documenta vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Predicción de ingresos turísticos en Italia: el modelo puede generar pronósticos mensuales del volumen de negocio del sector a partir de series históricas de Eurostat, útil para planificación presupuestaria de organismos públicos de turismo.
-- Planificación de capacidad hotelera: cadenas hoteleras pueden usar los pronósticos para ajustar plantilla y ocupación prevista en temporada alta y baja.
-- Análisis de estacionalidad regional: investigadores pueden emplear el modelo para estudiar patrones estacionales del turismo italiano y comparar con otras series.
-- Integración en cuadros de mando (dashboards): al ser un modelo de 27,8 M de parámetros, puede desplegarse en servidores modestos para alimentar paneles de indicadores turísticos en tiempo casi real.
-- Evaluación de políticas públicas: administraciones pueden simular escenarios de demanda turística a corto plazo para evaluar el impacto de campañas de promoción.
-- Investigación académica en series temporales: sirve como baseline ajustado a un dominio concreto para comparar con modelos genéricos de forecasting (ARIMA, Prophet, modelos fundacionales como Chronos o TimesFM).
+- Pronostico mensual del volumen de negocio turistico de Italia: el modelo estima valores futuros de la serie de Eurostat a partir de datos historicos, util para informes de coyuntura sin desarrollar modelos ARIMA o Prophet propios.
+- Planificacion de capacidad en el sector hotelero: agencias y cadenas turisticas pueden anticipar picos de demanda mensual usando las predicciones como senal complementaria a sus datos internos.
+- Cuadros de mando economicos: integracion del modelo en pipelines de Business Intelligence que alimentan graficas de prevision con una llamada de inferencia de bajo coste (27,8 M de parametros, 0,1 GB de repositorio).
+- Investigacion academica sobre forecasting economico: punto de partida reproducible para comparar modelos de series temporales ajustados a indicadores oficiales de Eurostat.
+- Apoyo a la toma de decisiones publicas: organismos regionales pueden obtener estimaciones rapidas de la evolucion del turismo para presupuestos y planes estacionales.
+- Prototipado en entornos con recursos limitados: su tamano permite ejecutar inferencia en CPU o GPU consumer, facilitando demos y pruebas de concepto antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (27,8 M de parámetros en fp32 ≈ 111 MB; en fp16 ≈ 56 MB), más el overhead de la librería `timestral`.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere GPU de datacenter (A100, H100) para inferencia.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM (GTX 1650, RTX 3060, RTX 4090, etc.), e incluso en CPU.
-- Opciones de despliegue: la librería nativa es `timestral`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son frameworks orientados a LLM, no a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles; por el tamaño reducido se espera latencia de milisegundos en CPU y GPU, pero no hay cifras publicadas.
+- VRAM estimada: al tratarse de un modelo de 27,8 M de parametros en safetensors (precisions tipicas FP32/BF16), la inferencia ocupa del orden de 0,1-0,2 GB de pesos; el detalle exacto de precision no esta disponible.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU es suficiente; no se requiere A100 ni H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, y previsiblemente en CPU.
+- Despliegue: mediante la libreria `timestral` y el pipeline `time-series-forecasting` de Hugging Face. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Timestral-28M-FT-Eurostat-Turnover-IT | 27,8 M | No disponible | Forecasting turismo Italia | mistral-modified-mit | Gated en HF |
-| mistralai/Timestral-28M (base) | 27,8 M | No disponible | Forecasting general | No disponible | Público en HF |
-| Chronos (Amazon) | ~8 M – 710 M (varias tallas) | No aplica | Forecasting general | Apache 2.0 | Público en HF |
-| TimesFM (Google) | ~200 M | No aplica | Forecasting general | Apache 2.0 | Público en HF |
+| Timestral-28M-FT-Eurostat-Turnover-IT | 27,8 M | No disponible | Forecasting turistico IT mensual | mistral-modified-mit | Gated en HF |
+| mistralai/Timestral-28M (base) | 28 M | No disponible | Forecasting generico de series temporales | No disponible en la informacion | Publico en HF |
+| Prophet (Meta) | No aplica (estadistico) | No aplica | Forecasting de series temporales | MIT | Codigo abierto |
+| Chronos / TimesFM | Diversos tamanos | No disponible | Forecasting zero-shot | Licencias variadas | Codigo abierto |
 
-La comparativa se basa en categorías generales de modelos fundacionales de series temporales; no se dispone de datos de rendimiento comparativo para este ajuste fino concreto.
+La comparativa se limita a referentes genericos de forecasting; no se dispone de datos de rendimiento del modelo frente a ellos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al estar ajustado únicamente con datos de Eurostat sobre turismo en Italia, el modelo puede degradarse fuera de ese dominio y periodo temporal.
-- Riesgo de alucinación: en modelos de forecasting, el riesgo se traduce en pronósticos poco fiables si la serie de entrada se sale de la distribución de entrenamiento.
-- Limitaciones de contexto o idioma: no se documenta la longitud de contexto ni el soporte multilingüe; el modelo no es un LLM y no procesa texto libre.
-- Restricciones de licencia: licencia mistral-modified-mit, derivada de Mistral; es necesario revisar los términos antes de uso comercial. El acceso está restringido (gated) en Hugging Face y requiere aceptar condiciones.
-- Caveats para producción: no hay benchmarks publicados, ni documentación de entrenamiento, ni garantías de calibración de intervalos de predicción. Se recomienda validar con datos propios antes de usar en decisiones reales.
+- Especializacion estrecha: el modelo esta ajustado a una unica serie (volumen de negocio turistico mensual de Italia); extrapolar a otros paises o sectores no esta respaldado por la informacion disponible.
+- Riesgo de alucinacion o predicciones poco fiables fuera del dominio de entrenamiento, especialmente con pares fecha-valor atipicos o cambios de metodologia de Eurostat.
+- No se documentan sesgos, pero al derivar de un ajuste fino sobre datos oficiales puede heredar sesgos y revisiones propias de las estadisticas publicadas.
+- Licencia mistral-modified-mit: es obligatorio revisar las condiciones completas antes de uso comercial, ya que incluye modificaciones respecto a MIT puro.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos, lo que condiciona su uso en produccion y automatizacion.
+- No se informa de idiomas soportados ni de longitud de contexto; cualquier aplicacion conversacional o de texto queda fuera del alcance documentado.
+- Repositorio reciente (creado el 15/12/2026) y con muy pocas descargas (2), por lo que carece de validacion externa.
 
 ## Enlaces
 

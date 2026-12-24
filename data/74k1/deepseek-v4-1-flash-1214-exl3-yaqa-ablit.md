@@ -1,87 +1,83 @@
 # 74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA-ablit
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-EXL3-YAQA-ablit es una cuantizacion EXL3 (formato nativo de ExLlamaV3) de un fine-tune comunitario derivado de DeepSeek-V4.1-Flash-1214, publicado por el usuario 74k1. El modelo esta orientado a inferencia local multimodal de tipo image-text-to-text, con pesos ya cuantizados y un proceso de abliteracion/overlay que elimina las restricciones de rechazo típicas del modelo base. Su repo ocupa 5,5 GB, lo que apunta a una variante cuantizada a pocos bits sobre una arquitectura grande (probablemente MoE, dado el nombre "Flash" y el origen DeepSeek), aunque no se publican detalles de arquitectura ni de parametros en la informacion disponible.
 
-DeepSeek-V4.1-Flash-1214-EXL3-YAQA-ablit es una variante cuantizada y modificada del modelo DeepSeek-V4.1-Flash (checkpoint 1214), publicada por el usuario 74k1 en Hugging Face. Se trata de un derivado de tipo "abliterated" (eliminacion de direcciones de rechazo) sobre una cuantizacion EXL3 en formato ExLlamaV3, con una capa adicional denominada YAQA y un enfoque de overlay/tensorfold orientado a despliegue en DGX Spark. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada imagen y texto.
+La relevancia practica de esta ficha es acotada: se trata de un artefacto experimental de la comunidad, con 0 descargas y 5 likes en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica detallada. Ademas, el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face. Es util para quien quiera probar inferencia EXL3 de un DeepSeek multimodal en GPU con ExLlamaV3, pero no como modelo de produccion sin validacion propia.
 
-El modelo resuelve el problema de ejecutar un modelo de la familia DeepSeek V4.1 Flash en hardware con memoria limitada, mediante cuantizacion EXL3 (repo de 5,5 GB) y un formato optimizado para ExLlamaV3. Su relevancia radica en que combina una cuantizacion agresiva con modificaciones de comportamiento (abliteration, YAQA) para casos donde se requiere menor censura en las respuestas, algo habitual en comunidades de investigacion y despliegue local.
-
-La informacion disponible es limitada: no se publican parametros totales, longitud de contexto, datos de entrenamiento ni benchmarks. La ficha refleja unicamente lo verificable en la model card y los metadatos de Hugging Face.
+El modelo esta etiquetado como "abliterated" y "uncensored" y combina las etiquetas "yaqa" y "tensorfold", que sugieren tecnicas de ajuste de la cabeza de salida y de empaquetado de pesos, respectivamente; no obstante, la model card no proporciona detalles verificables sobre dichas tecnicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de DeepSeek-V4.1-Flash; pipeline image-text-to-text) |
+| Arquitectura | no disponible (etiquetas indican DeepSeek-V4.1-Flash multimodal; probable transformer/MoE, no confirmado) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (ExLlamaV3) |
+| Tipos de cuantizacion | EXL3 (formato de ExLlamaV3); nivel de bits no especificado |
 | Idiomas soportados | en, zh (segun tags) |
 | Licencia | MIT |
-| Formato de pesos | EXL3 / ExLlamaV3 (repo de 5,5 GB) |
+| Formato de pesos | EXL3 (exllamav3); tamano del repo 5,5 GB |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion detallada sobre la arquitectura. El modelo se presenta como apto para la pipeline image-text-to-text, lo que implica capacidad multimodal de entrada de imagen y texto, pero la model card no especifica numero de parametros, mecanismo de atencion, dimensiones de capas ni configuracion MoE. El nombre del repositorio sugiere una variante "Flash" de DeepSeek-V4.1 con fecha 1214, pero no hay datos publicados sobre el modelo base original en la informacion disponible.
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base DeepSeek-V4.1-Flash-1214 ni sobre el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Los metadatos indican que el modelo es un finetune/derivado de 74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA, que a su vez parte de la familia DeepSeek-V4.1-Flash.
-
-Las innovaciones tecnicas destacables que si aparecen en los tags son: cuantizacion EXL3 para ExLlamaV3, modificacion "abliterated" (eliminacion de direcciones de activacion asociadas a rechazos), una capa denominada YAQA, y tecnicas de overlay y tensorfold orientadas a DGX Spark. El pipeline image-text-to-text sugiere que el modelo base acepta entradas de imagen y texto, aunque no se detalla el mecanismo de fusion multimodal.
+Sobre el entrenamiento, las etiquetas "yaqa" y "abliterated" apuntan a un proceso de ajuste post-entrenamiento destinado a modificar la direccion de rechazo en la representacion interna, tipico de las tecnicas de abliteracion, mas un posible ajuste de la cabeza de salida. No se detalla el dataset, el numero de tokens de entrenamiento ni si hubo RLHF o DPO. La cuantizacion EXL3 se aplico sobre el fine-tune previo (74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA), lo que confirma un pipeline de cuantizacion encadenado sin documentacion intermedia.
 
 ## Capacidades
-
-- Generacion de texto en ingles y chino (segun tags de idioma).
-- Procesamiento de entradas imagen-texto (pipeline image-text-to-text).
-- Comportamiento "abliterated": respuestas con menor tasa de rechazo que el modelo base.
-- Cuantizacion EXL3 optimizada para inferencia en ExLlamaV3.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues adicionales: no disponible.
-- Modo thinking, vision o audio: no disponible (solo se confirma image-text-to-text).
+- Generacion de texto y conversacion multimodal image-text-to-text.
+- Comprension de imagenes combinada con instrucciones en texto (segun la pipeline declarada).
+- Idiomas: ingles y chino segun las etiquetas.
+- Modo sin censura / abliterado, orientado a reducir rechazos en consultas.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso, matematicas y generacion de codigo: no disponible como capacidades declaradas.
+- Modo razonamiento extendido (thinking): no disponible.
+- Cuantizacion con ExLlamaV3, optimizada para inferencia local en GPU.
 
 ## Casos de uso
-
-- Inferencia local en DGX Spark: el modelo esta empaquetado con tecnicas de overlay y tensorfold especificas para DGX Spark, lo que permite desplegar un modelo de la familia DeepSeek V4.1 Flash en un equipo con memoria unificada limitada.
-- Investigacion sobre alineacion y censura: la variante abliterated permite estudiar el comportamiento del modelo sin las direcciones de rechazo, util en experimentos de interpretabilidad y evaluacion de sesgos.
-- Evaluacion de cuantizacion EXL3: sirve como referencia para medir la perdida de calidad de EXL3 frente a pesos completos en tareas de generacion de texto e imagen-texto.
-- Prototipado multimodal en ingles y chino: el pipeline image-text-to-text permite construir demos de descripcion de imagenes o respuesta a preguntas visuales en entornos con recursos limitados.
-- Despliegue con ExLlamaV3: integrable en servidores de inferencia que usan la libreria exllamav3 para servir modelos cuantizados con baja latencia.
-- Experimentacion con tecnicas YAQA: el modelo incorpora una capa YAQA que puede evaluarse como alternativa a metodos de cuantizacion o ajuste existentes.
-- Generacion de texto en entornos restringidos por licencia: al tener licencia MIT, puede integrarse en productos comerciales sin las restricciones habituales de otros modelos de la familia DeepSeek.
+- Inferencia local multimodal en GPU de consumo: el modelo, al estar en EXL3 y ocupar 5,5 GB, puede cargarse con ExLlamaV3 en tarjetas con 12-24 GB de VRAM para experimentar con entrada de imagenes y texto sin depender de servicios en la nube.
+- Prototipado de asistentes de vision para documentos: usar la capacidad image-text-to-text para extraer informacion de capturas o scans en un flujo de pruebas interno, siempre con validacion manual.
+- Investigacion sobre abliteracion y alineacion: el modelo sirve como objeto de estudio para comparar el comportamiento de un modelo abliterado frente a su version base en tareas sensibles.
+- Evaluacion de tecnicas de cuantizacion EXL3: permite medir degradacion de calidad respecto al fine-tune sin cuantizar (74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA) o al modelo original.
+- Desarrollo de pipelines de vision en entornos aislados: en escenarios donde no se permite enviar imagenes a APIs externas, un modelo local multimodal es la unica opcion viable.
+- Pruebas de integracion con ExLlamaV3: util para desarrolladores que quieran validar su servidor de inferencia con un modelo exotico y detectar problemas de compatibilidad.
+- Fine-tuning experimental posterior: al estar bajo licencia MIT, es posible reentrenar el modelo sobre datos propios, aunque su estado abliterado complica garantizar comportamientos seguros.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el repo ocupa 5,5 GB, por lo que la cuantizacion EXL3 cabe en GPUs con 8 GB o mas de VRAM, dependiendo de la longitud de contexto y del overhead de ExLlamaV3.
-- GPU recomendadas: no disponible en la model card; el tag dgx-spark sugiere optimizacion para NVIDIA DGX Spark.
-- Cabe en consumer GPU: si, previsiblemente en GPUs con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) gracias al tamano de 5,5 GB del repo.
-- Opciones de despliegue: ExLlamaV3 (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas para formato EXL3.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: 5,5 GB es el tamano del repo en disco; la VRAM real de inferencia con EXL3 dependera de la longitud de contexto y del overhead de ExLlamaV3, no disponible con precision.
+- GPU recomendadas: no disponible por parte del autor; con 5,5 GB de pesos es plausible cargarlo en GPUs consumer con 12 GB o mas (RTX 3060 12GB, RTX 4070, RTX 4090), aunque la arquitectura multimodal puede anadir overhead no documentado.
+- Cabe en GPU consumer: probablemente si, en tarjetas con >= 12 GB, siempre que el contexto y la resolucion de imagen se mantengan moderados; no confirmado.
+- Opciones de despliegue: ExLlamaV3 es el unico runtime declarado (etiqueta exllamav3). Ollama, llama.cpp, vLLM y TGI no estan soportados de forma nativa para EXL3.
+- Latencia y throughput: no disponible.
+- La etiqueta "dgx-spark" sugiere compatibilidad con NVIDIA DGX Spark, pero no se detallan requisitos especificos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-EXL3-YAQA-ablit | no disponible | no disponible | MIT | EXL3 | Variante abliterated con YAQA y overlay |
-| DeepSeek-V4.1-Flash-1214-EXL3-YAQA | no disponible | no disponible | no disponible | EXL3 | Modelo base directo del que deriva |
-| DeepSeek-V4.1-Flash | no disponible | no disponible | no disponible | no disponible | Modelo original de la familia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| 74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA-ablit | no disponible | no disponible | MIT | Gated en HF |
+| 74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA (base) | no disponible | no disponible | no disponible en la ficha | Gated en HF |
+| Otros modelos EXL3 multimodales de DeepSeek | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar parametros, contexto o rendimiento con alternativas de la misma categoria.
+No se dispone de informacion suficiente para comparar de forma cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
-
-- La modificacion abliterated elimina direcciones de rechazo, lo que puede aumentar la probabilidad de respuestas inapropiadas o daninas; no se recomienda su uso en produccion sin filtros adicionales.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser una cuantizacion EXL3, puede haber degradacion adicional respecto al modelo original.
-- Idiomas limitados a ingles y chino segun los tags; el soporte en castellano no esta confirmado.
-- Licencia MIT: permite uso comercial, pero el modelo base y los pesos derivados pueden estar sujetos a condiciones adicionales no reflejadas en la model card.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
-- No se dispone de informacion sobre longitud de contexto, parametros ni benchmarks, lo que dificulta evaluar su idoneidad para tareas de contexto largo o razonamiento complejo.
-- El tag "uncensored" refuerza la advertencia sobre contenido no filtrado.
+- Modelo abliterado: la eliminacion de rechazos puede aumentar la generacion de contenido danino, inapropiado o inexacto y reduce la fiabilidad en tareas sensibles.
+- Sin benchmarks publicados: no hay evidencia de rendimiento ni de calidad frente al modelo base o a alternativas.
+- Repo experimental: 0 descargas y 5 likes; sin mantenimiento documentado ni issues de referencia.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso en automatizacion y en entornos corporativos.
+- Idiomas limitados a ingles y chino segun las etiquetas; no se garantiza rendimiento en castellano.
+- Compatibilidad restringida a ExLlamaV3; no se puede usar en runtimes como llama.cpp, Ollama o vLLM sin convertir el formato.
+- Licencia MIT: permite uso comercial, pero al ser un modelo derivado sin documentacion de la procedencia del entrenamiento, el usuario asume el riesgo legal sobre datos y sesgos subyacentes.
+- Riesgo de alucinacion: no documentado; en modelos abliterados y cuantizados, tiende a ser mayor.
+- El tamaño de repo de 5,5 GB no permite deducir el tamano del modelo original; puede estar fuertemente comprimido y con perdida de calidad significativa.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA-ablit
 - Modelo base: https://huggingface.co/74k1/DeepSeek-V4.1-Flash-1214-EXL3-YAQA
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- ExLlamaV3 (repositorio): https://github.com/turboderp-org/exllamav3
+- No se han encontrado papers, blogs, repos adicionales ni demos en la informacion proporcionada.

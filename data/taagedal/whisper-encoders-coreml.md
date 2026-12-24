@@ -2,97 +2,114 @@
 
 ## Resumen
 
-`taagedal/whisper-encoders-coreml` es un repositorio de conversión de formatos que contiene el encoder de audio de Whisper compilado como Core ML (`.mlmodelc.zip`) para ejecutarse sobre la Apple Neural Engine (ANE) mediante `whisper.cpp`. El autor, taagedal, no entrena pesos nuevos: reconstruye el encoder de `NbAiLab/nb-whisper-large` en el layout 4D optimizado para ANE de `whisper.cpp` (`AudioEncoderANE`) y lo exporta como ML Program en float16.
+`taagedal/whisper-encoders-coreml` es un repositorio de conversión, no un modelo entrenado desde cero: contiene los encoders de audio de los modelos Whisper ajustados para idiomas nórdicos (`NB-Whisper` de NbAiLab y `KB-Whisper` de KBLab) recompilados en formato Core ML `.mlmodelc` para ejecutarse en el Apple Neural Engine (ANE) mediante `whisper.cpp`. Lo publica el usuario `taagedal` con licencia Apache-2.0 y está pensado para emparejarse con los pesos GGML oficiales (`.bin` o `-q5_0.bin`) de los repositorios de origen.
 
-El repositorio resuelve un problema de despliegue concreto: acelerar la inferencia de modelos Whisper ajustados para lenguas nórdicas (noruego bokmål, nynorsk, sueco e inglés) en hardware Apple (macOS 13+), sin necesidad de GPU dedicada. Se empareja con el archivo GGML `.bin` oficial del modelo base, y `whisper.cpp` resuelve automáticamente el encoder `.mlmodelc` situado junto al `.bin`.
+El paquete cubre once variantes: seis de `nb-whisper` (tiny, base, small, medium, large y large-verbatim) y cinco de `kb-whisper` (tiny a large), todas en precisión float16 y con el contrato de tensores que espera `whisper.cpp` (`logmel_data: [1, n_mels, 3000]` → `output: [1, 1500, d_model]`, con `n_mels=128` en Large y `80` en el resto). La relevancia práctica es directa: permite transcripción local de noruego (bokmål y nynorsk), sueco e inglés en Mac y dispositivos Apple con aceleración por hardware, sin reentrenar ni alterar los pesos originales.
 
-Es relevante para desarrolladores que despliegan transcripción de voz local en Mac o dispositivos Apple, donde la ANE ofrece un consumo energético bajo y latencia reducida frente a la inferencia en CPU. El tamaño del repositorio es de 1,0 GB, coherente con un encoder large en float16 (960.234.996 bytes).
+El repositorio ocupa 4,7 GB en total, con archivos individuales desde 14,9 MB (tiny) hasta 1,18 GB (large de `kb-whisper`). Cada archivo incluye su SHA-256 en la model card, lo que facilita la verificación de integridad en despliegues.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (encoder de audio transformer) en layout `AudioEncoderANE` de `whisper.cpp`; exportado como Core ML ML Program |
-| Parametros totales | no disponible (encoder de un modelo Whisper large; el conteo exacto no se indica) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s implícita en Whisper; entrada log-mel `[1, n_mels, 3000]`) |
-| Tipos de cuantizacion | float16 (encoder Core ML); el decoder GGML se distribuye aparte en `q5_0` o sin cuantizar |
-| Idiomas soportados | noruego (bokmål `nb`, nynorsk `nn`), sueco (`sv`), inglés (`en`) |
+| Arquitectura | Whisper (transformer encoder-decoder); este repo solo contiene el **encoder de audio** |
+| Parametros totales | No disponible (varia por tamano: tiny, base, small, medium, large) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio estandar de Whisper: 30 s por chunk) |
+| Tipos de cuantizacion | Encoders en float16; los pesos GGML asociados se distribuyen como `.bin` o `ggml-model-q5_0.bin` |
+| Idiomas soportados | Noruego (bokmål, nynorsk), sueco, ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.mlmodelc.zip` (Core ML compilado) para el encoder; GGML `.bin` para el resto del modelo |
-| Libreria | coreml |
-| Pipeline | automatic-speech-recognition |
-| Tamano del repo | 1,0 GB |
-| Precision | float16 |
-| Requisito de plataforma | macOS 13+ |
-| SHA-256 del archivo | `e18482a9205e07e0dbe3bcafcfb981aa55cc93fda6cdebeed5cc541692c8d0a9` |
+| Formato de pesos | Core ML ML Program compilado (`.mlmodelc.zip`); los pesos del modelo completo en GGML `.bin` |
+
+Tamanos de encoder disponibles y peso comprimido:
+
+| Archivo | Modelo origen | Precision | Bytes |
+|---|---|---|---|
+| `ggml-nb-whisper-tiny-encoder.mlmodelc.zip` | NbAiLab/nb-whisper-tiny | float16 | 15 088 245 |
+| `ggml-nb-whisper-base-encoder.mlmodelc.zip` | NbAiLab/nb-whisper-base | float16 | 37 968 861 |
+| `ggml-nb-whisper-small-encoder.mlmodelc.zip` | NbAiLab/nb-whisper-small | float16 | 163 251 939 |
+| `ggml-nb-whisper-medium-encoder.mlmodelc.zip` | NbAiLab/nb-whisper-medium | float16 | 568 589 193 |
+| `ggml-nb-whisper-large-encoder.mlmodelc.zip` | NbAiLab/nb-whisper-large | float16 | 960 234 996 |
+| `ggml-nb-whisper-large-verbatim-encoder.mlmodelc.zip` | NbAiLab/nb-whisper-large-verbatim | float16 | 960 780 445 |
+| `ggml-kb-whisper-tiny-encoder.mlmodelc.zip` | KBLab/kb-whisper-tiny | float16 | 14 933 269 |
+| `ggml-kb-whisper-base-encoder.mlmodelc.zip` | KBLab/kb-whisper-base | float16 | 37 761 530 |
+| `ggml-kb-whisper-small-encoder.mlmodelc.zip` | KBLab/kb-whisper-small | float16 | 163 093 093 |
+| `ggml-kb-whisper-medium-encoder.mlmodelc.zip` | KBLab/kb-whisper-medium | float16 | 569 157 815 |
+| `ggml-kb-whisper-large-encoder.mlmodelc.zip` | KBLab/kb-whisper-large | float16 | 1 176 657 444 |
 
 ## Arquitectura y entrenamiento
 
-El componente es únicamente el encoder de audio de Whisper. Según la model card, se reconstruyó en el layout 4D optimizado para ANE de `whisper.cpp` (`AudioEncoderANE`), que emplea proyecciones `1x1 Conv2d`, `LayerNormANE` con canales primero y atención einsum con cabezas divididas. Antes de la exportación se verificó numéricamente frente a la referencia `WhisperEncoder` de Hugging Face.
+No se ha entrenado ningun modelo nuevo: el repositorio es una conversion de formato del encoder de audio de los Whisper nórdicos de NbAiLab y KBLab. Los encoders se reconstruyen en el layout 4D optimizado para ANE que usa `whisper.cpp` (`AudioEncoderANE`), con proyecciones `1x1 Conv2d`, `LayerNormANE` en formato channel-first y atencion con einsum de cabezas separadas. Cada encoder se verifico numéricamente contra su referencia `WhisperEncoder` de Hugging Face antes de la exportacion.
 
-La conversión se realizó a un Core ML ML Program con `compute_precision=FLOAT16` y `macOS 13+`, respetando el contrato de tensores esperado por `whisper.cpp`: entrada `logmel_data: [1, n_mels, 3000]` y salida `output: [1, 1500, d_model]`. El artefacto se compiló con `xcrun coremlcompiler compile` y se empaquetó como `<name>-encoder.mlmodelc.zip`.
-
-No hubo reentrenamiento ni ajuste de pesos: es una conversión de formato del encoder de `NbAiLab/nb-whisper-large` (revisión `8c6249fd`). No se proporcionan datos sobre el corpus de entrenamiento original, número de tokens, ni si hubo RLHF o DPO; esa información corresponde al modelo upstream `NbAiLab/nb-whisper-large` y no está incluida en esta ficha.
+La compilacion se realiza como Core ML ML Program con `compute_precision=FLOAT16` y requisito de macOS 13 o superior, respetando el contrato de tensores de `whisper.cpp`. La paridad en tiempo de ejecucion con el runtime `CPU_AND_NE` se comprobo con similitud coseno mayor o igual a 0,995 en todos los tamanos. Los artefactos finales se compilan con `xcrun coremlcompiler compile` y se empaquetan como `<nombre>-encoder.mlmodelc.zip`. Al ser solo el encoder, el decoder y el tokenizador provienen del `.bin` GGML oficial emparejado.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) mediante el encoder de Whisper, emparejado con el decoder GGML correspondiente.
-- Transcripción en noruego bokmål, noruego nynorsk, sueco e inglés.
-- Aceleración por Apple Neural Engine en macOS 13 o superior a través de `whisper.cpp`.
-- Integración automática: `whisper.cpp` localiza `-encoder.mlmodelc` junto a `.bin` o `-q5_0.bin`.
-- No incluye decoder, tokenizador ni pesos de generación: esos componentes se obtienen del repositorio upstream en formato GGML.
-- No se documentan capacidades de traducción, tool calling, agentes, visión ni audio más allá de la transcripción ASR estándar de Whisper.
+- Reconocimiento automatico del habla (ASR) en noruego bokmål, noruego nynorsk, sueco e ingles mediante los modelos de origen.
+- Aceleracion en Apple Neural Engine a traves de `whisper.cpp`, con resolucion automatica del encoder colocado junto al `.bin` (`-encoder.mlmodelc`).
+- Transcripcion con marcas de tiempo por segmento, heredada de la arquitectura Whisper en `whisper.cpp`.
+- Variante `verbatim` en `nb-whisper-large` para transcripciones literales (no disponibles en otros tamanos).
+- Ejecucion totalmente local, sin llamadas a red, una vez descargados los pesos GGML.
+- No soporta tool calling, function calling, agentes ni modos de razonamiento: es exclusivamente un encoder de audio para ASR.
+- No incluye vision, audio generativo ni capacidades multimodales distintas de la transcripcion.
 
 ## Casos de uso
 
-- Transcripción local en macOS: ejecutar `whisper.cpp` con el encoder Core ML para transcribir audio en Mac sin GPU dedicada, aprovechando la ANE para reducir consumo y latencia.
-- Subtitulado de contenido en lenguas nórdicas: generar subtítulos para vídeo en noruego, sueco o inglés usando el modelo `NB-Whisper` emparejado con este encoder.
-- Actas y notas de reuniones: transcribir grabaciones de reuniones en entornos corporativos noruegos o suecos con procesamiento completamente local, sin enviar audio a la nube.
-- Aplicaciones de accesibilidad: dictado por voz en aplicaciones de escritorio para macOS con requisitos de privacidad, integrando el encoder ANE en el pipeline de captura de micrófono.
-- Investigación en ASR nórdico: evaluar y comparar el rendimiento de `NB-Whisper` en ANE frente a CPU o GPU como parte de estudios de eficiencia energética.
-- Pipelines de archivado de audio: transcripción por lotes de archivos de audio históricos en bokmål, nynorsk y sueco, con el encoder acelerado y el decoder GGML en `q5_0` para reducir huella de memoria.
-- Desarrollo de asistentes de voz embebidos: prototipar asistentes con reconocimiento de voz local en dispositivos Apple, donde la ANE permite inferencia continua con bajo consumo.
+- Subtitulado local de videos en noruego y sueco en macOS: transcribir audio de forma offline con marcas de tiempo, usando `whisper.cpp` con el encoder Core ML para descargar el encoder del ANE y dejar el decoder en CPU.
+- Actas de reuniones y entrevistas en organizaciones nórdicas: procesar grabaciones de varias horas troceadas en ventanas de 30 s, con `kb-whisper-medium` o `nb-whisper-medium` como equilibrio entre precision y consumo.
+- Investigacion en linguistica con corpus orales suecos o noruegos: transcripcion masiva por lotes con `large` y verificacion de integridad mediante los SHA-256 publicados.
+- Aplicaciones de escritorio y moviles para Apple Silicon: integrar el encoder en una app macOS o iOS que use el ANE, reduciendo consumo de CPU y bateria frente a la ejecucion integramente en CPU.
+- Transcripcion literal para analisis de discurso o jurisprudencia: usar `nb-whisper-large-verbatim`, disenado para no normalizar las emisiones orales.
+- Pipelines de accesibilidad en tiempo casi real: con `tiny` o `base` (15-38 MB de encoder) es viable transcribir flujos de audio cortos en portatiles Apple con baja huella de memoria.
+- Evaluacion comparativa de calidad entre tamanos: al mantener el mismo contrato de entrada y salida en todas las variantes, se pueden cambiar tamanos sin tocar el codigo de integracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card únicamente indica que el encoder se verificó numéricamente frente a la referencia `WhisperEncoder` de Hugging Face antes de la exportación, sin cifras de WER, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la paridad numerica del encoder convertido frente a la referencia de Hugging Face: similitud coseno mayor o igual a 0,995 con el runtime `CPU_AND_NE` en todos los tamanos.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el encoder Core ML ocupa aproximadamente 960 MB en float16 (960.234.996 bytes); el repositorio completo mide 1,0 GB. El decoder GGML adicional debe descargarse aparte (típicamente cientos de MB según cuantización `q5_0`).
-- Hardware recomendado: Mac con Apple Silicon (M1 o posterior) con Neural Engine; el modelo requiere macOS 13 o superior.
-- GPU dedicadas (NVIDIA/AMD): no aplica; este artefacto es específico de Core ML y la ANE. Para GPU dedicada se usaría el modelo GGML estándar con `whisper.cpp` sin el encoder Core ML.
-- Cabe en hardware de consumo: sí, en cualquier Mac con Apple Silicon; no está pensado para GPUs de consumo NVIDIA.
-- Opciones de despliegue: `whisper.cpp` con soporte Core ML (resolución automática del `.mlmodelc` junto al `.bin`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Pensado para Apple Silicon y dispositivos con Apple Neural Engine; compilado como ML Program con `compute_precision=FLOAT16` y requisito de macOS 13 o superior.
+- No cabe ejecutarlo en GPU NVIDIA: el formato `.mlmodelc` es especifico de Core ML y el flujo de ejecucion es `whisper.cpp` en Apple.
+- Huella del encoder segun tamano: entre 15 MB (tiny) y 1,18 GB (large) en el archivo comprimido.
+- Peso aproximado del paquete completo (encoder ANE mas decoder GGML): el repo completo ocupa 4,7 GB, pero en ejecucion solo se carga el par elegido.
+- Opciones de despliegue: `whisper.cpp` en macOS; no hay integraciones publicadas para vLLM, llama.cpp, Ollama ni TGI con este formato.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| `taagedal/whisper-encoders-coreml` (este) | encoder de Whisper large (conteo no disponible) | ventana de 30 s (Whisper) | nb, nn, sv, en | Apache-2.0 | Core ML `.mlmodelc` + GGML `.bin` | Solo encoder, optimizado para ANE |
-| `NbAiLab/nb-whisper-large` | Whisper large (conteo no disponible) | ventana de 30 s | nb, nn, sv, en | Apache-2.0 | safetensors / GGML | Modelo upstream completo; sin optimización ANE |
-| Whisper large oficial (OpenAI) | Whisper large (conteo no disponible) | ventana de 30 s | multilingüe (~99 idiomas) | MIT | safetensors / GGML | Cobertura multilingüe amplia; sin ajuste específico nórdico |
-| `whisper.cpp` GGML estándar de `NB-Whisper` | Whisper large (conteo no disponible) | ventana de 30 s | nb, nn, sv, en | Apache-2.0 | GGML `.bin` | Inferencia en CPU/GPU sin aceleración ANE |
+| Modelo | Encoder ANE | Tamano | Idiomas | Formato | Licencia |
+|---|---|---|---|---|---|
+| `taagedal/whisper-encoders-coreml` | Si | tiny a large (11 variantes) | no, nb, nn, sv, en | Core ML `.mlmodelc` | Apache-2.0 |
+| `NbAiLab/nb-whisper-*` | No | tiny a large | no, nb, nn, en | safetensors / GGML | Apache-2.0 |
+| `KBLab/kb-whisper-*` | No | tiny a large | sv | safetensors / GGML | Apache-2.0 |
+| Whisper original (OpenAI) | No | tiny a large | 99 idiomas | safetensors / GGML | MIT |
 
-No se dispone de datos de rendimiento comparativo (WER, latencia) en la información proporcionada para cuantificar las diferencias.
+La ventaja diferencial frente a los modelos de origen es exclusivamente el formato: los encoders en Core ML permiten ejecutar la fase de codificacion de audio en el ANE en lugar de CPU. Las metricas de calidad de transcripcion las hereda de `NbAiLab/nb-whisper` y `KBLab/kb-whisper`, no se modifican al convertir.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene únicamente el encoder: no es un modelo autónomo y requiere emparejarse con el decoder GGML oficial de `NbAiLab/nb-whisper-large` (o del modelo upstream correspondiente).
-- Dependencia estricta de plataforma: requiere macOS 13+ y hardware Apple con Neural Engine; no funciona en Linux, Windows ni GPUs NVIDIA.
-- Cobertura lingüística limitada a noruego (bokmål y nynorsk), sueco e inglés; no se documenta soporte para otras lenguas.
-- Al ser una conversión de formato sin reentrenamiento, hereda los sesgos y errores de alucinación del modelo upstream `NB-Whisper`, no evaluados en esta ficha.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo upstream y de los pesos GGML emparejados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de validación en producción.
-- No se proporcionan métricas de precisión numérica tras la conversión a float16 más allá de la verificación indicada en la model card.
+- El repositorio contiene solo el encoder: no es ejecutable por si solo, requiere el `.bin` GGML oficial correspondiente.
+- El emparejamiento debe ser exacto (misma familia, mismo tamano y misma revision): mezclar encoder y pesos de distinta variante produce resultados incoherentes.
+- Cobertura idiomatica limitada a noruego bokmål, noruego nynorsk, sueco e ingles; no hay soporte verificado para castellano.
+- Requisito de macOS 13 o superior y hardware Apple con Neural Engine; no hay via de ejecucion en Linux, Windows o GPU NVIDIA documentada.
+- Riesgo de alucinacion tipico de Whisper en audio ruidoso o sin voz; conviene aplicar deteccion de actividad vocal antes de la transcripcion.
+- No hay benchmarks publicados de calidad de transcripcion, latencia ni consumo energetico para esta conversion.
+- Sin descargas ni likes registrados y creado el 19 de diciembre de 2026: es un artefacto muy reciente y poco validado por la comunidad.
+- La licencia Apache-2.0 cubre la conversion, pero conviene revisar las condiciones de cada modelo de origen antes de uso comercial.
+- Las verificaciones de paridad reportadas estan limitadas a similitud coseno del encoder, no a comparaciones extremo a extremo con transcripciones de referencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/taagedal/whisper-encoders-coreml
-- Modelo upstream: https://huggingface.co/NbAiLab/nb-whisper-large
-- `whisper.cpp` (repositorio del runtime): no disponible en la información proporcionada
-- Paper de Whisper: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/taagedal/whisper-encoders-coreml
+- Modelos de origen (noruego): https://huggingface.co/NbAiLab/nb-whisper-large
+- Modelos de origen (noruego, verbatim): https://huggingface.co/NbAiLab/nb-whisper-large-verbatim
+- Modelos de origen (noruego, medium): https://huggingface.co/NbAiLab/nb-whisper-medium
+- Modelos de origen (noruego, small): https://huggingface.co/NbAiLab/nb-whisper-small
+- Modelos de origen (noruego, base): https://huggingface.co/NbAiLab/nb-whisper-base
+- Modelos de origen (noruego, tiny): https://huggingface.co/NbAiLab/nb-whisper-tiny
+- Modelos de origen (sueco, large): https://huggingface.co/KBLab/kb-whisper-large
+- Modelos de origen (sueco, medium): https://huggingface.co/KBLab/kb-whisper-medium
+- Modelos de origen (sueco, small): https://huggingface.co/KBLab/kb-whisper-small
+- Modelos de origen (sueco, base): https://huggingface.co/KBLab/kb-whisper-base
+- Modelos de origen (sueco, tiny): https://huggingface.co/KBLab/kb-whisper-tiny

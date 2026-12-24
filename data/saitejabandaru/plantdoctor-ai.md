@@ -2,86 +2,89 @@
 
 ## Resumen
 
-PlantDoctor-AI es un modelo de clasificación de imágenes desarrollado por Sai Teja Bandaru (publicado originalmente en Kaggle y replicado en Hugging Face) para la detección automática de enfermedades en hojas de plantas. Clasifica 38 clases correspondientes a enfermedades y estados sanos en 14 especies de cultivo, partiendo de una única imagen de hoja.
+PlantDoctor-AI es un modelo de clasificacion de imagenes desarrollado por Sai Teja Bandaru, publicado originalmente en Kaggle y replicado en Hugging Face. Su tarea es la deteccion de enfermedades en hojas de plantas: clasifica una imagen de hoja en una de 38 clases que cubren 14 especies de cultivo, incluyendo tanto hojas sanas como afectadas por distintas patologias. Esta orientado a aplicaciones de tecnologia agricola (AgTech), donde permite obtener diagnosticos a partir de fotografias de hojas.
 
-El repositorio ofrece dos variantes de arquitectura: un Vision Transformer ViT-Base/16 de aproximadamente 86 millones de parámetros, orientado a pipelines de diagnóstico de alta precisión, y un EfficientNet-B0 de unos 5,3 millones de parámetros, pensado para dispositivos móviles y edge. Ambas se entrenaron sobre el dataset PlantVillage, con más de 54.000 imágenes etiquetadas.
+El repositorio incluye dos arquitecturas distintas: un Vision Transformer ViT-Base/16 de aproximadamente 86 millones de parametros, pensado para pipelines de diagnostico de alta precision e inferencia en la nube, y un EfficientNet-B0 de aproximadamente 5,3 millones de parametros, orientado a dispositivos moviles, edge y tiempo real. El segundo esta disponible solo en PyTorch, mientras que el primero se distribuye tambien en TorchScript y ONNX, lo que permite desplegarlo en C++, ONNXRuntime, WebAssembly y aplicaciones moviles sin dependencia de PyTorch.
 
-Su relevancia práctica reside en la disponibilidad de exportaciones a ONNX y TorchScript, que permiten integrar el modelo en C++, ONNXRuntime, WebAssembly y aplicaciones móviles sin dependencias de PyTorch, lo que facilita su despliegue en escenarios agrícolas con recursos limitados.
+El modelo se entrena sobre PlantVillage, un conjunto con mas de 54.000 imagenes de hojas sanas y enfermas, y se publica bajo licencia Apache 2.0 con DOI de Kaggle. Su relevancia actual reside en que ofrece un clasificador listo para produccion con exportaciones ONNX y TorchScript, una licencia permisiva y un tamano de repo de 0,7 GB que facilita su integracion en herramientas agricolas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Vision Transformer ViT-Base/16 y EfficientNet-B0 (dos variantes) |
-| Parametros totales | ~86 M (ViT-Base/16); ~5,3 M (EfficientNet-B0) |
+| Parametros totales | ~86 millones (ViT-Base/16); ~5,3 millones (EfficientNet-B0) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 224x224) |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Longitud de contexto | no disponible (modelo de vision; entrada de imagen 224x224) |
+| Tipos de cuantizacion | no disponible (solo pesos PyTorch en precision estandar, ONNX y TorchScript) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch state_dict (.pt), TorchScript (.ptc) y ONNX (.onnx y .onnx.data) |
+| Formato de pesos | PyTorch state_dict (.pt), TorchScript (.ptc), ONNX (.onnx) |
 
 ## Arquitectura y entrenamiento
 
-PlantDoctor-AI ofrece dos backbones de visión por computador. La variante principal es un ViT-Base/16 con parche de 16x16 y una cabeza de clasificación lineal de 768 entradas a 38 salidas, sustituyendo la cabeza original de ImageNet. La segunda variante es un EfficientNet-B0 con cabeza clasificadora de 1280 a 38 salidas. Ambas procesan imágenes de entrada de 224x224 píxeles en tres canales RGB y devuelven logits de 38 clases.
+La variante principal es un Vision Transformer ViT-Base/16 con 86 millones de parametros, al que se sustituye la cabeza de clasificacion por una capa lineal de 768 a 38 clases. La variante ligera es un EfficientNet-B0 de 5,3 millones de parametros, con la cabeza sustituida por una capa lineal de 1280 a 38 clases. Ambas reciben imagenes redimensionadas a 224x224 con normalizacion de ImageNet y devuelven logits para las 38 clases.
 
-El entrenamiento se realizó mediante fine-tuning sobre el dataset PlantVillage, compuesto por más de 54.000 imágenes de hojas sanas y enfermas etiquetadas por expertos. La model card no detalla el número exacto de tokens o épocas, la composición precisa del conjunto de entrenamiento, ni si se aplicaron técnicas de aumento de datos, regularización o ajuste fino con datos adicionales. Tampoco se documenta el uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en un modelo de clasificación de imágenes.
+El entrenamiento se realizo sobre el conjunto PlantVillage, con mas de 54.000 imagenes de hojas sanas y enfermas de 14 especies de cultivo. La model card no detalla el numero de epocas, el esquema de aumento de datos, la funcion de perdida ni si hubo tecnicas de regularizacion o ajuste fino en dos fases. Tampoco se indica si se aplico alguna estrategia de balanceo de clases.
 
 ## Capacidades
 
-- Clasificación de imágenes de hojas en 38 clases que cubren enfermedades y estados sanos de 14 especies de cultivo.
-- Detección de enfermedades vegetales a partir de una única imagen de hoja.
-- Inferencia en PyTorch, TorchScript (API de C++) y ONNXRuntime.
-- Exportación compatible con WebAssembly para ejecución en navegador.
-- Ejecución en dispositivos móviles y edge mediante la variante EfficientNet-B0.
-- Salida en forma de logits de 38 clases, apta para pipelines de clasificación con softmax posterior.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente de visión).
+- Clasificacion de imagenes de hojas en 38 clases de enfermedad y estado sanitario, cubriendo 14 especies de cultivo.
+- Salida de logits (38 valores) que permiten calcular probabilidades y umbrales de confianza.
+- Inferencia en precision estandar con PyTorch, TorchScript y ONNX.
+- Despliegue sin PyTorch mediante ONNXRuntime, C++ y WebAssembly.
+- Variante ligera (EfficientNet-B0) para dispositivos moviles y edge en tiempo real.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo de razonamiento ni capacidades de audio o video.
 
 ## Casos de uso
 
-- Diagnóstico agrícola en campo: una aplicación móvil que capture una foto de hoja y ejecute la variante EfficientNet-B0 en el dispositivo puede identificar la enfermedad sin conexión a internet, gracias a sus 5,3 millones de parámetros y a la exportación ONNX.
-- Sistemas de monitorización en invernadero: cámaras fijas que envían imágenes a un servicio con ONNXRuntime o TorchScript pueden clasificar hojas de forma continua y alertar de brotes, aprovechando la variante ViT-Base/16 para mayor precisión.
-- Asistencia a agricultores mediante aplicaciones web: la exportación a WebAssembly permite ejecutar el modelo en el navegador del usuario sin subir imágenes a un servidor, lo que reduce latencia y mejora la privacidad.
-- Integración en drones agrícolas: la variante EfficientNet-B0 puede desplegarse en hardware embebido con recursos limitados para inspeccionar cultivos durante vuelos de reconocimiento.
-- Investigación agronómica: el modelo sirve como línea base reproducible (con DOI de Kaggle y licencia Apache 2.0) para comparar clasificadores de enfermedades en el dataset PlantVillage.
-- Pipelines de control de calidad en viveros: clasificación automática de lotes de plantas para detectar ejemplares enfermos antes de su distribución, usando la variante ViT-Base/16 en servidores con GPU.
-- Educación y divulgación: aplicación de demostración que explica al usuario la enfermedad detectada a partir de una imagen, ejecutándose íntegramente en el navegador vía ONNX.
+- Aplicacion movil de diagnostico en campo: el EfficientNet-B0 de 5,3 millones de parametros puede ejecutarse en un telefono o dispositivo edge para clasificar una foto de hoja y devolver la enfermedad detectada con su confianza.
+- Plataforma web de diagnostico agricola: el ViT-Base/16 exportado a ONNX o WebAssembly permite ejecutar la inferencia en el navegador sin servidor, procesando la imagen en el cliente y mostrando el resultado.
+- Sistema de alertas tempranas en invernaderos: integrando el modelo en un pipeline de captura periodica de imagenes, se pueden detectar brotes de enfermedad y activar notificaciones antes de que se extiendan.
+- Priorizacion de inspeccion en explotaciones: el modelo clasifica hojas capturadas por drones o camaras fijas y genera una lista de parcelas con alta probabilidad de enfermedad para que un tecnico las revise.
+- Investigacion agronomica y etiquetado asistido: los logits del modelo pueden usarse para preetiquetar grandes lotes de imagenes de hojas y acelerar la construccion de nuevos conjuntos de datos.
+- Integracion en aplicaciones de gestion de cultivos: mediante ONNX, el modelo se incorpora a servicios backend escritos en C++ o a APIs de ONNXRuntime que consultan datos de sensores e imagenes.
+- Educacion y demostraciones de IA aplicada: el repo incluye ejemplos de carga de pesos y ejecucion con datos sinteticos que sirven para validar rapidamente un entorno de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión, exactitud, F1 ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa, un ViT-Base/16 de ~86 M de parámetros en FP32 ocupa aproximadamente 344 MB de pesos, y un EfficientNet-B0 de ~5,3 M ocupa unos 21 MB; el pico de memoria durante la inferencia depende del tamaño de lote y del runtime.
-- GPU recomendadas: no especificadas por el autor. La variante ViT-Base/16 es adecuada para GPU de servidor (A100, H100, L4) o GPU de consumo (RTX 4090, RTX 3090) en pipelines de alta precisión; la variante EfficientNet-B0 está pensada para CPU, móviles y edge.
-- Cabe en GPU de consumo: sí, ambas variantes caben en cualquier GPU de consumo moderna; la EfficientNet-B0 puede ejecutarse incluso en CPU.
-- Opciones de despliegue: PyTorch, TorchScript (API de C++), ONNXRuntime y WebAssembly. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión de este tipo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para el ViT-Base/16 en precision FP32: aproximadamente 350 MB de pesos, mas memoria de activaciones; con un lote pequeno (1-8 imagenes de 224x224) el consumo total suele situarse por debajo de 2 GB.
+- VRAM estimada para el EfficientNet-B0: aproximadamente 22 MB de pesos; la inferencia con lotes pequenos se ejecuta en menos de 1 GB.
+- GPU recomendadas para el ViT-Base/16 en produccion: NVIDIA A100, H100 o L40S para lotes grandes; RTX 4090 o A10 para lotes moderados.
+- GPU recomendadas para el EfficientNet-B0: cualquier GPU consumer (RTX 3060, RTX 4090) o incluso CPU; tambien es adecuado para edge y moviles.
+- Cabe en GPU consumer: ambas variantes caben sin problema en tarjetas consumer; el EfficientNet-B0 puede ejecutarse en CPU en tiempo cuasi real.
+- Opciones de despliegue: PyTorch, TorchScript (C++ API), ONNXRuntime, WebAssembly (browser) y aplicaciones moviles; no se mencionan vLLM, llama.cpp ni Ollama, que no aplican a un modelo de vision.
+- Latencia y throughput estimados: no disponibles; la model card no aporta mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PlantDoctor-AI (ViT-Base/16) | ~86 M | Imagen 224x224, 38 clases | No disponible | Apache 2.0 | Hugging Face y Kaggle |
-| PlantDoctor-AI (EfficientNet-B0) | ~5,3 M | Imagen 224x224, 38 clases | No disponible | Apache 2.0 | Hugging Face y Kaggle |
-| Otros clasificadores de PlantVillage | no disponible | no disponible | no disponible | no disponible | no disponible |
+| PlantDoctor-AI ViT-Base/16 | ~86M | imagen 224x224 | 38 clases de enfermedad en 14 cultivos | Apache 2.0 | Hugging Face y Kaggle |
+| PlantDoctor-AI EfficientNet-B0 | ~5,3M | imagen 224x224 | 38 clases de enfermedad en 14 cultivos | Apache 2.0 | Hugging Face y Kaggle |
+| Clasificadores fine-tuned sobre PlantVillage (modelos genericos) | variable | imagen 224x224 | clasificacion de hojas | variable segun autor | repositorios comunitarios |
 
-No se dispone de datos de benchmarks ni de comparativas con modelos alternativos en la información proporcionada.
+No se dispone de datos de rendimiento publicados en la informacion proporcionada para comparar numericamente frente a alternativas como ResNet-50 o ViT-Base/16 preentrenados en ImageNet y ajustados sobre PlantVillage. La comparativa disponible se limita a las dos variantes del propio modelo.
 
 ## Limitaciones y advertencias
 
-- El modelo se entrenó exclusivamente sobre PlantVillage, un dataset con condiciones de iluminación y fondo controlados; su rendimiento en imágenes de campo con fondos complejos, oclusiones o iluminación variable no está documentado.
-- No se han publicado métricas de precisión, sensibilidad ni especificidad, por lo que no es posible evaluar su fiabilidad clínica o agronómica sin validación propia.
-- El riesgo de alucinación se manifiesta como clasificaciones erróneas: el modelo siempre devuelve una de las 38 clases, incluso ante imágenes que no correspondan a ninguna de ellas.
-- La cobertura se limita a 14 especies de cultivo y 38 clases; enfermedades o cultivos fuera de ese conjunto no serán reconocidos correctamente.
-- La licencia Apache 2.0 permite uso comercial, pero no se documentan cláusulas adicionales ni garantías del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card no incluye información sobre sesgos, validación externa ni limitaciones conocidas.
-- No se documenta el preprocesamiento exacto (normalización, redimensionado) esperado por el modelo; el código de ejemplo usa tensores aleatorios de 224x224, pero conviene verificar la normalización empleada durante el entrenamiento.
+- El modelo esta entrenado exclusivamente sobre PlantVillage, un conjunto con imagenes de laboratorio y fondo controlado; el rendimiento en fotos de campo con fondos complejos, iluminacion variable y oclusiones no esta documentado.
+- Al tratarse de un clasificador de 38 clases cerradas, cualquier imagen que no corresponda a una de las 14 especies o a las patologias del conjunto se asignara igualmente a una clase, con alto riesgo de falsos positivos.
+- No se publican metricas de precision, recall, F1 ni matrices de confusion, ni por clase ni globales; no se puede evaluar el rendimiento diferencial entre enfermedades.
+- El desbalance de clases tipico de PlantVillage puede introducir sesgos hacia las enfermedades mas representadas; no se documenta ningun tratamiento de este problema.
+- No hay informacion sobre sesgos derivados de la procedencia geografica de las imagenes ni sobre su cobertura de condiciones agricolas reales.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; para uso en produccion agricola conviene validar el modelo con datos propios antes de desplegarlo.
+- La variable EfficientNet-B0 solo se distribuye en PyTorch; las exportaciones TorchScript y ONNX corresponden unicamente al ViT-Base/16.
+- No se especifica la preprocesicion exacta mas alla del redimensionado a 224x224 y la normalizacion de ImageNet; cualquier desviacion puede degradar la precision.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/saitejabandaru/plantdoctor-ai
-- Kaggle (publicación original): https://www.kaggle.com/models/saitejabandaruin/plantdoctor-ai
-- DOI de Kaggle: https://doi.org/10.34740/kaggle/m/743865
+- Kaggle: https://www.kaggle.com/models/saitejabandaruin/plantdoctor-ai
+- DOI: https://doi.org/10.34740/kaggle/m/743865
 - ORCID del autor: https://orcid.org/0009-0006-7797-2635

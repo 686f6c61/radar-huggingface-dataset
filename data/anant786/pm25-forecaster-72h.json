@@ -44,6 +44,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, all 8 cities, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 6.44
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, all 8 cities, test year Dec 2025 to Nov 2026",
+      "metric": "80% band coverage",
+      "value": 0.766
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, Delhi, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 25.54
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, Bangkok, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 3.45
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, Tokyo, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 2.85
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, Hong Kong, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 4.99
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, Taipei, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 3.8
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, London, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 3.05
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, Los Angeles, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 4.07
+    },
+    {
+      "task": "72-hour PM2.5 forecasting",
+      "dataset": "OpenAQ hourly PM2.5, Bogota, test year Dec 2025 to Nov 2026",
+      "metric": "MAE (µg/m³), 72 h horizon",
+      "value": 3.77
+    }
+  ],
   "sources": []
 }

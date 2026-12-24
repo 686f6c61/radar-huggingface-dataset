@@ -2,82 +2,84 @@
 
 ## Resumen
 
-`visbench-instance_segmentation-dinov2_vitb14` no es un modelo generativo ni un backbone de visión, sino una cabeza de sondeo (probe head) entrenada por el usuario turhancan97 dentro del marco VisBench. Su función es medir qué información contienen las representaciones congeladas del backbone DINOv2 ViT-B/14 para la tarea de segmentación de instancias, siguiendo el protocolo `visbench_anchor_free_instance`. El repositorio tiene 0 GB y no contiene pesos del backbone, solo el módulo pequeño que se ajusta sobre las features extraídas con `pooling=mean` y `feature_mode=dense_only`.
+`visbench-instance_segmentation-dinov2_vitb14` es una cabeza de sondeo (probe head) entrenada por turhancan97 sobre las características congeladas del backbone `dinov2_vitb14` de DINOv2. No es un modelo de visión completo ni un backbone: es un módulo pequeño que VisBench ajusta encima de las representaciones extraídas para medir qué información contienen esas características respecto a la tarea de segmentación de instancias. Se publica dentro del proyecto VisBench, un marco de evaluación por sondeo de representaciones visuales.
 
-El interés de esta ficha es acotado: se trata de un artefacto de evaluación reproducible, no de un modelo desplegable en producción. Permite a investigadores reproducir el número reportado de segmentación de instancias sobre DINOv2 ViT-B/14 y compararlo con otras cabezas o backbones dentro de VisBench. La model card insiste en que cargar los pesos contra otro backbone, otro pooling u otro modo de features es rechazado explícitamente, porque el fallo sería silencioso: la cabeza tendría las formas correctas y produciría un número plausible pero erróneo.
+Su relevancia es metodológica: permite reproducir de forma aislada la capacidad de `dinov2_vitb14` para segmentación de instancias sin reentrenar el backbone, usando un protocolo concreto (`visbench_anchor_free_instance`) y unas condiciones de extracción fijadas (`pooling=mean`, `feature_mode=dense_only`, imagen de 224 píxeles). Los pesos solo son válidos con ese backbone y esa configuración exacta de extracción.
 
-La relevancia actual es metodológica: facilita la comparación controlada de representaciones visuales congeladas. No hay información sobre arquitectura del backbone más allá de su identificador, ni sobre licencia, idiomas o formato de pesos en los metadatos disponibles.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, lo que es coherente con una cabeza de sondeo de parámetros reducidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de sondeo (probe head) de instancia sobre backbone DINOv2 ViT-B/14 congelado; protocolo `visbench_anchor_free_instance` |
-| Parametros totales | no disponible (el repo ocupa 0.0 GB; solo se indica `hidden_dim=0` y `mask_hidden_dim=0` para la cabeza) |
+| Arquitectura | Cabeza de sondeo de instancias (protocolo `visbench_anchor_free_instance`) sobre backbone congelado `dinov2_vitb14` (ViT-B/14) |
+| Parametros totales | no disponible (cabeza pequeña; el repo ocupa 0.0 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; `image_size=224`) |
+| Longitud de contexto | no disponible (entrada de imagen de 224x224; máscaras de 14x14) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (modelo visual, sin componente de texto) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (librería `visbench`, carga vía `load_probe_from_hub`) |
+| Formato de pesos | no disponible (carga mediante `visbench.hub.load_probe_from_hub`) |
 
 ## Arquitectura y entrenamiento
 
-La cabeza se ajusta sobre features densas de DINOv2 ViT-B/14 a resolución 224, con pooling medio y modo `dense_only`, sin selección de capas (`layers=None`). El protocolo es `visbench_anchor_free_instance`, con `head=instance`, `hidden_dim=0` y `mask_hidden_dim=0`, lo que sugiere una cabeza lineal o de complejidad mínima sobre las features del backbone. La segmentación de máscaras se realiza a `mask_size=14`, con `mask_classes=agnostic` y entrenamiento de máscaras sobre cajas ground-truth (`mask_train_boxes=ground_truth`).
+La cabeza se ajusta sobre características densas de `dinov2_vitb14` (clave de backbone `dinov2/dinov2_vitb14/224/7764ea0f912e`), extraídas con `pooling=mean` y `feature_mode=dense_only`, sin selección de capas (`layers=None`). El protocolo de entrenamiento es `visbench_anchor_free_instance`, con cabeza de tipo `instance`, `hidden_dim=0` y `mask_hidden_dim=0`, es decir, sin capas ocultas adicionales en las ramas de caja y máscara. La rama de máscara opera a resolución 14x14 con `mask_classes=agnostic` y `mask_threshold=0.5`, y se entrena con cajas ground truth (`mask_train_boxes=ground_truth`).
 
-El entrenamiento usó 10 épocas con AdamW, `lr=0.0005`, `weight_decay=0.0001`, `batch_size=8` y 1.5 épocas de warmup. La función de pérdida combina una componente focal (`focal_alpha=0.25`, `focal_gamma=2.0`) con pesos `box_weight=2.0` y `mask_weight=1.0`. En inferencia se aplican `score_threshold=0.05`, NMS con `nms_iou=0.5`, `max_detections=100` y umbrales de IoU de 0.5 a 0.95 en pasos de 0.05. No se documenta el volumen de datos de entrenamiento ni la composición del dataset.
+El ajuste usó 10 épocas con 1.5 de warmup, optimizador AdamW, `lr=0.0005`, `weight_decay=0.0001`, `batch_size=8`, pérdida focal con `focal_alpha=0.25` y `focal_gamma=2.0`, `box_weight=2.0` y `mask_weight=1.0`. En inferencia se aplica NMS con `nms_iou=0.5`, `score_threshold=0.05` y un máximo de 100 detecciones por imagen. La evaluación de máscara usa umbrales IoU de 0.5 a 0.95 en pasos de 0.05. No se dispone de información sobre el conjunto de datos de entrenamiento ni sobre el número de imágenes utilizadas.
 
 ## Capacidades
 
-- Segmentación de instancias sobre features congeladas de DINOv2 ViT-B/14, con predicción de cajas y máscaras.
-- Evaluación de representaciones: mide la información de instancias presente en las features del backbone bajo un protocolo fijo.
-- Reproducibilidad: la model card detalla todos los hiperparámetros necesarios para replicar el ajuste.
-- Verificación de compatibilidad: rechaza la carga contra backbones, poolings o modos de features distintos.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No incluye modo thinking, visión generativa, audio ni otras modalidades.
+- Detección de instancias con cajas delimitadoras sobre imágenes de 224x224, con hasta 100 detecciones por imagen.
+- Segmentación de instancias con máscaras agnósticas de clase a resolución 14x14.
+- Evaluación por sondeo de las representaciones de `dinov2_vitb14` bajo condiciones de extracción fijas.
+- Puntuación sobre 20 clases (`num_classes=20`, `classes_scored=20`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un módulo puramente visual.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Evaluación de backbones visuales: comparar DINOv2 ViT-B/14 con otros backbones dentro de VisBench usando esta cabeza como sonda estandarizada para segmentación de instancias.
-- Reproducción de resultados académicos: replicar los valores reportados (`box_map_50=0.3060`, `mask_map_50=0.2847`, `mask_map_50_95=0.1080`) con los hiperparámetros documentados.
-- Análisis de pooling y modo de features: estudiar cómo afecta `pooling=mean` y `dense_only` al rendimiento en instancias, entrenando cabezas equivalentes con otras configuraciones.
-- Auditoría de artefactos de investigación: verificar que un pipeline de evaluación carga el probe correcto y detecta desajustes de backbone antes de producir métricas.
-- Docencia y formación: ilustrar el concepto de probing lineal sobre representaciones congeladas con un caso real y reproducible.
-- Integración en pipelines de VisBench: usar `load_probe_from_hub` para incorporar la sonda en flujos automatizados de benchmarking de representaciones visuales.
+- Evaluación comparativa de backbones: cargar la cabeza con `load_probe_from_hub` y medir `mask_map_50` y `box_map_50` sobre el conjunto de validación de VisBench para comparar `dinov2_vitb14` frente a otros backbones bajo el mismo protocolo.
+- Reproducción de experimentos: reconstruir exactamente las condiciones del ajuste (`pooling=mean`, `feature_mode=dense_only`, imagen 224) para verificar los valores reportados de 0.3074 en `box_map_50` y 0.2848 en `mask_map_50`.
+- Análisis de representaciones: usar la cabeza como sonda para estudiar qué información de instancias está presente en las características densas de DINOv2 sin necesidad de reentrenar el backbone.
+- Selección de backbone para pipelines de visión: obtener una señal cuantitativa de la calidad de las características de `dinov2_vitb14` antes de invertir en un modelo de segmentación entrenado de extremo a extremo.
+- Docencia e investigación en representaciones visuales: ilustrar el método de sondeo lineal o casi lineal sobre características congeladas con un caso reproducible y de bajo coste computacional.
+- Prototipado de detección con clases agnósticas: emplear las máscaras agnósticas y las cajas generadas como propuesta inicial en un pipeline que después aplique un clasificador de clases independiente.
 
 ## Benchmarks y rendimiento
 
+Resultados reportados en la model card para la tarea `instance_segmentation` (nivel `high_level`) con backbone `dinov2_vitb14`:
+
 | Metrica | Valor |
 |---|---|
-| `box_map_50` | 0.3060 |
-| `mask_map_50` | 0.2847 |
-| `mask_map_50_95` | 0.1080 |
+| `box_map_50` | 0.3074 |
+| `mask_map_50` | 0.2848 |
+| `mask_map_50_95` | 0.1079 |
 | `classes_scored` | 20.0000 |
-| `detections_per_image` | 83.8592 |
+| `detections_per_image` | 83.7792 |
 
 No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para la cabeza; depende del backbone DINOv2 ViT-B/14 (~86 M de parámetros) y del tamaño de lote.
-- GPU recomendadas: no disponible; el backbone ViT-B/14 a 224 px es ligero y cabe en GPUs de consumo, pero no se documentan requisitos oficiales.
-- Cabe en GPU de consumo: probablemente sí con el backbone ViT-B/14, aunque no se confirma en la información disponible.
-- Opciones de despliegue: carga vía `visbench.hub.load_probe_from_hub` con `visbench.get_backbone("dinov2_vitb14")`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de una cabeza de sondeo sobre un ViT-B/14 congelado a 224x224, el coste dominante es el del backbone, no el de la cabeza.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el backbone ViT-B/14 a 224x224 es de tamaño moderado, pero no hay datos de consumo de memoria publicados.
+- Opciones de despliegue: carga mediante la librería `visbench` (`visbench.get_backbone` y `visbench.hub.load_probe_from_hub`). No se documentan exportaciones a GGUF, ONNX, vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otras cabezas de sondeo o backbones comparables dentro de VisBench ni fuera de él.
+No disponible. La información proporcionada no incluye cabezas de sondeo comparables ni resultados de otros backbones bajo el mismo protocolo.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con el backbone `dinov2_vitb14` (clave `dinov2/dinov2_vitb14/224/7764ea0f912e`), con `pooling=mean` y `feature_mode=dense_only`; cualquier otra combinación se rechaza.
-- No es un modelo autónomo: requiere el backbone y la librería VisBench para funcionar.
-- No sirve para generación de texto, código, matemáticas ni tareas de lenguaje.
-- Licencia no especificada: no se puede asumir uso comercial sin confirmación del autor.
-- Sin información sobre sesgos, alucinación o robustez fuera del dominio de evaluación.
-- Los resultados reportados corresponden a 20 clases y un protocolo concreto; no son extrapolables a otros datasets o configuraciones.
-- El repositorio tiene 0 GB y 0 descargas: artefacto de investigación sin validación comunitaria.
+- Los pesos solo funcionan con el backbone `dinov2_vitb14` y con la configuración exacta de extracción (`pooling=mean`, `feature_mode=dense_only`, `layers=None`, imagen 224). La carga contra cualquier otra configuración se rechaza de forma explícita, porque el fallo sería silencioso: formas correctas y resultados plausibles pero erróneos.
+- Es una cabeza de sondeo, no un modelo de segmentación listo para producción; sus métricas (0.3074 de `box_map_50`, 0.2848 de `mask_map_50`) reflejan la capacidad de las características congeladas, no el estado del arte en segmentación de instancias.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
+- No se documenta el conjunto de datos de entrenamiento ni la composición del mismo, por lo que no se pueden evaluar sesgos de dominio.
+- Las máscaras son agnósticas de clase y de baja resolución (14x14), lo que limita la precisión de contorno.
+- El umbral de puntuación bajo (`score_threshold=0.05`) y el máximo de 100 detecciones producen una media de 83.78 detecciones por imagen, con riesgo de falsos positivos.
+- El repositorio registra 0 descargas y 0 likes, y no consta pipeline declarado; el soporte y mantenimiento del artefacto no están garantizados.
 
 ## Enlaces
 

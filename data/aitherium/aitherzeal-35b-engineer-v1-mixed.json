@@ -62,11 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Street View photos come from two sources, Google and our contributors.",
-      "url": "https://maps.google.fr/intl/en/streetview/explore/",
-      "snippet": "Learn about what Street View is, where we've been, and where we're going. To share Street View imagery, our engineering team is …Read more"
-    }
-  ]
+  "sources": []
 }

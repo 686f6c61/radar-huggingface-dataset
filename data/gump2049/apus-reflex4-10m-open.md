@@ -2,93 +2,101 @@
 
 ## Resumen
 
-APUS-Reflex4-10M-Open es un modelo derivado de Qwen/Qwen4-35B-A3B, publicado por gump2049 (APUS AI Lab) bajo licencia Apache 2.0. Se trata de un snapshot completo de 33 shards SafeTensors (114,7 GB) que mantiene intactos los tensores del backbone original y añade en el shard 33 tres grupos de parámetros: una ruta de decisión nativa en BF16, una cabeza de decisión en FP32 con un bucle latente de seis ranuras, y un selector HASA Mix-v6G-5G para contexto de documento largo.
+APUS-Reflex4-10M-Open es un modelo multimodal de tipo image-text-to-text publicado por el usuario gump2049 en Hugging Face, derivado mediante fine-tuning del modelo base Qwen/Qwen4-35B-A3B. Segun la model card, se trata de un modelo de agente multimodal con arquitectura Sparse MoE de 35B-A3B que combina un backbone compartido con optimizaciones quirurgicas por capas: proyecciones de decision en las capas 28-39, una cabeza de decision Transformer de 64M parametros con un bucle latente de seis ranuras y un selector de memoria dispersa APUS-2KV sobre todas las capas de atencion global.
 
-El modelo está orientado a tres tareas concretas sobre un único servicio unificado: generación de texto corta (ruta original de Qwen4), preguntas sobre documentos largos (ruta de memoria con el selector HASA) y decisiones sobre un conjunto fijo de opciones con probabilidades por opción (ruta de decisión). El presupuesto de contexto probado es de 10.485.760 tokens, de ahí el sufijo "10M" del nombre, aunque el autor advierte explícitamente de que esto no garantiza la recuperación de información.
+El modelo esta disenado para agentes autonomos locales: lee texto, una captura de pantalla o seis fotogramas visuales ordenados y devuelve probabilidades calibradas sobre opciones sin generar tokens de cadena de pensamiento (zero CoT), ademas de recuperar evidencia en contextos de hasta 10M tokens mediante APUS-HASA y APUS-FlashKV. Su relevancia actual radica en que propone un enfoque de memoria escalable y decision instantanea sobre un backbone MoE ya existente, sin reentrenamiento completo.
 
-Su relevancia radica en que empaqueta en un solo snapshot todas las rutas de servicio sin necesidad de descargar un modelo base, adaptadores o cuentas adicionales, y expone una API HTTP local (`/v1/generate`, `/v1/memory`, `/v1/decisions`) pensada para despliegue en una única GPU de gama alta.
+Los metadatos del Hub indican 57.240.558.390 parametros totales en los pesos completos, un tamano de repositorio de 114,7 GB, licencia Apache 2.0 e idiomas ingles y chino. A fecha de la consulta registra 138 descargas y 22 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (tag `qwen4_moe`), con extensiones de decisión y memoria |
-| Parametros totales | 57.240.558.390 (metadatos del Hub); el nombre del modelo indica 35B-A3B heredados del base |
-| Parametros activos | 3B (según el identificador del modelo base Qwen4-35B-A3B) |
-| Longitud de contexto | 10.485.760 tokens probados (presupuesto de contexto, incluye salida reservada) |
-| Tipos de cuantizacion | No disponible (los pesos publicados son BF16 y FP32; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Sparse MoE multimodal (base Qwen4-35B-A3B) con cabeza de decision Transformer de 64M y bucle latente de 6 ranuras; capas 28-39 optimizadas; selector de memoria dispersa APUS-2KV en capas de atencion global |
+| Parametros totales | 57.240.558.390 (metadatos del Hub); la model card describe el backbone como 35B-A3B |
+| Parametros activos | 3B (segun la denominacion A3B del backbone Qwen4-35B-A3B) |
+| Longitud de contexto | 1M nativo, escalable hasta 10M mediante APUS-HASA y APUS-FlashKV; generacion corta y decisiones nativas por defecto en 8.192 tokens, configurable hasta 65.536 |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16 segun la model card) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | SafeTensors (33 shards + índice `model.safetensors.index.json`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen/Qwen4-35B-A3B, un transformer MoE con 35B parámetros totales y 3B activos según el identificador del base. Los shards 1 a 32 son idénticos a los del modelo original y el shard 33 conserva sus tensores originales añadiendo tres bloques nuevos: los pesos BF16 de la ruta de decisión nativa, la cabeza de decisión en FP32 junto con un bucle latente de seis ranuras compartido por ambas rutas de decisión, y el selector HASA Mix-v6G-5G empleado para preguntas sobre documentos y decisiones largas.
+El modelo parte de Qwen/Qwen4-35B-A3B, un backbone Sparse MoE multimodal de 35B parametros totales y 3B activos. Sobre ese backbone, la model card describe una optimizacion "quirurgica" por capas en lugar de un reentrenamiento completo: se entrenan proyecciones de decision dedicadas en las capas 28-39, una cabeza de decision Transformer de 64M parametros con un bucle latente de seis ranuras (request-local) y un selector de memoria dispersa heterogeneo APUS-2KV aplicado a todas las capas de atencion global. El objetivo declarado es preservar el razonamiento general, las capacidades multimodales y de codigo del backbone mientras se anaden decisiones probabilisticas instantaneas y memoria de 10M tokens.
 
-La versión publicada corresponde a la release "4.1 Refine". El proceso unificado comparte el backbone y solo activa las proyecciones de decisión cuando se solicita la ruta correspondiente. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal más allá del mecanismo de selección HASA para contexto largo. El autor indica que un cargador genérico de modelos no puede ejecutar las rutas de memoria y decisión: es necesario el lanzador incluido (`runtime/bundled_serve.sh`).
+La inferencia de decision admite tres profundidades: `depth=1` para puntuacion inmediata y `depth=2` o `depth=3` para que la cabeza de decision revise evidencia en las seis ranuras latentes y actualice las puntuaciones sin generar tokens de razonamiento. El servicio usa `depth=3` por defecto y la model card advierte de que pasadas adicionales pueden convertir respuestas correctas en incorrectas. Para la memoria, APUS-HASA emplea el selector APUS-2KV para identificar el historial relevante de forma independiente por cada cabeza KV; mas alla de la ventana nativa de 1M, APUS-FlashKV escribe los bloques KV originales en BF16 a NVMe durante el prefill, consulta primero la cache en RAM y recupera de SSD los bloques ausentes. A longitud maxima, esto evita tener que mantener unos 200 GiB de datos KV integramente en memoria de GPU. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos no estan disponibles.
 
 ## Capacidades
 
-- Generación de texto corta mediante la ruta original de Qwen4 (`/v1/generate`), con `max_new_tokens` entre 1 y 4.096 (por defecto 48).
-- Preguntas sobre documentos largos (`/v1/memory`): el documento y la pregunta se envían juntos en el prompt y el selector HASA Mix-v6G-5G filtra la evidencia relevante.
-- Toma de decisiones sobre un conjunto fijo de opciones (`/v1/decisions`), devolviendo probabilidades por opción (`probs`) alineadas con `option_ids` y `stages`.
-- Ruta de decisión nativa con entrada de texto, opcionalmente una imagen o seis fotogramas ordenados (capacidad multimodal limitada a ese formato).
-- Ruta de decisión larga (`route=long`) solo texto: documento, pregunta y opciones, con evidencia de solo lectura antes de la cabeza de decisión.
-- Refinamiento iterativo de la decisión mediante el parámetro `depth` (1 para T1, 2 o 3 para refinamiento adicional; por defecto 3).
-- Soporte multilingüe limitado a inglés y chino.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso más allá del bucle latente de refinamiento de decisiones.
+- Generacion de texto general: seguir instrucciones, responder preguntas y escribir codigo mediante el backbone multimodal compartido.
+- Decisiones instantaneas: seleccionar una opcion y devolver probabilidades calibradas en una sola pasada mediante la cabeza de decision de 64M parametros, sin tokens de cadena de pensamiento.
+- Razonamiento latente: bucle latente de seis ranuras que revisa evidencia y recalcula puntuaciones en T2 y T3.
+- Decisiones multimodales: puntuar texto, una captura de pantalla o seis fotogramas visuales ordenados con el modulo de decision compartido.
+- Memoria escalable: recuperacion de evidencia en contextos de texto de hasta 10M tokens con APUS-HASA y APUS-FlashKV.
+- Contexto largo: ventana nativa de 1M tokens, con 8.192 tokens por defecto para generacion corta y decisiones nativas, configurable hasta 65.536.
+- Capacidades multilingues limitadas a ingles y chino.
+- La model card no menciona soporte explicito de tool calling ni function calling; no disponible como capacidades confirmadas.
 
 ## Casos de uso
 
-- Clasificación binaria o multietiqueta sobre reglas de negocio: el ejemplo oficial comprueba si un pedido alcanza el umbral de envío gratuito antes de impuestos; el modelo devuelve la opción seleccionada y la distribución de probabilidad, lo que permite auditar la confianza de cada decisión.
-- Preguntas sobre documentos extensos: la ruta `/v1/memory` permite enviar un documento y una pregunta en el mismo prompt y obtener una respuesta corta, útil para resúmenes de actas, avisos o normativa con presupuesto de contexto de hasta 10,5M tokens.
-- Sistemas de decisión con imagen: la ruta nativa acepta una imagen o seis fotogramas ordenados, adecuada para verificación visual de estados (por ejemplo, comprobar si un paquete está en una ubicación concreta) antes de elegir entre opciones predefinidas.
-- Enrutamiento y triaje en pipelines internos: el servicio expone tres endpoints diferenciados y un único worker secuencial, lo que encaja en procesos batch donde las peticiones largas pueden esperar sin requisitos de baja latencia.
-- Evaluación de modelos de decisión en investigación: al publicar la cabeza de decisión en FP32, el bucle latente y las probabilidades por etapa, el snapshot sirve como banco de pruebas reproducible para estudiar calibración y refinamiento iterativo.
-- Despliegue local aislado: el snapshot incluye todos los pesos y un lanzador con verificación SHA256, pensado para entornos sin acceso a un hub de modelos una vez descargado.
+- Agentes autonomos locales: el modelo puede puntuar opciones de accion sobre una captura de pantalla o seis fotogramas ordenados y devolver probabilidades calibradas en una sola pasada, lo que permite bucles de control de agente sin gastar tokens en cadenas de pensamiento.
+- Analisis de documentos extensos: con hasta 10M tokens de contexto via APUS-HASA y APUS-FlashKV, es adecuado para preguntas sobre corpus muy largos (por ejemplo, expedientes o repositorios de documentacion) donde la evidencia relevante esta dispersa.
+- Revision de evidencia con razonamiento latente: en tareas de decision sensible (clasificacion de incidencias, triaje de tickets), ejecutar con `depth=2` o `depth=3` permite revisar evidencia y recalibrar probabilidades sin emitir razonamiento textual.
+- Evaluacion multimodal de interfaces: al aceptar una captura o seis fotogramas ordenados, puede usarse para decidir estados de UI o el siguiente paso en un flujo visual, integrnadose en pipelines de test de interfaces.
+- Asistentes de codigo y software engineering: el backbone Qwen4-35B-A3B conserva generacion de codigo e instrucciones; la model card cita DeepSWE v1.1 en su evaluacion, por lo que es aplicable a tareas de desarrollo asistido.
+- Atencion al cliente automatizada: conversaciones multi-turno con contexto largo gracias a la ventana nativa de 1M tokens y a la recuperacion de historial relevante por cabeza KV.
+- Clasificacion y enrutado de bajo coste: decisiones instantaneas con `depth=1` devuelven probabilidades calibradas para enrutar peticiones o clasificar contenido sin generar texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una sección de validación en H200 con respuestas incorrectas y cobertura de pruebas, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas comparables.
+La model card publica resultados agregados y graficos de referencia (no tablas numericas completas):
+
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| Media de 6 benchmarks de contexto largo | 69,9% (#1) | Media con igual peso de seis pruebas de razonamiento, recuperacion, comprension y memoria |
+| AA-LCR | 81,0% | Contexto largo |
+| GPQA-Diamond | 87,4% | Razonamiento |
+| CharXiv RQ | No disponible (solo grafico) | Comprension multimodal |
+| VideoIndex 224K | No disponible (solo grafico) | Video/contexto largo |
+| DeepSWE v1.1 | No disponible (solo grafico) | Ingenieria de software |
+
+Los benchmarks B y C (razonamiento, comprension multimodal, coding y agentes, con evaluacion pareada 1:1) se presentan unicamente como imagenes en la model card, sin cifras textuales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el snapshot pesa 114,69 GB en BF16/FP32 y la implementación de referencia usa una única NVIDIA H200 (141 GB de HBM3e).
-- GPU recomendadas: NVIDIA H200 (referencia oficial). No se documentan pruebas en A100, H100 ni GPUs de consumo.
-- GPU de consumo: no cabe en GPUs consumer por el tamaño del snapshot y la ausencia de cuantizaciones publicadas.
-- Almacenamiento: al menos 245 GiB de scratch local en NVMe para las peticiones más grandes, además de unos 2 GiB temporales para reconstruir el shard 33 y el selector Mix al arrancar.
-- Entorno: Linux x86-64, Python 3.12, `uv` y driver CUDA compatible; el primer uso de vLLM en H200 descarga kernels de FlashInfer y compila con CUDA.
-- Opciones de despliegue: lanzador propio `runtime/bundled_serve.sh unified --install` sobre vLLM; un cargador genérico no ejecuta las rutas de memoria y decisión. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el servicio procesa peticiones de forma secuencial en un único worker en `127.0.0.1:8001`, y el autor advierte de que las peticiones largas pueden retrasar las cortas.
+- VRAM estimada para inferencia: la model card indica "Quick Start 96GB+ GPU". Con pesos BF16 y un repositorio de 114,7 GB, se necesita al menos un nodo con 96 GB o mas de memoria de GPU; no se publican cifras de VRAM para cuantizaciones alternativas.
+- Memoria KV: a longitud maxima de 10M, APUS-FlashKV evita mantener unos 200 GiB de datos KV integramente en GPU, descargandolos a NVMe durante el prefill.
+- GPU recomendadas: no disponible de forma explicita; por el requisito de 96 GB+ encajan GPU de clase servidor (A100 80GB en configuraciones multi-GPU, H100 80GB/96GB). No se indica compatibilidad con RTX 4090.
+- Cabe en GPU de consumo: no, segun el requisito de 96 GB+.
+- Opciones de despliegue: la model card menciona que la descarga incluye todos los pesos y el runtime de serving propio, con una guia de despliegue y API (docs/GUIDE.md). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| APUS-Reflex4-10M-Open | 57,2B totales (3B activos según el base) | 10.485.760 tokens probados | Apache 2.0 | Hugging Face, snapshot completo de 114,7 GB |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | No disponible en la información | No disponible en la información | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| APUS-Reflex4-10M-Open | 57,24B totales / 3B activos (metadatos Hub) | 1M nativo, hasta 10M | 69,9% media en 6 benchmarks de contexto largo; 81,0% AA-LCR; 87,4% GPQA | Apache 2.0 | Hugging Face (gump2049) |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face (Qwen) |
+| Alternativas de 35B-A3B multimodal con contexto largo | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación directa posible con los datos disponibles es frente a su modelo base Qwen/Qwen4-35B-A3B: APUS-Reflex4-10M-Open conserva los tensores originales en los shards 1 a 32 y añade en el shard 33 las rutas de memoria y decisión, con un presupuesto de contexto declarado de 10,5M tokens y una licencia Apache 2.0 explícita.
+La model card menciona una evaluacion frente a otros tres modelos en cinco benchmarks, pero no nombra esos modelos en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el presupuesto de 10.485.760 tokens no garantiza la recuperación de información; la validación en H200 incluye respuestas incorrectas.
-- El modelo solo cubre inglés y chino; no se documenta rendimiento en castellano ni en otros idiomas.
-- La ruta de decisión nativa admite como máximo una imagen o seis fotogramas ordenados; no es un modelo de visión general.
-- El servicio procesa peticiones secuencialmente en un único worker, por lo que no es adecuado para cargas concurrentes de baja latencia.
-- Los pesos publicados no incluyen cuantizaciones, lo que impide el despliegue en GPUs de consumo o de VRAM reducida.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen/Qwen4-35B-A3B y no se detallan en la información disponible las condiciones del modelo base.
-- El autor recomienda revisar el código y verificar el origen del snapshot antes de ejecutarlo, dado que el lanzador instala paquetes Python y descarga kernels en el primer arranque.
-- Riesgo de alucinación en las rutas de generación y memoria: el autor no publica tasas de error cuantificadas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de adopción externa.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: la model card no cuantifica el riesgo; advierte de que pasadas adicionales del bucle latente (depth) pueden convertir respuestas correctas en incorrectas.
+- Idiomas: solo ingles y chino; no hay soporte declarado de castellano.
+- Contexto: las preguntas sobre documentos y las decisiones largas usan solo texto; cada peticion arranca con contexto nuevo (sin persistencia entre peticiones). La calidad de recuperacion depende del documento y la tarea. La generacion corta y las decisiones nativas usan 8.192 tokens por defecto, configurable hasta 65.536.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero conviene revisar la licencia del modelo base Qwen/Qwen4-35B-A3B antes de produccion, ya que los metadatos no la detallan.
+- Caveat de produccion: el requisito de 96 GB+ de GPU y el acceso a NVMe para el modo de 10M tokens implican infraestructura de servidor; no hay datos publicados de latencia ni throughput.
+- Inconsistencia de metadatos: la model card describe un backbone 35B-A3B mientras los metadatos del Hub reportan 57,24B parametros totales; conviene verificar el layout de pesos antes de desplegar.
+- Repositorio de autor independiente (gump2049) con 138 descargas y 22 likes a fecha de consulta: madurez limitada y sin datos publicados de benchmarks numericos completos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gump2049/APUS-Reflex4-10M-Open
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Índice de pesos: `model.safetensors.index.json` (en el repositorio del modelo)
-- Manifiesto del servicio unificado: `apus-unified.json` (en el repositorio del modelo)
-- Sumas de verificación: `SHA256SUMS` (en el repositorio del modelo)
-- Lanzador de referencia: `runtime/bundled_serve.sh` y `runtime/smoke.py` (en el repositorio del modelo)
-- README en chino: `README_zh.md` (en el repositorio del modelo)
+- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Guia de despliegue y API (referenciada en la model card): https://huggingface.co/apus-ailab/APUS-Reflex4-10M/blob/main/docs/GUIDE.md
+- README en chino (referenciado en la model card): https://huggingface.co/apus-ailab/APUS-Reflex4-10M/blob/main/README_zh.md
+- Licencia (referenciada en la model card): https://huggingface.co/apus-ailab/APUS-Reflex4-10M/blob/main/LICENSE

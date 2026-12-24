@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Fintor-GUI-S1-GGUF",
+  "slug": "mradermacher-fintor-gui-s1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Fintor-GUI-S1-GGUF",
+  "created_at": "2025-04-25T12:01:16.000Z",
+  "updated_at": "2026-12-24T05:24:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:OS-Copilot/OS-Atlas-data",
+    "base_model:Fintor/Fintor-GUI-S1",
+    "base_model:quantized:Fintor/Fintor-GUI-S1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 872,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146895744,
+  "storage_human": "68.1 GB",
+  "context_length": 128000,
+  "base_model": "Fintor/Fintor-GUI-S1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

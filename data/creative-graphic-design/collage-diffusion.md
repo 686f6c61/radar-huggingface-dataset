@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Collage Diffusion es un pipeline de difusion para generacion de imagenes condicionada por capas, desarrollado por Vishnu Sarukkai, Linden Li, Arden Ma, Christopher Re y Kayvon Fatahalian, y presentado en el congreso WACV 2024. El modelo resuelve un problema concreto: armonizar un conjunto de capas RGBA descritas por texto (por ejemplo, un collage desordenado de recortes) en una unica imagen coherente, respetando la posicion, el contenido y la identidad de cada capa segun lo especificado por el usuario.
+Collage Diffusion es un método de generación de imágenes condicionada que armoniza capas RGBA ordenadas y descritas mediante texto para producir una imagen coherente. Lo desarrollan Vishnu Sarukkai, Linden Li, Arden Ma, Christopher Ré y Kayvon Fatahalian, y se publicó en WACV 2024 (arXiv:2303.00262). El repositorio de Hugging Face lo comparte la organización creative-graphic-design.
 
-Tecnicamente, Collage Diffusion no entrena pesos propios: se construye sobre el checkpoint base Stable Diffusion 2.1 y anade un mecanismo de control que combina las mascaras alfa visibles de cada capa con atencion cruzada hacia el texto asociado a cada una, junto con niveles de ruido por capa que regulan cuanto se preserva de cada fuente durante el proceso de difusion. Esto permite un control espacial y semantico fino que los modelos texto-a-imagen convencionales no ofrecen.
+No es un modelo con pesos propios: el paquete distribuye únicamente el código del pipeline compatible con diffusers, que en inferencia carga el checkpoint base sd2-community/stable-diffusion-2-1-base en una revisión fijada. La innovación está en el condicionamiento: las máscaras alfa visibles guían la atención cruzada hacia el prompt de cada capa y los niveles de ruido por capa controlan cuánto se preserva de cada imagen de origen durante la difusión.
 
-La relevancia actual del modelo radica en su enfoque de composicion controlada: frente a la generacion puramente textual, Collage Diffusion permite editar y componer escenas a partir de elementos existentes manteniendo su disposicion, algo util para diseno grafico, prototipado visual y edicion asistida. El paquete publicado en Hugging Face es unicamente codigo de inferencia (sin pesos propios) y carga el checkpoint base bajo los terminos de su model card.
+Es relevante para flujos de composición gráfica donde el usuario ya tiene recortes u objetos colocados manualmente y quiere que la escena resultante se integre de forma realista sin perder el control de la disposición espacial. Actualmente el repositorio ocupa 0.0 GB y el pipeline aparece como "planned, code only", sin checkpoint entrenado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Difusion latente (Stable Diffusion 2.1 base) con control por capas RGBA y atencion cruzada guiada por mascaras |
-| Parametros totales | No disponible (el paquete no incluye pesos propios; hereda los del checkpoint base SD 2.1) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de imagen; condicionamiento por prompts de texto en ingles) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (prompts de escena y de capa) |
-| Licencia | Apache-2.0 para el paquete; el checkpoint base se rige por CreativeML Open RAIL++-M |
-| Formato de pesos | No aplica al paquete (solo codigo); el checkpoint base se carga desde el Hub en formato diffusers |
+| Arquitectura | Modelo de difusión latente (Stable Diffusion 2.1 base, U-Net) con condicionamiento por capas RGBA y texto |
+| Parámetros totales | No disponible en la información proporcionada (depende del checkpoint base SD 2.1) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; el condicionamiento textual depende del tokenizador CLIP del base) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés para los prompts de escena y de capa |
+| Licencia | Apache-2.0 para el paquete; el checkpoint base y los assets de entrada mantienen sus propios términos (CreativeML Open RAIL++-M para SD 2.1) |
+| Formato de pesos | No se publican pesos propios; se carga sd2-community/stable-diffusion-2-1-base en revision 4e63672c03103b6c636b8fb4119ba982469b2955 |
 
 ## Arquitectura y entrenamiento
 
-Collage Diffusion se apoya en la arquitectura de difusion latente de Stable Diffusion 2.1 (UNet, VAE y text encoder congelados). Sobre esa base, el pipeline introduce dos mecanismos de control: por un lado, las mascaras alfa visibles de cada capa RGBA guian la atencion cruzada hacia el texto asociado a esa capa, de modo que cada region de la imagen atiende preferentemente a su descripcion; por otro, se asignan niveles de ruido por capa que determinan cuanto contenido de cada capa fuente se preserva frente a la generacion libre.
+Collage Diffusion se construye sobre Stable Diffusion 2.1 base sin fine-tuning adicional del checkpoint: el método modifica el proceso de muestreo, no los pesos. El pipeline recibe un prompt de escena y una lista ordenada de capas RGBA, cada una con su propia imagen, prompt, posición, nivel de ruido y pesos de atención positiva y negativa. Las máscaras alfa visibles dirigen la atención cruzada hacia el texto de cada capa, mientras que el nivel de ruido por capa determina el grado de preservación de la fuente original durante la difusión.
 
-El paquete publicado no entrena ni almacena pesos especificos de Collage Diffusion: es una implementacion de inferencia que carga el checkpoint `sd2-community/stable-diffusion-2-1-base` en una revision fijada. La model card documenta la procedencia e integridad del checkpoint base mediante hashes SHA-256 del UNet, VAE y text encoder, verificados contra tres copias del Hub. No se detallan en la informacion disponible los datos de entrenamiento, el numero de tokens ni si hubo RLHF o DPO, ya que el modelo no entrena pesos propios en este paquete. El pipeline admite ademas embeddings de inversion textual proporcionados por el usuario.
+El paquete exige el scheduler EulerAncestralDiscreteScheduler (declarado en model_index.json y scheduler_config.json) porque la guía de atención cruzada utiliza los valores sigma del scheduler. El ejemplo de la model card ejecuta el pipeline con 20 pasos de inferencia, seed fijo y prompt negativo "collage" para evitar que el resultado conserve aspecto de collage. También admite embeddings de inversión textual aportados por el usuario mediante un mapeo token-a-fichero, asignando el token correspondiente a la CollageLayer. El entrenamiento de ControlNet e inversión textual queda fuera del alcance del paquete. No se detallan en la información disponible los datos de entrenamiento, el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion y armonizacion de imagenes a partir de una escena descrita por texto y un conjunto ordenado de capas RGBA.
-- Control espacial fino mediante mascaras alfa visibles que guian la atencion cruzada por capa.
-- Control de preservacion por capa mediante niveles de ruido configurables.
-- Carga de embeddings de inversion textual externos para personalizar conceptos.
-- Tarea de image-to-image con condicionamiento por capas y texto.
-- Prompts de escena y de capa en ingles.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
+- Generación de imágenes de tipo image-to-image con condicionamiento por capas RGBA y texto.
+- Armonización de collages: integra objetos recortados en una escena coherente.
+- Control de posición por capa mediante coordenadas explícitas.
+- Control del grado de preservación de cada capa mediante niveles de ruido individuales.
+- Guiado de atención cruzada con pesos positivos y negativos por capa.
+- Soporte de prompts negativos a nivel de escena.
+- Carga de embeddings de inversión textual aportados por el llamante.
+- Control de reproducibilidad mediante seed.
+- Sin soporte de tool calling, agentes, visión de entrada más allá de las capas RGBA ni capacidades de audio.
 
 ## Casos de uso
 
-- Composicion de collages controlados: el usuario aporta recortes RGBA con su posicion y una descripcion por capa; el modelo armoniza iluminacion, estilo y perspectiva para que el resultado parezca una escena unica, gracias a la atencion guiada por mascaras.
-- Prototipado de diseno grafico: permite integrar activos existentes (logos, productos, personajes) en una escena generada sin perder su identidad, usando los niveles de ruido por capa para decidir cuanto se respeta cada elemento.
-- Edicion asistida de imagenes: se pueden sustituir o reordenar capas manteniendo el resto de la composicion, lo que facilita iteraciones rapidas sobre una misma escena.
-- Generacion de mockups y material de marketing: combinar productos recortados con fondos descritos por texto y controlar la fidelidad de cada elemento para producir variaciones coherentes.
-- Investigacion en generacion condicionada: sirve como referencia reproducible para estudiar control espacial en difusion, con hashes verificados del checkpoint base y assets archivados.
-- Creacion de escenas narrativas o ilustraciones por capas: construir una ilustracion a partir de personajes y objetos descritos individualmente, preservando su disposicion original.
-- Personalizacion con inversion textual: incorporar conceptos aprendidos por el usuario y aplicarlos a capas concretas dentro de la composicion.
+- Diseño de producto y mockups: componer un objeto recortado (por ejemplo, un juguete de madera) sobre una mesa de estudio y armonizar iluminación y sombras manteniendo la posición exacta mediante coordenadas de capa.
+- Ilustración editorial: ensamblar varios elementos gráficos descritos por separado y obtener una escena unificada sin perder el control de la composición.
+- Prototipado rápido de conceptos gráficos: el usuario define la disposición con capas y el modelo rellena la integración estilística; el nivel de ruido por capa permite desde preservar el recorte casi intacto hasta reinterpretarlo.
+- Generación de material para catálogos: colocar productos recortados sobre fondos controlados y reducir el aspecto de collage con prompt negativo y pasos de difusión.
+- Investigación en generación condicionada: base para experimentar con atención cruzada guiada por máscaras, niveles de ruido por capa y embeddings de inversión textual.
+- Integración en pipelines de diseño con diffusers: el pipeline expone una API de Python con seed y número de pasos, adecuada para automatizar variaciones de una misma composición.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El paquete no incluye pesos; los requisitos dependen del checkpoint base Stable Diffusion 2.1 cargado en inferencia.
-- VRAM estimada: no disponible en la informacion proporcionada (depende de la precision y del checkpoint base, no cuantificado aqui).
+- VRAM estimada: no disponible en la información proporcionada; depende del checkpoint base SD 2.1 cargado en inferencia.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: pipeline de `diffusers` (libreria declarada); no se documentan otras opciones como vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- Opciones de despliegue: pipeline de diffusers (CollageDiffusionPipeline) con EulerAncestralDiscreteScheduler; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de difusión.
+- Latencia y throughput: no disponible; el ejemplo de la model card usa 20 pasos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Pesos propios | Condicionamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Collage Diffusion (este paquete) | No disponible (sin pesos propios) | No aplica | No disponible | Apache-2.0 (paquete) / CreativeML Open RAIL++-M (base) | Hugging Face (codigo) + GitHub |
-| Stable Diffusion 2.1 base | No disponible en la informacion | No aplica | No disponible | CreativeML Open RAIL++-M | Hugging Face |
-| Otras alternativas de difusion condicionada | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
+| Collage Diffusion | Pipeline de difusión sobre SD 2.1 base | No (code only) | Capas RGBA, texto, niveles de ruido, atención guiada | Apache-2.0 para el paquete; RAIL++-M para el base | Hugging Face y repositorio GitHub |
+| Stable Diffusion 2.1 base | Difusión latente texto-imagen | Sí | Texto | CreativeML Open RAIL++-M | Hugging Face (sd2-community/stable-diffusion-2-1-base) |
+| Alternativas de composición por capas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El paquete no contiene pesos propios; el comportamiento final depende del checkpoint base Stable Diffusion 2.1 y de sus terminos (CreativeML Open RAIL++-M), que el usuario debe revisar.
-- Solo se documentan prompts en ingles; el rendimiento en otros idiomas no esta garantizado.
-- Riesgo de alucinacion visual: el modelo puede generar contenido no solicitado o desviarse de la descripcion de las capas, especialmente con mascaras ambiguas o niveles de ruido altos.
-- Los sesgos del checkpoint base (representacion, estilo, contenido) se heredan y no se mitigan en este paquete.
-- La licencia Apache-2.0 aplica al codigo del paquete, pero no necesariamente a los assets de entrada ni al checkpoint base, que conservan sus propios terminos.
-- El repositorio fuente de Collage Diffusion y la UI relacionada no declaran licencia; su codigo no se incluye en el paquete.
-- No se documentan garantias de calidad, latencia ni estabilidad para uso en produccion.
-- El repositorio del paquete figura con 0.0 GB y sin descargas ni likes, lo que sugiere escasa validacion comunitaria hasta la fecha.
+- El paquete no incluye pesos entrenados específicos: depende por completo del checkpoint base SD 2.1 y de su revisión fijada para reproducibilidad.
+- La licencia Apache-2.0 cubre solo el paquete; el uso comercial queda condicionado por los términos del checkpoint base (CreativeML Open RAIL++-M) y de los assets de entrada.
+- Los prompts de escena y de capa están orientados al inglés.
+- El repositorio de código original (VSAnimator/collage-diffusion) y la UI relacionada no declaran licencia; su código no está incluido en el paquete.
+- ControlNet y el entrenamiento de inversión textual quedan fuera del alcance actual.
+- El estado del pipeline en el Hub figura como "planned, code only"; el tamaño del repositorio es de 0.0 GB.
+- Riesgo de alucinación visual inherente a los modelos de difusión: detalles generados que no corresponden a las capas de entrada.
+- No hay información sobre sesgos del modelo base en la documentación proporcionada.
+- La exigencia de EulerAncestralDiscreteScheduler es una restricción técnica: otros schedulers pueden alterar la guía de atención cruzada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/creative-graphic-design/collage-diffusion
+- Hugging Face: https://huggingface.co/creative-graphic-design/collage-diffusion
 - Paper (arXiv): https://arxiv.org/abs/2303.00262
-- Repositorio fuente: https://github.com/VSAnimator/collage-diffusion
+- Repositorio de código: https://github.com/VSAnimator/collage-diffusion
+- Notebook de demostración: https://github.com/VSAnimator/collage-diffusion/blob/main/CollageDiffusionDemo.ipynb
 - UI relacionada: https://github.com/linden-li/collage-diffusion-ui
+- Assets de origen en el repo: https://huggingface.co/creative-graphic-design/collage-diffusion/tree/main/source-assets
 - Checkpoint base: https://huggingface.co/sd2-community/stable-diffusion-2-1-base
-- Revision fijada del checkpoint base: https://huggingface.co/sd2-community/stable-diffusion-2-1-base/commit/4e63672c03103b6c636b8fb4119ba982469b2955
-- Directorio de assets fuente: https://huggingface.co/creative-graphic-design/collage-diffusion/tree/main/source-assets
-- Documentacion de diffusers: https://huggingface.co/docs/diffusers/index
+- Guía de reproducción: https://github.com/creative-graphic-design/design-generators/blob/main/models/collage-diffusion/REPRODUCING.md
+- Documentación de diffusers: https://huggingface.co/docs/diffusers/index

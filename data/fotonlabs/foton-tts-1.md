@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Foton TTS 1 es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por Foton Labs como ajuste fino de Pocket TTS de Kyutai. Con 100 millones de parámetros, su propuesta diferencial es la expresividad controlable: permite insertar etiquetas inline (`[laugh]`, `[sigh]`, `[breath]`, `[cough]`, `[gasp]`, `[uhm]`, `[oh]`) en el texto para que el modelo emita esos sonidos de forma natural en lugar de leerlos como palabras. Incluye cuatro voces (Grace, Archer, Emma y Miles) integradas en un único modelo, con loudness igualado entre ellas.
+Foton TTS 1 es un modelo de síntesis de voz (text-to-speech) en ingles desarrollado por Foton Labs como un ajuste fino de Kyutai Pocket TTS (version `english_2026-04`). El modelo combina cuatro voces expresivas en un unico conjunto de pesos de aproximadamente 100 millones de parametros (modelo de lenguaje de flujo mas codec Mimi de Kyutai), pensado para ejecutarse en CPU y de forma totalmente offline una vez descargado.
 
-El modelo está diseñado para ejecutarse en CPU y de forma offline una vez descargados los pesos, lo que lo hace adecuado para aplicaciones en dispositivo sin GPU dedicada. Soporta dos motores de inferencia: PyTorch (Windows, Linux y macOS) y MLX (Apple silicon). La salida es de 24 kHz desde el modelo base y de 48 kHz cuando se aplica el enhancer ONNX de 7 millones de parámetros basado en arquitectura AP-BWE.
+Su rasgo diferencial es la interpretacion de etiquetas inline para sonidos no verbales (`[laugh]`, `[sigh]`, `[breath]`, `[cough]`, `[gasp]`, `[uhm]`, `[oh]`): mientras que el modelo base pronuncia la etiqueta como una palabra, Foton TTS 1 genera la vocalizacion real en la posicion indicada. En la evaluacion del autor, ejecuta correctamente 62/62 etiquetas en tres de las cuatro voces y 59/62 en la cuarta, con tasas de error de palabra entre 0,8 % y 1,4 % medidas con Whisper large-v3.
 
-Su relevancia actual reside en que demuestra que un TTS de 100M puede ofrecer control expresivo fiable (62/62 etiquetas ejecutadas correctamente en tres de las cuatro voces en el conjunto de prueba del autor) con una huella de memoria reducida y sin necesidad de conexión a servicios en la nube. La licencia CC-BY-4.0 permite uso comercial con atribución a Foton Labs y Kyutai.
+El modelo se distribuye en formato PyTorch (Windows, Linux, macOS) y MLX (Apple silicon), con un potenciador de audio ONNX de 7 millones de parametros que eleva la salida de 24 kHz a 48 kHz. Su licencia CC-BY-4.0 permite uso comercial con atribucion a Foton Labs y Kyutai.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow language model + codec Mimi (base: Kyutai Pocket TTS, english_2026-04) |
-| Parametros totales | 100M (modelo principal) + 7M (enhancer AP-BWE, ONNX) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch y MLX; el enhancer en ONNX) |
-| Idiomas soportados | inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (PyTorch y MLX), ONNX (enhancer) |
-| Frecuencia de muestreo de salida | 24 kHz (modelo), 48 kHz (con enhancer) |
-| Voces incluidas | 4 (Grace, Archer, Emma, Miles) |
-| Clonación de voz | deshabilitada |
-| Librería | pocket-tts |
+| Arquitectura | Modelo de lenguaje de flujo (flow language model) de Pocket TTS mas codec neuronal Mimi de Kyutai; potenciador AP-BWE de 7M en ONNX |
+| Parametros totales | 100 millones (modelo principal); 7 millones adicionales en el potenciador de audio |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio distribuye pesos PyTorch y MLX; el potenciador en ONNX) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | CC-BY-4.0 (atribucion a Foton Labs y Kyutai) |
+| Formato de pesos | Safetensors y PyTorch en `model/`; pesos MLX en `mlx/`; ONNX en `enhancer/` |
+| Voces | 4 (Grace, Archer, Emma, Miles), todas en un unico modelo y con loudness equiparada |
+| Frecuencia de muestreo | 24 kHz de salida del modelo; 48 kHz con el potenciador |
+| Clonacion de voz | Deshabilitada |
+| Libreria | `pocket-tts` |
+| Tarea (pipeline) | Text-to-speech |
 | Tamano del repositorio | 0,9 GB |
+| Modelo base | kyutai/pocket-tts |
 
 ## Arquitectura y entrenamiento
 
-Foton TTS 1 parte de Kyutai Pocket TTS (versión `english_2026-04`), un modelo de 100M de parámetros que combina un flow language model con el codec Mimi de Kyutai para generar audio. Sobre esa base, Foton Labs realizó un ajuste fino orientado a la ejecución de etiquetas expresivas inline. El pipeline se complementa con un enhancer de 7M de parámetros basado en la arquitectura AP-BWE (licencia MIT) en formato ONNX, que eleva la salida de 24 kHz a 48 kHz y aplica ajustes de tono por voz.
+Foton TTS 1 es un ajuste fino (finetune) de Kyutai Pocket TTS sobre el checkpoint `english_2026-04`. El componente principal es un modelo de lenguaje de flujo de 100 millones de parametros que genera tokens acusticos que posteriormente se descodifican con el codec Mimi de Kyutai, siguiendo el esquema propio de Pocket TTS. El repositorio incluye ademas un potenciador de muestreo de 7 millones de parametros basado en la arquitectura AP-BWE (licencia MIT), exportado a ONNX y con ajustes de tono por voz, que reconstruye la senal desde los 24 kHz del modelo base hasta 48 kHz.
 
-Los datos de entrenamiento consisten en aproximadamente 6 a 7 horas de habla conversacional sintética por voz, con alrededor del 40 % de las líneas conteniendo etiquetas expresivas. No se especifica en la información disponible si se emplearon técnicas de RLHF, DPO u otras fases de alineación, ni el número total de tokens de entrenamiento. Tampoco se detalla la composición exacta del dataset más allá de la naturaleza sintética y conversacional. La clonación de voz está explícitamente deshabilitada en esta versión.
+El entrenamiento del ajuste fino emplea aproximadamente 6-7 horas de voz conversacional sintetica por cada una de las cuatro voces, con alrededor del 40 % de las lineas etiquetadas. Las voces no son grabaciones ni clones de personas reales: estan disenadas especificamente para el modelo. No hay informacion publicada sobre uso de RLHF o DPO. La inferencia es compatible con dos motores: PyTorch (Windows, Linux y macOS), y MLX para Apple silicon a traves de `mlx-audio` (MIT). Segun el autor, en un Apple M5 Max con el potenciador activado el modelo genera a 10x tiempo real en CPU con PyTorch y a 14x con MLX.
 
 ## Capacidades
 
-- Síntesis de voz en inglés con cuatro voces integradas en un único modelo (Grace, Archer, Emma y Miles), con loudness igualado entre ellas.
-- Control expresivo mediante etiquetas inline: `[laugh]`, `[sigh]`, `[breath]`, `[cough]`, `[gasp]`, `[uhm]` y `[oh]`, colocadas donde debe producirse el sonido.
-- Ejecución de etiquetas: en el conjunto de prueba de 62 líneas del autor, Grace, Archer y Emma ejecutaron 62/62 etiquetas; Miles, 59/62. El modelo base Pocket TTS pronunciaba la etiqueta como palabra en 8 de 12 tomas en las mismas tres líneas.
-- Inferencia en CPU con PyTorch (Windows, Linux, macOS) y en Apple silicon con MLX.
-- Funcionamiento offline una vez descargados los pesos del repositorio.
-- Salida a 24 kHz nativa y 48 kHz con el enhancer ONNX incluido.
-- Interfaz de línea de comandos (`foton-tts`) y API de Python (`foton_tts.Voices`).
-- No soporta: clonación de voz, otros idiomas distintos del inglés, tool calling, razonamiento multi-paso ni capacidades multimodales de entrada.
+- Sintesis de voz en ingles con cuatro voces diferenciadas (Grace, Archer, Emma y Miles) integradas en un unico modelo.
+- Etiquetas inline para vocalizaciones expresivas: `[laugh]`, `[sigh]`, `[breath]`, `[cough]`, `[gasp]`, `[uhm]` y `[oh]`. En el modelo base la etiqueta se lee como palabra; en Foton TTS 1 se interpreta como sonido real.
+- Ejecucion offline y en CPU, sin necesidad de GPU.
+- Potenciador opcional a 48 kHz para calidad de audio superior.
+- Soporte de dos motores: PyTorch multiplataforma y MLX en Apple silicon.
+- Compatibilidad con Python mediante la libreria `foton_tts` y con la CLI `foton-tts`.
+- No incluye clonacion de voz ni capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Audiolibros y narración expresiva: el modelo permite insertar `[sigh]`, `[laugh]` o `[breath]` en el texto para que la narración de diálogos suene natural sin edición manual de audio. La tasa de error de palabra (WER) de 0,8 %–1,4 % medida con Whisper large-v3 respalda la inteligibilidad en producción.
-- Asistentes de voz en dispositivo: al ejecutarse en CPU y offline, puede integrarse en aplicaciones de escritorio o sistemas embebidos con recursos limitados, sin depender de APIs en la nube ni de GPU dedicada.
-- Videojuegos y experiencias interactivas: las cuatro voces con loudness igualado y las etiquetas expresivas permiten generar líneas de diálogo dinámicas con reacciones (risas, suspiros, toses) en tiempo de ejecución.
-- Accesibilidad y lectura de contenido: la salida a 48 kHz con el enhancer y el WER bajo lo hacen adecuado para lectores de pantalla o conversión de artículos y documentos a audio de calidad.
-- Prototipado rápido de interfaces conversacionales: la CLI (`foton-tts "texto" --voice grace -o salida.wav`) y la API de Python permiten generar muestras en segundos para validar guiones y tono antes de producir audio final.
-- Generación de contenido para redes y podcasting: la velocidad de 10x tiempo real en CPU (PyTorch) y 14x con MLX en un Apple M5 Max permite producir lotes de clips de voz con expresividad controlada sin infraestructura de GPU.
-- Doblaje y localización de material en inglés: al no soportar clonación de voz, se limita a las cuatro voces incluidas, pero es útil para contenido donde no se requiere imitar una voz concreta.
+- Audiolibros y narracion conversacional: las cuatro voces y las etiquetas de respiracion, suspiro o risa permiten generar dialogos con naturalidad sin edicion manual del audio.
+- Contenido para podcasts y videojuegos: el modelo puede generar lineas de personajes con vocalizaciones integradas (risa, tos, aspiracion) directamente desde el guion etiquetado, a partir de un unico checkpoint.
+- Prototipado de asistentes de voz offline: al ejecutarse en CPU sin red, encaja en aplicaciones de escritorio o dispositivos con poca capacidad de computo que requieran privacidad de datos.
+- Generacion de audio en pipelines de CI: con 10x-14x tiempo real y un unico comando, es viable generar los audios de prueba de una aplicacion como paso automatizado en un flujo de integracion continua.
+- Educacion y accesibilidad: la sintesis de lineas en ingles con enfasis y pausas etiquetadas sirve para material didactico o lectores de texto con entonacion natural.
+- Preproduccion y doblaje de demo: las cuatro voces integradas permiten crear borradores de locucion para presentaciones o videos antes de contratar voces humanas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, medidos sobre su conjunto de prueba de líneas conversacionales con etiquetas y transcritos con Whisper large-v3:
-
 | Metrica | Grace | Archer | Emma | Miles |
 |---|---|---|---|---|
-| Etiquetas ejecutadas (prueba de 62 líneas) | 62 / 62 | 62 / 62 | 62 / 62 | 59 / 62 |
-| Word error rate | 0,9 % | 0,9 % | 0,8 % | 1,4 % |
+| Etiquetas ejecutadas (test de 62 lineas) | 62 / 62 | 62 / 62 | 62 / 62 | 59 / 62 |
+| Tasa de error de palabra (WER) | 0,9 % | 0,9 % | 0,8 % | 1,4 % |
 | Reconocida como la voz correcta | 100 % | 100 % | 100 % | 100 % |
 
-Comparación cualitativa con el modelo base: en las mismas tres líneas, Pocket TTS base pronunció la etiqueta como palabra en 8 de 12 tomas, mientras que Foton TTS 1 no lo hizo en ninguna.
+Datos publicados por el autor, medidos sobre su propio conjunto de lineas conversacionales con etiquetas y transcritos con Whisper large-v3. En el modelo base Kyutai Pocket TTS, sobre las mismas tres lineas de prueba, la etiqueta se pronuncia como palabra en 8 de 12 tomas; Foton TTS 1 no lo hace nunca. No se han publicado resultados de benchmarks de TTS estandar (como WER de referenciales publicos o MOS) en la informacion disponible.
 
-Rendimiento de velocidad en Apple M5 Max, con enhancer incluido: 10x más rápido que tiempo real con PyTorch en CPU y 14x con MLX.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo de lenguaje.
+Rendimiento declarado: 10x tiempo real en CPU con PyTorch y 14x con MLX en un Apple M5 Max, con el potenciador incluido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo principal tiene 100M de parámetros y el enhancer 7M; con pesos en fp32 el modelo principal ocupa del orden de 0,4 GB, y el repositorio completo pesa 0,9 GB. No se especifica el tipo de cuantización ni el consumo exacto de memoria en la información disponible.
-- GPU recomendadas: no se especifican GPU concretas; el modelo está diseñado para ejecutarse en CPU. En Apple silicon se recomienda el backend MLX para mayor velocidad (14x tiempo real en M5 Max frente a 10x con PyTorch en CPU).
-- Cabe en GPU consumer: sí, por tamaño (100M de parámetros), aunque la información disponible no detalla requisitos de VRAM ni GPUs concretas como RTX 4090.
-- Opciones de despliegue: PyTorch (Windows, Linux, macOS), MLX (Apple silicon) mediante `mlx-audio`, y el enhancer en ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput estimados: 10x tiempo real con PyTorch en CPU y 14x con MLX en un Apple M5 Max, con el enhancer incluido.
+- Inferencia en CPU suficiente para el modelo base de 100M parametros; no se publica la VRAM minima, pero el modelo esta disenado para funcionar en CPU.
+- En Apple silicon: motor MLX (via `mlx-audio`) sobre CPU/GPU unificada; 14x tiempo real medido en M5 Max.
+- En Windows, Linux y macOS: motor PyTorch sobre CPU; 10x tiempo real medido en Apple M5 Max.
+- GPU dedicada: no requerida; no hay especificaciones de VRAM publicadas.
+- Despliegue: paquete `foton_tts` y CLI `foton-tts`; el repositorio incluye pesos PyTorch, MLX y ONNX. No se mencionan integraciones con vLLM, TGI, llama.cpp ni Ollama.
+- Tamano en disco del repositorio completo: 0,9 GB, con descarga automatica de los ficheros en la primera ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | Licencia | Notas |
+| Modelo | Parametros | Idiomas | Voces | Etiquetas expresivas | Licencia |
 |---|---|---|---|---|---|
-| Foton TTS 1 | 100M + 7M enhancer | inglés | no disponible | CC-BY-4.0 | 4 voces, etiquetas expresivas inline, CPU/MLX |
-| Kyutai Pocket TTS (base) | 100M | inglés | no disponible | CC-BY-4.0 | Modelo base; pronuncia las etiquetas como palabras en 8/12 tomas |
-| Alternativas TTS de código abierto | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Foton TTS 1 | 100M (+7M potenciador) | Ingles | 4 integradas | Si (laugh, sigh, breath, cough, gasp, uhm, oh) | CC-BY-4.0 |
+| Kyutai Pocket TTS (`english_2026-04`) | ~100M | Ingles | No disponible | No: pronuncia la etiqueta como palabra | CC-BY-4.0 |
+| Otros TTS ligeros en CPU | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa más relevante es con el modelo base Kyutai Pocket TTS, del que Foton TTS 1 es un ajuste fino. La diferencia principal documentada es la ejecución fiable de etiquetas expresivas (62/62 frente a la pronunciación literal en 8/12 tomas del base). No se han proporcionado datos de otros modelos TTS comparables en la información disponible.
+La comparativa principal es con el modelo base Kyutai Pocket TTS: el tamano es el mismo, la diferencia esta en el ajuste fino para interpretar etiquetas expresivas (62/62 en tres voces y 59/62 en Miles, frente a 8 de 12 tomas en las que el base lee la etiqueta como palabra). No se dispone de datos de otros modelos TTS comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües.
-- La clonación de voz está deshabilitada: solo se dispone de las cuatro voces incluidas (Grace, Archer, Emma y Miles).
-- La voz Miles ejecutó 59/62 etiquetas en el conjunto de prueba del autor, ligeramente por debajo de las otras tres voces (62/62).
-- Los datos de entrenamiento son habla sintética (6–7 horas por voz), lo que puede introducir sesgos o artefactos propios de la síntesis; no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación o artefactos de audio no cuantificado en la model card; el WER de 0,8 %–1,4 % es la única métrica de fidelidad publicada.
-- Restricciones de licencia: CC-BY-4.0 exige atribución a Foton Labs y Kyutai; el uso comercial está permitido con esa condición. El enhancer AP-BWE y el motor MLX (mlx-audio) tienen licencia MIT.
-- Advertencia de uso responsable del autor: las voces no son grabaciones ni clones de personas reales; no deben usarse para suplantar identidades, presentar audio generado como grabación real, fraude o acoso.
-- No se especifican la longitud de contexto ni los tipos de cuantización disponibles, lo que limita la planificación de despliegues con requisitos estrictos de memoria.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- Solo ingles: no hay soporte multilingue.
+- Cuatro voces predefinidas y clonacion de voz deshabilitada; no se pueden anadir voces nuevas sin reentrenar.
+- Riesgo de alucinacion acustica y errores de pronunciacion en palabras raras o dominios tecnicos; los WER publicados (0,8 %-1,4 %) corresponden al conjunto de prueba del autor.
+- En la voz Miles las etiquetas se ejecutan en 59/62 lineas, un 5 % inferior a las demas.
+- No se han publicado evaluaciones independientes de MOS ni de calidad subjetiva.
+- Uso responsable restringido: no impersonar personas, no presentar el audio como grabacion real ni usar en fraude o acoso; aunque la licencia es CC-BY, estas restricciones de uso estan explicitamente indicadas en la model card.
+- Obligacion de atribucion: la licencia CC-BY-4.0 exige acreditar a Foton Labs y a Kyutai.
+- Dependencia de la libreria `pocket-tts` y de `mlx-audio` para el motor MLX; el potenciador ONNX anade una dependencia de ejecucion extra.
+- Modelo muy reciente (publicado el 18 de diciembre de 2026) con 0 descargas y 0 likes: no hay validacion de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fotonlabs/foton-tts-1
-- Modelo base Kyutai Pocket TTS: https://huggingface.co/kyutai/pocket-tts
-- Código y documentación: https://github.com/aaryansachdeva/foton-tts
-- Arquitectura AP-BWE (enhancer): https://github.com/yxlu-0102/AP-BWE
-- Motor MLX (mlx-audio): https://github.com/Blaizzy/mlx-audio
-- Muestras de audio: https://huggingface.co/fotonlabs/foton-tts-1/tree/main/samples
+- Codigo y documentacion: https://github.com/aaryansachdeva/foton-tts
+- Modelo base (Kyutai Pocket TTS): https://huggingface.co/kyutai/pocket-tts
+- Arquitectura del potenciador AP-BWE: https://github.com/yxlu-0102/AP-BWE
+- Motor MLX: https://github.com/Blaizzy/mlx-audio

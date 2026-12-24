@@ -1,91 +1,82 @@
 # projectlosangeles/music-perceiver
 
 ## Resumen
+Music Perceiver es un modelo experimental de generacion de musica simbolica (MIDI) desarrollado por Project Los Angeles (Tegridy Code 2026). Se presenta como un transformer musical basado en arquitectura Perceiver que incorpora dos rasgos distintivos: un "take-home artist style" (condicionamiento de estilo a partir de un artista) y una "recurrent song memory" (memoria recurrente para mantener coherencia a lo largo de la pieza). Resuelve el problema de la generacion simbolica de MIDI con coherencia estilistica y tematica, un area donde los transformers estandar suelen perder estructura en piezas largas.
 
-Music Perceiver es un modelo experimental de generacion musical basado en MIDI, desarrollado por Project Los Angeles dentro de su ecosistema Tegridy Code. Se presenta como un transformer musical con dos caracteristicas diferenciales: memoria recurrente de cancion (recurrent song memory) y modelado de estilo de artista. El modelo se distribuye bajo licencia Apache 2.0 y esta etiquetado para el idioma ingles.
+El repositorio tiene un tamano de 0,3 GB, esta etiquetado como experimental y no declara metadatos de arquitectura en la model card. Su relevancia actual es acotada: se trata de una publicacion reciente (diciembre de 2026) con 0 descargas y 2 likes, orientada a la investigacion y experimentacion con generacion MIDI, no a produccion.
 
-El repositorio ocupa 0,3 GB y fue entrenado sobre el dataset `projectlosangeles/Annotated-MIDI-Songs`. La model card es minima y no documenta arquitectura interna, numero de parametros, longitud de contexto ni resultados de evaluacion. El propio autor lo etiqueta como experimental, lo que indica que no debe tratarse como un modelo listo para produccion.
-
-Su relevancia actual es limitada: se trata de un experimento de nicho en generacion simbolica de musica, sin descargas registradas y con una unica interaccion en Hugging Face. Resulta interesante como referencia de enfoque (perceiver aplicado a secuencias MIDI con memoria de cancion), pero la ausencia de especificaciones tecnicas impide evaluarlo con rigor.
+La model card es minima y no detalla parametros, longitud de contexto ni datos de entrenamiento, por lo que buena parte de las especificaciones figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer musical con perceiver, memoria recurrente de cancion y modelado de estilo de artista (detalles internos no disponibles) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (etiqueta de la model card) |
+| Arquitectura | Transformer con arquitectura Perceiver (etiquetada como music-transformer); detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible; la notebook asociada menciona un requisito de prefijo de al menos 1024 notas MIDI |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (segun metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (tamano del repo: 0,3 GB) |
+| Formato de pesos | no disponible (repositorio de 0,3 GB; no se especifica safetensors, GGUF ni otro) |
 
 ## Arquitectura y entrenamiento
+La model card describe el modelo como un "experimental music transformer" con arquitectura Perceiver, apuntando a generacion de musica simbolica a partir de MIDI. El Perceiver emplea atencion cruzada entre un conjunto reducido de latentes y las entradas de notas, lo que permite escalar a secuencias simbolicas largas con coste cuadratico reducido frente a un transformer denso. El modelo incorpora dos mecanismos propietarios declarados: condicionamiento de estilo por artista ("take-home artist style") y memoria recurrente de la cancion ("recurrent song memory"), no documentados tecnicamente en la informacion disponible.
 
-La model card describe el modelo como un "experimental music transformer with artist style and recurrent song memory". Es decir, se combina un backbone de tipo transformer con un modulo de tipo perceiver, un mecanismo de memoria recurrente orientado a mantener coherencia a lo largo de una cancion y una componente de condicionamiento por estilo de artista. No se publican detalles sobre numero de capas, dimensiones ocultas, mecanismo de atencion, tokenizacion MIDI ni estrategia de entrenamiento.
-
-El unico dato de entrenamiento disponible es el dataset utilizado: `projectlosangeles/Annotated-MIDI-Songs`, un conjunto de canciones MIDI anotadas. No se indica el numero de tokens, la composicion del dataset, si hubo fases de ajuste fino supervisado o preferencias (RLHF/DPO), ni si se emplearon tecnicas como decodificacion especulativa o atencion lineal. La metrica declarada en la model card es accuracy, pero no se aporta ningun valor.
+Los datos de entrenamiento referencian el dataset `projectlosangeles/Annotated-MIDI-Songs`. No se dispone de numero de tokens, composicion del dataset, uso de RLHF/DPO ni detalles de preprocesado. La metrica declarada es accuracy. La notebook de Colab asociada indica que un MIDI de entrada debe contener al menos 1024 notas para rellenar el prefijo que exige el Perceiver, lo que sugiere un esquema de condicionamiento por prefijo seguido de generacion.
 
 ## Capacidades
-
 - Generacion de musica simbolica en formato MIDI.
-- Condicionamiento por estilo de artista, segun la descripcion del autor.
-- Memoria recurrente de cancion, orientada a mantener coherencia estructural entre segmentos.
-- Arquitectura de tipo perceiver para procesar secuencias musicales.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; la model card solo etiqueta ingles.
-- No se documenta modo de razonamiento (thinking), vision ni audio.
+- Continuacion de una composicion MIDI existente a partir de un prompt.
+- Condicionamiento de estilo por artista ("artist style").
+- Memoria recurrente para mantener coherencia tematica a lo largo de la pieza.
+- Generacion de nuevas composiciones sin prompt (en la demo Space se indica que el prompt MIDI es opcional).
+- Capacidad multilingue: no documentada; el tag de idioma es en.
+- Tool calling, function calling, agentes, vision, audio y modo de razonamiento: no disponibles segun la informacion proporcionada.
 
 ## Casos de uso
-
-- Generacion de bocetos MIDI para composicion: el modelo puede producir secuencias simbolicas que un musico importa en un DAW para editar, aprovechando la memoria de cancion para mantener consistencia tematica entre secciones.
-- Prototipado de acompanamientos con estilo de artista: la componente de condicionamiento por estilo permitiria explorar variaciones estilisticas sobre una misma idea musical antes de fijar un arreglo.
-- Investigacion sobre modelado simbolico de musica: el enfoque perceiver mas memoria recurrente es un objeto de estudio util para comparar con transformers musicales clasicos en tareas de continuacion de secuencias MIDI.
-- Generacion de datasets sinteticos de MIDI: el modelo podria usarse para aumentar corpus de entrenamiento en proyectos de investigacion, siempre que se valide la calidad de las salidas.
-- Educacion musical y analisis: generar variaciones de una progresion o melodia para ilustrar conceptos de estructura y estilo en un entorno controlado.
-- Experimentos de continuacion condicionada: dado un fragmento MIDI inicial, explorar continuaciones coherentes con el estilo aprendido, como base para herramientas de co-creacion.
-
-En todos los casos, el caracter experimental del modelo exige supervision humana y validacion de las salidas antes de cualquier uso real.
+- Composicion asistida de MIDI: el modelo puede generar una pieza simbolica completa o continuar un MIDI existente, util para productores que necesitan ideas base rapidas antes de arreglar en un DAW.
+- Estilado por artista: el rasgo "take-home artist style" permite condicionar la generacion para aproximar caracteristicas de un interprete concreto, util en prototipado compositivo y estudios de imitacion estilistica.
+- Generacion de fondos musicales para contenido: piezas MIDI exportables a piano roll o a sintetizadores, utiles para prototipos de audio para videojuegos o videos.
+- Investigacion en generacion simbolica: el modelo sirve como linea base experimental para comparar estrategias de atencion Perceiver frente a transformers densos en tareas de modelado musical.
+- Data augmentation para MIR: generacion de variaciones MIDI controladas para ampliar datasets de music information retrieval (transcripcion, analisis armonico, etc.).
+- Exploracion educativa: la notebook de Colab permite estudiar el flujo completo de un modelo Perceiver en dominio musical sin infraestructura propia.
+- Continuacion en vivo de ideas: la memoria recurrente del modelo facilitaria mantener tema y armonia cuando se alarga una pieza, reduciendo la deriva estructural tipica de modelos simbolicos cortos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara la metrica `accuracy`, pero no incluye ningun valor numerico ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente declara la metrica accuracy sin valor asociado ni comparativas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,3 GB, lo que sugiere que el modelo es pequeno y probablemente cabe en GPU de consumo, pero no se confirma el numero de parametros ni el formato de pesos.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: probable por el tamano del repo, sin datos confirmados.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Al ser un modelo MIDI, el despliegue probablemente requiera codigo propio del autor.
+- VRAM para inferencia: no disponible; el repositorio pesa 0,3 GB, pero el numero de parametros no se declara y no se puede derivar con fiabilidad.
+- GPU recomendadas: no disponibles. Dado el tamano del repositorio (0,3 GB), es plausible que quepa en GPU de consumo, pero no es un dato confirmado.
+-back-end de despliegue: existe un Hugging Face Space (https://huggingface.co/spaces/projectlosangeles/Music-Perceiver) y una notebook de Colab ejecutable (github.com/asigalov61/Perceiver-Music-Transformer). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos no esta documentado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas declaradas.
-
-| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tamano | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Music Perceiver (projectlosangeles) | Transformer MIDI con perceiver y memoria de cancion | No disponible | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Music Transformer (Google, referencia academica) | Transformer autorregresivo sobre MIDI | No disponible en esta ficha | No disponible | No disponible | Publicacion academica |
-| Modelos musicales simbolicos de la familia Tegridy Code | Generacion MIDI en Python | No disponible | No disponible | Variable | Repositorios de Project Los Angeles |
+| music-perceiver (este) | no disponible (repo 0,3 GB) | no disponible (prefijo >= 1024 notas) | Perceiver + estilo por artista + memoria recurrente | Apache 2.0 | HF: projectlosangeles/music-perceiver |
+| music-perceiver-v2 | no disponible | no disponible | Version posterior del mismo autor | no disponible en la informacion | HF: projectlosangeles/music-perceiver-v2 |
+| PerceiverS | no disponible | no disponible | Perceiver multi-escala para musica simbolica (arXiv 2411.08307) | no disponible | Paper academico |
 
-La comparativa cuantitativa no es posible con la informacion disponible.
+No se dispone de datos de parametros, benchmarks ni contexto para modelos comparables como Music Transformer o MusicGen en la informacion proporcionada, por lo que la comparativa queda limitada a los elementos anteriores.
 
 ## Limitaciones y advertencias
-
-- Modelo etiquetado explicitamente como experimental por el autor; no apto para produccion sin validacion exhaustiva.
-- Ausencia total de especificaciones tecnicas: sin parametros, contexto ni formato de pesos documentados.
-- Sin resultados de benchmarks ni evaluacion cualitativa publicada.
-- Riesgo de alucinacion estructural en las secuencias MIDI generadas (repeticiones, compases mal formados, tonalidades incoherentes), no medido.
-- Sesgos desconocidos: el dataset `Annotated-MIDI-Songs` no esta descrito en cuanto a composicion, generos ni procedencia, por lo que el sesgo estilistico es impredecible.
-- La etiqueta de idioma "en" no tiene sentido claro en un modelo MIDI; probablemente se refiera a metadatos o anotaciones en ingles.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentacion tecnica y de pruebas de calidad desaconseja cualquier despliegue comercial.
-- Sin soporte documentado de tool calling, agentes ni integraciones de despliegue estandar.
-- Repositorio sin descargas registradas y con una unica interaccion, lo que sugiere ausencia de mantenimiento o validacion por la comunidad.
+- Modelo marcado explicitamente como experimental por el autor; no recomendado para produccion sin validacion propia.
+- Sin estadisticas de rendimiento ni benchmarks publicados (solo metrica accuracy sin valor), lo que impide estimar calidad objetiva.
+- La model card no documenta arquitectura interna, parametros, contexto, dataset de entrenamiento ni proceso de alineacion.
+- Requisito de prefijo de al menos 1024 notas MIDI en la tool asociada: prompts cortos pueden no funcionar o degradar la generacion.
+- Idioma declarado: en; no se garantiza soporte multilingue en etiquetas o metadatos del dominio musical.
+- Riesgo de reproduccion de material con estetica de artistas reales al condicionar por estilo: evaluar implicaciones legales antes de uso comercial.
+- Con 0 descargas y 2 likes, la comunidad no ha validado el modelo; la reproducibilidad no esta probada.
+- No se especifica formato de pesos ni opciones de cuantizacion, lo que complica el despliegue con herramientas estandar (vLLM, llama.cpp u Ollama).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/projectlosangeles/music-perceiver
+- Hugging Face (modelo): https://huggingface.co/projectlosangeles/music-perceiver
+- Hugging Face (v2): https://huggingface.co/projectlosangeles/music-perceiver-v2
+- Hugging Face Space (demo): https://huggingface.co/spaces/projectlosangeles/Music-Perceiver
+- Notebook de Colab: https://colab.research.google.com/github/asigalov61/Perceiver-Music-Transformer/blob/main/Perceiver_Music_Transformer.ipynb
+- Repositorio GitHub: https://github.com/asigalov61/Perceiver-Music-Transformer
 - Dataset: https://huggingface.co/datasets/projectlosangeles/Annotated-MIDI-Songs
+- Paper relacionado (PerceiverS): https://arxiv.org/html/2411.08307

@@ -41,6 +41,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CRC-VAL-HE-7K",
+      "metric": "balanced_accuracy",
+      "value": 93.69
+    },
+    {
+      "task": null,
+      "dataset": "CRC-VAL-HE-7K",
+      "metric": "accuracy",
+      "value": 95.11
+    },
+    {
+      "task": null,
+      "dataset": "CRC-VAL-HE-7K",
+      "metric": "f1_macro",
+      "value": 93.46
+    },
+    {
+      "task": null,
+      "dataset": "histo/crc@v1 average",
+      "metric": "accuracy, average",
+      "value": 95.11
+    },
+    {
+      "task": null,
+      "dataset": "histo/crc@v1 average",
+      "metric": "balanced_accuracy, average",
+      "value": 93.69
+    },
+    {
+      "task": null,
+      "dataset": "histo/crc@v1 average",
+      "metric": "f1_macro, average",
+      "value": 93.46
+    }
+  ],
   "sources": []
 }

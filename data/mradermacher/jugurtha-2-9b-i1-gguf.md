@@ -1,93 +1,76 @@
 # mradermacher/Jugurtha-2-9B-i1-GGUF
 
 ## Resumen
+Jugurtha-2-9B-i1-GGUF es la version cuantizada en formato GGUF del modelo Jugurtha-2-9B, desarrollado por agbalu y distribuida por mradermacher. Se trata de un modelo de lenguaje causal de 9.197 millones de parametros, afinado para instrucciones, con soporte de razonamiento (etiquetas think) y orientado a un caso de uso poco habitual: la IA soberana y el procesamiento del idioma cabileño (taqbaylit, variante del bereber), una lengua de bajos recursos.
 
-Jugurtha-2-9B-i1-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo agbalu/Jugurtha-2-9B, publicado por el cuantizador mradermacher, conocido por generar versiones optimizadas (imatrix, o "importance matrix") de modelos populares de Hugging Face. El modelo base es un LLM de 9,2 mil millones de parámetros orientado a la generación de texto con instrucciones (instruction-tuned), con un enfoque destacable: el soporte del kabyle (taqbaylit), una lengua bereber (amazigh) de bajos recursos, además de inglés y francés. Se enmarca en la corriente de "sovereign AI" e IA para lenguas minorizadas, un área con muy poca oferta de modelos abiertos.
+El modelo esta disenado para generacion de texto conversacional en cabileño, ingles y frances, con enfasis en tareas de razonamiento e instrucciones. Su relevancia radica en que cubre un nicho practicamente desatendido por los grandes laboratorios: modelos abiertos con calidad util para una lengua minoritaria del norte de Africa, empaquetados ademas en cuantizaciones GGUF que reducen el requisito de memoria hasta unos 4-6 GB en configuraciones de 4 bits.
 
-El modelo base incluye etiquetas de razonamiento (reasoning, thinking), lo que sugiere capacidades de tipo "thinking mode" o razonamiento paso a paso, aunque la model card no detalla su arquitectura ni su proceso de entrenamiento. Este repositorio no contiene los pesos originales en safetensors completos, sino un conjunto amplio de cuantizaciones que van desde IQ1_S hasta Q6_K, pensadas para ejecutar el modelo en hardware modesto mediante llama.cpp, Ollama u otros backends compatibles con GGUF. Su relevancia radica en ser una de las pocas opciones cuantizadas para trabajar con el kabyle en local.
+Esta ficha cubre la variante i1-GGUF (cuantizaciones con imatrix) publicada el 29 de octubre de 2026 y actualizada el 23 de diciembre de 2026, que acumula 5501 descargas en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer causal, causal-lm según etiquetas) |
-| Parametros totales | 9.197.093.888 (~9,2B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (imatrix) |
-| Idiomas soportados | kabyle (kab), inglés (en), francés (fr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones imatrix); el modelo base está en safetensors |
+| Arquitectura | Transformer causal (causal-lm); detalles internos no disponibles |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2 mil millones) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S a Q6_K (imatrix i1): Q2_K, IQ2_XXS, Q2_K_S, IQ2_XS, Q2_M, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Cabileño (kab), ingles (en), frances (fr) |
+| Licencia | agbalu-community-model-1.0 (categoria "other" en el Hub) |
+| Formato de pesos | GGUF (repo i1-GGUF); modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer causal de 9,197 mil millones de parametros (agbalu/Jugurtha-2-9B), afinado para instrucciones y con capacidades de razonamiento activadas mediante etiquetas think. La model card y los metadatos no detallan la configuracion interna (capas, cabezas de atencion, dimension oculta) ni datos concretos de entrenamiento como numero de tokens, composicion del dataset o uso de RLHF/DPO. La model card indica que se trata de un modelo "instruction-tuned", "reasoning" y "thinking", lo que sugiere al menos una fase de ajuste supervisado y posiblemente optimizacion con preferencias, pero no se especifica cuales.
 
-La model card de este repositorio no describe la arquitectura interna del modelo base. Por las etiquetas (causal-lm, transformers, text-generation) se trata de un modelo de lenguaje autorregresivo tipo transformer. Con 9,2 mil millones de parámetros y etiquetas de reasoning y thinking, es plausible que se derive de una arquitectura de ~9B existente adaptada al kabyle mediante continued pretraining y ajuste por instrucciones, pero la model card no lo confirma: estos detalles no están disponibles.
-
-Tampoco se ha publicado información sobre el corpus de entrenamiento, el número de tokens, ni el uso de técnicas como RLHF o DPO. Lo que sí documenta el repositorio es el proceso de cuantización: mradermacher emplea cuantizaciones "imatrix" (importance matrix), que calculan la importancia de cada peso usando un conjunto de calibración para reducir la pérdida de calidad en cuantizaciones agresivas (Q2/IQ3). Existen además cuantizaciones estáticas en un repositorio hermano.
+La variante i1-GGUF ha sido cuantizada por mradermacher con tecnicas de importance matrix (imatrix), lo que permite preservar mas calidad en cuantizaciones bajas (IQ3, IQ4) que las cuantizaciones estaticas equivalentes. Una nota de la model card advierte que se trata de un "vision model" y que los archivos mmproj (si los hay) se encontrarian en el repositorio estatico mradermacher/Jugurtha-2-9B-GGUF; esto es un aviso generico del proceso de cuantizacion y no confirma capacidades de vision en la model card base.
 
 ## Capacidades
-
-- Generación de texto conversacional con instrucciones (instruction-tuned, etiqueta conversational).
-- Razonamiento paso a paso: las etiquetas reasoning y thinking del modelo base indican soporte de modos de razonamiento explícito, aunque sin documentación detallada.
-- Soporte del kabyle (taqbaylit/bereber/amazigh), capacidad muy poco habitual en modelos abiertos, junto con inglés y francés.
-- La model card menciona "This is a vision model", sugiriendo capacidades multimodales (los ficheros mmproj, si existen, están en el repositorio estático), aunque no se documenta el detalle.
-- Compatible con el ecosistema GGUF: llama.cpp, Ollama, LM Studio, etc.
-- No hay información sobre tool calling o function calling en la documentación disponible.
+- Generacion de texto conversacional e instrucciones en cabileño, ingles y frances.
+- Modo de razonamiento mediado por etiquetas think, orientado a tareas de logica y resolucion de problemas en varios pasos.
+- Afinado para seguimiento de instrucciones (instruction-tuned), segun las etiquetas del Hub.
+- Categorizado por el autor bajo la etiqueta "reasoning" y "sovereign-ai", orientado a casos de IA independiente y de baja dependencia externa.
+- Compatible con endpoints del Hub (tag endpoints_compatible) y con el stack transformers.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni otras modalidades.
 
 ## Casos de uso
-
-- Asistentes conversacionales en kabyle: el modelo permite construir chatbots de atención al usuario o agentes de diálogo en una lengua bereber para la que casi no existen LLM abiertos, sirviendo a comunidades de Argelia (Cabilia) y la diáspora.
-- Preservación y revitalización lingüística: generación de material educativo, corrección de textos o herramientas de escritura en kabyle para asociaciones culturales y proyectos de documentación amazigh.
-- Traducción y asistencia bilingüe kabyle-francés: dada la cooficialidad de facto del francés en Argelia, el modelo puede asistir en redacción y comprensión entre ambas lenguas en contextos administrativos o periodísticos.
-- Investigación en PLN de lenguas de bajos recursos: base compacta (9B) y cuantizable hasta ~4 GB para experimentos académicos sobre lenguas amazigh, evaluación de alucinaciones cross-lingüísticas o destilación.
-- Despliegue en hardware modesto: con cuantizaciones IQ3/IQ4 de 4,5-5,9 GB, se puede servir el modelo en portátiles y PCs sin GPU dedicada, útil en ONG o entornos con infraestructura limitada.
-- Prototipado de agentes con razonamiento en contexto local: si el modo thinking está operativo, se puede usar para tareas de razonamiento multi-paso offline en aplicaciones de privacidad estricta.
+- Procesamiento de lenguaje cabileño en aplicaciones culturales y educativas: redaccion, resumen y traduccion entre taqbaylit y frances o ingles, cubriendo una lengua con tan pocos recursos que los modelos generalistas de referencia practicamente no dominan.
+- Atencion al ciudadano en comunidades cabileñas: chats y formularios en taqbaylit con respuesta en la misma lengua, despliegue en servidores propios o en el borde gracias a las cuantizaciones GGUF de 4-6 GB.
+- IA soberana en administracion local: inferencia en infraestructura propia sin dependencia de APIs externas, un caso habilitado por el empaquetado GGUF y la licencia comunitaria.
+- Generacion de contenido digital en bereber: guiones, articulos y material divulgativo para medios locales, con el modelo como asistente de redaccion en kab, en o fr.
+- Asistencia a investigadores de lenguas bajos recursos: generacion de datos sinteticos o preanotaciones que luego se revisan manualmente, en un nicho donde las alternativas abiertas son escasas.
+- Prototipos de razonamiento multilingue: uso del modo think para tareas de logica intermedia en ingles y frances, con la utilidad adicional de comparar rendimiento entre ingles/ frances y cabileño en un mismo modelo.
+- Integracion como endpoint local en pipelines de texto: alojado con llama.cpp o Ollama en una estacion de trabajo para tareas de clasificacion, resumen o reescritura en entornos sin GPU de datacenter.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantización no incluye evaluaciones, y el modelo base tampoco aporta métricas en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card y los metadatos del Hub no incluyen tablas con MMLU, HumanEval, GSM8K ni evaluaciones equivalentes, ni comparaciones con modelos de referencia.
 
 ## Requisitos de hardware
-
-- VRAM / memoria estimada según cuantización (tamaños de fichero GGUF, a los que hay que sumar el KV cache del contexto):
-  - i1-Q2_K: ~4,0 GB
-  - i1-IQ3_M / i1-Q3_K_M: ~4,6-4,8 GB
-  - i1-Q4_K_M (recomendada): ~5,9 GB
-  - i1-Q5_K_M: ~6,7 GB
-  - i1-Q6_K: ~7,7 GB
-- GPUs recomendadas: cualquier GPU con 6-8 GB de VRAM (RTX 3060, RTX 4060 Ti) ejecuta cómodamente las cuantizaciones Q4/Q5; para Q6_K conviene una RTX 4070/4080 o 12 GB de VRAM. También funciona por CPU puro o híbrido CPU+GPU.
-- Cabe sin problemas en GPUs de consumo: un modelo de ~5,9 GB en Q4_K_M corre en portátiles con GPU media o incluso solo con RAM del sistema (se recomiendan 16 GB).
-- Despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, KoboldCpp; también servibles con backends compatibles con GGUF. No está orientado a vLLM o TGI en este formato.
-- Latencia y throughput: no disponible; en CPU moderno con AVX2 cabe esperar velocidades de decodificación de varios tokens/s en cuantizaciones Q4, y decenas de tokens/s con GPU de consumo.
+- VRAM estimada para inferencia: aproximadamente 4,0-4,6 GB en cuantizaciones Q2_K a IQ3_S; en torno a 5,6-5,9 GB para Q4_K_S y Q4_K_M (recomendada); 6,7-7,7 GB para Q5_K_M a Q6_K. Hay que anadir margen para el contexto y el overhead del runtime.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 12 GB, RTX 4060 Ti, RTX 4070, RTX 4090) puede ejecutar con comodidad las cuantizaciones Q4 y superiores. En tarjetas con 6 GB es viable con IQ4_XS o Q4_K_S y contexto corto. Para servicio en produccion con concurrencia, se recomiendan A10, L4, A100 o H100.
+- Si cabe en GPU consumer: si, con cuantizaciones Q4_K_M (5,9 GB) en GPUs de 8 GB o superiores; las cuantizaciones IQ3 (4,6 GB) abren la puerta a tarjetas de 6 GB.
+- Opciones de despliegue: llama.cpp (nativo para GGUF), Ollama (importando el GGUF), llama-cpp-python, y servidores basados en llama.cpp como endpoints compatibles. vLLM y TGI no soportan GGUF de forma nativa; para estos seria necesario partir del modelo base agbalu/Jugurtha-2-9B en safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El tamaño de las cuantizaciones (4-6 GB) es compatible con decenas de tokens por segundo en GPUs consumer recientes, pero no se aportan cifras verificadas.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Idiomas destacados | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Jugurtha-2-9B (base) | 9,2B | no disponible | kab, en, fr | Apache 2.0 | safetensors + GGUF |
-| Gemma 2 9B | 9B | 8K | multilingüe (110+) | Gemma license (restricciones) | safetensors + GGUF |
-| Qwen2.5 7B Instruct | 7,6B | 128K | multilingüe (29+) | Apache 2.0 / Qwen | safetensors + GGUF |
-| Llama 3.1 8B Instruct | 8B | 128K | multilingüe (8 oficiales) | Llama Community License | safetensors + GGUF |
-
-La diferenciación clave de Jugurtha-2-9B es el soporte del kabyle, ausente en los modelos generales anteriores; a cambio, no hay datos públicos de rendimiento que permitan compararlo en benchmarks estándar, y su longitud de contexto no está documentada.
+No disponible. La informacion proporcionada no incluye modelos comparables de parametros y cobertura linguistica similares, ni datos de rendimiento para establecer comparativas.
 
 ## Limitaciones y advertencias
-
-- No hay benchmarks publicados: la calidad real en kabyle, francés e inglés no puede verificarse con datos objetivos; conviene evaluarlo internamente antes de uso en producción.
-- Riesgo de alucinación elevado en kabyle: en lenguas de bajos recursos los LLM tienden a mezclar idiomas o generar formas gramaticalmente incorrectas; no hay estudios que cuantifiquen este problema para este modelo.
-- Longitud de contexto no documentada: no se puede planificar el uso en tareas de documentos largos sin pruebas previas.
-- La mención de capacidades de visión no está detallada; los ficheros mmproj, si existen, están en el repositorio estático y su funcionamiento no está documentado.
-- Licencia Apache 2.0 en el repositorio de cuantización, sin restricciones comerciales conocidas; no obstante, la licencia efectiva del modelo base debería verificarse en agbalu/Jugurtha-2-9B.
-- Las cuantizaciones por debajo de Q4 (Q2_K, IQ3) degradan apreciablemente la calidad, especialmente en idiomas minoritarios con tokenizaciones menos eficientes; se recomienda Q4_K_M o superior.
-- Las etiquetas de razonamiento/thinking no vienen acompañadas de instrucciones de uso del modo thinking; el formato de prompt correcto es desconocido desde esta documentación.
+- Sesgos conocidos: no documentados. Al estar afinado sobre un corpus de bajos recursos para cabileño, cabe esperar variabilidad entre dialectos y registros, pero no hay evaluaciones publicadas.
+- Riesgo de alucinacion: no cuantificado. Como todo modelo generativo sin evaluacion factual publicada, puede producir contenido plausible pero incorrecto, especialmente en kabileño, donde los datos de entrenamiento son escasos.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible; se desaconsejan cargas que asuman ventanas largas sin verificacion empirica. Los idiomas soportados son kab, en y fr; fuera de estos el comportamiento no esta garantizado.
+- Restricciones de licencia: la licencia es agbalu-community-model-1.0 ("other"), con enlace a LICENSE-MODEL en el repositorio base. No se dispone del texto de la licencia en la informacion proporcionada, por lo que debe revisarse antes de cualquier uso comercial, y en particular de la redistribucion de cuantizaciones o del uso en productos derivados.
+- Caveats para produccion: la cuantizacion introduce perdida de calidad frente al modelo completo; las variantes Q2 y Q3 (Ollama/Q3_K_S, IQ2_*) degradan notablemente la fidelidad y no se recomiendan para tareas donde el matiz linguistico importe. La model card advierte que es un "vision model" y remite a mmproj en el repositorio estatico; si se requiere vision, hay que verificar que existan dichos archivos, porque no se confirma en los metadatos revisados.
+- No hay evaluaciones publicadas de rendimiento ni de seguridad, por lo que conviene realizar una evaluacion propia del dominio antes de desplegar.
 
 ## Enlaces
-
-- Repositorio de cuantizaciones imatrix: https://huggingface.co/mradermacher/Jugurtha-2-9B-i1-GGUF
-- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Jugurtha-2-9B-GGUF
+- Hugging Face (repositorio i1-GGUF): https://huggingface.co/mradermacher/Jugurtha-2-9B-i1-GGUF
 - Modelo base: https://huggingface.co/agbalu/Jugurtha-2-9B
-- Página de descarga resumida: https://hf.tst.eu/model#Jugurtha-2-9B-i1-GGUF
-- FAQ y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (referenciada en la model card): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas de Artefact2 sobre cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa de mradermacher: https://www.nethype.de/
+- Licencia del modelo base: https://huggingface.co/agbalu/Jugurtha-2-9B/resolve/main/LICENSE-MODEL
+- Cuantizaciones estaticas (repositorio GGUF): https://huggingface.co/mradermacher/Jugurtha-2-9B-GGUF
+- Pagina de descargas de cuantizaciones: https://hf.tst.eu/model#Jugurtha-2-9B-i1-GGUF
+- FAQ / peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Comparativa de cuantizaciones (grafica de ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- README de referencia sobre GGUF de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- nethype GmbH (infraestructura empleada en la cuantizacion): https://www.nethype.de/

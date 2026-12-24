@@ -2,98 +2,98 @@
 
 ## Resumen
 
-YURIS-ZS es una receta de inferencia zero-shot publicada por ONYULTEA que produce decisiones estructuradas a partir de modelos open-weight sin entrenar ni modificar ninguno de ellos. No es un checkpoint: el repositorio no contiene pesos, sino la descripcion del procedimiento, las predicciones y la configuracion de evaluacion. El sistema responde tres tipos de decision —`choice` (elegir una opcion con distribucion de probabilidad completa), `noul` (si/no con probabilidad) y `score` (escala graduada con distribucion)— con el formato de una peticion System One.
+YURIS-ZS es una receta de inferencia en dos modelos publicada por ONYULTEA, no un checkpoint con pesos. Combina un modelo de decisión open-weight de 31B (chinhnc/Quyet-1.0-Large en cuantización NF4 de 4 bits) al que se le aplica un adaptador LoRA entrenado por ONYULTEA, con un modelo de decisión open-weight de 9B (mukaddamzaid/amos-1-medium en bf16) usado tal cual se publica. La decisión final se obtiene promediando las distribuciones de probabilidad de ambos componentes con pesos iguales.
 
-La receta combina dos modelos: chinhnc/Quyet-1.0-Large (31B, GGUF IQ4_XS) y mukaddamzaid/amos-1-medium (9B, bf16). Cada decision se puntua como la media aritmetica de dos vectores de log-probabilidad leidos en el marcador de respuesta, sin generacion de texto. Sobre el split `test` del dataset LocalLLaMA/typed-decisions (400 casos, 2.000 decisiones) obtiene una precision de 0,8155, por encima de los dos componentes por separado (0,7955 y 0,7570). Es relevante como ejemplo de ensemble zero-shot con probabilidades calibradas y como referencia metodologica para evaluar decisiones estructuradas con modelos abiertos.
+El modelo resuelve tres tipos de decisión en el formato de una petición "System One": `choice` (elegir una opción con distribución completa de probabilidad), `noul` (sí/no con probabilidad) y `score` (escala graduada con distribución completa). No genera texto: lee los logits de las letras de opción en una pasada forward por pregunta.
 
-## Especificaciones tecnicas
+Su relevancia radica en el enfoque: un ensemble calibrado de dos modelos de distinto tamaño (31B con adaptador + 9B) evaluado en el benchmark LocalLLaMA/typed-decisions, con predicciones y configuración públicas y un registro fechado de selección. La licencia es Apache 2.0 y los idiomas declarados son inglés y coreano.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo: receta de ensemble sobre dos modelos open-weight (31B y 9B) |
-| Parametros totales | No aplica como modelo unico; componentes de 31B y 9B |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | No disponible (el repositorio no contiene pesos; receta de ensemble sobre dos modelos de decisión) |
+| Parametros totales | Componente A: 31B; componente B: 9B; sin pesos propios en el repositorio |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Componente 31B en GGUF IQ4_XS; componente 9B en bf16 |
-| Idiomas soportados | Ingles (en) y coreano (ko) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No aplica: el repositorio no contiene pesos; los componentes se usan tal como se publican |
+| Tipos de cuantizacion | Componente A en NF4 (4 bits); componente B en bf16 |
+| Idiomas soportados | Inglés (en) y coreano (ko) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible: el repositorio no contiene pesos; los componentes se cargan desde chinhnc/Quyet-1.0-Large y mukaddamzaid/amos-1-medium |
 
 ## Arquitectura y entrenamiento
 
-YURIS-ZS no entrena ni ajusta ningun modelo. El procedimiento consta de cuatro pasos: (1) dos lecturas, una por componente, mediante la log-probabilidad del marcador de respuesta en una unica pasada por pregunta, sin generacion; para preguntas `choice`, el componente de 31B responde una vez por cada reordenacion ciclica de las opciones (hasta cuatro) y las probabilidades se rotan de vuelta y se promedian; (2) fusion de igual peso, promediando los dos vectores de log-probabilidad sin correccion de prior, sin eliminacion de media de grupo y sin compuerta; (3) regla de decision consciente de empates, que intercambia las dos probabilidades superiores cuando su diferencia en log es inferior a 0,05 nats y la segunda es la opcion anterior; (4) temperatura de salida constante de 1,333 multiplicada por el numero de componentes, que no altera la respuesta.
+YURIS-ZS no tiene arquitectura propia: es una receta que lee los logits de las letras de opción del componente A (31B, cuantización NF4, con adaptador LoRA) usando el prompt de decisión publicado por el modelo base y sus temperaturas por tipo (choice 1.3007, noul 1.4957, score 1.3159); para preguntas `choice` se leen todas las reordenaciones cíclicas de las opciones, se rotan las log-probabilidades hacia atrás y se promedian. El componente B (9B, bf16) se lee con su readout de servicio publicado sin temperatura, y para `choice` se leen cuatro órdenes rotados y se promedian. La salida es el promedio de pesos iguales `p = (p_A + p_B) / 2`, con temperatura de salida 1, sin regla de desempate, sin pesos por tipo, sin corrección de prior y sin gate.
 
-El unico hiperparametro ajustado sobre datos es el margen de desempate (0,05 nats), seleccionado sobre el split `train` (1.200 casos, 6.000 decisiones) con la regla de referencia a partir de una rejilla fijada de antemano. No hay pesos de fusion ajustados. El autor declara que esta variante se encontro con un diagnostico que uso etiquetas de `test` y que es la mejor de las candidatas listadas en `CANDIDATES.md` por precision en `test`, por lo que los ultimos digitos deben leerse con cautela de seleccion. El calculo total del split requirio unos 40 minutos de GPU en una RTX 3090 (24 GB): unos 30 minutos para el componente de 31B incluyendo las rotaciones de opciones y unos 5 minutos para el de 9B.
+El adaptador del componente A se entrenó en tres etapas con 69.496 decisiones usando splits públicos de train/dev de datasets coreanos (KMMLU, SQuARe, KoBEST HellaSwag, MIRACL, NoMIRACL, RTP-LX) y conjuntos de decisión internos en coreano. No se incluyó ningún dato de Typed Decisions en el entrenamiento. La escala del adaptador (0,25) se eligió en el split `train` completo (6.000 decisiones); las rotaciones del componente B y la regla de promediado (probabilidades, no log-probabilidades) se eligieron sobre datos de validación held-out no usados en entrenamiento (1.500 decisiones del corpus público Bekko). El autor declara que el par de modelos no se eligió independientemente del split `test`, por lo que no considera esta variante elegible para las tablas clasificadas del benchmark.
 
 ## Capacidades
 
-- Clasificacion zero-shot con tres tipos de decision: `choice`, `noul` y `score`.
-- Salida de distribuciones de probabilidad calibradas (se reportan Brier y ECE).
-- Ensemble de dos modelos open-weight sin ajuste de pesos de fusion.
-- Rotacion de opciones para reducir sesgo de posicion en preguntas `choice`.
-- Regla de desempate consciente de empates en etiquetas derivadas de votos de profesores.
-- Idiomas: ingles y coreano.
-- No incluye generacion de texto libre, tool calling, capacidades de agente, vision ni audio.
+- Clasificación zero-shot en tres tipos de decisión: `choice` (distribución completa sobre opciones), `noul` (sí/no con probabilidad) y `score` (escala graduada con distribución completa).
+- Probabilidades calibradas mediante promediado de dos modelos de distinto tamaño y lecturas con rotaciones de opciones.
+- No genera texto: la salida es una decisión con vector de probabilidades obtenido directamente de los logits.
+- Multilingüe limitado a inglés y coreano según los metadatos del repositorio.
+- Sin soporte declarado de tool calling, agentes ni razonamiento multi-paso.
+- Sin capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Clasificacion de documentos en categorias predefinidas: el sistema devuelve una distribucion completa sobre las opciones, lo que permite umbralar por confianza y derivar a revision humana los casos con entropia alta.
-- Moderacion de contenido con decision binaria (`noul`): la probabilidad asociada permite fijar un umbral operativo ajustable sin reentrenar el modelo.
-- Enrutamiento de tickets de soporte: la decision `choice` selecciona la cola o el equipo destinatario y la distribucion sirve para detectar casos ambiguos.
-- Evaluacion de calidad en escala graduada (`score`): util para puntuar respuestas o productos con una distribucion sobre los niveles y no solo una etiqueta.
-- Anotacion asistida en conjuntos de datos: las probabilidades calibradas permiten priorizar ejemplos para revision y estimar el acuerdo con anotadores humanos.
-- Investigacion en calibracion y ensembles zero-shot: la receta, la configuracion y las predicciones publicadas sirven como referencia reproducible para comparar metodos de fusion de log-probabilidades.
-- Filtrado previo en pipelines de datos en ingles y coreano: descartar o priorizar muestras antes de etapas mas costosas de procesamiento.
+- Clasificación de encuestas y formularios: el modelo puede asignar probabilidades a opciones cerradas (`choice`) o a escalas graduadas (`score`), lo que permite ponderar respuestas y detectar incertidumbre en lugar de forzar una etiqueta única.
+- Enrutamiento de tickets en soporte: para decisiones sí/no (`noul`) como "escalar a humano" o "requiere revisión", el modelo devuelve una probabilidad que se puede usar como umbral configurable en el pipeline.
+- Moderación de contenido binaria: la salida `noul` con probabilidad calibrada permite ajustar el umbral de bloqueo según el riesgo aceptado, con la incertidumbre explícita en la decisión.
+- Evaluación automática de calidad: usando `score` con distribución completa se pueden puntuar respuestas o documentos en una escala graduada y analizar la dispersión de la decisión.
+- Filtrado de candidatos en pipelines de datos: para conjuntos con preguntas de elección entre opciones, el promediado de rotaciones cíclicas reduce la sensibilidad al orden de las opciones, lo cual es útil cuando el orden no es informativo.
+- Investigación en calibración y ensembles: las predicciones, la configuración y el registro de selección son públicos, lo que permite reproducir la receta y comparar métricas de calibración (ECE, Brier, KL) entre variantes.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre LocalLLaMA/typed-decisions, split `test` (400 casos, 2.000 decisiones), autoevaluados con una reimplementacion de la regla de referencia del benchmark (argmax del primer maximo, ECE con 10 bins de igual anchura):
+Resultados en LocalLLaMA/typed-decisions, split `test` (400 casos, 2.000 decisiones):
 
-| Metrica | YURIS-ZS | Componente 31B | Componente 9B |
-|---|---|---|---|
-| Precision | 0,8155 (1.631/2.000) | 0,7955 | 0,7570 |
-| KL respecto a gold | 0,1249 | No disponible | No disponible |
-| Brier | 0,0605 | No disponible | No disponible |
-| ECE (10 bins) | 0,1148 | No disponible | No disponible |
+| Version | Accuracy | KL from gold | Brier | ECE (10-bin) | Estado |
+|---|---|---|---|---|---|
+| Dos modelos tal cual, con regla de desempate (2026-12-08) | 0.8155 (1.631/2.000) | 0.1249 | 0.0605 | 0.1148 | Autoinformado en el fichero de score; no elegible para tablas clasificadas |
+| Ensemble con adaptador, sin regla de desempate (2026-12-17) | 0.8070 (1.614/2.000) | 0.1195 | 0.0614 | 0.1043 | Versión defendida por el autor; enviada para re-score (#114) |
 
-Desglose por tipo de decision:
+Por tipo de decisión (versión sin desempate): `choice` 0.7850 (471/600), `noul` 0.8683 (521/600), `score` 0.7775 (622/800). Primeros / últimos 200 casos: 0.7850 / 0.8290. Todas las decisiones fueron respondidas, sin errores.
 
-| Tipo | Precision |
-|---|---|
-| `choice` | 0,7933 (476/600) |
-| `noul` | 0,8783 (527/600) |
-| `score` | 0,7850 (628/800) |
+Como referencia, el componente A solo, con el mismo readout, obtiene 0.7955 (1.591/2.000); el autor del componente B declara 0.7645 para su modelo en este split.
 
-Todas las decisiones fueron respondidas, sin errores. Una version anterior de la receta obtuvo 0,7970 y fue enviada a rescore de los mantenedores el 2026-12-06 (discusion #93 del dataset); las predicciones actualizadas se enviaron a la misma discusion.
+Cómputo: una RTX 3090 (24 GB), unos 30 minutos de tiempo de GPU para todo el split (componente A unos 25 minutos incluyendo rotaciones de opciones; componente B unos 5 minutos); cifra de lote offline, no de latencia por petición. Autoevaluado con una reimplementación de la regla de referencia del benchmark (argmax de primer máximo, 10 bins de igual anchura para ECE). Re-score de los mantenedores del benchmark: no disponible todavía para esta versión.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el componente de 31B en GGUF IQ4_XS requiere aproximadamente 17-19 GB; el componente de 9B en bf16 requiere aproximadamente 18 GB. Ejecutados secuencialmente, el pico es el del componente mayor.
-- GPU recomendadas: RTX 3090 (24 GB) es la configuracion usada por el autor; tambien cabe en RTX 4090 (24 GB), A6000 (48 GB), A100 (40/80 GB) y H100.
-- GPU de consumo: si, en tarjetas de 24 GB o mas; en tarjetas de 16 GB habria que cuantizar el componente de 9B o reducir el de 31B a una cuantizacion menor.
-- Opciones de despliegue: llama.cpp u Ollama para el componente GGUF; vLLM o TGI para el componente bf16. La receta requiere acceso a log-probabilidades del marcador de respuesta, por lo que el servidor debe exponer logprobs.
-- Latencia y throughput: no disponible por peticion. Como referencia, el split completo (400 casos, 2.000 decisiones) tardo unos 40 minutos en una RTX 3090 en modo batch offline, incluyendo hasta cuatro pasadas del componente de 31B por pregunta `choice`.
+- VRAM estimada para inferencia: no disponible de forma explícita en la documentación; la medición del autor usa una única RTX 3090 de 24 GB para ejecutar ambos componentes (31B en NF4 y 9B en bf16).
+- GPU recomendadas: RTX 3090 (24 GB) verificada por el autor como suficiente para la receta completa; no se han publicado pruebas en A100, H100 u otras.
+- Cabe en GPU consumer: sí, al menos en RTX 3090 con 24 GB según la cifra de cómputo publicada.
+- Opciones de despliegue: no disponible; el repositorio no contiene pesos ni scripts de servicio publicados en la información disponible.
+- Latencia y throughput: no disponible por petición; solo se publica el tiempo total de lote offline para el split `test` (unos 30 minutos en una RTX 3090).
 
 ## Comparativa con modelos similares
 
-No disponible. YURIS-ZS no es un modelo con checkpoint propio, sino una receta de ensemble sobre dos modelos concretos; no se han publicado en la informacion disponible comparativas con otras recetas zero-shot ni con modelos de clasificacion zero-shot de referencia.
+| Modelo | Parámetros | Contexto | Resultado en split `test` | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YURIS-ZS (ensemble, sin desempate) | 31B + 9B (receta) | No disponible | Accuracy 0.8070; ECE 0.1043 | Apache 2.0 | Receta pública sin pesos; predicciones y configuración publicadas |
+| Componente A solo (Quyet-1.0-Large + adaptador ONYULTEA) | 31B en NF4 | No disponible | Accuracy 0.7955 | No disponible en la información | Adaptador y readout en onyul-ai/YURIS-Decision |
+| Componente B (amos-1-medium) | 9B en bf16 | No disponible | Accuracy 0.7645 (declarado por su autor) | No disponible en la información | Publicado en mukaddamzaid/amos-1-medium |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni codigo ni prompts: solo la descripcion del procedimiento, las predicciones y la configuracion. La receta no es directamente reproducible sin reimplementar el pipeline.
-- El margen de desempate (0,05 nats) se ajusto sobre `train`, pero la variante publicada se selecciono usando etiquetas de `test` entre varias candidatas, por lo que la precision reportada puede estar optimistamente sesgada.
-- La evaluacion es autoevaluada con una reimplementacion de la regla del benchmark; el rescore de los mantenedores estaba pendiente en el momento de la publicacion.
-- El ECE de 0,1148 indica calibracion imperfecta: las probabilidades no deben usarse como confianza exacta sin recalibracion posterior.
-- Cobertura linguistica limitada a ingles y coreano.
-- Depende de la disponibilidad y de las condiciones de uso de dos modelos de terceros (chinhnc/Quyet-1.0-Large y mukaddamzaid/amos-1-medium), ambos Apache-2.0 segun el autor; la relacion de cada componente con el benchmark es la que declaren sus autores.
-- No apto para generacion de texto, razonamiento multi-paso, tool calling ni tareas de agente.
-- El rendimiento por tipo de decision es desigual: `noul` (0,8783) supera claramente a `choice` (0,7933) y `score` (0,7850).
+- El repositorio no contiene pesos: es una receta que depende de dos modelos externos; su disponibilidad y licencias son las de esos repositorios, no las de este.
+- El autor reconoce que el par de modelos no se eligió independientemente del split `test`: un run anterior ya había puntuado al componente 9B con el modelo base sin modificar sobre el `test` completo, por lo que no considera esta variante elegible para las tablas clasificadas del benchmark.
+- Dos intentos registrados adicionales sobre la misma configuración puntuaron 0.8025 y 0.7960, así que los últimos dígitos de 0.8070 deben leerse como el mejor de tres.
+- La primera versión (0.8155) usaba una regla de desempate dependiente de la convención de primer máximo del scorer de referencia; el autor no la defiende.
+- La evaluación es autoinformada con una reimplementación de la regla de referencia; el re-score de los mantenedores no está completado para la versión sin desempate.
+- Los datos de entrenamiento del modelo base del componente A y de los componentes de B no están divulgados por sus autores y no se han podido verificar.
+- Idiomas limitados a inglés y coreano; el adaptador se entrenó principalmente con datos coreanos y su retención en inglés se midió en tres conjuntos según la model card.
+- El modelo no genera texto ni razona de forma multi-paso: solo emite decisiones con distribuciones de probabilidad; no es apto para tareas generativas.
+- Riesgo de alucinación no aplica en el mismo sentido que en modelos generativos, pero sí existe riesgo de calibración deficiente: ECE de 0.1043 a 0.1148 según la variante, y Brier de 0.0605 a 0.0614.
+- Sin datos de benchmarks en contextos largos, hardware distinto de una RTX 3090 ni latencias por petición.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ONYULTEA/YURIS-ZS
-- Dataset de resultados publicos: https://huggingface.co/datasets/ONYULTEA/yuris-zs-typed-decisions
-- Dataset de evaluacion: LocalLLaMA/typed-decisions (discusion #93 para el rescore)
+- Adaptador y readout del componente A: https://huggingface.co/onyul-ai/YURIS-Decision
+- Modelo base del componente A: https://huggingface.co/chinhnc/Quyet-1.0-Large
+- Componente B: https://huggingface.co/mukaddamzaid/amos-1-medium
 - Sitio del autor: https://onyultea.kr
-- Componente 31B: chinhnc/Quyet-1.0-Large
-- Componente 9B: mukaddamzaid/amos-1-medium
+- Dataset de evaluación: LocalLLaMA/typed-decisions (referenciado en los metadatos; sin URL directa disponible en la información)

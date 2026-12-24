@@ -2,108 +2,107 @@
 
 ## Resumen
 
-`film-dust` (pack `r8-rgb-syn`, v2) es un modelo de segmentacion de imagen en formato ONNX desarrollado por wgradkowski que detecta polvo, suciedad y pelos en negativos de pelicula escaneados, tanto monocromos como en color, trabajando unicamente sobre la muestra visible. Resuelve un problema clasico de la digitalizacion analogica: la deteccion tradicional mediante plano infrarrojo (ICE) no esta disponible en pelicula B/N de plata ni en escaneos de color sin esa opcion.
+`film-dust` es un modelo de segmentación de imagen en formato ONNX desarrollado por el usuario de Hugging Face `wgradkowski`, diseñado para detectar polvo, pelusa y rayas en escaneos de negativos de película tanto monocromos como en color. Lo relevante es que realiza la detección a partir de las muestras lineales visibles, sin necesidad de un plano infrarrojo: algo que el film blanco y negro de plata tradicional no puede ofrecer y que los escaneos en color sin ICE no tienen.
 
-El modelo es una U-Net de 3 canales con profundidad 4 y anchura base 16, con una capa log-oponente integrada en el grafo que transforma RGB lineal en `[L, log R - log G, log B - log G]`. El resultado es un mapa de confianza por pixel en `[0, 1]` a resolucion completa, sin inpainting. El pack pesa 7.862.302 bytes y esta pensado para el CLI/biblioteca Rust `gradusnikov/film-dust` v0.2.0 y para RAWmakase.
+Técnicamente es una U-Net pequeña que procesa la imagen por teselas mediante ONNX Runtime, aplicando después un filtro de contraste que conserva únicamente las detecciones que destacan respecto al grano de la película. El paquete de modelo recomendado (`r35-balanced-v8`) reduce las falsas alarmas en negativos en color y conserva el decodificador monocromo de la versión anterior.
 
-Su relevancia actual radica en que ofrece deteccion de defectos sin plano IR con una tasa de falsos positivos ordenes de magnitud inferior a un baseline clasico de diferencia de gaussianas (7,2 frente a 889 falsos por megapixel en HP5), a costa de una recall mas moderada, y con un flujo de trabajo que exige confirmacion humana.
+Junto al modelo, el proyecto distribuye una herramienta de línea de comandos escrita en Rust que lee TIFF y DNG de SilverFast de forma nativa, sin dependencias de Python, y que produce un mapa de confianza, una máscara de detección, un overlay y metadatos de procedencia. No repara las imágenes: solo detecta y sugiere.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | U-Net de 3 canales, profundidad 4, anchura base 16, capa log-oponente en grafo, salida sigmoide |
-| Parametros totales | no disponible (peso ONNX de 7.862.302 bytes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; procesa mosaicos de 512 x 512 px con solape de 64 px) |
-| Tipos de cuantizacion | no disponible (se distribuye un unico `model.onnx`, opset 17) |
-| Idiomas soportados | no aplica (modelo de imagen) |
+| Arquitectura | U-Net convolucional pequeña, ejecutada tesela a tesela mediante ONNX Runtime |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; procesado por teselas sobre imágenes de escaneo 16 bits) |
+| Tipos de cuantización | no disponible (pesos ONNX; no se documentan cuantizaciones alternativas) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17), empaquetado como pack `rawmakase-film-dust-pack` v1 (`dust-model.json` + `model.onnx` + `SHA256SUMS`) |
+| Formato de pesos | ONNX (`model.onnx` acompañado de `dust-model.json` y fichero de checksums `SHA256SUMS`) |
+
+| Otros parámetros | Valor |
+|---|---|
+| Pipeline declarado | image-segmentation |
+| Entradas admitidas | Intensidad lineal `H×W` (monocromo) o RGB lineal `H×W×3` |
+| Rango de entrada | uint16 en archivos; `npy` float32 en `run-tensor` |
+| Salida del modelo | Mapa de confianza float (uint16 × 65535 en `confidence.tif`, float32 con `--float`) |
+| Salida tras filtro | Máscara binaria uint8 (0/255 en `mask.tif`, 0/1 en `filter-tensor`) |
+| Punto de operación por defecto | `threshold 0.5`, `min-contrast 4.0` |
+| Runtime requerido | ONNX Runtime 1.23.2 |
+| Herramienta cliente | CLI en Rust, Rust 1.93 o superior |
+| Tamaño del repositorio | 0,1 GB |
+| Revisiones disponibles | `v0.8.0` como recomendada; versiones anteriores citadas: `v6`, `v7` (`r26-dual-v7`) |
 
 ## Arquitectura y entrenamiento
 
-La red es una U-Net de 3 canales con profundidad 4 y anchura base 16. La entrada es `[N, 3, H, W]` float32 en RGB lineal (transmision de negativo, `scanner-rgb-transmission` v1; los monocromos se replican a `[I, I, I]`). Antes de la red, una capa integrada transforma RGB lineal a `[L, log R - log G, log B - log G]`, de modo que el polvo opaco aparece como un desplazamiento en `L` con croma local plano y la mascara naranja de un negativo de color se convierte en un desplazamiento de croma constante. La salida es `[N, 1, H, W]` float32 con probabilidad de defecto por pixel en `[0, 1]`. La inferencia se hace por mosaicos de 512 x 512 px con solape de 64 px, bordes reflejados y mezcla con rampa lineal.
+El modelo es una U-Net pequeña que se ejecuta de forma teselada (tile by tile) sobre las muestras lineales del escaneo mediante ONNX Runtime. La red produce un mapa de confianza por píxel, al que se aplica posteriormente un filtro de contraste que descarta las detecciones cuya intensidad no destaca frente al grano de la película, con un umbral configurable (`--min-contrast`, por defecto 4.0) o desactivable (`--no-filter`).
 
-El entrenamiento se realizo exclusivamente con pares sinteticos, sin escaneos reales con su polvo real. El modelo se inicializo desde `r4-mixed` (canal de log-luma copiado, croma a cero) y se entrenaron 3.500 pasos (`best.pt`) con 4 x 2.000 pares sinteticos balanceados de monocromo y color, a escalas de escaner y de camara, con aumentos `channel_exposure`, `chroma_dropout` y `channel_permute`. El 70 % de las formas de defecto procede de FILM-AA (Ivanova, Williamson y Henderson, Eurographics 2023, doi:10.1111/cgf.14749).
+El proyecto separa explícitamente el modelo de la lógica de negocio: `run-tensor` ejecuta la red sobre un `.npy` y `filter-tensor` aplica el punto de operación a un mapa de confianza y a la intensidad de origen, lo que permite reproducir el comportamiento de `predict` y realizar pruebas de paridad. No se documenta en la información disponible el número de tokens, píxeles o imágenes de entrenamiento, la composición del conjunto de datos ni si se empleó RLHF o DPO, algo que además no aplica a un modelo de segmentación. Sí se indica que el decodificador monocromo de la versión v7 se mantiene en la v8 y que la v8 reduce las falsas alarmas en negativos en color.
 
-El punto de operacion por defecto aplica confianza >= 0,5, componentes conexos de 8 vecinos y conserva un componente solo si su pixel mas oscuro queda al menos 4,0 desviaciones locales de grano por debajo de su mediana de fondo en 15 x 15 (`min_contrast = 4.0`, sobre intensidad de escaner de 1 canal).
+Una innovación destacable del empaquetado es el contrato de modelo: la red se verifica por tamaño y SHA-256 contra su manifiesto antes de cargarse, y el contrato del paquete es compartido con RAWmakase (`pch/rawmakase`). Además, el contrato de entrada es estricto: solo se aceptan escaneos de SilverFast en TIFF (primera página RGB o gris de 16 bits) o DNG con `LinearRaw` sin comprimir de 16 bits, sin perfil ICC, con etiqueta de software SilverFast y propiedades XMP `LSI/` como `HDRScan="Yes"` y `Gamma="1"`.
 
 ## Capacidades
 
-- Deteccion de polvo, suciedad y pelos en negativos de pelicula monocromos y en color a partir de la muestra visible, sin plano infrarrojo.
-- Segmentacion densa por pixel: genera un mapa de confianza a resolucion completa en `[0, 1]`.
-- Procesamiento por mosaicos con solape y mezcla, lo que permite aplicarlo a escaneos de alta resolucion.
-- Inferencia en CPU con ONNX Runtime 1.23.2; no requiere GPU.
-- Integracion como CLI o biblioteca Rust (`film-dust`) y en RAWmakase.
-- Paridad numerica verificada: inferencia por mosaicos bit-identica entre `film-dust` y la salida nativa de ONNX Runtime en RAWmakase, y coincidencia con PyTorch dentro de 2,97 x 10^-5 de diferencia absoluta maxima con 0 cambios de umbral.
-- No realiza inpainting ni reparacion: solo sugiere detecciones para previsualizar y confirmar.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades multilingues o de audio.
+- Detección de polvo, pelusa y fibras (incluidas pelusas grandes y fibras con forma de bolas de pelo, sin producir "donuts" huecos) sobre escaneos de negativos monocromos y en color.
+- Detección de rayas largas de transporte y de emulsión.
+- Funciona sin plano infrarrojo, por lo que es aplicable a film blanco y negro de plata y a escaneos en color carentes de ICE.
+- Procesado teselado de imágenes de alta resolución, con mapa de confianza a resolución completa.
+- Filtrado por contraste para discriminar defectos reales frente al grano de la película.
+- Soporte de punto de operación configurable (`--threshold`, `--min-contrast`, `--no-filter`) y de número de hilos (`--threads`).
+- Lectura nativa de TIFF y DNG de SilverFast; no modifica ni repara la imagen, solo genera máscaras y sugerencias.
+- Trazabilidad completa: `provenance.json` con SHA-256 de entrada y salidas, hechos del escaneo, modelo, versión, manifiesto, teselado, punto de operación, componentes encontrados, conservados y descartados, librería de runtime y tiempos.
+- Escritura atómica de salidas (escritura en archivo temporal, sincronización y renombrado), de modo que una ejecución interrumpida no deja salidas truncadas.
+- Comandos de inspección (`inspect`) que emiten una línea JSON por archivo con tamaño, canales, bits, orientación, hechos declarados y si el archivo cumple el contrato de entrada.
 
 ## Casos de uso
 
-- Digitalizacion de archivo fotografico en B/N: escanear negativos de plata con SilverFast u otro escaner sin ICE y usar el modelo para localizar polvo y pelos antes de la limpieza manual, aprovechando que funciona sin plano infrarrojo.
-- Flujo RAWmakase: integrar el pack en el pipeline de revelado de negativos para generar una capa de sugerencias de defectos sobre la imagen lineal 16 bits y permitir al usuario excluir reparaciones.
-- Previsualizacion interactiva en escritorio: el CLI `film-dust predict` produce mapas de confianza a resolucion completa en CPU, adecuado para un flujo de revision humana donde el fotografo confirma cada componente detectado.
-- Control de calidad por lotes: procesar rollos completos y contar componentes detectados por megapixel para decidir que fotogramas requieren limpieza manual o reescaneo, usando el umbral de contraste 4,0 como filtro de grano.
-- Limpieza de negativos de color sin ICE: aplicar el modelo a escaneos de camara de negativos en color (validado de forma preliminar en Kodak Gold 200) para detectar defectos que el escaner no marca por infrarrojos.
-- Herramientas de restauracion de imagen en Rust: reutilizar la biblioteca `film-dust` como componente de segmentacion dentro de una aplicacion mayor de restauracion, con ONNX Runtime como unica dependencia de inferencia.
-- Investigacion en sintesis de defectos: emplear el modelo y el esquema de datos sinteticos con formas de FILM-AA como referencia para entrenar o evaluar detectores de defectos en pelicula.
+- Digitalización de archivos fotográficos en blanco y negro: escaneos de film de plata sin plano infrarrojo pueden pasarse por `film-dust predict` para obtener `mask.tif` y `overlay.png` que guíen la limpieza manual o automática en el editor de retoque.
+- Flujos de trabajo con SilverFast: al aceptar TIFF y DNG de SilverFast con contrato verificado, la herramienta se integra directamente en el pipeline de escaneo sin conversiones intermedias.
+- Control de calidad de laboratorio de escaneo: el comando `inspect` valida en lote si cada archivo cumple el contrato (bits, orientación, XMP, ausencia de ICC) y devuelve los motivos cuando no lo cumple, útil para auditar remesas de escaneos antes del procesado.
+- Automatización de limpieza con revisión humana: el overlay greyscale con detecciones en rojo (lado largo máximo de 2048 px) permite revisar sugerencias antes de aplicar el "healing", algo recomendado especialmente en bordes.
+- Reproducibilidad y auditoría de archivo: el `provenance.json` registra SHA-256 de entrada y salida, versión del modelo, manifiesto y tiempos, lo que permite reconstruir qué se detectó, qué se conservó y qué se descartó en cada activo digitalizado.
+- Integración en herramientas de terceros: `run-tensor` y `filter-tensor` sobre `.npy` permiten embeber la red en otros pipelines (incluido RAWmakase, que comparte el contrato de paquete) y ejecutar pruebas de paridad frente a `predict`.
+- Procesado por lotes en entornos sin Python: la CLI en Rust con ONNX Runtime enlazado dinámicamente se puede desplegar en máquinas de escaneo con restricciones de dependencias.
 
 ## Benchmarks y rendimiento
 
-Metricas sobre escaneos reales privados anotados por humanos (228 regiones de validacion en 71 fotogramas Ilford HP5 Plus escaneados con SilverFast y 43 fotogramas de negativo digitalizados con camara; 254 componentes de defecto puntuados; 140 regiones de ojos pintadas):
-
-| Modelo | Recall HP5 | Falsos HP5 / MP | Recall camara | Falsos camara / MP | Ojos (/140) |
-|---|---|---|---|---|---|
-| v2 (`r8-rgb-syn`, 3 canales, contraste >= 4) | 0,672 | 7,2 | 0,782 | 20,7 | 11 (873 px) |
-| `r8-rgb-syn`, sin filtro | 0,721 | 10,7 | 0,798 | 27,2 | 16 (1.039 px) |
-| v1 (`r4-mixed`, 1 canal, contraste >= 4) | 0,672 | 9,6 | 0,782 | 22,9 | 11 (904 px) |
-| `r4-mixed`, sin filtro | 0,738 | 16,2 | 0,803 | 29,5 | 16 (1.166 px) |
-| Baseline diferencia de gaussianas | 0,885 | 889 | 0,446 | 894 | no disponible |
-
-Comprobacion exploratoria en color (11 fotogramas Kodak Gold 200 etiquetados por IR, retenidos en zero-shot, 178,15 MP, 48 defectos, mismo rollo; preliminar, no generaliza a multiple stock):
-
-| Modelo (contraste >= 4) | Recall de componentes | Componentes falsos / MP | FP px / MP |
-|---|---|---|---|
-| v2 (`r8-rgb-syn`, 3 canales) | 0,958 (46/48) | 84,6 | 2.749,7 |
-| v1 (`r4-mixed`, 1 canal) | 0,958 (46/48) | 95,2 | 3.161,4 |
-
-Paridad: inferencia por mosaicos bit-identica en los 5 casos de paridad (`512²`, `533 x 777`, `37 x 100`, `100 x 137` mono y un recorte real de Kodak Gold de `901 x 1203`) entre `film-dust` y RAWmakase, y coincidencia con PyTorch dentro de 2,97 x 10^-5 de diferencia absoluta maxima con 0 cambios de umbral.
+No se han publicado resultados de benchmarks en la información disponible. Las referencias de rendimiento que aparecen en la model card son ejemplos visuales (detección de rayas largas y de pelusas en v6 frente a v7, y escaneos reales de 35 mm no vistos durante el entrenamiento: Kodak Tri-X 400, Rollei Retro 400S, Kentmere Pan 200 y Kodak Gold 200), no métricas cuantitativas. La model card indica que `MODEL_CARD.md` del repositorio contiene mediciones, pero esas cifras no están incluidas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo se ha probado en CPU con ONNX Runtime 1.23.2 y un peso de 7.862.302 bytes.
-- GPU recomendadas: no disponible (no se documenta uso de GPU).
-- GPU de consumo: no aplica; el despliegue previsto es en CPU.
-- Despliegue: ONNX Runtime 1.23.2 (CPU), CLI/biblioteca Rust `gradusnikov/film-dust` v0.2.0 y RAWmakase. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio de pesos ocupa 0,1 GB y la inferencia se ejecuta por teselas, lo que acota la memoria por paso; aun así, el mapa de confianza a resolución completa y el filtrado posterior operan sobre toda la imagen y dominan el uso de memoria.
+- GPU recomendadas: no disponibles. El proyecto no declara requisitos de GPU; se ejecuta con ONNX Runtime 1.23.2, que permite ejecución en CPU y en GPU según la build del runtime.
+- Encaje en GPU de consumo: no confirmado en la información disponible; por el tamaño del paquete (0,1 GB) es plausible en GPU de consumo, pero no hay datos publicados.
+- Opciones de despliegue: binario `film-dust` en Rust con librería compartida de ONNX Runtime 1.23.2 (`--runtime`, variable `FILM_DUST_ORT_LIB` o `RAWMAKASE_ORT_LIB`, o librería junto al ejecutable o en `lib/`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. `provenance.json` incluye tiempos de ejecución por archivo, pero no se publican valores de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Contexto / entrada | Rendimiento | Licencia |
+| Modelo | Tipo | Enfoque | Requisito de IR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `film-dust` v2 (`r8-rgb-syn`) | U-Net 3 canales sobre RGB lineal, sin IR | no disponible (ONNX de 7,86 MB) | Mosaicos de 512 x 512 px | Recall 0,672 / 7,2 falsos por MP en HP5; 0,782 / 20,7 en camara | MIT |
-| `film-dust` v1 (`r4-mixed`) | U-Net 1 canal sobre intensidad de escaner | no disponible | Mosaicos de 512 x 512 px | Recall 0,672 / 9,6 falsos por MP en HP5; 0,782 / 22,9 en camara | MIT |
-| Baseline diferencia de gaussianas | Filtro clasico de deteccion de motas | no aplica | Imagen completa | Recall 0,885 / 889 falsos por MP en HP5; 0,446 / 894 en camara | no aplica |
+| film-dust (wgradkowski) | U-Net ONNX, segmentación | Detección de polvo y rayas en negativos mono y color | No | MIT | Hugging Face y GitHub Releases (v0.8.0) |
+| Soluciones ICE de escáner (Nikon/Fujifilm) | Propietario, embebido en hardware/software | Detección mediante plano infrarrojo | Sí | Propietaria | Solo con escáneres y software compatibles |
+| Algoritmos de detección de defectos en plugins de retoque (por ejemplo, filtros "despeckle" o "dust and scratches") | Heurísticos de procesado de imagen | Umbral y morfología sobre la imagen visible | No | Variable | Incluidos en suites de edición de imagen |
 
-No se dispone de datos de otros modelos de deteccion de polvo en pelicula en la informacion proporcionada.
+No se dispone de datos cuantitativos comparativos (parámetros, contexto o rendimiento) de estas alternativas en la información proporcionada; la comparación es cualitativa y se limita a enfoque, requisito de infrarrojo, licencia y canal de disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente con humano en el bucle: siguen apareciendo falsos positivos pequenos (grumos de grano, reflejos especulares, huecos de cielo entre follaje a contraluz); hay que previsualizar y permitir excluir reparaciones.
-- Requiere transmision lineal de negativo: la entrada debe ser un escaneo de negativo en transmision lineal de 16 bits a resolucion completa, sin codificacion gamma, perfil ICC, niveles automaticos ni inversion.
-- Cobertura de color preliminar: la validacion real en color se limita a un solo rollo Kodak Gold 200, por lo que no se puede afirmar generalizacion a multiples emulsiones.
-- Entrenamiento con una sola semilla y exclusivamente con datos sinteticos: no se ha entrenado con ningun escaneo real con su polvo real.
-- No realiza inpainting: las detecciones son sugerencias, no reparaciones automaticas silenciosas.
-- Dependencia de atribucion: el 70 % de las formas de defecto proviene de FILM-AA, con consideraciones de licencia detalladas en `THIRD_PARTY_LICENSES.md`.
-- Licencia MIT: permite uso comercial, pero debe conservarse el aviso de copyright y las atribuciones de terceros.
-- No hay datos de sesgos, idiomas ni contexto porque el modelo no opera sobre texto.
+- El modelo solo infiere: no repara ni modifica la imagen. Genera mapa de confianza, máscara, overlay y procedencia.
+- La versión recomendada `r35-balanced-v8` puede pasar por alto polvo fino; la propia model card recomienda revisar las sugerencias antes de aplicar el healing, en especial junto a los bordes.
+- El contrato de entrada es restrictivo: se rechazan archivos que no sean escaneos de SilverFast con las condiciones indicadas (TIFF de 16 bits RGB o gris, DNG `LinearRaw` sin comprimir, sin etiqueta de software SilverFast, con perfil ICC, con etiquetas de recorte o reescalado de niveles, o con propiedades XMP `LSI/` distintas). Los motivos de rechazo se listan en la salida de `inspect`.
+- Riesgo de falsos positivos y negativos inherente a la detección sobre grano de película; el filtro de contraste (`--min-contrast`) es el principal control, y desactivarlo (`--no-filter`) aumenta la sensibilidad a costa de detecciones espurias.
+- Sesgos conocidos: no disponibles. La model card menciona mejoras específicas para negativos en color en la versión v8, pero no se documentan sesgos por tipo de película, fabricante o condiciones de escaneo más allá de los ejemplos mostrados.
+- Licencia MIT: permite uso comercial y modificación con atribución y conservación del aviso de copyright. Si se redistribuye ONNX Runtime, deben incluirse su `LICENSE` y `ThirdPartyNotices.txt`.
+- En producción: fijar la revisión exacta del paquete (`v0.8.0`) y verificar `SHA256SUMS` antes de ejecutar, ya que la red se valida por tamaño y SHA-256 contra su manifiesto; usar los archivos de `provenance.json` para auditar cada lote.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wgradkowski/film-dust
-- Repositorio CLI/biblioteca Rust: https://github.com/gradusnikov/film-dust
-- RAWmakase: https://github.com/pch/rawmakase
-- Release v0.1.0 con el pack v1 `r4-mixed`: https://github.com/gradusnikov/film-dust/releases/tag/v0.1.0
-- Paper FILM-AA (Ivanova, Williamson y Henderson, Eurographics 2023): https://doi.org/10.1111/cgf.14749
+- Modelo en Hugging Face: https://huggingface.co/wgradkowski/film-dust
+- Revisión del paquete v0.8.0: https://huggingface.co/wgradkowski/film-dust/tree/v0.8.0
+- Releases del proyecto en GitHub (incluye v0.8.0, `r35-balanced-v8`): https://github.com/gradusnikov/film-dust/releases/tag/v0.8.0
+- Repositorio del proyecto: https://github.com/gradusnikov/film-dust
+- ONNX Runtime 1.23.2: https://github.com/microsoft/onnxruntime/releases/tag/v1.23.2
+- Model card ampliada referenciada en el README: `MODEL_CARD.md` dentro del repositorio del proyecto (no se incluye en la información disponible la URL directa)
+- Proyecto relacionado que comparte contrato de paquete: `pch/rawmakase` (referenciado en la model card; no se incluye en la información disponible la URL directa)

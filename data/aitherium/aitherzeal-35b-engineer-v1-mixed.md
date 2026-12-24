@@ -2,97 +2,99 @@
 
 ## Resumen
 
-AitherZeal-35B-Engineer-v1-Mixed es una cuantizacion de precision mixta en formato GGUF del modelo MoE Qwen/Qwen4-35B-A3B, publicada por Aitherium como "trunk" de codificacion de mayor precision dentro de su familia Tier 2. El modelo combina capas en Q4_K con capas intermedias en PTQ1_0 ternario (Hadamard-512), logrando un peso efectivo de 3.217 bpw para el bloque MoE y un total de 14.31 GiB en GPU, lo que permite ejecutarlo en una unica GPU de 24-32 GB (RTX 5090) o en una estacion de memoria unificada como DGX Spark GB10.
+AitherZeal-35B-Engineer-v1-Mixed es una distribucion GGUF de precision mixta basada en el modelo MoE Qwen/Qwen4-35B-A3B (etiquetado como "qwen4"), publicada por Aitherium. Su proposito es ofrecer un modelo orientado a programacion que quepa en una sola GPU de consumo o workstation, promoviendo las capas criticas para codigo a Q4_K mientras comprime el resto de capas medias a PTQ1_0 (Hadamard-512, 1,75 bpw), con una media efectiva de 3,217 bpw en el MoE y 14,31 GiB de pesos en GPU.
 
-El repositorio distribuye tres artefactos: el GGUF autocontenido (27.43 GiB, con Per-Layer Embeddings Q5_0 en RAM de host), un GGUF "body-only" (14.32 GiB) pensado para compartir sidecars PLE externos entre varios trunks, y un LoRA de tool-reach "mfl08-v2" de 25.3 MiB. Segun la model card, el modelo alcanza un 75.42% en el benchmark propietario AitherBench (345 tareas, 23 dimensiones) y 56.58 tok/s con 99.2 ms de TTFT en DGX Spark a batch=1.
+El repositorio incluye tres artefactos: un GGUF autocontenido de 29,46 GB (14,31 GiB de pesos en GPU mas embeddings por capa Q5_0 en RAM del host), un GGUF "body-only" de 14,32 GiB con 881 tensores para compartir sidecars PLE externos Q8_0/BF16, y un LoRA (mfl08-v2, 25,33 MiB, 13,97M parametros entrenables) que mejora el acceso a herramientas y suma +2,24 puntos en AitherBench (345 tareas, 23 dimensiones).
 
-Su relevancia actual reside en demostrar que un MoE de 35B puede servirse en hardware de escritorio con cuantizacion agresiva por capas y LoRAs de bajo rango no enrutados, sin renunciar a un rendimiento de codificacion competitivo segun las metricas del propio autor.
+Resulta relevante porque cuantiza un MoE de 35B con una mezcla agresiva de QAT y PTQ, manteniendo 40/40 capas en una GPU de 24-32 GB (RTX 5090) o un DGX Spark GB10, sin necesidad de infraestructura de centro de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4-35B-A3B), con modulos QSA y DeltaNet segun la descripcion del LoRA asociado |
-| Parametros totales | 35B (segun nombre del modelo base; recuento sin verificar) |
-| Parametros activos | 3B (indicado por el sufijo A3B del modelo base) |
-| Longitud de contexto | no disponible para este build (la model card menciona 1M de contexto para el modelo hermano v2-PTQ1_0-MoTE) |
-| Tipos de cuantizacion | GGUF mixto: Q4_K en 40 capas ffn_down_exps y 12 capas gate/up criticas; PTQ1_0 ternario (Hadamard-512, 1.75 bpw) en 28 capas intermedias; PLE en Q5_0; sidecars PLE externos Q8_0/BF16 |
-| Idiomas soportados | ingles (en) |
-| Licencia | orrl-1.0 (licencia "other", enlazada en LICENSE del repo) |
-| Formato de pesos | GGUF (autocontenido y body-only) + LoRA GGUF mfl08-v2 |
+| Arquitectura | MoE transformer, 40 capas de expertos (ffn_down_exps), combinacion QSA y DeltaNet segun el LoRA |
+| Parametros totales | 35B (nombre del modelo; desglose de activos no disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en esta ficha (el modelo hermano Orchestrator-v2 declara 1M; este no lo especifica) |
+| Tipos de cuantizacion | Q4_K (40 capas ffn_down_exps y 12 capas gate/up en L00-L03 y L32-L39), PTQ1_0 Hadamard-512 1,75 bpw (28 capas medias), Q5_0 para Per-Layer Embeddings embebidos, sidecars externos Q8_0/BF16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | orrl-1.0 (other) |
+| Formato de pesos | GGUF (self-contained y body-only) mas LoRA GGUF (mfl08-v2, attn_norm_only) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos de 35B parametros totales y 3B activos. Sobre esa base, Aitherium aplica una cuantizacion post-entrenamiento (PTQ) de precision mixta: promueve a Q4_K todas las capas ffn_down_exps y las capas gate/up de los bloques iniciales y finales (L00-L03 y L32-L39), consideradas criticas para tareas de codigo, mientras mantiene las 28 capas intermedias en PTQ1_0 ternario con transformada de Hadamard de tamano 512. El resultado es un peso efectivo de 3.217 bpw en el bloque MoE.
+El modelo es un MoE derivado de Qwen/Qwen4-35B-A3B cuantizado con una estrategia de precision mixta: se identifican las capas mas sensibles al rendimiento en codigo y se mantienen en Q4_K. En concreto, las 40 capas de down-projection de expertos y las 12 capas gate/up de las primeras y ultimas capas (L00-L03 y L32-L39). Las 28 capas intermedias se comprimen a PTQ1_0 con rotacion Hadamard-512 a 1,75 bpw, lo que da 3,217 bpw efectivos y 14,31 GiB de pesos en GPU.
 
-La model card menciona tambien componentes QAT (quantization-aware training) y LoRA, y describe el LoRA "mfl08-v2" como un adaptador no enrutado de tipo attn_norm_only con 100 pares (10x4 QSA + 30x2 DeltaNet) y 13.97M parametros entrenables, que no toca expertos enrutados y aporta +2.24 puntos en AitherBench. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El LoRA se asocia al paper arXiv:2612.17333 (Mini-Frontier-Lab).
+El LoRA incluido pertenece a la familia Mini-Frontier-Lab (arXiv:2612.17333) y aplica un adaptador attn_norm_only sobre 100 pares (10x4 QSA + 30x2 DeltaNet), con 13,97M parametros entrenables y 0 expertos enrutados. Segun el autor, aporta +2,24 puntos sobre AitherBench, equivalente a 6,2 veces el MDE. Los embeddings por capa (PLE) se gestionan como Q5_0 embebidos en el GGUF completo o como sidecar Q8_0/BF16 compartido en el GGUF body-only. Se mencionan tecnicas QAT, PTQ, LoRA y quantization repair (imatrix); no se detallan el volumen de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto en ingles, orientada a tareas de programacion ("coding" en los tags del repositorio).
-- Razonamiento multi-paso y resolucion de problemas tecnicos, segun las metricas de AitherBench (23 dimensiones, 345 items).
-- Soporte de tool calling / function calling mediante el LoRA "tool-reach" mfl08-v2, que segun el autor mejora el rendimiento en 2.24 puntos (6.2x MDE).
-- Capacidad de agentes con LoRAs intercambiables en caliente (hot-swap) segun la descripcion de la familia Aither.
-- Multilingue: no disponible; la model card solo declara ingles.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Vision: no disponible para este build (el modelo hermano v2-PTQ1_0-MoTE si la incluye).
-- MTP (multi-token prediction): no disponible para este build (el hermano v2 lo incluye).
+- Generacion de texto orientada a programacion e ingenieria.
+- Razonamiento multi-paso y resolucion de tareas de codigo (el autor reporta 75,42% en AitherBench de 345 tareas y 23 dimensiones con el LoRA).
+- Soporte de tool calling y "Tool-Reach" mediante el LoRA mfl08-v2 (acceso a herramientas y esquemas).
+- Capacidad multilingue limitada: la model card declara solo ingles (en).
+- Modo conversacional (pipeline text-generation).
+- Capacidad de cuantizacion mixta y despliegue en un solo dispositivo: no es una capacidad conversacional del modelo, pero define su operativa (compatible con awzeal-core para sidecars PLE).
 
 ## Casos de uso
 
-- Asistente de codigo en estacion de trabajo local: el modelo cabe en una RTX 5090 (14.31 GiB de pesos en GPU) y permite autocompletado, generacion de funciones y refactorizacion sin salida a la nube, con 56.58 tok/s en DGX Spark a batch=1.
-- Integracion en pipelines de CI/CD: con el LoRA tool-reach y el formato GGUF, puede servirse mediante servidores compatibles con endpoints para tareas de revision de codigo o generacion de tests automatizados.
-- Agentes de codigo multi-paso: el LoRA mfl08-v2 esta disenado especificamente para tool calling, lo que lo hace adecuado para flujos donde el modelo debe invocar herramientas (compiladores, linters, APIs) de forma iterativa.
-- Despliegue multi-modelo con PLE compartido: el GGUF body-only (14.32 GiB) permite cargar varios trunks de 35B compartiendo una unica tabla PLE en disco via mmap, util en servidores con varios modelos de la misma familia.
-- Evaluacion de cuantizacion mixta en investigacion: el modelo sirve como referencia para estudiar el impacto de PTQ1_0 ternario frente a Q4_K en capas criticas de un MoE, con metricas publicadas en AitherBench.
-- Prototipado en hardware de memoria unificada: en DGX Spark GB10 el modelo se ejecuta con 99.2 ms de TTFT, adecuado para entornos de desarrollo donde se prioriza la capacidad de codigo sobre la latencia minima.
+- Asistente de programacion local: desplegado en una RTX 5090 o DGX Spark, sirve para autocompletado, generacion de funciones y refactorizacion dentro de un IDE o CLI, con latencia de 56,58 tok/s a batch=1 en DGX Spark.
+- Revision de PR y analisis estatico asistido: el modelo puede analizar diffs y sugerir cambios sobre un contexto de codigo largo en ventana, al cubrir 40 capas de expertos y 35B totales en 24-32 GB.
+- Automatizacion de tareas de ingenieria con herramientas: el LoRA mfl08-v2 mejora la seleccion y uso de herramientas, adecuado para agentes que llaman a linters, tests o APIs internas.
+- Entorno de desarrollo aislado o air-gapped: al ser GGUF y operar con awzeal-core sin GPU de datacenter, sirve en entornos con requisitos de confidencialidad.
+- Investigacion sobre cuantizacion QAT/PTQ en MoE: el repo incluye body-only y LoRA separados, util para reproducir ablaciones de precision mixta y LoRA.
+- Despliegue multi-modelo con PLE compartido: el body-only permite compartir un sidecar Q8_0/BF16 de embeddings entre varios trunks de 35B en disco.
+- Generacion de documentacion tecnica y pruebas unitarias a partir de codigo fuente (el modelo esta orientado a "Engineer v1").
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Benchmark | Resultado | Modelo / condicion |
 |---|---|---|
-| AitherBench (345 tareas, 23 dimensiones) | 75.42% | Metrica del autor, sin LoRA |
-| AitherBench con LoRA mfl08-v2 | +2.24 puntos (6.2x MDE) | Mejora reportada en la model card |
-| Throughput DGX Spark GB10 | 56.58 tok/s (batch=1) | TTFT 99.2 ms |
+| AitherBench (345 tareas, 23 dimensiones) | 75,42% | Con LoRA mfl08-v2 |
+| AitherBench (incremento por LoRA) | +2,24 pts | 6,2x MDE, DGX Spark |
+| Generacion | 56,58 tok/s | batch=1, DGX Spark GB10 |
+| TTFT | 99,2 ms | DGX Spark GB10 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
+No se publican en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni benchmarks estandar comparables con otros modelos; los datos anteriores son los unicos reportados por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 14.31 GiB de pesos en GPU para el GGUF autocontenido; el PLE Q5_0 reside en RAM de host. El GGUF body-only ocupa 14.32 GiB.
-- GPU recomendadas: RTX 5090 (24-32 GB) para carga completa en una sola tarjeta; DGX Spark GB10 (memoria unificada) con 56.58 tok/s a batch=1.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB o mas; no cabe en 12 GB ni 16 GB sin offload adicional.
-- Opciones de despliegue: runtime propietario awzeal-d (con soporte de --ple-file y --ple-mode mmap), y en general servidores compatibles con GGUF (llama.cpp, Ollama, vLLM con backend GGUF); la model card no detalla compatibilidad con cada uno.
-- Latencia y throughput estimados: 99.2 ms de TTFT y 56.58 tok/s a batch=1 en DGX Spark GB10; no hay datos para RTX 5090 en la informacion disponible.
+- VRAM estimada: 14,31 GiB para pesos en GPU. El GGUF autocontenido ocupa 29,46 GB totales al sumar embeddings PLE Q5_0 en RAM del host.
+- GPU recomendada: RTX 5090 (24-32 GB) para 40/40 capas; DGX Spark GB10 como estacion de memoria unificada (56,58 tok/s batch=1).
+- Cabe en GPU de consumo de 24-32 GB; no cabe en GPU de 8-12 GB sin reducir cuantizacion o usar el modelo hermano Orchestrator-v2 (8,81 GiB).
+- Opciones de despliegue: awzeal-core (requerido para el LoRA y sidecars PLE via `--ple-file --ple-mode mmap`). No se mencionan vLLM, llama.cpp/Ollama ni TGI como soporte verificado.
+- Latencia y throughput: 56,58 tok/s batch=1 y 99,2 ms TTFT en DGX Spark GB10; el modelo hermano reporta 148-179 tok/s en RTX 5090, pero no se atribuyen a esta variante.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Pesos en GPU | Contexto | Benchmark | Licencia |
 |---|---|---|---|---|---|
-| AitherZeal-35B-Engineer-v1-Mixed | 35B (3B activos) | no disponible | 75.42% AitherBench | orrl-1.0 | GGUF en HF |
-| AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE | 35B | 1M | 73.8% AitherBench, 148-179 tok/s RTX 5090 | orrl-1.0 | GGUF en HF |
-| AitherZeal-35B-v2.1-PTQ1_0-MoTE | 35B | no disponible | 0.8894 en 65 items (k=16) | orrl-1.0 | GGUF en HF |
-| Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | no disponible | Apache-2.0 (segun la tabla de familia) | HF |
+| AitherZeal-35B-Engineer-v1-Mixed (este) | 35B MoE | 14,31 GiB | no disponible | AitherBench 75,42% | orrl-1.0 |
+| AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE | 35B MoE | 8,81 GiB | 1M | 5/5 tools, vision | no disponible |
+| AitherCore Anima 14B-Hadamard-PTQ2_A32 | 14B denso | 6,04 GiB | no disponible | 42,45 tok/s RTX 5070 Laptop | no disponible (family Western Apache-2.0, sin confirmar) |
+| AitherApex-552B-PTQ1_0-Full384 | 552B | 2x H100 | no disponible | 27,3-28,7 tok/s | no disponible |
 
-El modelo Engineer-v1-Mixed se posiciona como la variante de mayor precision del Tier 2 de Aitherium, con un peso de 14.31 GiB frente a los 8.81 GiB de los modelos Orchestrator v2 y v2.1, a cambio de un mayor rendimiento en AitherBench (75.42% frente a 73.8%). No se dispone de comparativas con otros modelos MoE de 35B de terceros en la informacion proporcionada.
+Frente al Orchestrator-v2, este Engineer v1 prioriza precision (Q4_K en capas criticas) y rendimiento en AitherBench; el Orchestrator reduce pesos a 8,81 GiB e incluye vision y 1M de contexto. Frente al AitherCore Anima 14B, es un MoE mucho mayor pero con requisitos de GPU de 24-32 GB. La licencia orrl-1.0 es distinta de Apache-2.0, por lo que no son directamente intercambiables en terminos legales.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documentan sesgos en la model card.
-- Riesgo de alucinacion: no cuantificado; las metricas publicadas son del autor y no hay evaluaciones independientes.
-- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto de este build no esta especificada (el modelo hermano soporta 1M, pero no se confirma para este).
-- Restricciones de licencia: licencia orrl-1.0 (categoria "other"), distinta de la Apache-2.0 del modelo base Qwen4; es necesario revisar el archivo LICENSE del repositorio antes de uso comercial.
-- Caveat de produccion: el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el; las metricas de rendimiento (AitherBench, tok/s) proceden del autor y no de terceros.
-- El modelo depende del runtime awzeal-d para aprovechar el PLE externo y el LoRA tool-reach; el soporte en otros servidores GGUF puede no incluir esas optimizaciones.
-- El LoRA mfl08-v2 es un adaptador separado; sin el, el rendimiento en tool calling puede ser inferior al reportado.
+- Licencia orrl-1.0 (other): es necesario revisar el LICENSE del repositorio antes de cualquier uso comercial; no equivale a Apache-2.0 ni MIT.
+- Solo declara ingles (en): no hay soporte multilingue verificado, incluido el castellano.
+- El repo tiene 1 like y reporta 8.727 descargas; el ecosistema de codigo abierto que lo soporta, awzeal-core, es un requisito externo.
+- La longitud de contexto no se especifica en esta ficha y no debe asumirse el 1M del modelo hermano.
+- El rendimiento reportado se limita a AitherBench (benchmark propio) y A십히는 hardware especifico (DGX Spark GB10); no hay validacion independiente ni benchmarks estandar.
+- La cuantizacion PTQ1_0 a 1,75 bpw en 28 capas puede degradar tareas de razonamiento fino o matematicas no cubiertas por AitherBench.
+- El LoRA es imprescindible para el 75,42% reportado y su uso requiere awzeal-core; sin el, el rendimiento baja.
+- No se publican datos sobre sesgos, alucinacion ni evaluaciones de seguridad.
+- El GGUF autocontenido necesita unos 29,5 GB de espacio en disco; el body-only precisa el sidecar PLE correspondiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Aitherium/AitherZeal-35B-Engineer-v1-Mixed
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo hermano v2-PTQ1_0-MoTE: https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE
-- Modelo Orchestrator v2: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
-- Modelo v2.1: https://huggingface.co/Aitherium/AitherZeal-35B-v2.1-PTQ1_0-MoTE
+- LoRA y repositorio awzeal-core: https://github.com/Aitherium/awzeal-core
 - Paper Mini-Frontier-Lab: arXiv:2612.17333
+- Modelo hermano Orchestrator-v2: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
+- AitherCore Anima 14B: https://huggingface.co/Aitherium/AitherCore-14B-Hadamard-PTQ2_A32
+- AitherApex-552B: https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Full384
 - Aither Model Forge: https://app.aitherium.com/forge/models
-- Repositorio aitherkvcache: https://github.com/Aitherium/aitherkvcache

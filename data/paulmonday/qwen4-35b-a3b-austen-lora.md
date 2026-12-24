@@ -2,97 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Austen-LoRA es un adaptador LoRA de estilo literario entrenado sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo de arquitectura Mixture-of-Experts (MoE) de 35.000 millones de parametros totales y 3.000 millones activos. Lo publica el usuario paulmonday en Hugging Face bajo licencia Apache 2.0, con el objetivo concreto de generar pasajes de ficcion en el estilo de Jane Austen a partir de un breve estructurado.
+Qwen4-35B-A3B-Austen-LoRA es un adaptador LoRA de estilo literario entrenado sobre el modelo base Qwen/Qwen4-35B-A3B (arquitectura MoE de 35.000 millones de parametros totales y 3.000 millones activos). Lo publica el usuario paulmonday en Hugging Face bajo licencia Apache 2.0 y su proposito es generar pasajes de ficcion en el estilo de Jane Austen.
 
-No es un modelo autonomo: el propio autor lo describe como la segunda etapa de un proceso de tres (esquema con un LLM fuerte, borrador con este adaptador, refinado con otro LLM fuerte). El adaptador esta especializado en prosa y voz narrativa, pero carece de juicio sobre la trama, por lo que necesita un planificador externo que le proporcione los eventos de cada escena. Su relevancia radica en mostrar un caso de uso muy especifico de fine-tuning con LoRA sobre un modelo MoE grande, con soporte para vLLM y un pipeline reproducible incluido en el repositorio.
+No es un modelo autonomo: el autor lo describe explicitamente como el paso 2 de un proceso de tres fases en el que un LLM general fuerte (Claude, GPT, Gemini) planifica la historia y la refina, mientras el adaptador redacta los borradores de 250 a 450 palabras por escena. Segun el autor, en sus pruebas el 85% de las palabras del texto final provienen de los borradores del adaptador, medido como secuencias compartidas de cuatro palabras.
 
-El adaptador se entreno con 1.981 pasajes procedentes de siete novelas de Jane Austen de Project Gutenberg, y el repositorio ocupa 2,3 GB. El modelo base emplea una tabla de n-gramas de aproximadamente 41 GB que, segun el autor, se mantiene en RAM del sistema con la configuracion de despliegue recomendada.
+Es relevante como ejemplo de especializacion por LoRA sobre un MoE grande con soporte de vLLM, y porque documenta un flujo de trabajo hibrido (planificacion con modelo general + redaccion con adaptador especializado) para escritura creativa controlada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Qwen/Qwen4-35B-A3B, modelo base MoE |
-| Parametros totales | 35.000 millones (modelo base) |
-| Parametros activos | 3.000 millones (modelo base, MoE) |
-| Longitud de contexto | 8.192 tokens (configuracion de despliegue recomendada con `--max-model-len 8192`) |
-| Tipos de cuantizacion | No disponible (el autor indica que las versiones cuantizadas no se han probado) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | LoRA (adaptador) sobre Qwen/Qwen4-35B-A3B, modelo base MoE |
+| Parametros totales | No disponible para el adaptador; el base declara 35B (35B-A3B) |
+| Parametros activos | 3B en el modelo base (segun el identificador A3B) |
+| Longitud de contexto | No disponible en la informacion del adaptador; el ejemplo de despliegue usa `--max-model-len 8192` |
+| Tipos de cuantizacion | No disponible (el autor indica que las versiones cuantizadas no han sido probadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador LoRA) |
+| Rango LoRA | 32 (excepto `in_proj_qkv`, que aparece como rango 96 por empaquetado de tres adaptadores de rango 32) |
+| Tamano del repositorio | 2,3 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 entrenado durante una epoca con tasa de aprendizaje 1,9e-4 y tamano de lote 16, usando la plataforma Tinker. El adaptador cubre no solo las capas de atencion sino tambien los expertos compartidos y la capa de salida del modelo base, lo que obliga a activar flags especificos de vLLM (`--enable-moe-shared-loras`, `--enable-lora-embedding-modules`, `--max-lora-rank 128`, `--max-expert-lora-rank 32`). El campo `in_proj_qkv` aparece con rango 96 porque almacena tres adaptadores de rango 32 fusionados, tal como exige vLLM.
+El adaptador es un LoRA de rango 32 sobre el modelo base Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE). El adaptador cubre tambien los expertos compartidos y la capa de salida, lo que obliga a activar en vLLM las flags `--enable-moe-shared-loras` y `--enable-lora-embedding-modules`, ademas de `--max-lora-rank 128` y `--max-expert-lora-rank 32`. El campo `in_proj_qkv` almacena tres adaptadores de rango 32 como uno de rango 96, tal y como exige vLLM.
 
-Los datos de entrenamiento son 1.981 pasajes extraidos de siete novelas de Jane Austen (Pride and Prejudice, Sense and Sensibility, Emma, Mansfield Park, Northanger Abbey, Persuasion y Lady Susan) descargadas de Project Gutenberg. Para cada pasaje, un LLM genero un breve estructurado con cinco etiquetas fijas (Setting, Characters, Narration, Context y Events), y el adaptador aprendio a reconstruir el pasaje original a partir de ese breve. Se reservaron 40 pasajes adicionales como conjunto de validacion. El formato del breve es estricto: el adaptador solo se entreno con esa estructura y ese orden de etiquetas, y funciona notablemente peor con breves escasos de detalle.
-
-El autor no ha probado el adaptador con PEFT/transformers, SGLang, llama.cpp ni la fusion en el modelo base. El despliegue validado es exclusivamente con vLLM en una build nightly concreta (`0.36.0rc1.dev304+g11fe12931`) y transformers 5.27.1, dado que vLLM 0.35.0 no soporta el modelo base.
+El entrenamiento se realizo sobre 1.981 pasajes extraidos de siete novelas de Jane Austen de Project Gutenberg (Pride and Prejudice, Sense and Sensibility, Emma, Mansfield Park, Northanger Abbey, Persuasion y Lady Susan). Un LLM genero un brief estructurado para cada pasaje y el adaptador aprendio a redactar el pasaje a partir de ese brief. Se reservaron 40 pasajes para validacion. Hiperparametros: una epoca, learning rate 1,9e-4, batch size 16, entrenado en Tinker. El adaptador solo ha sido probado con vLLM (build nocturno 0.36.0rc1.dev304+g11fe12931 con transformers 5.27.1); PEFT/transformers, SGLang, llama.cpp y la fusion en el modelo base no han sido probados.
 
 ## Capacidades
 
-- Generacion de prosa de ficcion en ingles imitando el estilo de Jane Austen (sintaxis, registro, dialogos y voz narrativa de la epoca).
-- Redaccion de pasajes de 250 a 450 palabras a partir de un breve estructurado con cinco campos obligatorios.
-- Transferencia de estilo literario: el adaptador reproduce el estilo aunque el contenido proceda de un esquema moderno.
-- Integracion en un pipeline de tres etapas con modelos externos (esquema y refinado) mediante una API compatible con OpenAI.
-- Generacion de dialogos con atribucion de voz y caracterizacion por personaje, siempre que el breve especifique quien sabe que.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- No es multilingue: solo ingles.
+- Generacion de prosa de ficcion en estilo Austen a partir de un brief estructurado de cinco etiquetas (Setting, Characters, Narration, Context, Events).
+- Redaccion de pasajes de 250 a 450 palabras por escena, con temperatura recomendada de 0,7 y modo thinking desactivado.
+- Transferencia de estilo literario (style-transfer) sobre el modelo base.
+- Integracion en un pipeline de tres pasos: outline con un LLM general, draft con este adaptador y refine con un LLM general.
+- Generacion de texto en ingles unicamente.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Generacion de ficcion asistida por IA: el adaptador redacta escenas individuales de 250 a 450 palabras a partir de un breve detallado, mientras un LLM fuerte planifica la trama y revisa el resultado. Es adecuado porque el adaptador produce prosa de calidad Austen pero carece de coherencia argumental propia.
-- Creacion de relatos por lotes con control editorial: un pipeline automatizado puede generar decenas de borradores a partir de esquemas predefinidos y seleccionar los mejores, aprovechando la reproducibilidad del prompt de entrenamiento incluido en `pipeline.py`.
-- Prototipado de estilo para escritura creativa: autores que quieran explorar variantes de una escena en registro austeniano pueden generar borradores rapidos y editarlos manualmente, ya que el adaptador mantiene la voz pero no necesita coherencia global.
-- Investigacion sobre transferencia de estilo con LoRA en modelos MoE: el repositorio documenta el proceso completo (datos, hiperparametros, flags de vLLM, evaluacion de solapamiento de palabras) y sirve como referencia metodologica reproducible.
-- Generacion de dialogos historicos para juegos o narrativa interactiva: el adaptador produce intercambios con caracterizacion de epoca, util si el sistema externo gestiona el estado de la historia y la consistencia de los personajes.
-- Evaluacion de pipelines de refinado: el autor reporta que el 85 % de las palabras finales provienen de los borradores del adaptador (medido como secuencias compartidas de cuatro palabras), lo que permite usar este adaptador como banco de pruebas para estudiar cuanto trabajo de edicion requiere un LLM fuerte para pulir un borrador especializado.
-- Generacion de texto de dominio publico con estilo consistente: al entrenarse sobre obras de Project Gutenberg y publicarse bajo Apache 2.0, puede usarse en proyectos educativos o de divulgacion que necesiten prosa de epoca sin restricciones de licencia.
+- Generacion de ficcion asistida por pipeline: usar un LLM general para producir los briefs de escena y este adaptador para redactar cada pasaje; el autor reporta que el 85% de las palabras del texto final provienen de los borradores del adaptador.
+- Prototipado de estilo literario: experimentar con transferencia de estilo Austen sobre un MoE de 35B sin reentrenar el modelo base, gracias al bajo coste de un adaptador LoRA de rango 32.
+- Redaccion de dialogos y escenas de epoca: el adaptador muestra buen oido para la prosa y el registro de Austen, adecuado para escenas con personajes y eventos ya definidos en el brief.
+- Investigacion sobre LoRA en MoE: el repositorio documenta la configuracion necesaria en vLLM para adaptadores que cubren expertos compartidos y capa de embedding, util como referencia tecnica.
+- Evaluacion de flujos hibridos planificacion-redaccion: permite comparar la calidad de borradores generados por un adaptador especializado frente a los de un modelo general en tareas de escritura creativa.
+- Generacion de material de ejemplo o demos: el pipeline incluye un ejemplo completo (`examples/legacy`) con briefs, borradores y texto final para reproducir el proceso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El unico dato cuantitativo de evaluacion es el porcentaje de palabras del texto final que provienen de los borradores del adaptador: 85 % en los relatos de prueba del autor (medido como secuencias compartidas de cuatro palabras) y aproximadamente 73 % en el ejemplo publico `examples/legacy`, donde Claude Opus realizo las etapas 1 y 3.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas cualitativas del pipeline: el 85% de las palabras de los textos finales de prueba provienen de los borradores del adaptador (secuencias compartidas de cuatro palabras), y en el ejemplo concreto de `examples/legacy` la cifra es del 73%.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 87 GB con la configuracion recomendada, medido en una GPU RTX PRO 6000 de 96 GB.
-- La tabla de n-gramas del modelo base (unos 41 GB) se mantiene en RAM del sistema mediante `--engram-config '{"cpu_offload":true,"dp_shared_memory":false}'`, por lo que se necesita tambien una cantidad considerable de memoria de host.
-- GPU recomendadas: RTX PRO 6000 de 96 GB (unica configuracion probada por el autor). No hay datos de A100, H100 ni otras GPUs.
-- No cabe en GPU de consumo: el autor indica explicitamente que las tarjetas mas pequenas y las versiones cuantizadas no se han probado.
-- Opciones de despliegue: vLLM en build nightly (`0.36.0rc1.dev304+g11fe12931`) con transformers 5.27.1. No soportado o no probado: PEFT/transformers, SGLang, llama.cpp, Ollama, TGI.
+- VRAM estimada: el autor probo una GPU de 96 GB (RTX PRO 6000) con un uso de aproximadamente 87 GB usando la configuracion documentada, que mantiene la tabla de n-gramas del modelo base (unos 41 GB) en RAM convencional mediante `--engram-config '{"cpu_offload":true,"dp_shared_memory":false}'`.
+- GPU recomendadas: tarjetas de 96 GB o superiores para la configuracion probada. No se han probado tarjetas mas pequenas ni versiones cuantizadas.
+- GPU de consumo: no hay datos; el autor indica explicitamente que las tarjetas mas pequenas y las versiones cuantizadas no han sido probadas.
+- Despliegue: vLLM con build nocturno (0.36.0rc1.dev304+g11fe12931) y transformers 5.27.1; vLLM 0.35.0 no soporta el modelo base. Flags necesarias: `--trust-remote-code`, `--language-model-only`, `--max-model-len 8192`, `--max-num-seqs 32`, `--gpu-memory-utilization 0.92`, `--enable-lora`, `--max-lora-rank 128`, `--max-expert-lora-rank 32`, `--enable-moe-shared-loras`, `--enable-lora-embedding-modules`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Austen-LoRA | 35B totales / 3B activos (base MoE) + adaptador LoRA | 8.192 tokens (config. recomendada) | Estilo Austen, ficcion en ingles | Apache 2.0 | Hugging Face, requiere vLLM nightly |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible en la informacion proporcionada | Proposito general | No disponible en la informacion proporcionada | Hugging Face |
-| Adaptadores LoRA de estilo literario genericos | Depende del modelo base | Depende del modelo base | Estilo generico, sin dominio fijo | Variable | Variable |
+| Qwen4-35B-A3B-Austen-LoRA | Adaptador LoRA sobre 35B-A3B | No disponible (ejemplo con 8192) | Apache 2.0 | Hugging Face | Especializado en estilo Austen; requiere modelo base y pipeline de tres pasos |
+| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | No disponible | No disponible | Hugging Face | Modelo base generalista; el adaptador depende de el |
+| LLM general fuerte (Claude, GPT, Gemini) | No disponible | No disponible | Propietaria | API | Usado en los pasos 1 y 3 del pipeline del autor |
 
-El autor no publica comparativas frente a otros adaptadores de estilo ni frente al modelo base sin adaptador. Los datos del modelo base Qwen4-35B-A3B no estan disponibles en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento del adaptador con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El adaptador no funciona de forma autonoma: el autor advierte explicitamente que "no esta pensado para usarse solo". Sin un esquema previo de un LLM fuerte, pierde el rastro de quien sabe que y produce tramas incoherentes.
-- Entrenado con un unico formato de prompt (cinco etiquetas en orden fijo). Cualquier desviacion del formato degrada la calidad de salida.
-- Breves escasos de detalle producen resultados pobres: el adaptador no inventa una trama coherente por si mismo.
-- Solo ingles. No hay soporte multilingue.
-- Sesgos: al entrenarse exclusivamente con novelas de Jane Austen, el registro, los roles de genero y las convenciones sociales reflejan la Inglaterra de principios del siglo XIX. Puede reproducir estereotipos de epoca.
-- Riesgo de alucinacion: el adaptador puede inventar detalles inconsistentes con el breve o con escenas anteriores, especialmente en cadenas largas de eventos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia cuyas condiciones no se detallan en la informacion proporcionada.
-- Requiere `--trust-remote-code`, que ejecuta archivos Python del repositorio del modelo base; debe auditarse antes de desplegar en produccion.
-- Compatibilidad fragil: vLLM 0.35.0 no soporta el modelo base y solo se ha validado una build nightly concreta.
-- No se ha probado la fusion del adaptador en el modelo base, ni PEFT/transformers, SGLang o llama.cpp.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
-- Las versiones cuantizadas no se han probado, lo que limita el despliegue en hardware de menor capacidad.
+- El adaptador no debe usarse solo: el autor advierte que tiene buen oido para la prosa pero mal criterio para la trama, pierde la pista de quien sabe que y sus historias no cuadran; requiere los pasos de outline y refine con un LLM general.
+- Entrenado para un unico formato de brief con cinco etiquetas y orden fijo; briefs escasos producen resultados peores y el adaptador no inventa una trama coherente por si mismo.
+- Solo ingles; no hay soporte documentado de otros idiomas.
+- No probado con PEFT/transformers, SGLang, llama.cpp ni fusionado en el modelo base.
+- No probado en GPU de consumo ni con cuantizacion; la configuracion de referencia consume unos 87 GB de VRAM.
+- Requiere vLLM en build nocturno: vLLM 0.35.0 no soporta el modelo base.
+- `--trust-remote-code` ejecuta codigo Python del repositorio del modelo base, lo que implica un riesgo de seguridad a evaluar en produccion.
+- Riesgo de alucinacion y de inconsistencia narrativa si no se aplica el paso de refinado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el codigo remoto deben verificarse por separado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/paulmonday/Qwen4-35B-A3B-Austen-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de vLLM (build nightly): https://wheels.vllm.ai/nightly/cu132
-- Project Gutenberg (fuente de los textos de entrenamiento): https://www.gutenberg.org
-- Archivos del repositorio mencionados en la model card: `prompts/outline.md`, `pipeline.py`, `prompts/refine.md`, `examples/legacy/story.md`, `examples/legacy/drafts.md` (accesibles desde la pagina del modelo en Hugging Face)
+- Ejemplo completo del pipeline: `examples/legacy` (story.md, drafts.md) en el repositorio del adaptador
+- Prompts del pipeline: `prompts/outline.md` y `prompts/refine.md` en el repositorio del adaptador
+- Script del pipeline: `pipeline.py` en el repositorio del adaptador

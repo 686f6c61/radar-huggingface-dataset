@@ -2,103 +2,102 @@
 
 ## Resumen
 
-`Xylolabs/Qwen2.5-14B-Instruct-1M-tt-model` es un paquete de despliegue (bundle) publicado por Xylolabs que permite ejecutar el modelo Qwen2.5-14B-Instruct-1M de Alibaba sobre aceleradores Tenstorrent Blackhole, concretamente en una tarjeta P150, mediante un servidor HTTP compatible con la API de OpenAI. No se trata de un modelo nuevo entrenado desde cero, sino de una adaptación de inferencia: los pesos originales de Qwen2.5-14B-Instruct-1M se cargan en formato `bfp4-packed` (13,76 GB) desde el repositorio `Xylolabs/Qwen2.5-14B-Instruct-1M-Tenstorrent-Tensix` y se ejecutan con `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`.
+Xylolabs/Qwen2.5-14B-Instruct-1M-tt-model es un bundle de despliegue para ejecutar Qwen/Qwen2.5-14B-Instruct-1M sobre hardware Tenstorrent Blackhole, en concreto una chip P150 (o dos chips en configuración p300). Lo desarrolla Xylolabs como proyecto comunitario independiente, sin afiliación con Tenstorrent Inc. El paquete no contiene un modelo nuevo: empaqueta scripts, manifiesto y configuración para servir el modelo base de Qwen mediante un servidor HTTP compatible con OpenAI.
 
-El interés de esta ficha radica en que demuestra la viabilidad de servir un modelo de 14.000 millones de parámetros con ventana de contexto de 1 millón de tokens en hardware no NVIDIA, usando cuantización de bloques en punto flotante de 4 bits (bfp4) y el gestor `tt-model-manager` de Tenstorrent. El paquete incluye scripts de instalación, manifiesto y utilidades de línea de comandos (`tt-model pull`, `serve`, `check`, `stop`), lo que reduce la fricción de despliegue en entornos con Blackhole.
+El problema que resuelve es la puesta en marcha de un LLM de 14.000 millones de parámetros y contexto nominal de 1M tokens sobre aceleradores Blackhole con pesos cuantizados en bfp4-packed (13,76 GB), usando tensix-runner, tensix-kernels, ttnn 0.83.0 y tt-model-manager. Es relevante para quienes evalúan alternativas no GPU a la inferencia local de modelos instructivos de tamaño medio.
 
-Es relevante ahora porque amplía el ecosistema de inferencia más allá de CUDA: ofrece una alternativa verificable en silicio Tenstorrent con métricas publicadas de TTFT, throughput y consumo energético, aunque con restricciones severas de concurrencia (una sola petición simultánea) y de longitud efectiva de contexto (4.224 tokens en la configuración servida).
+El bundle apunta a Linux x86_64 con TT-KMD >= 2.11 y, según la model card, un servidor de una sola petición simultánea con `max_num_seqs = 1` y `max_model_len = 4224`, muy por debajo del contexto de 1M que sugiere el nombre del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), adaptado a Tenstorrent Blackhole con kernels TT-NN |
-| Parámetros totales | 14.000 millones (14B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1M tokens en el modelo base; 4.224 tokens en la configuración servida (`max_model_len = 4224`) |
-| Tipos de cuantización | bfp4-packed (block floating point de 4 bits); pesos empaquetados de 13,76 GB |
-| Idiomas soportados | No disponible en la información proporcionada |
-| Licencia | Apache-2.0 (scripts y manifiesto: Apache-2.0; pesos: Apache-2.0 según Qwen/Qwen2.5-14B-Instruct-1M) |
-| Formato de pesos | `bfp4-packed/` (formato propietario de Xylolabs para Tenstorrent); el modelo base usa safetensors |
-| Hardware objetivo | Tenstorrent Blackhole P150 (1 chip) o P300 (2 chips) |
-| Runtime | `ttnn==0.83.0`, `tensix-runner`, `tensix-kernels`, `tt-model-manager` |
-| Servidor | HTTP compatible con OpenAI, `max_num_seqs = 1` |
-| Requisitos del sistema | Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-14B-Instruct-1M); empaquetado para ejecución en Tensix/Blackhole con ttnn |
+| Parametros totales | 14.000 millones (modelo base Qwen2.5-14B-Instruct-1M); tamaño de pesos bfp4-packed: 13,76 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1M tokens en el modelo base; el servidor del bundle limita a `max_model_len = 4224` |
+| Tipos de cuantizacion | bfp4-packed (formato propietario de tensores para Tensix) |
+| Idiomas soportados | No disponible en la model card del bundle (el modelo base Qwen2.5 soporta múltiples idiomas) |
+| Licencia | Apache-2.0 (scripts y manifiesto Apache-2.0; pesos sujetos a la licencia del modelo base Qwen/Qwen2.5-14B-Instruct-1M, también Apache-2.0) |
+| Formato de pesos | Directorio `bfp4-packed/` descargado desde Xylolabs/Qwen2.5-14B-Instruct-1M-Tenstorrent-Tensix (commit `af368a88c74d`); no es safetensors ni GGUF estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-14B-Instruct-1M, un transformer decoder-only denso de 14.000 millones de parámetros desarrollado por Alibaba Qwen, ajustado con instrucciones y con extensión de contexto hasta 1 millón de tokens. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos corresponden a la model card original de Qwen y no se reproducen en este bundle.
+El bundle no entrena un modelo propio: reutiliza Qwen2.5-14B-Instruct-1M, un transformer decoder-only de 14.000 millones de parámetros, y lo adapta para su ejecución sobre Blackhole. La implementación se apoya en tensix-runner y tensix-kernels (commits fijados en `install.sh`) sobre ttnn 0.83.0, con pesos preempaquetados en bfp4-packed y un servidor HTTP compatible con la API de OpenAI.
 
-La innovación técnica de este paquete es de inferencia, no de entrenamiento. Xylolabs compila los pesos a un formato `bfp4-packed` (block floating point de 4 bits) y los ejecuta sobre el stack TT-NN de Tenstorrent mediante `tensix-runner` y `tensix-kernels`. El primer arranque compila kernels TT-NN por cada longitud de prompt en el directorio `.tt-cache`, lo que introduce una latencia inicial de compilación. El servidor expone una API compatible con OpenAI y limita la concurrencia a una única secuencia (`max_num_seqs = 1`).
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni si el modelo base empleó RLHF o DPO en la model card del bundle; estos datos corresponden al modelo original Qwen2.5-14B-Instruct-1M y no aparecen aquí. Como innovación técnica del bundle cabe destacar la compilación de kernels TT-NN por longitud de prompt en `.tt-cache` en el primer arranque, lo que permite amortizar el coste en ejecuciones posteriores.
 
 ## Capacidades
 
-- Generación de texto en el modelo base Qwen2.5-14B-Instruct-1M, con soporte de razonamiento, código y matemáticas heredado del modelo original.
-- Soporte de tool calling / function calling: el bundle incluye el comando `tt-model check --tools` para verificar esta capacidad.
-- Capacidad de contexto largo en el modelo base (hasta 1M tokens), aunque la configuración servida limita `max_model_len` a 4.224 tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada para este bundle.
-- Servidor HTTP compatible con OpenAI para integración directa con clientes estándar.
-- No se mencionan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generación de texto en inglés y otros idiomas heredados del modelo base Qwen2.5-14B-Instruct-1M (la model card del bundle no detalla el listado de idiomas).
+- Razonamiento, código y matemáticas inherentes a un modelo instructivo de 14B de base.
+- Soporte de tool calling: el bundle incluye el comando `tt-model check --tools`, que ejercita la capacidad de llamadas a herramientas.
+- Despliegue como servidor HTTP compatible con OpenAI, apto para integración en clientes que usen esa API.
+- Ejecución sobre hardware Tenstorrent Blackhole (P150 o p300) sin depender de GPUs NVIDIA.
+- Ventana efectiva de 4.224 tokens en la puesta en marcha actual (`max_model_len = 4224`), inferior al millón nominal del modelo base.
 
 ## Casos de uso
 
-- Evaluación de hardware Tenstorrent en laboratorio: el bundle permite medir TTFT, throughput y consumo energético de un modelo de 14B en Blackhole P150/P300 sin depender de CUDA, usando los comandos `tt-model serve` y `tt-model check`.
-- Prototipado de asistentes conversacionales de un solo usuario: con `max_num_seqs = 1` y 4.224 tokens de contexto, es adecuado para demos interactivas y pruebas de concepto en entornos de desarrollo con Blackhole.
-- Integración con clientes compatibles con OpenAI: al exponer un endpoint HTTP estándar en el puerto 20000, se puede conectar a frameworks que hablen el protocolo OpenAI para pruebas de pipelines de generación de texto.
-- Verificación de tool calling en silicio Tenstorrent: el comando `tt-model check --tools` permite validar que el modelo emite llamadas a funciones correctamente antes de integrarlo en un agente.
-- Investigación sobre cuantización bfp4: el formato `bfp4-packed` de 13,76 GB permite estudiar el impacto de la cuantización de 4 bits en la calidad de las respuestas (el repositorio de pesos enlaza métricas de divergencia KL y precisión de answer-check).
-- Benchmarking comparativo de eficiencia energética: las métricas publicadas (78,1 W y 2,749 J/token en P150) sirven para comparar el coste por token frente a GPUs convencionales en cargas de un solo usuario.
-- Despliegue en entornos edge o de laboratorio con restricciones de espacio: el peso empaquetado de 13,76 GB cabe en la memoria de una P150 y evita la necesidad de GPUs de gran formato.
+- Evaluación de hardware Blackhole: probar el rendimiento real de un LLM de 14B sobre un chips Tenstorrent antes de comprometerse con una infraestructura, usando `tt-model serve` y el endpoint compatible con OpenAI.
+- Laboratorio de inferencia local sin GPU NVIDIA: equipos con QuietBox 2 o una tarjeta Blackhole P150 pueden servir un modelo instructivo de 14B cuantizado a bfp4 en un entorno arequitectura Tenstorrent.
+- Prototipado de herramientas (tool calling): validar la integración de un agente en cliente usando `tt-model check --tools` y el endpoint OpenAI-compatible, antes de pasar a producción.
+- Benchmarking de eficiencia energética: con 78,1 W medidos en el perfil p150 y 2,749 J/token, este bundle permite medir coste energético por token en un escenario reproducible (ISL 512, OSL 128, 1 usuario).
+- Aplicaciones monolíticas con una sola sesión secuencial, como asistentes de línea de comandos o resúmenes de documentos cortos (< 4.000 tokens), donde `max_num_seqs = 1` no es limitante.
+- Comparativa de cuantización bfp4 frente a formatos tradicionales: los pesos `bfp4-packed/` sirven como referencia para medir la pérdida frente al modelo base (la model card remite a divergencia KL y precisión de verificación en el repositorio de pesos).
+- Investigación sobre kernels Tensix: el código de tensix-runner y tensix-kernels, con commits fijados, permite reproducir experimentos de compilación de kernels TT-NN por longitud de prompt.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada incluye métricas de rendimiento de inferencia, no benchmarks de calidad de modelo (MMLU, HumanEval, GSM8K, etc.). No se han publicado resultados de benchmarks de calidad en la información disponible.
+Los únicos datos de rendimiento publicados en la model card son los del bundle (no hay benchmarks de calidad tipo MMLU o HumanEval):
 
 | Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 236,5 | 2.164,6 | 27,75 | 78,1 | 2,749 | 1 chip bfp4-packed (d4096: 25,73) |
-| p300 | 512 | 128 | 1 | 297,2 | 1.722,5 | 36,61 | - | - | 2 chips bfp4-packed (d4096: 33,21) |
+| p150 | 512 | 128 | 1 | 236,5 | 2.164,6 | 27,75 | 78,1 | 2,749 | 1 chip, bfp4-packed (d4096: 25,73) |
+| p300 | 512 | 128 | 1 | 297,2 | 1.722,5 | 36,61 | no disponible | no disponible | 2 chips, bfp4-packed (d4096: 33,21) |
 
-Medido en QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`). Para métricas de divergencia KL y precisión de answer-check, el autor remite al repositorio `Xylolabs/Qwen2.5-14B-Instruct-1M-Tenstorrent-Tensix`.
+Medidas realizadas sobre QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: los pesos `bfp4-packed` ocupan 13,76 GB; el modelo se ejecuta en memoria del acelerador Blackhole, no en VRAM de GPU.
-- GPU recomendadas: no aplica; el bundle está diseñado para Tenstorrent Blackhole P150 (1 chip) o P300 (2 chips). No se ha validado en GPUs NVIDIA o AMD según la información disponible.
-- ¿Cabe en GPU de consumo? No disponible; el paquete no está orientado a GPUs de consumo.
-- Opciones de despliegue: `tt-model-manager` (`tt-model pull`, `tt-model serve`, `tt-model check`, `tt-model stop`), con servidor HTTP compatible con OpenAI en el puerto 20000. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este bundle (aunque la etiqueta `vllm` aparece en los tags, la documentación describe el servidor propio de `tt-model`).
-- Latencia y throughput: TTFT de 236,5 ms en P150 y 297,2 ms en P300 para ISL 512 / OSL 128; throughput de generación de 27,75 tok/s (P150) y 36,61 tok/s (P300); consumo de 78,1 W y 2,749 J/token en P150.
-- Requisitos de sistema: Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 (instalado por `install.sh` si es necesario), `ttnn==0.83.0`.
-- Latencia de arranque: el primer lanzamiento compila kernels TT-NN por longitud de prompt en `.tt-cache`.
+- Acelerador Tenstorrent Blackhole: 1 chip P150 (perfil p150) o 2 chips (perfil p300); el bundle no está orientado a GPUs.
+- Memoria: pesos bfp4-packed de 13,76 GB; requisitos adicionales de memoria del dispositivo no detallados en la model card.
+- Entorno: Linux x86_64, TT-KMD >= 2.11, `tt-model-manager` y SFPI 7.96.0 (este último se instala automáticamente en el entorno virtual del bundle si hace falta).
+- Software: ttnn 0.83.0, tensix-runner y tensix-kernels con commits fijados en `install.sh`.
+- Despliegue: mediante tt-model-manager (`tt-model pull` con `--with-weights`, `tt-model serve --port 20000`, `tt-model check`, `tt-model stop`), con servidor HTTP compatible con OpenAI.
+- No cabe en GPUs de consumo (RTX 4090, etc.): el formato bfp4-packed es específico de la arquitectura Tensix.
+- Latencia y throughput: TTFT de 236,5 ms en p150 y 297,2 ms en p300 para ISL 512/OSL 128 con un usuario; generación de 27,75 tok/s en p150 y 36,61 tok/s en p300.
+- Restricción importante: el primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que introduce una espera inicial no cuantificada en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen2.5-14B-Instruct-1M-tt-model | 14B | 4.224 tokens servidos (1M en base) | Blackhole P150/P300 | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-14B-Instruct-1M | 14B | 1M tokens | GPU NVIDIA/AMD (CUDA/ROCm) | Apache-2.0 | Hugging Face, modelo base oficial |
-| Xylolabs/Qwen2.5-14B-Instruct-1M-Tenstorrent-Tensix | 14B | No disponible | Blackhole | Apache-2.0 | Hugging Face, pesos bfp4-packed |
+No se dispone de datos de benchmarks de calidad para comparar directamente con otros modelos; se ofrece una comparación estructural frente a alternativas de la misma familia de tamaño y de hardware.
 
-La comparativa se limita al mismo modelo base y a su variante de pesos; no se dispone de datos de rendimiento de calidad (benchmarks) para comparar con alternativas de otros fabricantes en la información proporcionada.
+| Modelo | Parámetros | Contexto efectivo en despliegue | Cuantización | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen2.5-14B-Instruct-1M-tt-model | 14B | 4.224 tokens (`max_model_len`) | bfp4-packed | Apache-2.0 | Blackhole P150 / p300 |
+| Qwen/Qwen2.5-14B-Instruct-1M | 14B | 1M tokens (según model card del base) | safetensors (bf16/fp16) | Apache-2.0 | GPU NVIDIA/AMD |
+| Xylolabs/Qwen2.5-14B-Instruct-1M-Tenstorrent-Tensix | 14B | no disponible | bfp4-packed | Apache-2.0 | Blackhole (repositorio de pesos) |
+
+La diferencia clave frente al modelo base no es la calidad, sino el soporte de hardware y la ventana efectiva: el bundle restringe el despliegue a 4.224 tokens y a una única sesión concurrente, mientras que el base está pensado para contextos de 1M sobre GPU.
 
 ## Limitaciones y advertencias
 
-- Concurrencia limitada: el servidor OpenAI solo admite una petición simultánea (`max_num_seqs = 1`), lo que lo descarta para cargas de producción multiusuario.
-- Contexto efectivo reducido: aunque el modelo base soporta 1M tokens, la configuración servida limita `max_model_len` a 4.224 tokens.
-- Latencia de compilación inicial: el primer arranque compila kernels TT-NN por cada longitud de prompt en `.tt-cache`, lo que puede introducir esperas en el primer uso.
-- Dependencia de hardware específico: requiere Blackhole P150/P300, TT-KMD >= 2.11 y SFPI 7.96.0; no es portable a GPUs convencionales sin adaptación.
-- Idiomas soportados no documentados en este bundle; deben consultarse en la model card de Qwen/Qwen2.5-14B-Instruct-1M.
-- Riesgo de alucinación y sesgos: heredados del modelo base Qwen2.5-14B-Instruct-1M; no se documentan análisis específicos en este bundle.
-- Licencia: Apache-2.0 para scripts y pesos, con aviso de trademarks de Tenstorrent Inc.; el proyecto es independiente y no está afiliado ni patrocinado por Tenstorrent.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto reciente o de nicho; conviene validar la reproducibilidad de las métricas antes de adoptarlo en producción.
-- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+- Servidor de una sola petición concurrente (`max_num_seqs = 1`): no apto para cargas multi-usuario sin encolar previamente.
+- Ventana efectiva limitada a 4.224 tokens en la configuración servida, pese a que el modelo base tenga 1M; no asumir contextos largos en este despliegue.
+- Hardware muy específico: requiere Blackhole P150/p300, TT-KMD >= 2.11 y Linux x86_64; no hay soporte documentado para GPU ni otros entornos.
+- Primer arranque lento por compilación de kernels TT-NN por longitud de prompt en `.tt-cache`; hay que reservar tiempo en despliegues automatizados.
+- Riesgo de alucinación inherente a un modelo instructivo de 14B y de la cuantización bfp4-packed, que introduce pérdida respecto a bf16/fp16; la model card no cuantifica esa pérdida en el bundle, solo remite al repositorio de pesos.
+- Sesgos: la model card no documenta sesgos; corresponden al modelo base Qwen/Qwen2.5-14B-Instruct-1M.
+- Idiomas: no hay listado en la model card del bundle; debe consultarse la del modelo base antes de asumir cobertura multilingüe.
+- Licencia: pesos bajo Apache-2.0 (heredada del modelo base) y scripts/manifiesto Apache-2.0; el proyecto es comunitario y no está respaldado por Tenstorrent Inc., cuyas marcas (Tenstorrent, Tensix, Blackhole, Wormhole) no deben usarse de forma que sugiera patrocinio.
+- Fecha de creación 21/12/2026 con 0 descargas y 0 likes: sin validación de la comunidad ni histórico de incidencias.
 
 ## Enlaces
 
-- Hugging Face (bundle): https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-1M-tt-model
-- Pesos bfp4-packed: https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-1M-Tenstorrent-Tensix
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-1M-tt-model
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct-1M
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/ec82aea4c15adb1bafce0ca986583ecf6501dc75
-- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/b77bc8545e3ad25f0e968d4dc9c00fe55fbcf2ff
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager (Tenstorrent): https://github.com/tenstorrent/tt-model-manager
+- Pesos Tenstorrent Tensix del mismo modelo: https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-1M-Tenstorrent-Tensix
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Repositorio de cuantización bfp4 (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq

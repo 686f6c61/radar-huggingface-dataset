@@ -5,7 +5,7 @@
   "author": "beatapi",
   "url": "https://huggingface.co/beatapi/Kling-4.5-Preview-API",
   "created_at": "2026-12-20T09:25:12.000Z",
-  "updated_at": "2026-12-20T09:39:45.000Z",
+  "updated_at": "2026-12-24T01:27:26.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-video",

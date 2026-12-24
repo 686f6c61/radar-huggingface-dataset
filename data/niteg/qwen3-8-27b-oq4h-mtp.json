@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 75,
   "trending_score": 0,
   "parameters": 7043231984,
   "parameters_human": "7.04B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mlx-community/Qwen3.8-27B-oQ4h-mtp",
+  "renamed_at": "2026-12-24T12:24:33.965Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,92 +2,91 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-272-comfyui-workflows` no es un modelo de lenguaje ni un modelo generativo con pesos publicados, sino un repositorio de acompanamiento de un tutorial de ComfyUI centrado en el uso de LoRAs de estilo sobre lo que el autor denomina "Krea 2". El repositorio recopila enlaces a grafos de trabajo (workflows) alojados en plataformas externas como RunningHub, Civitai y ModelScope, ademas de material en video alojado en Bilibili y YouTube. El autor, AI-KSK, lo publica como recurso didactico para ilustrar un flujo de trabajo de retratos con estilos personalizados.
+AI-KSK/ksk-video-272-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el usuario AI-KSK como parte del episodio 272 de su serie de tutoriales. El repositorio contiene 8 archivos de workflow en formato JSON, 3 de los cuales se han analizado nodo a nodo (37 nodos en total), junto con 11 imágenes de portada extraídas de la ejecución real. Los grafos están construidos sobre modelos de imagen de terceros, principalmente Qwen-Image y Qwen-Image-Edit, y variantes de Krea 2 en formato FP8 y BF16.
 
-El contenido descrito en la model card gira en torno a un "baseline" de retratos de 8 pasos, rutas de estilo "strong/KNP", transformaciones de redibujado y renderizado en dos y tres etapas, ademas de una mencion a 1.503 LoRAs de estilo. Sin embargo, el propio autor indica explicitamente que no se incluye ningun JSON de workflow en el repositorio, y el tamano del mismo es de 0.0 GB, por lo que no hay artefactos descargables de peso.
-
-Por tanto, la relevancia tecnica de este repositorio es limitada desde el punto de vista de evaluacion de modelos: no contiene pesos, no define una arquitectura propia y no publica benchmarks. Su interes es exclusivamente documental para quienes sigan el tutorial de ComfyUI del autor.
+El propósito del repositorio es documentar una receta concreta de generación y edición de imágenes: una línea base de retrato en 8 pasos, rutas de estilo "strong" y "KNP", transformación de redibujado y renderizado en dos y tres etapas. El autor no entrena ni redistribuye los pesos de los modelos referenciados; su aportación es el cableado de nodos, los ajustes y el registro de lo que falló. Es relevante para desarrolladores que quieran reproducir un pipeline de imagen con ComfyUI sin partir de cero, aunque el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows, no de pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | no disponible (no se incluyen pesos ni JSON de workflow) |
+| Arquitectura | No aplica: repositorio de workflows de ComfyUI (grafos JSON), no un modelo entrenado |
+| Parametros totales | No disponible (los grafos referencian modelos de terceros: Krea 2 Turbo, Qwen-Image, Qwen3-VL 4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 scaled y BF16 en los pesos referenciados (`Krea2_Turbov10Fp8.safetensors`, `krea2_turbo_bf16.safetensors`, `qwen3vl_4b_fp8_scaled.safetensors`) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Other (contenido del repositorio: Apache-2.0 segun la model card; los modelos referenciados tienen sus propias licencias) |
+| Formato de pesos | No aplica al repositorio; los grafos referencian archivos `.safetensors` de terceros |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura de red neuronal en la informacion disponible. El repositorio se presenta como un conjunto de recursos para ComfyUI, una interfaz de nodos para pipelines de difusion, y hace referencia a "Krea 2" y a LoRAs de estilo, lo que sugiere un uso sobre un modelo base de generacion de imagenes, pero no se especifica cual ni se aportan detalles sobre su entrenamiento.
+El repositorio no contiene un modelo entrenado. Lo que contiene son grafos de ComfyUI en JSON que orquestan modelos de difusion de terceros. Segun la model card, los grafos se construyen sobre Qwen-Image y Qwen-Image-Edit, y referencian por nombre exacto de archivo cuatro pesos: `Krea2_Turbov10Fp8.safetensors`, `krea2_turbo_bf16.safetensors`, `qwen3vl_4b_fp8_scaled.safetensors` y `qwen_image_vae.safetensors`.
 
-La model card menciona conceptos de flujo de trabajo como "8-step portrait baseline", "strong/KNP style routes", "redraw transform" y renderizado en dos y tres etapas, asi como 1.503 LoRAs de estilo. No se aporta informacion sobre datasets, numero de tokens, tecnicas de alineacion (RLHF/DPO) ni innovaciones de arquitectura.
+La composicion de nodos de los grafos analizados incluye `ConditioningZeroOut` (x3), `KSampler` (x3), `VAEDecode` (x3), `SaveImage` (x3), `UNETLoader` (x3) y `CLIPTextEncode` (x3). No hay informacion sobre datos de entrenamiento, tokens, RLHF ni innovaciones tecnicas propias, porque el autor no entrena los modelos. La unica innovacion atribuible al repositorio es la receta de cableado: rutas de estilo strong/KNP, transformacion de redibujado y renderizado en dos y tres etapas.
 
 ## Capacidades
 
-- Publicacion de enlaces a grafos de trabajo de ComfyUI alojados en RunningHub, Civitai y ModelScope.
-- Referencia a un flujo de retratos con baseline de 8 pasos.
-- Mencion de rutas de estilo "strong/KNP".
-- Mencion de transformacion de redibujado ("redraw transform").
-- Mencion de renderizado en dos y tres etapas.
-- Referencia a 1.503 LoRAs de estilo.
-- No se incluyen workflows JSON en el repositorio.
-- No se documentan capacidades de texto, codigo, vision, tool calling ni agentes.
+- Generacion de imagenes a partir de texto mediante grafos de ComfyUI sobre Qwen-Image.
+- Edicion de imagenes (image-to-image) mediante Qwen-Image-Edit y la ruta de "redraw transform".
+- Aplicacion de estilos mediante LoRAs de estilo (la model card menciona 1.503 style LoRAs disponibles en el ecosistema, no incluidas en el repo).
+- Renderizado en dos y tres etapas (two-stage HD refine y three-stage render).
+- Linea base de retrato en 8 pasos.
+- Entradas: una o mas imagenes fijas y prompts de texto. Salidas: imagenes PNG.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Seguimiento de un tutorial de ComfyUI: el repositorio sirve como indice de enlaces para reproducir el flujo mostrado en los videos de Bilibili y YouTube, aunque el usuario debera obtener los grafos desde las plataformas externas.
-- Exploracion de LoRAs de estilo para retratos: la referencia a 1.503 LoRAs permite localizar estilos y probarlos sobre un pipeline de difusion, siempre que el usuario disponga del modelo base adecuado.
-- Aprendizaje de renderizado por etapas: los conceptos de dos y tres etapas pueden servir para estudiar estrategias de refinado progresivo en pipelines de imagen.
-- Estudio de transformacion por redibujado: util para entender tecnicas de "redraw" aplicadas a retratos en ComfyUI.
-- Referencia para integracion en RunningHub: los enlaces permiten ejecutar los flujos en la plataforma en la nube del autor, sin necesidad de montar infraestructura local.
-- Localizacion de espejos de workflows: los enlaces a Civitai y ModelScope permiten acceder a variantes del mismo episodio desde distintas comunidades.
+- Reproduccion de una receta de retrato en 8 pasos: abrir el grafo `Krea2｜8步电影级人像基准.json`, apuntar los loaders a los pesos locales y ejecutar una pasada para obtener un retrato con la linea base documentada.
+- Edicion de imagenes existentes con redibujado de estilo: usar `KSK Krea2｜原图重绘风格变身.json` para transformar una imagen de entrada manteniendo la composicion y aplicando un estilo distinto.
+- Refinado en dos etapas para HD: emplear el grafo de two-stage HD refine para generar una primera pasada y refinarla en una segunda etapa con mayor detalle.
+- Renderizado en tres etapas para composiciones complejas: usar el grafo de three-stage render cuando se necesita control intermedio entre etapas.
+- Aplicacion de estilos "strong" y "KNP": usar los grafos de strong-drive portrait enhance y de replica de textura de Civitai para forzar un estilo concreto sobre un retrato.
+- Integracion en un pipeline de ComfyUI existente: copiar los nodos de los grafos como plantilla para montar un flujo propio de generacion y edicion de imagenes, aprovechando que los JSON conservan el layout original exportado.
+- Ejecucion en la nube sin GPU local: usar las copias ejecutables en RunningHub enlazadas en la model card para lanzar los mismos grafos sin instalar ComfyUI ni descargar los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj porque el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload, y que cualquier cifra sin esos parametros careceria de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican pesos ni modelo base).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (mencionado en las etiquetas), RunningHub (plataforma en la nube referenciada).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. Depende de los modelos de terceros referenciados (Krea 2 Turbo en FP8 o BF16, Qwen-Image, Qwen3-VL 4B) y de la resolucion y el numero de pasos.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; los pesos en FP8 sugieren que se penso en GPUs con soporte de FP8, pero no se confirma en la model card.
+- Opciones de despliegue: ComfyUI (build reciente) con los custom nodes nombrados dentro de los grafos; tambien copias ejecutables en RunningHub.
+- Latencia y throughput: no disponibles; la model card descarta publicar cifras sin parametros de hardware y resolucion.
+- Requisitos de software: ComfyUI reciente, los custom nodes que referencian los grafos y los cuatro archivos de pesos listados, resueltos por nombre exacto de archivo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria, dado que el repositorio no contiene un modelo con pesos evaluables.
+No disponible. El repositorio no es un modelo, sino un conjunto de workflows de ComfyUI; no se han proporcionado datos de modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos ni JSON de workflow; el autor lo indica explicitamente ("No workflow JSON shipped").
-- El tamano del repositorio es de 0.0 GB, por lo que no hay artefactos descargables de entidad.
-- La licencia es "other", sin texto de licencia visible en la informacion proporcionada; es imprescindible revisar los terminos antes de cualquier uso comercial.
-- El idioma declarado es unicamente ingles.
-- Los enlaces a RunningHub incluyen codigos de invitacion que, segun el propio autor, pueden beneficiarle economicamente; se trata de enlaces de afiliado.
-- La model card incluye un bloque promocional de una plataforma de API (88API) con enlace de referido, lo que indica contenido promocional mezclado con el material tecnico.
-- No se aporta informacion sobre sesgos, alucinacion ni limitaciones de contexto porque no se describe un modelo de lenguaje.
-- No se especifica el modelo base "Krea 2" ni su licencia, lo que impide evaluar restricciones de uso derivadas del mismo.
+- Los grafos resuelven los pesos por nombre exacto de archivo; si los archivos locales se renombran o se colocan en otra subcarpeta, los loaders fallan de forma silenciosa o ruidosa segun el nodo. Es la causa mas comun de fallo segun la model card.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- El repositorio no redistribuye los pesos de los modelos referenciados; el usuario debe obtenerlos por su cuenta y respetar sus licencias respectivas.
+- La licencia del repositorio es "other" en Hugging Face; la model card indica Apache-2.0 para los grafos y notas, pero los modelos de terceros tienen sus propios terminos.
+- 5 de los 8 archivos JSON son variantes o utilidades; los archivos de segmentos de subtitulos son JSON pero no grafos de ComfyUI y cargarlos produce un lienzo vacio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no hay pipeline declarado.
+- La model card incluye un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir comision por compras realizadas a traves de ese enlace.
+- No se documentan sesgos conocidos ni riesgo de alucinacion, porque no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-272-comfyui-workflows
-- Tutorial original en Bilibili: https://www.bilibili.com/video/BV1FWT76KENn/
-- Tutorial original en YouTube: https://youtu.be/zByZX0dN9Ns
-- RunningHub (China): https://www.runninghub.cn/post/2072204149030211585/?inviteCode=rh-v1111
-- RunningHub (internacional): https://www.runninghub.ai/post/2072998797275602944?inviteCode=rh-v1111
-- RunningHub (post adicional 1): https://www.runninghub.ai/post/2072179087476609025/?inviteCode=rh-v1111
-- RunningHub (post adicional 2): https://www.runninghub.ai/post/2072217224156377090/?inviteCode=rh-v1111
-- Quark share: https://pan.quark.cn/s/07bdc81784ce?pwd=FpDf#/list/share
-- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-272-comfyui-workflows
-- Civitai (Repaint Style Transform): https://civitai.com/models/3051767
-- Civitai (Texture Replica): https://civitai.com/models/3051771
-- Civitai (Three-Stage Render): https://civitai.com/models/3051775
-- Civitai (Two-Stage HD Refine): https://civitai.com/models/3051776
-- Civitai (Strong-Drive Portrait Enhance): https://civitai.com/models/3051779
-- 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-272-comfyui-workflows
+- ModelScope (espejo): https://modelscope.cn/models/Sunjian520/ksk-video-272-comfyui-workflows
+- Civitai · KSK Krea2 — Repaint Style Transform (Episode 272): https://civitai.com/models/3051767
+- Civitai · Krea2 — Civitai Texture Replica (Episode 272): https://civitai.com/models/3051771
+- Civitai · Krea2 — Three-Stage Render (Episode 272): https://civitai.com/models/3051775
+- Civitai · Krea2 — Two-Stage HD Refine (Episode 272): https://civitai.com/models/3051776
+- Civitai · Krea2 — Strong-Drive Portrait Enhance (Episode 272): https://civitai.com/models/3051779
+- RunningHub (copia ejecutable 1): https://www.runninghub.ai/post/2072179087476609025?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 2): https://www.runninghub.ai/post/2072204149030211585?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 3): https://www.runninghub.ai/post/2072217224156377090?inviteCode=rh-v1111
+- RunningHub (copia ejecutable 4): https://www.runninghub.ai/post/2072998797275602944?inviteCode=rh-v1111
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1FWT76KENn/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=zByZX0dN9Ns
+- Paquete en Quark drive: https://pan.quark.cn/s/07bdc81784ce
+- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3

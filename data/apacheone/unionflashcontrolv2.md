@@ -2,118 +2,106 @@
 
 ## Resumen
 
-UnionFlashControl v2 (`unionflashcontrolv2`) es un paquete de controlabilidad 4-en-1 para Stable Diffusion 1.5 en modo LCM, publicado por el usuario ApacheOne. No es un modelo de lenguaje, sino un bundle de difusion compuesto por tres piezas: un UNet fusionado (`UNet2DConditionModel` estandar con LoRA de FFN `r=64` ya integrada), un sidecar de control de 13,36 MB que combina `ConvHint64` (Canny) con un TAESD congelado y cuatro `AutoAdapter`, y una cabeza decodificadora de pixeles sin VAE (`SD15L4DWDHeadFinal`) de 11,45 MB. El objetivo es sustituir la rama paralela de ControlNet Union (635 MB) mas el SD-VAE (335 MB) por un runtime de tres piezas de ~492 MB tras cuantizacion MACaQ W4A4.
+UnionFlashControl v2 (`unionflashcontrolv2`) es un modelo de difusion de imagenes derivado de SD 1.5 LCM que incorpora control espacial 4-en-1 (Canny, Depth, Segmentation y NormalBAE) en un unico sidecar, junto con un decodificador DWD (Direct Wavelet Decoder) de 8 pasos que permite refinar de 512x512 hasta 4096x4096 sin pasos extra de UNet. Lo desarrolla ApacheOne y se publica bajo licencia CreativeML OpenRAIL-M. Su propuesta es reducir la huella de despliegue a ~492 MB (w4a4 tras el pipeline MACaQ) frente a los ~1,1 GB de una pila de tres piezas y los 635 MB de un Union FP8, manteniendo control preciso y decodificacion rapida en resoluciones 4K.
 
-La propuesta tecnica se apoya en dos articulos citados en la model card (`arXiv:2610.22537`, NeurIPS 2026, sobre DeltaControl y AutoAdapter, y `arXiv:2611.22287`, sobre el decodificador DWD No-VAE). El modelo base es `Lykon/dreamshaper-8-lcm`, afinado durante 3.000 pasos sobre 2.500 imagenes de `jxie/flickr8k` con destilacion desde los profesores ControlNet v1.1 (canny, depth, seg, normalbae) y un blend por separacion de frecuencias `STAGE_ALPHA_13`.
+La arquitectura se apoya en `Lykon/dreamshaper-8-lcm` como modelo base, un UNet2DConditionModel estandar (SD1.5, crossover de 8 pasos LCM) y un sidecar hibrido ConvHint64 + TAESD con cuatro AutoAdapter congelados/ligeros. La generacion es tiled y con Hann-blending de eps, con un DWD de 8 pasos adaptado que decodifica sin un pase extra de UNet.
 
-Es relevante porque reduce el coste de memoria de un stack controlable SD1.5 a menos de la mitad (2,26x mas pequeno que el stack de tres piezas de 1.113,97 MB) y porque el decodificador sin VAE es 8,8x mas rapido que el SD-VAE en una L4 en modo eager (11,52 ms frente a 101,9 ms). El repo ocupa 2,0 GB e incluye calibracion, manifiesto de hooks, metricas y tableros de comparacion.
+Es relevante para desarrolladores que buscan control denso multi-senal en modelos de imagen SD1.5 con requisitos de memoria muy reducidos y pipeline de alta resolucion. La ficha se basa en la model card y los resultados publicados por el autor en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet2DConditionModel de SD1.5 (diffusion) + sidecar de control con ConvHint64, TAESD congelado y 4 AutoAdapter + cabeza decodificadora DWD sin VAE |
-| Parametros totales | no disponible (no se declara el recuento; el UNet en FP16 pesa 1.719,13 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusion; no hay ventana de tokens) |
-| Tipos de cuantizacion | MACaQ W4A4 sobre el UNet fusionado (calibracion incluida en `macaq_calib_pack.pt`); pesos base en FP16 y BF16 |
-| Idiomas soportados | no disponibles (modelo texto-a-imagen; el prompt se procesa con el codificador de texto de SD1.5) |
+| Arquitectura | UNet2DConditionModel (SD 1.5) + sidecar hibrido ConvHint64 + TAESD + 4 AutoAdapter + cabeza DWD de 8 pasos |
+| Parametros totales | Parte UNet: 1,719.13 MB FP16 (loRA FFN r=64 mergeada, atencion y ResNets congelados); sidecar 13.36 MB FP16; cabecera DWD 11.45 MB BF16. Recuento de parametros no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es modelo de lenguaje) |
+| Tipos de cuantizacion | w4a4 con pipeline MACaQ (post-cuantizacion); mxfp4 y `macaq` presentes en tags; FP16 y BF16 en los artefactos originales |
+| Idiomas soportados | No disponible |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors (UNet en `merged_unet_fp16/`), PyTorch `.pt` (sidecar, cabeza DWD y pack de calibracion), JSON (manifiesto y metricas) |
+| Formato de pesos | safetensors (repo diffusers); sidecar en `.pt`; cabecera DWD en `.pt` BF16; `macaq_calib_pack.pt` como calibracion |
 
 ## Arquitectura y entrenamiento
 
-El backbone es `Lykon/dreamshaper-8-lcm` en FP16, con un LoRA de FFN de rango `r=64` en FP32 como maestro que se fusiona de forma limpia en el UNet, mientras que las capas de atencion y los ResNets permanecen congelados. La paridad tras la fusion se mide con `max|diff| = 0,005981`. El sidecar de control tiene 13,36 MB en FP16 e integra `ConvHint64` para Canny, un TAESD congelado con factor `×0,18215` para Depth, Seg y Normal, y cuatro `AutoAdapter` enrutados por softmax. Los hooks se aplican en `conv_in.out`, `down_blocks.1.in`, `down_blocks.2.in` y `mid_block.in`, con `whiten_sig_min = 1e-4`, `rms_cap = 1.5` y `gate_bias_init = -2.5`; los adaptadores se omiten en la rama incondicional de CFG y los mapas de condicion se codifican una vez por frame fuera del bucle de 8 pasos.
+El modelo parte de `Lykon/dreamshaper-8-lcm` (SD 1.5 con distilacion LCM) y se forma como un stack de tres piezas: (1) UNet mergeado con un adaptador FFN LoRA de rango 64, dejando congelados atencion y ResNets; (2) un sidecar `option_b_v2_sidecar_fp16.pt` de 13.36 MB que combina un `ConvHint64` para Canny, un `TAESD` congelado para Depth, Seg y Normal, y cuatro `AutoAdapter`; (3) una cabecera DWD de 8 pasos adaptada (`sd15_dwd_optb_v2_8step_adapted.pt`, 11.45 MB BF16) que consume `h_up2 [640]`, `h_up3 [320]`, `lat [4]` y el embedding temporal `t=139`.
 
-El entrenamiento usa 2.500 imagenes de train y 4 de validacion no vistas de `jxie/flickr8k`, 3.000 pasos, batch size 4, learning rate `1,5e-4` con decaimiento coseno, `5×` de LR en el enrutador y ponderacion de los ultimos 8 pasos `[1, 1, 1, 1, 1.25, 1.25, 1.5, 1.5]`. Los profesores de destilacion son ControlNet v1.1 (canny, depth, seg, normalbae), un blend exacto por separacion de frecuencias `STAGE_ALPHA_13` y un UNet base congelado como ancla en las mascaras de CFG descartadas. La cabeza DWD se re-adapta sobre 256 pares reales del ultimo paso de 8 pasos en los 6 modos, durante 400 pasos, con perdida L1 mas gradiente de borde por diferencias finitas.
+Segun el autor, la destilacion en tiempo de ejecucion se realiza con DeltaControl + AutoAdapter (referencias `arXiv:2610.22537`, NeurIPS 2026) y la decodificacion sin VAE con un decodificador de pixel DWD de 8 pasos (referencia `arXiv:2611.22287`). El refinado tiled de 512 a 4K usa dos pasos de cola (`t=259, 139`), mezcla Hann de eps y un bloqueo de color de baja frecuencia RGB. La cuantizacion post-entrenamiento con MACaQ lleva el stack a w4a4 con ~492 MB totales. No se detalla el corpus de entrenamiento, el numero de tokens ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con SD1.5 en modo LCM a 8 pasos y CFG 1,2.
-- Control condicionado en cuatro modalidades: Canny (borde), Depth (profundidad), Seg (segmentacion ADE20K) y NormalBAE (normales).
-- Modo combinado "All-4 FreqSplit" que mezcla las cuatro condiciones mediante separacion de frecuencias.
-- Control incondicional desactivable (`cond_mask=0`) para generacion libre sin rama de control.
-- Decodificacion de pixeles sin VAE mediante la cabeza DWD, con re-adaptacion especifica para los taps del UNet fusionado (`h_up2`, `h_up3`, `z0`, `emb`).
-- Upscaling por mosaicos estilo LoopHR (9 tiles a 1024x1024) con la cabeza DWD.
-- Compatibilidad con el ecosistema `diffusers` y con el pipeline de SD1.5.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de audio o video.
+- Generacion de imagenes SD1.5 con scheduler LCM de 8 pasos (CFG 1.2 en las pruebas publicadas).
+- Control espacial 4-en-1 en un mismo sidecar: Canny, Depth, Segmentation y NormalBAE, con adaptadores dedicados.
+- Refinado tiled de 512 a 1K, 2K y 4K (4096x4096) con mezcla Hann y bloqueo de color de baja frecuencia.
+- Decodificacion DWD sin pase extra de UNet (hasta 8,8x mas rapida que SD-VAE en 512 y 8,7x en 4K segun el autor).
+- Cuantizacion w4a4 via MACaQ con reduccion de huella del stack (~492 MB).
+- Compatibilidad con el pipeline `diffusers`.
+- No es un modelo de texto, no tiene tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Generacion controlada por boceto en produccion: con Canny F1 de 0,452 en 8 pasos, el sidecar permite convertir un contorno en imagen final sin cargar una rama ControlNet Union de 635 MB, lo que reduce el footprint de memoria en servidores con varias instancias concurrentes.
-- Reconstruccion de profundidad para composicion de escenas: el modo Depth alcanza correlacion r de 0,973, adecuado para generar fondos o variaciones de una escena manteniendo la geometria de la imagen de referencia.
-- Segmentacion semantica condicionada para edicion por regiones: con mIoU de 0,369 y pAcc de 0,545 en ADE20K, se puede fijar la distribucion de clases (cielo, edificio, vegetacion) y regenerar el interior de cada region.
-- Transferencia de normales para acabado de superficies: el modo NormalBAE obtiene 20,1 grados de error medio, util para generar variantes de iluminacion o materiales sobre una misma geometria.
-- Pipeline combinado multi-condicion: el modo All-4 FreqSplit logra Depth r de 0,983, Seg mIoU de 0,444 y pAcc de 0,716, pensado para flujos donde se dispone simultaneamente de mapa de profundidad, segmentacion, normales y bordes.
-- Decodificacion de baja latencia en inferencia interactiva: la cabeza DWD tarda 11,52 ms frente a 101,9 ms del SD-VAE en una L4 eager (8,8x mas rapida), con 33,21 dB de PSNR tras la adaptacion, lo que la hace apta para previsualizacion en tiempo real.
-- Upscaling por mosaicos a 1024x1024: el pipeline LoopHR-style con 9 tiles y decodificador DWD obtiene 30,66 dB, frente a 832,3 ms del SD-VAE por mosaicos en L4 eager, para ampliacion de imagenes en lotes.
-- Despliegue en hardware con VRAM limitada: tras cuantizacion MACaQ W4A4 el runtime completo baja a ~492 MB, lo que permite ejecutar el stack controlable en GPUs de consumo donde un ControlNet Union completo no cabe junto al UNet.
+- Flujos de edicion guiada por mapa de bordes: usar el `ConvHint64` (Canny) para mantener contornos exactos de un diseno y variar solo el contenido generativo, util en ilustracion y storyboards.
+- Tratamiento de imagen a partir de profundidad: el `TAESD` congelado con adaptador de Depth permite conservar la geometria de una escena (p. ej., re-skining de un plano arquitectonico) sin reentrenar.
+- Segmentacion semantica y normal maps como control combinado: mantiene etiquetas de segmentacion y orientaciones de superficie para composiciones de producto o entornos.
+- Restauracion y superresolucion 512 -> 4K en produccion: el refinado tiled con DWD es adecuado para impresion o catalogos donde se necesita 4096x4096 con detalle consistente y sin re-pase UNet.
+- Despliegue en GPU de gama media o servidores con memoria limitada: la version w4a4 (~492 MB) permite servir el modelo en tarjetas consumer o L4 sin pila de VAE SD.
+- Generacion en lote con latencia controlada: 4K en ~33,6 s con DWD (~1,48 s de decodificacion) en NVIDIA L4 FP16 segun las tablas del autor.
+- Integracion en pipelines `diffusers` para investigacion en control multi-senal y comparacion de adaptadores.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 4 imagenes de validacion no vistas de `jxie/flickr8k`, 8 pasos LCM, CFG 1,2:
+| Run / Decoder | Tiles x Steps | Refine (ms) | Decode (ms) | PSNR (DWD vs VAE) | Drift color (dMean/dStd) |
+|---|---:|---:|---:|---:|---:|
+| 512x512 OptBv2 All-4 + SD-VAE | 1 x 8 | 580 | 101,9 | ref | — |
+| 512x512 OptBv2 All-4 + DWD adaptado | 1 x 8 | 580 | 11,52 | 33,21 dB | — |
+| 1K VAE -> DWD, 2 pasos | 9 x 2 | 1.118 | 69,1 | — | 0,49 / 0,42 |
+| 1K VAE -> DWD, 3 pasos | 9 x 3 | 1.697 | 71,1 | — | 0,48 / 0,83 |
+| 2K VAE -> DWD, 3 pasos | 49 x 3 | 9.190 | 368,1 | — | 0,96 / 1,18 |
+| 4K VAE -> Tiled SD-VAE | 225 x 2 (bs=4) | 23,83 s | 12.811,9 | ref | 1,41 / 1,63 |
+| 4K VAE -> Zero-Pass DWD | 225 x 2 (bs=4) | 23,83 s | 1.475,5 | 41,44 dB | 1,42 / 1,54 |
 
-| Run | Canny F1 ↑ | Depth r ↑ | Seg mIoU ↑ | Seg pAcc ↑ | Normal ° ↓ |
-|---|---|---|---|---|---|
-| Bare SD1.5 LCM (`A1_base_cfg1.2`) | 0,264 | 0,566 | 0,173 | 0,324 | 31,3 |
-| OptBv2 — Canny | 0,452 | 0,926 | 0,307 | 0,555 | 22,6 |
-| OptBv2 — Depth | 0,205 | 0,973 | 0,354 | 0,545 | 22,2 |
-| OptBv2 — Seg (ADE20K) | 0,273 | 0,869 | 0,369 | 0,545 | 27,3 |
-| OptBv2 — NormalBAE | 0,125 | 0,858 | 0,245 | 0,500 | 20,1 |
-| OptBv2 — All-4 FreqSplit | 0,385 | 0,983 | 0,444 | 0,716 | 18,7 |
-| OptBv2 — Canny Mirrored (anti-leak) | 0,424 | 0,776 | 0,252 | 0,499 | 21,3 |
-| OptBv2 — Depth Mirrored (anti-leak) | 0,196 | 0,940 | 0,208 | 0,436 | 32,1 |
-| OptBv2 — Uncond (`cond_mask=0`) | 0,274 | 0,589 | 0,198 | 0,382 | 32,6 |
+Precision de control 4-en-1 (4 imagenes no vistas de `jxie/flickr8k`, LCM 8 pasos, CFG 1.2):
 
-Metricas adicionales declaradas:
+| Run | Canny F1 | Depth r | Seg mIoU | Seg pAcc | Normal grados |
+|---|---:|---:|---:|---:|---:|
+| Bare SD1.5 LCM | 0,264 | 0,566 | 0,173 | 0,324 | 31,3 |
+| OptBv2 - Canny | 0,452 | (cortado) | (cortado) | (cortado) | (cortado) |
 
-| Metrica | Valor |
-|---|---|
-| Paridad post-fusion (`max|diff|`) | 0,005981 |
-| DWD Head 512x512, L4 eager, zero-shot | 22,21 dB |
-| DWD Head 512x512, L4 eager, tras 400 pasos | 33,21 dB (+11,00 dB) |
-| Latencia DWD Head vs SD-VAE (L4 eager) | 11,52 ms vs 101,9 ms (8,8x) |
-| LoopHR tiled 1024x1024 DWD (9 tiles) | 30,66 dB |
-| LoopHR tiled 1024x1024 SD-VAE (L4 eager) | 832,3 ms |
-| Tamano runtime post-MACaQ W4A4 | ~491,95 MB (2,26x menor que 1.113,97 MB) |
-| Tamano sidecar vs Union FP8 | 47,5x menor (13,36 MB vs 635 MB) |
-| L1 incondicional vs `A1_base` | 0,1412 |
+Los datos de la fila OptBv2 estan parcialmente truncados en la informacion proporcionada. Tiempos de 4K en NVIDIA L4 FP16: entre 32,9 y 33,7 s por ejemplo segun la galeria del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el UNet FP16 ocupa 1.719,13 MB y el repo completo 2,0 GB; tras MACaQ W4A4 el UNet baja a ~467 MB y el runtime total a ~491,95 MB, por lo que la inferencia cuantizada cabe en GPUs de consumo de 8 GB junto con el codificador de texto y los buffers de activacion.
-- GPUs de referencia medidas: NVIDIA L4 en modo eager para las latencias del decodificador DWD (11,52 ms) y del SD-VAE (101,9 ms).
-- GPU recomendadas: no se especifican modelos concretos; por tamano, el bundle FP16 cabe en tarjetas de 8-12 GB y la version W4A4 en tarjetas de 6-8 GB.
-- Cabe en GPU de consumo: si, en configuracion cuantizada W4A4; en FP16 el UNet de 1,7 GB mas el resto del stack requiere al menos 8 GB.
-- Opciones de despliegue: `diffusers` (libreria declarada), pipeline de SD1.5 con hooks del sidecar segun `sidecar_manifest.json`; el manifiesto incluye tabla de enrutamiento softmax pensada para portar a C++/SM120. No se declaran soportes de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
-- Latencia y throughput: 11,52 ms por decodificacion DWD a 512x512 en L4 eager; 832,3 ms para el tiled SD-VAE a 1024x1024 en la misma GPU. No se publica throughput de generacion completa en imagenes por segundo.
+- VRAM estimada: la pila FP16 ocupa ~1,71 GB (UNet) + 13,36 MB (sidecar) + 11,45 MB (DWD); la version w4a4 con MACaQ baja a ~492 MB. Espacio para activaciones y buffers tiled no cuantificado en la informacion.
+- GPU recomendadas segun las pruebas del autor: NVIDIA L4 en FP16 (referencia de latencia: 4K en 33,7 s, DWD en 1,48 s).
+- Cabe en GPU consumer: si, con la version w4a4 (~492 MB) en tarjetas con >= 8 GB VRAM (estimacion basada en los tamaños, no confirmada por el autor); la pila FP16 completa cabe en GPUs con >= 4 GB.
+- Despliegue: compatible con `diffusers`; la model card cita `infer_sd15_dwd_l4.py`, `sidecar_manifest.json` (especificacion de hook C++/SM120) y `upscale/upscale_recipe.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a diffusion en este contexto).
+- Latencia y throughput: 4K ~33,6 s por imagen en L4 FP16; decodificacion DWD ~1,48 s frente a ~12,8 s de SD-VAE tiled.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto / resolucion | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| UnionFlashControl v2 | SD1.5 LCM + sidecar de control + DWD No-VAE | ~491,95 MB post-W4A4 (UNet FP16 1.719,13 MB) | 512x512 nativo, hasta 1024x1024 por tiles | Canny F1 0,452; Depth r 0,973; Seg mIoU 0,369; DWD 33,21 dB | creativeml-openrail-m | Hugging Face, 0 descargas, 0 likes |
-| ControlNet Union (SD1.5) | Rama ControlNet paralela | 635 MB FP8 | SD1.5 estandar | no disponible en la informacion | no disponible | ecosistema diffusers |
-| SD-VAE (SD1.5) | Decodificador VAE | 335 MB | SD1.5 estandar | 101,9 ms en L4 eager; 832,3 ms tiled 1024x1024 | no disponible | ecosistema diffusers |
-| Bare SD1.5 LCM (`A1_base_cfg1.2`) | SD1.5 LCM sin control | no disponible | SD1.5 estandar | Canny F1 0,264; Depth r 0,566; Seg mIoU 0,173 | no disponible | referencia interna del autor |
+| Modelo | Parametros / Huella | Control | Resolucion | Licencia | Notas |
+|---|---|---|---|---|---|
+| UnionFlashControl v2 (este) | ~492 MB w4a4 / 1,74 GB FP16 | Canny + Depth + Seg + Normal en un sidecar | hasta 4096x4096 | creativeml-openrail-m | DWD de 8 pasos sin pase extra UNet |
+| Lykon/dreamshaper-8-lcm | SD1.5 LCM (~860M UNet, ~2 GB FP16) | No (solo texto) | 512 base | creativeml-openrail-m | Sin control espacial ni refinado 4K |
+| Union FP8 (citado por el autor) | 635 MB | Control unificado 4-en-1 | no disponible | no disponible | El sidecar de UnionFlashControl v2 es 47,5x mas pequeño |
+| Pila 3-piezas previa del autor | 1.113,97 MB | 4-en-1 | 1K/2K/4K | no disponible | 2,26x mas grande que la actual w4a4 |
+
+Otros modelos comparables de control (p. ej. ControlNet SD1.5 especificos) no aparecen en la informacion proporcionada: no disponible.
 
 ## Limitaciones y advertencias
 
-- El bundle es previo a la cuantizacion: los pesos estan en FP16 y la cuantizacion MACaQ W4A4 debe ejecutarse con `macaq_calib_pack.pt`; si el PSNR cae en los taps W4A4, hay que repetir una pasada breve de re-adaptacion de la cabeza DWD.
-- El entrenamiento es corto (3.000 pasos sobre 2.500 imagenes) y la validacion se hace sobre solo 4 imagenes no vistas, por lo que las metricas tienen alta varianza y no garantizan generalizacion.
-- La textura fina en modo Canny (F1 = 0,452) mejora con entrenamiento mas largo segun el autor (10k-15k pasos sobre datasets mayores); en el estado actual puede quedarse corta en detalles finos.
-- El modo NormalBAE presenta el Canny F1 mas bajo de la tabla (0,125), lo que indica deriva hacia otras metricas cuando se condiciona por normales.
-- El modo incondicional (`cond_mask=0`) se aleja del UNet base con L1 = 0,1412, por lo que la generacion libre no es identica a la del modelo original.
-- Licencia `creativeml-openrail-m`: incluye restricciones de uso comercial y obligaciones de atribucion; conviene revisar los terminos antes de desplegar en produccion.
-- No se declaran idiomas soportados ni pipeline en la ficha de Hugging Face; el prompt depende del codificador de texto de SD1.5 y su cobertura linguistica no esta documentada aqui.
-- El repo tiene 0 descargas y 0 likes, sin validacion externa de la comunidad; las cifras proceden unicamente del autor.
-- Riesgo de alucinacion visual y sesgos propios de SD1.5 y de `DreamShaper-8-LCM` no evaluados en la model card.
-- Los articulos citados (`arXiv:2610.22537`, `arXiv:2611.22287`) no se han verificado de forma independiente en esta ficha.
+- La licencia CreativeML OpenRAIL-M impone restricciones de uso derivadas de los terminos de la OpenRAIL; revisar antes de uso comercial y de redistribucion.
+- Es un modelo de imagen: no soporta generacion de texto, razonamiento, codigo ni multi-turno.
+- Los benchmarks de control solo cubren 4 imagenes de validacion no vistas; la generalizacion a dominios fuera de Flickr8k no esta cuantificada.
+- Los datos de la fila OptBv2-Canny estan parcialmente truncados en la informacion disponible; el resto de metricas de control no son verificables.
+- El refinado 4K depende de recetas propias (`upscale_recipe.json`) y de la mezcla Hann con bloqueo de color; el drift de color reportado (dMean/dStd hasta 1,42/1,54 en 4K) indica desviacion respecto a la generacion 512.
+- La parte de codigo C++/SM120 y el manifest de hooks pueden no ser portables a otras GPUs o frameworks.
+- Riesgo de sesgos tipicos de SD1.5 y de su base Dreamshaper: sesgos demograficos y estilisticos en la generacion.
+- El modelo no tiene capacidades multilingues cuantificadas (prompts en ingles en los ejemplos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ApacheOne/unionflashcontrolv2
 - Modelo base: https://huggingface.co/Lykon/dreamshaper-8-lcm
-- Dataset de entrenamiento: https://huggingface.co/datasets/jxie/flickr8k
-- Articulo DeltaControl + AutoAdapter: https://arxiv.org/abs/2610.22537
-- Articulo DWD No-VAE: https://arxiv.org/abs/2611.22287
+- Referencias arXiv citadas: arXiv:2610.22537 (DeltaControl + AutoAdapter, NeurIPS 2026), arXiv:2611.22287 (DWD pixel decoder head)
+- Dataset de validacion citado: jxie/flickr8k
+- Archivos en el repo: `merged_unet_fp16/`, `option_b_v2_sidecar_fp16.pt`, `sd15_dwd_optb_v2_8step_adapted.pt`, `macaq_calib_pack.pt`, `sidecar_manifest.json`, `infer_sd15_dwd_l4.py`, `report_option_b_v2.json`, `upscale/upscale_recipe.json`, `reports/`, `showcase/`

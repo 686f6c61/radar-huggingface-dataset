@@ -2,103 +2,92 @@
 
 ## Resumen
 
-Nova 1B es un modelo de traduccion automatica ingles-kinyarwanda desarrollado por Mateza, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un checkpoint de investigacion (denominado internamente Nova Haiku 0.5, paso 7104) basado en la arquitectura Marian encoder-decoder, con 1.015.873.536 parametros canonicos. El modelo se distribuye en dos variantes: FP32 (tres shards safetensors, ~4,06 GB) e INT8 (state packed de PyTorch, ~1,15 GB).
+Nova 1B es un modelo de traduccion automatica ingles-kinyarwanda desarrollado por Mateza, publicado bajo licencia Apache 2.0 en Hugging Face. Se trata de un modelo encoder-decoder de arquitectura Marian con 1.015.873.536 parametros, orientado a investigacion en traduccion y evaluacion reproducible, no a produccion. El checkpoint corresponde al candidato "Nova Haiku 0.5", paso 7104.
 
-El modelo resuelve la traduccion bidireccional entre ingles y kinyarwanda, un par de idiomas con escasez de recursos. Es relevante por su tamano compacto (1B), que permite inferencia en CPU y en hardware consumer, y por su enfoque en un idioma de bajos recursos. Sin embargo, la propia model card advierte que se trata de un candidato de investigacion sin aprobacion para produccion, con problemas observados de mistraduccion, omision de posesivos y detalles, repeticion y distorsiones en entradas largas.
+El modelo se distribuye en dos variantes: FP32 (tres shards safetensors, unos 4,06 GB) e INT8 (unos 1,15 GB, cuantizacion dinamica sobre las capas lineales con embeddings en FP32). La longitud de contexto arquitectonica es de 512 posiciones, aunque el worker de la aplicacion de escritorio de Mateza impone un limite de 256 tokens de entrada y como maximo 256 tokens generados.
 
-La publicacion incluye advertencias explicitas sobre procedencia: la cadena de permisos de las fuentes de entrenamiento upstream no esta resuelta, y la licencia Apache 2.0 solo cubre los derechos que Mateza puede otorgar. El editor y la aplicacion de escritorio de Nova siguen siendo propietarios y quedan fuera de esta release.
+La relevancia de esta publicacion es limitada y debe interpretarse con cautela: el autor declara explicitamente que la evidencia de permisos sobre las fuentes de entrenamiento "sigue sin resolver", que el artefacto INT8 marca `native_reviewed: false` y `production_approved: false`, y que el modelo esta pensado unicamente para investigacion en traduccion. Ademas, la aplicacion de escritorio y el editor de Mateza siguen siendo propietarios y quedan fuera de esta publicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marian encoder-decoder |
+| Arquitectura | Marian encoder-decoder (6 capas encoder / 6 capas decoder) |
 | Parametros totales | 1.015.873.536 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 posiciones (limite arquitectonico); el worker de la aplicacion impone 256 tokens de entrada y maximo 256 tokens generados |
-| Tipos de cuantizacion | FP32 (original) e INT8 dinamica (pesos lineales; embeddings en FP32) |
-| Idiomas soportados | Ingles (en) y kinyarwanda (rw) |
-| Licencia | Apache 2.0 (con reservas de procedencia indicadas por el autor) |
-| Formato de pesos | safetensors (FP32, tres shards); PyTorch packed state (INT8) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 posiciones (limite arquitectonico); 256 tokens de entrada y 256 de salida segun el worker de la aplicacion |
+| Tipos de cuantizacion | FP32 (original) e INT8 dinamico (capas lineales en INT8, embeddings en FP32, motor FBGEMM) |
+| Idiomas soportados | Ingles (en) y kinyarwanda (rw); el tokenizer incluye 384 etiquetas de idioma pero el autor advierte que no implican soporte real de otros pares |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (FP32, tres shards) y PyTorch packed state (INT8, requiere `torch.load(weights_only=False)` con deserializacion confiable) |
 
-Otros datos tecnicos: 6 capas de encoder y 6 de decoder, ancho oculto de 1024, ancho feed-forward de 36.864, 16 cabezas de atencion por capa, vocabulario compartido de 32.000 tokens. El tokenizer lista metadatos de 384 tokens. Revision FP32: `925490ea07ca02eafa14f4cb2b419313d9bc4693`; revision INT8: `a853f44c97d9e6f8ba401cca0dc763f993eed0c1`. SHA-256 de los pesos INT8: `96278df3d06fa93f78414b18440ef824adeaf51c4b2d5adca8e237ba6f4248ba`. Motor de creacion del export INT8: FBGEMM.
+Otros datos relevantes: ancho oculto 1024, ancho feed-forward 36.864, 16 cabezas de atencion por capa, vocabulario compartido de 32.000 tokens. Revisiones fuente: FP32 `925490ea07ca02eafa14f4cb2b419313d9bc4693`, INT8 `a853f44c97d9e6f8ba401cca0dc763f993eed0c1`. Tamano del repositorio: 5,9 GB. Descargas registradas: 0; likes: 1.
 
 ## Arquitectura y entrenamiento
 
-Nova 1B es un transformer encoder-decoder de tipo Marian, la arquitectura clasica de traduccion automatica neuronal. Segun informes anteriores del repositorio, el modelo se obtuvo expandiendo una inicializacion Marian de 210M a aproximadamente 1B parametros mediante el ensanchamiento de las capas feed-forward, manteniendo el tokenizer compartido y la profundidad de encoder/decoder (6+6 capas). La model card advierte explicitamente que el ensanchamiento por si solo no aporta evidencia de mejor traduccion.
+Arquitectura transformer encoder-decoder de tipo Marian, con 6 capas en el encoder y 6 en el decoder, ancho oculto de 1024, feed-forward de 36.864 y 16 cabezas de atencion por capa. El vocabulario es compartido entre origen y destino con 32.000 tokens y el limite de posiciones es de 512. Las cifras de parametros y dimensiones coinciden con las de un modelo Marian de traduccion de tamano ~1B.
 
-La informacion sobre el entrenamiento es incompleta y el propio autor la marca como no verificada: la cadena completa de inicializacion upstream, los derechos del tokenizer, la mezcla de entrenamiento especifica del checkpoint, las fechas de entrenamiento, la receta de optimizador, las licencias de datos y el consentimiento de release requieren una auditoria de procedencia. Los recuentos reportados para etapas anteriores de Haiku no deben tratarse como corpus de entrenamiento verificado para el paso 7104. No se documenta uso de RLHF, DPO ni innovaciones como decodificacion especulativa o atencion lineal.
+No se han publicado detalles sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor senala explicitamente que la evidencia de permisos de las fuentes de entrenamiento sigue sin resolver y que la publicacion no certifica la limpieza de procedencia, remitiendo a un archivo `PROVENANCE-STATUS.md`. La cuantizacion INT8 se genero con motor FBGEMM a partir de la revision FP32 exacta; el estado INT8 empaquetado pesa 1.152.161.828 bytes con SHA-256 `96278df3d06fa93f78414b18440ef824adeaf51c4b2d5adca8e237ba6f4248ba`.
+
+Existe ademas un drop de investigacion posterior etiquetado `v0.7.3`, con un delta base (`update.safetensors`, 302.554.904 bytes) y cuatro parches acotados de 100.767.352 bytes cada uno, mas seis modulos Python que los aplican. Este drop carga sobre la variante FP32, no tiene exportacion INT8 y no lo usa el runtime de escritorio. El propio autor advierte que las cifras de mejora de ese drop no son reproducibles porque el harness y los corpus de practica no se publican.
 
 ## Capacidades
 
-- Traduccion automatica bidireccional ingles-kinyarwanda (pipeline `translation`).
-- Inferencia local en CPU y GPU, con variante FP32 y variante INT8 cuantizada dinamicamente.
-- Ejecucion mediante un script de inferencia separado (`inference.py`) que carga la subcarpeta `float32/` solo con ficheros locales.
-- No se certifica soporte de instrucciones generales, question answering factual ni competencia conversacional: los endpoints de chat de la aplicacion circundante no establecen esas capacidades para este checkpoint.
-- No se certifica soporte de otros pares de idiomas aunque el tokenizer incluya otras etiquetas de idioma.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Traduccion automatica bidireccional ingles-kinyarwanda (en-rw y rw-en).
+- Generacion de texto via pipeline de traduccion (`pipeline_tag: translation`).
+- Ejecucion en local con `inference.py` proporcionado por el autor para la variante FP32.
+- Exportacion INT8 para entornos con menor huella de memoria, con motor FBGEMM (requiere build de PyTorch compatible).
+- No se documenta soporte de tool calling, function calling ni agentes.
+- No se documenta modo de pensamiento ni capacidades de vision o audio.
+- El propio autor advierte que los endpoints de chat de la aplicacion circundante no establecen competencia general de instrucciones, respuesta factual ni conversacion para este checkpoint.
 
 ## Casos de uso
 
-- Traduccion de documentos tecnicos del ingles al kinyarwanda con revision humana posterior: el modelo procesa segmentos de hasta 256 tokens, por lo que documentos largos requieren segmentacion y comprobaciones independientes de omision de frases y perdida de contexto.
-- Evaluacion reproducible de investigacion en traduccion de bajos recursos: el checkpoint y las revisiones identificadas permiten reproducir experimentos y comparar FP32 frente a INT8 con checksums verificables.
-- Creacion de corpus paralelos asistidos: util para generar borradores de traduccion que hablantes nativos de kinyarwanda revisan y corrigen, dado que la model card exige revision humana antes de cualquier decision real.
-- Experimentos de cuantizacion en CPU: la variante INT8 (1,15 GB) permite medir la consistencia de cuantizacion frente a FP32 (9 de 10 salidas coincidentes en la evaluacion sintetica del autor).
-- Traduccion de material divulgativo o educativo no critico: con segmentacion previa y revision, para contenidos donde un error no tenga consecuencias legales, medicas o financieras.
-- Prototipado de interfaces de traduccion locales: el modelo cabe en hardware modesto y puede integrarse en herramientas de escritorio o pipelines offline sin dependencia de APIs externas.
-- Investigacion sobre sesgos y calidad en idiomas de bajos recursos: el checkpoint sirve como base para estudiar mistraducciones, omisiones y preservacion de terminos de identificacion.
+- Investigacion academica en traduccion de bajos recursos: evaluacion reproducible del par ingles-kinyarwanda, un idioma con escasos recursos publicos de traduccion, usando las dos variantes publicadas y el `inference.py` incluido.
+- Experimentos de cuantizacion: comparar la variante FP32 con la INT8 (cuantizacion dinamica de capas lineales con embeddings en FP32) para medir el impacto en BLEU/COMET en un modelo de ~1B.
+- Preprocesado de corpus en pipelines de investigacion: traduccion inicial de documentos en ingles para revision humana posterior, con validacion de cobertura y segmentacion obligatoria por el limite de 256 tokens.
+- Evaluacion de riesgos de procedencia: el release incluye un `artifact-manifest.json` con SHA-256 por archivo y una revision fijada, lo que permite estudiar la trazabilidad de pesos en publicaciones de modelos.
+- Estudio de fallos conocidos: el autor documenta errores de traduccion, posesivos y detalles omitidos, placeholders malformados, repeticiones y omisiones o distorsiones de frases en entradas largas, lo que lo convierte en un caso de estudio util para metricas de calidad en traduccion de bajos recursos.
+- Integracion en un entorno de escritorio controlado: el runtime de Mateza instala los pesos desde este repositorio sin credenciales privadas, util para pruebas de extremo a extremo en un entorno cerrado con segmentacion y revision humana.
+- Traduccion asistida con revision humana: cualquier uso en decisiones reales (documentos de identidad, material medico o legal, cifras, fechas y horas) exige revision humana segun el propio autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BLEU, COMET) en la informacion disponible. La unica evaluacion reportada es una prueba sintetica en CPU sobre Apple ARM64 con diez sondas por variante:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Prueba | Resultado |
-|---|---|
-| Sondas con fragmentos posesivos esperados | 5 de 5 |
-| Sondas con fragmentos de terminos de identificacion esperados | 0 de 5 |
-| Coincidencia de salidas FP32 vs INT8 | 9 de 10 |
-| Adjudicacion bilingue independiente | no realizada |
-
-El autor advierte que estas sondas son pruebas pequenas y automatizadas de comprobacion de fragmentos, sin adjudicacion bilingue independiente, y que no establecen precision semantica de traduccion. No se reclama ninguna puntuacion de calidad revisada por nativos, aprobacion de produccion, evaluacion de sesgos ni certificacion de seguridad.
+El drop `v0.7.3` menciona cifras de "score movements" en un archivo `EVALUATION.md`, pero el autor advierte explicitamente que el harness y los corpus de practica detras de esos numeros no estan publicados, por lo que las cifras son reportables pero no reproducibles. No se incluyen en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante FP32 (~4,06 GB de pesos) requiere aproximadamente 5-6 GB de VRAM o RAM para inferencia; la variante INT8 (~1,15 GB) requiere aproximadamente 1,5-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para FP32 (RTX 3060, RTX 4060, etc.); la variante INT8 cabe en GPUs de 2 GB o incluso en inferencia solo CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, especialmente con la variante INT8.
-- Opciones de despliegue: el autor proporciona `inference.py` para carga local de FP32; la variante INT8 requiere un loader de confianza compatible con `torch.load(weights_only=False)`. No se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI para esta arquitectura Marian.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4,1 GB para FP32 (pesos) mas overhead de activaciones y tokenizer; aproximadamente 1,2 GB para INT8 mas overhead.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cualquier GPU con al menos ~6 GB de VRAM deberia poder ejecutar la variante FP32 y una con ~3-4 GB la INT8, pero no se documentan GPU concretas.
+- Cabe en GPU de consumo: si, presumiblemente en GPUs de gama media con suficiente VRAM; el autor no ofrece lista de GPU verificadas.
+- Opciones de despliegue: `inference.py` local con dependencias listadas en su cabecera; la variante INT8 requiere un loader confiable compatible (`torch.load(weights_only=False)`) y un build de PyTorch con FBGEMM. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de Nova 1B que permitan una comparacion cuantitativa fiable con alternativas. A continuacion se comparan caracteristicas estructurales con modelos de traduccion de tamano y proposito similares, sin datos de rendimiento:
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Nova 1B (mateza) | 1,02B | 512 posiciones | en, rw | Apache 2.0 (con reservas) | safetensors, PyTorch INT8 |
-| Helsinki-NLP opus-mt-en-rw | no disponible | no disponible | en, rw | no disponible | no disponible |
-| NLLB-200 distilled 600M | 600M | 512 tokens | 200 idiomas | CC-BY-NC 4.0 | safetensors, PyTorch |
-| M2M-100 418M | 418M | 1024 tokens | 100 idiomas | MIT | PyTorch |
-
-La comparacion de rendimiento con estos modelos no esta disponible en la informacion proporcionada. Destaca que NLLB-200 incluye kinyarwanda entre sus 200 idiomas y que su licencia CC-BY-NC restringe el uso comercial, mientras que Nova 1B se publica como Apache 2.0 aunque con advertencias de procedencia.
+No se han proporcionado modelos comparables en la informacion disponible. Como referencia estructural, cualquier modelo Marian encoder-decoder de ~1B para lenguas de bajos recursos seria el comparador natural, pero no se dispone de datos verificados de alternativas concretas en esta ficha. Por tanto, los campos de comparativa quedan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Procedencia no resuelta: la cadena de permisos de las fuentes de entrenamiento upstream, los derechos del tokenizer y el consentimiento de release requieren auditoria; la publicacion no certifica limpieza de procedencia.
-- No aprobado para produccion: el artefacto INT8 registra explicitamente `translation_only: true`, `native_reviewed: false` y `production_approved: false`.
-- Problemas observados: mistraducciones, omision de posesivos y detalles, placeholders malformados, repeticion y omisiones o distorsiones de frases en entradas largas.
-- Terminos de identificacion: en la evaluacion del autor, ninguno de los cinco fragmentos esperados de terminos de identificacion aparecio, lo que desaconseja su uso en documentos de identidad, material medico, legal, dinero, cantidades, fechas y horas sin revision humana.
-- Limite de contexto: 512 posiciones arquitectonicas y 256 tokens de entrada/salida en el worker de la aplicacion; documentos largos exigen segmentacion con comprobaciones de cobertura.
-- Carga INT8 insegura por defecto: requiere deserializacion de confianza con `torch.load(weights_only=False)`; solo deben usarse artefactos con origen y checksum verificados.
-- Sin evaluacion de sesgos ni certificacion de seguridad: no se reclama ninguna puntuacion de calidad revisada por nativos.
-- Restricciones de licencia: Apache 2.0 cubre solo los derechos que Mateza puede otorgar; el editor y la aplicacion de escritorio de Nova siguen siendo propietarios y quedan fuera de la release.
-- Capacidades no certificadas: no se garantiza instruction-following, question answering factual ni soporte de otros pares de idiomas aunque el tokenizer liste otras etiquetas.
+- Procedencia sin resolver: el autor declara que la evidencia de permisos sobre las fuentes de entrenamiento sigue sin resolver y que la publicacion no certifica la limpieza de procedencia.
+- No aprobado para produccion: el artefacto INT8 registra `translation_only: true`, `native_reviewed: false` y `production_approved: false`.
+- Revision humana obligatoria: cualquier uso en decisiones reales, especialmente documentos de identidad, material medico o legal, dinero, cantidades, fechas y horas, requiere revision humana.
+- Errores documentados: mistranslations, posesivos y detalles omitidos, placeholders malformados, repeticiones y omisiones o distorsiones de frases en entradas largas.
+- Limite de contexto restrictivo: 512 posiciones arquitectonicas y 256 tokens de entrada/salida en el worker de la aplicacion; documentos mas largos exigen segmentacion y comprobaciones independientes de omisiones y perdida de contexto.
+- Soporte de idiomas acotado: solo ingles y kinyarwanda; las 384 etiquetas del tokenizer no implican soporte de otros pares.
+- Carga segura: el estado INT8 empaquetado requiere `torch.load(weights_only=False)` con deserializacion confiable, lo que exige verificar SHA-256 contra `artifact-manifest.json` antes de cargar.
+- Cifras no reproducibles: el drop `v0.7.3` publica evaluaciones cuyo harness y corpus no estan disponibles, por lo que no deben tratarse como mejoras verificadas.
+- Aplicacion propietaria fuera del release: el editor y la aplicacion de escritorio de Mateza siguen siendo propietarios; solo la actualizacion incremental `v0.7.3` publica los modulos de terminologia y enrutamiento necesarios para cargar sus tensores.
+- Sin datos de benchmarks publicados ni de hardware verificado, no es posible validar el rendimiento en produccion ni la latencia de servicio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mateza/nova-1b
-- Estado de procedencia: https://huggingface.co/mateza/nova-1b/blob/main/PROVENANCE-STATUS.md
-- Evaluacion: https://huggingface.co/mateza/nova-1b/blob/main/EVALUATION.md
-- Script de inferencia: https://huggingface.co/mateza/nova-1b/blob/main/inference.py
-- Repositorio FP32 de origen (privado en el momento de la release): `mateza/nova-haiku-0-5-20261207`
-- Repositorio INT8 de origen (privado en el momento de la release): `mateza/nova-haiku-0-5-20261208-cpu-int8`
+- Modelo en Hugging Face: https://huggingface.co/mateza/nova-1b
+- Archivo de estado de procedencia: https://huggingface.co/mateza/nova-1b/blob/main/PROVENANCE-STATUS.md
+- Script de inferencia FP32: https://huggingface.co/mateza/nova-1b/blob/main/inference.py
+- Manifest de artefactos con SHA-256: https://huggingface.co/mateza/nova-1b/blob/main/artifact-manifest.json
+- Drop incremental v0.7.3: https://huggingface.co/mateza/nova-1b/tree/main/v0.7.3
+- Evaluacion v0.7.3 (cifras no reproducibles): https://huggingface.co/mateza/nova-1b/blob/main/v0.7.3/EVALUATION.md
+- Hashes v0.7.3: https://huggingface.co/mateza/nova-1b/blob/main/v0.7.3/hashes.json

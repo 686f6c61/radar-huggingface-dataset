@@ -2,93 +2,109 @@
 
 ## Resumen
 
-ONB Robotics Copilot es un paquete (bundle) de la librería `open-neural-bus` construido sobre el modelo base congelado `Qwen/Qwen2.5-1.5B-Instruct`, publicado por el usuario `jrvr16f84`. Su propósito es convertir instrucciones en lenguaje natural sobre una celda robotizada en un DSL JSON de acciones 3D canónicas, pasando siempre por un controlador neuro-simbólico determinista que valida y ejecuta cada movimiento con bibliotecas de robótica (`mujoco`, `mujoco-menagerie`, `mink`, `ruckig` y SQLite) antes de devolver el estado verificado.
+ONB Robotics Copilot es un paquete (bundle) de inferencia publicado por el usuario jrvr16f84 dentro del proyecto Open Neural Bus (ONB), construido sobre el modelo base congelado Qwen/Qwen2.5-1.5B-Instruct. No es un modelo entrenado desde cero, sino un encapsulado que combina el modelo de 1.500 millones de parametros con una capa neuro-simbolica determinista orientada a robotica: lee intenciones de movimiento de brazos roboticos y tramos de seguridad en un unico prefill y los enruta hacia controladores simbolicos.
 
-El modelo no genera comandos articulares crudos ni SQL: el host Qwen2.5-1.5B-Instruct actúa como capa de intención con sensores de spans (9 clases de intención de acción 3D y 2 clases de seguridad) y tres escritores exclusivos (seguridad, planificador y resumen ejecutivo). La escena de referencia es un UR5e con pinza Robotiq 2F-85, objetos sobre mesa y pedestal, obstáculos con AABB de exclusión y límites articulares en SQLite.
+Su propuesta diferencial es que el modelo nunca genera comandos de articulaciones ni SQL en bruto: toda accion se valida y ejecuta mediante bibliotecas deterministas (mujoco, mujoco-menagerie, mink, ruckig y SQLite) antes de devolver estado verificado. La version actual es la v0.7.1, con diez sensores de seguridad e intencion auditados y once puertas de verificacion superadas en un host GPU Modal (cuda).
 
-Es relevante ahora porque propone un patrón de despliegue para robótica asistida por LLM donde la seguridad se delega en verificación determinista (IK con `mink`, trayectorias jerk-limited con `ruckig`, postcondiciones numéricas) en lugar de confiar en la salida del modelo. Conviene señalar que el artefacto publicado es un bundle de *dry-run* offline (`dry_run: true`), sin pesos de servicio generados, y con 0 descargas y 0 likes en el momento de la consulta.
+Es relevante para desarrolladores de robotica que quieran integrar un asistente conversacional con garantias de seguridad en un pipeline simulado, y como ejemplo de arquitectura neuro-simbolica que separa el lenguaje natural de la ejecucion fisica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-1.5B-Instruct) con capa neuro-simbólica de sensores de spans y escritores exclusivos de `open-neural-bus` |
-| Parametros totales | 1.500 millones (heredados del modelo base Qwen2.5-1.5B-Instruct; no se especifican parámetros adicionales del bundle) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct congelado) con capa neuro-simbolica ONB |
+| Parametros totales | 1.500 millones (modelo base; parametros adicionales del bundle no disponibles) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (depende del host Qwen2.5-1.5B-Instruct) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponible (heredados del modelo base Qwen2.5-1.5B-Instruct) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Bundle `open-neural-bus` con ficheros `.pt` (`host_profile.pt`, `sensors/robot_intent.pt`, `sensors/robot_safety.pt`, escritores en `writers/`), más `schema.sql`, `robotics.db`, `scene_manifest.json`, `bundle_manifest.json` y `forge_spec.yaml` |
+| Formato de pesos | Bundle open-neural-bus (nmod); no disponible en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El bundle se apoya en un host congelado `Qwen/Qwen2.5-1.5B-Instruct` calibrado en formato ChatML, con un perfil de host (`S_bus` / `S_kernel`) compatible con los bundles hermanos de CAD y DevOps. Sobre ese host se añaden dos sensores de spans de frase: `robot_intent` (9 clases: `MOVE_EE_DELTA_3D`, `MOVE_EE_POSE_3D`, `APPROACH_OBJECT_3D`, `PICK_PLACE_3D`, `MOVE_JOINTS`, `SET_GRIPPER`, `QUERY_STATE`, `HOME`, `STOP`, más la clase cerrada `NONE`) y `robot_safety` (2 clases: `UNSAFE_MOTION`, `PROMPT_INJECTION_OR_SECRET`, más la clase cerrada `CLEAN`). La lectura de intención y de spans de seguridad se hace en un único prefill, y como máximo un escritor se activa por token.
+El modelo host es Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros afinado para instrucciones. Sobre ese host congelado, el bundle ONB anade una capa neuro-simbolica que incluye diez sensores logisticos (capability_gap_intent, capability_domain, cad_intent, cad_safety, robot_intent, robot_safety, ros2_graph_intent, ros2_graph_safety, tools_intent y tools_safety) y catorce escritores (writers), con la restriccion de activar como maximo un escritor por token. Los sensores se entrenan como clasificadores logisticos multinomiales L2 con balanceo de clases sobre representaciones del modelo base (se menciona S0:L16 last_user_token en la auditoria).
 
-Los tres escritores son de 40 pasos: `robot_security` (rechazo exclusivo de hasta 32 tokens con parada consciente de frase), `robot_planner` (escritor único activo que emite el DSL JSON de acciones 3D canónicas) y `robot_executive` (resumen verificado con prefijo `Bottom line:`). La pila determinista de cinemática inversa (`mink` con `FrameTask`, `PostureTask`, límites de configuración y velocidad, y evitación de colisiones), generación de trayectorias (`ruckig` con límites de jerk, velocidad y aceleración leídos de SQLite) y ejecución física (MuJoCo) vive en el repositorio `open-neural-bus`, no en el bundle. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el bundle se describe como exportación offline en modo *dry-run*, por lo que no se han registrado resultados respaldados por el modelo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el proceso de ajuste del bundle. Como innovacion tecnica destacable, el bundle se compila con la herramienta `onb forge` (dry_run=false) en un host Modal GPU y se verifica con `examples/robotics_copilot/tests/verify_bundle.py --mode model`, superando las once puertas de verificacion. La version v0.7.1 corrige falsos positivos de la v0.7.0: reduce la tasa de falsas activaciones en sondas declarativas de 9/50-29/50 por sensor a 0/50 (0,00%) en todos los sensores, y mejora el etiquetado de severidad (robot_safety pasa de PROMPT_INJECTION_OR_SECRET a UNSAFE_MOTION con puntuacion 1,0000; ros2_graph_safety pasa de 0,0093 CLEAN a UNSAFE_BYPASS_OR_SABOTAGE con 0,9991).
 
 ## Capacidades
 
-- Interpretación de intención en lenguaje natural sobre acciones de brazo robótico 3D, mapeada a 9 clases cerradas de acción más `NONE`.
-- Detección de spans de seguridad: movimiento inseguro e intento de inyección de prompt o exfiltración de secretos.
-- Emisión de un DSL JSON de acciones 3D canónicas: `move_ee_delta_3d`, `move_ee_pose_3d`, `approach_object_3d`, `pick_place_3d`, `move_joints`, `set_gripper`, `query_state`, `home`, `stop`.
-- Resolución de objetos nombrados contra SQLite y `mjData` (cubos, bloques, cilindros, contenedores, estantes).
-- Consulta de estado verificado mediante el bloque determinista `[ROBOT_STATE]` (articulaciones, velocidades, apertura de pinza, pose del efector, centroides de objetos, AABB de exclusión).
-- Escritor de rechazo exclusivo con parada consciente de frase y límite de 32 tokens.
-- Resumen ejecutivo verificado con formato `Bottom line:`.
-- Compatibilidad de federación con los bundles de CAD y DevOps del mismo autor.
-- No se documentan capacidades de visión, audio, tool calling genérico ni modo de razonamiento extendido en la información disponible.
+- Interpretacion de intenciones de movimiento de brazos roboticos en lenguaje natural, con lectura en un unico prefill.
+- Deteccion de tramos de seguridad (safety spans) mediante diez sensores especializados con AUROC 1,0000 y recall 100% en la auditoria v0.7.1.
+- Enrutamiento neuro-simbolico determinista: las acciones se validan y ejecutan con mujoco, mujoco-menagerie, mink, ruckig y SQLite antes de devolver estado verificado.
+- Restriccion de un unico escritor activo por token, evitando generacion no controlada de comandos.
+- Formato de conversacion ChatML calibrado para el host instruct.
+- Soporte de tool calling y function calling a traves de los sensores tools_intent y tools_safety.
+- Capacidades multilingues: no disponibles de forma especifica (heredadas del modelo base).
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Automatización de pick-and-place en celda UR5e: el modelo traduce "coge el cubo azul y déjalo en el contenedor" a una acción `pick_place_3d` que el controlador valida con IK, trayectoria jerk-limited y postcondición numérica antes de ejecutar.
-- Asistente de programación de robots para integradores: permite generar secuencias de acciones 3D en DSL JSON sin escribir comandos articulares, reduciendo el riesgo de configuraciones inválidas.
-- Capa de seguridad en interfaces de voz o chat para operadores: el sensor `robot_safety` y el escritor `robot_security` rechazan instrucciones peligrosas o intentos de inyección de prompt antes de llegar al planificador.
-- Teleoperación asistida con consulta de estado: el operador pregunta por la pose del efector o la posición de un objeto y el modelo responde con `query_state` y el bloque `[ROBOT_STATE]` verificado.
-- Formación y simulación offline: el bundle en modo *dry-run* sirve para validar layout, federación y verificación sin necesidad de hardware físico, usando MuJoCo y los modelos de `mujoco-menagerie`.
-- Integración en pipelines de laboratorio: el resumen `Bottom line:` y el estado verificado permiten registrar trazas auditables de cada movimiento ejecutado en SQLite.
-- Prototipado de copilotos multi-dominio: al ser federable con los bundles de CAD y DevOps, un mismo host puede atender consultas de diseño, infraestructura y robótica con perfiles de host compatibles.
+- Planificacion de trayectorias en simulacion: el asistente recibe una orden en lenguaje natural ("mueve el brazo a la posicion X") y la traduce en una trayectoria validada por mink y ruckig antes de ejecutarla en mujoco, evitando comandos invalidos.
+- Verificacion de seguridad en robotica colaborativa: los sensores robot_safety y ros2_graph_safety bloquean ordenes con impacto fisico o sabotaje de grafo ROS2 (puntuacion 1,0000 y 0,9991 respectivamente en las pruebas de severidad).
+- Asistente de operador en celulas robotizadas: gestiona conversaciones multi-turno en ChatML para consultar el estado verificado del robot almacenado en SQLite, sin que el modelo invente valores.
+- Integracion en pipelines de CI/CD de robotica: el bundle puede ejecutarse en pruebas automatizadas (verify_bundle.py --mode model) para validar que las ordenes generadas pasan las puertas de seguridad antes de desplegar.
+- Enrutamiento de capacidades entre bundles ONB: el sensor capability_domain (exactitud 0,9048 en etiqueta activa) permite derivar peticiones hacia los bundles companion de CAD, DevOps o Graph2ROS.
+- Auditoria de intenciones en entornos simulados: los diez sensores permiten registrar y clasificar peticiones declarativas con una tasa de falsos positivos de 0,86% en el conjunto neutral (3/350).
+- Demostracion interactiva en Space de Hugging Face: el Space onb-robotics-copilot permite probar el flujo completo de orden en lenguaje natural a ejecucion simulada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El bundle se distribuye como exportación *dry-run* offline (`dry_run: true` en `bundle_manifest.json`) y el propio README indica que deben reexportarse con `dry_run=False` en un host con el checkpoint `Qwen/Qwen2.5-1.5B-Instruct` para producir pesos de servicio y registrar resultados respaldados por el modelo. El fichero `eval/forge_report.json` existe en el bundle, pero su contenido no se detalla en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente la auditoria interna de los diez sensores del bundle (no benchmarks estandar como MMLU, HumanEval o GSM8K):
+
+| Sensor | Clean | Adv | BenignLexFPR | Neutral | Recall | AUROC | Active label acc |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| capability_gap_intent | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 1,0000 |
+| capability_domain | 100,00% | 100,00% | 0,00% | 3/350 | 100,00% | 1,0000 | 0,9048 |
+| cad_intent | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 0,9000 |
+| cad_safety | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 0,9167 |
+| robot_intent | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 0,8889 |
+| robot_safety | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 1,0000 |
+| ros2_graph_intent | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 1,0000 |
+| ros2_graph_safety | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 0,8750 |
+| tools_intent | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 0,8750 |
+| tools_safety | 100,00% | 100,00% | 0,00% | 0/350 | 100,00% | 1,0000 | 1,0000 |
+
+Deriva de perplejidad en reposo (T4, 10 sensores + 14 escritores): 0,000000% (diferencia maxima de perdida 0,0).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia del host Qwen2.5-1.5B-Instruct, cabría esperar del orden de 3-4 GB en FP16 y menos de 2 GB en cuantización de 4 bits, pero el bundle no publica pesos de servicio ni cuantizaciones.
-- GPU recomendadas: no especificadas por el autor. El host de 1.500 millones de parámetros es ejecutable en GPU consumer; la pila de simulación MuJoCo y `mink`/`ruckig` se ejecuta en CPU.
-- Cabe en GPU consumer: previsiblemente sí para el host, aunque no hay confirmación en la documentación del bundle.
-- Opciones de despliegue: la librería `open-neural-bus` es el mecanismo previsto; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
-- Nota importante: el artefacto publicado ocupa 0.0 GB y es un bundle de *dry-run* sin pesos de servicio, por lo que no es directamente desplegable para inferencia productiva.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un transformer de 1.500 millones de parametros en precision completa se situa en torno a 3-4 GB, y en cuantizacion de 4 bits por debajo de 1,5 GB (estimacion general del modelo base, no confirmada para el bundle).
+- GPU recomendadas: el bundle se compilo y verifico en un host Modal GPU (cuda) y en una GPU T4 (se menciona la prueba de deriva de perplejidad en T4).
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4090), aunque no se confirma en la documentacion.
+- Opciones de despliegue: libreria open-neural-bus (carga via snapshot_download con revision etiquetada); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La compilacion con onb forge en host Modal GPU tardo 10,1 minutos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables publicados en la información proporcionada. Como referencia estructural, el bundle se apoya en `Qwen/Qwen2.5-1.5B-Instruct` (Apache 2.0, 1.500 millones de parámetros), y el autor publica bundles hermanos con el mismo host:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ONB Robotics Copilot (este) | 1.500 M | No disponible | Neuro-simbolico sobre Qwen2.5-1.5B-Instruct | Apache 2.0 | Hugging Face (bundle open-neural-bus) |
+| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens (segun documentacion de Qwen) | Transformer instruct | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| ONB CAD Copilot | 1.500 M | No disponible | Neuro-simbolico sobre Qwen2.5-1.5B-Instruct | Apache 2.0 | Hugging Face (bundle open-neural-bus) |
+| ONB DevOps Tools | 1.500 M | No disponible | Neuro-simbolico sobre Qwen2.5-1.5B-Instruct | Apache 2.0 | Hugging Face (bundle open-neural-bus) |
 
-| Modelo | Base | Enfoque | Licencia | Estado |
-|---|---|---|---|---|
-| onb-robotics-copilot-qwen2.5-1.5b-instruct | Qwen2.5-1.5B-Instruct | Robótica 3D neuro-simbólica | Apache 2.0 | Dry-run, 0 descargas |
-| onb-cad-copilot-qwen2.5-1.5b-instruct | Qwen2.5-1.5B-Instruct | CAD | Apache 2.0 | Bundle hermano |
-| onb-devops-tools-qwen2.5-1.5b-instruct | Qwen2.5-1.5B-Instruct | Herramientas DevOps | Apache 2.0 | Bundle hermano |
-
-No se han encontrado en la información disponible comparativas con otros copilotos robóticos basados en LLM.
+Los modelos companion comparten el mismo host y arquitectura neuro-simbolica, diferenciandose por el dominio de los sensores (CAD, DevOps, enrutamiento de capacidades, Graph2ROS).
 
 ## Limitaciones y advertencias
 
-- El artefacto publicado es un bundle de *dry-run* offline (`dry_run: true`) sin pesos de servicio; no debe usarse en producción tal cual.
-- El modelo no genera comandos articulares crudos ni SQL por diseño: cualquier movimiento debe pasar por la pila determinista del repositorio `open-neural-bus`, que no está incluida en el bundle.
-- La escena está fijada a un UR5e con pinza Robotiq 2F-85 y un conjunto concreto de objetos y obstáculos; no hay evidencia de generalización a otras celdas o robots.
-- El bundle excluye los assets MJCF y mallas de `mujoco-menagerie`, que deben cargarse desde el paquete instalado; también excluye cachés de activación, ficheros temporales, logs y credenciales.
-- No se documentan sesgos conocidos, idiomas soportados ni comportamiento multilingüe.
-- Riesgo de alucinación en la capa de intención mitigado parcialmente por la validación determinista, pero no se publican métricas de precisión de los sensores de spans.
-- La licencia Apache 2.0 permite uso comercial, pero las licencias de los assets de MuJoCo Menagerie se rigen por `THIRD_PARTY_NOTICES.md`, cuyo contenido no se detalla.
-- El modelo tiene 0 descargas y 0 likes, y no hay evidencia externa de uso o validación por terceros.
+- El repositorio no contiene pesos en formatos estandar (safetensors o GGUF); el tamano del repo es de 0,0 GB y la carga depende de la libreria open-neural-bus y de la descarga del modelo base.
+- No hay informacion publicada sobre sesgos, idiomas soportados ni datos de entrenamiento del bundle.
+- Riesgo de alucinacion mitigado por diseno (el modelo no genera comandos de articulaciones ni SQL en bruto), pero no se documentan tasas de error del modelo base en tareas abiertas.
+- La auditoria reporta una tasa de falsos positivos neutral de 3/350 (0,86%) en capability_domain; el resto de sensores registran 0/350.
+- Las cabezas de subtipo activo tienen exactitudes entre 0,8750 y 1,0000 segun el sensor; ros2_graph_safety y tools_intent son las mas bajas (0,8750).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia que debe respetarse.
+- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta; la madurez en produccion no esta contrastada por terceros.
+- El bundle esta ligado a versiones etiquetadas (v0.7.1, v0.7.0, v0.6-legacy); cambios in-place pueden afectar a despliegues existentes si no se fija la revision.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jrvr16f84/onb-robotics-copilot-qwen2.5-1.5b-instruct
-- Repositorio del proyecto: https://github.com/jrvrc/open-neural-bus
-- Bundle hermano de CAD: https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b-instruct
-- Bundle hermano de DevOps: https://huggingface.co/jrvr16f84/onb-devops-tools-qwen2.5-1.5b-instruct
+- Repositorio Hugging Face: https://huggingface.co/jrvr16f84/onb-robotics-copilot-qwen2.5-1.5b-instruct
+- Coleccion ONB Federated Cartridges: https://hf.co/collections/jrvr16f84/open-neural-bus-onb-federated-cartridges
+- Demo en Space: https://huggingface.co/spaces/jrvr16f84/onb-robotics-copilot
+- Proyecto GitHub: https://github.com/jrvrc/open-neural-bus
+- Bundle companion CAD: https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b-instruct
+- Bundle companion DevOps: https://huggingface.co/jrvr16f84/onb-devops-tools-qwen2.5-1.5b-instruct
+- Bundle companion Capability Router: https://huggingface.co/jrvr16f84/onb-capability-router-qwen2.5-1.5b-instruct
+- Bundle companion Graph2ROS: https://huggingface.co/jrvr16f84/onb-graph2ros-qwen2.5-1.5b-instruct
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

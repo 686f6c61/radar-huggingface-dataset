@@ -2,87 +2,103 @@
 
 ## Resumen
 
-IWC-Qwen-27B-OW-V3-RP es un artefacto de investigación publicado por el autor Y.Y.N. Li bajo la cuenta oahosoh. No es un modelo de lenguaje autónomo, sino un experimento de espacio de pesos (weight-space) sobre un modelo Qwen de 27B que depende de la release base fijada `oahosoh/IWC-Qwen-27B-OW-V2-RP` (revisión `1a6b36c9d84758b5b86bde0101096df877cd628d`). Concretamente, OW-V3 investiga la síntesis de estados de pesos discretos congelados a partir de componentes compartidos y vectores de coeficientes producidos por el modelo.
+IWC-Qwen-27B-OW-V3-RP es una *research preview* de oahosoh (Y.Y.N. Li) que explora la computación en el espacio de pesos (*in-weight computing*): en lugar de que el modelo seleccione un identificador discreto de estado de pesos, emite cinco numeradores enteros que un host combina con tensores congelados compartidos para sintetizar y aplicar un tensor de pesos siguiente. Se construye sobre Qwen 27B y la release fijada OW-V2, manteniendo el mismo prompt, las mismas Q/K y solo cambiando el tensor de pesos escribible entre estados.
 
-La propuesta técnica consiste en un esquema de dos estados composicionales: el host sigue renderizando los prompts, validando los coeficientes, sintetizando y aplicando los tensores y controlando el bucle de ejecución. El autor declara explícitamente que no se reivindica computación sin host ni automodificación general. En la cohorte de decisión divulgada R29 se reportan 211/214 aciertos (98,60%) combinando los estados A′ (104/107) y B (107/107), con 16/16 comprobaciones de protección superadas.
+El runtime publicado soporta exclusivamente dos estados certificados de referencia, A′ y B, con coeficientes (3,0,0,0,0) y (0,2,2,0,0) respectivamente, validados contra SHA-256 de los tensores crudos antes de aplicarse. El repositorio ocupa 1,1 GB, con licencia Apache 2.0 y documentación centrada en reproducibilidad.
 
-Su relevancia es acotada: se trata de un artefacto reproducible para estudiar manipulación composicional de pesos, no de un checkpoint utilizable en producción. El propio autor advierte de que el gate local estricto previo falló y de que no constituye certificación ciega prospectiva ni validación independiente.
+Es relevante como ejercicio acotado y verificable de edición de modelos y transiciones composicionales de estado, no como un modelo de propósito general: el propio autor advierte que no implementa computación libre en el espacio de coeficientes, autopcambios sin host, HALT general ni ejecución de programas generalistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (experimento de espacio de pesos sobre un modelo base Qwen de 27B; no se detalla la arquitectura del host) |
-| Parametros totales | No disponible (el repositorio no contiene un checkpoint completo de 27B; tamaño del repo: 1,1 GB) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer derivada de Qwen 27B con edicion en espacio de pesos (weight-space programming); no disponible el detalle de capas |
+| Parametros totales | Base Qwen 27B; numero exacto no disponible |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se mencionan tensores de corrección en FP32 y estados de referencia en BF16) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (para los artefactos OW-V3 liberados; las dependencias mantienen sus licencias respectivas) |
-| Formato de pesos | No disponible (tensores de corrección FP32 y estados de referencia BF16; no se especifica safetensors ni GGUF) |
+| Tipos de cuantizacion | BF16 (mezcla cuantizada a BF16 con correcciones calculadas en FP32); otros no disponibles |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (el repo incluye tensores congelados y correcciones HC y J5; checkpoint completo no detallado) |
 
 ## Arquitectura y entrenamiento
 
-OW-V2 aplica estados de pesos discretos congelados, mientras que OW-V3 investiga la síntesis de esos estados a partir de componentes compartidos y vectores de coeficientes generados por el modelo. El host conserva el control del bucle de ejecución: renderiza prompts, valida coeficientes y sintetiza o aplica tensores. No se describe una arquitectura de red concreta más allá de la referencia al modelo base Qwen de 27B.
+El mecanismo parte de seis tensores endpoint heredados y congelados de OW-V2, denotados W₀ a W₅, con ΔWᵢ = Wᵢ − W₀. El modelo emite q = (q₁,…,q₅) como cinco decisiones de dígito a vocabulario completo sobre prompts renderizados. El host calcula una mezcla W_mix(q) = Q_BF16(W₀ + Σ (qᵢ/4)(Wᵢ − W₀)) y añade dos componentes de corrección congelados, HC y J5, en FP32 antes de volver a BF16: W(q) = Q_BF16(FP32(W_mix(q)) + ((q₂+q₃)/4)·HC + (q₁/3)·J5). Esta fórmula solo describe los dos casos liberados y no constituye evidencia de corrección para valores arbitrarios de q.
 
-En la iteración R29 se exportaron dos tensores de corrección en FP32 (HC y J5) y dos estados de referencia en BF16 (A′ y B). Un proceso en frío reconstruyó de forma independiente los estados a partir de los endpoints fijados de V2 y exportó los tensores de corrección, verificando hashes exactos de traza y reinicio sin gradientes. Los recuentos reportados son: proceso en frío con 246 forwards y cero gradientes; exportación con 1551 forwards, 210 gradientes de reconstrucción histórica y cero gradientes nuevos ajustados. El optimizador/compilador histórico completo y los prompts privados de guarda no se han liberado.
+El estado A′ corresponde a q = (3,0,0,0,0) con corrección J5 y el estado B a q = (0,2,2,0,0) con corrección HC. Ambos tensores finales deben coincidir exactamente con sus referencias y superar comprobaciones SHA-256 antes de aplicarse. El host gestiona validación de coeficientes, renderizado de prompts, síntesis de tensor, aplicación de estado, planificación de pasos y reinicio; el modelo solo produce las decisiones de coeficiente. Las entradas son tablas de seis filas y el campo NEXT se acepta en el formato pero el prompt indica explícitamente al modelo que lo ignore; el runtime usa transiciones fijas de 1 a 4 por brazo, sin bucle autónomo de contador de programa ni HALT.
+
+No se detallan datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) en la información disponible. Las exportaciones de correcciones se construyeron con optimización histórica (1.551 forwards y 210 gradientes de reconstrucción históricos, 0 gradientes nuevos ajustados), mientras que el runtime en vivo no realiza ajuste en línea; la comprobación de lectura en frío reporta 246 forwards y 0 gradientes.
 
 ## Capacidades
 
-- El repositorio no es un modelo de lenguaje utilizable de forma independiente; no se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- Capacidad específica demostrada: síntesis y aplicación de estados de pesos composicionales con validación de coeficientes por parte del host.
-- Verificación reproducible en CPU mediante `python reproduce/VERIFY.py /path/to/repository`, que comprueba archivos congelados y consistencia de recibos, sin realizar inferencia ni autenticar la veracidad de las mediciones registradas.
+- Emisión de cinco decisiones enteras de coeficiente sobre prompts renderizados para seleccionar entre dos composiciones de peso congeladas.
+- Transiciones de estado de pesos dentro de un dominio restringido a dos vectores permitidos (A′ y B) con transiciones fijas de 1 a 4 pasos por brazo.
+- Inferencia BF16 en GPU con validación exacta de tensores por SHA-256.
+- Verificación reproducible mediante notebooks de CPU y reproducción local en GPU.
+- Capacidad multilingüe: solo inglés.
+- No dispone de tool calling, function calling, modo pensamiento, visión, audio ni agentes autónomos según la información disponible.
 
 ## Casos de uso
 
-- Reproducción de experimentos de espacio de pesos: descargar el repositorio en un commit fijado y ejecutar el script de verificación en CPU para comprobar la integridad de los archivos congelados y la consistencia de los recibos.
-- Investigación sobre composición de estados de pesos: utilizar los tensores de corrección HC y J5 y los estados de referencia A′ y B para estudiar cómo se sintetizan estados discretos a partir de componentes compartidos.
-- Auditoría de trazabilidad: emplear `evidence/provenance.json` y los recibos de exportación y proceso en frío para rastrear hashes originales y flags de fallo.
-- Estudio de protocolos de evaluación con cohortes divulgadas: analizar la cohorte R29 (211/214 aciertos, 207/214 en el suelo de margen) como ejemplo de evaluación no ciega.
-- Base para trabajo futuro de runtime GPU interactivo: el autor señala el runtime interactivo en GPU y la evaluación prospectiva como trabajo pendiente separado.
-- Referencia metodológica para validación de artefactos: el patrón de verificación en frío sin gradientes y comprobación de hashes de reinicio puede servir de plantilla para otros experimentos de reproducibilidad.
+- **Investigación en edición de modelos en el espacio de pesos**: el modelo sirve para estudiar transiciones composicionales entre estados de pesos congelados y verificar el efecto de la edición bajo condiciones controladas (mismo prompt, mismas Q/K, solo cambia el tensor escribible).
+- **Reproducción de experimentos de computación en pesos**: el notebook de verificación en CPU permite comprobar la integridad de trazas y archivos congelados sin coste de GPU, útil para replicar resultados en laboratorios con presupuesto limitado.
+- **Prototipado de interfaces de control de estado**: como referencia de una interfaz en la que un modelo emite coeficientes enteros y un host valida y aplica el resultado, aplicable al diseño de sistemas de control de estado en inferencia.
+- **Evaluación metodológica de controles de seguridad**: la naturaleza acotada de los dos estados permitidos y el rechazo de salidas fuera de la lista blanca permiten estudiar mecanismos de detención segura en modificaciones de pesos.
+- **Verificación de integridad de tensores**: el flujo de comprobación SHA-256 de tensores crudos sirve como plantilla para pipelines de despliegue que deben garantizar exactitud bit a bit de pesos aplicados.
+- **Docencia y divulgación técnica**: la documentación de arquitectura y la comparativa entre OW-V1, OW-V2 y OW-V3 ofrecen un caso de estudio de interfaces de control y sus límites operativos.
 
 ## Benchmarks y rendimiento
 
-| Cohorte de decisión R29 | Correctos | Suelo de margen |
-|---|---:|---:|
-| A′ | 104/107 | 100/107 |
-| B | 107/107 | 107/107 |
-| Combinada | 211/214 (98,60%) | 207/214 |
+La model card no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Reporta únicamente resultados de cohortes de decisión divulgadas en la exportación congelada R29 y la lectura en frío en proceso independiente:
 
-Comprobaciones adicionales reportadas: 16/16 comprobaciones de protección en alcance superadas; preservación exacta de reinicio y de Q/K verificada en el proceso en frío. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor advierte de que estas cifras corresponden a una cohorte divulgada y no constituyen precisión de programa completo ni certificación ciega prospectiva.
+| Cohorte de decision divulgada | Correctas | Igual o por encima del margen minimo | Guards del ambito |
+|---|---:|---:|---:|
+| A′ | 104/107 | 100/107 | 8/8 |
+| B | 107/107 | 107/107 | 8/8 |
+| Combinada | 211/214 (98,60 %) | 207/214 (96,73 %) | 16/16 |
+
+El propio autor advierte que el 98,60 % es un resultado de cohorte de decisiones a nivel divulgado y no una tasa de completitud de programas en datos reservados. La *strict local scientific gate* original se marca como **FAIL** y la certificación de generalización prospectiva como **false**. La comprobación en frío fue ejecutada en proceso independiente por el propio autor, no por revisores externos con GPU propia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no contiene un checkpoint completo de 27B y no se documenta inferencia.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI). La verificación reproducible se ejecuta en CPU.
-- Latencia y throughput: no disponibles. Se reportan recuentos de forwards (246 en proceso en frío, 1551 en exportación) sin métricas de tiempo.
+- VRAM estimada para inferencia: no disponible en detalle; el espacio en vivo utiliza GPU A100 financiada por el propietario, con carga en frío en la primera petición.
+- GPU recomendadas: A100 (utilizada en el laboratorio en vivo). No se indican otras referencias.
+- Consumer GPU: no disponible confirmación; el modelo base de 27B unido a las operaciones de síntesis de tensor en el host sugiere requisitos altos.
+- Opciones de despliegue: runtime fijado propio con host de síntesis de tensor; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; se reportan recuentos de forwards para tareas de verificación (246 forwards en lectura en frío, 1.551 forwards en exportación).
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la información proporcionada modelos comparables de la misma categoría (experimentos de espacio de pesos composicional sobre Qwen 27B). Como referencia contextual, el propio repositorio depende de `oahosoh/IWC-Qwen-27B-OW-V2-RP`, que constituye la release base fijada, pero no se aportan datos comparativos de parámetros, contexto, rendimiento ni licencia de esa release.
+Los tres modelos de la familia son versiones comparables dentro del mismo proyecto; se compara en interfaz de control y frontera, no en puntuaciones de inteligencia:
+
+| Modelo | Interfaz de control | Frontera | Licencia |
+|---|---|---|---|
+| IWC-Qwen-27B (OW-V1) | El host selecciona estado escribible congelado; la salida cambia | Selección externa de estado | No disponible en esta ficha |
+| IWC-Qwen-27B-OW-V2-RP | El modelo predice un PC siguiente discreto; el host aplica endpoint | Dominio de programa acotado | No disponible en esta ficha |
+| IWC-Qwen-27B-OW-V3-RP | El modelo predice cinco numeradores enteros; el host sintetiza y aplica el tensor siguiente aceptado | Solo dos composiciones congeladas nombradas | Apache 2.0 |
+
+No se dispone de comparativas con modelos externos de propósito general del mismo tamaño; un baseline de identificador discreto podría reproducir la interfaz de transición de dos estados, y la release no demuestra que la predicción composicional sea superior a dicho baseline, a LoRA ni al condicionamiento de estado por prompt.
 
 ## Limitaciones y advertencias
 
-- El gate local estricto previo falló, según declara el autor.
-- No es una certificación de test ciego prospectivo ni una medida de precisión de programa completo.
-- No demuestra ejecución de propósito general ni preservación de capacidades generales del modelo.
-- El optimizador/compilador histórico completo y los prompts privados de guarda no se han liberado.
-- R29 demuestra reproducibilidad de artefactos sobre una cohorte divulgada, no validación independiente por terceros.
-- El runtime interactivo en GPU y la evaluación prospectiva quedan como trabajo futuro separado.
-- Los modelos y tensores de corrección no constituyen un checkpoint completo de 27B.
-- El script de verificación en CPU no realiza inferencia ni autentica la verdad de las mediciones registradas.
-- Licencia Apache-2.0 para los artefactos OW-V3; las dependencias conservan sus licencias respectivas, lo que debe revisarse antes de cualquier uso derivado.
-- Sesgos conocidos, riesgo de alucinación y limitaciones de contexto o idioma: no disponibles, al no tratarse de un modelo de lenguaje desplegable.
+- El rango de estados está restringido a dos composiciones congeladas (A′ y B); fuera de la lista blanca de dos vectores nativos, el brazo se detiene.
+- La fórmula de composición no es evidencia de corrección para valores arbitrarios de q.
+- El campo NEXT se acepta en las entradas pero se instruye al modelo a ignorarlo; no hay bucle autónomo de contador de programa ni HALT.
+- No implementa computación no restringida en el espacio de coeficientes ni autopcambios sin host.
+- La validación científica estricta local figura como FAIL y la certificación de generalización prospectiva es falsa.
+- El resultado del 98,60 % corresponde a cohorte divulgada, no a prueba en datos reservados.
+- El espacio en vivo depende de GPU financiada por el autor y puede dormirse o no estar disponible; no autentica el servidor de GPU.
+- El modelo solo declara inglés; no hay datos sobre sesgos ni tasas de alucinación en esta información.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo es una vista previa de investigación sin garantías de idoneidad para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V3-RP
-- Release base fijada: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V2-RP (revisión `1a6b36c9d84758b5b86bde0101096df877cd628d`)
-- Script de verificación: `reproduce/VERIFY.py` dentro del repositorio
-- Evidencia de procedencia: `evidence/provenance.json` dentro del repositorio
+- Modelo en Hugging Face: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V3-RP
+- Portal estático de investigación: https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v3-portal
+- Laboratorio en vivo A100: https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v3-rp
+- Notebook de verificación en CPU: reproduce/CPU_VERIFY.ipynb (en el repositorio del modelo)
+- Notebook de replay anónimo: reproduce/ANONYMOUS_LIVE.ipynb (en el repositorio del modelo)
+- Guía de reproducción local: REPRODUCIBILITY.md (en el repositorio del modelo)
+- Apéndice técnico: TECHNICAL_APPENDIX.md (en el repositorio del modelo)
+- Versión previa OW-V1: https://huggingface.co/oahosoh/IWC-Qwen-27B
+- Versión previa OW-V2: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V2-RP

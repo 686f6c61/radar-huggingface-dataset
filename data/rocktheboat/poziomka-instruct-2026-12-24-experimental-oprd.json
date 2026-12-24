@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "RockTheBoat/poziomka-instruct-2026-12-24-experimental-OPRD",
+  "slug": "rocktheboat-poziomka-instruct-2026-12-24-experimental-oprd",
+  "author": "RockTheBoat",
+  "url": "https://huggingface.co/RockTheBoat/poziomka-instruct-2026-12-24-experimental-OPRD",
+  "created_at": "2026-12-24T10:54:09.000Z",
+  "updated_at": "2026-12-24T10:56:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bailing_moe",
+    "text-generation",
+    "experimental",
+    "oprd",
+    "distillation",
+    "moe",
+    "conversational",
+    "custom_code",
+    "pl",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4119797632,
+  "parameters_human": "4.12B",
+  "storage_bytes": 8248196616,
+  "storage_human": "8.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Jaipur Quiz: Pink City Palaces and Forts of India",
+      "url": "https://bingquiz.com/jaipur-quiz/",
+      "snippet": "Nov 9, 2026 · Take our Jaipur quiz on the Pink City, Hawa Mahal, Amber Fort, Jantar Mantar, Jal Mahal, the Golden Triangle and …"
+    },
+    {
+      "title": "Jaipur Quiz – Know Your City: MCQs & Questions with Answers",
+      "url": "https://thebusybrains.in/jaipur-quiz-mcqs-question-answer/",
+      "snippet": "May 16, 2026 · Explore Jaipur with MCQs, question and answers, and fun facts. Download FREE PDF & learn about its history, …"
+    }
+  ]
+}

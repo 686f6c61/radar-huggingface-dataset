@@ -5,13 +5,14 @@
   "author": "dc-ai",
   "url": "https://huggingface.co/dc-ai/dc-ae-2.0-f32c256-structured",
   "created_at": "2026-12-23T06:33:59.000Z",
-  "updated_at": "2026-12-23T06:34:09.000Z",
-  "license": null,
+  "updated_at": "2026-12-23T08:31:49.000Z",
+  "license": "nsclv1",
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "license:other",
     "region:us"
   ],
   "likes": 0,

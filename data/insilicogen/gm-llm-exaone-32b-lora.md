@@ -2,99 +2,97 @@
 
 ## Resumen
 
-GM-LLM (EXAONE-32B) es un conjunto de adaptadores LoRA publicados por insilicogen que especializan el modelo LGAI-EXAONE/EXAONE-3.5-32B-Instruct en la interpretación de variantes genéticas asociadas a cáncer, apoyándose en literatura científica recuperada como contexto. No se trata de un modelo completo, sino de dos adaptadores PEFT que deben cargarse sobre el modelo base de 32.000 millones de parámetros desarrollado por LG AI Research. El repositorio ocupa 0,2 GB, coherente con pesos LoRA de rango 16.
+GM-LLM-EXAONE-32B-LoRA es un conjunto de adaptadores LoRA desarrollado por Insilicogen que especializa el modelo LGAI-EXAONE/EXAONE-3.5-32B-Instruct para la interpretacion de variantes geneticas relacionadas con cancer, con respuestas fundamentadas en literatura cientifica. El modelo resuelve el problema de la interpretacion clinica de variantes oncologicas, un proceso que tradicionalmente requiere revisar grandes volumenes de evidencia bibliografica y anotaciones de ClinVar.
 
-El problema que aborda es concreto: dado un bloque de anotación ClinVar y un conjunto de documentos de referencia, el modelo debe producir una interpretación de la variante con cuerpo de respuesta y citas explícitas a los documentos empleados. El entrenamiento sigue un esquema en dos etapas: un ajuste fino supervisado sobre 42.918 pares de pregunta-respuesta extraídos de literatura oncológica y, después, un ajuste aumentado por recuperación (RAFT) sobre 1.438 ítems con documentos de contexto.
+La especializacion se estructura en dos etapas secuenciales: un ajuste fino (FT) sobre 42.918 pares de preguntas y respuestas extraidos de literatura oncologica, seguido de un retrieval-augmented fine-tuning (RAFT) sobre 1.438 elementos con documentos de contexto. El resultado es un adaptador que genera respuestas en coreano con citas explicitas a los documentos proporcionados, alcanzando una puntuacion de correccion de 0,926 (juez Gemma4) frente a 0,578 del modelo base.
 
-Su relevancia actual radica en que demuestra que un modelo abierto de 32B, con adaptadores de bajo rango, puede aproximarse al rendimiento de modelos frontera en una tarea de nicho altamente regulada, y que el ajuste con recuperación (RAFT) mejora la fidelidad de las citas. Los resultados publicados por los autores muestran una subida del score de corrección evaluado por LLM-juez de 0,578 a 0,926 con documentos de referencia en el contexto.
+Es relevante porque demuestra una metodologia reproducible (FT → RAFT) para especializar modelos open source en dominios clinicos de alta exigencia, publicada en *Diagnostics* (MDPI) y acompanada de datasets abiertos para la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer denso EXAONE-3.5-32B-Instruct; rango 16, alpha 32, dropout 0,2, módulos de atención y MLP |
-| Parametros totales | 32B en el modelo base; adaptadores LoRA de rango 16 (tamaño del repo: 0,2 GB) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 1.024 tokens en la etapa FT; 4.096 tokens en la etapa RAFT (longitud máxima de entrenamiento) |
-| Tipos de cuantizacion | no disponible (los adaptadores se publican en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | coreano (ko), inglés (en) |
-| Licencia | EXAONE License (license: other, license_name: exaone), heredada del modelo base |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA en subcarpetas `ft_adapter/` y `raft_adapter/`) |
+| Arquitectura | Transformer (adaptador LoRA sobre EXAONE-3.5-32B-Instruct) |
+| Parametros totales | 32B (modelo base); adaptadores LoRA con rango 16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (longitud maxima de entrenamiento RAFT); contexto del modelo base no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (los adaptadores LoRA se cargan sobre el base en bfloat16) |
+| Idiomas soportados | coreano (ko), ingles (en); las respuestas se generan en coreano |
+| Licencia | EXAONE (other, con politica de uso del modelo base) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es EXAONE-3.5-32B-Instruct, un transformer denso de 32.000 millones de parámetros de LG AI Research. Sobre él se aplican dos adaptadores LoRA independientes con idéntica configuración (rango 16, alpha 32, dropout 0,2, sobre proyecciones de atención y MLP, learning rate 5e-5). La primera etapa (FT) entrena una época con longitud máxima de 1.024 tokens sobre el dataset `insilicogen/llm-mutation-ft-qa`, compuesto por 42.918 pares de pregunta-respuesta derivados de literatura oncológica. La segunda etapa (RAFT) entrena seis épocas con longitud máxima de 4.096 tokens sobre 1.438 ítems del split `raft_train` de `insilicogen/llm-mutation-variant-qa`, que incluyen documentos de contexto junto a la pregunta y la anotación ClinVar.
+El modelo base EXAONE-3.5-32B-Instruct es un transformer autoregresivo de 32.000 millones de parametros. Sobre el se aplican dos adaptadores LoRA con rango 16, alpha 32, dropout 0,2, sobre las proyecciones de atencion y MLP. El primer adaptador (FT) se entrena con learning rate 5e-5, 1 epoca y longitud maxima de 1.024 tokens sobre 42.918 pares QA de literatura oncologica. El segundo adaptador (RAFT) se entrena sobre el modelo base con el adaptador FT ya fusionado (merge_and_unload), con learning rate 5e-5, 6 epocas y longitud maxima de 4.096 tokens sobre 1.438 elementos del split `raft_train`.
 
-Detalle crítico de implementación: el adaptador RAFT se entrenó sobre el modelo base con el adaptador FT ya fusionado, por lo que el orden de carga es obligatorio (primero `ft_adapter` con `merge_and_unload()`, después `raft_adapter`). La revisión del modelo base fijada es `3d27aab477c042df2e174d36eea47b77c8871ef0`. La innovación metodológica no está en la arquitectura, sino en el pipeline de especialización por etapas (FT → RAFT) y en el formato de salida forzado: cuerpo de respuesta entre etiquetas `<body>` y citas entre `<citation>` con referencias del tipo `(Reference: doc_N, …)`, lo que permite verificar la fundamentación documental de cada afirmación.
+La innovacion metodologica es la combinacion FT → RAFT: primero se inyecta conocimiento del dominio y despues se ensena al modelo a fundamentar sus respuestas en documentos de contexto recuperados, produciendo respuestas con el formato `<body> … </body> <citation>(Reference: doc_N, …)</citation>`. El orden de carga de los adaptadores es critico: primero `ft_adapter` (fusionado) y despues `raft_adapter`. La revision del modelo base fijada es `3d27aab477c042df2e174d36eea47b77c8871ef0`.
 
 ## Capacidades
 
-- Interpretación de variantes genéticas asociadas a cáncer a partir de anotaciones ClinVar y documentos de literatura científica.
-- Generación de respuestas fundamentadas con citas explícitas a los documentos de contexto (`doc_N`), lo que facilita la auditabilidad.
-- Seguimiento de instrucciones mediante plantilla de chat con rol de sistema, pregunta de usuario y bloque de contexto documental.
-- Razonamiento sobre texto biomédico en inglés y coreano; la salida se produce en coreano según la model card.
-- Capacidades heredadas del modelo base EXAONE-3.5-32B-Instruct (generación de texto, razonamiento, código), aunque el ajuste está orientado exclusivamente al dominio genómico.
-- No se documenta soporte específico de tool calling, function calling ni comportamiento agéntico multi-paso en la información disponible.
-- No se documenta capacidad de visión ni de audio.
+- Interpretacion de variantes geneticas relacionadas con cancer fundamentada en literatura.
+- Generacion de respuestas con citas explicitas a documentos de contexto (formato body + citation).
+- Integracion de anotaciones ClinVar en la entrada como bloque de contexto estructurado.
+- Razonamiento sobre evidencia documental (RAFT) con hasta 5 documentos de contexto.
+- Generacion de texto en coreano; comprension de entradas en coreano e ingles.
+- Capacidad de seguir instrucciones mediante system prompt y plantilla de chat del modelo base.
+- Tool calling y function calling: no disponible en la informacion proporcionada (heredado del modelo base, no documentado para el adaptador).
+- Capacidades de vision, audio o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Interpretación asistida de variantes en paneles oncológicos: el modelo recibe la anotación ClinVar de la variante y cinco documentos de referencia, y devuelve una interpretación con citas verificables; adecuado porque el formato de salida obliga a justificar cada afirmación con un documento concreto.
-- Revisión de informes de genómica clínica: como primera pasada para redactar borradores de interpretación que un genetista revisa después; el RAFT sobre 4.096 tokens permite incluir varios fragmentos de literatura en el mismo contexto.
-- Búsqueda documental aumentada en laboratorios: integrado en un pipeline RAG con recuperación BM25 o densa, genera respuestas citadas sobre literatura oncológica; los autores reportan un score de corrección de 0,760 con recuperación real BM25 sobre 127 ítems, lo que da una expectativa realista de rendimiento en este escenario.
-- Curación de bases de conocimiento de variantes: uso del adaptador FT para generar pares pregunta-respuesta de alta calidad a partir de literatura, que luego se revisan y se incorporan a bases internas.
-- Formación y documentación interna: generación de explicaciones didácticas sobre variantes concretas con referencias bibliográficas, útil para equipos de bioinformática que necesitan contexto rápido.
-- Evaluación comparativa de pipelines RAG: al publicar resultados con documentos gold y con recuperación real, sirve como referencia para medir la degradación que introduce la recuperación imperfecta en tareas biomédicas.
-- Investigación en especialización de dominio: los adaptadores son un caso de estudio reproducible del esquema FT → RAFT sobre un modelo abierto de 32B, reutilizable como línea base en experimentos de ajuste por etapas.
+- **Apoyo a la interpretacion clinica de variantes oncologicas**: dado un identificador de variante, su anotacion ClinVar y cinco documentos de literatura recuperada, el modelo genera una sintesis en coreano con citas a cada documento. Es adecuado porque el RAFT adapter fue entrenado especificamente para fundamentar respuestas en contexto documental.
+- **Generacion de informes preliminares de evidencia**: el pipeline puede producir borradores estructurados que un genetista clinico revisa y valida antes de incorporarlos a un informe final, reduciendo el tiempo de busqueda bibliografica.
+- **Sistemas RAG en genomica clinica**: el modelo esta disenado para operar detras de un recuperador (BM25 o embeddings) que inyecte los documentos relevantes en el prompt; la evaluacion con recuperacion real (BM25, 127 items) alcanza 0,760 de correccion.
+- **Formacion y divulgacion cientifica**: las respuestas con citas permiten construir materiales docentes sobre variantes oncologicas donde cada afirmacion es trazable a una referencia.
+- **Curacion de bases de conocimiento**: el modelo puede generar resumenes de evidencia por variante que despues se revisan manualmente para poblar bases internas de interpretacion.
+- **Evaluacion comparativa de modelos en dominio clinico**: al publicarse junto con los datasets `llm-mutation-ft-qa` y `llm-mutation-variant-qa`, sirve como referencia reproducible para medir el efecto de FT y RAFT en tareas de genetica del cancer.
 
 ## Benchmarks y rendimiento
 
-Conjunto de evaluación de 548 ítems, con anotación ClinVar en la entrada. La corrección es un score de LLM-juez (correcto 1 / parcial 0,5 / incorrecto 0) frente a respuestas de referencia.
+Evaluacion sobre un conjunto de 548 items con anotacion ClinVar en la entrada:
 
 | Metrica | Modelo base | GM-LLM |
 |---|---|---|
-| Corrección, juez Gemma4 | 0,578 | 0,926 |
-| Corrección, juez Claude Sonnet 5.5 | 0,502 | 0,651 |
-| Corrección con recuperación real (BM25, 127 ítems), juez Gemma4 | no disponible | 0,760 |
+| Correccion (juez Gemma4) | 0,578 | 0,926 |
+| Correccion (juez Claude Sonnet 5.5) | 0,502 | 0,651 |
+| Correccion con recuperacion real (BM25, 127 items, juez Gemma4) | no disponible | 0,760 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La diferencia entre jueces (0,926 frente a 0,651) sugiere una sensibilidad notable al evaluador que conviene tener en cuenta al interpretar las cifras.
+La puntuacion de correccion es una evaluacion por LLM-juez (correcto 1 / parcial 0,5 / incorrecto 0) frente a respuestas de referencia. Los intervalos de confianza y la configuracion del juez se detallan en el articulo.
 
 ## Requisitos de hardware
 
-- El modelo base tiene 32.000 millones de parámetros; en bfloat16 requiere aproximadamente 64 GB de VRAM solo para los pesos, más overhead de activaciones y caché KV.
-- GPU recomendadas para bfloat16: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2× A100 40 GB con `device_map="auto"`).
-- En cuantización de 8 bits cabe en una A100 40 GB o en una RTX 6000 Ada 48 GB; en 4 bits puede caber en una RTX 4090 24 GB, aunque con margen ajustado y degradación potencial en una tarea sensible a la fidelidad.
-- No cabe en GPU de consumo de 16 GB o menos en ninguna cuantización razonable.
-- Despliegue: el código de la model card usa `transformers` con `PeftModel` y `merge_and_unload()`; los adaptadores son compatibles con cualquier stack que soporte PEFT (vLLM y TGI requieren fusionar los adaptadores en un checkpoint completo antes de servir).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el modelo base de 32B en bfloat16 requiere aproximadamente 64 GB de VRAM; los adaptadores LoRA anaden un consumo minimo (repo de 0,2 GB).
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (2x A6000 48 GB, 2x RTX 4090 24 GB con tensor parallelism).
+- En consumer GPU: no cabe en una unica RTX 4090 en bfloat16; seria necesaria cuantizacion del modelo base (no documentada para este adaptador) o reparto entre varias GPU.
+- Opciones de despliegue: Transformers + PEFT (flujo documentado por el autor); vLLM o TGI tras fusionar los adaptadores en el modelo base; llama.cpp u Ollama requeririan convertir y cuantizar el modelo fusionado, sin soporte documentado para los adaptadores.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GM-LLM-EXAONE-32B-LoRA | 32B (base) + LoRA r16 | 4.096 tokens en entrenamiento RAFT | Interpretación de variantes genéticas oncológicas con citas | EXAONE License | Hugging Face (adaptadores PEFT) |
-| LGAI-EXAONE-3.5-32B-Instruct | 32B | no disponible en esta ficha | Propósito general, multilingüe (ko/en) | EXAONE License | Hugging Face |
-| Modelos biomédicos abiertos de tamaño medio (por ejemplo, variantes de Llama o Qwen ajustadas en dominio clínico) | 7B-70B según variante | variable | Dominio médico general, no específicamente variantes oncológicas | variable según base | Hugging Face |
+| GM-LLM-EXAONE-32B-LoRA | 32B + LoRA r16 | 4.096 (entrenamiento RAFT) | Interpretacion de variantes oncologicas con citas | EXAONE | Hugging Face (adaptadores PEFT) |
+| EXAONE-3.5-32B-Instruct | 32B | no disponible | Proposito general, ko/en | EXAONE | Hugging Face |
+| Alternativas de dominio clinico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas es limitada porque no se dispone en la información proporcionada de resultados de otros modelos sobre el mismo conjunto de evaluación de 548 ítems. La referencia más fiable es la del propio modelo base, que pasa de 0,578 a 0,926 con el juez Gemma4 en la misma tarea.
+La comparativa directa con otros modelos especializados en genomica no esta disponible en la informacion proporcionada; la referencia natural es el modelo base, frente al cual el adaptador mejora la correccion de 0,578 a 0,926 con juez Gemma4.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: no es un dispositivo médico y no debe emplearse para decisiones clínicas autónomas; las salidas requieren revisión por expertos cualificados.
-- La evaluación principal se hizo con documentos gold en el contexto; con recuperación real el rendimiento cae (0,760 frente a 0,926 con juez Gemma4), por lo que en producción la calidad depende críticamente del recuperador.
-- Los errores en la anotación ClinVar de entrada se propagan directamente a la respuesta.
-- La salida se genera en coreano según la model card, lo que limita su uso directo en entornos clínicos en castellano sin una etapa adicional de traducción o ajuste.
-- Idiomas soportados limitados a coreano e inglés; no se documenta cobertura de otros idiomas.
-- Riesgo de alucinación en citas: aunque el formato obliga a referenciar `doc_N`, no se documenta una verificación automática de que la cita respalde la afirmación.
-- La licencia EXAONE impone restricciones de uso comercial y políticas de uso heredadas del modelo base; es obligatorio revisar el LICENSE antes de cualquier despliegue productivo.
-- El orden de carga de los adaptadores es obligatorio (FT fusionado antes de RAFT); cargarlos de otra forma invalida el comportamiento esperado.
-- El repositorio no tiene descargas ni likes en el momento de la consulta, por lo que no existe validación independiente por parte de la comunidad.
+- Uso exclusivamente de investigacion: no es un dispositivo medico ni esta destinado a la toma de decisiones clinicas autonomas; las salidas deben ser revisadas por expertos cualificados.
+- Evaluado principalmente con documentos gold en el contexto; la precision cae con recuperacion real (0,760 frente a 0,926).
+- Las salidas dependen de la correccion de la anotacion ClinVar de entrada; anotaciones erroneas se propagan a las respuestas.
+- Las respuestas se generan en coreano, lo que limita su uso directo en entornos en castellano sin traduccion posterior.
+- Licencia EXAONE con politica de uso del modelo base; es necesario revisar las restricciones de uso comercial antes de desplegar en produccion.
+- Riesgo de alucinacion inherente a modelos generativos, mitigado parcialmente por el formato de citas pero no eliminado.
+- El orden de carga de los adaptadores es obligatorio (FT fusionado antes que RAFT); una carga incorrecta invalida el comportamiento esperado.
+- No hay informacion publicada sobre sesgos especificos ni sobre cuantizacion compatible con los adaptadores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/insilicogen/GM-LLM-EXAONE-32B-LoRA
+- Modelo en Hugging Face: https://huggingface.co/insilicogen/GM-LLM-EXAONE-32B-LoRA
 - Modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-32B-Instruct
 - Licencia del modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-3.5-32B-Instruct/blob/main/LICENSE
-- Dataset de ajuste fino: https://huggingface.co/datasets/insilicogen/llm-mutation-ft-qa
-- Dataset de RAFT: https://huggingface.co/datasets/insilicogen/llm-mutation-variant-qa
-- Paper de referencia: Lee Y. et al., "Staged Domain Specialization of Open-Source Large Language Models for Cancer-Related Genetic Variant Interpretation", *Diagnostics* (MDPI), en revisión, 2026 (sin enlace disponible)
+- Dataset FT: https://huggingface.co/datasets/insilicogen/llm-mutation-ft-qa
+- Dataset RAFT: https://huggingface.co/datasets/insilicogen/llm-mutation-variant-qa
+- Articulo: Cho S. et al., "Domain Specialization of Open-Source Large Language Models for Cancer-Related Genetic Variant Interpretation: Contributions of Individual Training Components", *Diagnostics* (MDPI), under review, 2026.

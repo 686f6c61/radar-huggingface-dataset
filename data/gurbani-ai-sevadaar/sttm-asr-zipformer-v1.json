@@ -67,6 +67,91 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "WER (int8 ONNX, streaming, beam 4)",
+      "value": 22.3
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "CER (int8 ONNX, streaming, beam 4)",
+      "value": 14.7
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "WER (PyTorch, streaming, beam 4)",
+      "value": 21.3
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "CER (PyTorch, streaming, beam 4)",
+      "value": 13.7
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "WER (int8 ONNX, streaming, beam 4)",
+      "value": 13.6
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "CER (int8 ONNX, streaming, beam 4)",
+      "value": 7.7
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "WER (PyTorch, streaming, beam 4)",
+      "value": 12.8
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "CER (PyTorch, streaming, beam 4)",
+      "value": 7
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "WER (int8 ONNX, streaming, beam 4)",
+      "value": 0.89
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "CER (int8 ONNX, streaming, beam 4)",
+      "value": 0.59
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "WER (PyTorch, streaming, beam 4)",
+      "value": 0.96
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "CER (PyTorch, streaming, beam 4)",
+      "value": 0.6
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-kirtan-eval-vocalcut (all clips)",
+      "metric": "WER (int8 ONNX, streaming, beam 4)",
+      "value": 21.5
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-kirtan-eval-vocalcut (all clips)",
+      "metric": "CER (int8 ONNX, streaming, beam 4)",
+      "value": 14.2
+    }
+  ],
   "sources": []
 }

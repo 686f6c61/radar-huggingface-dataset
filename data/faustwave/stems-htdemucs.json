@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "faustwave/stems-htdemucs",
+  "slug": "faustwave-stems-htdemucs",
+  "author": "faustwave",
+  "url": "https://huggingface.co/faustwave/stems-htdemucs",
+  "created_at": "2026-12-24T09:08:34.000Z",
+  "updated_at": "2026-12-24T09:12:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "audio",
+    "music-source-separation",
+    "demucs",
+    "htdemucs",
+    "onnxruntime-web",
+    "webgpu",
+    "audio-to-audio",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 125881245,
+  "storage_human": "126 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accelerate - Reddit",
+      "url": "https://www.reddit.com/r/accelerate/",
+      "snippet": "r/accelerate: Towards a plurality of aligned AIs. Network States are the off-ramp for the decel, corrupt systems that are holding us …Read more"
+    }
+  ]
+}

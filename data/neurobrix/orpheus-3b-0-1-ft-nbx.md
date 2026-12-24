@@ -2,48 +2,47 @@
 
 ## Resumen
 
-`Neurobrix/orpheus-3b-0.1-ft-nbx` es un modelo de síntesis de voz (text-to-speech) de 3.000 millones de parámetros publicado por Neurobrix, derivado mediante fine-tuning del modelo base `canopylabs/orpheus-3b-0.1-ft`. Su pipeline en Hugging Face es `text-to-speech` y se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) que exige aceptar las condiciones del repositorio antes de la descarga.
+Neurobrix/orpheus-3b-0.1-ft-nbx es un modelo de texto a voz (TTS) de 3.000 millones de parametros publicado por Neurobrix como fine-tuning de canopylabs/orpheus-3b-0.1-ft, optimizado para inferencia local mediante el framework propietario neurobrix y kernels Triton. Se distribuye con licencia Apache 2.0 y acceso restringido (gated) en Hugging Face, lo que exige aceptar las condiciones del repositorio antes de descargarlo.
 
-El modelo está empaquetado para ejecución local con la librería propia `neurobrix` y etiquetas que mencionan Triton e inferencia local, lo que sugiere un enfoque de despliegue optimizado para hardware de consumo o servidores modestos en lugar de API en la nube. El repositorio ocupa 45,6 GB, un tamaño coherente con múltiples formatos de pesos o checkpoints del modelo de 3B.
+El modelo hereda la arquitectura basada en un LLM decoder-only de la familia Orpheus, que sintetiza audio a partir de tokens acusticos, y anade una capa de optimizacion de inferencia local orientada a reducir la dependencia de servidores remotos. Su relevancia actual radica en que ofrece una alternativa de TTS de codigo abierto, ejecutable en hardware propio, frente a APIs comerciales cerradas.
 
-Su relevancia radica en ofrecer una alternativa abierta y ejecutable localmente para generación de voz a partir de texto, con un modelo base ya consolidado en el ecosistema TTS (Orpheus) y una capa de ajuste específica de Neurobrix. No obstante, la información pública disponible es limitada: no se detallan idiomas soportados, arquitectura interna ni resultados de benchmarks.
+El repositorio ocupa 60,8 GB, lo que sugiere la presencia de multiples checkpoints o formatos de pesos cuantizados. Los idiomas soportados no estan declarados en la informacion disponible y la longitud de contexto del decoder no se especifica en la model card publica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo TTS derivado de canopylabs/orpheus-3b-0.1-ft; no se detalla en la informacion proporcionada) |
+| Arquitectura | Decoder-only basada en LLM (familia Orpheus) para sintesis de tokens acusticos; inferencia con runtime neurobrix y kernels Triton |
 | Parametros totales | 3B (segun el identificador del modelo) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Parametros activos | No es MoE; no disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 45,6 GB; la libreria indicada es `neurobrix`) |
+| Formato de pesos | No disponible (repositorio de 60,8 GB; libreria declarada: neurobrix) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la información disponible la arquitectura interna del modelo (tipo de transformer, mecanismo de atención, representación acústica o códec de audio utilizado). El identificador indica que se trata de un modelo de 3.000 millones de parámetros y la etiqueta `base_model:finetune:canopylabs/orpheus-3b-0.1-ft` confirma que es un fine-tuning del modelo Orpheus 3B 0.1 de Canopy Labs.
+El modelo parte de canopylabs/orpheus-3b-0.1-ft, un modelo de la familia Orpheus que emplea un transformer decoder-only de 3B de parametros para predecir tokens de audio que posteriormente se decodifican a forma de onda. Neurobrix realiza un fine-tuning adicional sobre ese checkpoint base (etiquetado como `base_model:finetune` en los metadatos) y lo empaqueta para su ejecucion con la libreria neurobrix, que segun las etiquetas del repositorio utiliza Triton para acelerar la inferencia local.
 
-Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Las etiquetas `triton` y `local-inference` apuntan a que el repositorio incluye kernels o rutas de ejecución optimizadas para inferencia local, pero no se especifica el detalle técnico de esas optimizaciones.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas especificas introducidas en el fine-tuning. Tampoco se detallan las caracteristicas acusticas del modelo (frecuencia de muestreo, codecs utilizados o voces disponibles) en la informacion proporcionada.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada, según el pipeline declarado en Hugging Face.
-- Ejecución local mediante la librería `neurobrix`, orientada a inferencia en hardware propio.
-- Integración con kernels Triton (según etiquetas), lo que sugiere aceleración en GPU NVIDIA.
-- No se documentan capacidades de clonación de voz, control de emociones, soporte multilingüe ni tool calling en la información disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso (no es un modelo de propósito general, sino TTS).
+- Sintesis de voz (text-to-speech) a partir de texto de entrada, tarea principal declarada en el pipeline del repositorio.
+- Inferencia local mediante el runtime neurobrix con kernels Triton, pensada para entornos sin conectividad a APIs externas.
+- Generacion de audio como secuencia de tokens acusticos mediante un decoder autoregresivo de 3B de parametros.
+- No se documentan capacidades de clonacion de voz, control de emociones, soporte de tool calling, agentes ni modo de razonamiento.
+- Capacidades multilingues: no disponibles; los idiomas del modelo no estan declarados.
 
 ## Casos de uso
 
-- Narración de contenidos para blogs y medios: el modelo convierte artículos o guiones en audio, lo que permite generar versiones locutadas de contenido escrito sin depender de servicios en la nube.
-- Audiolibros y lectura asistida: integrado en un pipeline que divide el texto en fragmentos y concatena los audios generados, puede producir capítulos completos de forma local.
-- Asistentes de voz en aplicaciones de escritorio: al ejecutarse con la librería `neurobrix` y kernels Triton, puede incrustarse en aplicaciones locales que necesiten respuestas habladas sin enviar texto a terceros.
-- Accesibilidad: generación de voz para personas con discapacidad visual o para convertir notificaciones y correos en audio en entornos corporativos con requisitos de privacidad.
-- Prototipado de interfaces conversacionales: equipos que desarrollan chatbots o IVR pueden usar el modelo para pruebas locales de la capa de voz antes de contratar un proveedor comercial.
-- Generación de contenido para vídeo y pódcast: producción de locuciones preliminares o borradores de audio para validar guiones antes de una grabación humana.
-- Entornos air-gapped: al ser un modelo descargable y ejecutable localmente, encaja en organizaciones que no pueden enviar datos a APIs externas de TTS.
+- Narracion de articulos y contenido editorial: el modelo puede convertir texto en audio de forma local, sin enviar contenido a APIs de terceros, lo que resulta adecuado para publicadores que necesitan generar versiones habladas de articulos con privacidad de datos.
+- Audiolibros y contenido formativo: sintesis de voz por lotes en infraestructura propia para generar capitulos de audio de cursos o libros, evitando costes por caracter de los servicios comerciales.
+- Asistentes de voz embebidos en aplicaciones de escritorio: al ejecutarse con el runtime neurobrix y Triton, puede integrarse en aplicaciones locales que requieran respuestas habladas sin depender de la nube.
+- Accesibilidad: conversion de notificaciones, mensajes o documentos a audio para usuarios con discapacidad visual en entornos controlados donde no se permite el envio de datos a servicios externos.
+- Generacion de locuciones para prototipos y demos: util en fases de desarrollo de videojuegos o aplicaciones donde se necesitan locuciones temporales sin licencias de voz comercial.
+- Pipelines de accesibilidad web y lectura automatica: integracion como backend TTS en servidores internos para leer contenido dinamico, siempre que se valide la calidad y el rendimiento en el hardware objetivo.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Como referencia orientativa para un modelo de 3B en precisión FP16 se requerirían aproximadamente 6-8 GB de VRAM, aunque este dato no está confirmado para este checkpoint concreto.
-- GPU recomendadas: no disponible. Las etiquetas `triton` y `local-inference` sugieren compatibilidad con GPU NVIDIA, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: la librería indicada es `neurobrix`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; como referencia general, un modelo de 3B de parametros en FP16 ocuparia aproximadamente 6 GB de pesos, y en cuantizaciones de 8 y 4 bits alrededor de 3-4 GB y 2 GB respectivamente, sin contar el estado del decoder acustico ni el buffer de audio. El repositorio ocupa 60,8 GB, lo que indica que incluye varios archivos o formatos y no un unico checkpoint.
+- GPU recomendadas: no disponibles en la documentacion. Por tamano, podria ejecutarse en GPUs con al menos 8 GB de VRAM en precision reducida, aunque no hay confirmacion oficial de compatibilidad con A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: plausible en tarjetas con 8 GB o mas de VRAM (por ejemplo, RTX 3070/4060 en adelante) segun el tamano del modelo, pero no confirmada por el autor.
+- Opciones de despliegue: la libreria declarada es neurobrix; no se mencionan soportes oficiales para vLLM, llama.cpp, Ollama ni TGI, que ademas estan orientados a modelos de texto y no necesariamente a TTS.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Neurobrix/orpheus-3b-0.1-ft-nbx | 3B | No disponible | Apache 2.0 | Gated en Hugging Face |
-| canopylabs/orpheus-3b-0.1-ft (modelo base) | 3B | No disponible | No disponible en esta ficha | Público en Hugging Face |
-| Otros modelos TTS open source de tamano similar | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Neurobrix/orpheus-3b-0.1-ft-nbx | 3B | No disponible | Text-to-speech | Apache 2.0 | Gated en Hugging Face |
+| canopylabs/orpheus-3b-0.1-ft (modelo base) | 3B | No disponible | Text-to-speech | No disponible en la informacion | Hugging Face |
+| Otros modelos TTS de 3B | No disponible | No disponible | Text-to-speech | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Idiomas soportados no documentados: no se puede asumir cobertura multilingüe sin verificar la model card del modelo base.
-- Arquitectura y requisitos de hardware no especificados: dificulta planificar el despliegue en producción sin pruebas previas.
-- Riesgo de artefactos de audio y pronunciación incorrecta en textos con nombres propios, siglas o dominios especializados, algo habitual en modelos TTS.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `canopylabs/orpheus-3b-0.1-ft` por si imponen restricciones adicionales.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (MOS, WER, latencia) en la información disponible.
-- Repositorio de 45,6 GB: requiere espacio en disco considerable y ancho de banda para la descarga.
+- El acceso al repositorio es restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de la descarga.
+- No se documentan los idiomas soportados, por lo que no puede asumirse cobertura multilingue sin evaluacion previa.
+- No hay resultados de benchmarks publicados que permitan validar la calidad de la sintesis frente al modelo base ni frente a alternativas comerciales.
+- Riesgo de alucinacion o artefactos acusticos: al ser un modelo generativo autoregresivo, puede producir pronunciaciones incorrectas, omisiones o ruido en textos fuera de dominio; se recomienda evaluacion cualitativa con MOS.
+- Dependencia de la libreria neurobrix, propietaria y con poca documentacion publica en la informacion disponible, lo que puede dificultar la integracion en infraestructuras estandar.
+- El tamano del repositorio (60,8 GB) implica requisitos de almacenamiento considerables y tiempos de descarga elevados.
+- No se especifican sesgos conocidos del modelo ni restricciones de uso comercial mas alla de la licencia Apache 2.0, que en principio permite uso comercial.
+- Sin datos de latencia ni throughput, no es posible garantizar cumplimiento de requisitos de tiempo real en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/orpheus-3b-0.1-ft-nbx
+- Modelo en Hugging Face: https://huggingface.co/Neurobrix/orpheus-3b-0.1-ft-nbx
 - Modelo base: https://huggingface.co/canopylabs/orpheus-3b-0.1-ft
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

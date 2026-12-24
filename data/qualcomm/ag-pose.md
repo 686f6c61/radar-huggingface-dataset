@@ -2,115 +2,112 @@
 
 ## Resumen
 
-AG-Pose es un modelo de estimación de pose 6D de objetos a nivel de categoría desarrollado por Qualcomm y publicado en su repositorio Qualcomm AI Hub. A partir de entrada RGB-D (imagen en color más nube de puntos de profundidad), predice la rotación, la traslación y el tamaño de un objeto, lo que permite a un sistema robótico saber no solo qué objeto tiene delante, sino exactamente cómo está colocado en el espacio tridimensional. Resuelve así el problema clásico de la manipulación robótica: localizar y orientar objetos de una categoría conocida aunque no se haya visto ese ejemplar concreto durante el entrenamiento.
+AG-Pose es un modelo de estimacion de pose de objetos 6D a nivel de categoria que predice rotacion, traslacion y tamano a partir de entrada RGB-D. Lo publica Qualcomm en su repositorio de modelos optimizados para dispositivos Qualcomm (Qualcomm AI Hub Models) y la implementacion original procede del repositorio de Leeiieeo en GitHub. El modelo combina DINOv2-S (ViT-S/14) como backbone RGB con PointNet++ para procesar la nube de puntos 3D.
 
-El modelo combina una columna vertebral visual DINOv2-S (ViT-S/14) para procesar la imagen RGB con una rama PointNet++ para la nube de puntos, unidas mediante un detector de puntos clave adaptativo a la instancia (IAKD) y un agregador de características geométricas (GAFA). Con 30,4 millones de parámetros y un tamaño de pesos en coma flotante de aproximadamente 116 MB, está pensado para ejecutarse en dispositivos Qualcomm (Snapdragon y Dragonwing) aprovechando la NPU.
+La relevancia de esta ficha radica en que no es un checkpoint de entrenamiento al uso, sino un paquete de exportacion listo para desplegar en NPU de chipsets Snapdragon y Dragonwing, con activos ONNX y QNN_DLC en precision float y metricas de latencia medidas por chipset. El modelo tiene 30,4 M de parametros, un checkpoint de unos 116 MB en float y una resolucion de entrada de 1 x 3 x 224 x 224.
 
-La relevancia actual de esta ficha es doble: por un lado, es un ejemplo de modelo de percepción 3D optimizado para cómputo en el borde; por otro, su empaquetado como assets ONNX y QNN_DLC listos para desplegar facilita la integración en pipelines robóticos y móviles sin necesidad de reentrenar. Soporta seis categorías de objeto y se distribuye bajo licencia MIT.
+Soporta seis categorias de objeto (botella, cuenco, camara, lata, portatil y taza) e incorpora un Instance-Adaptive Keypoint Detector (IAKD) y un Geometric-Aware Feature Aggregator (GAFA) para mejorar la robustez de la estimacion de pose entre categorias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: DINOv2-S (ViT-S/14) para RGB + PointNet++ para nube de puntos, con IAKD y GAFA |
-| Parámetros totales | 30,4 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de percepción, no de lenguaje) |
-| Tipos de cuantización | float (los assets publicados son float; no se listan otras precisiones) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Arquitectura | Hibrida: DINOv2-S (ViT-S/14) como backbone RGB + PointNet++ para nube de puntos 3D, con IAKD y GAFA |
+| Parametros totales | 30,4 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | Float (activos ONNX y QNN_DLC en precision float); no se documentan otras precisiones |
+| Idiomas soportados | No disponible (modelo de vision, sin capacidades linguisticas) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt), ONNX (float), QNN_DLC (float) |
-| Resolución de entrada | 1 × 3 × 224 × 224 |
-| Checkpoint | epoch_30.pt |
-| Categorías soportadas | bottle, bowl, camera, can, laptop, mug |
-| Pipeline | keypoint-detection |
-| Librería | PyTorch |
+| Formato de pesos | PyTorch (checkpoint epoch_30.pt), ONNX float, QNN_DLC float |
+| Resolucion de entrada | 1 x 3 x 224 x 224 |
+| Tarea (pipeline) | keypoint-detection / estimacion de pose 6D |
+| Categorias soportadas | bottle, bowl, camera, can, laptop, mug |
+| Tamano del checkpoint | ~116 MB (float) |
 
 ## Arquitectura y entrenamiento
 
-AG-Pose es un modelo de estimación de pose 6D de categoría que fusiona dos modalidades. La rama RGB emplea DINOv2-S, un Vision Transformer pequeño (ViT-S/14) preentrenado por autosupervisión, que aporta características visuales robustas. La rama 3D usa PointNet++ para procesar la nube de puntos derivada de la profundidad. Sobre estas representaciones actúan dos módulos propios: el Instance-Adaptive Keypoint Detector (IAKD), que selecciona puntos clave adaptados a cada instancia concreta en lugar de usar puntos clave fijos por categoría, y el Geometric-Aware Feature Aggregator (GAFA), que combina información geométrica y visual para refinar la predicción. La salida es la rotación, la traslación y el tamaño del objeto.
+AG-Pose es un modelo de estimacion de pose 6D a nivel de categoria con una arquitectura hibrida 2D/3D. La rama RGB utiliza DINOv2-S, un Vision Transformer de 14x14 de patch (ViT-S/14), mientras que la rama 3D emplea PointNet++ para procesar la nube de puntos procedente de la entrada de profundidad. Sobre esas representaciones actuan dos modulos propios: un Instance-Adaptive Keypoint Detector (IAKD) y un Geometric-Aware Feature Aggregator (GAFA), destinados a hacer la estimacion robusta cuando el objeto pertenece a una categoria pero no es la instancia exacta vista en entrenamiento.
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o ajuste por preferencias (poco habituales en este tipo de modelos de percepción). El checkpoint publicado corresponde a la época 30 de entrenamiento. La innovación destacable es el enfoque adaptativo a la instancia para la detección de puntos clave, que mejora la generalización entre ejemplares de una misma categoría. El modelo se distribuye ya exportado y optimizado para la NPU de Qualcomm mediante Qualcomm AI Hub Workbench, que compila, perfila y evalúa los assets.
+El paquete distribuido por Qualcomm no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF/DPO. Tampoco se detallan innovaciones de decodificacion especulativa ni tecnicas de atencion lineal. El checkpoint citado es epoch_30.pt y la implementacion de referencia se encuentra en el repositorio publico AG-Pose de GitHub.
 
 ## Capacidades
 
-- Estimación de pose 6D de objetos a nivel de categoría: predice rotación, traslación y tamaño a partir de RGB-D.
-- Procesamiento multimodal: combina imagen RGB (224 × 224) con nube de puntos de profundidad.
-- Detección de puntos clave adaptativa a la instancia mediante IAKD.
-- Agregación de características geométricas y visuales mediante GAFA.
-- Generalización dentro de seis categorías: botella, cuenco, cámara, lata, portátil y taza.
-- Ejecución optimizada en NPU de dispositivos Qualcomm (Snapdragon, Dragonwing, QCS).
-- Exportación a ONNX y QNN_DLC para despliegue en el borde.
-- Soporte de exportación con configuraciones personalizadas (pesos ajustados, formas de entrada propias) mediante la librería Qualcomm AI Hub Models.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas: es un modelo puramente perceptivo.
+- Estimacion de pose 6D a nivel de categoria sobre entrada RGB-D: predice rotacion, traslacion y tamano del objeto.
+- Deteccion de keypoints mediante el modulo IAKD, adaptativa a la instancia concreta.
+- Agregacion de caracteristicas geometricas mediante GAFA para robustez entre categorias.
+- Procesamiento conjunto de imagen RGB (DINOv2-S) y nube de puntos 3D (PointNet++).
+- Cobertura de 6 categorias de objeto: botella, cuenco, camara, lata, portatil y taza.
+- Exportacion optimizada para NPU de Qualcomm en ONNX y QNN_DLC (float), con compilacion y perfilado mediante Qualcomm AI Hub Workbench.
+- Exportacion con configuraciones personalizadas (pesos afinados, formas de entrada, dispositivo y runtime) desde la libreria qai_hub_models.
+- No soporta generacion de texto, tool calling, agentes, capacidades multilingues ni modos de razonamiento.
 
 ## Casos de uso
 
-- Manipulación robótica de objetos: el modelo proporciona la pose 6D (rotación, traslación y tamaño) necesaria para que un brazo robótico planifique la aprehensión de botellas, tazas o latas; su naturaleza categórica permite operar con ejemplares no vistos de esas categorías.
-- Picking y colocación en almacén: integrado en la NPU de un dispositivo Snapdragon montado en un robot móvil, estima la orientación de objetos sobre una superficie a partir de RGB-D con latencias de decenas de milisegundos, suficiente para ciclos de recogida repetidos.
-- Realidad aumentada en móvil: al conocer la pose exacta de un objeto (por ejemplo, una taza o un portátil) captado por la cámara del teléfono, se pueden anclar superposiciones digitales con alineación geométrica correcta.
-- Automatización de inventario y control de calidad: un sistema con cámara de profundidad detecta y localiza latas, botellas o cámaras en una estantería, permitiendo verificar presencia, orientación y colocación.
-- Robótica de servicio doméstico: un robot asistente que debe coger un cuenco o una taza de una mesa se beneficia de la estimación de tamaño y orientación para adaptar la pinza y la trayectoria.
-- Investigación en percepción 3D en el borde: sirve como referencia reproducible (assets ONNX/QNN_DLC y librería de exportación) para experimentar con estimación de pose 6D en hardware de bajo consumo.
-- Prototipado de aplicaciones de visión en dispositivos Qualcomm: al estar compilado con Qualcomm AI Hub Workbench, permite medir latencia y memoria reales en chipsets concretos antes de comprometerse con un diseño de producto.
+- Robotica de manipulacion: el modelo entrega la pose 6D de objetos cotidianos (botella, taza, lata) para que un brazo robotico planifique agarre y colocacion; la salida de rotacion, traslacion y tamano es directamente utilizable por el modulo de control.
+- Realidad aumentada en movil: superposicion de elementos virtuales alineados con el objeto real, ejecutada en la NPU del Snapdragon con latencias de backbone de 52-96 ms segun chipset.
+- Automatizacion de almacen y logistica: estimacion de la pose de productos en cinta o estanteria para sistemas de recogida ("pick and place") con camaras RGB-D.
+- Vision para automocion y cabina: el chipset Qualcomm SA8295P aparece en la tabla de rendimiento, lo que permite integrar estimacion de pose de objetos en sistemas embebidos de vehiculo.
+- Control de calidad industrial: verificacion de orientacion de piezas (por ejemplo latas o botellas) en linea de produccion, con el modelo consolidado en NPU de dispositivos Dragonwing.
+- Prototipado en Qualcomm AI Hub: uso del Workbench para compilar, perfilar y comparar latencia y memoria pico por chipset antes de decidir el hardware objetivo.
+- Investigacion en pose a nivel de categoria: replicar y extender el modelo con pesos afinados y formas de entrada propias mediante la libreria qai_hub_models.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de precisión de pose (como ADD, ADD-S o tasas de acierto) en la información disponible. Sí incluye una tabla de rendimiento de inferencia por componente y dispositivo, de la que se extraen estos ejemplos representativos (runtime ONNX, precisión float, unidad de cómputo NPU):
+No se han publicado resultados de benchmarks de precision (por ejemplo ADD/ADD-S) en la informacion disponible. Si se disponen de medidas de latencia y memoria pico por chipset, ejecutando el modulo backbone en ONNX float sobre NPU:
 
-| Componente | Chipset | Tiempo de inferencia (ms) | Rango de memoria pico (MB) |
-|---|---|---|---|
-| backbone | Snapdragon 8 Elite Extreme Gen 6 Mobile | 51,933 | 0 - 346 |
-| backbone | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 52,73 | 0 - 369 |
-| backbone | Snapdragon 8 Elite Gen 6 Mobile | 54,595 | 0 - 340 |
-| backbone | Snapdragon X2 Elite | 58,952 | 2 - 2 |
-| backbone | Snapdragon X Elite | 91,449 | 63 - 63 |
-| backbone | Snapdragon 8 Gen 1 Mobile | 92,749 | 2 - 455 |
-| backbone | Qualcomm Dragonwing IQ-9075 | 92,659 | 0 - 4 |
-| rotation_head | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 0,149 | 0 - 26 |
-| rotation_head | Snapdragon 8 Elite For Galaxy Mobile | 0,147 | 0 - 29 |
-| rotation_head | Snapdragon X2 Elite | 0,135 | 1 - 1 |
-| rotation_head | Snapdragon X Elite | 0,216 | 0 - 0 |
+| Chipset | Runtime | Precision | Latencia backbone (ms) | Memoria pico (MB) |
+|---|---|---|---|---|
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 51,933 | 0 - 346 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 52,73 | 0 - 369 |
+| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 53,004 | 1 - 346 |
+| Snapdragon X2 Elite | ONNX | float | 58,952 | 2 - 2 |
+| Qualcomm Dragonwing IQ-8275 | ONNX | float | 85,512 | 1 - 5 |
+| Qualcomm Dragonwing QCS8550 (Proxy) | ONNX | float | 89,904 | 1 - 4 |
+| Snapdragon X Elite | ONNX | float | 91,449 | 63 - 63 |
+| Qualcomm Dragonwing IQ-9075 | ONNX | float | 92,659 | 0 - 4 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 92,749 | 2 - 455 |
+| Qualcomm Dragonwing IQ-8275 | QNN_DLC | float | 87,453 | 0 - 3 |
+| Qualcomm SA8295P | QNN_DLC | float | 102,536 | 0 - 391 |
 
-El backbone domina el coste computacional (en torno a 52-103 ms según chipset), mientras que las cabezas de predicción (rotation_head y otras) se ejecutan en fracciones de milisegundo. No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a este tipo de modelo.
+En QNN_DLC float los tiempos de backbone se situan entre 52,544 ms (Snapdragon 8 Elite Extreme Gen 6 Mobile) y 102,536 ms (SA8295P). La cabeza de rotacion (rotation_head) presenta latencias muy inferiores, de aproximadamente 0,13 a 0,22 ms en los chipsets listados en ONNX float. La tabla completa por chipset y modulo esta en la seccion de rendimiento de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo en float ocupa aproximadamente 116 MB de pesos; el rango de memoria pico medido en NPU va de unos pocos MB a ~510 MB según chipset y runtime.
-- GPU recomendadas: no se especifican GPU de escritorio; el modelo está optimizado para NPU de Qualcomm (Snapdragon 8 Elite, Snapdragon X Elite, Dragonwing IQ-8275/IQ-9075/IQ-X7181/Q-8750, QCS8450, SA8295P).
-- Cabe en hardware de consumo: sí, en dispositivos móviles y portátiles con Snapdragon; no se documenta su ejecución en GPU de consumo tipo RTX 4090.
-- Opciones de despliegue: ONNX Runtime (1.30.0) con QAIRT 2.51, QNN_DLC con QAIRT 2.51, y exportación personalizada mediante la librería Qualcomm AI Hub Models. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este modelo).
-- Latencia y throughput estimados: backbone entre ~52 ms (Snapdragon 8 Elite Extreme Gen 6) y ~103 ms (SA8295P, QNN_DLC); cabezas de predicción por debajo de 1 ms.
+- Despliegue principal en NPU de chipsets Qualcomm: Snapdragon 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, SA8295P, y Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8550, QCS8450.
+- Huella de memoria: checkpoint float de ~116 MB y memoria pico observada por modulo de entre 0 MB y 510 MB segun chipset y runtime.
+- GPU de escritorio: no se documentan requisitos de VRAM ni GPU recomendadas (A100, H100, RTX 4090) en la informacion disponible; el paquete esta orientado a NPU Qualcomm, aunque los activos ONNX pueden ejecutarse con ONNX Runtime.
+- Cabe en dispositivo movil y embebido gracias al tamano de 30,4 M de parametros y a la exportacion ONNX/QNN_DLC.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC), Qualcomm AI Hub Workbench y la libreria qai_hub_models para exportacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia: 51,9-102,5 ms para el backbone segun chipset; 0,13-0,22 ms para la cabeza de rotacion en los datos publicados. El throughput no esta documentado.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de otros modelos comparables de estimación de pose 6D categórica (parámetros, contexto, rendimiento y licencia) para construir una comparativa fiable. Por tanto:
+| Modelo | Parametros | Entrada | Categorias | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AG-Pose (Qualcomm) | 30,4 M | RGB-D 224x224 | 6 | MIT | Pesos ONNX/QNN_DLC y PyTorch |
+| Alternativas de pose 6D a nivel de categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AG-Pose (Qualcomm) | 30,4 M | no aplica | MIT | Hugging Face + Qualcomm AI Hub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado datos de modelos comparables en la informacion disponible; la model card no incluye tabla comparativa con otros metodos de estimacion de pose 6D.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a seis categorías (botella, cuenco, cámara, lata, portátil y taza); no generaliza a objetos fuera de ese conjunto.
-- Requiere entrada RGB-D; sin profundidad de calidad la rama PointNet++ pierde información y la estimación puede degradarse.
-- Resolución de entrada fija de 224 × 224, lo que limita el detalle para objetos pequeños o lejanos.
-- No se publican métricas de precisión de pose en la información disponible, por lo que no es posible cuantificar su exactitud frente a alternativas.
-- Riesgo de fallo en condiciones de oclusión, iluminación adversa o materiales poco texturizados, habituales en percepción 3D.
-- No es un modelo lingüístico: no admite tool calling, agentes ni razonamiento multi-paso; no debe evaluarse con benchmarks de texto.
-- Los assets publicados son en float; no se documentan variantes cuantizadas (INT8, INT4) en la información disponible.
-- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las condiciones de los modelos base subyacentes (DINOv2 y PointNet++) antes de redistribuir en producción.
-- El rendimiento medido corresponde a chipsets Qualcomm concretos; extrapolar latencias a otro hardware no es fiable.
+- Cobertura limitada a 6 categorias (botella, cuenco, camara, lata, portatil y taza); no hay evidencia de generalizacion a otras categorias en la informacion disponible.
+- Requiere entrada RGB-D; sin canal de profundidad no se puede construir la nube de puntos que alimenta a PointNet++. La calidad de la estimacion dependera de la precision del sensor de profundidad.
+- No se publican metricas de precision (ADD/ADD-S, error de rotacion o traslacion) en esta ficha; la unica evidencia de rendimiento son latencias y memoria en NPU Qualcomm.
+- Las latencias reportadas corresponden al modulo backbone y, en el caso de la cabeza de rotacion, a un unico modulo; no representan el tiempo total de extremo a extremo del pipeline de pose.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los componentes subyacentes (DINOv2-S y PointNet++) si se redistribuye el modelo.
+- Los activos exportados estan validados con versiones concretas de SDK (QAIRT 2.51, ONNX Runtime 1.30.0); el uso con otras versiones no esta garantizado.
+- No es un modelo de lenguaje ni multimodal generativo; no ofrece capacidades de texto, tool calling ni agentes.
+- Riesgo de alucinacion no aplica en el sentido habitual, pero si existe riesgo de estimaciones de pose erroneas en objetos ocluidos o con iluminacion adversa, sin cuantificacion disponible en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/AG-Pose
-- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/agpose
-- Repositorio de la implementación original: https://github.com/Leeiieeo/AG-Pose
-- Librería Qualcomm AI Hub Models (AG-Pose): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/agpose
+- Hugging Face: https://huggingface.co/qualcomm/AG-Pose
+- Qualcomm AI Hub, pagina del modelo: https://aihub.qualcomm.com/models/agpose
+- Repositorio de la libreria qai_hub_models (AG-Pose): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/agpose
+- Implementacion original de AG-Pose: https://github.com/Leeiieeo/AG-Pose
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Paper de referencia (arXiv): https://arxiv.org/abs/2403.19527
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/agpose/releases/v0.68.0/agpose-onnx-float.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/agpose/releases/v0.68.0/agpose-qnn_dlc-float.zip
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
+- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/agpose/releases/v0.70.0/agpose-onnx-float.zip
+- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/agpose/releases/v0.70.0/agpose-qnn_dlc-float.zip
+- Articulo referenciado en las etiquetas (arXiv 2403.19527): https://arxiv.org/abs/2403.19527

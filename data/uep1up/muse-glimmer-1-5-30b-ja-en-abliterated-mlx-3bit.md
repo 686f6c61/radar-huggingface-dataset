@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit es una cuantizacion en 3 bits de precision mixta, publicada por el usuario uep1up, del checkpoint bilingue (ingles/japones) y "abliterated" (sin las capas de rechazo) derivado de meta-models/Muse-Glimmer-1.5-30B. El modelo original tiene 30.000 millones de parametros y una torre de vision, y esta pensado para tareas de image-text-to-text, es decir, comprension de imagenes combinada con generacion de texto conversacional.
+Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit es una cuantizacion en formato MLX del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario `uep1up`. El objetivo es ofrecer una version de 3 bits (con capas clave en 6 bits y torre de vision en 4 bits) que quepa en Macs Apple Silicon con 24 GB de memoria unificada, manteniendo capacidades de vision, razonamiento en modo think y generacion de codigo. La cuantizacion se realizo directamente desde el checkpoint BF16 bilingue "abliterated" del modelo base, con una media de 4,190 bits por peso y un tamano en disco de 14,55 GiB.
 
-La relevancia de esta version concreta es que permite ejecutar un modelo multimodal de 30B en Macs con Apple Silicon y 24 GB de memoria unificada mediante MLX y mlx-vlm, algo que el checkpoint BF16 no permite. La receta de cuantizacion combina `mixed_3_6` en el texto (base de 3 bits con group_size 64, y capas clave como `embed_tokens`, `lm_head`, `v_proj` y `down_proj` en 6 bits) con una torre de vision en 4 bits, lo que da una media de 4.190 bits por peso y reduce el peso en disco a 14,55 GiB.
+El modelo destaca por dos motivos. Primero, su receta de cuantizacion mixta `mixed_3_6` (3 bits base con `embed_tokens`, `lm_head` y capas `v_proj`/`down_proj` a 6 bits) busca evitar el colapso de calidad tipico de las cuantizaciones agresivas en japones e ingles. Segundo, la variante "abliterated" (abliteracion de rechazo) reporta una tasa de rechazo del 0 % en un conjunto de 40 prompts de comprobacion, lo que la hace relevante para quienes investigan modelos sin filtros de seguridad, aunque con las advertencias eticas que ello implica.
 
-El autor reporta 15,06 GiB de memoria unificada pico en inferencia independiente, un 0,0% de rechazos en una prueba de 40 prompts en cuatro cuadrantes (ingles/japones por chat/think), y verificaciones de OCR sobre graficos, matematicas en modo de razonamiento extendido y generacion de codigo en Python. La licencia es Apache 2.0, heredada del modelo base.
+El pipeline declarado es `image-text-to-text`, con soporte para ingles, japones y, segun la model card, chino simplificado y tradicional. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + torre de vision); detalles internos no disponibles |
-| Parametros totales | 30B (segun el nombre del modelo y el checkpoint base) |
+| Arquitectura | Transformer multimodal (texto + torre de vision), cuantizado en MLX; detalles internos no disponibles |
+| Parametros totales | 30B (segun el nombre del modelo base; recuento sin verificar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits de precision mixta (`mixed_3_6`, group_size 64) + torre de vision en 4 bits (group_size 64); media de 4,190 bpw |
-| Idiomas soportados | Ingles (en) y japones (ja) |
+| Tipos de cuantizacion | MLX 3-bit mixto (`mixed_3_6`: base 3 bits, `group_size=64`; `embed_tokens`, `lm_head`, `v_proj`, `down_proj` a 6 bits) + torre de vision 4 bits; media 4,190 bpw |
+| Idiomas soportados | Ingles, japones (etiqueta oficial); la model card menciona tambien chino simplificado y tradicional |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), libreria `mlx` / `mlx-vlm` |
+| Formato de pesos | safetensors para MLX (`library_name: mlx`, `mlx-vlm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de 30B parametros con torre de vision, orientado a la tarea image-text-to-text. La variante publicada aqui es una cuantizacion post-entrenamiento realizada directamente desde el checkpoint BF16 bilingue "abliterated" `C01_pl_r2_t11x1.25`, con un valor reportado de Harmless KL de 0,0563. La cuantizacion usa `mixed_3_6` en el bloque de texto (3 bits base con group_size 64, elevando a 6 bits `embed_tokens`, `lm_head` y capas clave `v_proj`/`down_proj`) y 4 bits en la torre de vision.
+La ficha disponible no detalla la arquitectura interna del modelo base `meta-models/Muse-Glimmer-1.5-30B` (numero de capas, dimensiones, mecanismo de atencion ni datos de entrenamiento). Lo que si se documenta es el proceso de cuantizacion: se parte del checkpoint BF16 bilingue abliterated (`C01_pl_r2_t11x1.25`, con KL de inocuidad de 0,0563) y se aplica una receta MLX mixta de 3 y 6 bits para el texto y 4 bits para la torre de vision, con `group_size=64`. El resultado ocupa 14,55 GiB en disco y un pico medido de 15,06 GiB de memoria unificada en Apple Silicon.
 
-La model card no proporciona datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. Tampoco se detalla la arquitectura exacta (atencion, capas, mecanismos de vision). Se menciona que el modelo tiene un modo de razonamiento extendido (`xhigh`) y etiquetas think, y que la version "abliterated" elimina las capas de rechazo del modelo original, lo que explica el resultado de 0/40 rechazos en la prueba del autor.
+Como innovacion tecnica, la model card describe el uso de decodificacion especulativa con un drafter oficial (`meta-models/Muse-Glimmer-1.5-30B-assistant`) cuantizado a 4 bits en MLX, con un sobrecoste de 1,59 GiB. Ajustando `draft_block_size` a 12 o 16 y activando `prefer_requested_block_size`, se reportan aceleraciones de hasta 3,60x en codigo Python y 3,59x en razonamiento matematico en japones en modo `xhigh`. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si se aplico RLHF, DPO u otras tecnicas de alineacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y japones.
-- Comprension de imagenes (image-text-to-text) con torre de vision cuantizada a 4 bits.
-- OCR sobre graficos y lectura de valores numericos finos, verificado por el autor con KL=0,056.
-- Razonamiento matematico en modo extendido (`xhigh`), con ejemplo verificado de calculo monetario en yenes.
-- Generacion de codigo, con ejemplo verificado de implementacion de LIS en Python O(n log n).
+- Generacion de texto conversacional en ingles y japones (y, segun la model card, tambien en chino).
+- Comprension de imagenes (`image-text-to-text`): la model card reporta OCR de graficos con la torre de vision a 4 bits.
+- Razonamiento en modo "think" (etiquetas think), con pruebas de matematicas en modo `xhigh` (ejemplo reportado: calculo de 3.960 yenes).
+- Generacion de codigo: la model card cita la implementacion de un algoritmo LIS en Python con complejidad O(n log n).
 - Prosa literaria en japones.
-- Modo de razonamiento con etiquetas think (chat y think).
-- Comportamiento "abliterated": sin rechazos en la prueba de cuatro cuadrantes del autor (0/40).
+- Decodificacion especulativa compatible con `mlx-vlm` 0.8.5+ y el drafter DFlash-2.
+- Tasa de rechazo reportada del 0 % en 40 prompts de comprobacion (EN/JA x chat/think) gracias a la abliteracion.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo cabe en 24 GB de memoria unificada (15,06 GiB pico), por lo que se puede ejecutar con `mlx-vlm` en un MacBook o Mac Studio sin GPU dedicada, gestionando conversaciones bilingues en ingles y japones.
-- Analisis de imagenes y graficos en local: la torre de vision en 4 bits permite extraer datos de graficos y tablas (OCR verificado por el autor) sin enviar imagenes a servicios en la nube, util en entornos con requisitos de privacidad.
-- Generacion de codigo en un flujo de desarrollo personal: el modelo produce soluciones en Python (verificado con LIS O(n log n)) y puede usarse como asistente de programacion offline en el portatil.
-- Razonamiento matematico y calculos financieros: el modo `xhigh` con etiquetas think permite resolver problemas de varios pasos, como el calculo de importes en yenes verificado por el autor.
-- Escritura creativa en japones: la model card verifica prosa literaria en japones, adecuada para generacion de ficcion o textos editoriales en ese idioma.
-- Evaluacion de investigacion sobre modelos "abliterated": al eliminar los rechazos, sirve para estudiar el comportamiento de modelos sin capas de seguridad en un entorno controlado, con la advertencia de responsabilidad del usuario.
-- Despliegue en entornos con restricciones de red: al ser un paquete MLX autocontenido de 14,55 GiB, se puede distribuir y ejecutar en maquinas Apple Silicon aisladas de internet.
+- **Asistente local en Mac de 24 GB**: el modelo cabe con unos 9 GB de margen en memoria unificada, lo que permite ejecutar un modelo de 30B multimodal en un portatil Apple Silicon sin GPU dedicada, usando `mlx-vlm`.
+- **Analisis de graficos e imagenes en local**: la torre de vision a 4 bits permite extraer datos numericos de graficos (OCR de graficos reportado con KL=0,056), util para informes financieros o paneles de datos sin enviar imagenes a la nube.
+- **Generacion de codigo en entornos aislados**: la model card valida la generacion de algoritmos en Python; combinado con la decodificacion especulativa (hasta 3,60x en codigo), es adecuado para autocompletado o generacion de funciones en un IDE local sin conexion.
+- **Razonamiento matematico en japones**: el modo `xhigh` con etiquetas think permite resolver problemas aritmeticos paso a paso; util para tutoria o verificacion de calculos en contextos educativos japoneses.
+- **Escritura creativa y prosa literaria en japones**: la model card confirma la generacion de prosa literaria, lo que lo hace apto para borradores de ficcion o traduccion creativa EN-JA.
+- **Investigacion sobre abliteracion y seguridad**: con una tasa de rechazo del 0 % en la prueba de 40 prompts, el modelo sirve como objeto de estudio para medir el efecto de la abliteracion en la calidad y los sesgos, siempre con fines de evaluacion.
+- **Despliegue con decodificacion especulativa**: emparejado con el drafter DFlash-2, permite acelerar la inferencia en produccion local manteniendo la calidad (decodificacion sin perdida).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta verificaciones cualitativas y metricas de cuantizacion:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta comprobaciones cualitativas y metricas de cuantizacion:
 
 | Metrica | Valor |
 |---|---|
-| Bits por peso (media) | 4,190 bpw |
+| KL de cuantizacion (grafico OCR) | 0,056 |
+| Tasa de rechazo (40 prompts, EN/JA x chat/think) | 0/40 (0,0 %) |
+| Bits por peso medios | 4,190 bpw |
 | Tamano en disco | 14,55 GiB |
-| Memoria unificada pico (inferencia independiente) | 15,06 GiB |
-| Harmless KL (checkpoint base) | 0,0563 |
-| Tasa de rechazo (40 prompts, EN/JA x Chat/Think) | 0/40 (0,0%) |
-| KL en OCR de grafico (vision 4 bits) | 0,056 |
-| JA Think | 1,0% |
+| Pico de memoria unificada | 15,06 GiB |
+| Aceleracion con DFlash-2 (codigo Python) | hasta 3,60x |
+| Aceleracion con DFlash-2 (matematicas JA, `xhigh`) | hasta 3,59x |
+| Rendimiento con paquete ExecuTorch (M5 Max) | hasta 94,6 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 15,06 GiB pico en Apple Silicon (medido por el autor); 14,55 GiB en disco.
-- GPU recomendadas: Apple Silicon con 24 GB o mas de memoria unificada (Mac con chip M-series). No se indica compatibilidad con GPU NVIDIA/AMD, ya que el formato es MLX.
-- Cabe en consumer GPU: si, en Macs Apple Silicon de 24 GB (con unos 9 GB de margen segun el autor). Para Macs de 16 GB el autor recomienda la version GGUF `IQ2_M` de 9,50 GiB.
-- Opciones de despliegue: `mlx-vlm` (libreria `mlx`); el autor menciona tambien versiones GGUF para llama.cpp/Ollama en el repo hermano.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- **VRAM/memoria**: 15,06 GiB de pico medido en memoria unificada de Apple Silicon; 14,55 GiB en disco. No aplica VRAM de GPU dedicada al ser un formato MLX.
+- **Hardware recomendado**: Macs Apple Silicon con 24 GB de memoria unificada o mas (la model card indica unos 9 GB de margen). Para 32 GB existe una variante MLX 4-bit `mixed_4_6`; para 16 GB Mac o GPU con 12-24 GB se recomienda la variante GGUF `IQ2_M`/`IQ3_M`.
+- **GPU dedicadas**: el formato MLX no esta pensado para GPU NVIDIA/AMD; para esas plataformas se remite a la version GGUF.
+- **Opciones de despliegue**: `mlx-vlm` 0.8.5+ (comando `mlx_vlm.generate`), con soporte opcional de decodificacion especulativa DFlash-2; paquete alternativo ExecuTorch (`muse-inference`) para mayor rendimiento.
+- **Latencia y throughput**: hasta 94,6 tok/s en M5 Max con el paquete ExecuTorch y DFlash-2; con `mlx-vlm` y DFlash-2, entre 1,25x y 3,60x de aceleracion segun tarea. No se proporcionan cifras absolutas para `mlx-vlm` sin drafter.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit (este) | 30B | no disponible | MLX 3-bit mixto + vision 4-bit | Apache 2.0 | 14,55 GiB en disco, 15,06 GiB pico, 24 GB Mac |
-| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit | 30B | no disponible | MLX 4-bit `mixed_4_6` | Apache 2.0 | Version para 32 GB Mac, mayor precision |
-| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF | 30B | no disponible | GGUF (incluye IQ2_M de 9,50 GiB) | Apache 2.0 | Para 16/24/32 GB Mac y GPU |
-| Muse-Glimmer-1.5-30B-JA-EN-Abliterated (BF16) | 30B | no disponible | BF16 | Apache 2.0 | Precision completa, mayor huella de memoria |
+| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit | 30B | no disponible | MLX 3-bit + vision 4-bit | Apache 2.0 | Hugging Face (304 descargas, 1 like) |
+| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit | 30B | no disponible | MLX 4-bit `mixed_4_6` | Apache 2.0 | Hugging Face (mismo autor) |
+| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF | 30B | no disponible | GGUF `IQ2_M`/`IQ3_M` | Apache 2.0 | Hugging Face (mismo autor) |
+| Muse-Glimmer-1.5-30B-JA-EN-Abliterated (BF16) | 30B | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face (mismo autor) |
 
-No se dispone de datos de rendimiento comparativo con modelos de otras familias (por ejemplo, Llama, Qwen o Gemma) en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de contexto para comparar con modelos de otros autores de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo "abliterated", es previsible que tenga menos filtros de seguridad, pero no se documentan sesgos concretos.
-- Riesgo de alucinacion: no se reportan evaluaciones de fidelidad; como todo LLM, puede generar contenido incorrecto, especialmente en OCR de imagenes complejas o en razonamiento largo.
-- Limitaciones de contexto o idioma: solo se declaran ingles y japones; la longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo con garantias.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor remite a la `USAGE_POLICY.md` de Meta del modelo base, que puede imponer condiciones adicionales; conviene revisarla antes de desplegar en produccion.
-- Caveat de produccion: la cuantizacion a 3 bits puede degradar tareas sensibles a precision numerica; el autor solo verifica casos concretos (OCR de grafico, matematicas, codigo) y no benchmarks completos.
-- El modelo es "uncensored"/"abliterated": no es adecuado para aplicaciones orientadas al publico sin una capa de moderacion adicional.
-- Compatibilidad limitada a MLX/Apple Silicon; no se puede ejecutar directamente en GPU NVIDIA sin convertir o usar la version GGUF.
+- **Abliteracion**: el modelo ha sido modificado para eliminar mecanismos de rechazo (tasa reportada del 0 % en 40 prompts). Esto implica un mayor riesgo de generar contenido inapropiado o danino y de reproducir sesgos sin filtros; el autor declara que es para investigacion personal y evaluacion, y que el usuario es responsable del uso.
+- **Riesgo de alucinacion**: no se han publicado evaluaciones de fidelidad factual; como cualquier modelo de 30B cuantizado a 3 bits, puede alucinar, especialmente en tareas de conocimiento especifico.
+- **Cuantizacion agresiva**: la media de 4,190 bpw puede degradar tareas sensibles a la precision; la model card menciona un "quantization cliff" en japones y recomienda alternativas GGUF para equipos con menos memoria.
+- **Contexto e idiomas**: la longitud de contexto no esta documentada; el soporte de chino aparece en la model card pero no en las etiquetas oficiales, por lo que su calidad no esta verificada de forma independiente.
+- **Compatibilidad**: formato MLX exclusivo para Apple Silicon; no es ejecutable directamente en GPU NVIDIA/AMD ni en Windows/Linux sin la variante GGUF.
+- **Licencia**: Apache 2.0 permite uso comercial, pero se hereda la politica de uso (`USAGE_POLICY.md`) del modelo base de Meta, que debe revisarse antes de un despliegue productivo.
+- **Recuento de parametros**: el tamano de 30B proviene del nombre del modelo base y no ha sido verificado; no debe inferirse VRAM a partir de el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit
-- Version MLX 4-bit: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit
-- Version GGUF: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF
-- Version BF16: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated
+- Variante GGUF: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF
+- Variante MLX 4-bit: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit
+- Variante BF16: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated
+- Paquete ExecuTorch: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Drafter DFlash-2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant

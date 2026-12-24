@@ -5,7 +5,7 @@
   "author": "Qdrant",
   "url": "https://huggingface.co/Qdrant/polaris-embed-base-en-v1",
   "created_at": "2026-12-21T04:55:50.000Z",
-  "updated_at": "2026-12-22T14:29:13.000Z",
+  "updated_at": "2026-12-24T02:20:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -57,27 +57,27 @@
     {
       "title": "Qdrant - Vector Search Engine",
       "url": "https://qdrant.tech/",
-      "snippet": "Qdrant is an Open-Source Vector Search Engine written in Rust. It provides fast and scalable vector similarity search service with …"
+      "snippet": "Qdrant is an Open-Source Vector Search Engine written in Rust. It provides fast and scalable vector similarity search service with …Read more"
     },
     {
       "title": "GitHub - qdrant/qdrant: Qdrant - High-performance, massive-scale …",
       "url": "https://github.com/qdrant/qdrant",
-      "snippet": "Qdrant (read: quadrant) is a vector similarity search engine and vector database. It provides a production-ready service with a …"
+      "snippet": "Qdrant (read: quadrant) is a vector similarity search engine and vector database. It provides a production-ready service with a …Read more"
     },
     {
-      "title": "Documentation - Qdrant",
-      "url": "https://qdrant.tech/documentation/",
-      "snippet": "Official Qdrant documentation for vector search and retrieval — quickstarts, deployment guides, integrations, and references for self …"
+      "title": "Installation - Qdrant",
+      "url": "https://qdrant.tech/documentation/installation/",
+      "snippet": "Qdrant is written in Rust and can be compiled into a binary executable. This installation method can be helpful if you want to compile …Read more"
+    },
+    {
+      "title": "What Is Qdrant? A Vector Search Engine | Oracle France",
+      "url": "https://www.oracle.com/fr/database/vector-database/qdrant/",
+      "snippet": "Jul 21, 2025 · Qdrant is a vector database and similarity search engine that efficiently stores, manages, and searches high …Read more"
     },
     {
       "title": "Vector Search Database · Qdrant Cloud",
       "url": "https://cloud.qdrant.io/",
       "snippet": "Managed cloud solution of the Qdrant vector search engine. Cloud-native vector database for high performant vector similarity search."
-    },
-    {
-      "title": "Releases · qdrant/qdrant · GitHub",
-      "url": "https://github.com/qdrant/qdrant/releases",
-      "snippet": "Qdrant - High-performance, massive-scale Vector Database and Vector Search Engine for the next generation of AI. Also available …"
     }
   ]
 }

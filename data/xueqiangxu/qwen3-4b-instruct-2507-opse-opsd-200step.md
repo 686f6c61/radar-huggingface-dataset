@@ -2,84 +2,86 @@
 
 ## Resumen
 
-Qwen3-4B-Instruct-2507-OPSE-OPSD-200step es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3-4B-Instruct-2507 de Alibaba Qwen, publicado por el usuario XueqiangXu en Hugging Face. El modelo se ha entrenado aplicando una ronda del procedimiento OPSE (on-policy self-distillation, con la pérdida OPSD) definido en el repositorio GitHub de referencia. Se trata, por tanto, de un experimento de destilacion en politica sobre un modelo base ya instruido de 4.000 millones de parametros.
+Qwen3-4B-Instruct-2507-OPSE-OPSD-200step es un ajuste fino del modelo Qwen3-4B-Instruct-2507 (4.411.424.256 parámetros, arquitectura Qwen3 basada en transformer) desarrollado por XueqiangXu mediante una única ronda del método OPSE (on-policy self-distillation con la pérdida OPSD) del repositorio `GasolSun36/OPSE`. En el experimento se entrenó un sintetizador con 30 pasos de GRPO para redactar problemas y pistas, se seleccionaron los 1.600 pares con menor divergencia temprana y se destiló el modelo base durante 200 pasos de optimizador en bf16 con tasa de aprendizaje 1e-6.
 
-El proceso de entrenamiento, segun la model card, parte de un sintetizador entrenado durante 30 pasos de GRPO que genera problemas y pistas; a continuacion se seleccionan los 1.600 pares con menor divergencia temprana y se destila el modelo durante 200 pasos de optimizacion en bf16 con una tasa de aprendizaje de 1e-6. La rama `main` corresponde al paso 200 y existen ramas `step_50` a `step_190` con checkpoints intermedios.
+La relevancia es más metodológica que de producto: el autor publica múltiples revisiones intermedias (ramas `step_50` a `step_190`, una repetición de los primeros 50 pasos `rerun_step_*` y dos continuaciones de 150 pasos adicionales `newbank_step_*` y `origbank_step_*`), lo que convierte al repositorio en un artefacto útil para estudiar dinámicas de auto-destilación on-policy y reproducibilidad de checkpoints intermedios. El repositorio ocupa 411,1 GB en el Hub, lo que refleja la acumulación de estas numerosas ramas de pesos completos, no el tamaño de un único checkpoint. La licencia Apache-2.0 permite uso comercial con atribución.
 
-Su relevancia es limitada en terminos de produccion: se trata de un checkpoint experimental con 0 descargas y 0 "likes" en el momento de la consulta, y la propia model card advierte de que el entrenamiento sigue en curso y que los pesos aun no se han subido. Sirve como referencia tecnica para quienes investigan tecnicas de auto-destilacion en politica (OPSD/OPSE) sobre modelos Qwen3.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3-4B-Instruct-2507; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 4B (indicado en el nombre del modelo base) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (libreria transformers; pesos aun no subidos segun la model card) |
+| Arquitectura | Transformer denso de la familia Qwen3 (modelo base Qwen3-4B-Instruct-2507) |
+| Parámetros totales | 4.411.424.256 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible en la model card; los pesos se publican en bf16 (entrenamiento en bf16, aprendizaje 1e-6) y existen cuantizaciones derivadas estándar en formato GGUF/AWQ no listadas por el autor |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B-Instruct-2507, un transformer de 4.000 millones de parametros de la familia Qwen3 de Alibaba. La informacion proporcionada no detalla la configuracion interna (numero de capas, dimensiones, atencion, etc.), por lo que esos datos se consideran no disponibles.
+El modelo hereda la arquitectura de Qwen3-4B-Instruct-2507, un transformer denso de unos 4.411 millones de parámetros en el que se sustituye el ajuste habitual por una ronda de auto-destilación on-policy con la pérdida OPSD del proyecto OPSE. El procedimiento reportado en la model card es: un sintetizador entrenado 30 pasos con GRPO genera problemas y pistas; se retienen los 1.600 pares con menor divergencia temprana; y el modelo base se destila durante 200 pasos de optimizador en bf16 con tasa de aprendizaje 1e-6. La rama `main` contiene el paso 200.
 
-El entrenamiento aplicado es una ronda de OPSE (on-policy self-distillation con perdida OPSD). El procedimiento descrito en la model card consta de tres fases: (1) un sintetizador entrenado con 30 pasos de GRPO genera problemas y pistas; (2) se seleccionan los 1.600 pares con menor divergencia temprana; (3) el modelo se destila durante 200 pasos de optimizacion en precision bf16 con learning rate de 1e-6. Se publican checkpoints intermedios en ramas `step_50`, `step_60`, ..., `step_190`, accesibles mediante `from_pretrained(..., revision="step_50")`. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas adicionales como RLHF o DPO.
+Las innovaciones técnicas documentadas son experimentales y de trazabilidad. Las ramas `step_50` a `step_190` provienen de la ejecución original de 200 pasos, que no guardó checkpoints antes del paso 50; para cubrir esa fase se volvieron a entrenar los primeros 50 pasos con los mismos datos y ajustes (`rerun_step_10` a `rerun_step_50`), con una similitud coseno de 0,964 entre las actualizaciones de pesos de ambos pasos 50. Además, dos continuaciones de 150 pasos parten de `rerun_step_50` con el profesor congelado: una con banco de problemas ampliado con recompensa extraps (2.550 problemas, ramas `newbank_step_60` a `newbank_step_200`) y otra de control con el banco original OPSE `syn_hN_i4` de 2.623 problemas (ramas `origbank_step_60` a `origbank_step_200`). No se detalla la composición del dataset de entrenamiento original ni si se aplicó RLHF adicional.
 
 ## Capacidades
 
-- Generacion de texto en el marco de un modelo instructivo (pipeline `text-generation`).
-- Capacidades heredadas del modelo base Qwen3-4B-Instruct-2507, aunque la informacion proporcionada no las detalla explicitamente.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas aparece vacio en los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto y conversación multidireccional (pipeline `text-generation`, tag `conversational`).
+- Hereda las capacidades del modelo base Qwen3-4B-Instruct-2507 en razonamiento, código y matemáticas, si bien la model card no las reespecifica ni cuantifica.
+- Modo de razonamiento con etiquetas think en la familia Qwen3 (según la documentación del modelo base, no descrito en esta ficha por el autor).
+- Soporte de tool calling y function calling: propio del modelo base, no verificado específicamente tras el ajuste OPSE.
+- Capacidad de agente y razonamiento multi-paso: esperable por el modelo base, no validada en la model card.
+- Multilingüismo: el campo de idiomas está vacío en los metadatos y no se documenta cobertura lingüística.
+- Capacidades especiales declaradas: ninguna adicional (no hay visión, audio ni ventana de contexto extendida mencionada).
+- Trazabilidad experimental: el repositorio permite seleccionar cualquier checkpoint intermedio mediante `from_pretrained(..., revision="step_50")`, útil para análisis de curriculum y convergencia.
 
 ## Casos de uso
 
-- Investigacion en auto-destilacion en politica: el checkpoint permite reproducir y analizar la evolucion de la perdida OPSD a lo largo de los 200 pasos, comparando los checkpoints intermedios (`step_50` a `step_190`) frente al paso final.
-- Estudio de seleccion de datos sinteticos: los 1.600 pares filtrados por baja divergencia temprana pueden inspeccionarse para evaluar el criterio de seleccion del procedimiento OPSE.
-- Experimentos academicos de GRPO + destilacion: util como punto de partida para replicar el pipeline completo (sintetizador con 30 pasos de GRPO mas destilacion de 200 pasos) sobre otros modelos de la familia Qwen3.
-- Evaluacion comparativa de checkpoints: las ramas intermedias permiten trazar curvas de rendimiento frente al numero de pasos de optimizacion en tareas de razonamiento o generacion.
-- Referencia para ajustes con learning rate bajo: el uso de lr 1e-6 en bf16 sobre un modelo instructivo de 4B sirve como configuracion base para fine-tunings similares.
-- Prototipado en entornos con transformers: al estar etiquetado como `endpoints_compatible` y usar la libreria transformers, puede cargarse en pipelines estandar una vez disponibles los pesos.
+- Investigación en auto-destilación on-policy: el repositorio ofrece checkpoints cada 10 pasos en tres ejecuciones independientes, lo que permite estudiar cómo evoluciona la divergencia con el profesor congelado y comparar el efecto del banco de problemas (newbank frente a origbank).
+- Estudio de reproducibilidad en ajuste fino: comparar `step_50` frente a `rerun_step_50` (similitud coseno 0,964 en las actualizaciones) para medir la varianza del proceso de entrenamiento con la misma semilla de datos y ajustes.
+- Prototipado de asistentes conversacionales de bajo coste: con 4,4.000 millones de parámetros, el modelo base encaja en una GPU de consumo de 24 GB en cuantización de 8 bits o inferior, lo que permite levantar demos locales antes de decidir un modelo mayor.
+- Evaluación de pipelines de generación aumentada por recuperación: si se confirma la ventana de contexto del modelo base, un modelo de 4B puede servir como generador económico para resúmenes largos y preguntas sobre documentos, cargando el checkpoint preciso que mejor rendimiento ofrezca en la tarea.
+- Generación de problemas sintéticos y pistas: el procedimiento descrito reutiliza un sintetizador entrenado con GRPO; el mismo esquema puede aplicarse para criar bancos de problemas verificables de matemáticas o razonamiento con un presupuesto de cómputo reducido.
+- Comparación de métodos de alineación: usar este checkpoint como línea base 'OPSE/OPSD' frente a DPO, RLHF o destilación offline clásica sobre el mismo Qwen3-4B-Instruct-2507, manteniendo constante el modelo base.
+- Despliegue con TGI y endpoints compatibles: los tags `text-generation-inference` y `endpoints_compatible` indican que el checkpoint se puede servir directamente en un endpoint de inferencia sin transformaciones de pesos personalizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general para un modelo de 4B en bf16, se requeririan del orden de 8-10 GB de VRAM, aunque este dato no procede de la ficha del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: la libreria indicada es transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: alrededor de 8,8 GB en bf16 (los 4.411 millones de parámetros a 2 bytes por parámetro), aproximadamente 4,4 GB en cuantización de 8 bits y entre 2,5 y 3 GB en cuantización de 4 bits, sin contar la caché KV ni activaciones.
+- GPU recomendadas: A100 de 40 o 80 GB, H100 o L40S para inferencia en bf16 con lotes grandes y ventanas de contexto amplias; una L4 o A10G de 24 GB basta para bf16 con lotes pequeños.
+- GPU de consumo: cabe en tarjetas de 16 GB en 8 bits (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090 de 24 GB) y con holgura en 4 bits; en bf16 también cabe en una RTX 4090 si el contexto y el lote se mantienen moderados.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp y Ollama son compatibles con pesos Qwen3 en safetensors o vía conversión a GGUF, aunque el autor no los menciona.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Almacenamiento: el repositorio completo ocupa 411,1 GB por la acumulación de ramas, pero descargar solo `main` requiere aproximadamente 9 GB en bf16, más los archivos de tokenizador y configuración.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Qwen3-4B-Instruct-2507-OPSE-OPSD-200step | 4B | No disponible | Apache 2.0 | Experimental, pesos aun no subidos, 0 descargas |
-| Qwen/Qwen3-4B-Instruct-2507 (modelo base) | 4B | No disponible | Apache 2.0 | Modelo oficial de Alibaba Qwen |
-| Otros fine-tunings de Qwen3-4B | No disponible | No disponible | Variable | No disponible en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| XueqiangXu/Qwen3-4B-Instruct-2507-OPSE-OPSD-200step | 4.411.424.256 | no disponible | no disponible | Apache-2.0 | Hub, 175 descargas |
+| Qwen/Qwen3-4B-Instruct-2507 (modelo base) | 4,4 mil millones (aprox.) | no disponible | no disponible en la información proporcionada | Apache-2.0 | Hub oficial |
+| Otros ajustes OPSE sobre Qwen3-4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye datos de modelos alternativos de la misma categoria ni resultados de rendimiento que permitan comparar.
+El único comparable documentado en la información disponible es el propio modelo base Qwen3-4B-Instruct-2507, del que este ajuste deriva y respecto al cual no se han publicado métricas comparativas. Alternativas de la misma categoría (Llama-3.2-3B-Instruct, Gemma-3-4B, Phi-4-mini) no aparecen en la información recogida y por tanto se marcan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explicitamente de que el entrenamiento sigue en curso y que los pesos aun no se han subido; el repositorio no es utilizable para inferencia en el momento de la consulta.
-- El modelo tiene 0 descargas y 0 "likes", sin validacion comunitaria ni evaluaciones publicas.
-- No se han publicado benchmarks que respalden mejoras frente al modelo base Qwen3-4B-Instruct-2507.
-- Los idiomas soportados no estan documentados en los metadatos.
-- La longitud de contexto no esta documentada.
-- Al ser un fine-tuning experimental sobre un modelo instructivo, existe riesgo de degradacion de capacidades del modelo base; no hay datos que lo cuantifiquen.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos publicados impide su uso en produccion.
-- Riesgo de alucinacion y sesgos: no disponibles en la informacion proporcionada; se heredarian en principio los del modelo base, sin documentacion especifica.
+- No hay ninguna evaluación publicada: se desconoce si la destilación OPSE mejora o degrada el rendimiento frente al modelo base en tareas estándar; la carga `main` debe tratarse como experimental.
+- La model card es un informe de procedimiento (semillas, pasos, similitudes coseno) sin descripción de datos, sin análisis de errores ni métricas de alucinación.
+- Los campos de idiomas están vacíos en los metadatos; no se puede asumir cobertura multilingüe más allá de la del modelo base.
+- La ventana de contexto no se documenta en este repositorio; cualquier uso con contexto largo requiere consultar la ficha de Qwen3-4B-Instruct-2507.
+- El repositorio alcanza 411,1 GB por la acumulación de 75 ramas con pesos completos; descargar el repositorio completo es inviable en la mayoría de entornos y conviene fijar `revision` al hacer `from_pretrained`.
+- Las ramas `rerun_step_*` y `step_*` no son equivalentes (similitud coseno 0,964 en el paso 50), por lo que los experimentos comparativos deben indicar explícitamente qué ejecución se usa.
+- Licencia Apache-2.0: uso comercial permitido con conservación de avisos de atribución y licencia; no se declaran restricciones adicionales específicas de este ajuste.
+- Riesgo habitual de alucinación del modelo base, sin mitigaciones documentadas en el ajuste.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/XueqiangXu/Qwen3-4B-Instruct-2507-OPSE-OPSD-200step
+- Modelo en Hugging Face: https://huggingface.co/XueqiangXu/Qwen3-4B-Instruct-2507-OPSE-OPSD-200step
 - Repositorio OPSE: https://github.com/GasolSun36/OPSE
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Modelo base Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

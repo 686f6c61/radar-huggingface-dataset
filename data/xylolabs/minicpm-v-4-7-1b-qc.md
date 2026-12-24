@@ -2,100 +2,107 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-1B-QC es una cuantización lista para ejecución de `openbmb/MiniCPM-V-4.7-1B`, un modelo de lenguaje y visión (VLM) de 1B de parámetros desarrollado por OpenBMB, empaquetada en forma de binarios de contexto QNN para la NPU Hexagon de Qualcomm. La conversión la publica Xylolabs, un proyecto comunitario independiente sin afiliación con Qualcomm, y su objetivo es desplegar un modelo multimodal en dispositivos con recursos limitados (móviles, placas embebidas, PCs Arm) con aceleración NPU nativa.
+MiniCPM-V-4.7-1B-QC es un paquete de binarios de contexto QNN cuantizados por Xylolabs a partir del modelo multimodal openbmb/MiniCPM-V-4.7-1B, destinado a la NPU Hexagon de Qualcomm. Resuelve un problema muy concreto: ejecutar un modelo de vision-lenguaje de 1B parametros en dispositivos con recursos limitados (clase QCS6490 DragonWing), compilando el grafo a binarios nativos de la NPU con cuantizacion W8A16 en lugar de depender de la GPU o la CPU.
 
-El paquete combina un codificador visual de 448x448 en precisión W8A16 que genera 64 tokens visuales por imagen, aislado en un dominio de protección FastRPC, con un decodificador híbrido de 24 capas: 18 capas de Gated DeltaNet y 6 capas de atención GQA con RoPE parcial. El decodificador se particiona en dos binarios de contexto W8A16 con pesos compartidos (AR=8 y AR=1), con estado recurrente en UINT16 y caché KV en UINT8, más una cabeza LM W8A16 con `ctx_len=1024`.
+La arquitectura del modelo base es un hibrido de Gated DeltaNet (18 capas) y atencion GQA con Partial-RoPE (6 capas), con un codificador visual de 448x448 que comprime la imagen a 64 tokens visuales. El paquete empaqueta tres piezas: el encoder visual aislado en un dominio de proteccion FastRPC, un decoder particionado en dos binarios de contexto con pesos compartidos (AR=8 y AR=1), y una LM head, todos con ctx_len=1024.
 
-Su relevancia actual radica en que demuestra que un VLM de 1B puede ejecutarse íntegramente en la NPU de un SoC de gama media (QCS6490 DragonWing, Hexagon HTP v68) con un consumo de memoria RSS de 379 MB y temperaturas de 48,1 °C, abriendo la puerta a inferencia multimodal local sin GPU.
+Es relevante ahora porque demuestra que un VLM de 1B puede correr en NPU integradas de gama movil con 1,45 GB de binarios y unos 379 MB de RSS, lo que abre la puerta a inferencia multimodal totalmente local en movil y edge sin depender de la nube. La contrapartida visible es una perdida notable de precision en la evaluacion corta publicada (16 de 32 aciertos frente a 26 de 32 en BF16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador híbrido: 18 capas Gated DeltaNet + 6 capas GQA con RoPE parcial; codificador visual ViT con compresión temprana intra-ViT (LLaVA-UHD v4) |
-| Parametros totales | 1B (variante 1B de MiniCPM-V 4.7) |
-| Parametros activos | No es MoE |
-| Longitud de contexto | 1024 tokens (`ctx_len=1024` en los binarios QNN) |
-| Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits); el modelo base ofrece GGUF, BNB, AWQ, GPTQ y FP8 |
-| Idiomas soportados | Inglés (en), chino (zh), coreano (ko), multilingüe |
+| Arquitectura | Hibrida Gated DeltaNet + atencion GQA Partial-RoPE (24 capas: 18 DeltaNet + 6 GQA); encoder visual ViT con compresion temprana de tokens |
+| Parametros totales | 1B (heredados del modelo base MiniCPM-V-4.7-1B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens en los binarios QNN (ctx_len=1024); valor del modelo base en BF16: no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | W8A16 (pesos int8, activaciones int16); estado recurrente UINT16, KV cache UINT8; el modelo base ofrece GGUF, BNB, AWQ, GPTQ y FP8 |
+| Idiomas soportados | en, zh, ko y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto QNN (ONNX Runtime QNN EP); el modelo base en safetensors/GGUF |
+| Formato de pesos | Binarios de contexto QNN para Qualcomm Hexagon; libreria onnxruntime / onnxruntime-qnn; repo de 5,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El decodificador sigue un diseño híbrido que combina capas de Gated DeltaNet (una atención lineal recurrente con estado) con capas de atención GQA de RoPE parcial. Esta mezcla reduce el coste de atención cuadrático en secuencias largas y permite mantener un estado recurrente compacto (UINT16) junto a una caché KV cuantizada a UINT8, lo que explica el bajo consumo de memoria (379 MB RSS en el dispositivo de referencia). El codificador visual aplica compresión temprana de tokens dentro del ViT, inspirada en LLaVA-UHD v4, y admite compresión mixta 4x/16x para equilibrar detalle visual y coste de inferencia; en esta cuantización concreta se fija en 448x448 y 64 tokens visuales por imagen.
+El decoder combina 24 capas: 18 de Gated DeltaNet (un modelo de estado recurrente lineal con estado recurrente en UINT16) y 6 de atencion GQA con Partial-RoPE, lo que reduce el coste cuadratico de la atencion en secuencias largas. El encoder visual procesa entradas de 448x448 y produce 64 tokens visuales por imagen gracias a la compresion intra-ViT temprana heredada de LLaVA-UHD v4, que recorta el computo en las capas finales del encoder. El paquete QNN aislado ejecuta el encoder en un dominio de proteccion FastRPC separado y particiona el decoder en dos binarios con pesos compartidos, uno con AR=8 (prefill por lotes) y otro con AR=1 (decodificacion autoregresiva).
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card del modelo base menciona Self-Replay Fine-Tuning (SRFT) como método de ajuste fino para desarrolladores, pero no detalla el proceso de entrenamiento original.
+Sobre el entrenamiento del modelo base, la model card disponible no detalla el numero de tokens, la composicion del dataset ni si se emplearon fases de RLHF o DPO; esa informacion figura como no disponible. Si se menciona que MiniCPM-V 4.7 soporta compresion de tokens visuales mixta 4x/16x para equilibrar detalle visual y coste, y que existe una tecnica de Self-Replay Fine-Tuning (SRFT) publicada por OpenBMB. Xylolabs no documenta en esta card el proceso de cuantizacion W8A16 aplicado ni la calibracion utilizada.
 
 ## Capacidades
 
-- Comprensión de imagen individual, múltiples imágenes y vídeo (capacidades heredadas de la familia MiniCPM-V).
-- Generación de texto y razonamiento multimodal en inglés, chino y coreano.
-- Compresión de tokens visuales configurable (4x/16x en el modelo base) para ajustar coste y detalle.
-- Ejecución en dispositivos móviles y embebidos mediante NPU Hexagon (QNN) y FastRPC.
-- Soporte de despliegue en iOS, Android y HarmonyOS según la documentación del modelo base.
-- Compatibilidad con frameworks de inferencia SGLang, vLLM, llama.cpp y Ollama en el modelo base (no en esta cuantización QNN concreta).
-- No se menciona soporte explícito de tool calling, function calling ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Comprension de imagen individual, multi-imagen y video (capacidades heredadas de MiniCPM-V 4.7 segun la model card del base).
+- Generacion de texto condicionada a imagen: descripcion, respuesta a preguntas visuales, copia de linea de texto en imagen.
+- Razonamiento basico y conocimiento general, con un rendimiento medido en 32 preguntas cortas en ingles y coreano.
+- Soporte multilingue en ingles, chino, coreano y multilingue adicional.
+- Compresion de tokens visuales configurable (4x/16x) en el modelo base, pensada para tareas de distinta necesidad de detalle.
+- Ejecucion en NPU Qualcomm Hexagon via onnxruntime-qnn; el modelo base soporta SGLang, vLLM, llama.cpp y Ollama, ademas de movil iOS, Android y HarmonyOS.
+- No se documenta en esta card soporte de tool calling, function calling ni razonamiento multi-paso con agentes.
 
 ## Casos de uso
 
-- Asistencia visual en movilidad: integración en aplicaciones Android/iOS que describan imágenes capturadas por la cámara del dispositivo, aprovechando la NPU Hexagon para inferencia local sin conexión y con 379 MB de memoria.
-- Lectura de documentos y OCR ligero en placas embebidas: el codificador visual de 64 tokens por imagen permite procesar capturas de formularios o etiquetas en dispositivos con 1 GB de RAM o menos, con latencia de visión de 676 ms en QCS6490.
-- Accesibilidad para personas con discapacidad visual: descripción de escenas en tiempo real en gafas o wearables con SoC Qualcomm, donde el modelo cabe en memoria y no requiere GPU.
-- Automatización industrial en el borde: inspección visual de componentes en líneas de producción con placas Rockchip, Houmo, Intel, AMD o Arm (soporte day-0 del modelo base), usando prompts cortos dentro del contexto de 1024 tokens.
-- Kioscos y terminales de autoservicio: clasificación y respuesta a consultas sobre productos mostrados en pantalla, con prefill de 11-48 tok/s según el modo AR y decodificación de 9,5 tok/s.
-- Prototipado de agentes multimodales en local: uso como modelo pequeño de percepción en pipelines que combinen un LLM mayor en la nube con un VLM local para filtrar o resumir imágenes antes de enviarlas.
-- Investigación en eficiencia de VLMs: banco de pruebas reproducible para estudiar arquitecturas híbridas DeltaNet/GQA y cuantización W8A16 en NPU, con binarios y script de ejecución públicos.
+- Lectura de documentos en movil: usar el encoder a 448x448 y 64 tokens visuales para transcribir tickets, etiquetas o formularios cortos en un telefono con NPU Qualcomm, sin enviar imagenes a la nube.
+- Asistente de accesibilidad en gafas o dispositivos vestibles: descripcion breve de escenas en tiempo real gracias a los 379 MB de RSS y los binarios de 1,45 GB, que dejan margen en memoria en un SoC de gama media.
+- Verificacion visual en linea de produccion: integrado en una camara industrial con QCS6490, sirve para comprobar presencia y posicion de piezas mediante preguntas binarias (si/no) con baja latencia, aunque con precision reducida.
+- Clasificacion y etiquetado rapido de imagenes en apps de galeria: el modelo describe o etiqueta imagenes localmente con un contexto de 1024 tokens suficiente para captions y preguntas cortas.
+- Preguntas frecuentes sobre imagenes en coreano, chino o ingles: el soporte trilingue permite interfaces multilingues en dispositivos vendidos en esos mercados.
+- Evaluacion de impacto de cuantizacion: este paquete sirve como referencia para equipos que comparan precision BF16 frente a W8A16 en QNN antes de decidir si desplegar en NPU.
+- Prototipado de VLM en edge con ONNX Runtime: la API de ejecucion en Python con onnxruntime-qnn facilita validar el flujo de compilacion QNN y medir throughput (48,33 tok/s de prefill con AR=8 y 9,50 tok/s de decode en QCS6490).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, visión 448x448 + `pp128`/`tg32`, `ctx_len=1024`, 2-PD con pesos compartidos AR=8/AR=1):
+Medido en QCS6490 DragonWing (Hexagon HTP v68, modo burst, vision 448x448 + pp128 / tg32, ctx_len=1024, 2-PD weights compartidos AR=8/AR=1):
 
 | Hardware | Precision | Binarios (vision+shards+head) | Vision (448x448) | Prefill (pp128) | Decode (tg32) | RSS / Temp |
 |---|---|---|---|---|---|---|
 | QCS6490 DragonWing | W8A16 | 1.450,8 MB | 676,0 ms | 11,05 tok/s (AR=1) / 48,33 tok/s (AR=8) | 9,50 tok/s | 379 MB / 48,1 °C |
 
-La model card del modelo base afirma que la variante 1B supera sustancialmente a Qwen3.5 0.8B en puntuación global y eficiencia de inferencia en modo Instruct, pero no se incluyen cifras concretas de benchmarks (MMLU, OCRBench, etc.) en la información disponible.
+Precision en 32 preguntas cortas en ingles y coreano (sumas, conocimiento general, copia de una linea), solo texto, decodificacion greedy:
+
+| Modelo | Aciertos |
+|---|---:|
+| openbmb/MiniCPM-V-4.7-1B, BF16 | 26 de 32 |
+| Este paquete, W8A16, QCS6490 DragonWing | 16 de 32 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM: los binarios QNN suman 1.450,8 MB en disco; el RSS en ejecución medido es de 379 MB.
-- GPU/NPU recomendadas: NPU Hexagon HTP v68 (Qualcomm QCS6490 DragonWing) como plataforma de referencia; el modelo base declara soporte day-0 para Rockchip, Houmo, Intel, AMD y Arm.
-- GPU de consumo: no aplica a esta cuantización, que está orientada a NPU Qualcomm; el modelo base puede ejecutarse en GPU consumer mediante GGUF/llama.cpp o cuantizaciones AWQ/GPTQ.
-- Opciones de despliegue: ONNX Runtime con el execution provider QNN (`onnxruntime-qnn`), script `run_minicpm_v47_qcs6490.py` incluido en el repositorio; el modelo base soporta vLLM, SGLang, llama.cpp y Ollama.
-- Latencia y throughput: visión 676 ms por imagen 448x448; prefill 11,05 tok/s con AR=1 y 48,33 tok/s con AR=8; decodificación 9,50 tok/s; temperatura 48,1 °C.
+- Plataforma objetivo: SoC Qualcomm con NPU Hexagon HTP v68 en adelante; el paquete esta verificado en QCS6490 DragonWing.
+- Memoria: los binarios ocupan 1.450,8 MB; el proceso en ejecucion pico 379 MB de RSS y 48,1 °C en QCS6490.
+- No esta verificado en A100, H100 ni RTX 4090: los binarios QNN no son compatibles con GPU NVIDIA; para esas GPUs habria que usar el modelo base openbmb/MiniCPM-V-4.7-1B en BF16 con vLLM, llama.cpp u Ollama.
+- Opciones de despliegue: onnxruntime + onnxruntime-qnn en Python o C++; para el modelo base, vLLM, llama.cpp, Ollama y SGLang.
+- Latencia medible en QCS6490: 676,0 ms por imagen a 448x448, 48,33 tok/s de prefill con AR=8, 9,50 tok/s de decode.
+- Dependencias declaradas: onnxruntime, onnxruntime-qnn, numpy, pillow, tokenizers<1 y huggingface-hub.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| MiniCPM-V-4.7-1B-QC | 1B | 1024 tokens (QNN) | 9,50 tok/s decode en QCS6490; 48,33 tok/s prefill AR=8 | Apache 2.0 | Hugging Face (ONNX/QNN) |
-| MiniCPM-V-4.7-1B (base) | 1B | No disponible | Declara superar a Qwen3.5 0.8B en score global y eficiencia | Apache 2.0 | Hugging Face (safetensors, GGUF, AWQ, GPTQ) |
-| Qwen3.5 0.8B | 0,8B | No disponible | Referencia de comparación citada por OpenBMB, sin cifras en la información disponible | No disponible | No disponible |
+| Xylolabs/MiniCPM-V-4.7-1B-QC (este) | 1B | 1024 (QNN) | W8A16 QNN | Apache 2.0 | NPU Qualcomm Hexagon |
+| openbmb/MiniCPM-V-4.7-1B | 1B | no disponible | BF16; GGUF, AWQ, GPTQ, BNB, FP8 | Apache 2.0 | GPU, CPU, movil (iOS, Android, HarmonyOS) |
+| Qwen3.5 0.8B | 0,8B | no disponible | no disponible | no disponible en la informacion | no disponible en la informacion |
 
-No se dispone de datos de benchmarks numéricos para establecer una comparación cuantitativa con alternativas como Qwen3.5 0.8B o modelos VLM de tamaño similar.
+La model card afirma que la variante 1B de MiniCPM-V 4.7 supera a Qwen3.5 0.8B en puntuacion global y eficiencia de inferencia, aunque este paquete cuantizado pierde precision frente al BF16 original en la bateria corta publicada (16/32 frente a 26/32).
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 1024 tokens en esta cuantización QNN, insuficiente para conversaciones multi-turno largas o documentos extensos.
-- El rendimiento de decodificación (9,50 tok/s) es bajo para aplicaciones interactivas exigentes; el prefill con AR=1 cae a 11,05 tok/s.
-- La cuantización W8A16 puede degradar la precisión respecto al modelo base en tareas de OCR fino o razonamiento complejo; no se publican evaluaciones de calidad tras cuantizar.
-- Riesgo de alucinación inherente a modelos de 1B, especialmente en descripciones de imágenes con detalles pequeños o texto denso.
-- La licencia Apache 2.0 permite uso comercial, pero el proyecto es comunitario e independiente: no está afiliado, respaldado ni patrocinado por Qualcomm, y las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria extensa.
-- La ejecución está atada al ecosistema ONNX Runtime QNN y a NPU Hexagon; no es portable directamente a GPU sin reconvertir el modelo base.
-- No se documentan sesgos específicos ni evaluación de seguridad en la información proporcionada.
+- Perdida de precision: en la evaluacion corta publicada, el paquete W8A16 acierta 16 de 32 preguntas frente a 26 de 32 del BF16, una degradacion sustancial que conviene medir en la tarea concreta antes de produccion.
+- Contexto limitado a 1024 tokens en los binarios QNN, insuficiente para dialogos largos o documentos extensos.
+- Solo verificado en QCS6490 DragonWing; no hay datos de rendimiento en otras NPU Hexagon ni en GPU.
+- La cuantizacion W8A16 y la compresion a 64 tokens visuales pueden degradar tareas de lectura fina de texto o reconocimiento de detalles pequenos.
+- Riesgo de alucinacion propio de un modelo de 1B: las descripciones y respuestas factuales pueden ser incorrectas, especialmente tras la cuantizacion.
+- No se documentan evaluaciones de sesgos en la informacion disponible.
+- Restriccion de despliegue: los binarios QNN no son portables a otras plataformas; para uso comercial en GPU o servidor hay que usar el modelo base.
+- Licencia Apache 2.0 heredada del modelo base, sin restricciones adicionales conocidas para uso comercial, pero se debe conservar LICENSE y NOTICE.
+- El proyecto es independiente y no esta afiliado a Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas de Qualcomm Incorporated.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un paquete reciente sin validacion de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/MiniCPM-V-4.7-1B-QC
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/MiniCPM-V-4.7-1B-QC
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/minicpm-v-4-7-1b-qc/
-- Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio del proyecto Tensix BFP GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
-- GitHub de MiniCPM-V: https://github.com/openbmb/MiniCPM-V
-- Documentación de despliegue de MiniCPM: https://github.com/OpenBMB/MiniCPM-o/blob/main/docs/deployment_en.md
-- Blog de Self-Replay Fine-Tuning: https://openbmb.cn/en/blog/self-replay-fine-tuning
-- Variante DSpark: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B-DSpark
+- Guia de ejecucion de Model Zoo: https://modelzoo.xylolabs.com/m/minicpm-v-4-7-1b-qc/
+- Repositorio de benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de la tecnica de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- GitHub miniCPM-V: https://github.com/openbmb/MiniCPM-V
+- Variante DSpark del modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B-DSpark
 - Suite MiniCPM-OCR: https://github.com/OpenBMB/MiniCPM-OCR
 - LLaVA-UHD v4: https://github.com/THUMAI-Lab/LLaVA-UHD-v4
+- Documentacion de despliegue de MiniCPM: https://github.com/OpenBMB/MiniCPM-o/blob/main/docs/deployment_en.md#supported-inference-and-training-frameworks-and-api

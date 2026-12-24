@@ -2,93 +2,94 @@
 
 ## Resumen
 
-E2-R2-1B-MFG-M1-GGUF es la version cuantizada en formato GGUF de un modelo de lenguaje de aproximadamente 874 millones de parametros, desarrollado por XJTU-Intelligent-Manufacturing1 (Universidad de Xi'an Jiaotong, area de fabricacion inteligente). Se trata de un ajuste por edicion de pesos (weight editing) sobre el modelo base E2-R2-1B, orientado especificamente a preguntas y respuestas de mecanizado, sujecion, inspeccion y tratamientos termicos en chino.
+E2-R2-1B-MFG-M1-GGUF es la version cuantizada en formato GGUF del modelo E2-R2-1B-MFG-M1-BF16, desarrollado por XJTU-Intelligent-Manufacturing1 (Universidad de Jiaotong de Xian) a partir de la arquitectura Qwen3.5. Se trata de un modelo de generacion de texto de aproximadamente 874 millones de parametros especializado en ingenieria mecanica y fabricacion: responde en chino a preguntas breves sobre mecanizado, sujecion, inspeccion y tratamientos termicos.
 
-El modelo deriva de la familia Qwen3.5 (segun los tags del repositorio) y esta disenado para consultas cortas de dominio industrial: el autor indica que, frente al modelo base, tiende a dar respuestas directas con direcciones de diagnostico para condiciones de trabajo habituales, aunque reconoce limitaciones en situaciones desconocidas, calculos dimensionales y juicios con multiples condiciones.
+El modelo se ha obtenido mediante edicion de pesos sobre E2-R2-1B-Instruct-BF16, no mediante entrenamiento desde cero, lo que lo convierte en un ajuste de dominio de bajo coste. Su relevancia practica reside en el despliegue local: al publicarse en GGUF y con licencia Apache 2.0, puede ejecutarse en CPU con llama.cpp (incluso con `-ngl 0`, sin capa alguna en GPU) en entornos industriales o de laboratorio con hardware muy modesto.
 
-Su relevancia practica radica en que ofrece un modelo pequeno (menos de 1B de parametros) y ligero (1,7 GB el repositorio completo) que puede ejecutarse en CPU con llama.cpp, lo que lo hace adecuado para despliegues locales en entornos de taller o formacion tecnica sin GPU dedicada. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+La publicacion es reciente (diciembre de 2026) y sus cifras de adopcion son reducidas (601 descargas, 3 likes), por lo que debe considerarse un modelo de nicho orientado a aprendizaje y diagnostico preliminar, no a produccion sin supervision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, segun tags del repositorio); detalles de capas y atencion no disponibles |
-| Parametros totales | 873.946.912 (~874 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de uso emplea `-c 1024` |
-| Tipos de cuantizacion | Q8_0 (941,3 MB), Q6_K (757,7 MB), BF16 (version original) |
+| Arquitectura | Transformer de la familia Qwen3.5 (no se detalla variante concreta) |
+| Parametros totales | 873.946.912 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (el ejemplo de uso emplea `-c 1024`) |
+| Tipos de cuantizacion | Q8_0 (941,3 MB) y Q6_K (757,7 MB); el modelo base esta en BF16 |
 | Idiomas soportados | Chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); version BF16 en safetensors/transformers en el repo base |
-| Modelo base | XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-BF16 |
-| Libreria | gguf (llama.cpp) |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (texto puro), convertido desde BF16 |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna (numero de capas, dimensiones, tipo de atencion) ni sobre el proceso de entrenamiento del modelo base E2-R2-1B. Los tags del repositorio indican que pertenece a la familia Qwen3.5, lo que sugiere una arquitectura transformer decoder-only con soporte para etiquetas think (el comando de ejemplo incluye `--reasoning off`, lo que indica que el modelo puede emitir razonamiento interno desactivable).
+La arquitectura corresponde a Qwen3.5, segun la etiqueta del modelo, con 873.946.912 parametros. No se publica informacion sobre numero de capas, dimension de atencion, tipo de atencion (completa o lineal) ni sobre el modo thinking de la familia, mas alla del flag `--reasoning off` que aparece en el comando de ejemplo de llama.cpp, lo que indica que la familia base contempla un modo de razonamiento desactivable.
 
-El proceso especifico que diferencia a este modelo es una edicion de pesos en el dominio de fabricacion mecanica (manufacturing weight editing) aplicada sobre el modelo E2-R2-1B. El autor describe el resultado como un modelo que responde con mayor frecuencia con direcciones de diagnostico para condiciones de trabajo comunes, pero senala explicitamente que sus puntos debiles son las condiciones de trabajo poco familiares, los calculos de dimensiones y las decisiones con multiples condiciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento no parte de cero: los autores indican que **editaron los pesos** de E2-R2-1B-Instruct-BF16 para obtener la variante M1. No se detallan el corpus utilizado, el volumen de tokens, la composicion del dataset ni el uso de RLHF o DPO. Tampoco se documenta ningun mecanismo de decodificacion especulativa o de atencion lineal. La validacion reportada es una comparacion interna con el modelo original sobre el mismo conjunto de preguntas: segun los autores, M1 sugiere con mas frecuencia que comprobar primero en problemas de mecanizado habituales.
 
 ## Capacidades
 
-- Generacion de texto en chino orientada a preguntas y respuestas tecnicas de fabricacion mecanica.
-- Cobertura de dominios especificos: mecanizado, sujecion (fixtures/clamping), inspeccion y tratamientos termicos.
-- Respuestas directas con direcciones de diagnostico para condiciones de trabajo habituales (segun el autor).
-- Modo conversacional (tag `conversational`).
-- Posible modo de razonamiento interno (etiquetas think), desactivable mediante `--reasoning off` en llama.cpp.
-- Ejecucion local en CPU mediante llama.cpp (ejemplo con `-ngl 0`).
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilingueismo fuera del chino.
+- Generacion de texto conversacional en chino sobre ingenieria mecanica y fabricacion.
+- Respuestas breves de diagnostico preliminar en mecanizado (por ejemplo, vibracion en mandrinado profundo), sujecion de piezas, inspeccion y tratamientos termicos (templado y revenido).
+- Modelo solo texto: los GGUF publicados son explicitamente text-only.
+- Soporte de conversacion multi-turno segun la etiqueta `conversational` del Hub.
+- Modo de razonamiento desactivable mediante el parametro `--reasoning off` de llama.cpp.
+- No se documenta soporte de tool calling, function calling, agentes ni multi-step reasoning.
+- No se documenta vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Asistente de diagnostico en taller para operarios de mecanizado: el modelo responde a preguntas cortas sobre vibraciones, desgaste de herramienta o problemas de sujecion, ofreciendo direcciones de comprobacion iniciales (por ejemplo, reducir el voladizo o aumentar el diametro de la barra de mandrinar en taladrado profundo).
-- Formacion tecnica en mecanica de produccion: sirve como apoyo para repasar conceptos de tratamientos termicos (por ejemplo, la funcion del revenido tras el temple) en entornos con recursos limitados, ejecutandose en CPU con llama.cpp.
-- Consulta rapida en entornos sin conexion: al ser un modelo de menos de 1 GB en Q8_0, puede desplegarse en portatiles o equipos industriales aislados de red, sin GPU.
-- Base para ajuste adicional en dominio industrial: al estar bajo Apache 2.0 y ser ligero, puede servir como punto de partida para ediciones de pesos o fine-tuning en subdominios concretos de fabricacion.
-- Prototipado de asistentes conversacionales en chino para documentacion de procesos: integrable en pipelines de generacion de borradores de fichas o respuestas frecuentes, siempre con revision humana.
-- Evaluacion comparativa de tecnicas de edicion de pesos: el modelo documenta explicitamente sus mejoras y carencias frente al base, lo que lo hace util como caso de estudio en investigacion sobre weight editing en dominios tecnicos.
+- **Formacion tecnica en taller**: consultas rapidas en chino sobre causas de defectos (marcas de vibracion, grietas tras templado) con respuestas concisas y ejecutables, util como primera linea de apoyo para operarios en formacion.
+- **Diagnostico preliminar de mecanizado**: ante un sintoma concreto (chatter, desgaste prematuro de herramienta), el modelo propone una lista corta de comprobaciones iniciales, reduciendo el tiempo hasta la primera hipotesis en mantenimiento.
+- **Despliegue en entorno local sin GPU**: con llama-cli y `-ngl 0` funciona integramente en CPU; el Q6_K (757,7 MB) cabe en portatiles y equipos industriales con pocos recursos, sin conexion a internet.
+- **Base para ajuste fino adicional (LoRA/QLoRA)**: al ser un modelo de 874 millones de parametros con licencia Apache 2.0, sirve como punto de partida economico para especializar aun mas el dominio (por ejemplo, procedimientos internos de planta) con un entrenamiento de bajo coste.
+- **Asistente de documentacion en planta**: integrado en un chat interno en chino, responde preguntas frecuentes sobre tratamientos termicos o utillajes sin necesidad de infraestructura de servidor.
+- **Prototipado de aplicaciones RAG de dominio**: el modelo puede actuar como generador de respuestas en un pipeline de recuperacion sobre manuales de fabricacion, con la ventaja de que su baja huella de memoria permite co-ubicarlo con el indice vectorial en la misma maquina.
+- **Generacion de preguntas y respuestas de entrenamiento**: su salida concisa en chino sobre temas de mecanizado puede usarse como fuente de borradores para crear datasets sinteticos de dominio, sujetos a revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo menciona una evaluacion interna con preguntas del mismo dominio, sin cifras, indicando que M1 da respuestas directas con mayor frecuencia que el modelo base en condiciones de trabajo comunes, pero que falla mas en condiciones desconocidas, calculos dimensionales y juicios con multiples condiciones.
+No se han publicado resultados de benchmarks en la informacion disponible. Los autores solo reportan una comparacion interna cualitativa frente al modelo base, sin metricas numericas ni conjuntos estandar (MMLU, HumanEval, GSM8K, C-Eval u otros).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en Q8_0 (941,3 MB) y unos 760 MB en Q6_K; con `-ngl 0` puede ejecutarse completamente en CPU usando RAM del sistema.
-- GPU recomendadas: no se requiere GPU; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) puede alojar el modelo completo en VRAM con holgura, pero el ejemplo oficial usa CPU.
-- Cabe en cualquier GPU consumer y en la mayoria de equipos de escritorio o portatiles actuales; tambien en Raspberry Pi o equipos embebidos con suficiente RAM.
-- Opciones de despliegue: llama.cpp (soporte de Qwen3.5 requerido, segun la model card); no se documentan vLLM, TGI ni Ollama, aunque el formato GGUF es compatible con Ollama y llama.cpp.
-- Latencia y throughput estimados: no disponibles. El ejemplo oficial fija `-t 5` hilos y contexto de 1024 tokens, lo que sugiere un uso orientado a consultas cortas en CPU.
+- VRAM estimada: inferior a 1 GB para Q8_0 (941,3 MB) y unos 760 MB para Q6_K, mas el estado de KV cache segun el contexto elegido (no documentado; el ejemplo usa `-c 1024`).
+- Funciona en CPU: el comando recomendado por los autores emplea `-ngl 0 -t 5`, es decir, cero capas en GPU y cinco hilos de CPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4060, RTX 4090) con una fraccion minima de VRAM; tambien en Apple Silicon y en mini-PC sin acelerador.
+- Opciones de despliegue: llama.cpp (requiere una compilacion con soporte de Qwen3.5, segun los autores); el Hub lo marca como `endpoints_compatible`. No se mencionan vLLM, Ollama ni TGI en la documentacion proporcionada.
+- Latencia y throughput: no disponibles. La temperatura recomendada es 0 y el modo de razonamiento se desactiva (`--reasoning off`), lo que sugiere preferencia por salidas deterministas y breves como ajuste por defecto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo ni de modelos comparables en la informacion proporcionada. Como referencia estructural, se comparan caracteristicas conocidas de modelos de tamano similar de la familia Qwen, aunque no se han verificado resultados de benchmarks:
+No se dispone de datos de rendimiento de terceros para comparar. La unica referencia directa en la documentacion es el modelo base del que deriva:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| E2-R2-1B-MFG-M1-GGUF | ~874 M | No disponible | Apache 2.0 | Hugging Face (GGUF, BF16) |
-| Qwen3.5-0.8B (referencia de familia) | ~0,8 B | No disponible | Apache 2.0 (segun familia Qwen) | Hugging Face |
-| Modelos Qwen2.5-0.5B/1.5B | 0,5-1,5 B | Hasta 32K (segun version) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| E2-R2-1B-MFG-M1 (GGUF, Q8_0 / Q6_K) | 873.946.912 | No disponible | Mecanizado, sujecion, inspeccion, tratamientos termicos (chino) | Apache 2.0 | Hub de Hugging Face (GGUF) |
+| E2-R2-1B-MFG-M1-BF16 | No disponible en la informacion | No disponible | Mismo dominio, pesos completos | Apache 2.0 | Hub de Hugging Face (BF16) |
+| E2-R2-1B-Instruct-BF16 | No disponible en la informacion | No disponible | Instruccion general; origen de la edicion de pesos | No disponible en la informacion | Hub de Hugging Face |
 
-La comparativa de rendimiento no esta disponible; el valor diferencial de este modelo es su especializacion en mecanica de fabricacion en chino frente a modelos generalistas del mismo tamano.
+No se han encontrado en la informacion proporcionada comparaciones con otros modelos de dominio de fabricacion; por tanto, la comparativa con alternativas externas se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente que el modelo es solo para aprendizaje y diagnostico preliminar; las decisiones de operacion de equipos y liberacion de calidad deben verificarse con planos y procedimientos validos.
-- Debilidades reconocidas: condiciones de trabajo poco familiares, calculos de dimensiones y juicios con multiples condiciones.
-- Riesgo de alucinacion en respuestas tecnicas: al ser un modelo pequeno y especializado, puede generar respuestas plausibles pero incorrectas en calculos o recomendaciones de proceso.
-- Soporte unicamente en chino (tag `zh`); no se documenta capacidad multilingue.
-- Las cuantizaciones mas pequenas (Q6_K) pueden reducir la estabilidad de las respuestas, segun la model card.
-- Requiere una version de llama.cpp con soporte para Qwen3.5.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre decisiones tecnicas recae en el usuario.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- **Fiabilidad limitada fuera de casos comunes**: los propios autores advierten que las respuestas son menos fiables ante condiciones poco familiares, calculos dimensionales y decisiones con multiples restricciones simultaneas.
+- **Riesgo de alucinacion en datos tecnicos**: en un modelo de 874 millones de parametros especializado por edicion de pesos, los valores numericos, tolerancias y parametros de proceso deben verificarse siempre; no habia benchmarks publicados que permitan acotar el error.
+- **Idioma**: solo chino (zh). No se garantiza comportamiento bilingue ni calidad en castellano u otros idiomas.
+- **Ambito de uso restringido**: la model card limita el uso a aprendizaje y diagnostico preliminar. Antes de operar equipos o liberar piezas, un ingeniero cualificado debe revisar los calculos y decisiones de proceso contra los planos y especificaciones vigentes.
+- **Contexto no especificado**: la longitud de contexto real no se documenta; el ejemplo de llama.cpp emplea 1024 tokens, por lo que conviene no asumir ventanas mayores sin pruebas.
+- **Cuantizacion Q6_K**: los autores indican que, aunque ahorra memoria, la consistencia de las respuestas puede empeorar frente a Q8_0.
+- **Dependencia de version de llama.cpp**: requiere una compilacion que soporte Qwen3.5; los binarios antiguos pueden no cargar el modelo.
+- **Licencia Apache 2.0**: permite uso comercial y modificacion sin restricciones de redistribucion reseñables, pero no exime de la responsabilidad sobre el contenido generado.
+- **Madurez del proyecto**: 601 descargas y 3 likes en el Hub, publicacion de diciembre de 2026; no existe evidencia de una comunidad amplia de validacion independiente.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF
 - Modelo base BF16: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-BF16
-- Modelo E2-R2-1B-Instruct-BF16 (referencia en la model card): https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-Instruct-BF16
+- Modelo original E2-R2-1B-Instruct-BF16: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-Instruct-BF16
 - Notas de version: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF/blob/main/MODIFICATIONS.md
-- Checksums SHA256: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF/blob/main/SHA256SUMS.txt
-- Licencia: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF/blob/main/LICENSE
+- Sumas de verificacion SHA256: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF/blob/main/SHA256SUMS.txt
+- Licencia Apache 2.0: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF/blob/main/LICENSE
+- Descarga directa Q8_0: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF/resolve/main/E2-R2-1B-MFG-M1-Q8_0.gguf
+- Descarga directa Q6_K: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-MFG-M1-GGUF/resolve/main/E2-R2-1B-MFG-M1-Q6_K.gguf

@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Qwen4-35b-a3b-Anywhere es un paquete de inferencia multimodal en C puro con aceleracion AVX2, publicado por TheAiCollective.art bajo el namespace MOXY2027, que permite ejecutar el modelo base Qwen/Qwen4-35B-A3B (56,823 mil millones de parametros totales, 105,84 GiB en BF16) en hardware de consumo, incluido un MacBook Pro de 2017 con 8 GiB de RAM. No es un modelo nuevo, sino un motor de inferencia y un pack de pesos cuantizados que preserva las 40 capas y los 256 expertos por capa del modelo original.
+Qwen4-35b-a3b-Anywhere es un paquete de pesos cuantizados y un motor de inferencia en C11/SIMD publicado por MOXY2027 (obra de TheAiCollective.art) sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo multimodal de arquitectura Mixture-of-Experts con 56,823 mil millones de parámetros totales en precisión BF16 (105,84 GiB). El objetivo declarado es ejecutar el modelo completo, sin podar capas ni expertos (40 capas y 256 expertos por capa, 10.240 en total, más 128 tablas Engram y una torre de visión de 27 capas), en hardware de consumo con tan solo 8 GiB de RAM, apoyándose en lectura desde SSD NVMe y decodificación especulativa con MTP nativo.
 
-La propuesta tecnica combina cuantizacion VQ4/Q4_256 con transformada de Walsh-Hadamard (FWHT), decodificacion especulativa mediante MTP nativo y un verificador exacto de 248.320 filas, junto con una torre de vision ViT de 27 capas que se carga de forma perezosa y se libera antes de la fase de LLM. El resultado declarado es un footprint en disco de 29,60 GiB para el nucleo multimodal y una velocidad de decodificacion de 3,968 tokens por segundo en el equipo de referencia, frente a 0,416 tokens por segundo de la linea base.
+La relevancia de esta ficha radica en su enfoque de cuantización extrema: el códec NVQ2F-68 a 2,125 bits por peso (bpw) con recompilación de tablas en registros SIMD, combinado con estrategias de enrutamiento de expertos (CANP-Route y Eq. 4 con preservación de norma) y gestión de caché LRU sobre NVMe. Según la model card, en un MacBook Pro de 2017 con i5-7267U de doble núcleo y 8 GiB de RAM se alcanzan picos de decodificación de 6,40 a 7,04 tokens por segundo, frente a los 0,416 tok/s de la línea base.
 
-Su relevancia actual radica en que demuestra que un MoE multimodal de gran tamano puede ejecutarse en CPU sin GPU dedicada, con tasas de decodificacion utilizables en entornos de borde, macOS y Linux x86-64, y con licencia Apache 2.0.
+No obstante, la ficha presenta numerosas lagunas verificables: no se especifica la longitud de contexto, no hay datos estándar de benchmarks públicos (MMLU, HumanEval, GSM8K) y la model card no detalla la composición del dataset de entrenamiento del modelo base. Todo lo no confirmado se marca como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (backbone de 40 capas, 256 expertos por capa, torre de vision ViT de 27 capas con M-RoPE 3D) |
-| Parametros totales | 56,823 mil millones (modelo base Qwen4-35B-A3B) |
-| Parametros activos | No disponible (el modelo base es MoE, pero la model card no indica el numero de expertos activos por token) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | VQ4_256 (u4/u5/u7), Q4_256, Q8_row (vision), Q8_0 (embeddings), INT16 DeltaNet |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal con torre de visión de 27 capas; MTP nativo para decodificación especulativa |
+| Parámetros totales | 56,823B (según model card; el nombre del repositorio indica 35B-A3B, discrepancia no aclarada) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | FEQ-NVQ2F-68 (2,125 bpw), VQ4_256 (FEQ v1.0), BHDR-8; cuantización exclusiva del motor FEQ/QMXY |
+| Idiomas soportados | en, zh, multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pack propietario del motor qmxy-avx2 (29,60 GiB nucleo multimodal; 44,83 GiB con expertos Q4_256 opcionales) |
+| Formato de pesos | Paquete cuantizado propietario para el motor qmxy-avx2 (tamaño de repo 40,6 GB); no se indica compatibilidad con safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con 40 capas y 256 expertos por capa (10.240 expertos en total), mas 128 tablas Engram. La torre de vision es un ViT de 27 capas con M-RoPE 3D (dimensiones [11, 11, 10]) y cuantizacion Q8_row de 441 MiB, con una SNR declarada de 39,92 dB. El backbone usa Q4_256_FWHT (1,07 GiB) e INT16 DeltaNet, y los expertos se almacenan en VQ4_256 (7,73 GiB) o en Q4_256 exacto opcional (15,23 GiB).
+El modelo base es Qwen/Qwen4-35B-A3B, un transformer Mixture-of-Experts seguido de una torre de visión que lo habilita para tareas image-text-to-text. La model card afirma que se conservan intactas las 40 capas y los 256 expertos por capa (10.240 expertos), las 128 tablas Engram, y que no se han eliminado capas ni expertos ("Zero mocks · Zero pruned experts"). El modelo incorpora Multi-Token Prediction (MTP) nativo, empleado para decodificación especulativa con un cabezal borrador en eDRAM de 65K y un drafter de 8-gramas que reduce las lecturas innecesarias de NVMe.
 
-El motor incorpora decodificacion especulativa con MTP nativo y un borrador BHDR-256 (K=8) verificado por un comprobador exacto de 248.320 filas (main-bhdr-k=0). La cache LRU de expertos se dimensiona automaticamente segun la RAM disponible, con QD=8 sobre NVMe. La model card no proporciona datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO), por lo que esos datos no estan disponibles.
+La innovación principal del paquete es el motor FEQ (v4.5), escrito en C11 con optimizaciones SIMD (AVX2/FMA/F16C en x86 y NEON en ARM64). Destacan: el códec en registro de NVQ2F-68 basado en instrucciones vpshufb/vtbl con 16 codebooks 16×2D, que según la card aporta una mejora de kernel de 2,86×; la gestión de caché LRU con orden ascendente de LBA y prefilling de último token; y técnicas de enrutamiento de expertos como CANP-Route y la ecuación 4 de "Watch Your Norms" (arXiv:2612.13386) para escalado token_alpha. La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo think activable y desactivable (`/think on` y `/think off`).
-- Comprension de imagenes en formato PNG, JPG, HEIC y WebP mediante la torre ViT de 27 capas.
-- Respuestas sobre imagenes con preguntas en lenguaje natural (lectura de texto en imagenes, identificacion de regiones, etc.).
-- Soporte multilingue limitado a ingles, chino y otros idiomas multilingues segun la model card.
-- Decodificacion especulativa nativa con MTP para acelerar la generacion.
-- Inferencia en CPU x86-64 con AVX2, FMA y F16C, sin GPU dedicada.
-- Estadisticas en tiempo real por turno: tokens por segundo, porcentaje de aceptacion de MTP, tasa de acierto de la cache LRU y RSS.
-- No se menciona soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generación de texto y razonamiento en inglés, chino y multilingüe.
+- Comprensión de imagen y texto (pipeline image-text-to-text) mediante torre de visión de 27 capas.
+- Decodificación especulativa con MTP nativo (cabezal borrador eDRAM 65K + drafter de 8-gramas) para reducir latencia en hardware limitado.
+- Inferencia en CPU sin GPU (AVX2/NEON) con escalado automático a RAM completa o GPU Metal/CUDA/ROCm según hardware disponible.
+- Soporte de cuantización extrema con el códec NVQ2F-68 a 2,125 bpw y recompilación en registros SIMD.
+- Enrutamiento de expertos optimizado con CANP-Route y Eq. 4 (preservación de norma, según EMNLP 2026).
+- Compatibilidad con macOS y Linux (tags de la model card).
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento en modo think en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatiles sin GPU: el motor esta disenado para ejecutar el modelo completo en equipos con 8 GiB de RAM, como un MacBook Pro de 2017, lo que permite usar un MoE multimodal de 56,8B en entornos sin acelerador grafico.
-- Analisis de imagenes en el borde: la torre ViT se carga de forma perezosa, codifica la imagen en 5,41 segundos y libera la memoria antes de la fase de LLM, lo que hace viable el procesamiento de imagenes en dispositivos con RAM limitada.
-- Asistentes de chat interactivos con streaming: el script `chat_qwen4.py` ofrece chat multi-turno con comandos para alternar el modo think, consultar estadisticas y reiniciar el historial, adecuado para prototipos de asistente local.
-- Procesamiento por lotes en CLI: el modo `--once` permite integrar el modelo en scripts y pipelines para generar respuestas de texto o descripciones de imagenes sin interfaz interactiva.
-- Evaluacion y verificacion de fidelidad de cuantizacion: el verificador exacto de 248.320 filas y las metricas de SNR permiten auditar la calidad de la cuantizacion en proyectos de investigacion sobre compresion de modelos.
-- Despliegue en macOS y Linux x86-64: el script `build_and_run.sh` compila con clang o gcc, descarga los pesos de forma reanudable y autoconfigura los flags de ejecucion segun la CPU y la RAM disponibles.
-- Experimentacion con decodificacion especulativa: el MTP nativo con borrador BHDR-256 y el verificador exacto sirven como banco de pruebas para estudiar tecnicas de speculative decoding en CPU.
+- Inferencia local en portátiles de gama baja: ejecución del modelo MoE multimodal en equipos con 8 GiB de RAM y doble núcleo, mediante lectura desde SSD NVMe y el motor FEQ, permitiendo uso offline sin GPU.
+- Asistencia multimodal en edge: procesamiento de consultas sobre capturas de pantalla o imágenes pequeñas (texto-imagen) en entornos sin conexión a internet ni servicios en la nube.
+- Prototipado de agentes en estaciones de trabajo sin GPU: el modelo completo disponible en RAM en sistemas de 16–32 GiB (según la card, se activa el modo 100% RAM pinning) permite investigar enrutamiento MoE, decodificación especulativa y comportamiento multimodal sin hardware especializado.
+- Pruebas comparativas de cuantización: investigadores que evalúan el impacto de 2,125 bpw y los mecanismos CANP-Route/Eq. 4 sobre la calidad del modelo base Qwen4-35B-A3B en tareas controladas.
+- Laboratorios educativos y de hardware reciclado: la combinación de motor en C11 y pesos cuantizados permite experimentar con inferencia multinivel (NVMe, RAM, GPU) en equipos heterogéneos.
+- Evaluación de pipelines de visión-lenguaje en sistemas embebidos ARM64 (NEON): despliegue local en dispositivos basados en ARM para tareas de descripción de imágenes o VQA básica.
+- Investigación de límites térmicos y de memoria en inferencia local: dado que la card documenta escala automática de RAM, GPU y cola NVMe, sirve como banco de pruebas de rendimiento en distintas configuraciones.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en un MacBookPro14,2 (i5-7267U de 2 nucleos y 4 hilos, 8 GiB de RAM):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí aporta métricas internas del motor FEQ medidas en un MacBook Pro 2017 (i5-7267U, 2C/4T, 8 GiB LPDDR3, SSD NVMe):
 
-| Metrica | Linea base | Motor ajustado | Mejora |
-|---|---:|---:|---:|
-| Velocidad pico de decodificacion | 0,416 tok/s | 3,968 tok/s | 9,54x |
-| Decodificacion pico sin swap | +1.513 MiB de swap | 3,778 tok/s (Stage H) / 3,792 tok/s (JSON_EXTRACT, 0,0 MiB de swap) | Sin thrashing |
-| Velocidad pico de prefill | 0,31 tok/s | 4,36 tok/s (Stage E) / 5,48 tok/s (JSON_EXTRACT) | 14,1-17,7x |
-| RAM en regimen estable de vision | No disponible | 0,0 MiB (codifica en 5,41 s y libera) | Sin coste de RAM |
-| Huella en disco | 105,84 GiB BF16 | 29,60 GiB nucleo multimodal (44,83 GiB con Q4_256) | 3,58x menor |
-| Fidelidad | BF16 completo | Verificador exacto main-bhdr-k=0 (248.320 filas), SNR de vision de 39,92 dB | Sin perdida de capas |
+| Métrica | Valor |
+|---|---|
+| Decodificación pico (v3.0 CANP-Route) | 6,400 / 7,043 tok/s |
+| Decodificación mediana emparejada (v3.0 CANP-Route) | 3,443 tok/s (×1,197 frente a v2.1) |
+| Mediana de aciertos de caché LRU | 71,4 % |
+| Lectura desde NVMe | 7,90 GiB (−40,2 %) |
+| Examen interno de 8 preguntas (`--gen 256`) | 7/8 (87,5 %) con CANP-Route; 8/8 (100 %) con Eq. 4 estático (`eq4_k6`) |
+| Prefill de 366 tokens (v4.2–v4.5) | 43,05 s → 14,10 s (3,05×; 25,95 tok/s; −60 % lecturas SSD) |
+| Mejora de decodificación (v4.2–v4.5) | +25,8 % (latencia de borrador −40 %, paridad bit-exacta 100,000 %) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Estas métricas provienen exclusivamente de los informes del propio autor y no han sido replicadas por terceros en la información disponible.
 
 ## Requisitos de hardware
 
-- RAM minima: 8 GiB para el modo con cache LRU de expertos sobre NVMe (probado en un i5-7267U con 8 GiB LPDDR3).
-- RAM recomendada: 16-32 GiB o mas para el modo completo en RAM sin NVMe.
-- GPU: no requiere GPU; el motor es de CPU pura con AVX2, FMA y F16C.
-- CPU: x86-64 con AVX2; el script de compilacion usa `-O3 -march=native -mavx2 -mfma -mf16c -pthread`.
-- Almacenamiento: 29,60 GiB para el nucleo multimodal; 44,83 GiB si se anaden los expertos Q4_256 exactos; se recomienda NVMe por el acceso a expertos via QD=8.
-- Sistemas operativos: macOS y Linux x86-64.
-- Opciones de despliegue: motor propio `qmxy_qwen4_256` (C puro) con `engine/build_and_run.sh`, `make -C engine` y el cliente `engine/chat_qwen4.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 3,968 tok/s de decodificacion pico y 4,36-5,48 tok/s de prefill en el equipo de referencia; 252 ms por token en el pico de decodificacion.
+- VRAM/RAM: el modelo completo cuantizado (40,6 GB de repositorio) se ejecuta desde SSD NVMe con solo 8 GiB de RAM según la model card; en sistemas de 16–64+ GiB, el detalle indica fijado automático de RAM al 100 % y precalentamiento HOT_PREWARM del 85–100 %.
+- GPU recomendadas: no se especifican modelos concretos. El motor detecta GPU mediante Metal (macOS), CUDA y ROCm, pero no se detallan requisitos ni prestaciones esperadas.
+- Cabe en GPU de consumo: no disponible (no se detalla ninguna GPU de consumo concreta).
+- Opciones de despliegue: motor propio qmxy-avx2/FEQ (C11, SIMD AVX2/FMA/F16C y ARM64 NEON). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y rendimiento: según datos del autor en un i5-7267U con 8 GiB, pico de decodificación de 6,40–7,04 tok/s y prefill de 366 tokens en 14,10 s (v4.2–v4.5). No hay estimaciones publicadas para GPUs ni para otros CPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue en CPU | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35b-a3b-Anywhere (este) | 56,823B totales (MoE) | No disponible | Apache 2.0 | Si, motor C/AVX2 propio | Pack cuantizado de Qwen4-35B-A3B; 3,968 tok/s en i5-7267U |
-| Qwen/Qwen4-35B-A3B (base) | 56,823B totales (MoE) | No disponible | Apache 2.0 | No disponible | Modelo original en BF16 (105,84 GiB) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de otros modelos en la informacion proporcionada |
+| Qwen4-35b-a3b-Anywhere (este) | 56,823B totales (según card) | no disponible | Decodificación pico 6,40–7,04 tok/s en CPU de 8 GiB (autor) | Apache 2.0 | Hugging Face (MOXY2027) |
+| Qwen/Qwen4-35B-A3B (base) | 56,823B en BF16 (105,84 GiB) | no disponible | Requiere hardware de gran capacidad; no comparable directamente | Apache 2.0 (según relación de modelo) | Hugging Face (Qwen) |
+
+No se dispone de datos suficientes en la información proporcionada para comparar con otras alternativas cuantizadas (por ejemplo, formatos GGUF o EXL2 del mismo modelo base). En caso de existir, su rendimiento y requisitos no están disponibles.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base; al tratarse de un derivado de Qwen4-35B-A3B, hereda los sesgos del modelo original, que no se detallan.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks de fidelidad factual en la informacion disponible.
-- La longitud de contexto no esta especificada; no se puede garantizar el rendimiento en conversaciones largas.
-- El soporte multilingue se limita a ingles, chino y multilingue generico; no hay evaluacion por idioma.
-- La licencia Apache 2.0 permite uso comercial, pero el motor y el pack de pesos son un desarrollo de terceros (TheAiCollective.art) y no cuentan con soporte oficial de Qwen.
-- El motor depende de AVX2, FMA y F16C; no funciona en CPUs sin estas extensiones ni en ARM.
-- El rendimiento declarado (3,968 tok/s) se midio en un unico equipo de referencia con 8 GiB de RAM; en configuraciones distintas puede variar.
-- El formato de pesos es propietario del motor qmxy-avx2 y no es compatible con ecosistemas estandar como llama.cpp o vLLM.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria limitada.
+- Discrepancia de nomenclatura: el identificador indica "35b-a3b" mientras la model card declara 56,823B de parámetros totales; no se aclara la diferencia ni los parámetros activos reales.
+- Sin datos de calidad estándar: no hay resultados verificables de MMLU, HumanEval, GSM8K ni evaluaciones independientes; las cifras del examen interno de 8 preguntas son limitadas y autoinformadas.
+- Longitud de contexto no especificada: impide planificar usos que dependan de ventanas largas y dificulta comparar con el modelo base.
+- Riesgo de alucinación: al tratarse de cuantización a 2,125 bpw, las pérdidas de precisión pueden incrementar errores factuales y de coherencia; la model card no cuantifica la degradación.
+- Sesgos: no se documentan sesgos conocidos del modelo base ni evaluaciones de sesgo del paquete cuantizado.
+- Idiomas: documentados en, zh y multilingüe; el grado de calidad en español no está verificado.
+- Cuantización y licencia del motor: la licencia Apache 2.0 cubre la modelación declarada, pero el uso del motor propietario FEQ/qmxy-avx2 y sus condiciones de redistribución no se detallan (no disponible).
+- Reproducibilidad: los informes de benchmarks son del propio autor y dependen de rutas de archivos y configuraciones específicas no auditadas.
+- Dependencia de SSD NVMe: el diseño está optimizado para streaming desde disco; un almacenamiento más lento degradará el rendimiento y podría afectar al TTFT.
+- Restricciones de producción: no se documentan mecanismos de seguridad, filtros de contenido ni validación ante usos adversarios para despliegue en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MOXY2027/Qwen4-35b-a3b-Anywhere
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio del autor: https://github.com/DannyB-bit
-- Web del autor: https://theaicollective.art
+- Paper citado (Eq. 4, "Watch Your Norms", Ebing & Glavaš): arXiv:2612.13386
+- Informes internos del autor (rutas relativas en el repositorio): `benchmarks/nvq2f68_2026-12-20/REPORT.md`, `benchmarks/feq_v2_2026-12-21/REPORT.md`, `benchmarks/feq_v2_1_2026-12-21/REPORT.md`, `benchmarks/feq_v3_0_2026-12-21/REPORT.md`, `docs/SPEC.md` (§10.8–§10.11)

@@ -1,98 +1,90 @@
 # Jiaao1999/VOLTA
 
 ## Resumen
+VOLTA v0.5.1 es una suite de potenciales interatomicos de aprendizaje automatico (MLIP) orientada a simulacion atomistica y dinamica molecular, publicada por Jiaao Wang (usuario Jiaao1999) en Hugging Face. El repositorio agrupa cinco checkpoints preentrenados de entre 3,55 M y 49,63 M de parametros que combinan dos motores diferenciados: UltraFast (extension C++/CUDA con soporte de LAMMPS Kokkos, sin dependencia de PyTorch en inferencia) y UniPhys (arquitectura equivariana O(3) denominada VeraEqN, implementada con kernels Triton fusionados).
 
-VOLTA v0.5.1 es un conjunto de pesos preentrenados para potenciales interatómicos de aprendizaje automático (MLIP, por sus siglas en inglés) orientado a simulación molecular y de materiales. Lo publica el autor Jiaao Wang bajo el identificador `Jiaao1999`, y su repositorio en Hugging Face ocupa 0,7 GB. No es un modelo de lenguaje: es un motor de prediccion de energias y fuerzas atomicas que se integra con ASE y LAMMPS.
+El problema que resuelve es el calculo de energias, fuerzas y tensiones de sistemas moleculares y solidos inorganicos con precision cercana a la metodologia de referencia (r2SCAN, niveles cuanticos), pero a un coste computacional sensiblemente menor que la DFT. La relevancia actual radica en su ambito de cobertura: el checkpoint MatPES-r2SCAN cubre 89 elementos con cargas DDEC6, tensiones y cuantificacion de incertidumbre LLPR, mientras que modelos como OAM anaden cristales con momento angular L <= 6 y fonones por Hessiano.
 
-El paquete combina dos motores de inferencia. `UltraFast` (`volta.ultrafast`) es un motor en C++/CUDA sin dependencia de PyTorch en tiempo de ejecucion (`libvolta_ultrafast.so`), con soporte para LAMMPS Kokkos, fuerzas analiticas sin atomos fantasma, electrostatica cuFFT-PME/LES nativa y cuantificacion de incertidumbre LLPR. `UniPhys` (`volta.uniphys`) implementa una arquitectura cartesiana de multipolos estrictamente equivariante bajo O(3) sin aristas en HBM (`VeraEqN`), con kernels Triton fusionados, fisica de carga, espin y polarizacion (`Safe-VRS-Polar`) y derivadas analiticas de segundo y tercer orden (FC2/FC3).
-
-La relevancia actual del modelo radica en que ofrece potenciales preentrenados con cobertura quimica amplia (hasta 89 elementos en la variante NEP89), incertidumbre calibrada y derivadas de alto orden, lo que permite simulaciones de dinamica molecular, calculo de fonones y propiedades termodinamicas con coste computacional reducido frente a metodos de primeros principios. La licencia MIT facilita su adopcion tanto en investigacion como en entornos industriales.
+Los modelos emplean un cutoff de 6,0 a 6,5 A y pesos almacenados en formato `.pt` (diccionario plano de tensores, compatible con `weights_only=True`) y `.vfp`. El repositorio ocupa aproximadamente 0,8 GB. Licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales equivariantes (VeraEqN, O(3)-equivariante cartesiana de multipolos) y UltraFastModel (motor C++/CUDA con electrostatica PME/LES) |
-| Parametros totales | Entre 3,55 M y 49,63 M segun variante (ver tabla de lineup) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; el cutoff de interaccion es de 6,0 a 6,5 A) |
-| Tipos de cuantizacion | No disponible (los checkpoints se distribuyen en `model.pt` y `model.vfp`; se menciona inferencia en `bf16+tf32` para UniPhys) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | MIT (`Copyright (c) 2026 Jiaao Wang`) |
-| Formato de pesos | `model.pt` (diccionario plano de tensores, compatible con `weights_only=True`) y `model.vfp` (formato propio de VOLTA) |
-
-Variantes preentrenadas incluidas en el repositorio:
-
-| Nombre | Motor | Backbone | Parametros | Cutoff | Fisica principal |
-|---|---|---|---|---|---|
-| Volta-UltraFast-OMol25-100M | ultrafast | UltraFastModel | 18,45 M | 6,0 A | LES+PME, carga/espin, cabeza NBO, ZBL, LLPR |
-| Volta-UltraFast-NEP89 | ultrafast | UltraFastModel | 3,55 M | 6,0 A | 89 elementos, 4 fidelidades plegadas, tension, ZBL, LLPR |
-| Volta-UniPhys-OMol25-100M | uniphys | VeraEqN | 22,14 M | 6,0 A | Safe-VRS-Polar, espin/carga, NBO, ZBL, LLPR |
-| Volta-UniPhys-OAM | uniphys | VeraEqN | 49,63 M | 6,5 A | Cristal L<=6, tension, Hessian phonon PFT, ZBL |
+| Arquitectura | Redes neuronales equivariantes O(3) (VeraEqN, backbone de los modelos UniPhys) y red UltraFastModel (backbone de los modelos UltraFast) |
+| Parametros totales | 3,55 M (UltraFast-NEP89); 18,45 M (UltraFast-OMol25-100M); 22,14 M (UniPhys-OMol25-100M); 25,26 M (UniPhys-MatPES-r2SCAN); 49,63 M (UniPhys-OAM) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; cutoff de interaccion de 6,0 A (NEP89, OMol25, MatPES) y 6,5 A (OAM) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (se menciona soporte de `precision="bf16+tf32"` en inferencia) |
+| Idiomas soportados | No aplica (modelo de dominio cientifico, no linguistico) |
+| Licencia | MIT (Copyright (c) 2026 Jiaao Wang) |
+| Formato de pesos | `.pt` (diccionario plano de tensores, seguro con `weights_only=True`) y `.vfp` |
 
 ## Arquitectura y entrenamiento
+La suite VOLTA se divide en dos motores. UltraFast emplea un backbone `UltraFastModel` con extension nativa C++/CUDA (`libvolta_ultrafast.so`) e integracion LAMMPS Kokkos, con fuerzas analiticas de coste cero de atomos, electrostatica cuFFT-PME/LES nativa, correccion ZBL para repulsion a corto alcance y cuantificacion de incertidumbre mediante LLPR. UniPhys emplea la arquitectura `VeraEqN`, descrita como estrictamente equivariante O(3) con multipolos cartesianos sin uso de memoria HBM por arista, kernels Triton fusionados y soporte de derivadas analiticas de segundo y tercer orden (`FC2`/`FC3`), lo que habilita fonones por Hessiano. El modulo fisico `Safe-VRS-Polar` incorpora carga, espin y polarizacion.
 
-VOLTA v0.5.1 agrupa dos familias de arquitecturas. `UltraFastModel` es un motor de inferencia escrito en C++/CUDA que se distribuye como biblioteca compartida (`libvolta_ultrafast.so`) y como modulo Kokkos para LAMMPS. Incluye fuerzas analiticas que evitan atomos fantasma, electrostatica cuFFT-PME/LES nativa y cuantificacion de incertidumbre LLPR. La variante NEP89 pliega cuatro fidelidades de datos (VASP PAW, ABACUS LCAO, SPICE hibrido y agua reactiva) en un unico checkpoint de 3,55 M de parametros que cubre 89 elementos.
-
-`VeraEqN` es una arquitectura cartesiana de multipolos estrictamente equivariante bajo el grupo O(3), disenada para eliminar el cuello de botella de memoria HBM asociado a las aristas en grafos de atomos. Incorpora kernels Triton fusionados, el esquema fisico `Safe-VRS-Polar` para carga, espin y polarizacion, y derivadas analiticas de segundo y tercer orden (FC2 y FC3), lo que habilita el calculo directo de constantes elasticas, fonones y propiedades no armonicas sin diferenciacion automatica. La variante OAM amplia el cutoff a 6,5 A y soporta momento angular orbital L<=6 para cristales inorganicos.
-
-No se dispone en la informacion proporcionada del numero de tokens o estructuras de entrenamiento, la composicion detallada de los datasets ni si se emplearon tecnicas de ajuste fino como RLHF o DPO (no aplicables a este tipo de modelo). Los checkpoints `.pt` se almacenan como diccionarios planos de tensores y los tamanos exactos junto con sus sumas SHA256 figuran en `manifest.json`.
+No se detalla en la informacion disponible el numero de tokens o configuraciones de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF/DPO (procedimiento no habitual en modelos de potenciales interatomicos). Los modelos NEP89 son de "4-fidelidad plegada", con ficheros `.vfp` asociados a niveles VASP-PAW, ABACUS-LCAO, SPICE-hibrido y agua reactiva. MatPES-r2SCAN se entrenaria sobre el conjunto `MatPES-r2SCAN v2025.3` (segun los splits reportados). Las etiquetas de razonamiento tipo think no aparecen; el modelo no es linguistico.
 
 ## Capacidades
-
-- Prediccion de energia potencial y fuerzas atomicas para moleculas y cristales inorganicos.
-- Electrostatica de largo alcance mediante PME y LES con cargas y espines.
-- Cuantificacion de incertidumbre por LLPR en las variantes UltraFast y UniPhys-OMol25-100M.
-- Derivadas analiticas de segundo y tercer orden (FC2/FC3) para constantes elasticas, fonones y propiedades no armonicas en UniPhys.
-- Soporte de potencial repulsivo ZBL para evitar colisiones a corta distancia.
-- Cobertura de hasta 89 elementos en la variante NEP89 con cuatro niveles de fidelidad plegados.
-- Integracion con ASE mediante `VoltaCalculator` y con LAMMPS a traves del modulo Kokkos.
-- Inferencia acelerada en UniPhys con `precision="bf16+tf32"` y `compile=True`.
-- Descarga y verificacion SHA256 automatica de pesos al primer uso.
+- Prediccion de energia potencial, fuerzas atomicas y tensiones (stress) para sistemas moleculares y solidos inorganicos.
+- Cobertura de hasta 89 elementos quimicos en los modelos NEP89 y MatPES-r2SCAN.
+- Cuantificacion de incertidumbre mediante LLPR (salida `llpr_energy_std_per_atom`).
+- Cargas DDEC6 en MatPES-r2SCAN y cargas NBO en modelos OMol25, con manejo de espin.
+- Correccion ZBL para repulsion de corto alcance en todos los modelos.
+- Derivadas analiticas de segundo y tercer orden en UniPhys (Hessianos `FC2`, tensores de tercer orden `FC3`), habilitando calculos fononicos.
+- Momento angular hasta L <= 6 en OAM para estructuras cristalinas.
+- Integracion con ASE mediante `VoltaCalculator` y acoplamiento directo a LAMMPS Kokkos mediante UltraFast.
+- Motor de inferencia sin PyTorch en la ruta UltraFast (C++/CUDA nativo).
 
 ## Casos de uso
-
-- Simulacion de dinamica molecular de moleculas organicas: la variante `Volta-UltraFast-OMol25-100M` calcula energias y fuerzas con electrostatica PME/LES y cargas/espines explicitos, adecuada para trayectorias de moleculas pequenas y medianas con cutoff de 6,0 A.
-- Estudios de materiales inorganicos y cristales: `Volta-UniPhys-OAM` con cutoff de 6,5 A y soporte de momento angular L<=6 permite relajar estructuras cristalinas y calcular tensiones con precision.
-- Calculo de fonones y propiedades termodinamicas: las derivadas analiticas FC2/FC3 de `VeraEqN` habilitan el calculo directo de matrices de constantes de fuerza y Hessianos de fonon sin diferenciacion automatica, reduciendo coste y ruido numerico.
-- Simulaciones a gran escala en LAMMPS: el motor `UltraFast` con Kokkos y `libvolta_ultrafast.so` permite ejecutar dinamica molecular clasica en clusters HPC sin dependencia de PyTorch en tiempo de ejecucion.
-- Cribado de compuestos con 89 elementos: `Volta-UltraFast-NEP89` con 3,55 M de parametros y cuatro fidelidades plegadas sirve para explorar espacios quimicos amplios con coste de inferencia bajo.
-- Cuantificacion de incertidumbre en produccion: LLPR permite filtrar configuraciones fuera de la distribucion de entrenamiento antes de lanzar calculos costosos de DFT.
-- Integracion en flujos ASE: `VoltaCalculator` expone la API estandar de ASE (`get_potential_energy`, `get_forces`), lo que facilita su insercion en pipelines existentes de simulacion y optimizacion.
+- Simulacion de dinamica molecular con LAMMPS Kokkos: el motor UltraFast permite sustituir funciones de potencial clasicas por un MLIP con correccion ZBL y cuantificacion LLPR en simulaciones de gran escala, integrandose en el flujo estandar de LAMMPS.
+- Cribado masivo de estructuras cristalinas inorganicas: MatPES-r2SCAN, con 89 elementos y cutoff 6,0 A, puede relajar y evaluar energias, fuerza y tensiones por atomo en Miles de configuraciones para filtrar candidatos antes de DFT.
+- Prediccion de cargas parciales DDEC6 y NBO: util para estudiar transferencia de carga en materiales funcionales (catalisis heterogenea, baterias) sin coste DFT por configuracion.
+- Calculo de propiedades fononicas: el soporte de derivadas analiticas `FC2`/`FC3` en UniPhys (especialmente OAM, con L <= 6 y cutoff 6,5 A) permite obtener matrices de constantes de fuerza y estimar modos vibracionales en cristales.
+- Simulacion de sistemas moleculares con manejo de espin y carga: `Volta-UniPhys-OMol25-100M` y `Volta-UltraFast-OMol25-100M` pueden calcular energias de moleculas aisladas (por ejemplo, agua) con carga y estado de espin definidos, empleables en estudios conformacionales o energeticos de complejos metalicos.
+- Estudio de agua reactiva y sistemas acuosos: el fichero `t3_water_reactive.vfp` de NEP89 apunta a simulacion de disolucion acuosa y superficies solido-agua en las que estan implicados procesos de protonacion y ruptura de enlaces.
+- Anticipacion de fallos en simulaciones: el indicador LLPR (`resultado["llpr_energy_std_per_atom"]`) permite detectar configuraciones fuera del dominio de entrenamiento antes de consumir simulaciones largas, evitando extrapolaciones no fisicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Unico benchmark reportado en la informacion proporcionada, correspondiente a `Volta-UniPhys-MatPES-r2SCAN` sobre el conjunto `MatPES-r2SCAN v2025.3` (89 elementos):
+
+| Split | Frames | Energia MAE (meV/atomo) | Fuerza MAE (meV/A) | Stress MAE (meV/A^3) / (GPa) | Carga DDEC6 MAE (e) |
+|---|---|---|---|---|---|
+| `val` (cleaned) | 18.926 | 23,36 | 117,42 | 4,182 / 0,670 | 0,0430 |
+| `test` (cleaned, SWA) | 18.930 | 23,30 | 117,81 | 4,211 / 0,675 | 0,0432 |
+| `test` (raw official) | 18.952 | 24,82 | 122,65 | 4,439 / 0,711 | 0,0432 |
+
+Para el resto de modelos de la familia (UltraFast-OMol25-100M, UltraFast-NEP89, UniPhys-OMol25-100M, UniPhys-OAM) no se han publicado resultados numericos en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; los modelos tienen entre 3,55 M y 49,63 M de parametros, por lo que el peso en memoria es muy reducido (decenas o centenares de MB segun variante y precision).
-- GPU recomendadas: no disponible; el motor `UltraFast` requiere CUDA y aprovecha cuFFT-PME, y `UniPhys` usa kernels Triton y `bf16+tf32`, lo que implica GPU NVIDIA con soporte de Tensor Cores para el modo acelerado.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de parametros, aunque no se confirma en la informacion proporcionada.
-- Opciones de despliegue: ASE (`VoltaCalculator`), LAMMPS con Kokkos, biblioteca `libvolta_ultrafast.so` y CLI `python -m volta --download --verify`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia por tamano, los modelos de 3,55-49,63 M de parametros ocupan decenas de MB en punto flotante (unos 100-200 MB en fp32 para los mayores), pero no hay medidas oficiales.
+- GPU recomendadas: no disponible en la informacion proporcionada. La ruta UltraFast requiere CUDA (extension `libvolta_ultrafast.so`), y UniPhys emplea Triton, por lo que ambos motores dependen de GPU NVIDIA. No se indica compatibilidad con CPU.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion. Por el tamano del modelo, teoricamente asequible en RTX 4090/3090, pero los requisitos de memoria reales (cutoff 6,5 A, derivadas por atomo y expansion de multipolos) no se han detallado.
+- Opciones de despliegue: integracion ASE mediante `VoltaCalculator` (Python); extension nativa compilada `libvolta_ultrafast.so` con interfaz LAMMPS Kokkos; kernels Triton para UniPhys; se menciona un modo de inferencia rapido v0.5.1 con `precision="bf16+tf32"` y `compile=True`. No se menciona soporte de vLLM, llama.cpp ni Ollama (no procede en un MLIP).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
+No se proporcionan benchmarks de modelos comparables en la informacion disponible. Como referencias de categoria que el propio autor declara como inspiracion o sustrato de datos, pueden citarse:
 
-| Modelo | Parametros | Cutoff / contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VOLTA v0.5.1 (UltraFast/UniPhys) | 3,55 M - 49,63 M | 6,0 - 6,5 A | MIT | Hugging Face (`Jiaao1999/VOLTA`) |
-| Alternativas MLIP comparables | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Categoria | Datos disponibles en esta ficha | Contexto/cutoff | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VOLTA v0.5.1 (esta ficha) | MLIP multiplataforma (UltraFast + UniPhys) | 5 checkpoints, 3,55-49,63 M, MAE segun tabla anterior | 6,0-6,5 A | MIT | Hugging Face (repo `Jiaao1999/VOLTA`) |
+| NEP / runner de MatPES | Potencial de red neuronal | No disponible | No disponible | No disponible | No disponible |
+| MACE-MP / MACE-OMol | MLIP equivariante | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de datos de modelos comparables de la misma categoria (potenciales interatomicos de aprendizaje automatico equivariantes) para establecer una comparativa cuantitativa.
+No se dispone de datos comparativos numericos; cualquier cifra fuera de la tabla de benchmarks anterior no es aportada por la fuente.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto, codigo ni mantiene conversaciones; su uso esta restringido a simulacion atomica y de materiales.
-- No se han publicado resultados de benchmarks en la informacion disponible, por lo que el rendimiento frente a metodos de referencia (DFT, otros MLIP) no esta verificado en esta ficha.
-- La cobertura quimica varia por variante: NEP89 cubre 89 elementos, mientras que las variantes OMol25 estan orientadas a moleculas organicas y OAM a cristales inorganicos.
-- El cutoff de interaccion (6,0-6,5 A) limita la captura de interacciones de largo alcance mas alla de lo que aportan los esquemas PME/LES.
-- La variante `UltraFast` requiere CUDA y una biblioteca nativa (`libvolta_ultrafast.so`), lo que condiciona el despliegue a entornos con GPU NVIDIA y toolchain compatible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria publica.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias explicitas sobre exactitud fisica ni soporte.
-- Los checkpoints `.pt` deben cargarse con `weights_only=True` por seguridad; el manifiesto `manifest.json` contiene los SHA256 para verificacion.
+- Dominio estricto: es un modelo de potenciales interatomicos, no un modelo de lenguaje; no sirve para tareas de texto, codigo o dialogos.
+- Proveedor unico y proyecto reciente: autor individual, repositorio con 0 descargas y 0 likes, creado en diciembre de 2026; no consta soporte corporativo ni hoja de ruta publica.
+- Cobertura quimica limitada: NEP89 y MatPES cubren 89 elementos, pero el cutoff (6,0 A) restringe interacciones de largo alcance (adsorcion, interfases, electrostatica de largo rango se trata via PME/LES solo en UltraFast).
+- Riesgo de extrapolacion: no se reporta error fuera del dominio de entrenamiento; el LLPR (unicamente en modelos UltraFast y MatPES) ayuda a detectarlo, pero no esta activado por defecto en todos.
+- Requisitos de GPU no documentados: aunque el tamano de los pesos es pequeno, la memoria efectiva por sistema (numero de atomos, expansion de multipolos, derivadas analiticas) no se cuantifica.
+- Formato de pesos propietario `.vfp`: exige usar la libreria `volta` del autor; el `.pt` se describe como dict plano pero el esquema no esta especificado de forma publica.
+- Sin idiomas y sin benchmark fuera de MatPES-r2SCAN: las cifras de precision de los modelos moleculares (OMol25) y de NEP89 no estan publicadas.
+- Licencia MIT con Copyright (c) 2026 Jiaao Wang: uso comercial permitido en principio, pero conviene revisar el fichero LICENSE exacto del repositorio antes de integrarlo en produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Jiaao1999/VOLTA
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/Jiaao1999/VOLTA
+- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion proporcionada.

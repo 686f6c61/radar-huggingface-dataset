@@ -2,97 +2,101 @@
 
 ## Resumen
 
-FleetWorker-E4B es un modelo de clasificación especializado desarrollado por ThakiCloud, obtenido mediante un fine-tune LoRA del checkpoint base nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16. Su tarea concreta es la triaje automático de elementos de un tablero de tareas: dado el título de un ítem, el modelo devuelve un objeto JSON compacto con una etiqueta de proyecto (work stream) y una sugerencia de prioridad. Está pensado para ejecutarse en dispositivo (on-device) y para integrarse en flujos de revisión humana, donde una persona confirma la etiqueta propuesta.
+FleetWorker-E4B es un ajuste fino (LoRA) de nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, publicado por ThakiCloud el 27 de octubre de 2026, concebido como un clasificador pequeno para elementos de tableros de tareas. Dado el titulo de un item, el modelo devuelve un objeto JSON con dos campos: la etiqueta de proyecto (work stream) a la que pertenece y una sugerencia de prioridad. El campo util es el proyecto; el campo de prioridad no es fiable y el autor recomienda no utilizarlo.
 
-El modelo cuenta con 7.996.156.490 parámetros totales según los pesos safetensors publicados, con arquitectura derivada de la familia Gemma 4 (tag `gemma4`) y del linaje Nemotron Bolt E4B. Se distribuye en tres formatos: adaptador PEFT en `adapter/`, pesos fusionados en BF16 y tres ficheros GGUF, lo que facilita tanto el ajuste posterior como el despliegue en entornos con recursos limitados. Los idiomas declarados son inglés y coreano.
+El modelo fue entrenado con nombres genericos de work stream en lugar de los nombres internos reales del tablero, de modo que los pesos no contienen nombres internos; segun el autor, esto cuesta aproximadamente 3 puntos de exactitud frente al modelo con nombres internos. La taxonomia cubre 25 etiquetas genericas (por ejemplo `synthetic-data-pipeline`, `legal-decision-models`, `point-of-sale-app`), por lo que debe entenderse como un punto de partida para ajustar al tablero propio y no como un clasificador directo para otra taxonomia. Se publica como adaptador PEFT, checkpoint fusionado en BF16 y tres archivos GGUF, bajo licencia OpenMDW-1.1.
 
-La relevancia actual del modelo radica en su enfoque acotado: en lugar de competir como modelo generalista, se posiciona como un componente especializado dentro de una familia de tres especialistas (MetisRCA-E4B, FleetWorker-E4B y KO-VoicePersona-E4B) que comparten base, licencia y estructura de ficheros. La etiqueta de proyecto es la salida útil; el campo de prioridad no es fiable y el propio autor advierte de que no debe mostrarse como urgencia ni escribirse automáticamente en el tablero.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Gemma 4 / Nemotron Bolt E4B (fine-tune LoRA) |
-| Parámetros totales | 7.996.156.490 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer causal (modelo base Nemotron 3.5 Bolt E4B; etiquetas del repo: gemma4, nemotron) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que el modelo sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (pesos fusionados) y tres ficheros GGUF (cuantizaciones concretas no especificadas) |
-| Idiomas soportados | inglés (en), coreano (ko) |
-| Licencia | OpenMDW-1.1 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | safetensors (adaptador PEFT y BF16 fusionado), GGUF |
+| Tipos de cuantizacion | no disponible (se publican tres archivos GGUF, sin detallar tipos; el repo incluye la etiqueta `imatrix`) |
+| Idiomas soportados | en, ko |
+| Licencia | OpenMDW-1.1 (campo `license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | safetensors (adaptador PEFT en `adapter/` y BF16 fusionado) y GGUF |
+| Modelo base | nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 |
+| Pipeline | text-generation |
+| Tamano del repo | 35.7 GB |
+| Descargas | 2020 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, un checkpoint de la familia Bolt E4B construido sobre arquitectura Gemma 4 según los tags del repositorio. Sobre esa base se aplicó un fine-tune mediante LoRA, cuyo adaptador se publica en el subdirectorio `adapter/`, junto con una versión fusionada en BF16 y tres ficheros GGUF. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+FleetWorker-E4B es un fine-tune con LoRA sobre el checkpoint BF16 nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16. El uso previsto es clasificacion de elementos de tablero de tareas con generacion de JSON restringido a una lista de etiquetas proporcionada en el prompt de sistema. El prompt de sistema enumera las etiquetas de proyecto y las prioridades permitidas; el mensaje de usuario contiene el titulo del item (en coreano o ingles) y el modelo responde con exactamente un objeto JSON compacto con las claves `project` y `priority`, admitiendo tambien los valores `other` y `unknown` para el proyecto.
 
-Una decisión técnica destacable es que el modelo se entrenó con nombres descriptivos y genéricos de work streams en lugar de los nombres internos de proyecto del tablero original, de modo que ningún nombre interno queda en los pesos. El autor cuantifica el coste de esta sustitución en unos 3 puntos de precisión de proyecto frente al modelo con nombres internos. La taxonomía de salida son 25 etiquetas genéricas (por ejemplo `synthetic-data-pipeline`, `legal-decision-models`, `point-of-sale-app`), listadas en `inference_example.py`, y el modelo solo puede emitir etiquetas de esa lista, además de `other` y `unknown`. El prompt utiliza la plantilla de chat del checkpoint base con el modo de pensamiento desactivado (`enable_thinking=False`).
+La plantilla de chat es la del checkpoint base, con el modo de razonamiento desactivado (`enable_thinking=False`). No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Como innovacion practica destacable, el autor entrenó el modelo con nombres descriptivos y genericos de work stream en lugar de los nombres internos del tablero, lo que evita filtrar informacion confidencial en los pesos a cambio de unos 3 puntos de exactitud.
 
 ## Capacidades
 
-- Clasificación de elementos de tablero de tareas: dado un título en inglés o coreano, emite una etiqueta de proyecto de una taxonomía cerrada de 25 nombres genéricos de work stream.
-- Salida estructurada en JSON compacto con las claves `project` y `priority`, sin texto adicional.
-- Abstención controlada: puede devolver `other` o `unknown` cuando el título no permite determinar el proyecto.
-- Sugerencia de prioridad (P0–P3) incluida en la misma respuesta, aunque el autor la señala como no fiable.
-- Soporte de coreano e inglés en la entrada, según los idiomas declarados.
-- Capacidad de servir como punto de partida para un fine-tune propio sobre otra taxonomía de tablero.
-- No se declaran capacidades de tool calling, razonamiento multi-paso, visión ni audio en la información disponible.
+- Generacion de texto en modo JSON restringido: emite un unico objeto compacto `{"project":..., "priority":...}` sin texto adicional.
+- Clasificacion de titulos de tareas en una taxonomia cerrada de 25 etiquetas genericas de work stream, con opcion de `other` y `unknown`.
+- Comprension de titulos en ingles y coreano.
+- Sugerencia de prioridad entre P0, P1, P2 y P3 (no fiable fuera de items explicitamente priorizados: responde P0 en 120 de 151 items sin prioridad asignada).
+- No soporta tool calling, agentes multi-paso, vision ni audio segun la informacion disponible.
+- El prompt de sistema es configurable, por lo que la lista de etiquetas puede sustituirse al reajustar el modelo.
 
 ## Casos de uso
 
-- Triaje de bandeja de entrada de tareas: el modelo recibe el título de cada ítem nuevo y propone un work stream, de modo que el equipo puede preclasificar la bandeja antes de la revisión humana y reducir el tiempo de asignación manual.
-- Sugerencia de etiqueta con confirmación humana: integrado en un formulario de creación de tareas, el modelo rellena el campo de proyecto y la persona lo valida o corrige; encaja porque su salida es un JSON de una sola etiqueta y el autor lo diseña explícitamente para revisión humana.
-- Punto de partida para una taxonomía propia: al publicarse el adaptador PEFT, un equipo puede reentrenar sobre los nombres de proyecto de su propio tablero partiendo de este fine-tune en lugar de desde la base, aprovechando el formato de prompt y salida ya resuelto.
-- Despliegue en dispositivo con GGUF: los tres ficheros GGUF permiten ejecutar el modelo en entornos locales o de borde con llama.cpp u Ollama, útil para clasificar tareas sin enviar títulos a un servicio externo.
-- Enrutamiento interno de incidencias y peticiones: en un sistema de gestión de trabajo, el campo `project` puede alimentar reglas de asignación automática a colas o responsables, siempre con confirmación posterior.
-- Investigación sobre especialización de modelos pequeños: sirve como referencia metodológica para estudiar cómo un fine-tune LoRA sobre una base de ~8B parámetros se especializa en una tarea de clasificación cerrada con abstención.
-- Evaluación de robustez de clasificadores cerrados: el par de conjuntos held-out internos (206 y 594 ítems) permite reproducir y comparar el comportamiento del modelo en una taxonomía distinta de la original.
+- Etiquetado asistido de tableros de tareas: dado el titulo de un item nuevo, el modelo propone la etiqueta de proyecto y una persona la confirma; es adecuado por su formato de salida JSON estricto y su tamano reducido para ejecucion on-device.
+- Pre-clasificacion de bandejas de entrada: ordenar un lote de items por work stream antes de la revision humana, reduciendo el tiempo de triaje manual.
+- Enrutado preliminar de incidencias internas: asignar un work stream a tickets recien creados en herramientas propias de gestion de trabajo, usando solo el campo `project`.
+- Base para fine-tuning propio: partir del adaptador LoRA o del modelo fusionado para entrenar una taxonomia especifica de tablero, sustituyendo la lista de etiquetas del prompt por la lista interna.
+- Clasificacion por lotes en entorno local o de borde: el modelo es pequeno y se distribuye tambien en GGUF, por lo que puede ejecutarse sin GPU en portatiles o servidores modestos.
+- Normalizacion de titulos de tareas en ingles y coreano: unificacion de la redaccion de items de un tablero bilingue antes de un analisis posterior.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente):
+Datos declarados por el autor en el model-index de la model card (no verificados por terceros):
 
-| Tarea | Conjunto de evaluación | Métrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Etiquetado de proyecto en tablero de tareas | Conjunto held-out independiente (206 ítems, interno), split `test_indep` | Project accuracy | 0,5291 |
-| Etiquetado de proyecto en tablero de tareas | Conjunto held-out mayor (594 ítems, interno) | Project accuracy | 0,5892 |
+| Task-board project labelling | Independent held-out set (206 items, interno, split `test_indep`) | Project accuracy | 0.5291 |
+| Task-board project labelling | Larger held-out test set (594 items, interno) | Project accuracy | 0.5892 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 7.996.156.490 parámetros, los pesos en BF16 ocupan aproximadamente 16 GB, y las cuantizaciones GGUF publicadas reducen esa cifra (los tamaños exactos por fichero no se detallan).
-- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU con 16 GB o más en BF16 (por ejemplo A100, H100 o RTX 4090) es el escenario natural, y las variantes GGUF permiten bajar de ese umbral.
-- Cabe en GPU de consumo: previsiblemente sí con las cuantizaciones GGUF; el tamaño del repositorio es de 35,7 GB e incluye adaptador, BF16 fusionado y tres GGUF.
-- Opciones de despliegue: transformers con PEFT para el adaptador, llama.cpp u Ollama para los ficheros GGUF; el autor no menciona vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. El autor no publica tamanos de parametros ni cifras de VRAM. El repo ocupa 35.7 GB, pero incluye adaptador, modelo fusionado y tres GGUF, por lo que no permite inferir la VRAM de inferencia.
+- GPU recomendadas: no disponibles; la ficha del autor enfatiza el uso on-device, lo que sugiere ejecucion en CPU o GPU de consumo, aunque sin datos concretos.
+- Compatibilidad con GPU de consumo: no determinada en la informacion disponible.
+- Opciones de despliegue: Transformers + PEFT (codigo de ejemplo incluido en la model card), llama.cpp u otros motores compatibles con GGUF (no confirmado en la fuente), endpoints compatibles (etiqueta `endpoints_compatible`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Qué hace | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FleetWorker-E4B (este modelo) | Título de ítem de tablero → etiqueta de work stream, con prioridad sugerida | en, ko | OpenMDW-1.1 | Hugging Face, adaptador PEFT, BF16 y GGUF |
-| MetisRCA-E4B | Causa raíz de incidentes a partir de candidatos de runbook y observaciones, o abstención | en | OpenMDW-1.1 | Hugging Face, misma estructura de ficheros |
-| KO-VoicePersona-E4B | Respuestas de persona hablada en coreano y tool calls (preview de investigación) | ko | OpenMDW-1.1 | Hugging Face, misma estructura de ficheros |
+Del mismo autor y con el mismo modelo base:
 
-Los tres comparten la base nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, la licencia OpenMDW-1.1 y el mismo diseño de ficheros (adaptador PEFT en `adapter/`, BF16 fusionado y tres GGUF). No se dispone de datos de benchmarks comparativos entre ellos en la información proporcionada.
+| Modelo | Funcion | Idioma | Uso recomendado |
+|---|---|---|---|
+| MetisRCA-E4B | Causa raiz de incidentes a partir de runbook y observaciones, o absteccion | en | Seleccion de evidencia y absteccion en bucles de diagnostico de incidentes |
+| FleetWorker-E4B (este modelo) | Titulo de item de tablero -> etiqueta de work stream | en, ko | Sugerir etiqueta de proyecto para items nuevos, con confirmacion humana |
+| KO-VoicePersona-E4B | Respuestas y tool calls de persona hablada en coreano (preview de investigacion) | ko | Investigacion sobre capa de persona hablada tras ASR y TTS propios |
+
+Los tres comparten el modelo base, la licencia OpenMDW-1.1 y la misma estructura de archivos. No se han publicado comparativas con modelos de terceros en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El campo `priority` no es fiable: en ítems cuya prioridad nunca se fijó, el modelo responde P0 en 120 de 151 casos (aproximadamente 8 de cada 10). No debe mostrarse como urgencia ni escribirse automáticamente en el tablero.
-- La precisión de proyecto es moderada: 0,5291 y 0,5892 en los dos conjuntos held-out internos, valores que reflejan el coste de sustituir los nombres internos por nombres genéricos (unos 3 puntos según el autor).
-- La taxonomía está cerrada a 25 etiquetas genéricas más `other` y `unknown`; el modelo no puede emitir etiquetas fuera de esa lista, por lo que no es un sustituto directo para otra taxonomía sin reentrenamiento.
-- Solo se declaran inglés y coreano; no hay soporte documentado de otros idiomas.
-- Los conjuntos de evaluación son internos y los resultados no están verificados de forma independiente.
-- Licencia OpenMDW-1.1: conviene revisar sus términos antes de un uso comercial, ya que la model card la etiqueta como `other` y enlaza al texto de la licencia.
-- Riesgo de alucinación en el sentido de asignar una etiqueta plausible pero incorrecta cuando el título es ambiguo; el modelo mitiga parcialmente con `other` y `unknown`, pero no garantiza la abstención correcta.
-- No se documentan sesgos conocidos ni el número de tokens de entrenamiento, lo que limita la evaluación de su comportamiento fuera de la distribución del tablero original.
+- El campo `priority` no es fiable: en 151 items sin prioridad asignada, el modelo responde P0 en 120 de ellos. No debe mostrarse como urgencia ni escribirse automaticamente en el tablero.
+- La taxonomia es cerrada: solo emite las 25 etiquetas genericas indicadas en el prompt, `other` o `unknown`. No sirve como clasificador directo para una taxonomia de tablero distinta.
+- Exactitud moderada: 0.5291 en el conjunto independiente de 206 items y 0.5892 en el conjunto de 594 items, sobre datos internos no publicados.
+- El entrenamiento con nombres genericos de work stream reduce alrededor de 3 puntos la exactitud frente al modelo con nombres internos.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Riesgo de alucinacion: acotado en el campo `project` por la lista de etiquetas permitida; puede ser mayor si el prompt de sistema no restringe las etiquetas.
+- Idiomas: solo en y ko; comportamiento en castellano no documentado.
+- Licencia: OpenMDW-1.1; revisar los terminos del documento antes de uso comercial.
+- En produccion: usar solo el campo `project` y mantener siempre revision humana de la etiqueta sugerida.
+- Datos de benchmarks declarados como no verificados por el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThakiCloud/FleetWorker-E4B
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Colección de la familia: https://huggingface.co/collections/ThakiCloud/thakicloud-bolt-e4b-specialists-6ade97db98b0258cb49447a0
-- MetisRCA-E4B: https://huggingface.co/ThakiCloud/MetisRCA-E4B
-- KO-VoicePersona-E4B: https://huggingface.co/ThakiCloud/KO-VoicePersona-E4B
+- Model card en coreano: https://huggingface.co/ThakiCloud/FleetWorker-E4B/blob/main/MODEL_CARD.ko.md
+- Modelo hermano MetisRCA-E4B: https://huggingface.co/ThakiCloud/MetisRCA-E4B
+- Modelo hermano KO-VoicePersona-E4B: https://huggingface.co/ThakiCloud/KO-VoicePersona-E4B
+- Coleccion ThakiCloud Bolt E4B Specialists: https://huggingface.co/collections/ThakiCloud/thakicloud-bolt-e4b-specialists-6ade97db98b0258cb49447a0
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Tarjeta en coreano: https://huggingface.co/ThakiCloud/FleetWorker-E4B/blob/main/MODEL_CARD.ko.md

@@ -2,83 +2,91 @@
 
 ## Resumen
 
-Villanova2-15B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por VillanovaAI, una organizacion centrada en modelos abiertos de raiz europea. Con 15.496.409.024 parametros totales y una arquitectura derivada de la familia Qwen3 Next (etiqueta `qwen3_next`), el modelo se posiciona como una alternativa de tamano medio con activacion dispersa, orientada a generacion de texto, conversacion y uso de herramientas (tool calling). Su licencia Apache 2.0 y su publicacion como fine-tune de un modelo base propio lo hacen atractivo para despliegues comerciales sin las restricciones habituales de otros modelos abiertos.
+Villanova2-15B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) dispersa con ajuste de instrucciones, desarrollado por VillanovaAI. Se presenta como el modelo europeo de pesos y datos abiertos mas capaz de su escala, con soporte para cinco idiomas (ingles, italiano, aleman, espanol y frances) y una ventana de contexto de 131.072 tokens. Su relevancia radica en combinar un coste de inferencia bajo (3,94B de parametros activos sobre 15,5B totales) con un contexto muy largo y un entrenamiento documentado fuente por fuente.
 
-El modelo llega con soporte declarado para cinco idiomas (ingles, italiano, aleman, espanol y frances) segun las etiquetas del repositorio, lo que refuerza su enfoque europeo y multilingue. Incluye etiquetas de compatibilidad con endpoints y capacidades de conversacion, ademas de referencias a dos articulos en arXiv (2610.22086 y 2610.37058) que, presumiblemente, documentan el entrenamiento y la evaluacion del modelo, aunque su contenido no esta disponible en la informacion proporcionada.
+El modelo parte de un backbone hibrido de tipo Qwen3-Next, con 28 capas: 21 capas Gated DeltaNet de estado fijo y 7 capas de atencion completa. Esta arquitectura reduce drasticamente el coste de memoria en conversaciones largas, ya que solo 7 de las 28 capas mantienen cache KV. El modelo base se preentreno desde cero sobre 4,7 billones de tokens y esta disponible bajo licencia Apache 2.0, tanto en pesos como en documentacion de datos.
 
-La relevancia actual de Villanova2-15B-A3B radica en su combinacion de arquitectura MoE eficiente, licencia permisiva y soporte multilingue europeo, en un momento en el que los equipos buscan alternativas abiertas a los modelos propietarios para tareas de agentes y tool calling. El acceso esta restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones en la plataforma antes de descargar los pesos.
+Incluye modo de razonamiento (thinking) activable mediante la plantilla de chat, soporte de tool calling y una version cuantizada en GGUF para inferencia en el borde. Los metadatos del Hub muestran 15.496.409.024 parametros totales y un tamano de repositorio de 31,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en Qwen3 Next (etiqueta `qwen3_next`) |
-| Parametros totales | 15.496.409.024 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; se desconoce si hay GGUF oficial) |
-| Idiomas soportados | Ingles, italiano, aleman, espanol, frances (segun etiquetas del repositorio) |
+| Arquitectura | MoE dispersa de decodificador, backbone hibrido Qwen3-Next (21 capas Gated DeltaNet + 7 capas de atencion completa) |
+| Parametros totales | 15.496.409.024 (15,496B) |
+| Parametros activos | 3.935.858.624 (3,936B) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | No disponible en la model card principal; existe version GGUF (Q8_0 citado como ejemplo) |
+| Idiomas soportados | Ingles, italiano, aleman, espanol y frances (soporte parcial fuera de estos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (libreria transformers); GGUF en el repositorio Villanova2-15B-A3B-GGUF |
+| Capas / tamano oculto | 28 / 2.560 |
+| Expertos | 64 enrutados (top-8) + 1 compartido |
+| Modos | Thinking off / thinking on, seleccionados por la plantilla de chat |
+| Tool calling | Si, herramientas declaradas en el turno de sistema; llamadas emitidas como bloques tool_call |
 
 ## Arquitectura y entrenamiento
 
-Villanova2-15B-A3B emplea una arquitectura de mezcla de expertos (MoE) heredada de la familia Qwen3 Next, segun la etiqueta `qwen3_next` del repositorio. Esto implica un transformer con capas MoE en las que solo se activa un subconjunto de expertos por token, lo que reduce el coste computacional en inferencia respecto a un modelo denso del mismo tamano total. El numero de parametros activos por token no se especifica en la informacion disponible, aunque el sufijo "A3B" del nombre sugiere del orden de 3.000 millones de parametros activos, si bien este dato no esta confirmado en la ficha oficial.
+El modelo emplea una arquitectura hibrida Qwen3-Next: 28 capas en total, de las cuales 21 son Gated DeltaNet con estado de tamano fijo y 7 son capas de atencion completa. Solo estas 7 capas mantienen cache KV, lo que reduce la memoria necesaria en conversaciones largas comparado con un transformer denso de parametros equivalentes. La capa MoE dispone de 64 expertos enrutados con top-8 activacion mas un experto compartido, con un ancho de experto de 960 (dato relevante para el backend MoE de vLLM en GPUs Blackwell).
 
-El modelo es un fine-tune del checkpoint base VillanovaAI/Villanova2-15B-A3B-Base, orientado a conversacion y tool calling. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Los dos articulos en arXiv referenciados (2610.22086 y 2610.37058) probablemente contienen estos detalles, pero su contenido no esta accesible en la informacion proporcionada.
+El modelo base se preentreno desde cero sobre 4,7 billones de tokens, segun declara el autor. Los datos de entrenamiento estan documentados fuente por fuente, cada conjunto de datos bajo sus propios terminos, y segun la model card no se incluyen salidas de modelos propietarios en los datos de entrenamiento. No se especifica en la informacion disponible si se emplearon tecnicas de RLHF o DPO durante el ajuste de instrucciones, ni la composicion detallada del dataset. El ajuste de instrucciones soporta dos modos seleccionables por plantilla (thinking on/off); en modo thinking el modelo genera su razonamiento en un bloque delimitado por etiquetas think antes de la respuesta, y la plantilla elimina el razonamiento de turnos anteriores del contexto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en cinco idiomas: ingles, italiano, aleman, espanol y frances.
-- Soporte de tool calling / function calling, segun las etiquetas del repositorio.
-- Orientado a casos de uso conversacionales y de agentes, con etiquetas `chat`, `conversational` y `tool-calling`.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que facilita su despliegue en infraestructuras compatibles con la API de transformers.
-- Capacidades de razonamiento y codigo: no confirmadas explicitamente en la informacion disponible.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto multilingue en ingles, italiano, aleman, espanol y frances, orientada a chat y asistencia conversacional.
+- Seguimiento de instrucciones y generacion de salida estructurada y con formato.
+- Tool calling y function calling: las herramientas se declaran en el turno de sistema como JSON y el modelo responde con bloques tool_call; los resultados se devuelven como bloques tool_response.
+- Modo de razonamiento activable (thinking on) y modo directo (thinking off), controlado mediante la plantilla de chat o con etiquetas de control en el prompt de sistema.
+- Razonamiento matematico desde nivel escolar hasta estilo de competicion.
+- Ventana de contexto larga (131.072 tokens) con coste de memoria reducido por la arquitectura hibrida.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en espanol, frances, italiano, aleman e ingles, lo que lo hace adecuado para empresas europeas con clientela multilingue. Su soporte de tool calling permite integrarlo con sistemas de ticketing o CRM.
-- Agentes de automatizacion con tool calling: al estar etiquetado como `tool-calling`, puede emplearse en pipelines de agentes que necesiten invocar APIs, consultar bases de datos o ejecutar acciones estructuradas en varios pasos.
-- Asistentes internos para equipos multilingues: su cobertura de cinco idiomas europeos permite desplegar un unico modelo para asistencia documental o resumen de reuniones en distintos paises sin necesidad de multiples modelos.
-- Generacion de codigo asistida en entornos de desarrollo: aunque no hay benchmarks publicados, el modelo puede integrarse en asistentes de codigo dentro de IDE o pipelines de CI/CD mediante tool calling para consultar documentacion o ejecutar tests.
-- Procesamiento de documentacion tecnica y legal en varios idiomas: su licencia Apache 2.0 permite su uso comercial en la extraccion y resumen de documentos en entornos regulados, sin las restricciones de licencias no comerciales.
-- Chatbots de soporte en productos SaaS: el modelo puede desplegarse detras de una API compatible con transformers y endpoints, gestionando conversaciones con contexto conversacional y derivando a herramientas externas cuando sea necesario.
-- Prototipado rapido de aplicaciones de IA generativa: al ser un MoE de 15B totales con pesos en safetensors y licencia permisiva, es una opcion viable para equipos que quieran experimentar con un modelo abierto europeo sin comprometerse con licencias restrictivas.
+- Asistentes y chat multilingue en el mercado europeo: el modelo cubre EN, IT, DE, ES y FR en un unico artefacto, lo que permite un unico despliegue para atencion al cliente en varios paises sin modelos separados por idioma.
+- Atencion al cliente automatizada con conversaciones multi-turno: la ventana de 131.072 tokens y la cache KV limitada a 7 capas permiten mantener historiales largos sin disparar el consumo de memoria.
+- Integracion en pipelines con tool calling: el formato de llamadas a herramientas y respuestas permite conectar el modelo a APIs internas (consultas de estado, busquedas, operaciones) en flujos tipo agente.
+- Generacion de salida estructurada: util para extraccion de datos, clasificacion con formato fijo y transformacion de documentos en entornos donde se requiere una salida parseable.
+- Tutoria y asistencia matematica de nivel escolar y de competicion: el modelo esta orientado a este rango de problemas y puede combinarse con el modo thinking para trazar razonamientos paso a paso.
+- Inferencia en el borde o entornos con recursos limitados: la version GGUF (por ejemplo Q8_0 con llama.cpp) permite ejecutar el modelo fuera de servidores con GPU dedicada.
+- Resumen y analisis de documentos largos: los 131.072 tokens de contexto admiten documentos extensos en una sola pasada, con menor coste de mecanismo de atencion gracias a las capas DeltaNet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks detallados en la informacion proporcionada. La model card afirma que el modelo compite con modelos cinco veces mayores, como Apertus-v1.5-70B y Kolibri-1 (78B, solo aleman e ingles), pero no se incluyen cifras de MMLU, HumanEval, GSM8K ni de otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 15.500 millones de parametros en precision FP16 requiere aproximadamente 31 GB de VRAM solo para los pesos, lo que coincide con el tamano del repositorio (31,0 GB). En cuantizacion de 8 bits, la huella se reduciria a unos 15-16 GB; en 4 bits, a unos 8-9 GB, aunque no se confirma la disponibilidad de pesos cuantizados oficiales.
-- GPU recomendadas: para FP16, se necesitan GPUs con 40 GB o mas de VRAM (A100 40GB, A100 80GB, H100). Para cuantizaciones de 8 o 4 bits, podria caber en RTX 4090 (24 GB) o RTX 3090 (24 GB), siempre que existan pesos cuantizados compatibles.
-- Cabe en consumer GPU: probablemente en RTX 4090 o RTX 3090 si se dispone de cuantizacion de 4 u 8 bits, aunque no se confirma la existencia de pesos GGUF oficiales.
-- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia, un modelo de 15,5B parametros en bfloat16 ocupa del orden de 31 GB de pesos; con la cuantizacion GGUF Q8_0 el peso seria aproximadamente la mitad. Solo 7 de las 28 capas mantienen cache KV, lo que reduce el coste de contexto largo.
+- GPUs recomendadas: no se especifica una lista oficial. La model card menciona NVIDIA Blackwell (B200, GB200) y la necesidad de emplear `--moe-backend triton` en vLLM para ese hardware, dado que el ancho de experto (960) no es multiplo de 128 y los kernels FlashInfer por defecto fallan al arrancar.
+- GPU de consumo: no disponible de forma explicita. Un modelo de 15,5B en cuantizaciones GGUF de baja precision puede caber en GPUs consumer de gama alta con suficiente VRAM, pero no se proporcionan cifras verificadas en la informacion disponible.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM` con `device_map="auto"` y `dtype=torch.bfloat16`), vLLM (`vllm serve` con `--max-model-len 131072` y `--moe-backend triton`) y llama.cpp mediante el repositorio GGUF (`llama cli -hf ...`).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Villanova2-15B-A3B | 15.496.409.024 | no disponible | Apache 2.0 | Hugging Face (gated) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables de la misma categoria en la informacion proporcionada, por lo que no es posible establecer una comparativa detallada con parametros, contexto, rendimiento y disponibilidad.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Villanova2-15B-A3B | 15,496B totales / 3,936B activos | 131.072 | Afirmado competitivo frente a modelos 5x mayores; cifras no publicadas en la informacion disponible | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Apertus-v1.5-70B | 70B (segun model card, no detallado) | No disponible | Referido como comparable por el autor; cifras no disponibles | No disponible | No disponible |
+| Kolibri-1 | 78B (segun model card) | No disponible | Referido como comparable por el autor; solo aleman e ingles | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede ralentizar la adopcion en produccion.
-- Sesgos conocidos: no se documentan en la informacion disponible; como todo modelo entrenado con datos web, es probable que herede sesgos de sus datos de entrenamiento, pero no hay confirmacion oficial.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; se recomienda validacion humana en aplicaciones criticas.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible y los idiomas soportados se limitan a cinco (ingles, italiano, aleman, espanol y frances), sin confirmacion de cobertura mas alla de estos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero es recomendable revisar los terminos del modelo base y de los articulos asociados.
-- Caveats para produccion: al no haber benchmarks publicados ni datos de rendimiento, se recomienda realizar una evaluacion propia antes de desplegarlo en entornos de produccion. La ausencia de confirmacion sobre pesos cuantizados oficiales limita las opciones de despliegue en hardware de consumo.
+- Sesgos conocidos: no se detallan sesgos especificos en la informacion disponible; como en cualquier modelo preentrenado sobre datos web, cabe esperar sesgos heredados de los datos de entrenamiento.
+- Riesgo de alucinacion: la model card indica explicitamente que las respuestas factuales sin recuperacion (RAG) no son un buen encaje sin trabajo adicional.
+- Restricciones de uso: el modelo no esta recomendado para decisiones criticas o de alto riesgo sin revision humana.
+- Programacion: no es adecuado para programacion competitiva ni generacion de codigo multi-paso compleja sin trabajo adicional.
+- Idiomas: el soporte oficial se limita a EN, IT, DE, ES y FR; fuera de estos el soporte es solo parcial.
+- Licencia: Apache 2.0 permite uso comercial, pero cada conjunto de datos de entrenamiento queda bajo sus propios terminos, segun la model card.
+- Nota tecnica de despliegue: en GPUs Blackwell es necesario forzar el backend Triton en vLLM por el tamano de experto de 960 (no multiplo de 128); de lo contrario el servidor no arranca.
+- Plantilla de chat: el modo thinking esta activado por defecto; si no se desactiva con `enable_thinking=False` o las etiquetas de control, el modelo genera razonamiento antes de la respuesta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B
+- Hugging Face del modelo: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B
 - Modelo base: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-Base
-- Articulo arXiv 2610.22086: https://arxiv.org/abs/2610.22086
-- Articulo arXiv 2610.37058: https://arxiv.org/abs/2610.37058
+- Version cuantizada GGUF: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-GGUF
+- Informe tecnico: https://arxiv.org/abs/2612.35911
+- Referencias adicionales citadas en los tags: arxiv:2610.22086, arxiv:2610.37058 (sin descripcion en la informacion disponible)
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Espacio del autor: https://huggingface.co/spaces/VillanovaAI/README

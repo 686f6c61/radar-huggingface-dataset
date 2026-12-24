@@ -2,49 +2,51 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-150-comfyui-workflows no es un modelo de IA en sentido estricto, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados por el creador de contenido AI-KSK como material complementario del episodio 150 de su serie de tutoriales. El repositorio contiene dos archivos JSON que orquestan los nodos de ComfyUI necesarios para ejecutar tareas de generación y extensión de vídeo con el modelo Wan 2.2 y el complemento SVI 2.0 Pro. No incluye pesos de modelo, tokenizador ni configuración de inferencia propia: solo la topología de nodos y los parámetros que el usuario debe conectar a un entorno ComfyUI con los modelos correspondientes ya instalados.
+`AI-KSK/ksk-video-150-comfyui-workflows` no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) para ComfyUI que implementan generación de vídeo a partir de imagen (image-to-video) y extensión de vídeo mediante bucles de continuación sobre el modelo Wan 2.2 I2V A14B y el LoRA SVI 2.0 Pro. Lo publica el usuario AI-KSK como episodio 150 de su serie, con licencia Apache 2.0 y etiquetas en inglés y chino.
 
-El interés del repositorio es práctico y docente: ilustra dos patrones de uso concretos sobre Wan 2.2, un modelo de generación de vídeo de código abierto desarrollado por Alibaba. El primero es un bucle de imagen a vídeo (image-to-video loop) que permite continuar un fotograma estático generando movimiento; el segundo es un bucle de extensión de vídeo (video extension loop) que codifica una ventana final del clip existente y utiliza el último fotograma como ancla para empalmar nuevos segmentos con continuidad. La model card menciona un ajuste concreto: en el ejemplo de la cima de la montaña, pasar el recuento de latentes de movimiento de 0 a 1 suaviza la unión entre segmentos.
+El problema que resuelve es concreto: Wan 2.2 I2V A14B genera clips de longitud limitada (81 fotogramas por fragmento) y se detiene. Los dos grafos incluidos encadenan fragmentos sucesivos anclando cada uno en el último fotograma del anterior, de modo que el plano continúa en lugar de cortarse. El repositorio no redistribuye pesos: los grafos referencian ficheros de terceros por nombre (checkpoints HIGH/LOW en fp8, LoRAs SVI Pro, LoRAs de destilación LightX2V y de atención Pusa, VAE y codificador de texto umt5-xxl).
 
-Por tanto, esta ficha debe leerse como la descripción de un paquete de workflows de referencia y no como la de un modelo entrenado. Los datos de arquitectura, parámetros, contexto, licencia o benchmarks del modelo subyacente (Wan 2.2) no se proporcionan en la información disponible y se marcan como tales. La relevancia actual del repositorio radica en que documenta una técnica de continuidad de vídeo (looping con anclaje de fotograma final) que es difícil de configurar desde cero en ComfyUI y que el autor publica con enlaces a réplicas en ModelScope y Civitai.
+Es relevante para quien ya trabaja con Wan 2.2 en ComfyUI y necesita planos largos sin reentrenar nada: la continuación se consigue por condicionamiento del sampler (embeddings SVI Pro) más una pila de LoRAs emparejados HIGH/LOW, no por un modelo nuevo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene workflows JSON para ComfyUI, no pesos de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (depende de los modelos que el usuario cargue en ComfyUI) |
-| Idiomas soportados | no disponible (los workflows y la documentación están en inglés y chino) |
-| Licencia | no disponible |
-| Formato de pesos | no aplica; los artefactos son archivos `.json` de workflow de ComfyUI |
+| Arquitectura | No es un modelo propio: grafos de ComfyUI sobre Wan 2.2 I2V A14B (difusión de vídeo con dos expertos, ruido alto y ruido bajo) más LoRA SVI 2.0 Pro |
+| Parametros totales | No disponible (el repositorio no incluye pesos; el modelo base referenciado es Wan 2.2 I2V A14B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica; ventana de generación de 81 fotogramas por fragmento |
+| Tipos de cuantizacion | Los grafos referencian checkpoints fp8 (e4m3fn escalado) y LoRAs en fp16 y bf16; no se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés (en) y chino (zh), según las etiquetas de la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No aplica al repositorio (solo JSON de workflows); los pesos referenciados son safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado, sino dos grafos de nodos exportados desde ComfyUI. El primer workflow, `Wan.2.2.SVI.Pro.图生视频循环.json`, implementa un bucle de imagen a vídeo: toma una imagen de entrada, la procesa con el modelo Wan 2.2 y el complemento SVI 2.0 Pro y genera un clip que puede realimentarse para producir continuaciones. El segundo, `Wan.2.2.SVI.Pro.视频延长循环.json`, implementa la extensión de vídeo: codifica una ventana final del clip de entrada y usa el último fotograma como ancla para que el segmento nuevo empalme con el anterior. La model card indica que el ajuste del recuento de latentes de movimiento (de 0 a 1) en el ejemplo de la cima de la montaña suaviza la unión entre segmentos, lo que sugiere que ese parámetro controla la cantidad de información de movimiento inyectada en la transición.
+El repositorio no entrena ningún modelo. Los dos grafos JSON se construyen con nodos de `ComfyUI-WanVideoWrapper`: `WanVideoSamplerv2`, `WanVideoSchedulerv2` (familia de planificador `er_sde`), `WanVideoLoraSelect` (nueve selectores, correspondientes a los pares HIGH/LOW más los aceleradores), `WanVideoSetLoRAs`, `WanVideoSetBlockSwap`, `WanVideoTextEncode` y `WanVideoSVIProEmbeds`, con 81 fotogramas por fragmento. El ensamblado y la codificación del vídeo se hacen con `VHS_VideoCombine` (H.264, `yuv420p`, CRF 19), y los nodos `GetNode`/`SetNode` actúan como puentes inalámbricos entre la sección de carga y la de muestreo.
 
-No se dispone de información sobre el entrenamiento de Wan 2.2 ni de SVI 2.0 Pro en los datos proporcionados: no se indica número de tokens, composición del dataset, uso de RLHF/DPO ni innovaciones de atención. Tampoco se documenta si los workflows emplean decodificación especulativa, atención lineal u otras técnicas. Cualquier afirmación sobre estos puntos sería especulativa y se omite.
+El modelo base Wan 2.2 I2V A14B es un modelo de difusión de vídeo de dos expertos: un experto de ruido alto propone la estructura y uno de ruido bajo la refina. Ambos se cargan por separado, por lo que cada LoRA del repositorio existe como par HIGH/LOW; aplicar solo una mitad produce una continuación rota o demasiado blanda. SVI 2.0 Pro añade el comportamiento de continuación mediante pesos LoRA (rango 128 en fp16) más un nodo de embeddings (`WanVideoSVIProEmbeds`): no reentrena el modelo, sino que condiciona el sampler existente sobre el fragmento anterior. Los grafos incluyen además LoRAs de destilación por pasos (LightX2V, 4 pasos) y de atención (Pusa) que se pueden activar para intercambiar calidad por velocidad.
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen estática (image-to-video) mediante el workflow de bucle de imagen a vídeo.
-- Extensión de vídeo existente (video extension) con anclaje del último fotograma para mantener la continuidad visual.
-- Encadenamiento iterativo de segmentos (looping) para producir clips de duración arbitraria a partir de una semilla.
-- Control del suavizado de transiciones mediante el recuento de latentes de movimiento (valor 1 en el ejemplo documentado).
-- Ejecución dentro de ComfyUI, lo que permite combinar los nodos con otros modelos y preprocesados del ecosistema.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo, visión, audio ni modo de razonamiento, porque el repositorio no es un modelo de lenguaje.
+- Generación de vídeo a partir de una sola imagen (ruta still-to-loop): genera el primer fragmento y vuelve a entrar en el sampler usando el último fotograma como nuevo ancla.
+- Extensión de vídeo existente (ruta footage-extension): codifica una ventana final del vídeo de entrada, toma su último fotograma como ancla y continúa desde ahí.
+- Fragmentación en bloques de 81 fotogramas con embeddings SVI Pro, concatenados en un único MP4 por `VHS_VideoCombine`.
+- Prompt travel mediante el nodo `WanVideoTextEncode` con el marcador `= PROMPT TRAVEL =`, que permite cambiar el prompt entre fragmentos en lugar de mantenerlo fijo.
+- Pila de LoRAs emparejados HIGH/LOW para aplicar los mismos ajustes de estilo y movimiento a ambos expertos.
+- Ruta opcional de destilación a 4 pasos para iteración rápida, con pérdida de detalle fino en el movimiento.
+- Control de la unión entre fragmentos ajustando el recuento de latentes de movimiento (pasar de 0 a 1 suavizó la unión en el ejemplo grabado).
+- No se documentan capacidades de tool calling, agentes, visión general ni audio; la salida de audio del vídeo de entrada queda intacta.
 
 ## Casos de uso
 
-- Prototipado de continuidad de vídeo: un creador parte de un fotograma y usa el workflow de imagen a vídeo para generar un clip corto; después realimenta la salida en el workflow de extensión para obtener una secuencia más larga sin cortes visibles.
-- Producción de loops para redes sociales: el bucle de imagen a vídeo permite generar clips cíclicos (por ejemplo, paisajes animados) que se repiten sin costuras, adecuados para publicaciones en bucle.
-- Extensión de metraje existente: el workflow de extensión codifica la ventana final del clip original y usa el último fotograma como ancla, de modo que se puede alargar un vídeo rodado o generado previamente sin rehacerlo.
-- Iteración de estilo sobre una imagen fija: al ajustar el recuento de latentes de movimiento entre 0 y 1, el usuario puede comparar transiciones más o menos suaves y elegir la configuración para su caso concreto.
-- Docencia y reproducción de tutoriales: los JSON sirven como material de referencia para quienes siguen el episodio 150 de AI-KSK y quieren replicar exactamente la topología de nodos mostrada en el vídeo.
-- Integración en pipelines de ComfyUI existentes: al ser grafos estándar, se pueden importar, modificar y combinar con nodos de upscaling, interpolación o control de movimiento ya presentes en la instalación del usuario.
-- Evaluación comparativa de configuraciones: al ser workflows reproducibles, permiten comparar el resultado de distintos valores de parámetros (por ejemplo, latentes de movimiento 0 frente a 1) sobre la misma imagen de entrada.
+- Extensión de planos en producción audiovisual: a partir de un clip ya rodado o generado, el grafo de extensión codifica una ventana final y continúa el plano, útil para alargar tomas de recurso sin volver a generar desde cero.
+- Creación de bucles a partir de una fotografía fija: el grafo still-to-loop convierte una imagen en un plano continuo de varios fragmentos de 81 fotogramas, adecuado para fondos animados o transiciones.
+- Prototipado rápido de secuencias: la ruta de destilación a 4 pasos permite iterar sobre prompts y anclas con menos coste de cómputo antes de lanzar la versión de mayor calidad.
+- Animación de storyboards: cada fragmento puede recibir un prompt distinto gracias al prompt travel, de modo que un plano evoluciona (por ejemplo, de amanecer a noche) sin cortes.
+- Generación de material para vídeo vertical o publicitario a partir de stills: la resolución de salida viene dada por la entrada y los fragmentos se concatenan automáticamente en MP4 H.264.
+- Integración en pipelines de ComfyUI ya existentes: al ser grafos JSON con nodos estándar de `ComfyUI-WanVideoWrapper` y `ComfyUI-VideoHelperSuite`, se pueden versionar, automatizar por API de ComfyUI y reutilizar en lotes.
+- Experimentación con LoRAs de atención y destilación: los nueve selectores de LoRA permiten comparar configuraciones (con y sin Pusa, con y sin LightX2V) sobre el mismo grafo.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; depende enteramente de los modelos Wan 2.2 y SVI 2.0 Pro que el usuario cargue en ComfyUI, no del repositorio en sí.
-- GPU recomendadas: no disponibles; el repositorio no especifica requisitos de GPU.
-- Compatibilidad con GPU de consumo: no determinada; al tratarse de generación de vídeo, los requisitos suelen ser elevados, pero no se aportan cifras.
-- Opciones de despliegue: ComfyUI es el único entorno documentado; los workflows son archivos JSON que se importan en la interfaz de ComfyUI.
-- Latencia y throughput: no disponibles.
-- Requisito adicional: los modelos referenciados por los nodos (Wan 2.2, SVI 2.0 Pro) deben existir en el entorno local antes de cargar los workflows, tal como advierte la model card.
+- VRAM estimada: no disponible en la documentación. Los grafos referencian el modelo base Wan 2.2 I2V A14B en fp8 escalado (HIGH y LOW por separado), LoRAs en fp16/bf16, VAE en bf16 y el codificador de texto `umt5-xxl-enc-bf16`; el repositorio no indica cifras de VRAM.
+- GPU recomendadas: no disponible. No se mencionan modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: no disponible. El uso de checkpoints fp8 y de `WanVideoSetBlockSwap` sugiere que el autor contempla gestión de memoria, pero no se documenta en qué tarjetas cabe.
+- Opciones de despliegue: ComfyUI con las extensiones `ComfyUI-WanVideoWrapper` (todos los nodos `WanVideo*`), `ComfyUI-VideoHelperSuite` (`VHS_VideoCombine`) y un paquete de nodos que aporte `GetNode`/`SetNode`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de difusión de vídeo.
+- Latencia y throughput: no disponibles. Solo se indica que la ruta de destilación a 4 pasos es más rápida a costa de detalle fino en el movimiento.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, por lo que no existe una comparativa directa con modelos de la misma categoría. Como referencia cualitativa, se puede situar frente a otros paquetes de workflows de ComfyUI publicados por creadores de contenido, pero no se dispone de datos de parámetros, contexto, rendimiento ni licencia de esos paquetes en la información proporcionada.
+No se han proporcionado datos de rendimiento ni especificaciones de alternativas en la información disponible. A modo de contexto estructural, el repositorio se sitúa en la misma categoría que otros flujos de ComfyUI para image-to-video basados en Wan 2.2, pero no hay cifras comparativas publicadas.
+
+| Aspecto | Este repositorio | Alternativas de la misma categoría |
+|---|---|---|
+| Tipo | Grafos de workflow (JSON) sobre Wan 2.2 I2V A14B + LoRA SVI 2.0 Pro | Flujos de ComfyUI para Wan 2.2 u otros modelos I2V |
+| Parametros | No aplica (pesos de terceros) | No disponible |
+| Contexto / ventana | 81 fotogramas por fragmento, encadenables | No disponible |
+| Rendimiento | Sin benchmarks publicados | No disponible |
+| Licencia | Apache 2.0 (sobre los grafos) | No disponible |
+| Disponibilidad | Hugging Face, 0 descargas y 0 likes en el momento de la consulta | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo: es solo la topología de nodos; sin Wan 2.2 y SVI 2.0 Pro instalados, los workflows no se ejecutan.
-- La model card advierte explícitamente de que son "workflows de tutorial, no productos empaquetados", por lo que no hay garantía de soporte ni de mantenimiento.
-- Los enlaces a RunningHub incluyen un código de referido del autor, y el repositorio incluye un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir una comisión.
-- El autor declara no estar afiliado a los autores del modelo ni a RunningHub.
-- No se especifica licencia, lo que impide determinar las condiciones de uso comercial o de redistribución de los propios archivos JSON.
-- No se documentan sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo subyacente, porque el repositorio no es un modelo de lenguaje.
-- La fecha de creación indicada (2026-11-15) es posterior a la fecha actual en el momento de redactar esta ficha; conviene verificar la vigencia de los enlaces antes de usarlos en producción.
-- Los workflows dependen de versiones concretas de ComfyUI y de los nodos personalizados de SVI 2.0 Pro; cambios de versión pueden romper la compatibilidad.
+- El repositorio no contiene pesos: los checkpoints, LoRAs, VAE y codificador de texto son de terceros y deben obtenerse por separado; la licencia Apache 2.0 cubre los grafos, no necesariamente los pesos referenciados.
+- Los dos grafos no son intercambiables: el de image-to-video parte de un fotograma y el de extensión exige vídeo o secuencia de imágenes de entrada.
+- SVI degrada si se estira un único fragmento; para clips más largos hay que aumentar el número de fragmentos, no los fotogramas por fragmento.
+- Aplicar solo una mitad (HIGH o LOW) de un par de LoRA produce una continuación rota o demasiado blanda.
+- La ruta de destilación a 4 pasos sacrifica detalle fino en el movimiento.
+- Dependencias frágiles: requiere una build reciente de ComfyUI (formato de nodos basado en widgets, sin subgrafos), `ComfyUI-WanVideoWrapper`, `ComfyUI-VideoHelperSuite` y un paquete de nodos con `GetNode`/`SetNode`; si faltan, hay que instalar el paquete que indique el error de consola.
+- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia comunitaria de validación más allá del ejemplo grabado por el autor.
+- Solo se declaran los idiomas inglés y chino para los prompts; no hay información sobre sesgos, riesgo de alucinación visual ni comportamiento con otros idiomas.
+- No se documentan requisitos de hardware ni tiempos de ejecución, lo que dificulta planificar el coste en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-150-comfyui-workflows
-- Vídeo original en YouTube: https://youtu.be/gApgdCigNzw
-- Vídeo original en Bilibili: https://www.bilibili.com/video/BV1hvvfBTEpZ/
-- Workflow de imagen a vídeo en RunningHub: https://www.runninghub.ai/post/2072999323195187200?inviteCode=rh-v1111
-- Workflow de extensión de vídeo en RunningHub: https://www.runninghub.ai/post/2072999324034048000?inviteCode=rh-v1111
-- Réplica en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-150-comfyui-workflows
-- Réplica en Civitai (imagen a vídeo): https://civitai.com/models/3067936
-- Réplica en Civitai (extensión de vídeo): https://civitai.com/models/3067938
-- RunningHub (enlace adicional): https://www.runninghub.cn/post/2007068274437132290/?inviteCode=rh-v1111
-- RunningHub (enlace adicional): https://www.runninghub.cn/post/2006963154827354113/?inviteCode=rh-v1111
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-150-comfyui-workflows
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "weixinzq/change",
+  "slug": "weixinzq-change",
+  "author": "weixinzq",
+  "url": "https://huggingface.co/weixinzq/change",
+  "created_at": "2026-12-24T09:04:56.000Z",
+  "updated_at": "2026-12-24T10:18:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "lora",
+    "anima",
+    "honor-of-kings",
+    "change",
+    "luoxingzhan",
+    "anime",
+    "base_model:circlestone-labs/Anima",
+    "base_model:adapter:circlestone-labs/Anima",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 724395510,
+  "storage_human": "724 MB",
+  "context_length": null,
+  "base_model": "circlestone-labs/Anima",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cryptocurrency Market | Coin Prices & Market Cap | Binance",
+      "url": "https://www.binance.com/en/markets/overview/",
+      "snippet": "Binance cryptocurrency market - The easiest way to know the last prices, coin market cap, token price charts, and 24h change of …"
+    }
+  ]
+}

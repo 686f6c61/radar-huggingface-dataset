@@ -2,89 +2,91 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-catalog` es un repositorio índice publicado por el usuario stdlogits bajo la marca "drowse", cuyo propósito no es alojar un modelo de lenguaje en sí, sino catalogar y documentar un conjunto de ocho bundles de modelos para navegador (WebGPU) más cuatro repositorios de instrumentación asociados, todos ellos publicados bajo la cuenta `logitsml`. El repositorio actúa como puerta de entrada y registro de descargas: incluye un fichero `downloads.json` con revisiones exactas, tamaños de fichero y hashes SHA-256 de cada artefacto.
+`stdlogits/drowse-web-catalog` no es un modelo de lenguaje, sino un repositorio de catálogo: contenia el catalogo firmado de instalacion del runtime v3 de drowse.ai (basado en WebLLM/MLC) junto con un indice de descargas sin firmar. El autor lo mantiene como repositorio retirado (retired) desde que la aplicacion migro a su runtime actual, denominado melatonin.
 
-Los modelos catalogados abarcan desde modelos base pequeños como Pythia 70M deduped (0,29 GB) y GPT-2 small (0,67 GB) hasta instruccionales de mayor tamaño como Gemma 3 4B Instruct (2,87 GB) y Qwen3 4B (2,59 GB), pasando por Gemma 3 1B Instruct, Qwen3 1.7B, Gemma 3 1B PT y Qwen 3.5 2B Base. El total de una copia completa de los ficheros listados asciende a 10,19 GB, aunque el usuario descarga únicamente el modelo y las herramientas que elija.
+El proyecto drowse.ai esta orientado a ejecutar modelos de lenguaje directamente en el navegador mediante WebGPU. Los pesos de los modelos no residen aqui, sino en un repositorio por modelo (por ejemplo `drowse-web-gemma3-1b` o `drowse-web-qwen3-4b`), con un repositorio `-instruments` asociado para las herramientas opcionales. El catalogo actual viaja dentro de la propia aplicacion (`browser-runtime/catalog.json` en `stdlogits/drowse.ai`) y fija revisiones exactas de los repositorios de modelos.
 
-La relevancia de este repositorio es operativa más que algorítmica: documenta el estado de compatibilidad de cada bundle, distingue entre "chat mirrors" (copias de bundles previamente ensamblados, con bytes y procedencia preservados) y "base candidates" (conversiones locales para navegador, etiquetadas explícitamente como candidatas), y advierte de que la instalación desde la app sigue pendiente al no haberse publicado un `catalog.json` firmado. No se dispone de información sobre arquitectura, parámetros o contexto del propio repositorio índice, ya que no es un modelo.
+Para un desarrollador o investigador que evalue este repositorio, su valor es historico y de trazabilidad: las firmas de los catalogos v2 y v3 y el indice de descargas siguen en el historial de git, pero no contiene pesos desplegables ni una API de inferencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio índice, no es un modelo) |
-| Parámetros totales | no disponible (agrega bundles de 70M a 4B) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (repositorio de catalogo, no un modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (los bundles de navegador suelen emplear cuantizaciones para WebGPU, sin detalle en la información) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible a nivel de repositorio; las licencias de componentes y restricciones específicas se documentan en cada repositorio |
-| Formato de pesos | no disponible para el índice; los artefactos se distribuyen como bundles de navegador con ficheros Git/LFS y un `downloads.json` con SHA-256 |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio no aloja pesos; la model card menciona un indice de descargas y catalogos firmados en el historial) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado ni define una arquitectura propia. Es un catálogo de distribución: agrupa ocho bundles de modelos para ejecución en navegador mediante WebGPU y cuatro repositorios de instrumentación (J-Lens y SAE) bajo la cuenta `logitsml`. Los "chat mirrors" son copias de bundles previamente ensamblados, con los bytes originales y la procedencia preservados, y conservan sus identidades de runtime antiguas; los "base candidates" son builds de navegador convertidos localmente y etiquetados como candidatos.
+No aplica: no hay arquitectura de red neuronal ni proceso de entrenamiento descrito. Lo que documenta la model card es un mecanismo de distribucion: un catalogo firmado de instalaciones del runtime v3 de drowse.ai, levantado sobre WebLLM/MLC, mas un indice de descargas sin firmar. El catalogo actual ha pasado a empaquetarse dentro de la aplicacion melatonin y se ancla a revisiones exactas de repositorios de modelos, lo que sustituye al esquema anterior de catalogo alojado en un repositorio externo.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) para los modelos subyacentes, más allá de sus identidades upstream (Gemma 3, Qwen3, GPT-2, Pythia). Tampoco se documentan innovaciones técnicas de decodificación o atención en el índice. El único mecanismo técnico destacable es la verificación de integridad: tamaños y hashes comprobados contra los objetos Git/LFS subidos, y descargas anónimas por rangos verificadas.
+Los modelos efectivamente servidos por el proyecto, segun los enlaces de la model card, son Gemma 3 (270M, 1B, 4B y una variante 1B PT), Qwen3 (1.7B y 4B), Qwen 3.5 2B Base, GPT-2 Base y Pythia 70M Deduped. Todos ellos se distribuyen en repositorios separados y no se describe aqui ningun detalle de sus datos de entrenamiento ni de tecnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Distribución y catalogación de bundles de modelos para ejecución en navegador con WebGPU.
-- Índice de descargas con revisión exacta, tamaño de fichero y SHA-256 por artefacto (`downloads.json`).
-- Descarga selectiva por bundle mediante la CLI `hf download`.
-- Documentación de estado de compatibilidad por artefacto: "chat mirror" frente a "base candidate".
-- Empaquetado opcional de instrumentación: J-Lens + SAE para Gemma 3 1B y 4B, y J-Lens para Qwen3 1.7B y 4B.
-- Preservación de identificadores técnicos históricos, símbolos binarios, nombres de fichero y atribuciones upstream para no alterar los hashes de los artefactos.
-- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingüismo a nivel de este repositorio índice.
+- Distribucion de catalogos firmados para instalaciones del runtime WebGPU (v2 y v3) conservados en el historial del repositorio.
+- Indice de descargas sin firmar, tambien en el historial.
+- Punto de entrada documentado hacia los repositorios de modelos del ecosistema drowse: Gemma 3 (270M, 1B, 4B, 1B PT), Qwen3 (1.7B, 4B), Qwen 3.5 2B Base, GPT-2 Base y Pythia 70M Deduped.
+- Repositorios `-instruments` asociados a cada modelo para herramientas opcionales.
+- No se describen capacidades de generacion, razonamiento, codigo, tool calling, agentes ni multimodalidad para este repositorio concreto.
 
 ## Casos de uso
 
-- Evaluación de modelos en el navegador sin backend: un desarrollador puede descargar el bundle de Gemma 3 1B Instruct (0,84 GB) o Qwen3 1.7B (1,19 GB) y ejecutarlo en WebGPU para prototipos de chat locales sin infraestructura de servidor.
-- Auditoría de integridad de artefactos: el `downloads.json` permite verificar revisiones y SHA-256 de cada fichero antes de desplegarlo, útil en pipelines de suministro de software con requisitos de trazabilidad.
-- Investigación de interpretabilidad: los repositorios de instrumentación (J-Lens + SAE para Gemma 3, J-Lens para Qwen3) permiten analizar activaciones y representaciones internas de los modelos empaquetados.
-- Comparación de checkpoints base: los "base candidates" (GPT-2 small, Pythia 70M deduped, Gemma 3 1B PT, Qwen 3.5 2B Base) sirven para experimentos de comparación de checkpoints y validación de conversiones a formato navegador.
-- Selección de modelo por presupuesto de descarga: el catálogo permite elegir entre 0,29 GB (Pythia 70M) y 2,87 GB (Gemma 3 4B) según el ancho de banda y la memoria disponibles en el cliente.
-- Pruebas de compatibilidad de runtime: los "chat mirrors" conservan identidades de runtime antiguas, lo que facilita reproducir comportamientos de versiones previas de la app durante tareas de depuración.
-- Distribución de demos web: integración de un modelo pequeño empaquetado en una aplicación web que requiera inferencia en el cliente sin enviar datos a un servidor.
+- Trazabilidad de artefactos de despliegue: recuperar las firmas de los catalogos v2 y v3 desde el historial de git para verificar que revisiones se distribuyeron a los clientes en cada momento.
+- Auditoria de cadena de suministro: comparar el catalogo retirado con `browser-runtime/catalog.json` de `stdlogits/drowse.ai` para comprobar que las revisiones fijadas coinciden con las publicadas previamente.
+- Migracion de clientes antiguos: localizar el indice de descargas sin firmar para reconstruir que ficheros consumia el runtime v3 antes de pasar a melatonin.
+- Descubrimiento de modelos: usar los enlaces de la model card como mapa de los repositorios de pesos (Gemma 3, Qwen3, Qwen 3.5, GPT-2, Pythia) disponibles para inferencia en navegador con WebGPU.
+- Seleccion de modelo por presupuesto de memoria: consultar la lista de tamanos (desde Pythia 70M hasta Gemma 3 4B y Qwen3 4B) para elegir el candidato adecuado a un dispositivo cliente.
+- Documentacion interna de proyectos: citar este repositorio como evidencia de que el catalogo externo fue retirado y de que el catalogo paso a empaquetarse dentro de la aplicacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM ni de GPU en la información disponible; los bundles están orientados a ejecución en navegador mediante WebGPU.
-- El tamaño de descarga por bundle oscila entre 0,29 GB (Pythia 70M deduped) y 2,87 GB (Gemma 3 4B Instruct), lo que condiciona el espacio en disco y la memoria del cliente.
-- Al ejecutarse en WebGPU, el hardware dependiente es la GPU del equipo cliente; no se detallan modelos de GPU recomendados ni mínimos.
-- No se documentan opciones de despliegue en servidor (vLLM, llama.cpp, Ollama, TGI) para estos bundles.
-- No se dispone de datos de latencia ni throughput.
+- VRAM estimada: no disponible. El repositorio no contiene pesos ni configuracion de ejecucion.
+- GPU recomendadas: no disponible. El runtime original se apoyaba en WebGPU via WebLLM/MLC, lo que implica ejecucion en el cliente y no en un servidor.
+- Ejecucion en GPU de consumo: no disponible para este repositorio; depende de los repositorios de modelos enlazados y de la cuantizacion elegida en cada uno.
+- Opciones de despliegue: no hay servidor de inferencia asociado. El consumo es en navegador mediante WebGPU/WebLLM; el catalogo actual se distribuye dentro de la aplicacion melatonin (`stdlogits/drowse.ai`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (catálogos de bundles para navegador) ni datos de rendimiento que permitan una comparación cuantitativa.
+| Repositorio | Tipo | Contenido | Estado | Licencia |
+|---|---|---|---|---|
+| stdlogits/drowse-web-catalog | Catalogo | Catalogos firmados v3, indice sin firmar | Retirado | no disponible |
+| stdlogits/drowse.ai (GitHub) | Aplicacion | Codigo y `browser-runtime/catalog.json` | Activo | no disponible |
+| stdlogits/melatonin (GitHub) | Runtime | Runtime actual en sustitucion de WebLLM/MLC | Activo | no disponible |
+| stdlogits/drowse-web-gemma3-1b (HF) | Modelo | Pesos de Gemma 3 1B para WebGPU | Activo segun la model card | no disponible |
+
+No se dispone de datos para comparar rendimiento, parametros o contexto entre estas entradas.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un índice de descargas no firmado (`downloads.json`), no el catálogo de instalación firmado de la app (`catalog.json`); no debe tratarse como fuente de confianza para instalación automática.
-- La instalación desde la app sigue pendiente: subir estos ficheros no habilita por sí mismo el botón de descarga de la aplicación.
-- Los "chat mirrors" no constituyen una certificación de compatibilidad con la versión actual de la app; conservan identidades de runtime antiguas.
-- Los "base candidates" no están promovidos a release instalable: GPT-2 y Pythia cuentan solo con evidencia estrecha de comparación de checkpoints; Gemma PT presenta una discrepancia numérica con pesos emparejados; Qwen 3.5 requiere validación con cuantización emparejada.
-- La licencia no está disponible a nivel de repositorio; las licencias de componentes y restricciones específicas por modelo se documentan en cada repositorio, por lo que el uso comercial exige revisar cada bundle individualmente.
-- No se dispone de información sobre sesgos, riesgo de alucinación, cobertura idiomática ni limitaciones de contexto de los modelos subyacentes en esta fuente.
-- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado, lo que indica ausencia de validación por parte de la comunidad.
+- El repositorio esta retirado: no debe usarse como fuente de catalogos operativos.
+- No contiene pesos ni configuracion de inferencia; no es desplegable como modelo.
+- La model card indica que el indice de descargas es sin firmar, frente a los catalogos firmados; conviene no confiar en el indice como mecanismo de verificacion de integridad.
+- No se especifica licencia para este repositorio, lo que impide asumir permisos de uso comercial o redistribucion.
+- No se declaran idiomas soportados ni arquitectura; cualquier evaluacion tecnica debe hacerse sobre los repositorios de modelos enlazados.
+- Las fechas de creacion y actualizacion del repositorio reflejan que el contenido lleva tiempo sin mantenimiento funcional.
 
 ## Enlaces
 
-- Repositorio índice: https://huggingface.co/stdlogits/drowse-web-catalog
-- Gemma 3 1B Instruct: https://huggingface.co/logitsml/drowse-web-gemma3-1b
-- Gemma 3 1B Instruct, instrumentación (J-Lens + SAE): https://huggingface.co/logitsml/drowse-web-gemma3-1b-instruments
-- Gemma 3 4B Instruct: https://huggingface.co/logitsml/drowse-web-gemma3-4b
-- Gemma 3 4B Instruct, instrumentación (J-Lens + SAE): https://huggingface.co/logitsml/drowse-web-gemma3-4b-instruments
-- Qwen3 1.7B: https://huggingface.co/logitsml/drowse-web-qwen3-1.7b
-- Qwen3 1.7B, instrumentación (J-Lens): https://huggingface.co/logitsml/drowse-web-qwen3-1.7b-instruments
-- Qwen3 4B: https://huggingface.co/logitsml/drowse-web-qwen3-4b
-- Qwen3 4B, instrumentación (J-Lens): https://huggingface.co/logitsml/drowse-web-qwen3-4b-instruments
-- GPT-2 small (base candidate): https://huggingface.co/logitsml/drowse-web-gpt2-base-candidate
-- Pythia 70M deduped (base candidate): https://huggingface.co/logitsml/drowse-web-pythia-70m-base-candidate
-- Gemma 3 1B PT (base candidate): https://huggingface.co/logitsml/drowse-web-gemma3-1b-pt-candidate
-- Qwen 3.5 2B Base (base candidate): https://huggingface.co/logitsml/drowse-web-qwen35-2b-base-candidate
+- Repositorio en Hugging Face: https://huggingface.co/stdlogits/drowse-web-catalog
+- Runtime melatonin: https://github.com/stdlogits/melatonin
+- Aplicacion drowse.ai: https://github.com/stdlogits/drowse.ai
+- Gemma 3 270M: https://huggingface.co/stdlogits/drowse-web-gemma3-270m
+- Gemma 3 1B: https://huggingface.co/stdlogits/drowse-web-gemma3-1b
+- Gemma 3 4B: https://huggingface.co/stdlogits/drowse-web-gemma3-4b
+- Gemma 3 1B PT: https://huggingface.co/stdlogits/drowse-web-gemma3-1b-pt
+- Qwen3 1.7B: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b
+- Qwen3 4B: https://huggingface.co/stdlogits/drowse-web-qwen3-4b
+- Qwen 3.5 2B Base: https://huggingface.co/stdlogits/drowse-web-qwen35-2b-base
+- GPT-2 Base: https://huggingface.co/stdlogits/drowse-web-gpt2-base
+- Pythia 70M Deduped: https://huggingface.co/stdlogits/drowse-web-pythia-70m-base

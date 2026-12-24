@@ -2,101 +2,98 @@
 
 ## Resumen
 
-Orvex no es un modelo de lenguaje en el sentido habitual, sino un compilador de tensores y motor de entrenamiento en C++20/C11 desarrollado por el usuario FQsa y publicado en Hugging Face bajo el identificador `FQsa/orvex`. Su propuesta es actuar como una alternativa ligera y agnóstica de proveedor a PyTorch, Triton y las pilas propietarias de CUDA, ofreciendo un runtime multi-backend (Metal, CUDA, ROCm HIP y WebGPU) con generación de kernels fusionados a partir de una única representación intermedia.
+Orvex v0.1.2 es un compilador de tensores en C++20/C11, un runtime de ejecucion multi-backend sobre GPU y un motor de entrenamiento de Transformers causales, desarrollado por el usuario FQsa. No es un modelo de lenguaje preentrenado, sino una infraestructura de software que sirve como alternativa ligera y agnostica de fabricante a PyTorch, Triton y stacks propietarios de CUDA. El repositorio de Hugging Face no contiene pesos del modelo (tamano del repo: 0.0 GB).
 
-El repositorio incluye un motor de entrenamiento para transformadores causales con FlashAttention nativo, cross-entropy fusionada, un optimizador propio denominado Orvex-SCNO y un kernel GEMM INT4 con descompresión en registro que permite entrenar modelos de hasta 4.000 millones de parámetros en memoria unificada reducida. El autor publica benchmarks verificados en un Apple M4 con 16 GB de memoria unificada, con mejoras de entre el 44 % y el 82 % en consumo de RAM frente a PyTorch 2.13 MPS.
-
-Es relevante ahora porque propone una vía de entrenamiento y ajuste fino de bajo consumo en hardware de consumo, un área donde las pilas convencionales tienen dificultades para evitar el desbordamiento de memoria. La ficha describe el proyecto tal como aparece en su model card; el repositorio no contiene pesos de modelo descargables.
+El proyecto destaca por su compilador de kernels que genera y ejecuta codigo fusionado sobre Apple Metal 4, NVIDIA CUDA (Driver API + NVRTC JIT), AMD ROCm HIP y ARM64 NEON/AMX, junto con un asignador de memoria unificado sin copias y un optimizador propio denominado Orvex-SCNO. La relevancia actual radica en que permite entrenar modelos de hasta 4.000 millones de parametros en cuantizacion INT4 en unos 2,2 GB de memoria unificada, lo que habilita QLoRA y RL sobre portatiles de 16 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal: compilador de tensores y runtime de computo en C++20/C11 con motor de entrenamiento para transformers causales |
-| Parametros totales | No disponible (el proyecto no publica pesos; los benchmarks mencionan configuraciones de 503M y 4.01B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (los benchmarks usan secuencias de 256, 512 y 1024 tokens) |
-| Tipos de cuantizacion | INT4 con grupos de 64 y descompresion en registro (4,25 bits por peso) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Compilador de tensores C++20/C11 con IR de e-graphs y runtime multi-backend GPU |
+| Parametros totales | No disponible (no es un modelo de pesos; el repo contiene 0.0 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT4 group-64 (4,25 bits/peso), FP16 nativo, FP32, BF16/F16 en carga de safetensors |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (el entrenamiento guarda adaptadores en formato `.orvex`) |
+| Formato de pesos | Safetensors (F32/F16/BF16) y GGUF v2/v3 para inspeccion; formato propio `.orvex` |
 
 ## Arquitectura y entrenamiento
 
-Orvex se organiza en torno a una representación intermedia de grafo algebraico con e-graphs (`include/orvex/graph.hpp`, `src/graph.cpp`), un DAG con hash-consing y reescritura vertical que fusiona operaciones elementwise en microsegundos sin sobrecarga de Python. Desde esa única IR se emiten kernels fusionados para Metal Shading Language con JIT en vivo, NVIDIA CUDA, AMD ROCm HIP y WebGPU WGSL.
+Orvex se organiza en varios componentes tecnicos. El IR algebraico de e-graphs (`include/orvex/graph.hpp`, `src/graph.cpp`) implementa un reescritor DAG con hash-consing y fusion vertical de operaciones elementwise en microsegundos, sin sobrecarga de Python. El compilador universal de kernels (`src/backend_metal.mm`, `src/backend_gpu_ext.cpp`) emite y ejecuta kernels fusionados sobre Apple Metal 4, CUDA (Driver API + NVRTC JIT), ROCm HIP (HIP Runtime + HIPRTC JIT) y ARM64 NEON/AMX. El arena de memoria unificada sin copias (`include/orvex/arena.hpp`, `src/arena.cpp`) es un asignador de slabs alineados a paginas de 16 KB con restauracion de checkpoints en O(1) y cero asignaciones de heap dentro de los bucles de entrenamiento.
 
-El motor de entrenamiento incorpora FlashAttention causal nativo con softmax en línea (pasada forward y backward de `dQ/dK/dV`), cross-entropy fusionada numéricamente estable tanto en GPU Metal 4 como en CPU ARM64, y una arena de memoria unificada sin copias con asignador de slabs alineados a páginas de 16 KB, restauración de checkpoints en O(1) y cero asignaciones de heap dentro de los bucles de entrenamiento. El optimizador Orvex-SCNO combina doble momentum EMA a dos escalas temporales, ortogonalización de Newton-Schulz quíntica en 5 pasos sobre matrices 2D y compuerta direccional cautelosa. El kernel GEMM INT4 con grupos de 64 y descompresión en registro permite QLoRA y RL sobre modelos de 4.000 millones de parámetros en aproximadamente 2,2 GB de memoria unificada.
-
-La model card no detalla volúmenes de datos de entrenamiento, composición de datasets ni si el motor aplica RLHF o DPO; únicamente menciona un modo de entrenamiento RL/GRPO en los benchmarks.
+El motor de entrenamiento incluye RoPE, FlashAttention causal con softmax online (forward y backward dQ/dK/dV), entropia cruzada fusionada numericamente estable y un algoritmo GRPO real (`grpo_loss`) con normalizacion de ventajas relativas al grupo, objetivo surrogate con recorte PPO/GRPO y penalizacion KL no sesgada de Schulman frente a una politica de referencia congelada. El optimizador Orvex-SCNO combina doble momentum a dos escalas temporales, ortogonalizacion de Newton-Schulz quintica en 5 pasos sobre matrices 2D, gating direccional cauteloso y planificacion Cosine LR. Ademas, incorpora un cargador nativo de Hugging Face (`include/orvex/hf_loader.hpp`, `src/hf_loader.cpp`) que lee `config.json`, tokenizadores BPE en `tokenizer.json` y safetensors simples o particionados, un Ring-AllReduce TCP distribuido sin dependencias de MPI/NCCL y operadores diferenciables multimodales (conv2d, conv1d, layer_norm, group_norm, gelu, relu, avg_pool2d).
 
 ## Capacidades
 
-- Entrenamiento de transformadores causales: preentrenamiento continuado, ajuste fino con LoRA y RL con GRPO.
-- Generación de kernels fusionados para Metal, CUDA, ROCm HIP y WebGPU WGSL desde una única IR.
-- Reescritura de grafos con e-graphs y fusión vertical de operaciones elementwise.
-- FlashAttention causal con backward completo (`dQ/dK/dV`) y cross-entropy fusionada.
-- Cuantización INT4 con grupos de 64 y descompresión en registro para reducir la huella de memoria.
-- Optimizador Orvex-SCNO con ortogonalización de Newton-Schulz y doble EMA.
-- Arena de memoria sin copias con restauración de checkpoints en O(1).
-- SDK de Python instalable mediante `pip install -e .` con utilidades como `orvex.device_name()`.
-- No se documentan capacidades de generación de texto, visión, audio, tool calling ni agentes, porque el proyecto no distribuye un modelo entrenado.
+- Compilacion de kernels fusionados multi-backend: Metal 4, CUDA, ROCm HIP y ARM64 NEON/AMX.
+- Entrenamiento de Transformers causales con RoPE y FlashAttention (forward y backward).
+- Aprendizaje por refuerzo con GRPO (rollouts por grupo, ventaja normalizada, recorte PPO/GRPO, penalizacion KL).
+- Optimizacion con Orvex-SCNO y planificacion Cosine LR.
+- Cuantizacion INT4 group-64 con dequantizacion en registro para QLoRA y RL.
+- Carga nativa de modelos Hugging Face (config, tokenizer BPE, safetensors, inspeccion GGUF).
+- Entrenamiento distribuido con Ring-AllReduce TCP (all_reduce_avg, broadcast, barrier, sync_gradients).
+- Operadores diferenciables multimodales (vision, audio, difusion).
+- SDK de autograd en Python (`import orvex`) y mecanismo de autoactualizacion (`orvex-update`).
 
 ## Casos de uso
 
-- Ajuste fino con LoRA en portátiles de consumo: el kernel INT4 con grupos de 64 permite entrenar adaptadores sobre modelos de 4.000 millones de parámetros en unos 2,2 GB de memoria unificada, lo que hace viable el ajuste fino en un portátil de 16 GB donde PyTorch MPS agota la memoria.
-- Preentrenamiento continuado de modelos de ~500M: los benchmarks del autor muestran 623 ms por paso con 3,31 GB frente a 629 ms y 5,86 GB de PyTorch 2.13 MPS, útil para experimentos de investigación con presupuesto de memoria limitado.
-- Entrenamiento por refuerzo con GRPO: el modo RL del motor registra 645 ms por paso y 1,98 GB para un modelo de 503M, adecuado para prototipos de ajuste por preferencias en hardware de consumo.
-- Desarrollo de kernels portables: al emitir desde una única IR a Metal, CUDA, ROCm y WGSL, un equipo puede mantener un solo código de operador y desplegarlo en Apple Silicon, NVIDIA, AMD y navegador sin reescribir kernels por backend.
-- Investigación en optimizadores: Orvex-SCNO se compara con AdamW en la model card (perplejidad 4,1 frente a 19,7 tras 20 pasos en un LM causal), lo que lo convierte en una plataforma para probar optimizadores alternativos con ortogonalización de Newton-Schulz.
-- Integración en pipelines de entrenamiento existentes: el SDK de Python y la compilación con CMake permiten invocar el motor desde scripts de Python y sustituir selectivamente partes de una pila PyTorch en entornos con restricciones de memoria.
-- Educación y prototipado de compiladores de tensores: el código fuente en C++20/C11 con e-graphs y codegen multi-backend sirve como material de estudio para quienes quieran entender cómo se implementa un compilador de tensores sin dependencias propietarias.
+- Ajuste fino de modelos de 503M en portatiles con memoria unificada: el benchmark verificado muestra 930 ms/paso para LoRA FP32 a 1024 tokens con 1,99 GB de RAM, frente a 4,29 GB de PyTorch MPS, lo que permite iterar en equipos Apple M4 de 16 GB.
+- QLoRA sobre modelos de 4.000 millones de parametros: la cuantizacion INT4 group-64 reduce el consumo a 2,22 GB, frente al OOM (>14 GB) de PyTorch en FP16/FP32 en un portatil de 16 GB.
+- Entrenamiento por refuerzo de modelos de lenguaje pequenos: el modo `--mode rl` con GRPO (group-size 4, KL 0,04) eleva la recompensa de 0,25 a 0,68 en 40 pasos, util para alinear modelos en entornos con recursos limitados.
+- Preentrenamiento continuado: el modo `--mode finetune` con RoPE, Cosine LR y particion train/val ejecuta 1000 pasos con perdida de 0,10 frente a 0,53 de AdamW en el benchmark del autor.
+- Despliegue de inferencia en produccion sobre GPUs heterogeneas: al emitir kernels CUDA, ROCm y Metal desde un unico codigo fuente, permite servir el mismo modelo en flotas con NVIDIA, AMD y Apple sin reescribir el stack.
+- Entrenamiento distribuido multi-nodo sin MPI/NCCL: el Ring-AllReduce TCP integrado simplifica el despliegue en clusters donde no se pueden instalar dependencias propietarias.
+- Prototipado de modelos multimodales: los operadores diferenciables conv2d, conv1d y group_norm permiten entrenar componentes de vision, audio y difusion dentro del mismo motor.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a un Apple M4 con 16 GB de memoria unificada y comparan Orvex con PyTorch 2.13 MPS:
+Resultados verificados por el autor en Apple M4 con 16 GB de memoria unificada:
 
-| Carga de trabajo | Orvex | PyTorch 2.13 MPS | Mejora |
+| Carga de trabajo | Orvex | Baseline | Mejora |
 |---|---|---|---|
-| Preentrenamiento continuado 503M (512 tok) | 623 ms/paso (3,31 GB) | 629 ms/paso (5,86 GB) | -44 % RAM |
-| RL / GRPO 503M (512 tok) | 645 ms/paso (1,98 GB) | 670 ms/paso (4,28 GB) | -54 % RAM |
-| LoRA fine-tuning 503M (1024 tok) | 930 ms/paso (1,99 GB) | 953 ms/paso (4,29 GB) | -54 % RAM |
-| QLoRA INT4 4,01B (portátil 16 GB) | 2,22 GB RAM | OOM / Swap (>14 GB) | -82 % RAM |
-| Megakernel fusionado de 8 operaciones (16,8M elems) | 3,15 ms | 15,55 ms (28,9 ms CPU) | 4,9x-9,2x más rápido |
-| Pérdida LM causal en 20 pasos (Orvex-SCNO vs AdamW) | 1,41 (PPL 4,1) | 2,98 (PPL 19,7) | 4,8x menor PPL |
+| Preentrenamiento continuado 503M (512 tok) | 623 ms/paso (3,31 GB) | PyTorch MPS: 629 ms (5,86 GB) | -44% RAM |
+| RL / GRPO 503M (512 tok) | 645 ms/paso (1,98 GB) | PyTorch MPS: 670 ms (4,28 GB) | -54% RAM |
+| 24 capas Fused-GateUp FP16 nativo (1024 tok) | 472 ms/paso (2.170 tok/s, 0,63 GB) | PyTorch MPS FP32: 953 ms (4,29 GB) | 2,02x mas rapido, -85% RAM |
+| LoRA fine-tuning 503M FP32 (1024 tok) | 930 ms/paso (1,99 GB) | PyTorch MPS: 953 ms (4,29 GB) | -54% RAM |
+| QLoRA INT4 4,01B (portatil 16 GB) | 2,22 GB RAM | PyTorch FP16/32: OOM (>14 GB) | -82% RAM |
+| Megakernel fusionado de 8 operaciones (16,8M elem) | 3,15 ms | PyTorch: 15,55 ms MPS / 28,9 ms CPU | 4,9x-9,2x mas rapido |
+| Perdida causal LM en 1000 pasos (SCNO vs AdamW) | 0,10 (Cosine LR, 118 MB RAM) | AdamW: 0,53 (Cosine LR) | 5,2x menor perdida |
+| GRPO RL en 40 pasos (Group=4, KL=0,04) | Recompensa 0,25 -> 0,68 | Ref congelada: 0,25 | +168% recompensa |
 
-No se han publicado resultados de benchmarks estándar de modelos de lenguaje (MMLU, HumanEval, GSM8K) porque el proyecto no distribuye un modelo entrenado.
+No se han publicado resultados de benchmarks estandar de modelos de lenguaje (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que Orvex no distribuye pesos de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica, ya que el repositorio no contiene pesos de modelo; para entrenamiento, los benchmarks reportan 1,98 GB a 3,31 GB en modelos de 503M y 2,22 GB en QLoRA INT4 de 4,01B.
-- GPU recomendadas: Apple Silicon con Metal 4 (los benchmarks se verificaron en un Apple M4 con 16 GB de memoria unificada); el codegen cubre también NVIDIA CUDA, AMD ROCm HIP y WebGPU WGSL, aunque no se publican cifras para esas plataformas.
-- Cabe en GPU de consumo: sí, según los datos del autor, en un portátil Apple de 16 GB; no hay datos publicados para tarjetas NVIDIA o AMD de consumo.
-- Opciones de despliegue: compilación nativa con CMake (`cmake -B build -DCMAKE_BUILD_TYPE=Release`) y SDK de Python mediante `pip install -e .`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: los benchmarks reportan tiempos por paso (623-930 ms según carga) y 3,15 ms para un megakernel fusionado de 8 operaciones sobre 16,8 millones de elementos; no se publica throughput en tokens por segundo.
+- VRAM/RAM estimada para inferencia: no disponible (no hay pesos publicados). En entrenamiento, segun los benchmarks del autor: 0,63 GB para un modelo de 24 capas FP16 a 1024 tokens, 1,98 GB para RL/GRPO de 503M, 2,22 GB para QLoRA INT4 de 4,01B.
+- GPU recomendadas: Apple Silicon con Metal 4 (verificado en M4 con 16 GB de memoria unificada), NVIDIA con CUDA Driver API y NVRTC, AMD con ROCm HIP, y ARM64 con NEON/AMX.
+- Compatibilidad con GPU de consumo: si, el proyecto esta disenado para ejecutar entrenamiento de modelos de hasta 4B en portatiles de 16 GB mediante cuantizacion INT4.
+- Opciones de despliegue: compilacion nativa con CMake (`cmake -B build -DCMAKE_BUILD_TYPE=Release`), ejecutables `orvex-audit` y `orvex-train`, y SDK Python instalable con `pip install -e .`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2.170 tok/s en el benchmark de 24 capas Fused-GateUp FP16 nativo a 1024 tokens; 3,15 ms para un megakernel fusionado de 8 operaciones sobre 16,8 millones de elementos.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Licencia | Enfoque | Disponibilidad de pesos |
+| Herramienta | Enfoque | Backends | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Orvex | Compilador de tensores y motor de entrenamiento en C++ | Apache-2.0 | Multi-backend (Metal, CUDA, ROCm, WebGPU), INT4, optimizador SCNO | No distribuye pesos |
-| PyTorch | Framework de aprendizaje profundo | BSD-3-Clause | Ecosistema amplio, backend MPS/CUDA | No aplica |
-| Triton | Lenguaje y compilador de kernels | MIT | Codegen de kernels GPU con DSL en Python | No aplica |
-| JAX | Framework de computación numérica | Apache-2.0 | Transformaciones composables, XLA | No aplica |
+| Orvex v0.1.2 | Compilador C++ de tensores + runtime GPU + motor de entrenamiento | Metal 4, CUDA, ROCm HIP, ARM64 NEON/AMX | Apache-2.0 | Repo Hugging Face (0.0 GB, sin pesos) |
+| PyTorch | Framework de aprendizaje profundo en Python/C++ | CUDA, ROCm, Metal (MPS), CPU | BSD-3-Clause | Publico, ampliamente adoptado |
+| Triton | Lenguaje de kernels GPU basado en Python | CUDA, ROCm | MIT | Publico, integrado en PyTorch |
+| llama.cpp | Motor de inferencia en C/C++ para LLMs | CUDA, Metal, ROCm, CPU | MIT | Publico, muy extendido |
 
-La comparación se limita a categorías de herramienta, ya que Orvex no es un modelo de lenguaje y no existen pesos con los que medir perplejidad o exactitud en tareas estándar. Las cifras del autor sitúan a Orvex por delante de PyTorch MPS en consumo de memoria en las cargas probadas, pero no hay comparaciones publicadas frente a Triton ni JAX.
+Orvex se diferencia de PyTorch y Triton por su enfoque en C++ puro sin dependencias de Python en el bucle de entrenamiento y por su asignador de memoria sin copias. Frente a llama.cpp, que se centra en inferencia, Orvex cubre tambien entrenamiento (SFT, LoRA, QLoRA, GRPO).
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo: no puede usarse para inferencia de lenguaje sin entrenar previamente un modelo con el motor.
-- Todos los benchmarks proceden de un único entorno (Apple M4, 16 GB) y de un solo autor; no hay verificación independiente ni resultados en CUDA, ROCm o WebGPU.
-- La model card no documenta composición de datasets, número de tokens de entrenamiento ni procedimientos de alineación (RLHF/DPO), por lo que no pueden evaluarse sesgos del motor ni de los modelos que produzca.
-- No se especifican requisitos mínimos de versión de Metal, CUDA, ROCm ni WebGPU, lo que dificulta planificar despliegues en producción.
-- El proyecto tiene 0 descargas y 1 like en Hugging Face, con un tamaño de repositorio de 0,0 GB, lo que indica ausencia de adopción pública y de soporte comunitario verificable.
-- La licencia Apache-2.0 permite uso comercial, pero al no haber pesos ni documentación de modelos entrenados, no hay garantías sobre el comportamiento de los modelos resultantes.
-- La fecha de creación del repositorio (diciembre de 2026) y la ausencia de referencias externas impiden confirmar la madurez del código.
-- No se documentan limitaciones de contexto o idioma porque el proyecto no es un modelo lingüístico.
+- El repositorio no contiene pesos de modelo (0.0 GB), por lo que no es utilizable como LLM directamente; es una infraestructura de software.
+- Los benchmarks son autoinformados por el autor y solo cubren Apple M4; no hay verificacion independiente ni resultados en NVIDIA o AMD.
+- El proyecto tiene 0 descargas y 2 likes en Hugging Face, lo que indica una adopcion muy limitada y ausencia de validacion comunitaria.
+- La documentacion solo declara soporte de ingles; no se detallan capacidades multilingues.
+- La licencia Apache-2.0 permite uso comercial, pero no se especifican garantias ni soporte.
+- No se han publicado resultados de benchmarks estandar de LLM (MMLU, HumanEval, GSM8K) ni comparativas con modelos de lenguaje de referencia.
+- El ecosistema de herramientas y la compatibilidad con formatos de despliegue estandar (vLLM, TGI, Ollama) no estan documentados.
+- La fecha de creacion del repositorio (2026-12-19) y el escaso historial publico sugieren un proyecto muy reciente y en fase temprana (v0.1.2).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/FQsa/orvex
-- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/FQsa/orvex

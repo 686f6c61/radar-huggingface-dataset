@@ -2,81 +2,90 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-DUBU es una conversion de pesos cuantizados de forma nativa del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario `dubu-stack` en Hugging Face. El repositorio no entrena un modelo nuevo: transforma la representacion de los tensores del modelo original y lo empaqueta para su uso en el runtime Dubu, un formato de despliegue propio. La licencia declarada es MIT, heredada del modelo base.
+DeepSeek-V4.1-Flash-1214-DUBU es una cuantización publicada por el usuario dubu-stack sobre el checkpoint DeepSeek V4.1 Flash 1214 de deepseek-ai. El modelo no es un entrenamiento nuevo, sino un perfil de pesos derivado del modelo base, empaquetado en tres ficheros con un total de 409,88 GB.
 
-La model card es muy escueta: describe una publicacion por fases ("staged release") en la que el usuario debe seleccionar un perfil dentro de `weights/` y mantener juntos tres ficheros de la misma revision (dos ranks y una tabla FP8 Engram). No se documentan parametros, longitud de contexto, idiomas ni resultados de evaluacion en la informacion disponible, por lo que la ficha se limita a lo verificable y marca el resto como no disponible.
+El despliegue está pensado para dos nodos: cada worker carga un rango (rank0 y rank1, 103,56 GB cada uno) y ambos necesitan acceso a la tabla FP8 Engram de 202,76 GB almacenada en SSD. El manifiesto del perfil `200gb-2node` fija una longitud de contexto por defecto de 32.768 tokens.
 
-Su relevancia es limitada y practica: sirve a quienes ya operan el runtime Dubu y necesitan una variante cuantizada del modelo DeepSeek V4.1 Flash 1214, pero no aporta informacion suficiente para evaluar calidad, rendimiento o idoneidad en produccion fuera de ese ecosistema.
+La relevancia de esta ficha es limitada pero concreta: se trata de una distribución cuantizada y de reciente creación (19 de diciembre de 2026), con 0 descargas y 0 likes en el momento de la consulta, publicada bajo licencia MIT. No hay model card ampliada, benchmarks propios ni información sobre arquitectura más allá de lo que se deduce del formato de despliegue (dos rangos, tabla Engram en FP8).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`) |
+| Arquitectura | no disponible (se infiere un modelo base DeepSeek V4.1 Flash con tabla Engram de atención en FP8; la model card no detalla el tipo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | cuantizacion nativa con tabla FP8 Engram; perfiles seleccionables en `weights/` |
+| Longitud de contexto | 32.768 tokens (valor por defecto del perfil `200gb-2node` según el manifiesto) |
+| Tipos de cuantizacion | perfil cuantizado en formato propio Dubu; tabla Engram en FP8; no se especifican bits ni esquema (INT8/INT4/FP8) de los rangos |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | formato propietario Dubu (dos ranks mas tabla FP8 Engram), no safetensors ni GGUF |
+| Formato de pesos | ficheros `.dubu` (formato propietario del autor), repartidos en `rank0-of-2.dubu`, `rank1-of-2.dubu` y `engram.dubu`; SHA256SUMS y `manifest.json` en el repo |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada: no se indica si es un transformer denso, un Mixture of Experts ni si emplea mecanismos de atencion lineal o hibridos. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+La model card no describe la arquitectura del modelo base ni los datos de entrenamiento. La única información técnica disponible es que el checkpoint es una cuantización del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1214` (revisión upstream `1589ebaad349c28fa53ee02584ff0b48c1728522`) y que requiere dos nodos, con un worker por rango.
 
-Lo unico documentado es el proceso de conversion: los pesos se derivan del checkpoint `deepseek-ai/DeepSeek-V4.1-Flash-1214` mediante una transformacion de la representacion de tensores y un empaquetado especifico para Dubu. La mencion a una "FP8 Engram table" sugiere el uso de una tabla auxiliar en precision FP8 asociada a un mecanismo de memoria o lookup del modelo base, pero la model card no detalla su funcion ni su dimension. El repositorio se describe como una publicacion por fases, con perfiles bajo `weights/` cuyas etiquetas indican objetivos de compilacion y no requisitos reales de memoria.
+Cada rango pesa 103,56 GB y la tabla Engram en FP8 suma 202,76 GB adicionales que deben residir en SSD y ser accesibles desde ambos workers. El tamaño total de descarga es de 409,88 GB. No hay información sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas más allá de la existencia de una tabla Engram en precisión FP8, cuyo mecanismo exacto no se detalla en la información disponible.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- No hay mencion a generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- No se mencionan modos especiales como modo de pensamiento (etiquetas think), audio o vision.
+- No hay información publicada sobre capacidades del modelo cuantizado ni del modelo base en la ficha.
+- No se confirma soporte de generación de texto, razonamiento, código o matemáticas por parte de esta distribución.
+- No se confirma soporte de tool calling ni de function calling.
+- No se confirma soporte de agentes o razonamiento multi-paso.
+- Idiomas y capacidades multilingües: no disponible.
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Despliegue en el runtime Dubu: el caso de uso principal y documentado es cargar el modelo en el runtime Dubu seleccionando uno de los perfiles de `weights/` y manteniendo los tres ficheros de la misma revision (dos ranks y tabla FP8 Engram) para evitar incompatibilidades.
-- Evaluacion interna de modelos cuantizados: equipos que ya trabajan con el modelo base DeepSeek V4.1 Flash 1214 pueden usar esta variante para comparar latencia y consumo de memoria frente a los pesos originales en el mismo entorno.
-- Pruebas de integracion en pipelines de CI: al ser un artefacto versionado con licencia MIT, puede incorporarse a tests de regresion del runtime Dubu para validar la carga de perfiles y la coherencia de revisiones.
-- Experimentacion con cuantizacion FP8: la tabla FP8 Engram permite estudiar el impacto de la cuantizacion en un componente auxiliar del modelo, siempre dentro de las herramientas que soporten el formato.
-- Distribucion interna de pesos: organizaciones que necesitan un artefacto autocontenido y con licencia permisiva pueden replicar el repositorio en su infraestructura privada.
-- Base para futuras conversiones: el repositorio puede servir como referencia de empaquetado para convertir otras revisiones del modelo base al formato Dubu.
+- Despliegue en clúster de dos nodos: el caso de uso directo para el que está diseñado este perfil, cargando los dos rangos y la tabla Engram en SSD para servir el modelo base en un entorno distribuido con 32.768 tokens de contexto.
+- Evaluación comparativa de cuantizaciones: útil para experimentar con el perfil `200gb-2node` frente a otras cuantizaciones del mismo modelo base y medir degradación de calidad, siempre que se disponga de dos nodos y ~410 GB de almacenamiento.
+- Investigación sobre tablas Engram en FP8: el repositorio incluye la tabla Engram en FP8 de forma explícita, lo que permite estudiarla o reutilizarla en experimentos de atención o memoria externa.
+- Integración en pipelines de inferencia propios: los ficheros `.dubu` van acompañados de SHA256SUMS y manifest.json, lo que facilita la verificación de integridad y el empaquetado reproducible en infraestructura propia.
+- Pruebas de reproducibilidad de resultados: el manifiesto registra la revisión upstream y el commit del motor, lo que permite replicar experimentos con una versión fija del modelo base.
+- Benchmarking de infraestructura de dos nodos: el perfil sirve como carga de trabajo realista (dos rangos de ~104 GB + tabla de ~203 GB) para validar ancho de banda de red, latencia de SSD y orquestación multi-nodo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; la model card advierte explicitamente de que los requisitos reales dependen de la configuracion del runtime y de la longitud de contexto.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: runtime Dubu (unico soportado segun la documentacion); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita; los pesos suman 409,88 GB en total (103,56 GB por rango + 202,76 GB de tabla Engram), por lo que el despliegue exige repartir la carga entre dos nodos.
+- GPU recomendadas: no especificadas en la información disponible; el perfil exige dos nodos, uno por rango, con acceso desde ambos a la tabla Engram en SSD.
+- Cabe en GPU de consumo: no hay datos que lo confirmen; el tamaño total del repositorio (409,9 GB) lo descarta con la información disponible.
+- Opciones de despliegue: el autor propone el perfil `200gb-2node` con dos workers y un fichero `.dubu` por rango; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+No se dispone de modelos comparables en la información proporcionada. El propio modelo base (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) podría ser referencia, pero no se aportan sus especificaciones.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| dubu-stack/DeepSeek-V4.1-Flash-1214-DUBU | no disponible | no disponible | MIT | Dubu (dos ranks + tabla FP8 Engram) | Conversion cuantizada del modelo base |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva esta conversion |
-| Otras conversiones cuantizadas del mismo base | no disponible | no disponible | no disponible | no disponible | No se han identificado en la informacion proporcionada |
+| DeepSeek-V4.1-Flash-1214-DUBU | no disponible | 32.768 tokens (perfil por defecto) | MIT | `.dubu` (2 rangos + tabla Engram) | 0 descargas, 0 likes |
+| Modelo base DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible en esta ficha | no disponible | no disponible |
+| Alternativas de mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma.
-- El repositorio no incluye informacion sobre parametros, contexto o evaluaciones, lo que impide valorar su calidad frente al modelo base.
-- Los tres ficheros (dos ranks y tabla FP8 Engram) deben provenir de la misma revision; mezclar revisiones puede provocar fallos de carga o resultados incorrectos.
-- El formato es propietario de Dubu: no es compatible con safetensors, GGUF ni con los runtimes de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
-- Se trata de una publicacion por fases ("staged release") y la propia model card remite al catalogo para consultar combinaciones verificadas; no todas las combinaciones de perfil y runtime estan garantizadas.
-- Las etiquetas de perfil describen objetivos de compilacion, no requisitos de memoria; no deben usarse para dimensionar hardware sin medir en el runtime real.
-- Aunque la licencia declarada es MIT, conviene verificar la licencia del modelo base antes de un uso comercial, ya que la informacion proporcionada no la detalla.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- No hay información sobre sesgos del modelo base ni de la cuantización.
+- No hay información sobre tasas de alucinación ni evaluación de calidad tras la cuantización.
+- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
+- La licencia del repositorio es MIT, pero no se detalla la licencia del modelo base; conviene revisar la ficha de `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de uso comercial.
+- El perfil exige exactamente dos nodos y acceso compartido a la tabla Engram en SSD; no es un despliegue de un solo nodo.
+- Los ficheros `.dubu` son un formato propio del autor; el ecosistema de herramientas de terceros no los carga por defecto.
+- El registro de la cuantización es muy reciente (creado el 19 de diciembre de 2026, actualizado el 24 de diciembre de 2026) y con 0 descargas, por lo que no hay evidencia de comunidad que valide el funcionamiento.
+- Faltan datos clave (parámetros, arquitectura, benchmarks, requisitos de GPU), lo que impide una evaluación rigurosa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dubu-stack/DeepSeek-V4.1-Flash-1214-DUBU
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Repo del modelo en Hugging Face: https://huggingface.co/dubu-stack/DeepSeek-V4.1-Flash-1214-DUBU
+- Revisión de los pesos usados: https://huggingface.co/dubu-stack/DeepSeek-V4.1-Flash-1214-DUBU/tree/36faa114a2ec2a01c80f676faa587abe1ce6210f
+- Modelo base en Hugging Face: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Revisión del checkpoint base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/1589ebaad349c28fa53ee02584ff0b48c1728522
+- Liquipedia (resultado de búsqueda, fuera de contexto): https://liquipedia.net/dota2/DuBu
+- Canal de YouTube (inexistente relacionado; solo un canal de Dota 2): https://www.youtube.com/@DubuDota
+- Sitio de música: https://www.dubu.co/
+- Estudio de fotografía: https://dubuphoto.fr/
+- Restaurante: https://duburestaurant.com/

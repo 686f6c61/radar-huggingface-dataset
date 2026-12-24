@@ -2,97 +2,107 @@
 
 ## Resumen
 
-`semsimula-fock-parflm-depthcond-vtheta` es un modelo de lenguaje de investigación desarrollado por el autor independiente dimitarpg13 dentro del marco Semantic Simulation. No es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar aprendido, donde la dinámica de las representaciones se rige por un campo de fuerzas derivado analíticamente de una función de energía, en lugar de por atención. Esta variante concreta emplea un potencial de mezcla de gaussianas acotado, condicionado por profundidad y con múltiples contextos, sobre un espacio de Fock con registros virtuales.
+`semsimula-fock-parflm-depthcond-vtheta` es un modelo de lenguaje experimental de escala TinyStories desarrollado por el usuario dimitarpg13 dentro del marco Semantic Simulation. No es un transformer: se trata de un "conservative language model" basado en mecánica lagrangiana, con un potencial escalar acotado `V_theta` implementado como suma de pozos gaussianos por contexto, más un módulo de registros virtuales de Fock con disciplina LIFO y enrutamiento disperso. El objetivo declarado es estudiar si una forma de potencial estructurada y acotada puede competir con alternativas sin restricciones (MLP o mezclas log-sum-exp) en la misma escala.
 
-El checkpoint es la versión a escala TinyStories (d=256, L=8) de la familia de potencial gaussiano multicanal; su hermano mayor es la variante a escala OpenWebText (53,4 M de parámetros, perplejidad 27,23). El objetivo del modelo no es competir en calidad bruta de generación, sino aislar y estudiar el diseño del potencial en régimen de escala pequeña: el autor documenta explícitamente que la acotación estructural del potencial gaussiano cuesta expresividad frente a alternativas no acotadas, con una brecha de 6,63 puntos de perplejidad respecto a la línea base MLP.
+La relevancia del checkpoint no es el rendimiento bruto, sino la ablación que documenta: con d=256, L=8 y 16 000 pasos sobre TinyStories, el potencial gaussiano acotado obtiene 16,33 de perplejidad de validación frente a 10,90 (SQ3) y 9,70 (MLP) de sus hermanos. La model card lo presenta explícitamente como un estudio de diseño de la familia de potenciales `V_theta`, no como un modelo recomendado para producción. La misma familia, a mayor escala (d=384, L=16) y con más canales de contexto (`n_ctx=5`), alcanza 27,23 PPL sobre OpenWebText.
 
-Es relevante ahora porque representa una línea de investigación poco frecuente (modelos sin atención, con inferencia de memoria constante y gradientes analíticos) y porque su model card documenta con inusual transparencia los compromisos entre interpretabilidad, acotación matemática y calidad. Está entrenado exclusivamente en inglés sobre el dataset TinyStories y su licencia es CC BY 4.0.
+El modelo se entrenó desde el paso 0 con `prefix_causal_registers=True`, por lo que, según el autor, no requirió reentrenamiento correctivo por fuga causal, a diferencia de sus dos hermanos. Los pesos se distribuyen en un repositorio de 0,2 GB, con 69 descargas y sin likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fock-PARFLM v2.1: modelo de lenguaje conservativo (campo de fuerzas derivado de potencial escalar), sin atención, con canales xi de EMA causal, potencial V_theta de mezcla gaussiana condicionado por profundidad y potencial V_phi MLP estructural disperso, más pool de registros de Fock |
-| Parametros totales | no disponible (el hermano a escala OpenWebText declara 53,4 M; este checkpoint no publica cifra) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible (repositorio PyTorch, 0,2 GB) |
+| Arquitectura | Fock-PARFLM v2.1 no transformer, sin bloques de atencion: integracion lagrangiana de 8 pasos con potencial escalar `V_theta` (mezcla de gaussianas acotada y condicionada por profundidad), enrutamiento disperso `V_phi` via MLP y Gumbel-softmax (top-k=8), y pool de 16 registros virtuales de Fock (LIFO con decaimiento de saliencia) |
+| Parametros totales | No disponible (la model card solo indica d=256 y L=8 para este checkpoint; el hermano OpenWebText declara 53,4M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en PyTorch/safetensors; no se documenta GGUF ni cuantizaciones) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | PyTorch (`library_name: pytorch`), repositorio de 0,2 GB |
+
+Dimensiones parciales conocidas: `d=256`, `L=8`, `n_ctx=4` canales xi, 8 pozos gaussianos por canal (32 centros atractores en total), `M=16` registros virtuales, `k=8` vecinos en el enrutamiento disperso, potencial acotado en `[-4, 0]`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sustituye la atención por un esquema de integración en L=8 pasos, donde cada paso actualiza el estado oculto mediante fuerzas conservativas. Hay cuatro canales de contexto xi calculados como media móvil exponencial causal de la representación, y cada canal dispone de un banco de 8 pozos gaussianos (32 centros atractores en total). El potencial por canal es `V_m = -sum_k w_k^m exp(-0.5 a_k^m (h - mu_k^m)^2)`, acotado por construcción en el rango [-4, 0], y la fuerza se obtiene en forma cerrada como el gradiente analítico negativo respecto de h. Un código de profundidad aprendido por capa desplaza los centros de cada canal, de modo que cada horizonte temporal tiene su propia especialización. A esto se suma un potencial V_phi de pares con selección top-k (k=8) de vecinos mediante Gumbel-softmax y un pool de 16 registros virtuales de Fock con compuertas de creación Q/K/V y disciplina de pila LIFO.
+La arquitectura sustituye la atencion por una integracion de pasos discretsos. En cada paso `g` de 0 a 7 se calculan cuatro canales xi mediante EMA causal (`xi^(m)_t = causal_ema(h, alpha_m)`). Sobre cada canal se construye un potencial condicionado por profundidad: se suma un código de profundidad aprendido `e_g^(m)` y se evalúa `V_m = -sum_k w_k^m exp(-0.5 a_k^m (h - mu_k^m)^2)` con 8 pozos por canal. La fuerza `f_theta` es el gradiente analítico de `V_theta`, de forma cerrada y magnitud acotada por construcción. En paralelo, un potencial de pares `V_phi` (MLP estructural competitivo) puntúa todos los pares `s <= t`, selecciona `k=8` vecinos con Gumbel-softmax y calcula su gradiente mediante autograd. El estado se mantiene además en un pool de 16 registros virtuales con puertas de creación Q/K/V, disciplina LIFO y decaimiento de saliencia. El autor etiqueta el diseño como geometría riemanniana y geodésicas riemannianas.
 
-El entrenamiento se realizó sobre el dataset TinyStories (roneneldan/TinyStories) durante 16 000 pasos, con `prefix_causal_registers=True` desde el paso 0. Según la model card, este checkpoint no requirió reentrenamiento por fuga causal, a diferencia de sus hermanos MLP y SQ3, y las pruebas de perturbación futura bit-exacta y las comprobaciones de perplejidad honesta frente a estándar pasaron limpiamente durante todo el entrenamiento. No se documentan en la información disponible el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO.
+El entrenamiento se hizo sobre el dataset `roneneldan/TinyStories` durante aproximadamente 16 000 pasos. La model card destaca que el checkpoint se entrenó desde el primer paso con `prefix_causal_registers=True`, y que las sondas de perturbación futura bit-exactas y las comprobaciones de PPL honesta frente a estándar pasaron limpiamente durante todo el entrenamiento. No se documentan en la información disponible detalles sobre volumen de tokens procesados, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés a escala TinyStories: narrativa infantil sencilla, vocabulario limitado y estructuras sintácticas cortas.
-- Modelado de lenguaje autorregresivo con perplejidad de validación declarada de 16,33.
-- Inferencia con memoria constante: el diseño sin atención y con registros de tamaño fijo evita el crecimiento cuadrático de memoria con la longitud de secuencia.
-- Gradientes analíticos cerrados para el potencial V_theta, lo que permite inspeccionar las fuerzas que actúan sobre el estado oculto.
-- Interpretabilidad estructural: 32 centros atractores explícitos, uno por combinación de canal de contexto y pozo, con especialización por capa mediante código de profundidad.
-- Enrutamiento disperso de vecinos (top-k con k=8) en el potencial de pares.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Generacion condicional de texto en ingles sobre textos de estilo TinyStories (vocabulario y estructura simples, narrativa infantil).
+- Modelado autoregresivo con estado explicito en registros virtuales de Fock, no mediante atencion.
+- Potencial interpretable: 32 centros atractores explicitos, uno por banco y horizonte temporal, con codigo de profundidad por capa.
+- Enrutamiento disperso de contexto por pares (top-k=8), que limita el coste frente a atencion densa.
+- Acotacion garantizada del potencial (`V_theta` en `[-4, 0]`) y de la magnitud de fuerza, util para estudiar estabilidad de la dinamica.
+- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigación sobre modelos sin atención: sirve como banco de pruebas reproducible para estudiar si la dinámica conservativa puede sustituir a la atención en secuencias cortas, con un punto de comparación directo frente a los hermanos MLP y SQ3 del mismo autor.
-- Estudio de acotación de potenciales: al tener V_theta en [-4, 0] por construcción, permite medir empíricamente el coste en expresividad de imponer cotas estructurales, cuantificado en la brecha de 6,63 puntos de perplejidad frente a la línea base MLP.
-- Análisis de interpretabilidad mecanicista: los 32 centros atractores y el código de profundidad por capa permiten rastrear qué horizontes temporales activa el modelo y qué pozos dominan en cada paso de integración.
-- Validación de pipelines de entrenamiento sin fugas causales: el checkpoint se entrenó con registros prefijo-causales desde el inicio y sus sondas de perturbación futura pasan, por lo que es útil como referencia limpia para verificar implementaciones propias.
-- Experimentos de memoria constante en despliegue: adecuado para prototipos donde el presupuesto de memoria debe ser fijo independientemente de la longitud de entrada, aunque la calidad quede limitada al dominio TinyStories.
-- Docencia y divulgación: ilustra de forma concreta la diferencia entre modelos de energía, campos conservativos y transformers, con código PyTorch y una formulación matemática explícita en la model card.
-- Reproducción de resultados a escala pequeña: con 0,2 GB de repositorio y un dataset público, permite replicar el entrenamiento en hardware modesto antes de escalar a la variante OpenWebText.
+- Estudio academico de modelos no transformer: sirve como referencia reproducible para comparar dinamicas lagrangianas con potenciales acotados frente a MLP y mezclas sin restriccion en una misma escala y dataset.
+- Ablacion controlada de acotacion: permite medir el coste en perplejidad de imponer un potencial en `[-4, 0]` frente a alternativas sin limite (6,63 PPL respecto al baseline MLP en TinyStories).
+- Experimentos de interpretabilidad mecanistica: los 32 centros atractores por banco y el codigo de profundidad por capa facilitan rastrear que atractor domina una generacion concreta.
+- Verificacion de mecanismos anti-fuga causal: el checkpoint se entrenó sin fuga por diseno, por lo que resulta util como punto de partida limpio para sondas de perturbacion futura.
+- Prototipado de generacion de historias cortas en ingles con modelos de muy bajo peso (repo de 0,2 GB), para validar pipelines de evaluacion antes de pasar a checkpoints mayores.
+- Investigacion sobre registros virtuales con disciplina tipo pila: el pool LIFO con decaimiento de saliencia permite experimentar con memoria de trabajo acotada en tareas narrativas de corto alcance.
+- Base para arquitecturas fisico-informadas: investigacion en modelos con conservatividad controlada aplicada a generacion de texto, ya que el modulo `V_phi` y el pool de registros son reutilizables en variantes mayores.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Dataset | Metrica | Valor |
-|---|---|---|---|
-| semsimula-fock-parflm-depthcond-vtheta (este) | TinyStories, validation | Perplejidad | 16,33 |
-| semsimula-fock-parflm-structured-vtheta (SQ3) | TinyStories, validation | Perplejidad | 10,90 |
-| semsimula-fock-parflm (MLP) | TinyStories, validation | Perplejidad | 9,70 |
+Datos declarados por el autor (`verified: false`), tarea text-generation, split validation de TinyStories:
 
-Los valores proceden del model-index y de la tabla comparativa de la model card; la métrica de este checkpoint figura como no verificada. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Perplejidad de validacion (depth-conditioned multi-context Gaussian) | 16,33 |
+
+Comparativa en la misma escala (d=256, L=8, ~16k pasos) segun la model card del autor:
+
+| Modelo | Perplejidad | Acotacion del potencial | Historia de fuga causal |
+|---|---|---|---|
+| semsimula-fock-parflm-depthcond-vtheta (este) | 16,33 | Acotado, `V_theta` en `[-4, 0]` | Entrenado sin fuga desde el inicio |
+| semsimula-fock-parflm-structured-vtheta | 10,90 | Sin acotar (mezcla log-sum-exp) | Reentrenado con correccion (+0,54 PPL) |
+| semsimula-fock-parflm (MLP) | 9,70 | Sin acotar | Reentrenado con correccion (+0,40 PPL) |
+| semsimula-fock-parflm-depthcond-vtheta-openwebtext (escala mayor, d=384, L=16, 53,4M params) | 27,23 | Acotado | No disponible |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,2 GB, lo que sugiere que los pesos en precisión completa caben holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no disponible. Por escala (d=256, L=8), cualquier GPU con unos pocos GB de VRAM debería ser suficiente, incluidas GTX 1660, RTX 3060 o superiores.
-- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño del repositorio y la dimensión del modelo.
-- Opciones de despliegue: la librería declarada es PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer es improbable que estos motores lo soporten sin adaptación.
-- Latencia y throughput: no disponibles. El diseño sin atención y con memoria constante favorece teóricamente la eficiencia en secuencias largas, pero no se publican mediciones.
+- VRAM para inferencia: no disponible de forma explicita. El repositorio ocupa 0,2 GB, lo que sugiere pesos en precision completa o media del orden de cientos de megabytes y una huella de inferencia muy pequena; el numero exacto de parametros no esta declarado.
+- GPU recomendadas: no disponible. Por el tamano de artefacto cabe con holgura en cualquier GPU consumer, incluida una RTX 3060 de 12 GB o incluso integradas, aunque la model card no publica guia de despliegue.
+- Cabezas de ensayo en consumer GPU: si, previsiblemente, dado el tamano del repositorio, aunque sin datos oficiales de consumo.
+- Opciones de despliegue: solo se documenta PyTorch (`library_name: pytorch`). No se han publicado configuraciones para vLLM, llama.cpp, Ollama ni TGI, y al ser una arquitectura no transformer sin bloques de atencion, la compatibilidad con servidores estandar no esta garantizada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad TinyStories | Potencial | Licencia |
+| Modelo | Parametros | Contexto | Perplejidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este (gaussiano condicionado por profundidad) | no disponible | no disponible | 16,33 | Acotado [-4, 0], 32 pozos | CC BY 4.0 |
-| semsimula-fock-parflm-structured-vtheta (SQ3) | no disponible | no disponible | 10,90 | No acotado, 8 centros | CC BY 4.0 |
-| semsimula-fock-parflm (MLP) | no disponible | no disponible | 9,70 | No acotado, caja negra | CC BY 4.0 |
-| semsimula-fock-parflm-depthcond-vtheta-openwebtext | 53,4 M | no disponible | no aplica (OpenWebText, 27,23) | Acotado, 5 canales xi | CC BY 4.0 |
+| semsimula-fock-parflm-depthcond-vtheta (este) | No disponible (d=256, L=8) | No disponible | 16,33 | CC-BY-4.0 | HF, PyTorch |
+| semsimula-fock-parflm (MLP) | No disponible (misma escala) | No disponible | 9,70 | No disponible en la informacion | HF, PyTorch |
+| semsimula-fock-parflm-structured-vtheta (SQ3) | No disponible (misma escala) | No disponible | 10,90 | No disponible en la informacion | HF, PyTorch |
+| semsimula-fock-parflm-depthcond-vtheta-openwebtext | 53,4M | No disponible | 27,23 (OpenWebText) | No disponible en la informacion | HF, PyTorch |
 
-Los tres primeros comparten escala (d=256, L=8) y dataset, por lo que la comparación es directa. No se dispone de comparación con transformers convencionales de tamaño equivalente en la información proporcionada.
+No se dispone de datos en la informacion proporcionada para comparar con modelos transformer de escala TinyStories ni con alternativas fuera de la familia SPLM.
 
 ## Limitaciones y advertencias
 
-- Calidad limitada: la perplejidad de 16,33 queda muy por detrás de las alternativas no acotadas del mismo autor (10,90 y 9,70), y el propio autor señala que la acotación del potencial gaussiano no basta para igualarlas en régimen de escala pequeña.
-- Dominio restringido: entrenado solo con TinyStories, genera narrativa infantil simple; no es apto para código, matemáticas, razonamiento complejo ni texto técnico.
-- Monolingüe: solo inglés; no hay soporte documentado de otros idiomas.
-- Riesgo de alucinación: no evaluado en la información disponible; como modelo de lenguaje generativo es susceptible a ello, especialmente fuera de su distribución de entrenamiento.
-- Sesgos: no documentados en la model card; al entrenarse con TinyStories, hereda los sesgos y simplificaciones de ese corpus sintético.
-- Longitud de contexto no especificada: no se publica la ventana máxima, lo que dificulta planificar despliegues con entradas largas.
-- Estado de investigación: pensado para estudiar el diseño del potencial, no para producción; no hay soporte de tool calling, agentes ni integraciones con motores de inferencia estándar.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero al ser un modelo de investigación sin garantías de calidad, su uso en producto requeriría validación adicional.
-- Métrica no verificada: el valor de perplejidad figura como no verificado en el model-index, por lo que conviene reproducirlo antes de citarlo.
+- Rendimiento suboptimo intencionado: el autor indica que este checkpoint no debe elegirse por su PPL, sino por estudiar un potencial acotado y condicionado por horizonte. Queda 6,63 puntos por detras del baseline MLP en el mismo regimen.
+- Escala de juguete: entrenado sobre TinyStories (~16k pasos, d=256, L=8), con vocabulario y sintaxis muy restringidos; no es adecuado para generacion abierta en dominios generales.
+- Solo ingles: la model card declara unicamente `en`.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en un modelo de este tamano y dataset, la generacion coherente fuera de la distribucion TinyStories debe darse por poco fiable.
+- Sesgos: no se documentan evaluaciones de sesgo; TinyStories es un corpus sintetico de narrativa infantil con sesgos propios del generador.
+- Licencia: CC-BY-4.0 permite uso comercial con atribucion, pero el marco Semantic Simulation se asocia a DOI propio que conviene citar. No hay restricciones adicionales documentadas.
+- Compatibilidad de despliegue: al ser un modelo no transformer sin bloques de atencion y solo publicado en PyTorch, no se ha verificado su integracion en servidores de inferencia estandar; debe revisarse el codigo de definicion antes de llevarlo a produccion.
+- Datos de evaluacion marcados como `verified: false`: la perplejidad de 16,33 es una declaracion del autor sin verificacion independiente.
+- No se documenta longitud de contexto, numero de parametros ni consumo de memoria; cualquier planificacion de despliegue debe partir de la inspeccion directa del repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-depthcond-vtheta
-- Variante a escala OpenWebText: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-depthcond-vtheta-openwebtext
-- Hermano MLP: https://huggingface.co/dimitarpg13/semsimula-fock-parflm
-- Hermano SQ3 estructurado: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta
-- Marco Semantic Simulation (DOI): https://doi.org/10.5281/zenodo.19712427
+- Hermano OpenWebText: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-depthcond-vtheta-openwebtext
+- Baseline MLP: https://huggingface.co/dimitarpg13/semsimula-fock-parflm
+- Hermano SQ3 structured: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta
+- Framework Semantic Simulation (DOI): https://doi.org/10.5281/zenodo.19712427
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

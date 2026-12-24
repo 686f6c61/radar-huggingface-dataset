@@ -2,97 +2,114 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-FLARE es un paquete de inferencia firmado para producción del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, publicado por JMNI-Labs. Incluye el checkpoint base cuantizado en precisión mixta NVFP4/MXFP8 junto con el drafter oficial `Muse-Glimmer-1.5-30B-NVFP4-assistant` (DFlash2), y está empaquetado para servir inferencia completa de texto e imagen en una única GPU RTX 5090 de 32 GiB (arquitectura `gb202`, SM120).
+Muse-Glimmer-1.5-30B-FLARE es un paquete de inferencia firmado para el runtime Flare, publicado por JMNI-Labs, que empaqueta el checkpoint multimodal `meta-models/Muse-Glimmer-1.5-30B-NVFP4` junto con el drafter oficial `Muse-Glimmer-1.5-30B-NVFP4-assistant` para servir inferencia completa de texto e imagen sobre una unica GPU de consumo RTX 5090 de 32 GiB (SM120, gb202).
 
-El modelo emplea una arquitectura transformer con atención de ventana deslizante en 39 capas y 13 capas globales, un tower de visión de 50 capas cuantizado y un contexto máximo de 1.048.576 tokens. La innovación principal del paquete es la gestión nativa de KV en precisión mixta (BF16 en capas de ventana, NVFP4 en capas globales) combinada con decodificación especulativa DFlash2 de 5 capas, lo que permite cargar el modelo en 22,85 GiB y planificar 14.848 páginas de KV (1.900.544 tokens) bajo un límite de memoria de 30 GiB.
+El modelo base es un transformer multimodal de 30.000 millones de parametros cuantizado en precision mixta NVFP4 y MXFP8, con una torre de vision de 50 capas y una arquitectura de atencion dividida entre 39 capas de ventana deslizante y 13 capas globales. El paquete anade decodificacion especulativa DFlash2 de 5 capas, gestion nativa de cache KV en BF16 y NVFP4, y una ventana de contexto de 1.048.576 tokens.
 
-Es relevante porque demuestra que un modelo multimodal de 30B con contexto de un millón de tokens puede servirse en hardware de consumo de gama alta (RTX 5090) con throughput de decodificación de 115-150 tok/s en texto corto y ~140 tok/s en prompts largos, sin necesidad de clústeres multi-GPU.
+Su relevancia actual radica en que demuestra un despliegue multimodal de 30B con contexto de 1M sobre hardware de consumo: el paquete carga en 22,77 GiB con `--memory-limit 30G` y reporta 646,3 tokens/s agregados a concurrencia 8 en contexto 0. La licencia es Apache 2.0, aunque el acceso practico esta atado al runtime Flare.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + imagen) con atención híbrida: 39 capas de ventana deslizante + 13 capas globales |
-| Parametros totales | 30B (según nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.048.576 tokens (capacidad KV planificada: 1.900.544 tokens) |
-| Tipos de cuantizacion | NVFP4 (W4A4 SwiGLU MLP, W4A16 atención/embeddings/lm_head), MXFP8 (atención/fc2 del tower de visión), BF16 (patch embedding, adapter, proyección) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (encoder de vision de 50 capas + LM) con atencion hibrida: 39 capas sliding-window y 13 capas globales |
+| Parametros totales | 30.000 millones (segun el nombre del modelo; no se detalla desglose) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | NVFP4 W4A4 (MLP SwiGLU), NVFP4 W4A16 (proyecciones de atencion, embeddings, lm_head), MXFP8 (attention/fc2 de vision), W4A16 NVFP4 (fc1 de vision), BF16 en patch embedding, adapter y proyeccion; KV en BF16 y NVFP4 `nvfp4_4o6k` |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete Flare (checkpoint NVFP4/MXFP8 nativo, sin expansión CSF ni recuantización online); repo de 21,4 GB |
+| Formato de pesos | Checkpoint NVFP4/MXFP8 nativo con escalas de bloque E4M3; tamano del repo 21,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal con un language model cuantizado en NVFP4 (W4A4 en el MLP SwiGLU con escalas de activación estáticas calibradas, W4A16 en proyecciones de atención, embeddings y `lm_head` con activaciones BF16) y un tower de visión de 50 capas con atención y `fc2` en MXFP8 y `fc1` en W4A16 NVFP4. El tower de visión usa ventanas de parches de 32x32 con `smart_resize` factor 28, merging 2x2 pixel-shuffle, adapter GELU e inyección de proyección en el token `<|patch|>`, con hasta 4 imágenes y 4.096 tokens de visión por imagen.
+El modelo combina un language model con MLP SwiGLU cuantizado en W4A4 NVFP4 con escalas de activacion estaticas calibradas y proyecciones de atencion en W4A16 NVFP4. La torre de vision es un encoder cuantizado de 50 capas con atencion y fc2 en MXFP8, fc1 en W4A16 NVFP4, y patch embedding, adapter y proyeccion en BF16. La atencion usa ventana deslizante en 39 capas (anillos circulares BF16 en la cache KV) y atencion global en 13 capas, con cache KV NVFP4 `nvfp4_4o6k` de 479.232 bytes por pagina, un 43,75% menor que FP8.
 
-La gestión de KV es nativa: las 39 capas de ventana usan anillos circulares BF16 y las 13 capas globales usan NVFP4 `nvfp4_4o6k` (bloque-16 E2M1 con escalas E4M3, sin escala global), con 479.232 B/página (43,75% menor que FP8). La decodificación especulativa DFlash2 emplea un assistant de 5 capas W4A16 NVFP4 con anillos de features BF16, verificación empaquetada adaptativa de hasta 15 tokens draft (anchura 16), `token_capacity=128` y `graph_budget=64` (88 grafos, 12.322 kernels en el núcleo compilado). No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+El pipeline multimodal aplica `smart_resize` con factor 28, ventanas de patch de 32x32, fusion 2x2 mediante pixel-shuffle, adapter GELU e inyeccion de proyeccion en el token `<|patch|>`, con hasta 4 imagenes y 4.096 tokens de vision por imagen. La decodificacion especulativa DFlash2 usa un assistant de 5 capas W4A16 NVFP4 con anillos de features BF16, propuestas de shortlist con bloques de propuesta broadcast y verificacion empaquetada adaptativa de hasta 15 tokens draft (anchura 16). El core compilado contiene 98 grafos y 10.664 kernels, con `token_capacity=128` y `graph_budget=64`.
+
+No se dispone de informacion publicada sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre el proceso de cuantizacion mas alla de la descripcion del checkpoint. Si se documenta un modo de razonamiento con niveles `low`, `medium`, `high` y `xhigh` (por defecto `xhigh`), ademas de tool calling ATEM y cabeceras de destinatario.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`low`, `medium`, `high`, `xhigh`; por defecto `xhigh`).
-- Comprensión de imágenes (pipeline `image-text-to-text`): reconocimiento visual, hasta 4 imágenes simultáneas y 4.096 tokens de visión por imagen.
-- Tool calling mediante ATEM, con cabeceras de destinatario (`recipient headers`).
-- Soporte de agentes y razonamiento multi-paso (reasoning content verificado en pruebas en vivo).
-- Caché de prefijos (verificado con 166/166 tokens cacheados).
-- Compatibilidad con peticiones OpenAI-compatible de texto e imagen.
-- Capacidades multilingües: no disponible.
-- Modo de pensamiento con etiquetas think (reasoning effort configurable).
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables (`low`, `medium`, `high`, `xhigh`).
+- Comprension de imagen y texto (pipeline `image-text-to-text`), con hasta 4 imagenes simultaneas y 4.096 tokens de vision por imagen.
+- Tool calling mediante ATEM y cabeceras de recipient, con soporte para peticiones compatibles con OpenAI de texto e imagen.
+- Razonamiento multidano y contenido de razonamiento separado en la respuesta.
+- Cache de prefijo y gestion de slots de imagen concurrentes (4 slots).
+- Contexto largo de hasta 1.048.576 tokens, validado con una prueba de needle de 8k tokens.
+- Decodificacion especulativa DFlash2 con hasta 15 tokens draft por paso.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1.048.576 tokens, lo que permite mantener historiales muy largos de cliente sin truncamiento, con decodificación de 115-150 tok/s en texto corto.
-- Análisis de documentos extensos con imágenes: la combinación de contexto de un millón de tokens y hasta 4 imágenes por petición permite procesar informes, contratos o manuales con figuras y tablas en una sola pasada.
-- Generación de código asistida por imagen: el modelo puede recibir capturas de pantalla o diagramas de arquitectura y generar código, integrándose en pipelines de CI/CD mediante peticiones OpenAI-compatible.
-- Agentes con tool calling: el soporte ATEM y de cabeceras de destinatario permite construir agentes que invocan funciones externas (verificado con `get_weather(city=Paris)`) en flujos multi-paso.
-- Procesamiento de formularios y documentos escaneados: el tower de visión con `smart_resize` y merging 2x2 pixel-shuffle está diseñado para extracción de información de imágenes de alta resolución.
-- Despliegue en hardware de consumo: al caber en una RTX 5090 de 32 GiB con 22,85 GiB cargados, es adecuado para prototipado y producción en entornos con una sola GPU, con throughput agregado de 273 tok/s a concurrencia 4.
-- Búsqueda de aguja en pajar (needle-in-a-haystack) en prompts largos: verificado con un prompt de 8k tokens recuperando correctamente `ZIRCON-7874`, con prefill de 9.894 tok/s.
+- Atencion al cliente multimodal: el modelo puede recibir capturas, tickets o fotos junto con el historial de conversacion, manteniendo contexto de hasta 1M tokens para hilos largos y usando tool calling para consultar sistemas internos via ATEM.
+- Analisis documental con imagenes: extraccion y resumen de informacion de documentos escaneados en lotes de hasta 4 imagenes por peticion, aprovechando la ventana de 1M tokens para procesar expedientes completos.
+- Asistente de codigo con contexto de repositorio: la ventana de 1M tokens permite cargar grandes porciones de codigo y usar tool calling para invocar herramientas de compilacion o pruebas en pipelines de CI/CD.
+- Razonamiento de largo alcance sobre registros: analisis de logs o trazas extensas (mas alla de 128k tokens) con el modo de razonamiento `xhigh`, aunque el rendimiento a 128k cae a 88,2 tokens/s a concurrencia 1.
+- Servicio multisuario en una unica GPU: con concurrencia 8 el modelo sostiene 476-646 tokens/s agregados segun contexto, adecuado para despliegues internos de equipos pequenos en una RTX 5090.
+- Prototipado de agentes con vision: combinacion de razonamiento, tool calling y entrada de imagen para agentes que inspeccionan interfaces graficas o resultados de pruebas visuales.
+- Evaluacion de tecnicas de decodificacion especulativa: el paquete incluye datos de aceptacion del drafter (26,8% a 55,3%) y sirve como banco de pruebas para estudiar DFlash2 en produccion.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en una única NVIDIA RTX 5090 (32 GiB, SM120), núcleo compilado `gb202-tp1-202612190123`, DFlash2 activado, `--memory-limit 30G`, `concurrency=4`, `images=4`, `prefill_chunk=4096`:
+Rendimiento medido en una RTX 5090 de 32 GiB (SM120) con core compilado `gb202-tp1-202612190406`, DFlash2 activo, KV nativo BF16/NVFP4, `--memory-limit 30G`, concurrencia 8 y 4 slots de imagen. La metrica de generacion es tokens/s agregados (incluye todos los tokens generados):
 
-| Carga de trabajo | Prompt | Salida | Prefill | Decode | Extremo a extremo |
-|---|---:|---:|---:|---:|---:|
-| Texto corto, C=1 | 171 tok | 44-45 tok | ~5.925 tok/s (29 ms) | 115-150 tok/s | 331-428 ms |
-| Texto corto, C=2 concurrente | 171-173 tok cada uno | 90 tok total | ~5.900 tok/s | 119-149 tok/s por stream | 391 ms wall (230 tok/s agregado) |
-| Texto corto, C=4 concurrente | 171-172 tok cada uno | 180 tok total | ~5.900 tok/s | 71-83 tok/s por stream | 660 ms wall (273 tok/s agregado) |
-| Prompt largo, C=1 | 7.981 tok | 65 tok | 9.894 tok/s (807 ms) | 140 tok/s | 1,28 s wall |
-| Petición de imagen, C=1 | 206 tok (incl. 32 tokens de imagen) | 66 tok | 4.673 tok/s (44 ms) | 126 tok/s | 576 ms wall |
-| Repetición con caché de prefijo | 166 tok cacheados | 22 tok | 0,6 ms prompt | 153 tok/s | 152 ms wall |
+| Contexto \ Concurrencia | C=1 | C=2 | C=4 | C=8 |
+|---|---:|---:|---:|---:|
+| 0 | 161,2 | 296,0 | 422,9 | 646,3 |
+| 8k | 223,8 | 240,8 | 381,7 | 625,9 |
+| 32k | 128,9 | 179,5 | 339,5 | 598,3 |
+| 128k | 88,2 | 169,0 | 309,0 | 476,3 |
 
-La aceptación de drafts en C=1 fue de aproximadamente 16-23 drafts aceptados por cada 109-143 ofrecidos. El scheduler adaptativo selecciona grafos de anchura uno bajo cargas C=4 con baja aceptación.
+Velocidad de prefill:
+
+| Contexto | Tokens | TTFT | Tokens/s cliente |
+|---|---:|---:|---:|
+| 8k | 8.201 | 1,00 s | 8.161 |
+| 32k | 31.925 | 3,52 s | 9.075 |
+| 64k | 63.555 | 7,32 s | 8.682 |
+| 128k | 126.796 | 18,09 s | 7.009 |
+
+Otros datos reportados: pico en tarea de coding con mediana de 320,9 tokens/s, media de 313,8 y maximo de 337,1 (5/5 ejecuciones); aceptacion del drafter a C=1 del 26,8% (longitud aceptada 2,32) en contexto 0, 43,3% (3,79) en 8k, 38,9% (2,36) en 32k y 55,3% (2,74) en 128k; a C=8 la longitud aceptada oscilo entre 2,32 y 4,80.
+
+No se publican resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son mediciones de inferencia, no de calidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 22,85 GiB cargados bajo `--memory-limit 30G`; el paquete está diseñado para una única GPU de 32 GiB.
-- GPU recomendada: NVIDIA RTX 5090 (32 GiB, SM120, `gb202`) como plataforma objetivo verificada. No se han validado otras GPU en la información disponible.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GiB. No se indica compatibilidad con GPU de menor VRAM.
-- Opciones de despliegue: Flare (`NVIDIA/hyperflare-inference`), requiere un build con el contrato `WINDOWED_PATCH` y `WINDOWED_IMAGE_LAYOUT` (PR #229, commit `67631ba4`). Comando: `flare run JMNI-Labs/Muse-Glimmer-1.5-30B-FLARE --revision gb202-tp1 --memory-limit 30G --host 0.0.0.0 --port 8000`.
-- Latencia y throughput estimados: 331-428 ms extremo a extremo en texto corto C=1; 140 tok/s de decode en prompt largo; 9.894 tok/s de prefill en prompt de 7.981 tokens; 273 tok/s agregados a concurrencia 4.
+- VRAM: el paquete carga en 22,77 GiB con `--memory-limit 30G` y planifica 13.952 paginas KV (1.785.856 tokens, 47 slots de snapshot compartidos). Repo de 21,4 GB en disco.
+- GPU objetivo: una unica NVIDIA RTX 5090 de 32 GiB (SM120, gb202), con 4 slots de imagen y concurrencia 8.
+- No se documenta soporte en A100, H100 ni otras GPU; el paquete esta compilado especificamente para gb202 (`gb202-tp1`).
+- Opciones de despliegue: runtime Flare de `NVIDIA/hyperflare-inference` (rama main combinada con el PR #229 de WindowedPatch, commit `67631ba4`); requiere una build con `WINDOWED_PATCH` y `WINDOWED_IMAGE_LAYOUT`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 1,00 s a 8k, 3,52 s a 32k, 7,32 s a 64k y 18,09 s a 128k; throughput agregado de 88,2 a 646,3 tokens/s segun contexto y concurrencia.
+- Parametros de exportacion del contrato: `--gpus 0 --max-concurrency 8 --image-concurrency 4 --prefill-chunk-size 4096 --mtp-draft-tokens 15 --speculative-token-capacity 128 --speculative-graph-budget 64 --autotune-effort default`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con modelos alternativos en la información proporcionada. Los modelos comparables de la misma categoría (multimodales de ~30B con contexto largo, como Qwen2.5-VL-32B o Gemma-3-27B) no aparecen referenciados en la ficha del autor, y no se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+No se proporcionan datos de otros modelos comparables en la informacion disponible. Los unicos terminos de referencia documentados son sus propios modelos base:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-FLARE | 30B | 1.048.576 tokens | Apache 2.0 | Hugging Face (paquete Flare) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-FLARE (este) | 30B | 1.048.576 | Hasta 646,3 tokens/s C=8 en RTX 5090 | Apache 2.0 | Paquete Flare para gb202 |
+| Muse-Glimmer-1.5-30B-NVFP4 | 30B | No disponible | No disponible | No disponible en la ficha | Checkpoint NVFP4 en Hugging Face |
+| Muse-Glimmer-1.5-30B-NVFP4-assistant | No disponible (drafter de 5 capas) | No disponible | Aceptacion del 26,8% al 55,3% como drafter | No disponible en la ficha | Checkpoint drafter en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Alucinación: no se han publicado evaluaciones de tasa de alucinación; el modelo es de propósito general y debe validarse en dominios críticos.
-- Idiomas soportados: no disponible; no se puede asumir cobertura multilingüe sin verificación.
-- Licencia Apache 2.0: permite uso comercial, pero el paquete depende de un build específico de Flare (`WINDOWED_PATCH` / `WINDOWED_IMAGE_LAYOUT`, PR #229) que debe estar disponible en el entorno de despliegue.
-- Validación incompleta: el autor declara explícitamente que no se ha cualificado el throughput A/B sin especulación (el núcleo compilado es solo MTP), no se ha probado el prefill de 1M tokens en una sola petición ni estrés de contexto largo más allá de 8k tokens, la paridad de referencia de KV nativo a nivel de modelo completo está abierta, y la paridad canónica del tower de visión completo contra una referencia mixta MXFP8/NVFP4 no se ha cerrado.
-- Dependencia de hardware: el paquete está construido y verificado exclusivamente para RTX 5090 (`gb202`, SM120); no hay garantía de funcionamiento en otras arquitecturas.
-- Precisión de cuantización: el uso de NVFP4 en capas globales de KV y en el MLP puede introducir degradación respecto al modelo en BF16, no cuantificada en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; el modelo base pertenece a `meta-models`, no a JMNI-Labs, por lo que la procedencia del paquete conviene verificarla antes de uso en producción.
+- Las metricas de rendimiento son mediciones de criba de una sola ejecucion de 30 s por celda; el propio autor recomienda ejecuciones repetidas emparejadas para diferencias pequenas.
+- No cualificado: A/B de throughput sin especulacion (el core compilado es solo MTP), prefill de 1M tokens en una sola peticion ni estres de contexto largo mas alla de 128k.
+- La paridad de referencia del KV nativo a nivel de modelo completo sigue abierta; la tolerancia heredada no se ha recalibrado para la division BF16/NVFP4.
+- La paridad canonica de la torre de vision completa contra una referencia mixta MXFP8/NVFP4 no se ha cerrado; solo se verificaron operadores cuantizados individuales y respuestas de imagen en vivo.
+- El paquete esta atado al runtime Flare y a una build concreta (`main` + PR #229, commit `67631ba4`) con soporte `WINDOWED_PATCH`; no hay rutas de despliegue estandar documentadas.
+- Requiere una RTX 5090 (32 GiB, gb202) para el core compilado; no se documenta compatibilidad con otras GPU.
+- Riesgo de alucinacion y sesgos: no se publica informacion sobre evaluaciones de sesgo, seguridad o tasas de alucinacion.
+- Idiomas soportados: no disponibles; no consta evaluacion multilingue.
+- La model card no documenta la composicion del dataset de entrenamiento ni las condiciones de uso comercial mas alla de la licencia Apache 2.0 del repositorio.
+- El servidor admite 4 slots de imagen concurrentes y un maximo de 4 imagenes por peticion; las cargas con mas imagenes requieren escalado horizontal.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica validacion comunitaria practicamente nula.
 
 ## Enlaces
 
-- Hugging Face (paquete FLARE): https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-FLARE
+- Hugging Face: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-FLARE
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
 - Drafter DFlash2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
-- Repositorio de inferencia Flare: https://github.com/NVIDIA/hyperflare-inference
+- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
+- Licencia: LICENSE.md en el repositorio de Hugging Face

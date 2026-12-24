@@ -2,105 +2,124 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-RE (abreviado 1017-RE) es un bundle de adaptadores LoRA post-entrenados por el usuario Gnasherrr sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017. Su proposito es especializar al modelo base en tareas de ingenieria inversa agentica, analisis de binarios y protocolos, y ingenieria de sistemas, mediante un pipeline de SFT y Step-RPO documentado en un repositorio companion.
+DeepSeek-V4.1-Flash-1017-RE (conocido como `1017-RE`) es un paquete de adaptadores LoRA post-entrenados para el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017`, orientado a tareas de ingeniería inversa agéntica, análisis de binarios y protocolos, y trabajo de sistemas. Lo publica el usuario `Gnasherrr` en Hugging Face y se sirve con vLLM sobre una única noda de `8× NVIDIA CMP 170HX` (sm_80, 64 GB de HBM2e por tarjeta), con un presupuesto de cuantización efectivo de 3,19 bpw.
 
-El bundle se diseno y sirvio de extremo a extremo en un unico nodo de 8 GPU NVIDIA CMP 170HX (sm_80, 640 GB de HBM2e) a 3.19 bits por peso (bpw), combinando expertos MoE enrutados en MXFP4 nativo (4.25 bpw) con cuantizacion FITQ 1.0 SyAv (3.00 bpw) y atencion/expertos compartidos en FP8/BF16 exacto. El repositorio contiene unicamente pesos de inferencia en F32 (unos 884 MB, 848 tensores, 231.62M parametros entrenables), sin estado de optimizador ni de entrenamiento.
+El modelo añade adaptadores LoRA de rango 64 sobre las capas de atención y expertos compartidos L24–39 (125,57 M de parámetros, unos 480 MB) que se pliegan directamente sobre los pesos BF16 al arrancar. Esta operación no añade latencia ni VRAM en tiempo de ejecución respecto al modelo base sin modificar (`Stock 1017`), lo que permite desplegarlo en el modo que el autor denomina Zero-Overhead Single-Pass (T=1) con 131.072 tokens de contexto y decodificación especulativa MTP.
 
-Su relevancia actual radica en que, segun la model card, supera al modelo base sin modificar y a la variante nativa MXFP4 en los tres benchmarks agenticos evaluados (Cusp-52 RE-32, Frontier-RE-Agent-Bench y Terminal-Bench 2.0), manteniendo el rendimiento en razonamiento, codigo y contexto largo, y con un modo de despliegue T=1 que pliega los LoRA en BF16 al arrancar sin anadir latencia ni VRAM.
+Su relevancia actual radica en los resultados de la evaluación que acompaña al proyecto: supera al modelo base en las 6 pruebas de agentes publicadas y alcanza 47/52 (90,4 %) en el conjunto Cusp-52, empatando con modelos frontera cerrados como Claude Opus 5.5 o Gemini 4 Hydrogen. Los adaptadores se distribuyen con licencia MIT y el repositorio ocupa 0,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base MoE (DeepSeek-V4.1-Flash-1017) con adaptadores LoRA rank-64 sobre atencion y expertos compartidos en capas L24-39 |
-| Parametros totales | 231.62M parametros entrenables en el bundle (848 tensores); parametros totales del modelo base: no disponible |
+| Arquitectura | Transformer con capas de atencion y expertos compartidos; adaptador LoRA rank-64 sobre capas L24-39 del modelo base |
+| Parametros totales | 125,57 M parametros de adaptador (el modelo base no desglosa su conteo en la informacion disponible) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (segun configuracion de despliegue indicada) |
-| Tipos de cuantizacion | MXFP4 nativo (4.25 bpw) en expertos enrutados; FITQ 1.0 SyAv (3.00 bpw); FP8/BF16 exacto en atencion y expertos compartidos; media global 3.19 bpw |
+| Longitud de contexto | 131.072 tokens (modo T=1) |
+| Tipos de cuantizacion | MXFP4 nativo (4,25 bpw), FITQ 1.0 SyAv (3,00 bpw), FP8 y BF16 para atencion y expertos compartidos; bpw efectivo 3,19 |
 | Idiomas soportados | en, code |
 | Licencia | MIT |
-| Formato de pesos | safetensors (F32), con adapter_config.json y loop.json |
+| Formato de pesos | safetensors / adaptadores LoRA; despliegue con vLLM |
+| Tamano del repositorio | 0,9 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
+| Biblioteca de despliegue | vLLM |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El bundle se compone de varios artefactos LoRA que actuan sobre las proyecciones de atencion (wq_a, wq_b, wkv, wo_a con 8 grupos de cabezas, wo_b) y de expertos compartidos (shexp_w1, shexp_w2, shexp_w3) en las capas L24-39 del modelo base, con rank 64 y escala 1.0, dejando intactos los 384 expertos MoE enrutados por capa. Los artefactos son: core_p0 (L24-35, 94.18M parametros), coda (L36-39, 31.39M), core (pasada recurrente L24-35 para T=2..3, 94.18M) y entry (mezclador de entrada multi-head hyper-connection rank-384, 11.88M). El manifiesto loop.json define la topologia sushi-dsv41-loop-v1 con untied_p0 activado y 3 pasadas.
+El modelo parte de `deepseek-ai/DeepSeek-V4.1-Flash-1017` y añade un conjunto de adaptadores LoRA de rango 64 sobre las capas 24 a 39 (atención y expertos compartidos), con dos componentes identificados como `core_p0` y `coda`. El total de parámetros entrenados asciende a 125,57 M y los pesos del adaptador suman 480 MB. En modo Zero-Overhead Single-Pass los adaptadores se fusionan con los pesos BF16 del modelo base al iniciar el servidor, de modo que la inferencia en producción no carga latencia ni memoria adicional sobre `Stock 1017`.
 
-El entrenamiento combino SFT y Step-RPO, segun la receta publicada en el repositorio companion. El despliegue recomendado (modo T=1) pliega core_p0 y coda en pesos BF16 al arrancar (480 MB, 125.57M parametros), con PP=20,20 y Automatic Prefix Caching activado. Para decodificacion se emplea DSpark MTP especulativo de 3 capas, alcanzando 257.5 / 617.9 / 874.1 tok/s para concurrencias c = 1 / 4 / 8 a 200 W por tarjeta. El stack de servido usa vLLM sobre sm_80 y una implementacion de atencion/experimentos en FP8/BF16 exacto junto a cuantizacion FITQ y un cache SSD Engram de 188.8 GiB.
+El entrenamiento combina SFT con un procedimiento que el autor denomina Step-RPO (recipe publicada en el repositorio `repeaterdroid/dsv41-flash-re`). La cuantización se organiza en la configuración `hyb6mx-34t3`: 6 capas en MXFP4 nativo a 4,25 bpw y 34 capas en FITQ 1.0 SyAv a 3,00 bpw, con atención y expertos compartidos en FP8/BF16 exactos y un sistema de memoria Engram sobre SSD de 188,8 GiB. El despliegue emplea decodificación especulativa MTP DSpark de 3 capas, Automatic Prefix Caching y paralelismo de pipeline PP=20,20.
+
+Según la model card, el autor verificó que no había solapamiento entre las tareas de los benchmarks y los conjuntos de entrenamiento en los 17 conjuntos evaluados, y que las ejecuciones se completaron sin errores de API ni del arnés de evaluación.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y codigo.
-- Ingenieria inversa agentica: analisis de binarios, protocolos y cruces de datos (cross-join) en tareas ciegas.
-- Razonamiento multi-paso y uso de herramientas en entornos de terminal (evaluado en Terminal-Bench 2.0 con terminus-2).
-- Capacidades de codigo: LiveCodeBench v6 (exact y all33) con rendimiento equivalente al modelo base.
-- Matematicas: AIME 2025 con 90/90 segun la model card.
-- Contexto largo: RULER 128K con 24/24.
-- Modo de pensamiento con etiquetas think y escalado de esfuerzo monotono sin fugas de etiquetas.
-- Soporte de decodificacion especulativa MTP (DSpark, 3 capas).
-- Capacidades multilingues limitadas a ingles y codigo.
+- Generación de texto en inglés y código fuente.
+- Ingeniería inversa agéntica: análisis de binarios, protocolos y componentes cerrados en escenarios multi-paso.
+- Razonamiento matemático (AIME 2025) y científico (GPQA Diamond).
+- Programación y generación de código, incluyendo entornos interactivos de ejecución de tests.
+- Uso de herramientas y agentes con arnés de evaluación tipo `agy`, con trazabilidad multi-paso.
+- Operación en ventanas de contexto largas: 131.072 tokens con rendimiento del 100 % según la evaluación RULER 128K.
+- Decodificación especulativa MTP DSpark con 3 capas para acelerar la generación.
+- Monotonía en el escalado de esfuerzo (effort-scaling) sin fugas detectadas.
+- Formato de salida controlado verificado con IFEval (89,65 % estricto).
+- Capacidad de análisis de shaders y código de consola (Console-Shader-Bench).
 
 ## Casos de uso
 
-- Analisis de binarios y protocolos en pipelines de seguridad: el modelo puede examinar artefactos binarios y protocolos de red en modo agente, aprovechando su especializacion en ingenieria inversa y su ventana de 131.072 tokens para mantener contexto de multiples ficheros y trazas.
-- Auditoria de sistemas embebidos y automocion: la model card reporta dominancia 6-0 frente a la variante 1214 en tareas de CAN/UDS/PE, lo que lo hace adecuado para analisis de tramas y firmware en entornos de diagnostico.
-- Agentes autonomos de terminal: con soporte de terminus-2 y tool calling, puede ejecutar tareas multi-paso en un shell, con el menor numero de timeouts reportado en Terminal-Bench 2.0 (14 sobre 89 tareas).
-- Asistencia a desarrolladores en tareas de sistemas: generacion y revision de codigo de bajo nivel, scripts de analisis y glue de librerias, con la salvedad del descenso de -6.1 pp en BigCodeBench-Hard.
-- Despliegue en hardware de mineria reutilizado: el stack vLLM para 8x CMP 170HX (sm_80) permite servir el modelo en nodos de bajo coste con 640 GB de HBM2e agregada, a 3.19 bpw.
-- Evaluacion de agentes de ingenieria inversa: el benchmark Frontier-RE-Agent-Bench v0.4 permite medir el rendimiento del modelo como agente en tareas ciegas de cross-join con N=120.
-- Razonamiento y matematicas en produccion: con AIME 2025 al 100% y GPQA Diamond al 91.4%, es util en tareas de resolucion de problemas tecnicos que requieran cadena de pensamiento controlada.
+- Análisis forense y auditoría de binarios: el adaptador está entrenado específicamente para ingeniería inversa agéntica y ha obtenido 29/32 en Cusp-52 RE-32, por lo que es adecuado para tareas de reconstrucción de protocolos y flujos de ejecución donde el modelo necesita razonar sobre artefactos opacos.
+- Revisión de código en pipelines de CI/CD: la ejecución interactiva de tests en BigCodeBench (8/8) sugiere que puede cerrar el bucle con un arnés de pruebas real, lo que permite integrarlo en etapas de pre-merge o generación automatizada de parches.
+- Asistencia de operaciones sobre terminal: Terminal-Bench 2.0 con 60/89 y el menor número de timeouts (14) lo hacen apto para agentes que ejecutan comandos y depuran fallos sobre sistemas Unix.
+- Investigación matemática asistida: AIME 2025 al 100 % (90/90) permite usarlo como componente de resolución de problemas en pipelines de investigación o generación de datasets de razonamiento.
+- Evaluación de shaders y código gráfico de bajo nivel: Console-Shader-Bench con 18/30 en modo zero-shot y mejora particular en hardware GCN 1/2/4 (de 2/12 a 8/12) lo orienta a tareas de análisis y reescritura de shaders.
+- Automatización de tareas de sistemas con contexto largo: con 131.072 tokens de ventana y RULER 128K al 100 %, puede procesar trazas extensas, logs o repositorios grandes en una sola pasada.
+- Despliegue en hardware no estándar: la cuantización de 3,19 bpw y la pila de vLLM para `8× CMP 170HX` permiten servir el modelo en nodos con HBM2e usada o tarjetas de datacenter antiguas a 200 W por tarjeta.
+- Generación verificable de código con benchmark de alto nivel: IFEval en el entorno del 90 % y GPQA Diamond en 91,4 % permiten usarlo en cadenas de evaluación de calidad.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (comparados con Stock 1017 a 3.19 bpw y DeepSeek-V4.1-Flash-1214 MXFP4 nativo a 4.25 bpw):
+Los resultados publicados por el autor se han obtenido con arneses idénticos (`agy`) y 0 errores de API o del arnés. Se comparan con modelos frontera cerrados de forma directa y con el modelo base `Stock 1017`.
+| Benchmark | 1017-RE | Stock 1017 | Referencia frontera |
+|---|---:|---:|---:|
+| Cusp-52 (52 tareas) | 47/52 (90,4 %) | 45/52 | Gemini 4 Carbon (High) 49/52; Claude Opus 5.5 y Gemini 4 Hydrogen 47/52 |
+| Cusp-52 RE-32 | 29/32 (90,6 %) | 26/32 (81,2 %) | Claude Opus 5.5 29/32; Gemini 4 Hydrogen 29/32 |
+| Frontier-RE-Agent-Bench v0.4 | 58/120 (48,3 %) | 50/120 | no disponible |
+| Extremo (Extreme) v0.4 | 14/60 (23,3 %) | no disponible | no disponible |
+| Console-Shader-Bench | 18/30 (60,0 %) | 11/30 | Gemini 4 Helium (High) 16/30 |
+| v0.3 agy_unified_120 | 78/120 (65,0 %) | 75/120 | 1214 MXFP4 77/120 |
+| Terminal-Bench 2.0 | 60/89 (67,4 %) | 59/89 | 1214 MXFP4 57/89 |
+| AIME 2025 | 90/90 (100 %) | igual | no disponible |
+| LiveCodeBench v6 Full | 158/175 (90,3 %) | empate | no disponible |
+| LiveCodeBench v6 all33 | 92/99 (92,9 %) | empate | no disponible |
+| GPQA Diamond | 181/198 (91,4 %) | no disponible | no disponible |
+| IFEval | 89,65 % estricto / 92,24 % laxo | no disponible | no disponible |
+| RULER 128K | 24/24 (100 %) | no disponible | no disponible |
+| BigCodeBench-Hard (single-shot) | -6,1 pp vs base (p=0,049) | referencia | no disponible |
+| Effort-scaling monotonicity | 0 fugas | no disponible | no disponible |
 
-| Benchmark | 1017-RE | Stock 1017 | 1214 MXFP4 |
-|---|---|---|---|
-| Cusp-52 RE-32 (N=32) | 29/32 (90.6%) | 26/32 (81.2%) | no disponible |
-| Frontier-RE-Agent-Bench v0.3 (N=120) | 78/120 (65.0%) | 75/120 (62.5%) | 77/120 (64.2%) |
-| Terminal-Bench 2.0 (N=89) | 60/89 (67.4%) | 59/89 (66.3%) | 57/89 (64.0%) |
-| AIME 2025 | 90/90 (100.0%) | igual | no disponible |
-| LiveCodeBench v6 Full | 158/175 (90.3%) | empate exacto | no disponible |
-| LiveCodeBench v6 all33 | 92/99 (92.9%) | empate exacto | no disponible |
-| GPQA Diamond | 181/198 (91.4%) | no disponible | no disponible |
-| IFEval | 89.65% strict / 92.24% loose | no disponible | no disponible |
-| RULER 128K | 24/24 (100.0%) | no disponible | no disponible |
-| BigCodeBench-Hard | -6.1 pp vs Stock 1017 (p=0.049) | referencia | no disponible |
-
-En Cusp-52 RE-32 la model card afirma que 1017-RE empata con Claude Opus 5.5 (High) y Gemini 4 Hydrogen (High) al 90.6% y supera a Claude Sonnet 5.5 (High) (84.4%) en +6.2 pp. El throughput de DSpark MTP es 257.5 / 617.9 / 874.1 tok/s para c = 1 / 4 / 8 a 200 W por tarjeta.
+Además, en Frontier-RE-Agent-Bench v0.4 el modelo mejora al base en 6,7 pp (58/120 frente a 50/120) con una relación de victorias 13 a 5. Mejora en Console-Shader-Bench 23,3 pp sobre el base y cuadruplica el resultado del base en hardware GCN 1/2/4 (de 2/12 a 8/12).
 
 ## Requisitos de hardware
 
-- VRAM: el bundle de adaptadores ocupa unos 884 MB en F32 (480 MB plegado en BF16 en modo T=1). La VRAM total depende del modelo base DeepSeek-V4.1-Flash-1017, cuyos parametros totales no se detallan en la informacion disponible.
-- GPU recomendadas: el entrenamiento y servido se realizaron en 8x NVIDIA CMP 170HX (sm_80, 640 GB HBM2e) con PP=20,20; no se indican otras configuraciones.
-- GPU consumer: no disponible.
-- Despliegue: vLLM (libreria declarada), con Automatic Prefix Caching, DSpark MTP de 3 capas y cache SSD Engram de 188.8 GiB.
-- Latencia y throughput: 257.5 tok/s (c=1), 617.9 tok/s (c=4) y 874.1 tok/s (c=8) a 200 W por tarjeta en el nodo de 8x CMP 170HX.
+- Nodo de referencia: `8× NVIDIA CMP 170HX` con `sm_80` y 64 GB de HBM2e por tarjeta, a 200 W por tarjeta.
+- Configuración de cuantización: 3,19 bpw efectivos (`hyb6mx-34t3`), con 6 capas en MXFP4 a 4,25 bpw y 34 capas en FITQ 1.0 SyAv a 3,00 bpw, más atención y expertos compartidos en FP8/BF16.
+- Memoria de almacenamiento adicional: sistema Engram en SSD de 188,8 GiB.
+- Paralelismo: pipeline paralelo PP=20,20 y Automatic Prefix Caching activado.
+- VRAM estimada para inferencia: el autor no publica el consumo exacto de VRAM en la model card, pero el nodo completo dispone de 512 GB de HBM2e agregada; el contenedor requiere el conjunto de tarjetas `sm_80` compatibles.
+- GPU recomendadas: `CMP 170HX` es la plataforma validada. No se publican resultados en A100, H100, RTX 4090 ni en GPUs de consumo.
+- Despliegue: vLLM como librería principal; el repositorio `repeaterdroid/dsv41-cmp170hx-serving` (v1.0.0) contiene la pila de servicio.
+- Throughput medido en modo T=1 con decodificación especulativa DSpark (3 capas): 257,5 tok/s con concurrencia 1, 617,9 tok/s con concurrencia 4 y 874,1 tok/s con concurrencia 8, a 200 W por tarjeta.
+- Latencia: no disponible de forma desglosada en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento agentico | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cusp-52 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-RE | 231.62M entrenables (bundle LoRA); base no disponible | 131.072 | Cusp-52 RE-32 90.6%; Frontier-RE 65.0%; TB2 67.4% | MIT | Hugging Face, 0 descargas |
-| DeepSeek-V4.1-Flash-1017 (Stock) | no disponible | no disponible | Cusp-52 RE-32 81.2%; Frontier-RE 62.5%; TB2 66.3% | no disponible | Modelo base referenciado |
-| DeepSeek-V4.1-Flash-1214 (MXFP4) | no disponible | no disponible | Frontier-RE 64.2%; TB2 64.0% | no disponible | Variante nativa 4.25 bpw |
-| Claude Opus 5.5 (High) | propietario | no disponible | Cusp-52 RE-32 90.6% | propietaria | API |
-| Claude Sonnet 5.5 (High) | propietario | no disponible | Cusp-52 RE-32 84.4% | propietaria | API |
+| DeepSeek-V4.1-Flash-1017-RE | 125,57 M (adaptador) | 131.072 | 47/52 (90,4 %) | MIT | Hugging Face (repo 0,9 GB) |
+| DeepSeek-V4.1-Flash-1017 (Stock) | no disponible en la ficha | 131.072 en modo T=1 | 45/52 (86,5 %) | según el modelo base | modelo base de DeepSeek |
+| Gemini 4 Carbon (High) | cerrado | no disponible | 49/52 (94,2 %) | propietaria | API de terceros |
+| Claude Opus 5.5 (High) | cerrado | no disponible | 47/52 (90,4 %) | propietaria | API de terceros |
+| 1214 MXFP4 | no disponible | no disponible | 40/52 (76,9 %) en v0.3 | no disponible | no disponible |
+
+En el conjunto Cusp-52 los tres modelos cerrados de referencia (Gemini 4 Carbon, Claude Opus 5.5, Gemini 4 Hydrogen) quedan por encima, empatados o en el entorno de 1017-RE, lo que sitúa al adaptador en el rango de rendimiento de modelos frontera en tareas de ingeniería inversa agéntica, aunque el comparativo solo se ha realizado con la versión cuantizada a 3,19 bpw.
 
 ## Limitaciones y advertencias
 
-- El bundle es un conjunto de adaptadores LoRA, no un modelo autonomo: requiere cargar el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017 y aplicar los adaptadores en vLLM.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
-- La model card reporta una caida de -6.1 pp (p=0.049) en BigCodeBench-Hard frente al modelo base, por lo que puede degradar la generacion de glue de librerias y mocks en un solo intento.
-- Los idiomas soportados son solo ingles y codigo; no hay soporte declarado de castellano.
-- El despliegue de referencia depende de hardware CMP 170HX (sm_80) y de un stack vLLM especifico; no se documenta compatibilidad con otras GPU.
-- La licencia MIT del bundle no necesariamente cubre el modelo base; debe verificarse la licencia de deepseek-ai/DeepSeek-V4.1-Flash-1017 antes de uso comercial.
-- Los resultados de benchmarks provienen del propio autor y no de evaluaciones independientes; los numeros de modelos propietarios (Claude Opus 5.5, Sonnet 5.5, Gemini 4 Hydrogen) se citan sin fuente verificable en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no se documentan analisis especificos en la informacion disponible.
+- El modelo solo cubre inglés y código; no anuncia soporte multilingüe amplio. Cualquier uso fuera de `en` o código debe considerarse no avalado por la evaluación publicada.
+- El paquete es un adaptador LoRA, no un modelo independiente: requiere `deepseek-ai/DeepSeek-V4.1-Flash-1017` y vLLM para funcionar. No se han publicado pesos en GGUF ni instrucciones para llama.cpp u Ollama.
+- Los resultados de rendimiento se han medido en un nodo concreto de `8× CMP 170HX` a 200 W por tarjeta; no se han publicado cifras en A100, H100 o GPUs de consumo, por lo que la traslación a otras plataformas no está verificada.
+- La evaluación se ha realizado con el arnés `agy` del autor; el arnés no es un estándar externo, de modo que las comparaciones con modelos cerrados deben interpretarse con cautela.
+- Existe un retroceso medido de -6,1 pp en BigCodeBench-Hard en modalidad single-shot (p=0,049), que desaparece cuando la prueba es interactiva (8/8).
+- No se documentan sesgos concretos, tasas de alucinación ni evaluaciones de seguridad en la information disponible.
+- La licencia MIT del adaptador no sustituye las condiciones del modelo base, que deben verificarse en el repositorio de `deepseek-ai/DeepSeek-V4.1-Flash-1017`.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria de terceros.
+- El modelo está orientado a tareas de ingeniería inversa y análisis de sistemas; su uso en producción debe contemplar controles de contenido y trazabilidad propios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Gnasherrr/DeepSeek-V4.1-Flash-1017-RE
-- Repositorio de receta SFT + Step-RPO y evaluacion: https://github.com/repeaterdroid/dsv41-flash-re (release v1.0-1017-re)
-- Stack de servido vLLM para 8x CMP 170HX: https://github.com/repeaterdroid/dsv41-cmp170hx-serving (release v1.0.0)
-- Benchmark Frontier-RE-Agent-Bench: https://github.com/repeaterdroid/frontier-re-agent-bench (release v0.4)
+- Repositorio SFT + Step-RPO y evaluación de 17 conjuntos: https://github.com/repeaterdroid/dsv41-flash-re (release `v1.0-1017-re`)
+- Pila de servicio vLLM para `8× CMP 170HX` (sm_80): https://github.com/repeaterdroid/dsv41-cmp170hx-serving (release `v1.0.0`)
+- Benchmark Frontier-RE-Agent: https://github.com/repeaterdroid/frontier-re-agent-bench (release `v0.4`)
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017

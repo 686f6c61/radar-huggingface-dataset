@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "lzc0525/K13-QA-ValueNorm-S2048-E3-SFT-LR3e-6-E1-Wright-20261223",
+  "slug": "lzc0525-k13-qa-valuenorm-s2048-e3-sft-lr3e-6-e1-wright-20261223",
+  "author": "lzc0525",
+  "url": "https://huggingface.co/lzc0525/K13-QA-ValueNorm-S2048-E3-SFT-LR3e-6-E1-Wright-20261223",
+  "created_at": "2026-12-23T18:48:51.000Z",
+  "updated_at": "2026-12-24T08:13:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "question-answering",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "question-answering",
+    "k13",
+    "sft",
+    "en",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:finetune:Qwen/Qwen3-1.7B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 26079482471,
+  "storage_human": "26.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Karaoke Studio AI — pacotes de modelos es un repositorio de Hugging Face publicado por el usuario Haworthya que no contiene un modelo de lenguaje generativo, sino un conjunto de artefactos de inferencia (pesos en ONNX y GGML) que una aplicación Android de karaoke descarga una sola vez y ejecuta después de forma completamente offline en el dispositivo. El repositorio actúa como espejo de distribución versionado: cada paquete incluye un número de versión y un manifiesto con tamaños y hashes SHA-256 que el cliente verifica antes de activar los archivos.
+Karaoke Studio AI models es un repositorio de paquetes de modelos en formato ONNX destinados a una aplicación Android de karaoke (Karaoke Studio AI). El repositorio no contiene un modelo único, sino un conjunto de artefactos convertidos y empaquetados para ejecución local en el dispositivo: separación de voz e instrumental (UVR MDX-Net), alineamiento de letras con wav2vec2, reconocimiento de voz con Whisper small y traducción en→pt-BR con OPUS-MT.
 
-Los paquetes cubren tres funciones: separación de voz y acompañamiento mediante dos modelos UVR MDX-NET (96,5 MB), reconocimiento de voz en portugués con un modelo cuantizado en ONNX (196,6 MB) y un paquete completo de inglés que combina CTC, Whisper en formato GGML y un par encoder-decoder de OPUS-MT (400,2 MB). La relevancia del repositorio es de tipo operativo y de privacidad: el audio del usuario nunca sale del teléfono, y la distribución se gestiona con actualizaciones atómicas y reversibles.
+El objetivo es que la aplicación descargue los paquetes por idioma bajo demanda (portugués o inglés) desde Hugging Face, de modo que el instalador permanezca en torno a 15 MB y el procesamiento se realice íntegramente en local, sin conexión a internet tras la descarga. El repositorio ocupa aproximadamente 0,6 GB y se actualiza mediante un manifiesto versionado (`manifesto-modelos-v1.json`) con tamaños, hashes SHA-256 y URLs fijadas a un commit.
 
-No se dispone de información sobre arquitectura interna, número de parámetros, longitud de contexto ni idiomas más allá de los que sugieren los nombres de los paquetes. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia radica en el patrón de distribución: modelos pequeños, cuantizados (q4f16, int8) y verificados por hash para inferencia offline en móvil, con separación estricta entre los pesos redistribuidos en Hugging Face y los que se descargan de la fuente oficial del proyecto UVR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (mezcla de modelos ONNX y GGML: UVR MDX-NET, CTC, Whisper y OPUS-MT) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4F16 (paquete pt), Q5_1 (Whisper small en GGML), cuantizacion no especificada en los ONNX restantes |
-| Idiomas soportados | Portugues (paquete pt) e ingles (paquete en); el paquete comun de separacion de voz es independiente del idioma |
-| Licencia | No disponible como licencia unica del repositorio; segun la model card, componentes bajo Apache-2.0/MIT y pesos UVR sin LICENSE propio |
-| Formato de pesos | ONNX (.onnx) y GGML (.bin); incluye opus-tokenizer.tsv y manifiesto JSON con SHA-256 |
+| Arquitectura | Colección de modelos: MDX-Net (UVR), wav2vec2 (XLSR-53 y base-960h), Whisper small (whisper.cpp), OPUS-MT (transformer seq2seq) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | q4f16 (wav2vec2 XLSR-53 portugués), int8 (wav2vec2 base-960h inglés), formatos propios de whisper.cpp y OPUS-MT no detallados |
+| Idiomas soportados | portugués, inglés (con traducción en→pt-BR) |
+| Licencia | no disponible para el repositorio en conjunto; componentes individuales: Apache-2.0 (wav2vec2, OPUS-MT), MIT (Whisper, whisper.cpp, ONNX Runtime), UVR MDX-Net no redistribuido |
+| Formato de pesos | ONNX (paquetes descargados por la app), más pesos UVR obtenidos de `TRvlvr/model_repo` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta el entrenamiento de ninguno de los modelos: no hay información sobre número de tokens, composición del dataset, técnicas de ajuste (RLHF, DPO) ni innovaciones de arquitectura propias. Lo que sí describe la model card es la composición de los paquetes y su procedencia. El paquete común contiene dos modelos de separación de fuente UVR MDX-NET (`UVR_MDXNET_9482.onnx` y `UVR-MDX-NET-Voc_FT.onnx`), orientados a aislar la pista vocal. El paquete portugués contiene un único `model_q4f16.onnx`. El paquete inglés agrupa un modelo CTC (`ctc-en-960h.onnx`), un Whisper small cuantizado a q5_1 en GGML, y un par encoder/decoder de OPUS-MT junto con su vocabulario en TSV.
+El repositorio agrupa cuatro pipelines independientes, no un modelo único. La separación de voz e instrumental emplea la arquitectura MDX-Net de KUIELab (modelos UVR MDX-Net 9482 y Voc_FT); los pesos no se redistribuyen en este repositorio ni en Hugging Face, sino que la aplicación los descarga directamente de `TRvlvr/model_repo`. El alineamiento de letras en portugués usa `jonatasgrosman/wav2vec2-large-xlsr-53-portuguese` convertido a q4f16; el alineamiento en inglés usa `facebook/wav2vec2-base-960h` convertido a ONNX int8. El reconocimiento de voz se apoya en Whisper small mediante whisper.cpp. La traducción en→pt-BR emplea OPUS-MT de Helsinki-NLP.
 
-La innovación destacable no es algorítmica sino de ingeniería de distribución: cada paquete tiene número de versión, las versiones nuevas se publican sin borrar la anterior, el manifiesto apunta a la versión vigente y la aplicación solo sustituye archivos tras descargar y verificar tamaño y SHA-256. Si una versión nueva falla, el manifiesto revierte a la anterior y los clientes reciben de nuevo la versión estable. Todo el tráfico es GET HTTPS y la inferencia se ejecuta íntegramente en el dispositivo.
+No se documentan datos de entrenamiento, número de tokens, composición de dataset ni procesos de RLHF/DPO: los modelos base son preentrenados por terceros y aquí solo se han convertido y cuantizado. El autor indica que las reconversiones de inglés y traducción se rehicieron desde la fuente con equivalencia comprobada (logits idénticos en la música de referencia, alineamiento con delta 0 ms, traducción idéntica en las líneas de prueba y tokenizer generado desde la fuente).
 
 ## Capacidades
 
-- Separación de voz y acompañamiento musical (vocal/instrumental) mediante modelos UVR MDX-NET.
-- Reconocimiento automático de voz en portugués con el paquete `pt`.
-- Reconocimiento automático de voz en inglés con el paquete `en`, que combina CTC, Whisper small y OPUS-MT.
-- Traducción automática encoder-decoder (OPUS-MT) dentro del paquete inglés.
-- Ejecución 100% offline en Android tras la descarga inicial de los paquetes.
-- Verificación de integridad de archivos por tamaño y SHA-256 antes de la activación.
-- Actualización versionada y reversible de paquetes mediante manifiesto JSON.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
+- Separación de voz e instrumental a partir de una mezcla de audio (UVR MDX-Net).
+- Alineamiento temporal de letras sobre la música, en portugués (wav2vec2 XLSR-53) y en inglés (wav2vec2 base-960h).
+- Reconocimiento de voz en inglés con Whisper small.
+- Traducción automática inglés → portugués de Brasil con OPUS-MT.
+- Inferencia completamente local y offline en dispositivo Android una vez descargados los paquetes.
+- Actualización incremental archivo a archivo con reanudación de descargas, verificación SHA-256 y activación solo tras descarga completa.
+- Rollback por versión: las versiones antiguas no se eliminan y el manifiesto puede apuntar de vuelta a una versión previa.
+- No se declaran capacidades de generación de texto general, razonamiento, tool calling ni agentes.
 
 ## Casos de uso
 
-- Separación de pistas en karaoke móvil: la aplicación descarga una vez el paquete común (96,5 MB) y aplica los dos modelos UVR MDX-NET sobre la canción local para generar la pista instrumental y la vocal por separado, sin subir audio a ningún servidor.
-- Reconocimiento de letra en portugués: el paquete `pt` (196,6 MB, cuantización Q4F16) permite transcribir la voz del usuario en el propio teléfono para compararla con la letra esperada y puntuar la interpretación.
-- Reconocimiento y traducción en inglés: el paquete `en` (400,2 MB) combina Whisper small q5_1, CTC y OPUS-MT para transcribir canciones en inglés y traducir el resultado, todo en local.
-- Distribución controlada de modelos en producción móvil: el manifiesto `manifesto-modelos-v1.json` con SHA-256 y versiones permite que la app verifique integridad y gestione actualizaciones sin intervención del usuario.
-- Rollback ante regresiones: si un paquete nuevo degrada la calidad de la separación o de la transcripción, revertir el manifiesto a la versión anterior restaura el comportamiento en los clientes que descarguen después.
-- Modo avión o conectividad intermitente: al descargarse los paquetes una sola vez, la app sigue funcionando sin red en ensayos, conciertos o entornos sin cobertura.
-- Auditoría de privacidad: al no existir subida de audio, el repositorio sirve como evidencia verificable de que el tratamiento de datos ocurre en el dispositivo, útil en entornos educativos o con requisitos de protección de datos.
+- Separación de pistas en karaoke en móvil: el paquete `comum` (96,5 MB) descarga los modelos UVR desde la fuente oficial y la aplicación genera la pista instrumental en el dispositivo, sin enviar el audio a servidores.
+- Alineamiento de letras sincronizadas en portugués: el paquete `pt` (196,6 MB) usa wav2vec2 XLSR-53 cuantizado a q4f16 para marcar los tiempos de cada palabra o línea sobre la música.
+- Alineamiento y transcripción en inglés: el paquete `en` (400,0 MB) combina wav2vec2 base-960h int8 para el alineamiento con Whisper small para el reconocimiento de voz.
+- Traducción automática de letras en inglés a portugués de Brasil: OPUS-MT incluido en el paquete `en` traduce las líneas reconocidas para mostrarlas sincronizadas en el idioma del usuario.
+- Distribución ligera de aplicaciones Android: los paquetes por idioma se descargan bajo demanda (293 MB en portugués y 496 MB en inglés sumando el paquete común), manteniendo el instalador en torno a 15 MB.
+- Actualización de modelos en producción móvil: el manifiesto versionado con SHA-256 por archivo permite desplegar nuevas conversiones sin reinstalar la aplicación y revertir apuntando el manifiesto a la versión anterior.
+- Uso en entornos sin conectividad: tras la descarga inicial, todo el procesamiento de audio se ejecuta en local, lo que encaja en escenarios de movilidad o redes intermitentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta verificaciones de equivalencia de las conversiones: logits idénticos frente al modelo anterior en la música de referencia, alineamiento con delta de 0 ms en inglés y traducción idéntica en las líneas de prueba.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: los paquetes ocupan 96,5 MB (común), 196,6 MB (portugués) y 400,2 MB (inglés); el almacenamiento necesario en el dispositivo es la suma de los paquetes que se instalen.
-- GPU recomendadas: no disponible; el destino declarado es Android, por lo que la inferencia se ejecuta en CPU/GPU móvil mediante ONNX Runtime y llama.cpp/GGML, sin requisitos de GPU de escritorio documentados.
-- Cabe en GPU consumer: no aplica como requisito; los tamaños son compatibles con memoria de teléfono, no se documenta ejecución en A100, H100 ni RTX 4090.
-- Opciones de despliegue: aplicación Android propietaria del autor con verificación SHA-256; los formatos ONNX y GGML son compatibles con ONNX Runtime y llama.cpp, aunque no se documenta un servidor de inferencia (vLLM, TGI, Ollama).
-- Latencia y throughput: no disponibles.
+- Inferencia pensada para CPU/GPU móvil en Android mediante ONNX Runtime y whisper.cpp; no se especifican requisitos mínimos de RAM ni de VRAM.
+- Tamaño de los paquetes descargados: `comum` 96,5 MB, `pt` 196,6 MB, `en` 400,0 MB; ocupación total aproximada en el dispositivo de 293 MB (portugués + común) o 496 MB (inglés + común).
+- No se documentan GPU recomendadas ni requisitos de VRAM para ejecución en servidor.
+- Opciones de despliegue declaradas: aplicación Android con ONNX Runtime y whisper.cpp; no se citan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano de pesos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Karaoke Studio AI — pacotes de modelos | Paquetes de inferencia (UVR, CTC, Whisper, OPUS-MT) | 96,5 MB / 196,6 MB / 400,2 MB | No disponible | Mixta (Apache-2.0/MIT y UVR sin LICENSE propio) | Hugging Face, 0 descargas |
-| Whisper small (OpenAI) | ASR encoder-decoder | ~461 MB en fp32; ~190 MB en q5_1 | 30 s por ventana | MIT | Amplia, multiples formatos |
-| UVR MDX-NET (Ultimate Vocal Remover) | Separacion de fuente | Decenas de MB por checkpoint | No aplica | Codigo MIT, pesos sin LICENSE propio | Repositorios UVR y espejos |
-| OPUS-MT (Helsinki-NLP) | Traduccion encoder-decoder | Variable por par de idiomas | No disponible | Apache-2.0 | Hugging Face, amplia |
-
-La comparativa se limita a los componentes identificados en la model card; el repositorio no publica métricas que permitan comparar calidad frente a esos modelos originales.
+| Aspecto | Karaoke Studio AI models | whisper.cpp (Whisper small) | UVR MDX-Net (original) |
+|---|---|---|---|
+| Naturaleza | Paquete de modelos ONNX para una app Android | Motor de inferencia con pesos Whisper | Modelos de separación vocal |
+| Idiomas | Portugués, inglés (con traducción en→pt-BR) | Multilingüe | Independiente del idioma |
+| Formato | ONNX q4f16 / int8 y pesos whisper.cpp | ggml | Pesos propios |
+| Licencia | No disponible en conjunto; componentes Apache-2.0 y MIT | MIT | No redistribuido |
+| Distribución | Descarga por idioma con manifiesto y SHA-256 | Binarios y pesos en repositorios públicos | Fuente oficial `TRvlvr/model_repo` |
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo único: agrupa artefactos de terceros reconvertidos, por lo que la calidad depende de cada componente y no de un entrenamiento propio documentado.
-- La model card advierte de que las conversiones de CTC inglés y OPUS-MT proceden de fuentes Apache-2.0 y que la reconversión con prueba de equivalencia está "en el plan antes de distribución amplia", lo que implica que la equivalencia numérica no está demostrada.
-- Los pesos UVR no tienen LICENSE propio; la model card indica que el código es MIT con petición de crédito y que la app prefiere descargarlos de la fuente original cuando es posible. Esto supone un riesgo de licencia para redistribución comercial.
-- No hay licencia declarada a nivel de repositorio en Hugging Face, lo que dificulta determinar los términos de uso.
-- Cobertura lingüística limitada a portugués e inglés según los paquetes publicados; no se documentan otros idiomas.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de robustez de ninguno de los componentes.
-- El repositorio tiene 0 descargas y 0 likes, y la fecha de creación registrada es 2026-12-19, por lo que no hay evidencia pública de uso ni de validación por terceros.
-- La gestión de versiones depende de un manifiesto externo; si el manifiesto se actualiza incorrectamente, los clientes podrían recibir paquetes no deseados hasta que se revierta.
+- El repositorio no documenta licencia propia; cualquier uso comercial debe revisar las licencias individuales de los componentes (Apache-2.0 para wav2vec2 y OPUS-MT, MIT para Whisper, whisper.cpp y ONNX Runtime) y las condiciones de los pesos UVR, que no se redistribuyen aquí.
+- El manifiesto no tiene firma digital Ed25519: la aplicación verifica los SHA-256 declarados, pero no hay garantía criptográfica de que los hashes procedan de una fuente confiable.
+- Los modelos cubren únicamente portugués e inglés; no hay soporte declarado para otros idiomas ni para traducción a idiomas distintos del portugués de Brasil.
+- No se han publicado benchmarks ni métricas de calidad o latencia, por lo que no es posible estimar el rendimiento de forma objetiva.
+- La cuantización q4f16 e int8 implica una degradación potencial frente a los modelos originales en float; el autor solo reporta equivalencia en pruebas concretas.
+- La arquitectura, el número de parámetros y la longitud de contexto no están documentados; el repositorio es un conjunto de artefactos de distribución, no una ficha de modelo convencional.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados para este conjunto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Haworthya/Karaoke-studio-ai-models
-- Manifiesto de modelos (referenciado en la model card): `manifesto-modelos-v1.json` dentro del repositorio
-- Guía de mantenimiento (referenciada): `MANUTENCAO.md` dentro del repositorio
-- Créditos y licencias (referenciado): `CREDITOS-E-LICENCAS.md` dentro del repositorio
-- No se han encontrado otros enlaces (paper, blog, demo o repositorio de código) en la información disponible.
+- Modelo de alineamiento en portugués: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-portuguese
+- Modelo de alineamiento en inglés: https://huggingface.co/facebook/wav2vec2-base-960h
+- Pesos de separación vocal (fuente oficial UVR): https://huggingface.co/TRvlvr/model_repo
+- Proyecto Ultimate Vocal Remover: no disponible en la información proporcionada
+- Repositorio GitHub con el espejo del manifiesto: no disponible en la información proporcionada

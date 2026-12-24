@@ -1,83 +1,81 @@
 # Inception3D/AMoMo
 
 ## Resumen
+AMoMo ("The Future as a Query for World Motion Models") es un modelo de mundos para robótica desarrollado por Inception3D que se apoya en el backbone de generación vídeo-a-vídeo Wan2.2-TI2V-5B-Diffusers de Wan-AI para predecir movimiento futuro de objetos y escenas a partir de observaciones. El repositorio en Hugging Face ocupa 0,2 GB, lo que indica que se distribuye principalmente como checkpoint de adaptadores o pesos incrementales sobre el backbone base, cuya descarga se orquesta desde el repositorio de código del proyecto.
 
-AMoMo (The Future as a Query for World Motion Models) es un adaptador LoRA junto con una cabeza de predicción de trayectorias publicado por el grupo Inception3D sobre el modelo de difusión de vídeo Wan2.2-TI2V-5B. El modelo resuelve una tarea concreta de robótica: predecir una trayectoria 3D de 16 waypoints en coordenadas de cámara a partir de una observación RGB-D y una instrucción en lenguaje natural, con la opción de recibir un punto de imagen que indique la ubicación de contacto.
+El modelo resuelve el problema de modelar la evolución temporal de objetos rígidos o articulados en entornos tridimensionales, ofreciendo una salida reproducible en un visor 3D interactivo. Es relevante porque aborda una tarea emergente en robótica y simulación (world models condicionados por el futuro como consulta), y su asociación con Wan2.2-TI2V-5B lo sitúa en la categoría de modelos generativos de vídeo/imagen con capacidad de adaptación a dominios específicos.
 
-El checkpoint no es un modelo autonomo, sino un adaptador (`base_model_relation: adapter`) que se carga junto al backbone Wan2.2-TI2V-5B. El repositorio pesa aproximadamente 0,2 GB y contiene el archivo `step010000.safetensors`, que agrupa la cabeza de trayectoria y los adaptadores LoRA. Se distribuye con licencia CC-BY-4.0 y está etiquetado con el pipeline `robotics` y la tarea `trajectory-prediction`.
+La información publicada es muy escasa: no hay detalle sobre número de parámetros propios, longitud de contexto, cuantizaciones ni idiomas soportados. Los datos que sí están disponibles (licencia CC-BY-4.0, base Wan2.2-TI2V-5B, pipeline robotics, arXiv 2612.29449) permiten caracterizar el modelo, pero las filas restantes deben tratarse como no disponibles.
 
-Su relevancia radica en el enfoque de formular la predicción de movimiento como una consulta al futuro dentro de un modelo de mundo generativo, lo que permite reutilizar un backbone de difusión de vídeo preentrenado en lugar de entrenar un predictor de trayectorias desde cero. El artículo asociado es arXiv:2612.29449.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA + cabeza de predicción de trayectorias sobre backbone de difusión Wan2.2-TI2V-5B |
-| Parametros totales | No disponible (el repositorio contiene solo el adaptador, 0,2 GB) |
-| Parametros activos | No disponible |
+| Arquitectura | Difusión sobre backbone Wan2.2-TI2V-5B-Diffusers (world model para movimiento) |
+| Parametros totales | No disponible (backbone base Wan2.2-TI2V-5B de 5B; el repo AMoMo ocupa 0,2 GB) |
+| Parametros activos | No disponible (no se indica si es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (acepta instrucciones en lenguaje natural, idioma no especificado) |
+| Idiomas soportados | No disponible |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (`step010000.safetensors`) |
+| Formato de pesos | No disponible (checkpoint PyTorch; el repo pesa 0,2 GB) |
 
 ## Arquitectura y entrenamiento
+AMoMo se construye sobre el backbone Wan2.2-TI2V-5B-Diffusers, un modelo de difusión texto-imagen-a-vídeo de 5.000 millones de parámetros. La innovación propuesta es formular el futuro como consulta ("The Future as a Query") para predecir el movimiento de objetos y articulaciones en el mundo, según el título del artículo arXiv 2612.29449. La salida se visualiza en un visor 3D interactivo con ejemplos como `mug-green`, `drawer` y `laptop`, lo que sugiere predicción de trayectorias y movimiento de piezas articuladas.
 
-AMoMo se construye como un adaptador sobre Wan2.2-TI2V-5B, un modelo de difusión texto-imagen-a-vídeo de 5.000 millones de parámetros. Sobre ese backbone se añaden adaptadores LoRA y una cabeza específica que produce una trayectoria de 16 waypoints en 3D expresada en coordenadas de cámara. La entrada combina una observación RGB-D con una instrucción textual y, de forma opcional, un punto de imagen que señala la localización de contacto.
-
-El planteamiento del trabajo, según el título, consiste en tratar el futuro como una consulta ("the future as a query") dentro de un modelo de movimiento del mundo. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset `Inception3D/AMoMo`, ni sobre si se emplearon técnicas de RLHF o DPO. El checkpoint publicado corresponde al paso 10.000 (`step010000.safetensors`).
+No hay información pública sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni detalles de la estrategia de condicionamiento (por ejemplo, si se emplea cross-attention sobre tokens de movimiento o una cabeza específica). Tampoco se especifican innovaciones técnicas como decodificación especulativa o atención lineal. Cualquier afirmación sobre estos detalles sería especulativa.
 
 ## Capacidades
-
-- Predicción de trayectorias 3D: genera 16 waypoints en coordenadas de cámara a partir de una observación RGB-D.
-- Condicionamiento por lenguaje: acepta instrucciones en lenguaje natural para definir el objetivo del movimiento.
-- Condicionamiento por punto de contacto: permite especificar opcionalmente un punto en la imagen que indica dónde debe producirse el contacto.
-- Integración multimodal RGB-D: consume información de profundidad junto con la imagen RGB.
-- Tarea orientada a robótica: etiquetada con el pipeline `robotics` y la tarea `trajectory-prediction`.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües específicas.
+- Predicción de movimiento futuro de objetos y elementos de escena a partir de observaciones, orientada a robótica.
+- Modelado de objetos articulados (ejemplos: cajón, tapa de una taza, portátil).
+- Generación de representaciones tridimensionales visualizables en un visor 3D interactivo.
+- Integración con el backbone de difusión vídeo-a-vídeo Wan2.2-TI2V-5B, lo que hereda su pipeline de difusión.
+- Uso mediante API Python y demo local servida por HTTP en el puerto 8080.
+- No se documentan capacidades de tool calling, agentes, multi-step reasoning, visión general, audio ni multilingüismo en la información disponible.
 
 ## Casos de uso
-
-- Manipulación robótica guiada por lenguaje: un brazo robot recibe una instrucción como "coge la taza verde" junto con una imagen RGB-D y AMoMo devuelve la trayectoria de 16 waypoints que el controlador ejecuta para alcanzar el objeto.
-- Selección de punto de contacto en tareas de agarre: el operador o un detector externo proporciona un punto de imagen sobre el objeto y el modelo genera la trayectoria hasta esa localización, útil en escenarios de pick-and-place.
-- Planificación de movimiento en entornos domésticos: con una cámara RGB-D montada en el robot, el modelo predice la trayectoria en coordenadas de cámara para tareas como abrir cajones o alcanzar superficies.
-- Investigación en modelos de mundo: el adaptador sirve como banco de pruebas para estudiar cómo un backbone de difusión de vídeo preentrenado puede reutilizarse para predecir movimiento físico en lugar de generar píxeles.
-- Generación de datos de entrenamiento para políticas robóticas: las trayectorias predichas pueden usarse como demostraciones sintéticas o como referencia para evaluar políticas de imitación.
-- Evaluación comparativa de predictores de trayectoria: al estar publicado como adaptador reproducible sobre Wan2.2-TI2V-5B, permite comparar el enfoque de "futuro como consulta" frente a predictores de trayectoria entrenados desde cero.
+- Simulación de manipulación robótica: predecir la trayectoria de un objeto (taza, cajón) antes de que el brazo robótico interactúe con él, usando el modelo como world model para planificación.
+- Aprendizaje por refuerzo basado en modelo: generar rollouts de movimiento en un simulador 3D para entrenar políticas sin necesidad de interacción física real.
+- Planificación de apertura de cajones y articulaciones: el ejemplo `drawer` de la demo indica capacidad para predecir el estado futuro de piezas articuladas, útil en tareas de manipulación doméstica.
+- Validación de escenas en robótica de interiores: generar predicciones de movimiento para comprobar si una trayectoria propuesta colisiona con objetos del entorno.
+- Investigación en world models: servir como baseline reproducible con backbone Wan2.2 y checkpoint publicado para comparar métodos de "futuro como consulta".
+- Prototipado rápido de tareas de percepción-movimiento: la demo interactiva permite inspeccionar predicciones en 3D sin infraestructura adicional, útil para iterar sobre nuevas clases de objetos.
+- Generación de datos sintéticos de movimiento para entrenamiento de detectores de trayectoria o modelos de dinámica.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- El repositorio contiene únicamente el adaptador (0,2 GB), pero la inferencia requiere cargar el backbone Wan2.2-TI2V-5B (5.000 millones de parámetros), por lo que la VRAM necesaria viene determinada por el modelo base.
-- VRAM estimada: no disponible en la información proporcionada; para un backbone de 5B en precisión completa se requiere del orden de decenas de GB, y con cuantización podría reducirse, aunque no se especifican cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el flujo indicado en la model card descarga el checkpoint con `hf download` y lo ejecuta mediante el script `./example/run.sh` del repositorio de código, configurando las variables `AMOMO_WEIGHTS` y `WAN_ROOT`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible explícitamente. El backbone Wan2.2-TI2V-5B es un modelo de difusión de 5B con salida vídeo, por lo que probablemente requiera GPU con al menos 16-24 GB en fp16 para inferencia; sin embargo, no hay confirmación oficial en la ficha.
+- GPU recomendadas: no disponible. Por tamaño del backbone, se esperaría A100/H100 para producción y RTX 4090 para inferencia en fp16; el autor no lo confirma.
+- ¿Cabe en consumer GPU? No disponible. El repo AMoMo es pequeño (0,2 GB), pero el requisito real depende del backbone Wan2.2-TI2V-5B que hay que descargar aparte.
+- Opciones de despliegue: la model card documenta un flujo específico con `conda`, `torch==2.7.1` con CUDA 12.8, `scripts/download_weights.py` y `amomo/demo.py --host 127.0.0.1 --port 8080`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (son herramientas de LLM y no aplican a este pipeline de difusión).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de predicción de trayectorias condicionada por lenguaje sobre backbones de difusión.
+| Modelo | Backbone / enfoque | Tamaño | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AMoMo | Wan2.2-TI2V-5B-Diffusers (difusión vídeo) | 0,2 GB de repositorio + backbone 5B | No disponible | CC-BY-4.0 | Hugging Face + GitHub |
+| Wan2.2-TI2V-5B-Diffusers | Difusión texto-imagen-vídeo | 5B | No disponible | No disponible en esta ficha | Hugging Face (Wan-AI) |
+| Alternativas de world models para robótica | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de comparativas numéricas fiables con otros world models para robótica en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El checkpoint es un adaptador: no funciona de forma aislada y depende de Wan2.2-TI2V-5B y del código del repositorio `wan-q4d` (rama `release/amomo`).
-- La salida se limita a 16 waypoints en coordenadas de cámara; no se especifica si cubre trayectorias de mayor duración o en coordenadas del mundo.
-- No se dispone de información sobre sesgos, tasas de alucinación ni robustez ante instrucciones ambiguas.
-- El idioma de las instrucciones de lenguaje natural no está especificado.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero el modelo base Wan2.2-TI2V-5B tiene su propia licencia que debe verificarse por separado.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es un checkpoint reciente y poco validado por la comunidad.
-- No se han publicado benchmarks en la información disponible, por lo que el rendimiento real en tareas de robótica no está cuantificado.
+- Sesgos conocidos: no disponible. Al ser un modelo de difusión adaptado a movimiento, puede tener sesgos heredados del backbone Wan2.2 y del dataset de entrenamiento, no documentados aquí.
+- Riesgo de alucinación: no disponible; en modelos de difusión el fallo típico es generar movimientos físicamente inconsistentes, pero el autor no lo documenta.
+- Limitaciones de contexto o idioma: no disponibles. El modelo no declara idiomas soportados.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el backbone Wan2.2-TI2V-5B-Diffusers tiene su propia licencia que debe revisarse de forma independiente antes de producción.
+- Caveat importante: el repositorio solo ocupa 0,2 GB y requiere descargar el backbone Wan2.2-TI2V-5B desde un script adicional; el requisito real de cómputo (VRAM, latencia) depende sobre todo de ese backbone, no del propio checkpoint AMoMo.
+- El modelo está orientado a robótica y objetos concretos de la demo (`mug-green`, `drawer`, `laptop`); el rendimiento en clases de objetos no representadas en el entrenamiento no está documentado.
+- El README no documenta métricas cuantitativas, por lo que no se puede verificar la calidad frente a alternativas.
+- El artículo asociado (arXiv 2612.29449) es la referencia principal para entender el método; sin él, la ficha se limita a lo publicado en el README.
+- No se han encontrado idiomas, cuantizaciones ni formatos de pesos compatibles con herramientas estándar como GGUF; integrar AMoMo en pipelines de LLM no es posible, es un pipeline de visión/difusión.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Inception3D/AMoMo
-- Artículo (arXiv): https://arxiv.org/abs/2612.29449
-- Página del proyecto: https://yubel426.github.io/AMoMo/
-- Código: https://github.com/Inception3D/AMoMo
-- Repositorio de código de inferencia (rama release/amomo): https://github.com/Yubel426/wan-q4d/tree/release/amomo
-- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
-- Dataset: Inception3D/AMoMo (referenciado en la model card)
+- Repositorio de código: https://github.com/Inception3D/AMoMo
+- Guía de inferencia: https://github.com/Inception3D/AMoMo/blob/main/docs/inference.md
+- Artículo arXiv: https://arxiv.org/abs/2612.29449
+- Backbone base: Wan-AI/Wan2.2-TI2V-5B-Diffusers (Hugging Face)

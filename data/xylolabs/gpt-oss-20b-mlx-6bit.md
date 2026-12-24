@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Xylolabs/gpt-oss-20b-MLX-6bit es una cuantización en 6 bits del modelo openai/gpt-oss-20b, realizada por Xylolabs mediante técnicas OBS/GPTQ y empaquetada en formato MLX para su ejecución en Apple Silicon con la librería mlx-lm. El modelo base es un transformer de tipo Mixture of Experts (MoE) desarrollado por OpenAI con 21 000 millones de parámetros totales y 3 600 millones activos, diseñado para razonamiento, tareas agénticas y uso general en local.
+Xylolabs/gpt-oss-20b-MLX-6bit es una cuantizacion en formato MLX de 6 bits del modelo openai/gpt-oss-20b, desarrollado originalmente por OpenAI y convertido por Xylolabs. El modelo original es un transformer MoE (mixture of experts) de aproximadamente 21.000 millones de parametros totales con unos 3.600 millones de parametros activos por token, disenado para razonamiento, tareas agenticas y casos de uso generales de desarrollador. OpenAI publico tanto el peso como la receta de cuantizacion MXFP4 de los pesos del MoE, lo que permite ejecutar el modelo dentro de unos 16 GB de memoria.
 
-La cuantización preserva bit a bit los pesos de los expertos en su formato nativo MXFP4 y aplica 6 bits afines (grupo de 64) a las proyecciones de atención y a lm_head, 8 bits a embeddings y routers, y mantiene los RMSNorms, biases y attention sinks en BF16. El repositorio ocupa 11,8 GB y está pensado para ejecutarse en equipos Mac mediante `mlx_lm`.
-
-Es relevante porque permite desplegar un modelo MoE de 21B en hardware de consumo Apple con una pérdida de calidad medida (KL de 0,064 en WikiText-2 frente a la referencia), manteniendo la licencia Apache 2.0 del modelo original.
+En esta variante, Xylolabs aplica cuantizacion OBS/GPTQ a las capas de atencion y al `lm_head` en 6 bits afines, mantiene los expertos en MXFP4 nativo (4 bits, group size 32) de forma bit-exacta respecto al original, y conserva embeddings y router en 8 bits. El resultado ocupa 11,8 GB en disco en formato safetensors, con una perdida de divergencia KL frente al modelo de referencia de 0,064 en WikiText-2 y 0,087 en chats, y una tasa de acierto de 7/7 en una prueba de chat greedy. Es relevante para desarrolladores que quieran ejecutar un modelo de razonamiento de ~21B parametros en hardware Apple Silicon (serie M) usando mlx-lm, con una licencia Apache 2.0 permisiva para uso comercial y un equilibrio entre tamano y calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) |
-| Parametros totales | 21B (modelo base openai/gpt-oss-20b) |
-| Parametros activos | 3.6B |
+| Arquitectura | Transformer MoE (mixture of experts) con attention sinks |
+| Parametros totales | ~21B (modelo base gpt-oss-20b; recuento del hub sin verificar) |
+| Parametros activos | ~3,6B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit affine (gs=64) en atención y lm_head; MXFP4 nativo en expertos; 8-bit affine en embeddings y routers; BF16 en normas y biases |
+| Tipos de cuantizacion | 6-bit affine (gs=64) OBS/GPTQ en atencion y `lm_head`; expertos en MXFP4 nativo (4-bit, gs=32); 8-bit affine en embeddings y router; BF16 en RMSNorms, attention sinks y biases |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (library `mlx`) |
+| Tamano del repo | 11,8 GB |
+| Herramienta de ejecucion | mlx-lm (`mlx_lm.generate`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del gpt-oss-20b de OpenAI: un transformer con capas de mezcla de expertos (MoE) y atención con attention sinks. Los pesos de los expertos se mantienen en MXFP4 (4 bits, grupo de 32) tal como se distribuyeron en el modelo original, mientras que las proyecciones de atención (q_proj, k_proj, v_proj, o_proj) y la cabeza de salida (lm_head) se cuantizan a 6 bits afines con grupo de 64 mediante OBS/GPTQ. Los embeddings y los routers de expertos se cuantizan a 8 bits, y los RMSNorms, biases y attention sinks permanecen en BF16 sin pérdida.
+El modelo base openai/gpt-oss-20b es un transformer con capas de mezcla de expertos (MoE) que activa aproximadamente 3,6B de sus ~21B parametros por token. Incorpora mecanismos de attention sinks y normas RMSNorm, y fue entrenado con la "harmony response format" de OpenAI, un formato de mensajes estructurados que el modelo espera en sus prompts; segun la model card original, el modelo no funciona correctamente fuera de ese formato. OpenAI realizo cuantizacion MXFP4 de los pesos MoE como parte del post-entrenamiento y realizo todas las evaluaciones con esa cuantizacion.
 
-El modelo base fue entrenado por OpenAI con el formato de respuesta harmony, que debe aplicarse obligatoriamente para que el modelo funcione correctamente. Según la documentación de OpenAI, el gpt-oss-20b está orientado a baja latencia y casos de uso local o especializado, y soporta niveles de esfuerzo de razonamiento configurables (bajo, medio, alto). No se dispone de datos sobre el número de tokens de entrenamiento ni la composición del dataset en la información proporcionada.
+La variante de Xylolabs aplica cuantizacion post-entrenamiento basada en OBS/GPTQ sobre las capas de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y sobre `lm_head` a 6 bits con group size 64, mientras preserva exactamente los pesos MXFP4 de los expertos (group size 32) y aplica 8 bits a embeddings y al router. Los RMSNorms, biases y attention sinks permanecen en BF16 sin perdida. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (composicion del dataset, numero de tokens, ni si hubo RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con cadena de pensamiento completa accesible (etiquetas think).
-- Esfuerzo de razonamiento configurable en tres niveles: bajo, medio y alto.
-- Soporte nativo de function calling y tool calling.
-- Capacidades agénticas: navegación web, ejecución de código Python y salidas estructuradas.
-- Soporte de conversaciones multi-turno mediante el formato harmony.
-- Capacidad de ajuste fino (fine-tuning) de parámetros.
-- No se dispone de información sobre capacidades de visión, audio o multilingüismo específico en la documentación proporcionada.
+- Generacion de texto y conversacion multi-turno en ingles (idiomas adicionales no disponibles).
+- Razonamiento configurable: la model card original menciona tres niveles de esfuerzo de razonamiento (bajo, medio, alto).
+- Cadena de pensamiento completa accesible via etiquetas think (segun la model card de OpenAI; no estan pensadas para mostrarse al usuario final).
+- Tool calling y function calling nativos, en el formato harmony de OpenAI.
+- Capacidades agenticas: navegacion web, ejecucion de codigo Python y salidas estructuradas, segun la model card original.
+- Fine-tuning permitido por licencia Apache 2.0 (aunque esta variante MLX-6bit no ha sido pensada necesariamente para fine-tuning; el modelo base si lo esta).
+- Soporte de cuantizacion adicional (la ficha del repo presenta variantes 4-bit y 8-bit con tamanos 11,47 GB y 12,08 GB respectivamente).
 
 ## Casos de uso
 
-- Asistente local en Mac: el modelo puede ejecutarse en Apple Silicon mediante mlx-lm con 11,8 GB de pesos, lo que permite desplegar un MoE de 21B en equipos con 16 GB o más de memoria unificada sin depender de la nube.
-- Automatización de agentes con tool calling: el modelo soporta function calling nativo y ejecución de código Python, lo que lo hace adecuado para pipelines agénticos que requieren invocar herramientas externas y razonar en varios pasos.
-- Generación de código asistida: con 3,6B parámetros activos y soporte de salidas estructuradas, puede integrarse en editores y flujos de desarrollo para autocompletado y refactorización con latencia reducida.
-- Razonamiento con esfuerzo configurable: en tareas de análisis donde la latencia no es crítica se puede activar el nivel alto de razonamiento; en tareas interactivas, el nivel bajo reduce el tiempo de respuesta.
-- Procesamiento de documentos con salidas estructuradas: el soporte de Structured Outputs permite extraer información de texto no estructurado en formatos JSON validados.
-- Investigación y experimentación con MoE cuantizados: la preservación bit a bit de los expertos MXFP4 y las métricas KL publicadas facilitan estudios de cuantización y comparativas de precisión en Apple Silicon.
+- Ejecucion local en Mac Apple Silicon: al estar empaquetado en mlx-lm y ocupar 11,8 GB, permite razonar, generar codigo y mantener conversaciones en un MacBook o Mac Studio con 16-32 GB de memoria unificada, sin GPU dedicada.
+- Asistentes agenticos en local: soporta tool calling y salidas estructuradas en formato harmony, lo que permite construir agentes locales que invocan funciones, navegan y ejecutan codigo Python sin depender de APIs externas.
+- Generacion de codigo en un IDE o pipeline local: el modelo base destaca en codigo y razonamiento; la variante 6-bit mantiene un top-1 del 83,55 % en WikiText-2 y 84,29 % en chat respecto al original, suficiente para autocompletado y refactorizacion asistida en local.
+- Depuracion y trazabilidad de razonamiento: las etiquetas think exponen la cadena de pensamiento, util para analizar por que el modelo tomo una decision y para construir herramientas de auditoria en pruebas internas.
+- Experimentacion con arquitecturas MoE cuantizadas: util como referencia practica de cuantizacion mixta (MXFP4 nativo en expertos + 6-bit GPTQ en atencion), para investigadores que estudian el impacto de la cuantizacion en calidad frente al modelo original.
+- Prototipado de clasificadores o evaluadores con salidas estructuradas: la combinacion de salidas JSON y razonamiento permite usarlo como juez o extractor en pipelines locales de evaluacion, sin costo de API.
+- Despliegue en entornos con requisitos de privacidad: al ser pesos abiertos y ejecutarse localmente, encaja en flujos donde los datos no pueden salir de la maquina (documentos internos, codigo propietario).
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad frente a la referencia (expertos MXFP4 nativos, capas no expertas en BF16) medidas en mlx-lm sobre WikiText-2 (80x512), chat (37x512) y held-out (40x512), además de una comprobación greedy de 7 preguntas:
+Resultados publicados por Xylolabs frente al modelo original (expertos MXFP4 nativos + capas no expertas BF16) medidos en mlx-lm:
 
-| Cuantización | Tamano (GB) | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
+| Variante | Tamano (GB) | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 6-bit | 11.772 | 0.063642 | 83.55% | 0.086693 | 84.29% | 0.065725 | 86.83% | 7/7 |
-| Xylolabs MLX 8-bit | 12.076 | 0.050752 | 86.03% | 0.070100 | 85.93% | 0.051645 | 88.58% | 7/7 |
-| Xylolabs MLX 4-bit | 11.468 | 0.090175 | 78.58% | 0.140215 | 77.64% | 0.098732 | 82.03% | 7/7 |
+| Xylolabs MLX 6-bit (esta) | 11,772 | 0,063642 | 83,55 % | 0,086693 | 84,29 % | 0,065725 | 86,83 % | 7/7 |
+| Xylolabs MLX 8-bit | 12,076 | 0,050752 | 86,03 % | 0,070100 | 85,93 % | 0,051645 | 88,58 % | 7/7 |
+| Xylolabs MLX 4-bit | 11,468 | 0,090175 | 78,58 % | 0,140215 | 77,64 % | 0,098732 | 82,03 % | 7/7 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) para esta variante cuantizada concretamente.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: aproximadamente 11,8 GB de pesos en 6 bits, más overhead de contexto y activaciones; el modelo base de OpenAI indica que gpt-oss-20b cabe en 16 GB de memoria.
-- GPU recomendadas: Apple Silicon (M-series) con memoria unificada de 16 GB o superior, dado que el formato es MLX.
-- Cabe en GPU de consumo: sí, en equipos Apple con 16 GB o más de memoria unificada.
-- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate --model Xylolabs/gpt-oss-20b-MLX-6bit --prompt "Hello"`), con guía disponible en el Model Zoo de Xylolabs.
-- Latencia y throughput: no disponible.
+- Huella de pesos: 11,8 GB en safetensors MLX; segun la model card original de OpenAI, gpt-oss-20b se ejecuta en unos 16 GB de memoria con cuantizacion MXFP4, por lo que esta variante 6-bit encaja en el mismo perfil.
+- GPU recomendadas: hardware Apple Silicon (M1, M2, M3 o M4 y variantes Pro/Max/Ultra) con al menos 16 GB de memoria unificada es el objetivo natural para MLX; el formato no esta pensado para CUDA.
+- Cabe en consumer GPU: si, en Mac con 16-32 GB de memoria unificada. No aplica a GPUs Nvidia consumer por el formato MLX (seria necesario reconvertir o usar la version original Transformers).
+- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate --model Xylolabs/gpt-oss-20b-MLX-6bit --prompt "Hello"`). Para servidores en CUDA habria que usar el modelo base `openai/gpt-oss-20b` con Transformers o vLLM; no hay soporte documentado de llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/gpt-oss-20b-MLX-6bit | 21B totales / 3.6B activos | no disponible | apache-2.0 | MLX safetensors | Cuantización 6-bit para Apple Silicon, KL 0.064 en WikiText-2 |
-| Xylolabs/gpt-oss-20b-MLX-8-bit | 21B totales / 3.6B activos | no disponible | apache-2.0 | MLX safetensors | Mayor fidelidad (KL 0.051), 12.1 GB |
-| Xylolabs/gpt-oss-20b-MLX-4-bit | 21B totales / 3.6B activos | no disponible | apache-2.0 | MLX safetensors | Menor tamano (11.5 GB), mayor degradación (KL 0.090) |
-| openai/gpt-oss-20b | 21B totales / 3.6B activos | no disponible | apache-2.0 | safetensors (MXFP4) | Modelo base original de OpenAI |
+| Xylolabs/gpt-oss-20b-MLX-6bit | ~21B totales, ~3,6B activos | no disponible | MLX safetensors, 6-bit GPTQ + MXFP4 | Apache 2.0 | Variante para Apple Silicon, 11,77 GB |
+| Xylolabs/gpt-oss-20b-MLX-8bit | ~21B totales, ~3,6B activos | no disponible | MLX safetensors, 8-bit | Apache 2.0 | 12,08 GB; mejor KL (0,051) que 6-bit |
+| Xylolabs/gpt-oss-20b-MLX-4bit | ~21B totales, ~3,6B activos | no disponible | MLX safetensors, 4-bit | Apache 2.0 | 11,47 GB; peor KL (0,090) |
+| openai/gpt-oss-20b | ~21B totales, ~3,6B activos | no disponible | Transformers safetensors, MXFP4 nativo | Apache 2.0 | Modelo base oficial; requiere ~16 GB con cuantizacion MXFP4 |
+| openai/gpt-oss-120b | ~117B totales, ~5,1B activos | no disponible | Transformers safetensors, MXFP4 nativo | Apache 2.0 | Version mayor, disenada para una GPU H100 de 80 GB |
+
+No hay datos en la informacion disponible sobre otros modelos comparables de terceros del mismo tamano (p. ej., Llama o Qwen) con los que contrastar esta variante.
 
 ## Limitaciones y advertencias
 
-- El modelo requiere obligatoriamente el formato harmony de OpenAI; usarlo sin ese formato produce resultados incorrectos.
-- La cadena de pensamiento completa es accesible pero no está pensada para mostrarse a usuarios finales.
-- La cuantización 6-bit introduce degradación medible frente a la referencia (KL de 0,064 en WikiText-2 y 83,55% de top-1), mayor que la versión 8-bit.
-- El formato MLX limita su ejecución a hardware Apple Silicon; no es directamente utilizable en GPUs NVIDIA sin conversión.
-- No se dispone de información sobre sesgos, idiomas soportados ni longitud de contexto en la documentación proporcionada.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se han publicado evaluaciones específicas de seguridad o sesgo para esta cuantización.
-- La licencia Apache 2.0 permite uso comercial sin restricciones copyleft, pero el modelo base es de OpenAI y se recomienda revisar los términos del modelo original.
+- Requiere usar el formato harmony de OpenAI: segun la model card original, fuera de ese formato el modelo no funciona correctamente; hay que aplicar el chat template o el paquete `openai-harmony`.
+- La cuantizacion a 6 bits introduce una divergencia medible frente al original (KL de 0,064 en WikiText-2, top-1 83,55 %); quien necesite maxima fidelidad deberia usar la variante 8-bit o el modelo base.
+- La variante 6-bit no es compatible con GPUs Nvidia; esta orientada a Apple Silicon (MLX).
+- La cadena de pensamiento (etiquetas think) no deberia mostrarse al usuario final segun la model card original.
+- No hay datos de sesgos, idiomas soportados ni del comportamiento del modelo fuera del ingles en la informacion disponible.
+- Riesgo de alucinacion: no se han publicado tasas especificas para esta variante; el comportamiento heredado del base debe validarse antes de poner en produccion.
+- La ficha del hub no verifica el recuento de parametros; el tamano del repo (11,8 GB) es el dato mas fiable para estimar recursos.
+- Licencia Apache 2.0 permite uso comercial y modificaciones; no hay restricciones copyleft documentadas, pero conviene revisar la `LICENSE` del repo para detalles sobre atribuciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-6bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-6bit
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/gpt-oss-20b-mlx-6bit/
-- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Paper (arXiv:2508.10925): https://arxiv.org/abs/2508.10925
-- OpenAI blog: https://openai.com/index/introducing-gpt-oss/
-- Formato harmony: https://github.com/openai/harmony
+- Variante 8-bit: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-8bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-4bit
+- Guia de ejecucion del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/gpt-oss-20b-mlx-6bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Paper (model card arxiv): https://arxiv.org/abs/2508.10925
+- Pagina del modelo en OpenAI: https://openai.com/index/introducing-gpt-oss/
+- Guia gpt-oss (cookbook): https://cookbook.openai.com/topic/gpt-oss
 - Repositorio gpt-oss: https://github.com/openai/gpt-oss
-- Guías OpenAI Cookbook: https://cookbook.openai.com/topic/gpt-oss
-- Sitio gpt-oss: https://gpt-oss.com
+- Repositorio harmony: https://github.com/openai/harmony
+- Sitio de gpt-oss: https://gpt-oss.com
+- BENCHMARKS.md del repo: ./BENCHMARKS.md (referenciado en la model card, dentro del repositorio en Hugging Face)

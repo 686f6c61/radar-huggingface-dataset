@@ -2,49 +2,47 @@
 
 ## Resumen
 
-PocketComfy-storyboard-models es un repositorio de pesos cuantizados publicado por Promptlab37 para la aplicación Android PocketComfy, en concreto para la función "Film from storyboard". No se trata de un modelo único, sino de dos LoRA fine-tunes derivados de huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated (una variante sin censura del Qwen3-VL de 8B parámetros), fusionados con el modelo base y cuantizados a Q6_K en formato GGUF.
+PocketComfy-storyboard-models es un repositorio publicado por Promptlab37 que agrupa dos GGUF derivados de Huihui-Qwen3-VL-8B-Instruct-abliterated, un modelo multimodal de 8.190.735.360 parametros, mas un LoRA para MiniMax H3 Image. Los dos GGUF son fine-tunes con LoRA fusionados y cuantizados a Q6_K, pensados para la app Android PocketComfy y su tarjeta "Film from storyboard": uno lee hojas de storyboard (paneles, duracion, dialogo) y el otro redacta los prompts por plano para MiniMax H3.
 
-El primero de los artefactos, SbReader-v1, incorpora un proyector multimodal (mmproj) y se encarga de leer una hoja de storyboard: identifica paneles, tiempos y diálogos. El segundo, SbWriter-v6, genera a partir de esa lectura los prompts por plano para el modelo de vídeo MiniMax H3. Ambos se cargan mediante el node pack MiniMax-H3-Prompt-Rewriter-ComfyUI dentro de ComfyUI.
-
-Su relevancia es acotada y muy específica: cubre un paso concreto de un pipeline de generación de vídeo a partir de storyboards en dispositivos Android, no un uso generalista. El repositorio tiene cero descargas y cero likes en el momento de la consulta, y la model card es mínima, por lo que buena parte de las especificaciones habituales no están documentadas.
+El repositorio esta orientado a un flujo concreto de ComfyUI: los GGUF se cargan mediante el node pack MiniMax-H3-Prompt-Rewriter-ComfyUI y el LoRA se aplica sobre MiniMax H3 Image para dibujar hojas de storyboard de 2x2 a 3x3 paneles. La licencia es Apache-2.0 para los GGUF y los derivados heredados del modelo base, mientras que el LoRA de H3 Image queda sujeto a la MiniMax-H3-Image Community License Agreement.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje), derivada de Qwen3-VL; LoRA fusionada sobre el modelo base |
-| Parametros totales | 8.190.735.360 (8,19 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6_K (GGUF); el modelo base admite otras cuantizaciones no publicadas en este repo |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (sbreader/SbReader-v1-Q6_K.gguf, sbreader/mmproj-SbReader-v1.gguf, sbwriter/SbWriter-v6-Q6_K.gguf) |
+| Arquitectura | No disponible en detalle; derivado de Qwen3-VL-8B-Instruct (transformer multimodal con vision) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q6_K para los GGUF; safetensors para el LoRA |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (GGUF); MiniMax-H3-Image Community License Agreement (LoRA `PromptLab_H3Image_Storyboard_v1.safetensors`) |
+| Formato de pesos | GGUF y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Huihui-Qwen3-VL-8B-Instruct-abliterated, una versión "abliterated" del Qwen3-VL-8B-Instruct: se han eliminado o atenuado las direcciones de rechazo del modelo original mediante técnicas de abliteración, conservando la arquitectura transformer multimodal de Qwen3-VL con codificador visual y proyector hacia el espacio del lenguaje. Sobre esa base se aplicaron dos LoRA independientes, una orientada a lectura de storyboards (con componente visual, de ahí el mmproj) y otra a redacción de prompts para MiniMax H3, que después se fusionaron en los pesos y se cuantizaron a Q6_K.
+Los dos GGUF (`SbReader-v1-Q6_K.gguf` y `SbWriter-v6-Q6_K.gguf`) parten de Huihui-Qwen3-VL-8B-Instruct-abliterated, un modelo Qwen3-VL de 8B con capacidad de vision y lenguaje, en su version abliterated publicada por huihui-ai. Sobre esa base se entrenaron adaptadores LoRA especificos para tareas de storyboard: lectura de hojas de paneles, duracion y dialogo (SbReader) y redaccion de prompts por plano para MiniMax H3 (SbWriter). Los adaptadores se fusionaron con el modelo base y se cuantizaron a Q6_K. SbReader incluye ademas un fichero de proyeccion multimodal (`mmproj-SbReader-v1.gguf`) necesario para entrada de imagen.
 
-La model card no documenta el volumen de datos de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el ajuste fino. Tampoco detalla hiperparámetros de las LoRA (rango, alpha, épocas) ni el proceso de fusión y cuantización más allá de indicar Q6_K. La innovación técnica destacable es de integración, no de arquitectura: el empaquetado en GGUF con proyector multimodal separado para su carga en ComfyUI y su consumo desde una app Android.
+El LoRA `PromptLab_H3Image_Storyboard_v1.safetensors` no deriva de Qwen3-VL, sino de MiniMax-H3-Image, y modifica ese modelo de difusion para generar hojas de storyboard completas a partir de un plan escrito. Los detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset y uso de RLHF o DPO no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Lectura de hojas de storyboard: identificación de paneles, orden, tiempos y diálogos a partir de una imagen (SbReader-v1, con mmproj).
-- Generación de prompts por plano para el modelo de vídeo MiniMax H3 a partir del storyboard leído (SbWriter-v6).
-- Comprensión de imagen y texto combinados, heredada de la base Qwen3-VL.
-- Generación de texto conversacional (tag "conversational" en el repo).
-- Integración con ComfyUI mediante el node pack MiniMax-H3-Prompt-Rewriter-ComfyUI.
-- Ejecución en Android a través de la app PocketComfy.
-- No hay información sobre tool calling, function calling, razonamiento multi-paso, modo thinking ni soporte de audio en la documentación disponible.
+- Lectura de hojas de storyboard: identificacion de paneles, orden, duracion y dialogo (SbReader, con soporte de imagen via mmproj).
+- Redaccion de prompts por plano para MiniMax H3 a partir del storyboard leido (SbWriter).
+- Generacion de imagenes de storyboard de 2x2 a 3x3 paneles sobre MiniMax H3 Image mediante el LoRA (experimental; algunos paneles pueden requerir redibujado).
+- Flujo conversacional: el repositorio esta etiquetado como `conversational`.
+- Multimodalidad (vision-lenguaje) heredada del modelo base Qwen3-VL-8B-Instruct-abliterated.
+- Integracion con ComfyUI mediante el node pack MiniMax-H3-Prompt-Rewriter-ComfyUI y consumo desde la app Android PocketComfy.
+- Soporte de tool calling, agentes o multi-step reasoning: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Preproducción de vídeo con IA en Android: la app PocketComfy carga SbReader para interpretar una hoja de storyboard fotografiada o importada y SbWriter para producir los prompts de cada plano, cerrando el ciclo desde el móvil sin depender de un equipo de escritorio.
-- Automatización de pipelines en ComfyUI: el node pack correspondiente encadena la lectura del storyboard con la generación de prompts y la llamada a MiniMax H3, de modo que un lote de storyboards se convierte en una secuencia de vídeos sin intervención manual.
-- Estandarización de prompts entre equipos: SbWriter-v6 fija una plantilla de prompt por plano, lo que reduce la variabilidad cuando varios operadores generan vídeo a partir del mismo storyboard.
-- Prototipado rápido de animáticas: con un boceto de paneles y el modelo en Q6_K, se obtiene una primera versión filmada para validar ritmo y encuadres antes de producir en calidad final.
-- Docencia y talleres de cine o animación: el par de modelos permite demostrar el flujo storyboard a vídeo en dispositivos de gama media, sin infraestructura de servidor.
-- Extracción estructurada de metadatos de guion gráfico: SbReader puede reutilizarse para volcar paneles, tiempos y diálogos a un formato estructurado que alimente otras herramientas de producción.
+- Automatizacion de storyboard a prompts: a partir de una hoja escaneada o dibujada, SbReader extrae paneles, duraciones y dialogo, y SbWriter genera prompts listos para MiniMax H3, lo que permite encadenar la preproduccion audiovisual sin intervencion manual.
+- Preproduccion de video generativo en ComfyUI: el par de modelos se integra en el node pack de reescritura de prompts, de modo que el flujo de trabajo recibe la hoja y devuelve los prompts por plano en la misma sesion de ComfyUI.
+- Generacion de storyboards completos localmente: con el LoRA de H3 Image sobre `minimax_h3_image_pruned_int8_convrot` (strength 1.0, 6 pasos, CFG 1, euler/simple) se dibuja una hoja de 2x2 a 3x3 paneles a partir de un plan escrito, util para prototipar escenas antes de producir.
+- Correccion parcial de paneles: la app PocketComfy permite redibujar un solo panel cuando el resultado del LoRA es defectuoso, lo que hace viable un ciclo iterativo de storyboard.
+- Aplicacion movil de creacion audiovisual: los GGUF Q6_K estan pensados para cargarse en la app Android PocketComfy (carpetas `models/LLM/sbreader/` y `models/LLM/sbwriter/`), lo que permite trabajar con lectura y escritura de storyboard desde un dispositivo.
+- Prototipado de guiones ilustrados: el modelo base Qwen3-VL permite extraer informacion textual y visual de hojas de storyboard en idiomas que soporte el modelo base, aunque los idiomas concretos no estan documentados aqui.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +50,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantización Q6_K y 8,19 mil millones de parámetros, el peso de los tensores ronda los 6,5-7 GB; el repositorio completo ocupa 7,9 GB. Hay que sumar el proyector multimodal de SbReader y la caché de contexto, por lo que conviene reservar entre 8 y 10 GB de memoria en inferencia.
-- GPU de escritorio: cabe con holgura en RTX 4090 (24 GB), RTX 4080 (16 GB) y RTX 4070 Ti (12 GB); en tarjetas de 8 GB puede requerir offload parcial.
-- GPU de centro de datos: A100, H100 y L40S son sobredimensionadas para este tamaño; su uso tendría sentido solo por agregación de muchas instancias.
-- GPU de consumo: sí cabe en GPUs de consumo de 12 GB o más; en 8 GB es ajustado con Q6_K y probablemente convenga una cuantización menor, no publicada en este repositorio.
-- Despliegue: el formato es GGUF, por lo que los motores naturales son llama.cpp y Ollama; en el ecosistema objetivo se carga a través de ComfyUI con el node pack MiniMax-H3-Prompt-Rewriter-ComfyUI. vLLM y TGI no consumen GGUF de forma nativa sin conversión.
-- Latencia y throughput: no disponibles en la documentación.
+- Los dos modelos GGUF pesan en total alrededor de 14,9 GB en el repositorio, junto con el LoRA en safetensors; el peso de inferencia de cada GGUF Q6_K de 8B se situa empiricamente en el rango de 6-7 GB por fichero, aunque el dato exacto no esta disponible.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible en la informacion proporcionada; el uso previsto es la app Android PocketComfy.
+- Opciones de despliegue: ComfyUI con el node pack MiniMax-H3-Prompt-Rewriter-ComfyUI, y la app PocketComfy en Android. Otros motores (vLLM, llama.cpp, Ollama, TGI) no estan documentados en la ficha.
+- Latencia y throughput: no disponible.
+- Para el LoRA de H3 Image: se indica una configuracion de 6 pasos, CFG 1, euler/simple y strength 1.0 sobre `minimax_h3_image_pruned_int8_convrot`; no se dan cifras de tiempos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PocketComfy-storyboard-models (SbReader/SbWriter) | 8,19 B | no disponible | Lectura de storyboard y prompts para MiniMax H3 | Apache-2.0 | GGUF en Hugging Face, 0 descargas |
-| huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated (base) | 8 B | no disponible | Visión-lenguaje general sin censura | Apache-2.0 | Hugging Face |
-| Qwen3-VL-8B-Instruct (original) | 8 B | no disponible | Visión-lenguaje general con alineamiento | Apache-2.0 | Hugging Face |
-
-La comparación con alternativas de la misma categoría (lectura de storyboards y generación de prompts para vídeo) no está disponible: no se han identificado en la información proporcionada otros modelos especializados en esta tarea concreta.
+| PocketComfy-storyboard-models (SbReader/SbWriter) | 8,19B | No disponible | Storyboard a prompts MiniMax H3, GGUF Q6_K | Apache-2.0 | Hugging Face, uso en PocketComfy y ComfyUI |
+| Huihui-Qwen3-VL-8B-Instruct-abliterated (base) | 8B | No disponible | Vision-lenguaje generica, abliterated | No disponible | Hugging Face |
+| MiniMax H3 Image (+ LoRA PromptLab H3Image Storyboard) | No disponible | No disponible | Generacion de imagenes de storyboard | MiniMax-H3-Image Community License | ComfyUI, PocketComfy |
+| No disponible | - | - | - | - | - |
 
 ## Limitaciones y advertencias
 
-- La model card es mínima: no documenta datos de entrenamiento, idiomas, contexto ni evaluación, lo que impide garantizar comportamiento fuera del flujo previsto.
-- El modelo base es una variante "abliterated", con los mecanismos de rechazo atenuados; puede producir contenido que el Qwen3-VL original declinaría. El autor declara que la responsabilidad sobre las salidas recae en el usuario.
-- Riesgo de alucinación en la lectura de storyboards: paneles ambiguos, texto manuscrito o imágenes de baja calidad pueden dar lugar a tiempos y diálogos inventados.
-- El nombre y la carpeta de los ficheros deben respetarse exactamente (models/LLM/sbreader/ y models/LLM/sbwriter/); cualquier renombrado rompe la carga desde la app.
-- Uso previsto muy estrecho: está diseñado para el pipeline PocketComfy y MiniMax H3; su rendimiento en otras tareas no está validado.
-- Licencia Apache-2.0, que permite uso comercial, pero sin garantías del autor y con la obligación habitual de conservar avisos de licencia.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni retroalimentación de la comunidad.
-- No hay información sobre sesgos lingüísticos o culturales, ni sobre el comportamiento con idiomas distintos del inglés.
+- El LoRA de H3 Image es experimental: el propio autor advierte de que algunos paneles pueden necesitar correccion y recomienda redibujar paneles individuales.
+- El LoRA de H3 Image no hereda Apache-2.0, sino la MiniMax-H3-Image Community License Agreement, que limita el territorio de uso e incluye una politica de uso aceptable; hay que leerla antes de usarlo.
+- Los GGUF derivan de un modelo abliterated, lo que puede relajar filtros de seguridad del modelo original y aumentar el riesgo de salidas no deseadas.
+- El autor declara que el usuario es responsable del uso de las salidas.
+- Riesgo de alucinacion en la lectura de storyboards y en la redaccion de prompts: no se documentan mecanismos de verificacion ni metricas de precision.
+- No se documentan idiomas soportados ni longitud de contexto, lo que limita el uso multilingue sin pruebas previas.
+- Los nombres de fichero y carpetas deben respetarse exactamente (`models/LLM/sbreader/`, `models/LLM/sbwriter/`, `models/loras/h3image/`), porque la app localiza los modelos por nombre.
+- El repositorio tiene 0 likes y 1009 descargas en el momento de la consulta; la validacion comunitaria es escasa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Promptlab37/PocketComfy-storyboard-models
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated
 - App PocketComfy: https://github.com/Promptlab37/PocketComfy
-- Node pack para ComfyUI: https://github.com/pytraveler/MiniMax-H3-Prompt-Rewriter-ComfyUI
+- Node pack de ComfyUI: https://github.com/pytraveler/MiniMax-H3-Prompt-Rewriter-ComfyUI
+- Licencia del LoRA: h3image_storyboard/LICENSE-MiniMax-H3-Image.txt (incluida en el repositorio)
+- Aviso del LoRA: h3image_storyboard/NOTICE (incluido en el repositorio)

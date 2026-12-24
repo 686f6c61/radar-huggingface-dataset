@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`qiraat-audio-deeban` es un repositorio de audio publicado por el usuario `alwamry-qiraat` en Hugging Face que contiene la recitacion completa del Coran en la transmision de Qalun 'an Nafi', interpretada por el recitador Ahmad Deeban (أحمد ديبان). El paquete incluye 6.214 ficheros MP3 correspondientes a las 114 suras y 6.214 ayat, generados a partir de la fuente mp3quran y segmentados por versiculo mediante alineamiento de texto combinado con un mapa de silencios.
+qiraat-audio-deeban es un repositorio de audio publicado por el usuario alwamry-qiraat en Hugging Face, orientado a grabaciones de recitacion coranica segmentadas por versiculo (ayat). El repositorio contiene 6214 archivos MP3 correspondientes a 114 suras y 6214 ayat, con una nomenclatura de ficheros del tipo `ayat/<sura3><aya3>.mp3` y un manifest en `ayat/manifest.json` que incluye duracion por aya, hash sha256 y pruebas de segmentacion y origen. No es un modelo de IA entrenado en el sentido habitual (no hay pesos, arquitectura ni pipeline declarados), sino un conjunto de datos de audio con metadatos de segmentacion.
 
-No se trata de un modelo de aprendizaje automatico en sentido estricto: la informacion disponible no describe arquitectura neuronal, parametros, contexto ni pesos en formatos como safetensors o GGUF. El repositorio funciona como un dataset de audio estructurado, con un manifiesto (`ayat/manifest.json`) que documenta para cada ayah el inicio, el fin, la duracion, el hash SHA-256 y la prueba de los limites de segmentacion.
+La version 2 del corte aplica limites situados en el punto medio del silencio medido a partir del propio audio, con coincidencia por palabras (cut_version=2-silence-mid). El manifest registra 3749 limites con un silencio corto inferior a 120 milisegundos. El tamano del repositorio es de 3,5 GB.
 
-Su relevancia practica radica en la granularidad y la trazabilidad de la segmentacion: al ofrecer cortes por versiculo verificables criptograficamente y con evidencia de frontera, resulta util para construir sistemas de recitacion sincronizada, busqueda por ayah, aplicaciones de aprendizaje o pipelines de evaluacion de modelos de voz en arabe coranico. El tamano del repositorio es de 2,0 GB.
+Su relevancia radica en que ofrece una segmentacion reproducible y verificable (hashes y pruebas por aya) de recitaciones completas, util para construir datasets de reconocimiento de voz, alineacion forzada o evaluacion de sistemas de audio en arabe coranico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; es un dataset de audio) |
+| Arquitectura | no disponible (no es un modelo de IA; es un conjunto de datos de audio) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | arabe (recitacion coranica en la transmision de Qalun 'an Nafi); no se declaran otros idiomas en la informacion disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | arabe (recitacion coranica); no se declaran idiomas adicionales |
 | Licencia | no disponible |
-| Formato de pesos | no aplica; ficheros MP3 y manifiesto JSON (`ayat/manifest.json`) |
+| Formato de pesos | no disponible; los datos son MP3 mas un manifest JSON |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento asociado. El contenido es un corpus de audio: 6.214 ficheros MP3, uno por ayah, con nomenclatura `ayat/<sura3><aya3>.mp3` (codigo de sura y de ayah con tres digitos). La segmentacion de cada versiculo se obtuvo combinando alineamiento de texto con un mapa de silencios, y el manifiesto registra por ayah los tiempos de inicio y fin, la duracion, el SHA-256 y la prueba de frontera.
+No se trata de un modelo neuronal: el repositorio no contiene pesos, configuracion de arquitectura ni informacion de entrenamiento. El contenido es un corpus de audio de 6214 archivos MP3 que cubren 114 suras y 6214 ayat, acompanado de un manifest en JSON con la duracion por aya, el sha256 de cada fichero y pruebas de los limites de segmentacion y de la fuente.
 
-La innovacion tecnica destacable es esa evidencia de frontera y la verificabilidad por hash, que permiten reproducir y auditar los cortes sin depender de un proceso opaco. No se dispone de informacion sobre tasa de muestreo, bitrate, codec concreto ni proceso de normalizacion de audio.
+La innovacion tecnica declarada es el metodo de corte de la version 2: los limites entre ayat se fijan en el punto medio del silencio medido sobre el propio audio, con coincidencia de palabras, lo que da lugar a 3749 limites con silencio inferior a 120 ms registrados en el manifest. Esta aproximacion permite reproducir y auditar la segmentacion sin depender de marcas manuales.
 
 ## Capacidades
 
-- Proporciona recitacion completa del Coran (114 suras, 6.214 ayat) en la transmision de Qalun 'an Nafi por Ahmad Deeban.
-- Segmentacion por versiculo con limites documentados y verificables mediante SHA-256.
-- Manifiesto JSON con metadatos por ayah (inicio, fin, duracion, hash, prueba de frontera).
-- Nomenclatura determinista de ficheros (`<sura3><aya3>.mp3`) que facilita el acceso programatico.
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni modo de pensamiento: no es un modelo de lenguaje.
-- No se declaran capacidades multilingues adicionales al arabe.
+- Distribucion de audio de recitacion coranica segmentado por aya en 6214 ficheros MP3.
+- Cobertura de 114 suras y 6214 ayat.
+- Metadatos por aya: duracion, sha256 y pruebas de limite y de origen en `ayat/manifest.json`.
+- Nomenclatura determinista de ficheros (`ayat/<sura3><aya3>.mp3`) que facilita el emparejamiento con texto.
+- Verificacion de integridad mediante hashes sha256.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproduccion sincronizada por versiculo: una aplicacion movil o web puede cargar el manifiesto y reproducir exactamente el ayah seleccionado, usando los campos de inicio y fin para resaltar el texto correspondiente en pantalla.
-- Busqueda y navegacion por ayah: la nomenclatura `<sura3><aya3>.mp3` permite resolver directamente cualquier versiculo sin indexar audio, lo que simplifica la construccion de buscadores y APIs de consulta.
-- Aprendizaje y memorizacion (hifz): la separacion por ayah y la duracion registrada permiten repetir versiculos concretos, medir tiempos y construir planes de estudio con seguimiento.
-- Verificacion de integridad de un corpus: los hashes SHA-256 del manifiesto permiten auditar que los ficheros distribuidos no se han alterado y que los cortes son reproducibles.
-- Evaluacion de sistemas de reconocimiento de voz en arabe coranico: el corpus etiquetado por versiculo sirve como referencia para medir alineamiento forzado, deteccion de silencios o transcripcion.
-- Generacion de subtitulos y transcripciones alineadas: los tiempos por ayah permiten construir pistas de subtitulos o ficheros de alineamiento temporal sin necesidad de un alineador adicional.
-- Integracion en pipelines de datos: el manifiesto JSON se puede ingerir directamente en un proceso ETL para poblar bases de datos o indices de audio con metadatos ya calculados.
+- Construccion de un dataset de reconocimiento de voz en arabe coranico: los MP3 por aya y el manifest con duraciones permiten emparejar cada clip con su transcripcion y generar pares audio-texto de forma directa.
+- Alineacion forzada y evaluacion de segmentadores: los limites de la version 2 (punto medio del silencio, 3749 limites por debajo de 120 ms) sirven como referencia para medir el error de algoritmos de deteccion de fronteras entre ayat.
+- Verificacion de integridad de corpus: los sha256 del manifest permiten comprobar que los clips no se han alterado en procesos de copia o reprocesado.
+- Desarrollo de aplicaciones de recitacion guiada: un reproductor puede cargar `ayat/<sura3><aya3>.mp3` y usar la duracion del manifest para resaltar cada aya en sincronia.
+- Entrenamiento de sistemas de texto a voz o de recuperacion por audio en dominio religioso: el corpus ofrece recitaciones etiquetadas por versiculo y con limites auditables.
+- Segmentacion y control de calidad de nuevas grabaciones: el esquema de corte y sus metricas (silencio menor de 120 ms) se puede replicar para validar nuevas recitaciones antes de incorporarlas al corpus.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +51,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el contenido son ficheros MP3, no pesos de un modelo.
-- Almacenamiento: aproximadamente 2,0 GB para el repositorio completo.
-- Reproduccion: cualquier dispositivo capaz de decodificar MP3 (movil, navegador, escritorio); el consumo de CPU y memoria depende del reproductor, no del corpus.
-- Despliegue: servidor de ficheros estaticos, CDN, object storage o carga directa desde Hugging Face; el manifiesto JSON puede servirse como recurso estatico.
-- Latencia y throughput: dependen del ancho de banda y del reproductor; no hay datos de rendimiento publicados en la informacion disponible.
+- No aplica inferencia de modelo: el repositorio son 3,5 GB de ficheros MP3 y un manifest JSON.
+- Almacenamiento: aproximadamente 3,5 GB para el conjunto completo; no requiere VRAM.
+- CPU: suficiente para decodificar MP3 y para calcular sha256 del manifest.
+- GPU: no necesaria para el uso del corpus; puede requerirse si se emplea como datos de entrada para entrenar o evaluar modelos de audio.
+- Despliegue: no hay servidor de inferencia; el consumo se hace mediante descarga directa de Hugging Face y lectura de `ayat/manifest.json` con cualquier cliente HTTP o biblioteca de audio.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre repositorios comparables en la documentacion proporcionada, por lo que la comparativa se limita a los datos de este repositorio.
+No disponible. No se han encontrado en la informacion proporcionada otros repositorios comparables ni datos de modelos de la misma categoria.
 
-| Aspecto | qiraat-audio-deeban | Alternativas comparables |
-|---|---|---|
-| Tipo | Dataset de audio (MP3 por ayah) | no disponible |
-| Cobertura | 114 suras, 6.214 ayat | no disponible |
-| Transmision | Qalun 'an Nafi | no disponible |
-| Metadatos | Manifiesto JSON con tiempos, duracion, SHA-256 y prueba de frontera | no disponible |
-| Tamano | 2,0 GB | no disponible |
-| Licencia | no disponible | no disponible |
+| Repositorio | Tamano | Contenido | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| alwamry-qiraat/qiraat-audio-deeban | 3,5 GB | 6214 MP3 (114 suras) + manifest JSON | no disponible | publico en Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona y no admite inferencia; cualquier expectativa de uso como LLM o modelo de voz generativo no se cumple.
-- La licencia no esta declarada, por lo que el uso comercial y la redistribucion no estan autorizados de forma explicita en la informacion disponible; conviene consultar al autor antes de reutilizar el audio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- La fecha de creacion registrada (2026-12-18) es posterior a la fecha habitual de publicacion de fichas; conviene verificar la procedencia y la integridad del repositorio.
-- La calidad de la segmentacion depende del alineamiento de texto y del mapa de silencios aplicados; no se publican metricas de error de frontera.
-- No se especifican tasa de muestreo, bitrate ni cadena de procesado del audio, lo que limita la reproducibilidad tecnica.
-- Solo cubre arabe coranico en una transmision concreta; no es adecuado para otros idiomas ni para arabe general.
-- El contenido es religioso y debe tratarse con respeto; cualquier uso debe evitar manipulacion, edicion o reproduccion parcial fuera de contexto.
+- No es un modelo de IA: no incluye arquitectura, pesos ni pipeline; no debe emplearse como modelo de generacion.
+- La licencia no esta declarada en la informacion disponible, por lo que el uso comercial de los audios y del manifest es incierto.
+- No se especifican los idiomas soportados en metadatos; el contenido es recitacion coranica en arabe, pero la model card no lo declara formalmente.
+- No se indica el origen exacto de las grabaciones ni los permisos asociados a las recitaciones empleadas.
+- La segmentacion se basa en silencio medido (punto medio y umbral de 120 ms); los clips con continuidad sin pausa pueden presentar limites imprecisos.
+- No hay informacion sobre calidad de audio, bitrate ni normalizacion de volumen de los MP3.
+- No existe documentacion sobre desequilibrio entre suras (longitud de ayat muy variable), lo que puede afectar a datasets derivados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/alwamry-qiraat/qiraat-audio-deeban
-- Manifiesto de segmentacion: https://huggingface.co/alwamry-qiraat/qiraat-audio-deeban/blob/main/ayat/manifest.json
-- Fuente citada por el autor: mp3quran (no se proporciona URL en la informacion disponible)

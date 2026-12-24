@@ -5,7 +5,7 @@
   "author": "cagataydev",
   "url": "https://huggingface.co/cagataydev/microduck-sock-trim",
   "created_at": "2026-12-23T05:06:11.000Z",
-  "updated_at": "2026-12-23T05:07:04.000Z",
+  "updated_at": "2026-12-23T11:16:04.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "microduck",
+    "onnx",
     "microduck-sock-challenge",
     "mujoco",
     "simulation",
@@ -25,11 +26,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 4911750,
-  "storage_human": "5 MB",
+  "storage_bytes": 6623198,
+  "storage_human": "7 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

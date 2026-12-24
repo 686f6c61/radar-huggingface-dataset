@@ -2,88 +2,105 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-170-comfyui-workflows` no es un modelo de pesos, sino un repositorio de tutoriales y flujos de trabajo de ComfyUI para la edición de imágenes con Qwen-Image-Edit 2511. Lo publica el usuario AI-KSK como material complementario de un episodio de vídeo (Bilibili y YouTube) centrado en la técnica de "repintado con máscara y pegado de vuelta" (masked repaint with crop/paste-back) para imágenes de alta resolución.
+AI-KSK Episode 170 es un repositorio de flujos de trabajo (workflows) para ComfyUI que implementan una tecnica de repintado enmascarado (masked repaint) con recorte y pegado de vuelta (crop/paste-back) sobre el modelo de edicion de imagenes Qwen-Image-Edit 2511. Lo publica AI-KSK, autor de una serie de tutoriales de flujo de trabajo para ComfyUI, y no es un modelo entrenado por el: el repositorio empaqueta dos grafos JSON exportados (54 y 55 nodos), siete imagenes de portada y notas de configuracion, y referencia pesos de terceros que no redistribuye.
 
-El problema que aborda es concreto: editar una región pequeña de una imagen grande con un modelo de difusión suele obligar a reescalar toda la imagen y perder el detalle. El flujo propone lo contrario: pintar una máscara, recortar esa región con información de padding, repintar solo el recorte (opcionalmente con una imagen de referencia para transferencia de objetos) y pegar el resultado de vuelta a resolución completa.
+El problema que resuelve es practico: editar una region concreta de una imagen de alta resolucion sin degradar el resto del encuadre. El flujo recorta la zona enmascarada, la repinta con Qwen-Image-Edit 2511 condicionado por una imagen de referencia y vuelve a pegar el resultado en la imagen original. El repositorio es relevante ahora porque Qwen-Image-Edit 2511 es una de las ultimas iteraciones del modelo de edicion de imagenes de Qwen (por su nomenclatura, un modelo del ecosistema Qwen de Alibaba), y estos grafos documentan ajustes reales que funcionaron en ejecucion, incluidos los que fallaron.
 
-Es relevante para quien trabaja con ComfyUI y Qwen-Image-Edit, pero conviene ser preciso: el repositorio no contiene pesos, ni JSON del grafo, ni portadas. Solo incluye el README con el tutorial en inglés y la tabla de parámetros extraída del JSON del flujo. El grafo real se distribuye a través de la página de RunningHub y del episodio.
+No se publican datos de arquitectura, parametros, contexto ni entrenamiento del modelo base en la informacion disponible: el repositorio es un paquete de workflows, no una model card de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene modelo; el flujo usa Qwen-Image-Edit 2511) |
+| Arquitectura | no disponible (los grafos usan modelos Qwen-Image-Edit de terceros, sin especificacion en el repositorio) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8mixed y bf16 en los UNET loader del flujo; fp8_scaled en el CLIP loader |
-| Idiomas soportados | en (segun la model card) |
-| Licencia | other |
-| Formato de pesos | no aplica al repositorio (0.0 GB); el flujo referencia safetensors: `qwen_image_edit_2511_fp8mixed.safetensors`, `qwen_image_edit_2511_bf16.safetensors`, `qwen_2.5_vl_7b_fp8_scaled.safetensors`, `qwen_image_vae.safetensors` |
+| Tipos de cuantizacion | no disponible (se referencian ficheros bf16, fp8 mixed y fp8 scaled de terceros) |
+| Idiomas soportados | en |
+| Licencia | other (contenido del repositorio: Apache-2.0 segun las notas del autor; los pesos referenciados tienen sus propios terminos) |
+| Formato de pesos | no se incluyen pesos; solo grafos JSON de ComfyUI. Los grafos referencian ficheros `.safetensors` de terceros |
+| Tipo de artefacto | workflows de ComfyUI en JSON |
+| Numero de grafos | 2 (54 y 55 nodos) |
+| Nodos por tipo (grafos parseados) | PreviewImage x24, CropWithPadInfo x6, LoadImage x6, Image Comparer (rgthree) x4, QwenEditConfigPreparer x4, PreviewAny x4 |
+| Nodos de carga de LoRA | 3 |
+| Imagenes de portada | 7 |
+| Entradas | imagen(es) fija(s) y prompts de texto |
+| Salidas | imagenes PNG |
+| Dependencias | ComfyUI, ComfyUI-KJNodes, ComfyUI-TTP tile tools, rgthree-comfy, ComfyUI-LayerStyle |
+| Tamano del repositorio | 0.0 GB |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No hay información sobre arquitectura ni entrenamiento del modelo subyacente en la documentación proporcionada. El repositorio es un artefacto de tutorial: describe un grafo de ComfyUI que orquesta Qwen-Image-Edit 2511 para edición por regiones. Los componentes que cita el flujo son un UNET loader (Qwen-Image-Edit 2511 en fp8mixed o bf16), un CLIP loader con `qwen_2.5_vl_7b_fp8_scaled.safetensors` en modo `qwen_image`, el VAE `qwen_image_vae.safetensors` y un KSampler con 4 pasos, cfg 1, sampler euler, scheduler sgm_uniform y denoise 1.
+El repositorio no define ni entrena una arquitectura. Los grafos estan construidos sobre Qwen-Image, en concreto la familia Qwen-Image-Edit (mencionada como Qwen-Image-Edit 2511 en el titulo y la model card). El autor indica explicitamente que son modelos de terceros, que no los ha entrenado, que no redistribuye sus pesos y que no reivindica autoria sobre ellos.
 
-La innovación técnica del flujo no está en el modelo, sino en el procedimiento: recorte con padding, repintado del bloque y pegado de vuelta usando la información de padding almacenada, manteniendo el lado más largo en 2048 y activando el acelerador de 4 pasos. Se documentan dos variantes: una de 54 nodos ("重绘贴回 2511局部重绘 万物迁移") que usa el UNET fp8mixed y permite transferencia de objetos con imagen de referencia, y otra de 55 nodos ("重绘贴回 2511局部重绘") que usa el UNET bf16 y añade el LoRA `Qwen-edit-2511-multiple-angles.safetensors`. Ambas emplean el LoRA `Qwen-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors` a escala 1.
+La innovacion aportada aqui es de orquestacion de grafo: una cadena que recorta la region enmascarada (`CropWithPadInfo`), la repinta con el modelo de edicion condicionado por una imagen de referencia y una mascara, y vuelve a pegar el resultado en la imagen original. Se anade una etapa dedicada de upscale/restore, tres nodos de carga de LoRA para intercambiar adaptadores sin recablear el grafo, y nodos de comparacion de imagenes para inspeccionar el resultado antes de confirmar. No se documenta informacion sobre datos de entrenamiento, tokens, composicion del dataset ni post-entrenamiento (RLHF/DPO) porque el modelo subyacente queda fuera del ambito del repositorio.
 
 ## Capacidades
 
-- Edición de imágenes por máscara (inpainting) sobre regiones concretas de una imagen de alta resolución sin reescalar la imagen completa.
-- Transferencia de objetos desde una imagen de referencia a la región enmascarada ("everything transfer"), por ejemplo pasar una bolsa a un perfume.
-- Repintado de recortes con padding y pegado de vuelta automatizado, sin composición manual.
-- Variante con LoRA de múltiples ángulos (`Qwen-edit-2511-multiple-angles`) en el flujo de 55 nodos.
-- Inferencia acelerada a 4 pasos mediante LoRA Lightning y cfg 1.
-- No se documentan capacidades de texto, código, tool calling, agentes ni audio; el alcance es exclusivamente edición de imagen.
+- Edicion de imagenes por region: repintado enmascarado (masked repaint) sobre una zona delimitada de la imagen de entrada.
+- Transferencia de objetos: el ejemplo canonico es la sustitucion de un bolso por un perfume, usando la imagen principal, una imagen de referencia del perfume y una mascara.
+- Crop y paste-back: recorte de la region de trabajo, repintado aislado y composicion final sin afectar al resto del encuadre.
+- Edicion con referencia: condicionamiento por imagen de referencia (reference-edit) ademas del prompt de texto.
+- Etapa de upscale y restauracion integrada en el grafo.
+- Carga de adaptadores LoRA sin recablear el grafo (3 nodos loader).
+- Edicion de alta resolucion (tag `high-resolution`).
+- Inspeccion intermedia: nodos de vista previa y comparador de imagenes para detectar fallos por etapa.
+- Salida en imagen PNG.
+- Sin capacidades de texto, codigo, audio, video, tool calling ni agentes; el repo solo maneja imagen y prompt de texto.
 
 ## Casos de uso
 
-- Retoque de producto en ecommerce: sustituir un objeto (por ejemplo, una bolsa por un perfume) en una fotografía de catálogo de alta resolución, usando la máscara sobre el objeto original y la imagen de referencia del producto nuevo.
-- Transferencia de objetos entre imágenes: insertar un accesorio o elemento decorativo de una imagen de referencia en una escena existente, aprovechando el modo de transferencia del flujo de 54 nodos.
-- Corrección localizada de detalles: repintar zonas pequeñas (manos, dedos, pliegues de ropa) sin degradar el resto de la imagen, ya que solo se procesa el recorte.
-- Restauración o limpieza de imágenes grandes: eliminar elementos no deseados en una región enmascarada manteniendo la resolución original del resto del lienzo.
-- Flujos de posproducción fotográfica: integrar el grafo en un pipeline de ComfyUI para aplicar ediciones repetibles con pegado de vuelta consistente.
-- Experimentación con variaciones de ángulo: usar el flujo de 55 nodos con el LoRA de múltiples ángulos para generar vistas alternativas de un objeto dentro de la máscara.
-- Docencia y reproducción de técnicas: el repositorio sirve como material de referencia para aprender la técnica de crop/paste-back en ComfyUI, con la tabla de parámetros ya extraída del JSON.
+- Retoque publicitario de producto: se parte de una foto con un producto y se sustituye por otro usando imagen de referencia; el crop/paste-back preserva el fondo, la iluminacion y el encuadre del original, que es lo que interesa en catalogo de ecommerce.
+- Pruebas de concepto en moda y accesorios: cambiar bolsos, joyeria o relojes sobre modelos ya fotografiados, con un repintado aislado de la zona de la mano o del torso y sin rehacer la sesion completa.
+- Prototipado de catalogo ecommerce a escala: un mismo grafo permite iterar variantes de producto (un perfume distinto, otro color de cierre) sobre la misma imagen base, con comparador de imagenes para elegir entre versiones.
+- Limpieza de artefactos en fotografias de producto: la etapa de upscale/restore del grafo permite recuperar nitidez en la zona repintada tras el paste-back, que es donde suele notarse la costura.
+- Correccion de manos y dedos en fotos de joyeria: el autor recomienda inspeccionar los dedos y la ropa fuera de la mascara; el flujo permite rehacer solo la zona de la mano sin tocar el resto del cuerpo.
+- Integracion en pipelines de diseno con LoRA intercambiables: los tres nodos de carga de LoRA permiten cambiar de estilo o de "move" (varias LoRA apiladas multiplican su efecto, segun las notas) sin reescribir el grafo, util para equipos que producen variantes estilisticas de un mismo articulo.
+- Ejecucion remota para pruebas rapidas: el repo enlaza cuatro copias ejecutables en RunningHub, de modo que un disenador sin GPU local puede lanzar los mismos grafos desde la web.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card califica a Qwen-Image-Edit 2511 como "el modelo de edición open source más fuerte", pero el propio autor aclara que es una opinión y no una comparación medida.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor explica que no se publica ningun benchmark de tiempo de reloj de pared porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload, y que cualquier numero sin esos parametros seria enganoso.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio no incluye pesos ni mediciones; depende de los requisitos de Qwen-Image-Edit 2511 y del CLIP Qwen 2.5 VL 7B, que no se detallan.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: ComfyUI, con dependencia de un plugin de nodos de terceros. Según el autor, sin ese plugin la ruta nativa de ComfyUI no funciona.
-- Latencia y throughput: no disponible. El flujo usa 4 pasos con cfg 1 y LoRA Lightning, lo que reduce el coste de muestreo, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio no distribuye pesos ni publica cifras; los grafos referencian variantes bf16 y fp8 de Qwen-Image-Edit 2511 y un VAE.
+- GPU recomendadas: no disponible en el repositorio. La model card indica que el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y el offload, sin concretar modelos.
+- Ejecucion en GPU consumer: no especificado por el autor. El hecho de existir copias en RunningHub (plataforma en la nube) sugiere que el flujo se plantea tambien para ejecucion remota.
+- Opciones de despliegue: ComfyUI con las extensiones ComfyUI-KJNodes, ComfyUI-TTP tile tools, rgthree-comfy y ComfyUI-LayerStyle. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a estos grafos.
+- Latencia y throughput: no disponible; el autor descarta publicar cifras sin parametros.
+- Almacenamiento: los pesos referenciados no forman parte del repo (tamano del repo 0.0 GB); deben descargarse aparte y colocarse donde los loader los esperan.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos ni datos medidos de alternativas.
+No hay modelos comparables en la informacion disponible: este repositorio no es un modelo de pesos sino un paquete de workflows de ComfyUI para Qwen-Image-Edit 2511. No se publican datos de rendimiento del modelo subyacente ni de alternativas en la model card, por lo que una comparativa de parametros, contexto, rendimiento o licencia no se puede construir sin inventar datos.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene el JSON del grafo ni los pesos: solo el README y la tabla de parámetros. El flujo se obtiene a través de la página de RunningHub o del episodio.
-- Depende de un plugin de nodos de terceros; sin él, la ruta nativa de ComfyUI no funciona según el propio autor.
-- El caso de 2048x2048 cuadrado se señala explícitamente como el que no se sostiene bien.
-- Las costuras del pegado de vuelta dependen del recorte con padding; mover o redimensionar el bloque después rompe la alineación.
-- La afirmación de "modelo de edición open source más fuerte" es opinión del autor, no una comparación medida.
-- Licencia "other": no se especifican los términos de uso comercial en la información disponible; hay que consultar la licencia del modelo Qwen-Image-Edit subyacente.
-- Idioma del tutorial: inglés.
-- Los enlaces a RunningHub y a 88API incluyen códigos de referido y afiliación; el autor declara que puede recibir un beneficio.
-- Riesgo de artefactos en la región repintada: la model card recomienda inspeccionar los dedos y la ropa fuera de la máscara tras el pegado.
+- Los grafos resuelven los pesos por nombre de fichero exacto; si se renombran o se mueven de subcarpeta, los loader fallan, a veces en silencio y a veces con error visible.
+- Apilar varias LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo "move" o estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI: un grafo puede funcionar en una build y fallar en otra sin que cambie el JSON.
+- Los pesos referenciados (`Qwen-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors`, `Qwen-edit-2511-multiple-angles.safetensors`, `qwen_2.5_vl_7b_fp8_scaled.safetensors`, `qwen_image_edit_2511_bf16.safetensors`, `qwen_image_edit_2511_fp8mixed.safetensors`, `qwen_image_vae.safetensors`) son de terceros y no se redistribuyen; hay que verificar sus terminos de licencia antes de uso comercial.
+- El contenido del repositorio se declara Apache-2.0 segun las notas del autor, pero la licencia de la metadata de Hugging Face figura como `other`; conviene comprobar el alcance exacto de cada capa.
+- El repo no incluye benchmarks ni cifras de latencia; no hay garantia de rendimiento publicada.
+- Solo se declara idioma ingles en la metadata, y hubo reportes de fallos de edicion fuera de la mascara: el autor recomienda inspeccionar los dedos y la ropa fuera de la zona enmascarada, es decir, el paste-back no queda garantizado como perfectamente invisible.
+- Sin datos de sesgos del modelo base en la informacion disponible.
+- Riesgo de alucinacion visual: al ser un modelo de edicion generativa, el repintado puede inventar detalles coherentes pero falsos en la zona enmascarada (texturas de producto, tipografia de etiquetas, formas de manos); el comparador de imagenes esta pensado precisamente para detectarlo.
+- Descargas e interacciones del repo a 0 en el momento de la consulta: no hay evidencia externa de validacion por parte de la comunidad en la plataforma.
+- El autor incluye un enlace de afiliado a una plataforma de API; conviene tenerlo presente al seguir las recomendaciones del articulo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-170-comfyui-workflows
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-170-comfyui-workflows
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-170-comfyui-workflows
+- Civitai (workflow Qwen-Image-Edit-2511 Crop Repaint and Paste-Back): https://civitai.com/models/3064846
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1SK68BwE33/
 - Tutorial en YouTube: https://www.youtube.com/watch?v=nlkrfEaScM0
-- Vídeo original en Bilibili: https://www.bilibili.com/video/BV1SK68BwE33/
-- RunningHub - 重绘贴回 2511局部重绘 万物迁移: https://www.runninghub.ai/post/2017885601479004162/?inviteCode=rh-v1111
-- RunningHub - 重绘贴回 2511局部重绘: https://www.runninghub.ai/post/2018213964676603905/?inviteCode=rh-v1111
-- RunningHub - enlace adicional 1: https://www.runninghub.ai/post/2072999266748243968?inviteCode=rh-v1111
-- RunningHub - enlace adicional 2: https://www.runninghub.ai/post/2072999266295259136?inviteCode=rh-v1111
-- Recursos del vídeo original: https://pan.quark.cn/s/20c6f6f8d87b
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-170-comfyui-workflows
-- Civitai - Qwen-Image-Edit-2511 Crop Repaint and Paste-Back JSON Workflow: https://civitai.com/models/3064846
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Copia ejecutable en RunningHub 1: https://www.runninghub.ai/post/2017885601479004162?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 2: https://www.runninghub.ai/post/2018213964676603905?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 3: https://www.runninghub.ai/post/2072999266295259136?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub 4: https://www.runninghub.ai/post/2072999266748243968?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/20c6f6f8d87b
+- Plataforma 88API (enlace de afiliado del autor): https://88api.ai/sign-up?aff=usx3

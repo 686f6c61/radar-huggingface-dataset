@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Wav2Vec2-Conformer-Large-960h es un modelo de reconocimiento automatico del habla (ASR) en ingles desarrollado originalmente por Meta (Facebook AI) y reempaquetado por Qualcomm para su despliegue optimizado en dispositivos con aceleradores Snapdragon y Dragonwing. El modelo parte del checkpoint `facebook/wav2vec2-conformer-rel-pos-large-960h-ft`, un encoder Conformer de 24 capas con atencion de posicion relativa (1024 dimensiones ocultas, 16 cabezas) y una cabeza CTC para decodificacion, afinado sobre las 960 horas de LibriSpeech.
+Wav2Vec2-Conformer-Large-960h es un modelo de reconocimiento automático del habla (ASR) en inglés, originalmente desarrollado por Meta (Facebook) y redistribuido por Qualcomm en una versión optimizada para dispositivos con chips Snapdragon y Dragonwing. El modelo toma audio crudo a 16 kHz y produce transcripciones de texto mediante decodificación CTC greedy, sin necesidad de un módulo de lenguaje externo.
 
-El repositorio de Qualcomm no contiene los pesos en formato PyTorch convencional, sino artefactos precompilados en QNN ONNX listos para ejecutarse sobre el Qualcomm AI Engine Direct (QAIRT) en chipsets concretos: Snapdragon 8 Elite, 8 Gen 3, 8 Gen 1, Snapdragon X Elite, X2 Elite, X Plus 8-Core, Dragonwing IQ-8275, IQ-9075 y QCS8550. Se ofrecen variantes en precision float y cuantizadas w8a16 (pesos 8 bits, activaciones 16 bits).
+Arquitecturalmente se trata de un encoder Conformer con atención de posición relativa (24 capas, dimensión oculta de 1024 y 16 cabezas de atención) seguido de una cabeza CTC. Fue entrenado sobre las 960 horas de LibriSpeech, lo que lo convierte en una referencia consolidada para ASR en inglés en entornos de investigación.
 
-Su relevancia actual reside en que permite ejecutar ASR de calidad LibriSpeech de forma local y de baja latencia en moviles, portatiles ARM y plataformas IoT, sin depender de la nube. La licencia Apache 2.0 facilita la integracion comercial, aunque el modelo solo transcribe ingles y su pipeline de exportacion esta ligado al ecosistema Qualcomm AI Hub.
+La relevancia de este repositorio concreto radica en que Qualcomm distribuye artefactos pre-exportados y precompilados (QNN ONNX y context binaries en precisión w8a16) para más de una decena de chipsets, lo que permite ejecutar el modelo en movilidad y en PC con NPU de forma directa mediante Qualcomm AI Hub Workbench, sin pasar por el proceso de exportación manual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer encoder (24 capas, atencion de posicion relativa, 1024 dim oculta, 16 cabezas) + cabeza CTC |
+| Arquitectura | Conformer (encoder) + cabeza CTC con atención de posición relativa |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (audio de entrada a 16 kHz; ventana efectiva limitada por el encoder) |
-| Tipos de cuantizacion | float y w8a16 (pesos 8 bits, activaciones 16 bits) en QNN ONNX |
-| Idiomas soportados | ingles (entrenado y evaluado en LibriSpeech) |
+| Longitud de contexto | no disponible (ventana de entrada de audio a 16 kHz; longitud máxima exacta no indicada) |
+| Tipos de cuantizacion | w8a16 (precompilados QNN); exportación personalizable mediante ai-hub-models |
+| Idiomas soportados | inglés (fine-tuned sobre LibriSpeech 960h) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | QNN ONNX precompilado para chipsets Qualcomm; exportable mediante Qualcomm AI Hub Models |
+| Formato de pesos | PyTorch (librería `pytorch`), artefactos PRECOMPILED_QNN_ONNX y QNN_CONTEXT_BINARY |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Conformer, que combina bloques de autoatencion con convoluciones y modulos feed-forward, lo que captura dependencias locales y globales del audio. La variante `rel-pos-large-960h-ft` utiliza atencion de posicion relativa en lugar de embeddings posicionales absolutos, lo que mejora la generalizacion a secuencias de distinta duracion. La entrada es audio crudo muestreado a 16 kHz y la salida se obtiene mediante decodificacion greedy CTC, sin necesidad de un modelo de lenguaje externo.
+El modelo es un Wav2Vec2-Conformer: un encoder de tipo Conformer que combina bloques de atención multi-cabeza con módulos convolucionales, y que sustituye la codificación posicional absoluta por atención de posición relativa. La configuración concreta tiene 24 capas, dimensión oculta de 1024 y 16 cabezas de atención. La salida se decodifica con una cabeza CTC y decodificación greedy, sin LM externo en el pipeline descrito.
 
-El entrenamiento original de Meta consistio en preentrenamiento autosupervisado sobre audio sin etiquetar seguido de fine-tuning supervisado sobre las 960 horas de LibriSpeech (aproximadamente 281 horas de train-clean-100, 5.5 de dev-clean y 2.6 de test-clean, ademas de las particiones clean y other de 360 y 500 horas). El reempaquetado de Qualcomm no reentrena el modelo: exporta el checkpoint a ONNX, lo compila con QAIRT y lo perfila en dispositivos reales mediante el Workbench de Qualcomm AI Hub. La innovacion practica es la compilacion AOT para el NPU Hexagon, que reduce el consumo energetico y la latencia frente a la inferencia en CPU.
+El modelo base corresponde a `facebook/wav2vec2-conformer-rel-pos-large-960h-ft`, fine-tuned sobre las 960 horas del corpus LibriSpeech (inglés). La información disponible no detalla el número de tokens de audio ni composición adicional del dataset, ni si se aplicó RLHF o DPO (no procede en un modelo ASR con decodificación CTC si no se indica lo contrario). La innovación principal del repositorio de Qualcomm no está en el entrenamiento, sino en el pipeline de compilación y optimización para NPU Hexagon: precompilación con QAIRT 2.51 y ONNX Runtime 1.30.0 en precisión w8a16 para chipsets específicos.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en ingles a partir de audio PCM de 16 kHz.
-- Decodificacion CTC greedy sin modelo de lenguaje, lo que simplifica el despliegue.
-- Ejecucion en tiempo real sobre NPU Hexagon de chipsets Snapdragon y Dragonwing.
-- Funcionamiento offline, sin conexion a servicios en la nube.
-- Soporte de precision float y cuantizacion w8a16 para reducir huella de memoria.
-- Integracion con el SDK Qualcomm AI Hub Workbench para compilar y perfilar en dispositivo.
-- No soporta tool calling, function calling, agentes, vision ni audio multimodal.
-- No dispone de modo thinking ni capacidades de razonamiento generativo.
+- Reconocimiento automático del habla en inglés sobre audio crudo a 16 kHz.
+- Decodificación CTC greedy que produce texto directamente, sin LM adicional.
+- Inferencia en tiempo real orientada a dispositivos móviles y edge (tag `real_time`).
+- Ejecución optimizada en NPU de chipsets Qualcomm Snapdragon y Dragonwing (tag `android`).
+- Compatible con exportación personalizada mediante la librería `ai-hub-models` de Qualcomm.
+- No incluye capacidades de visión, tool calling, agentes, razonamiento multi-paso ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- Subtitulado en directo en aplicaciones moviles: el modelo transcribe audio de microfono a 16 kHz en el propio dispositivo, eliminando la latencia de red y protegiendo la privacidad del usuario.
-- Notas de voz transcritas en apps de productividad para Android: al ejecutarse sobre el NPU, el consumo de bateria es menor que con inferencia en CPU y permite transcripciones largas sin calentar el terminal.
-- Asistentes de voz embebidos en vehiculos: la inferencia local en plataformas Dragonwing IQ-8275 o QCS8550 permite comandos y dictado sin cobertura movil.
-- Transcripcion de reuniones en portatiles ARM con Snapdragon X Elite: el modelo puede procesar audio pregrabado por lotes con la variante float para maxima precision.
-- Accesibilidad para personas con discapacidad auditiva: generacion de subtitulos en tiempo real en moviles Snapdragon 8 Gen 3 o superiores.
-- Procesamiento de call centers en el borde: transcripcion previa a la subida a la nube para reducir ancho de banda y cumplir requisitos de residencia de datos.
-- Kioscos y dispositivos IoT con Dragonwing IQ-9075: reconocimiento de comandos de voz en ingles sin dependencia de conectividad.
+- Dictado y notas de voz en aplicaciones Android: el modelo acepta audio a 16 kHz y devuelve texto con CTC greedy, con artefactos w8a16 precompilados para Snapdragon 7 Gen 4, 8 Elite y 8 Elite Gen 5/6, lo que reduce la dependencia de la nube en dispositivos móviles.
+- Subtitulado o transcripción offline en PC con NPU (Snapdragon X Elite, X2 Elite, X Plus 8-Core): al disponer de context binaries QNN, se puede integrar en aplicaciones de escritorio sin GPU dedicada.
+- Transcripción de reuniones y llamadas en edge: la inferencia en NPU libera CPU y GPU y reduce el consumo energético en dispositivos portátiles.
+- Asistentes por voz en dispositivos industriales o IoT con Dragonwing IQ-8275, IQ-9075 o QCS8550: los precompilados permiten desplegar ASR local sin conectividad.
+- Pipelines de accesibilidad en sistemas embebidos: generación de texto a partir de audio en tiempo real para personas con discapacidad auditiva, con la ventaja de que el modelo es Apache 2.0 y permiten uso comercial.
+- Benchmarking de NPU y validación de toolchains: al incluir versiones específicas por chipset (QAIRT 2.51, ONNX Runtime 1.30.0), sirve para comparar latencia y consumo entre SoCs en Qualcomm AI Hub Workbench.
+- Prototipado rápido de ASR en investigación: el modelo base en PyTorch (vía `facebook/wav2vec2-conformer-rel-pos-large-960h-ft`) se usa para experimentos de fine-tuning en inglés con una base ampliamente validada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia una seccion de rendimiento por dispositivo en Qualcomm AI Hub, pero los valores numericos de WER, latencia o throughput no se incluyen en el extracto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card menciona una sección de "performance summary" por dispositivo, pero los datos concretos de latencia o throughput por chipset no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: no disponible de forma explicita; el modelo grande (24 capas, 1024 dim) requiere varios cientos de MB en float y aproximadamente la mitad en w8a16, aunque la cifra exacta no se detalla.
-- GPU/acceleradores recomendados: NPU Hexagon de Snapdragon 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, 8 Gen 3, 8 Gen 1, Snapdragon X Elite, X2 Elite, X Plus 8-Core, Dragonwing IQ-8275, IQ-9075 y QCS8550.
-- Cabe en dispositivos moviles y portatiles consumer con los chipsets listados; no esta pensado para GPU de escritorio NVIDIA.
-- Despliegue: QNN ONNX con QAIRT 2.50/2.51 y ONNX Runtime 1.30.0; exportacion personalizada mediante la libreria `qualcomm/ai-hub-models` (v0.68.0).
-- Latencia y throughput: no disponibles en la informacion proporcionada; deben consultarse en el Workbench de Qualcomm AI Hub.
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita. El tamaño del modelo (Conformer Large, 24 capas, 1024 ocultos) implica un número de parámetros en el orden de cientos de millones, pero el dato exacto no aparece en la información.
+- GPUs recomendadas: el repositorio está optimizado para NPU Hexagon de chipsets Qualcomm (Snapdragon 8 Elite, 8 Elite Gen 5/6, 8 Elite Extreme Gen 6, 7 Gen 4, X Elite, X2 Elite, X Plus 8-Core; Dragonwing IQ-8275, IQ-9075, QCS8550, Q-6690). Para uso en GPU convencional, solo se indica la disponibilidad de pesos PyTorch, sin recomendaciones específicas.
+- Cabe en consumer GPU: no hay recomendaciones específicas en la información; el modelo base en PyTorch puede ejecutarse en GPU de consumo, pero se desconoce la VRAM necesaria exacta.
+- Opciones de despliegue: Qualcomm AI Hub Workbench / `ai-hub-models` (v0.70.0), artefactos PRECOMPILED_QNN_ONNX y QNN_CONTEXT_BINARY con QAIRT 2.51 y ONNX Runtime 1.30.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a ASR).
+- Latencia y throughput: no disponibles; la model card remite a una tabla de rendimiento por dispositivo que no se incluye en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Wav2Vec2-Conformer-Large-960h (Qualcomm) | no disponible (Conformer large) | audio 16 kHz | ingles | Apache 2.0 | QNN ONNX en Snapdragon/Dragonwing |
-| facebook/wav2vec2-conformer-rel-pos-large-960h-ft | mismo backbone | audio 16 kHz | ingles | Apache 2.0 | PyTorch, CPU/GPU |
-| Whisper large-v3 (OpenAI) | ~1.55B | audio 30 s por ventana | multilingue | MIT | PyTorch, CTranslate2, whisper.cpp |
-| Wav2Vec2-Large-960h (Meta) | ~317M | audio 16 kHz | ingles | Apache 2.0 | PyTorch, ONNX |
+| Modelo | Arquitectura | Parametros | Contexto audio | Entrenamiento ASR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| qualcomm/Wav2Vec2-Conformer-Large-960h | Conformer + CTC | no disponible | audio 16 kHz | LibriSpeech 960h (inglés) | Apache 2.0 | Repositorio HF con precompilados QNN por chipset |
+| facebook/wav2vec2-conformer-rel-pos-large-960h-ft | Conformer + CTC | no disponible | audio 16 kHz | LibriSpeech 960h (inglés) | Apache 2.0 (según repo original) | HF, pesos PyTorch |
+| whisper-large-v3 (referencia habitual de ASR multilingüe) | Encoder-decoder transformer | no disponible en la información | ventana de 30 s | corpus multilingüe | Apache 2.0 (según el proyecto) | HF y múltiples runtimes |
+| Wav2Vec2-Large-960h (no Conformer) | Transformer + CTC | no disponible | audio 16 kHz | LibriSpeech 960h (inglés) | Apache 2.0 (según repo original) | HF |
 
-Frente a Whisper, el modelo de Qualcomm es monolingue y no ofrece traduccion ni marcas de tiempo, pero su compilacion para NPU permite un consumo energetico menor en moviles. Frente al checkpoint original de Meta, la version de Qualcomm no cambia la precision matematica del modelo, solo el formato y la ruta de ejecucion.
+Los datos concretos de parámetros, contexto y benchmarks de los modelos comparados no están disponibles en la información proporcionada; la tabla recoge únicamente características estructurales y de licencia verificables a partir de los nombres y tags.
 
 ## Limitaciones y advertencias
 
-- Solo transcribe ingles; no soporta otros idiomas ni code-switching.
-- Entrenado exclusivamente con LibriSpeech (audiolibros en ingles), por lo que puede degradarse con acentos no nativos, ruido de fondo o audio telefónico de banda estrecha.
-- Sin modelo de lenguaje en la decodificacion CTC, la puntuacion y el formato del texto son limitados.
-- Riesgo de alucinacion bajo: el CTC no genera texto libre, pero puede producir transcripciones incorrectas en segmentos de silencio o ruido.
-- Los artefactos precompilados estan ligados a versiones concretas de QAIRT y ONNX Runtime y a chipsets especificos; no son portables a otras plataformas sin reexportacion.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base hereda las condiciones de Meta; conviene revisar la model card original.
-- No incluye deteccion de hablante, diarizacion ni marcas de tiempo por palabra.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion comunitaria independiente.
+- Solo inglés: el modelo está fine-tuned únicamente sobre LibriSpeech (inglés). No es adecuado para otros idiomas sin reentrenamiento.
+- Riesgo de alucinación y errores CTC: la decodificación greedy sin LM externo puede producir transcripciones incoherentes en audio ruidoso o con acentos no presentes en el corpus de entrenamiento.
+- Sesgos de dominio: LibriSpeech es audio de lectura en inglés; el rendimiento en conversación espontánea, jerga o audio telefónico puede degradarse.
+- Dependencia de hardware: los artefactos precompilados QNN solo funcionan en chipsets Qualcomm enumerados y requieren las versiones de QAIRT y ONNX Runtime indicadas; en других plataformas hay que usar los pesos PyTorch o re-exportar.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original de Meta si se redistribuye.
+- La información no especifica requisitos de memoria, latencia ni parámetros exactos, lo que limita la planificación de capacidad de producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; la naturaleza "precompilada por chipset" implica artefactos grandes y específicos por dispositivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qualcomm/Wav2Vec2-Conformer-Large-960h
-- Modelo base: https://huggingface.co/facebook/wav2vec2-conformer-rel-pos-large-960h-ft
-- Libreria de exportacion: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/wav2vec2_conformer
+- Repositorio Hugging Face: https://huggingface.co/qualcomm/Wav2Vec2-Conformer-Large-960h
+- Repositorio base: https://huggingface.co/facebook/wav2vec2-conformer-rel-pos-large-960h-ft
+- Librería Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/wav2vec2_conformer
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Paper Conformer (arXiv:2005.08100): https://arxiv.org/abs/2005.08100
-- Paper wav2vec 2.0 (arXiv:2006.11477): https://arxiv.org/abs/2006.11477
+- Paper de referencia (arXiv 2006.11477): https://arxiv.org/abs/2006.11477
 - Qualcomm: https://www.qualcomm.com/
 - Qualcomm Software Center: https://softwarecenter.qualcomm.com/

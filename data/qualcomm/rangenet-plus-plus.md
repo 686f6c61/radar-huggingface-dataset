@@ -2,114 +2,128 @@
 
 ## Resumen
 
-RangeNet-Plus-Plus (también escrito RangeNet++) es un modelo de segmentación semántica de nubes de puntos LiDAR en tiempo real, desarrollado originalmente por el grupo PRBonn (Universidad de Bonn) y redistribuido por Qualcomm en su repositorio Qualcomm AI Hub Models con exportaciones optimizadas para dispositivos con NPU de Qualcomm. El modelo proyecta una nube de puntos LiDAR sobre una imagen de rango de 5 canales (profundidad, x, y, z e intensidad) y aplica un encoder DarkNet-53 con una cabeza decodificadora para predecir etiquetas semánticas por punto.
+RangeNet-Plus-Plus (también escrito RangeNet++) es un modelo de segmentación semántica de nubes de puntos LiDAR desarrollado originalmente en la Universidad de Bonn (proyecto lidar-bonnetal) y redistribuido por Qualcomm como paquete listo para desplegar en sus chipsets y dispositivos. Proyecta la nube de puntos sobre una imagen de rango de 5 canales (profundidad, x, y, z e intensidad), resolución 64x2048, y aplica un codificador DarkNet-53 con cabeza decodificadora para predecir una clase semántica por punto entre 20 categorías.
 
-Su relevancia actual radica en que Qualcomm publica artefactos pre-exportados (ONNX, QNN_DLC y TFLITE) con precisión float y w8a16, listos para ejecutarse en chipsets Snapdragon y Dragonwing, con tiempos de inferencia medidos que van desde unos 27 ms en un Snapdragon 8 Elite Gen 5 For Galaxy hasta más de 400 ms en plataformas de gama inferior como el QCS6490. Esto lo convierte en una pieza práctica para conducción asistida y robótica embebida sobre hardware móvil o de borde.
+El repositorio de Qualcomm no contiene pesos de entrenamiento en formato abierto, sino artefactos compilados y optimizados (ONNX, QNN_DLC y TFLite, en precisión float y w8a16) generados con Qualcomm AI Hub Workbench. El caso de uso declarado es la asistencia a la conducción: percepción LiDAR en tiempo real en vehículos, robots o dispositivos móviles con NPU de Qualcomm.
 
-No es un modelo de lenguaje: no genera texto, no tiene ventana de contexto ni parámetros en el sentido de un LLM. Es una red convolucional de visión 3D con 20 clases de salida y una entrada fija de 64x2048 píxeles de rango.
+Su relevancia hoy reside en que demuestra el flujo de despliegue real de un modelo de percepción 3D sobre NPU heterogénea, con latencias de 27 a 407 ms según chipset y precisión. Es, por tanto, una referencia para evaluar inferencia embebida de segmentación LiDAR más que un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN con encoder DarkNet-53 y cabeza decodificadora sobre imagen de rango LiDAR |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión 3D, no de lenguaje) |
-| Tipos de cuantizacion | float y w8a16 (según artefactos publicados) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | CNN encoder-decoder (DarkNet-53 como backbone, cabeza decodificadora de segmentación sobre imagen de rango) |
+| Parametros totales | no disponible (checkpoint: darknet53_rangenet++) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de imagen de rango 64x2048 x 5 canales) |
+| Tipos de cuantizacion | float y w8a16 (pesos de 8 bits, activaciones de 16 bits) |
+| Idiomas soportados | no disponible (modelo visual, sin salida textual) |
 | Licencia | MIT |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (artefactos pre-exportados); checkpoint PyTorch `darknet53_rangenet++` |
+| Formato de pesos | ONNX, QNN_DLC, TFLite (artefactos pre-exportados); PyTorch como librería de referencia |
 | Canales de entrada | 5 (profundidad, x, y, z, intensidad) |
 | Resolucion de entrada | 64x2048 |
 | Clases de salida | 20 |
-| Tipo de caso de uso | driver_assistance (conducción asistida) |
+| Tipo de tarea | Segmentación semántica de nube de puntos LiDAR |
+| Versión de SDK | QAIRT 2.51, ONNX Runtime 1.30.0 |
 
 ## Arquitectura y entrenamiento
 
-RangeNet++ parte de la implementación de referencia de PRBonn en el repositorio `lidar-bonnetal`. La nube de puntos LiDAR se proyecta a una imagen de rango esférica de 5 canales y resolución 64x2048. Sobre esa imagen se aplica un backbone DarkNet-53 como encoder, seguido de una cabeza decodificadora que produce etiquetas semánticas por punto. El checkpoint empleado en las exportaciones de Qualcomm se identifica como `darknet53_rangenet++`.
+RangeNet++ proyecta una nube de puntos LiDAR 3D sobre una imagen de rango esférica de 64x2048 con cinco canales por píxel: rango, coordenadas cartesianas (x, y, z) e intensidad. Sobre esa representación aplica un codificador DarkNet-53 y una cabeza decodificadora que predice la etiqueta semántica de cada punto en 20 clases. El enfoque de imagen de rango permite reutilizar operaciones 2D convencionales y acelerar la inferencia en hardware de bajo consumo, evitando arquitecturas de grafos o voxelización densa.
 
-No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, el número de tokens o muestras, la composición del corpus, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables en un modelo de segmentación). Tampoco se documentan innovaciones de entrenamiento específicas más allá de la propia arquitectura de proyección a imagen de rango y el uso de DarkNet-53 como encoder. Qualcomm no entrena el modelo: lo compila, perfila y evalúa mediante Qualcomm AI Hub Workbench para distintos chipsets y runtimes.
+No se dispone de información sobre el número de tokens, la composición del dataset original, el número de puntos por nube ni si hubo etapas de RLHF o DPO (irrelevante en un modelo perceptivo, pero no documentado). La información pública del repositorio se limita a la arquitectura, el checkpoint (`darknet53_rangenet++`) y los artefactos compilados. Qualcomm usa AI Hub Workbench para compilar, perfilar y evaluar el modelo, pero no detalla datos de entrenamiento propios ni fine-tuning adicional.
 
 ## Capacidades
 
-- Segmentación semántica de nubes de puntos LiDAR en tiempo real, con 20 clases de salida por punto.
-- Proyección de nubes de puntos 3D a imagen de rango de 5 canales (profundidad, x, y, z, intensidad).
-- Inferencia optimizada para NPU de Qualcomm en chipsets Snapdragon y Dragonwing.
-- Exportación a múltiples runtimes: ONNX Runtime y QNN (QNN_DLC) y TFLite.
-- Ejecución con precisión float o cuantización w8a16.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Segmentación semántica de nubes de puntos LiDAR en 20 clases sobre imagen de rango 64x2048.
+- Inferencia en tiempo real sobre NPU de Qualcomm (Snapdragon, Dragonwing y QCS).
+- Soporte de despliegue en tres runtimes: ONNX, QNN_DLC y TFLite.
+- Dos niveles de precisión: float y w8a16 (cuantización híbrida de pesos y activaciones).
+- Exportación con formas de entrada y configuraciones personalizadas mediante la librería ai-hub-models.
+- No es un modelo de lenguaje ni tiene capacidades de texto, tool calling, agentes ni multilingües.
 
 ## Casos de uso
 
-- Conducción asistida y percepción LiDAR embebida: el modelo clasifica puntos LiDAR en 20 clases semánticas con latencias de 27 a 60 ms en chipsets Snapdragon de gama alta, lo que permite integrarlo en bucles de percepción de vehículos o sistemas ADAS sobre plataformas móviles.
-- Robótica de borde con Qualcomm Dragonwing: en plataformas IQ-8275, IQ-9075 o QCS8550 el modelo se ejecuta en NPU con tiempos de 62 a 177 ms en w8a16 o float, adecuado para robots móviles con presupuesto de cómputo limitado.
-- Segmentación de escenas urbanas para mapeo: la salida por punto permite construir mapas semánticos de entorno (calzada, vegetación, edificios, vehículos) a partir de escaneos LiDAR.
-- Prototipado en Android: los artefactos TFLITE y ONNX permiten desplegar el modelo en dispositivos Android con Snapdragon para demos de percepción 3D.
-- Evaluación comparativa de hardware: la tabla de rendimiento publicada por Qualcomm permite seleccionar chipset y precisión (float frente a w8a16) según la latencia objetivo.
-- Integración en pipelines de percepción con exportación personalizada: la librería `ai-hub-models` permite recompilar el modelo con formas de entrada personalizadas, pesos ajustados o configuraciones de dispositivo y runtime propias.
-- Segmentación LiDAR en vehículos autónomos de bajo coste: al ejecutarse en NPU de móvil o de borde, evita depender de GPU de servidor para la etapa de clasificación semántica.
+- Percepción LiDAR en vehículos de asistencia a la conducción: clasificar los puntos de una nube en 20 clases semánticas (carretera, vehículos, vegetación, etc.) para alimentar mapas semánticos o módulos de planificación, con latencias de 27 a 50 ms en chipsets Snapdragon de gama alta.
+- Robótica móvil y AGV industriales: segmentar el entorno con un sensor LiDAR y un SoC Dragonwing o QCS para distinguir obstáculos transitables de no transitables en tiempo real.
+- Demostraciones en dispositivo móvil Android: validar un pipeline completo de percepción 3D en un teléfono con NPU mediante el artefacto TFLite, útil para enseñar despliegue heterogéneo o para prototipado rápido.
+- Referencia para pipelines de compilación NPU: usar los artefactos ONNX y QNN_DLC para medir throughput, memoria pico y consumo en un chipset objetivo antes de invertir en entrenamiento propio.
+- Fine-tuning de un backbone DarkNet-53 para una tarea de segmentación propia: si se dispone de datos etiquetados de LiDAR (por ejemplo, un dominio industrial específico), se puede reutilizar el checkpoint como inicialización y re-exportar con ai-hub-models.
+- Investigación académica sobre representaciones de rango: comparar la proyección 64x2048 frente a voxelización o grafos en términos de precisión y coste de inferencia en hardware embebido.
+- Sistemas de inventario o mapeo con sensores LiDAR de bajo coste: segmentar puntos en un dispositivo portátil con NPU para clasificar superficies y estructuras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (mIoU, accuracy por clase) en la información disponible. Sí se publican tiempos de inferencia y memoria pico por chipset y precisión:
+No se han publicado resultados de benchmarks en la informacion disponible (del tipo mIoU o IoU por clase en SemanticKITTI). Sí se publican métricas de inferencia en NPU de Qualcomm:
 
-| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|---|---|
-| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 32.687 | 24 - 339 | NPU |
-| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 43.37 | 24 - 347 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 43.458 | 21 - 360 | NPU |
-| Snapdragon X2 Elite | ONNX | float | 50.539 | 33 - 33 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 59.731 | 32 - 347 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | float | 77.022 | 0 - 449 | NPU |
-| Snapdragon X Elite | ONNX | float | 98.845 | 102 - 102 | NPU |
-| Dragonwing QCS8550 (Proxy) | ONNX | float | 103.125 | 0 - 582 | NPU |
-| Dragonwing IQ-9075 | ONNX | float | 151.172 | 21 - 27 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | float | 165.021 | 24 - 471 | NPU |
-| QCS8450 | ONNX | float | 165.021 | 24 - 471 | NPU |
-| Dragonwing IQ-8275 | ONNX | float | 177.118 | 21 - 28 | NPU |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a16 | 26.948 | 13 - 354 | NPU |
-| Snapdragon X2 Elite | ONNX | w8a16 | 31.7 | 18 - 18 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | ONNX | w8a16 | 38.822 | 64 - 398 | NPU |
-| Snapdragon 8 Gen 3 Mobile | ONNX | w8a16 | 48.155 | 0 - 461 | NPU |
-| Snapdragon X Elite | ONNX | w8a16 | 60.74 | 50 - 50 | NPU |
-| Dragonwing IQ-8275 | ONNX | w8a16 | 62.867 | 14 - 18 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | w8a16 | 98.174 | 7 - 578 | NPU |
-| Dragonwing QCS6490 | ONNX | w8a16 | 406.795 | 28 - 32 | NPU |
+| Modelo | Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad |
+|---|---|---|---|---|---|---|
+| RangeNet-Plus-Plus | ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 43.458 | 21 - 360 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Snapdragon 8 Elite For Galaxy | 59.731 | 32 - 347 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Snapdragon X2 Elite | 50.539 | 33 - 33 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Snapdragon X Elite | 98.845 | 102 - 102 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Snapdragon 8 Gen 1 Mobile | 165.021 | 24 - 471 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Dragonwing IQ-8275 | 177.118 | 21 - 28 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Dragonwing QCS8550 (Proxy) | 103.125 | 0 - 582 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | QCS8450 | 165.021 | 24 - 471 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Dragonwing IQ-9075 | 151.172 | 21 - 27 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Dragonwing IQ-X7181 | 98.845 | 102 - 102 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Dragonwing Q-8750 | 59.731 | 32 - 347 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Snapdragon 8 Elite Extreme Gen 6 | 32.687 | 24 - 339 | NPU |
+| RangeNet-Plus-Plus | ONNX | float | Snapdragon 8 Elite Gen 6 | 43.37 | 24 - 347 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | Snapdragon 8 Elite Gen 5 For Galaxy | 26.948 | 13 - 354 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | Snapdragon 8 Elite For Galaxy | 38.822 | 64 - 398 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | Snapdragon X2 Elite | 31.7 | 18 - 18 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | Snapdragon X Elite | 60.74 | 50 - 50 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | Snapdragon 8 Gen 1 Mobile | 98.174 | 7 - 578 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | Dragonwing QCS6490 | 406.795 | 28 - 32 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | Dragonwing IQ-8275 | 62.867 | 14 - 18 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | Dragonwing QCS8550 (Proxy) | 61.464 | 0 - 57 | NPU |
+| RangeNet-Plus-Plus | ONNX | w8a16 | QCS8450 | 98.174 | 7 - 578 | NPU |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido de GPU de escritorio; el modelo está pensado para NPU de Qualcomm. La memoria pico medida oscila entre 13 y 582 MB según chipset y precisión.
-- GPU recomendadas: no se documentan GPU de escritorio; el runtime objetivo es NPU de Qualcomm (Snapdragon y Dragonwing).
-- Cabe en hardware de consumo: sí, en móviles y portátiles con Snapdragon (8 Elite, 8 Gen 3, X Elite, X2 Elite) y en plataformas Dragonwing.
-- Opciones de despliegue: ONNX Runtime (1.30.0 con QAIRT 2.51), QNN (QNN_DLC con QAIRT 2.51) y TFLite (QAIRT 2.51). La librería `ai-hub-models` permite exportar con configuraciones personalizadas.
-- Latencia y throughput estimados: entre 26.9 ms (Snapdragon 8 Elite Gen 5 For Galaxy, w8a16) y 406.8 ms (Dragonwing QCS6490, w8a16) según la tabla del autor. No se proporciona throughput agregado.
+- El modelo está pensado y optimizado para NPU de Qualcomm; no hay requisitos de VRAM de GPU dedicada publicados.
+- Memoria pico observada: entre 0 y 582 MB según chipset y precisión, con valores típicos de 13 a 398 MB en w8a16 y de 21 a 471 MB en float en móviles.
+- Chipsets evaluados: Snapdragon 8 Elite Gen 5/Gen 6 (y variantes Extreme/For Galaxy), Snapdragon X Elite y X2 Elite, Snapdragon 8 Gen 1, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS6490, QCS8450 y QCS8550.
+- No es un modelo apto para GPU consumer con enfoque estándar de PyTorch, porque el repositorio no incluye los pesos en safetensors y las rutas de despliegue publicadas son ONNX/QNN/TFLite sobre NPU.
+- Opciones de despliegue: ONNX Runtime 1.30.0 sobre QAIRT 2.51, QNN_DLC sobre QAIRT 2.51 y TFLite sobre QAIRT 2.51. También se puede exportar con la librería ai-hub-models si se proporcionan los pesos fuente.
+- Throughput esperado: hasta unos 37 FPS en Snapdragon 8 Elite Extreme Gen 6 en float (32,687 ms) y hasta unos 37 FPS en w8a16 en Snapdragon 8 Elite Gen 5 For Galaxy (26,948 ms); en chipsets de gama media como QCS6490 baja a ~2,5 FPS en w8a16.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la información proporcionada sobre alternativas como SqueezeSegV2, SalsaNext o MinkowskiNet. Los únicos datos disponibles del propio autor son los tiempos de inferencia por chipset recogidos en la sección de benchmarks. No se han encontrado comparativas de precisión (mIoU) ni de parámetros frente a modelos similares en la información disponible.
+| Modelo | Arquitectura | Entrada / contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| RangeNet-Plus-Plus (Qualcomm) | DarkNet-53 + decoder sobre imagen de rango | Imagen 64x2048 x 5 canales, 20 clases | MIT | Artefactos precompilados en HF + exportación con ai-hub-models | Optimizado para NPU Qualcomm |
+| RangeNet++ original (PRBonn) | DarkNet-53 + decoder, misma formulación | Imagen de rango, 20 clases en SemanticKITTI | MIT (repositorio lidar-bonnetal) | Pesos PyTorch en GitHub | Referencia de precisión; no optimizado para NPU móvil |
+| Modelos de segmentación LiDAR voxel-based (por ejemplo, MinkowskiNet) | CNN sobre vóxeles dispersos | Nube 3D, número variable de puntos | no disponible | Repositorios de investigación | Mayor precisión en algunos datasets, mayor coste computacional |
+| Modelos de rango más recientes (SalsaNext, RangeNet variantes) | CNN encoder-decoder sobre rango | Imagen de rango | no disponible | Repositorios de investigación | Alternativas de la misma familia; disponibilidad en NPU no documentada aquí |
+
+No se dispone en la información proporcionada de comparativas numéricas de precisión (mIoU) entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite prompts, contexto, generación de texto ni capacidades multilingües.
-- No se documenta la precisión de segmentación (mIoU por clase) en la información disponible, por lo que no se puede evaluar la calidad de la salida semántica sin pruebas propias.
-- La entrada está fijada a 64x2048 y 5 canales en la configuración por defecto; otras resoluciones requieren reexportar con la librería `ai-hub-models`.
-- Los artefactos publicados están optimizados para NPU de Qualcomm; el rendimiento fuera de esos chipsets no está documentado.
-- La licencia MIT permite uso comercial, pero el modelo original proviene de `lidar-bonnetal` y conviene revisar las condiciones y atribuciones de esa implementación de referencia.
-- El modelo se clasifica como caso de uso de conducción asistida (`driver_assistance`); su uso en sistemas de seguridad crítica requiere validación adicional no cubierta por la model card.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy baja y poca validación comunitaria.
-- Riesgo de sesgo: no se documenta la composición del dataset de entrenamiento ni su cobertura geográfica o de condiciones meteorológicas, lo que puede afectar a la generalización.
+- El repositorio no incluye los pesos originales en formato abierto (safetensors/PyTorch); solo artefactos compilados. Para usar el modelo en PyTorch o con pesos propios hay que acudir al repositorio PRBonn/lidar-bonnetal y respetar su licencia.
+- Es un modelo de percepción LiDAR, no un modelo de lenguaje: no admite prompts, tool calling, agentes ni capacidades multilingües.
+- Los resultados de precisión semántica (mIoU) no se publican en el repositorio; no se puede garantizar el rendimiento en dominios distintos de SemanticKITTI.
+- Las métricas de rendimiento corresponden a NPU de Qualcomm; extrapolarlas a CPU, GPU o NPU de otros fabricantes no es válido.
+- La cuantización w8a16 puede introducir degradación de precisión frente a float; no se documenta cuantitativamente.
+- La salida está limitada a 20 clases; clases fuera de la taxonomía original no se detectarán correctamente.
+- La proyección a imagen de rango es sensible a oclusiones, puntos escasos y ángulos desfavorables; es una formulación pensada para sensores LiDAR rotacionales estándar.
+- Licencia MIT: uso comercial permitido, pero conviene revisar también los términos del codebase original de lidar-bonnetal y de los pesos entrenados en SemanticKITTI, así como los datos de SemanticKITTI si se reentrena.
+- El modelo se ha compilado para versiones específicas de QAIRT (2.51) y ONNX Runtime (1.30.0); cambios de versión pueden requerir recompilación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/RangeNet-Plus-Plus
 - Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/rangenet_plus_plus
-- Repositorio Qualcomm AI Hub Models (RangeNet-Plus-Plus): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/rangenet_plus_plus
-- Implementación de referencia lidar-bonnetal (PRBonn): https://github.com/PRBonn/lidar-bonnetal
+- Librería ai-hub-models (GitHub, v0.70.0): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/rangenet_plus_plus
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.68.0/rangenet_plus_plus-onnx-float.zip
-- Descarga ONNX w8a16: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.68.0/rangenet_plus_plus-onnx-w8a16.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.68.0/rangenet_plus_plus-qnn_dlc-float.zip
-- Descarga QNN_DLC w8a16: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.68.0/rangenet_plus_plus-qnn_dlc-w8a16.zip
-- Descarga TFLITE float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.68.0/rangenet_plus_plus-tflite-float.zip
+- Repositorio original RangeNet++ / lidar-bonnetal: https://github.com/PRBonn/lidar-bonnetal
+- Imagen de demostración: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/web-assets/model_demo.png
+- Descarga artefactos ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.70.0/rangenet_plus_plus-onnx-float.zip
+- Descarga artefactos ONNX w8a16: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.70.0/rangenet_plus_plus-onnx-w8a16.zip
+- Descarga artefactos QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.70.0/rangenet_plus_plus-qnn_dlc-float.zip
+- Descarga artefactos QNN_DLC w8a16: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.70.0/rangenet_plus_plus-qnn_dlc-w8a16.zip
+- Descarga artefactos TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/rangenet_plus_plus/releases/v0.70.0/rangenet_plus_plus-tflite-float.zip
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/
+- Página corporativa de Qualcomm: https://www.qualcomm.com/company

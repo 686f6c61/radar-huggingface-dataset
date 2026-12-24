@@ -2,48 +2,50 @@
 
 ## Resumen
 
-El repositorio `dimdimz/mirage` de Hugging Face no contiene un modelo de inteligencia artificial en el sentido convencional, sino un paquete de instaladores de una aplicacion de software llamada MIRAGE, desarrollada por HOLY SMOKES. La model card describe un producto de visuales de IA en directo a partir de la camara del usuario, distribuido como ejecutable para Windows 10/11 con GPU NVIDIA y como archivo ZIP para macOS 12.3 o superior con Apple Silicon (M1 o posterior).
+MIRAGE es una aplicación de visuales en vivo con IA generativa para DJ y VJ, desarrollada por HOLY SMOKES LABS (autor del repositorio en Hugging Face: dimdimz). El repositorio `dimdimz/mirage` no contiene pesos de un modelo entrenado de forma independiente, sino los instaladores y el empaquetado de la aplicación (tamaño del repositorio: 0,1 GB), que en el primer arranque descarga el motor de IA y el modelo (unos 6 GB, con unos 9 GB libres necesarios).
 
-El repositorio ocupa aproximadamente 0,1 GB y no incluye pesos de modelo, arquitectura, tokenizador ni configuracion de inferencia. No se dispone de informacion sobre parametros, contexto, idiomas soportados, datos de entrenamiento ni licencia detallada mas alla de la etiqueta `other`.
+El programa convierte la señal de cámara web, el seguimiento de manos y la música en vídeo generado en tiempo real, apoyándose en StreamDiffusion y SD-Turbo, según las etiquetas y la descripción del propio autor. Se distribuye como binario para Windows 10/11 con GPU NVIDIA y para macOS 12.3 o superior en Apple Silicon (M1 o posterior), y se comercializa desde el sitio del desarrollador.
 
-Su relevancia actual es limitada desde el punto de vista de evaluacion de modelos: se trata de un artefacto de distribucion de software propietario alojado en Hugging Face, no de un modelo abierto que pueda descargarse, inspeccionarse o desplegarse con herramientas estandar como vLLM, llama.cpp u Ollama.
+Su relevancia radica en que empaqueta un pipeline de difusión en tiempo real (decodificación rápida orientada a streaming, menos pasos de denoising) dentro de una interfaz lista para uso en espectáculos y proyecciones, sin requerir configuración manual del stack de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (sin detalle en la model card) |
-| Formato de pesos | no disponible (el repositorio contiene instaladores: `MIRAGE-Setup.exe` y `MIRAGE-mac.zip`) |
+| Arquitectura | No disponible a nivel de red neuronal; el pipeline declarado usa difusión (StreamDiffusion sobre SD-Turbo) |
+| Parametros totales | No disponible (el modelo base se descarga aparte, ~6 GB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica / no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (la interfaz y los prompts no se detallan) |
+| Licencia | other (propietaria, sin texto especificado en la ficha) |
+| Formato de pesos | No disponible (empaquetado como instalador: `.exe` para Windows y `.zip` para macOS) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del sistema de IA subyacente. La model card no menciona tipo de red (transformer, difusion, hibrida u otra), numero de parametros, volumen de datos de entrenamiento, composicion del dataset ni tecnicas de ajuste como RLHF o DPO.
+La información disponible no describe una arquitectura propia entrenada por el autor. Según las etiquetas y la descripción del repositorio, MIRAGE actúa como capa de aplicación sobre SD-Turbo (modelo de difusión de imagen de pocos pasos) y StreamDiffusion, un pipeline de difusión orientado a velocidad de fotogramas por segundo que reduce el número de iteraciones y reutiliza latentes entre fotogramas. A ello se añaden módulos de captura de cámara web, seguimiento de manos por visión por computador y reactividad al audio (etiquetas `hand-tracking` y `audio-reactive-visuals`).
 
-El contenido disponible se limita a la descripcion funcional del producto ("Live AI visuals from your camera") y a los requisitos de instalacion por plataforma: Windows 10/11 con tarjeta grafica NVIDIA, o macOS 12.3+ con Apple Silicon M1 o superior. Cualquier detalle sobre el modelo que genera los visuales en tiempo real queda fuera del repositorio.
+No se especifican en la información disponible los datos de entrenamiento, la composición del dataset, el proceso de ajuste (fine-tuning) ni si existe algún entrenamiento propio. Tampoco se detalla si hay destilación o quantización adicional más allá de lo implicado por SD-Turbo. El uso de una segunda GPU de forma automática cuando está presente sugiere un reparto del trabajo entre detección de manos y generación, aunque el detalle técnico no se documenta.
 
 ## Capacidades
 
-- Generacion de visuales de IA en directo a partir de la entrada de camara, segun la descripcion del producto.
-- Ejecucion local en equipos de escritorio Windows con GPU NVIDIA y en macOS con Apple Silicon.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta capacidad multilingue ni procesamiento de texto.
-- No se documenta modo de razonamiento extendido, vision por imagen en sentido generico, audio ni otras capacidades adicionales.
+- Generación y filtrado de vídeo en tiempo real a partir de la señal de cámara web.
+- Seguimiento de manos como entrada de control de los visuales.
+- Reactividad al audio para modulación de los efectos en función de la música.
+- Efectos de vídeo con IA (estilo, transformación y filtros generativos).
+- Visualización musical y arte generativo en directo.
+- «Projection mapping» y visuales para actuaciones en vivo, según las etiquetas del autor.
+- Ejecución en Windows con GPU NVIDIA (aprovecha una segunda GPU si está disponible) y en macOS sobre Apple Silicon.
+- No se documentan capacidades de texto, razonamiento, código, matemáticas, tool calling ni agentes: el producto es de imagen/vídeo.
 
 ## Casos de uso
 
-- Efectos visuales en directo para streaming y videollamadas: la aplicacion procesa la senal de la camara y aplica transformaciones generativas en tiempo real, adecuada para creadores de contenido que quieran estilizar su imagen sin postproduccion.
-- Filtros artisticos para grabacion de video: el usuario puede aplicar estilos visuales generativos mientras graba, aprovechando la aceleracion por GPU NVIDIA o Apple Silicon.
-- Demostraciones y presentaciones interactivas: util para mostrar tecnicas de generacion visual en directo ante una audiencia, con la ventaja de ejecutarse localmente.
-- Prototipado creativo rapido: disenadores pueden explorar variaciones visuales de una escena capturada por camara sin depender de servicios en la nube.
-- Educacion y talleres sobre IA generativa visual: permite ilustrar el funcionamiento de modelos generativos en tiempo real en un entorno controlado y sin conexion obligatoria.
-- Evaluacion de requisitos de hardware para aplicaciones de IA en tiempo real: sirve como referencia practica de que configuraciones (GPU NVIDIA en Windows, Apple Silicon en macOS) son suficientes para inferencia visual interactiva.
+- Sesiones de DJ en directo: la aplicación genera visuales reactivos al audio y los proyecta sobre pantallas o superficies, ajustándose al ritmo y a la energía de la mezcla sin requerir equipos de iluminación dedicados.
+- Actuaciones de VJ con proyección: el módulo de projection mapping y el filtrado en tiempo real permiten componer visuales sobre superficies irregulares u objetos del escenario, usando la cámara como capa de mezcla.
+- Instalaciones interactivas y arte interactivo: el seguimiento de manos convierte la interacción del público en transformaciones visuales inmediatas con un equipo con GPU comercial.
+- Streaming creativo y filtros de cámara con IA: sustituye o complementa filtros de software de streaming con efectos de difusión generativos que no requieren un servidor en la nube.
+- Eventos y presentaciones con presupuesto contenido: al ser gratuito y funcionar sobre una sola GPU NVIDIA o un chip Apple Silicon M1 o superior, permite prototipar instalaciones sin contratar infraestructura de cómputo remota.
+- Prototipado de pipelines de difusión en tiempo real: StreamDiffusion y SD-Turbo son componentes estudiados en investigación; la aplicación sirve como referencia práctica de latencias y encuadre de parámetros para desarrolladores que quieran replicar el pipeline.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; la model card solo indica que la version Windows requiere tarjeta grafica NVIDIA.
-- Compatibilidad con GPU de consumo: si, segun la model card, en Windows con GPU NVIDIA y en macOS con Apple Silicon M1 o posterior; no se especifican modelos concretos.
-- Opciones de despliegue: instalador nativo (`MIRAGE-Setup.exe` para Windows, `MIRAGE-mac.zip` para macOS); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- GPU: obligatoria en Windows, con tarjeta NVIDIA; se centraliza en una y una segunda GPU se utiliza automáticamente si está presente.
+- Mac: macOS 12.3 o superior sobre Apple Silicon (M1 o posterior), con Unidad de Procesamiento Neural integrada.
+- VRAM estimada: no disponible en detalle; el requisito indirecto es al menos ~6 GB de descarga del motor de IA y el modelo, más ~9 GB de espacio libre en disco en el primer arranque.
+- Cabe en GPU de consumo: sí, el diseño asume una única GPU NVIDIA, aunque no se detallan modelos concretos (RTX 3060, 4090, etc.).
+- Opciones de despliegue: exclusivamente aplicación de escritorio empaquetada (`.exe` y `.zip`); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a un pipeline de difusión de imagen.
+- Latencia y throughput: no disponibles; la propuesta se orienta a tiempo real mediante StreamDiffusion, pero no hay cifras de FPS publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo de lenguaje o multimodal comparable con alternativas abiertas, sino instaladores de una aplicacion propietaria, por lo que no procede una comparativa tecnica con modelos de la misma categoria.
+| Aspecto | MIRAGE | StreamDiffusion (framework) | SD-Turbo (modelo base) |
+|---|---|---|---|
+| Tipo de producto | Aplicación de escritorio completa (VJ/DJ) | Pipeline de inferencia de difusión | Modelo de difusión de pocos pasos |
+| Entrada | Cámara web, manos, audio | Imagen/prompt | Texto e imagen |
+| Licencia | other (propietaria) | No disponible en la ficha | No disponible en la ficha |
+| Uso comercial | Restringido por licencia propietaria | Depende del proyecto | Depende del proyecto |
+| Distribución | Instalador binario desde web del autor | Código abierto | Repositorio del modelo |
+
+No se dispone de datos de parámetros, contexto ni benchmarks para establecer una comparación cuantitativa entre estos componentes; la comparativa es funcional.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo ni codigo de inferencia; es un paquete de instaladores, por lo que no puede evaluarse como modelo abierto.
-- La licencia figura como `other` sin texto explicito en la model card; las condiciones de uso comercial no estan claras y deben consultarse en el sitio del fabricante.
-- El software es propietario y su codigo fuente no esta disponible en el repositorio.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma, al no tratarse de un modelo de texto.
-- Los instaladores proceden de un tercero y su descarga y ejecucion implican riesgos de seguridad que conviene evaluar antes de instalar en produccion.
-- La fecha de creacion del repositorio (2026-12-19) y la ausencia de descargas o likes no permiten validar su madurez ni su mantenimiento.
+- Licencia «other» sin texto de términos publicado en la ficha: es necesario revisar los términos del sitio del desarrollador antes de cualquier uso comercial o redistribución.
+- El modelo no está incluido en el repositorio; depende de una descarga de ~6 GB en el primer arranque, lo que exige conexión y ~9 GB de espacio libre.
+- Plataformas limitadas: Windows con NVIDIA y macOS sobre Apple Silicon; no se soporta Linux ni GPUs AMD/Intel de escritorio según la información disponible.
+- No es un modelo de texto ni de propósito general: no ofrece capacidades de razonamiento, código, tool calling ni agentes.
+- Riesgo de alucinación visual y artefactos: al ser un pipeline de difusión de pocos pasos orientado a velocidad, la coherencia temporal y los detalles finos pueden degradarse en escenas con movimiento rápido; no se publican métricas de calidad.
+- Sesgos conocidos: no disponibles; cabe esperar los sesgos de los datos de entrenamiento de SD-Turbo, no documentados aquí.
+- No hay descargas ni «likes» registrados en el repositorio a fecha de la ficha, ni evidencia de mantenimiento o soporte comunitario.
+- Repositorio de 0,1 GB: su contenido son artefactos de instalación, no pesos inspeccionables, lo que limita la reproducibilidad y la auditoría del modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/dimdimz/mirage
-- Pagina de descarga del producto: https://www.holysmokeslabs.com/mirage/
+- Sitio del producto: https://www.holysmokeslabs.com/mirage/

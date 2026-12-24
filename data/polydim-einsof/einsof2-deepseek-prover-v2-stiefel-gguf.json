@@ -5,7 +5,7 @@
   "author": "Polydim-Einsof",
   "url": "https://huggingface.co/Polydim-Einsof/einsof2-deepseek-prover-v2-stiefel-gguf",
   "created_at": "2026-11-19T02:03:02.000Z",
-  "updated_at": "2026-11-21T20:42:28.000Z",
+  "updated_at": "2026-12-23T13:14:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

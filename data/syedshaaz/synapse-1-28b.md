@@ -2,103 +2,112 @@
 
 ## Resumen
 
-Synapse-1-28B es un modelo de generacion de texto publicado por el usuario SYEDSHAAZ en Hugging Face, con licencia Apache-2.0 y un total declarado de 28,38 mil millones de parametros. Segun su model card, se construye sobre `Qwen/Qwen3.8-27B` y sustituye la cache KV clasica de crecimiento lineal `O(T)` por un estado de trabajo constante de 96,01 MB (`O(1)`) en las 64 capas, lo que representa una reduccion declarada de 177x frente a los 16,58 GB de cache KV a 262K tokens del modelo base.
+Synapse-1-28B es un modelo de generacion de texto de 28.380 millones de parametros desarrollado por SYEDSHAAZ y construido sobre el modelo base Qwen/Qwen3.8-27B. Su propuesta principal es sustituir la cache KV de crecimiento lineal O(T) que usan los transformers convencionales por un estado de trabajo constante O(1) de 96,01 MB en las 64 capas, lo que reduce la memoria de contexto largo de 16,58 GB a 96,01 MB (factor 176,8x) segun los datos del autor.
 
-La propuesta principal es habilitar contexto largo en hardware de borde con 16-24 GB de memoria, ademas de serializar el estado de trabajo en ficheros `.synapse` de 8,01 MB y ejecutar razonamiento latente "silencioso" sin emitir tokens de pensamiento. El repositorio ocupa 3,0 GB e incluye pesos en `bfloat16`, un runtime precompilado para Apple Silicon (`arm64`), un script de arranque y telemetria de evaluacion.
+El modelo se distribuye en formato safetensors bajo licencia Apache-2.0, con un repositorio de 3,0 GB, y esta orientado a despliegue en hardware de borde ("edge-ai") con ventanas de contexto de hasta 262.144 tokens. Ademas de los pesos de memoria dinamica, el repositorio incluye un "cartucho" serializado de memoria sinaptica (`portable_brain.synapse`, 8,01 MB) y resultados de benchmarks propios.
 
-Conviene senalar que el modelo tiene 0 descargas y 0 likes en el momento de la consulta, que la model card no documenta el procedimiento de entrenamiento ni la composicion de datos, y que los resultados de benchmarks son autoinformados por el autor sin verificacion independiente. La ficha refleja fielmente lo declarado, marcando como "no disponible" todo aquello que la informacion proporcionada no cubre.
+La relevancia actual del modelo radica en que ataca uno de los cuellos de botella dominantes en inferencia de contexto largo: el coste de memoria de la cache KV. No obstante, la mayor parte de las cifras de rendimiento y ahorro proceden de mediciones publicadas por el propio autor, y la model card declara arquitectura y tecnologia de compilacion en tramitacion de patente, lo que debe tenerse en cuenta al evaluar su reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de `Qwen/Qwen3.8-27B` con estado de trabajo constante `O(1)` en lugar de cache KV creciente (64 capas) |
-| Parametros totales | 28,38B (declarado) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 262.144 tokens (se mencionan pruebas de 4K a 262K+); ventana nativa del modelo base no disponible |
-| Tipos de cuantizacion | Se menciona despliegue en 4 bits (~14,2 GB de pesos estaticos); no se listan formatos de cuantizacion soportados |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer sobre Qwen/Qwen3.8-27B con estado de trabajo constante O(1) ("zero-kv") en 64 capas |
+| Parametros totales | 28,38B |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 262.144 tokens (estado de trabajo plano de 96,01 MB) |
+| Tipos de cuantizacion | bfloat16 en pesos publicados; despliegue citado en 4-bit bajo licencia base Apache-2.0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` (`bfloat16`), mas artefactos propietarios `.synapse` y runtime `zerokv_runtime/` |
+| Formato de pesos | safetensors (`synapse1_weights.safetensors`) mas artefacto `portable_brain.synapse` |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura basada en `Qwen/Qwen3.8-27B` en la que se elimina el 100% de la cache KV creciente en las 64 capas y se sustituye por un estado sinaptico de memoria de trabajo constante de 96,01 MB. El autor denomina a este mecanismo "zero-kv" y lo presenta como un organo de memoria dinamica y de "latent wave reasoning" cuyos pesos se distribuyen en `synapse1_weights.safetensors`, que debe emparejarse con el modelo base Qwen. No se detalla el mecanismo interno de compresion, la atencion empleada ni como se preserva la informacion a 262K tokens.
+Synapse-1-28B parte de la base Qwen/Qwen3.8-27B y reemplaza la cache KV convencional, que crece de forma lineal con la secuencia, por un estado de memoria O(1) fijo de 96,01 MB en las 64 capas. Segun el autor, ese estado se mantiene constante desde 4.096 hasta mas de 262.144 tokens, lo que permite mantener en memoria un despliegue de 28B en 4-bit (aproximadamente 14,2 GB de pesos estaticos y 96,01 MB de estado vivo) dentro de un perfil de 16 GB a 24 GB de VRAM.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre si los pesos publicados son un fine-tuning completo, un adaptador o un modulo adicional. Tampoco se documenta el proceso de destilacion o ajuste que produce el comportamiento "silent reasoning" (razonamiento latente sin tokens de pensamiento). Los unicos detalles operativos son la reduccion de memoria declarada y la existencia de un runtime precompilado para `arm64` de Apple Silicon.
+El modelo incorpora tres componentes tecnicos diferenciales. El primero es una memoria de trabajo dinamica que no crece con la longitud de la secuencia. El segundo es la capacidad de serializar el estado de memoria a un cartucho `.synapse` de 8,01 MB que puede recargarse en milisegundos sin RAG ni re-prefill de KV. El tercero es un modo de razonamiento latente "silente" que ejecuta varias pasadas internas antes de emitir la respuesta, con una latencia declarada de 17,67 ms y sin generar tokens de prosa dentro de etiquetas think.
+
+No se proporcionan datos sobre volumen de tokens de entrenamiento, composicion del dataset, proceso de RLHF o DPO, ni sobre patentamiento; de hecho, la model card indica que la arquitectura de memoria constante y la tecnologia de compilacion subyacentes estan sujetas a patente en tramitacion (solicitud india 202611153289, con prioridad Paris en 157 paises), mientras que solo los pesos se liberan bajo Apache-2.0.
 
 ## Capacidades
 
-- Generacion de texto en ingles (idiomas adicionales no disponibles).
-- Razonamiento cientifico y de sentido comun, con un 95,50% declarado en AI2 ARC-Challenge (200 muestras de test).
-- Razonamiento matematico multi-paso, con 78,33% en GSM8K (300 muestras) y 80,00% en un subconjunto de 30.
-- Generacion de codigo Python ejecutable: 75,00% en MBPP Sanitized (`pass@1`) y 80,00% en OpenAI HumanEval con presupuesto de 192 tokens, bajando a 59,15% con ese limite estricto.
-- Seguimiento de estado y sobrescrituras multi-salto en flujos largos: 37,50% a 4K y 45,00% a 32K en la prueba declarada de "Multi-Hop Overwrites".
-- Razonamiento latente interno ("silent reasoning") con 0 tokens de pensamiento y 17,67 ms declarados por onda de razonamiento.
-- Memoria de trabajo constante `O(1)` de 96,01 MB independiente de la longitud de la secuencia.
-- Serializacion y recarga del estado de trabajo en ficheros `.synapse` de 8,01 MB, con recarga declarada inferior a 5 ms.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de pensamiento explicito con etiquetas think.
+- Generacion de texto en contextos largos, con ventana declarada de hasta 262.144 tokens y memoria de trabajo constante.
+- Razonamiento multi-paso en modo latente silente, sin emitir tokens intermedios de razonamiento.
+- Generacion de codigo Python, con mediciones propias en MBPP Sanitized y HumanEval.
+- Razonamiento matematico multi-paso, evaluado en GSM8K.
+- Razonamiento cientifico, evaluado en AI2 ARC-Challenge.
+- Seguimiento de estado multi-salto con sobrescrituras a 32K tokens ("Multi-Hop Overwrites").
+- Tareas de refactorizacion de codigo en repositorios a 16K y 32K tokens ("RepoRefactor").
+- Serializacion y recarga rapida de memoria de contexto mediante cartuchos `.synapse` de 8,01 MB.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en portatil con GPU de 16 GB: con pesos cuantizados a 4 bits (~14,2 GB) y 96,01 MB de estado, el modelo cabe en un portatil con 16 GB de VRAM y puede mantener sesiones de refactorizacion sobre repositorios de decenas de miles de tokens sin agotar memoria, algo que el modelo base no permite a 32K+.
-- Revision de repositorios largos en un solo pase: la memoria constante permite cargar un arbol de codigo de 16K-32K tokens y responder preguntas sobre el sin re-prefill de KV; el autor reporta 70,00% de aciertos en `RepoRefactor` a 16K y 56,67% a 32K.
-- Analisis de documentos extensos en dispositivos de borde: informes, contratos o expedientes de mas de 100K tokens pueden procesarse en hardware con 24 GB porque el estado de trabajo no crece con la longitud; el modelo base requeriria mas de 31 GB a 262K.
-- Razonamiento matematico y cientifico en entornos sin GPU de datacenter: los resultados declarados en GSM8K (78,33%) y ARC-Challenge (95,50%) lo hacen util para tutoria o resolucion de problemas en local, con la advertencia de que son cifras autoinformadas.
-- Sesiones persistentes con "cartuchos" de memoria: tras ingerir un flujo de documentacion o un repositorio, el estado puede volcarse a un fichero `.synapse` de 8,01 MB y recargarse en otro proceso en menos de 5 ms, evitando RAG y re-prefill en asistentes con contexto estable entre sesiones.
-- Seguimiento de estado en flujos causales o de variables: el caso de "Multi-Hop Overwrites" a 32K sugiere utilidad en tareas donde se actualizan hechos o variables a lo largo de una conversacion o un log, aunque la tasa declarada (45,00%) es baja para produccion.
-- Generacion de codigo en pipelines con presupuesto de tokens ajustado: con 0 tokens de pensamiento y respuestas concisas, encaja en entornos donde el coste por token o la latencia de decodificacion importan, siempre que se acepte el limite de 192 tokens documentado en HumanEval.
+- **Analisis de repositorios completos en equipos de borde**: el modelo mantiene un estado de 96,01 MB a 32K o 262K tokens, de modo que puede ingerir un repositorio o un libro extenso en un portatil con 16 GB de VRAM sin OOM por cache KV. El autor reporta 70,00% en `RepoRefactor` a 16K y 56,67% a 32K.
+- **Agentes de larga duracion en hardware limitado**: al no crecer la memoria con la conversacion, un asistente puede mantener sesiones muy largas en un dispositivo de 24 GB sin degradacion de memoria por KV.
+- **Sesiones persistentes con cartuchos `.synapse`**: tras procesar un stream documental, el estado se serializa en 8,01 MB y se recarga en menos de 5 ms segun el autor, lo que permite cambiar de contexto sin re-prefill y con un almacenamiento entre mil y mil quinientas veces menor que un volcado de cache KV de varios GB.
+- **Razonamiento rapido sin coste de tokens de pensamiento**: las aplicaciones que penalizan la latencia, como clasificadores o asistentes en tiempo real, pueden beneficiarse de un modo de razonamiento latente que el autor cifra en 17,67 ms sin tokens intermedios.
+- **Generacion de codigo con presupuesto de tokens estricto**: con 80,00% en HumanEval y 75,00% en MBPP Sanitized bajo el modo sin tokens de razonamiento, el modelo puede integrarse en pipelines de CI/CD donde el coste por token es critico.
+- **Servicios de inferencia con coste de memoria acotado**: al fijar el estado vivo en 96,01 MB, el dimensionamiento de servidores para contextos de 100K o 262K deja de depender de la longitud de la peticion, lo que simplifica el aprovisionamiento de capacidad.
+- **Procesamiento de documentos regulatorios o legales en local**: el autor cita la capacidad de procesar streams documentales de forma analoga a un documento de 262K tokens manteniendo ambos casos en el mismo perfil de memoria.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son los declarados por el autor en la model card; no hay verificacion independiente.
+Los siguientes resultados provienen exclusivamente de la model card del autor; no se han verificado de forma independiente.
 
-| Benchmark | Synapse-1-28B (96,01 MB, 0 tokens think) | Qwen/Qwen3.8-27B base | Nota |
+| Benchmark | Dominio | Synapse-1-28B (estado O(1) de 96,01 MB, sin tokens think) | Base Qwen/Qwen3.8-27B (KV completo de 16,58 GB) |
 |---|---|---|---|
-| Memoria de trabajo a 262K tokens | 96,01 MB constante | 16.976 MB (16,58 GB) | 176,8x menor |
-| Sobrecarga de razonamiento | 0 tokens think (17,7 ms) | 500-2.000+ tokens think | Sin expansion de tokens |
-| AI2 ARC-Challenge (200 test) | 95,50% (201 ms) | Conocimiento base de 27B | Razonamiento cientifico |
-| MBPP Sanitized (100 test) | 75,00% | ~70%-79% (rango no-thinking) | `pass@1` en Python |
-| GSM8K (300 test / 30 slice) | 78,33% / 80,00% | ~93%-95% con think verboso | Matematicas multi-paso |
-| OpenAI HumanEval (<192 / 164) | 80,00% / 59,15% | Presupuesto sin restriccion | `pass@1` con tope de 192 tokens |
-| Python RepoRefactor 16K / 32K | 70,00% / 56,67% | OOM en 16 GB a 32K+ | Hotfixes en 3 cadenas |
-| Multi-Hop Overwrites 4K -> 32K | 37,50% -> 45,00% | OOM en 16 GB a 32K+ | Seguimiento de estado |
+| Memoria de trabajo a 262K tokens | Memoria | 96,01 MB plano | 16.976 MB (16,58 GB) |
+| Sobrecoste de razonamiento | Latencia/tokens | 0 tokens think, 17,67 ms | 500-2.000+ tokens think |
+| AI2 ARC-Challenge (200 test) | Razonamiento cientifico | 95,50% (201 ms) | conocimiento de nivel 27B |
+| MBPP Sanitized (100 test) | Python ejecutable pass@1 | 75,00% | ~70-79% (rango sin think) |
+| GSM8K (300 test) | Matematicas multi-paso | 78,33% (80,00% en slice de 30) | ~93-95% (con tokens think) |
+| HumanEval (<192 / 164 tokens) | Python ejecutable pass@1 | 80,00% (59,15% con tope de 192 tokens) | presupuesto sin restriccion |
+| RepoRefactor 16K / 32K | Refactorizacion de codigo | 70,00% / 56,67% | OOM en borde de 16 GB a 32K+ |
+| Multi-Hop Overwrites 4K -> 32K | Seguimiento de estado | 37,50% -> 45,00% a 32K | OOM en borde de 16 GB a 32K+ |
 
-El propio autor cita cifras oficiales del modelo base Qwen3.8-27B en benchmarks agénticos (SWE-bench Pro 61,7; LiveCodeBench v6 90,3; GPQA Diamond 89,2) obtenidas con razonamiento verboso y cache KV completa, y aclara que las cifras de GSM8K y MBPP del base son rangos de la comunidad. No se publican resultados de MMLU, GPQA ni SWE-bench para Synapse-1-28B.
+La model card menciona ademas cifras oficiales de Qwen/Qwen3.8-27B en SWE-bench Pro (61,7), LiveCodeBench v6 (90,3) y GPQA Diamond (89,2), medidas bajo KV completo y modo de razonamiento verbose; no se reportan resultados de Synapse-1-28B en esos benchmarks.
 
 ## Requisitos de hardware
 
-- Pesos en `bfloat16` de 28,38B: aproximadamente 56,8 GB de VRAM solo para pesos, inviable en GPU de consumo.
-- Despliegue en 4 bits: ~14,2 GB de pesos estaticos mas 96,01 MB de estado de trabajo, lo que permite ejecucion en GPU de 16 GB y 24 GB (RTX 4080/4090, RTX 3090, A10, L4, A100 40 GB, H100) segun el autor.
-- El modelo base a 262K tokens necesita mas de 31 GB de memoria, por lo que Synapse-1-28B es la unica variante declarada que cabe en 16-24 GB a esa longitud.
-- Opciones de despliegue: el repositorio incluye `zerokv_runtime/` con binario precompilado para Apple Silicon (`arm64`) y `quickstart.py`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se declara 17,67 ms por onda de razonamiento latente y 201 ms en ARC-Challenge; no hay cifras de tokens por segundo ni de latencia de decodificacion.
+- **VRAM estimada**: los pesos en bfloat16 del repositorio ocupan 3,0 GB, pero el modelo declara 28,38B parametros construidos sobre Qwen/Qwen3.8-27B; el autor cifra el despliegue 4-bit en aproximadamente 14,2 GB de pesos estaticos mas 96,01 MB de estado vivo.
+- **Perfil objetivo**: 16 GB a 24 GB de VRAM para inferencia en 4-bit, segun las mediciones del autor.
+- **GPU de servidor**: el autor no publica pruebas con A100 ni H100; el base Qwen3.8-27B requiere mas de 31 GB a 262K tokens con KV completo, situacion en la que Synapse-1 declara mantenerse en 96 MB.
+- **GPU de consumo**: cabe en tarjetas de 16 GB y 24 GB (familia RTX 4090, RTX 5080 o similares) en cuantizacion 4-bit segun la model card; no hay datos para configuraciones de 8 GB o 12 GB.
+- **Opciones de despliegue**: la libreria declarada es safetensors; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI. Existe una demo en navegador via Modal que ejecuta el hermano Synapse-1-0.8B.
+- **Latencia y throughput**: se declaran 17,67 ms de razonamiento latente y 201 ms en el test de ARC-Challenge; no se publican tokens por segundo ni latencias por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria KV | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Memoria dinamica a 262K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Synapse-1-28B | 28,38B | Hasta 262K | 96,01 MB constantes | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.8-27B | ~27B | No disponible | 16,58 GB a 262K | No disponible en la informacion | Modelo base referenciado |
-| SYEDSHAAZ/Synapse-1-0.8B | 0,8B | No disponible | No disponible | No disponible en la informacion | Hugging Face (companero micro-edge) |
+| Synapse-1-28B | 28,38B | hasta 262.144 tokens | 96,01 MB O(1) | Apache-2.0 | HF safetensors + demo Modal |
+| Base Qwen/Qwen3.8-27B | ~27B | hasta >262K (con KV completo) | 16.976 MB (16,58 GB) | no disponible | Hugging Face |
+| Synapse-1-0.8B | no disponible | no disponible | estado de trabajo de 13,50 MB | no disponible | Hugging Face + demo en navegador |
+| Modelos de 28B con cache KV convencional | ~28B | variable | crece linealmente con la secuencia | variable | Hugging Face |
 
-No se dispone de datos suficientes para comparar con alternativas de contexto largo de terceros (por ejemplo, variantes con atencion lineal o SSM), ya que la informacion proporcionada no incluye sus cifras. La comparativa mas directa es contra el modelo base Qwen3.8-27B, donde la ventaja declarada es exclusivamente de memoria y de sobrecarga de razonamiento, con una perdida de precision en GSM8K (78,33% frente a ~93-95% con razonamiento verboso).
+La comparativa detallada frente a otros modelos de la misma escala (por ejemplo, familias Qwen, Llama o Mistral de 27B a 32B) no esta disponible en la informacion proporcionada, porque el unico punto de referencia cuantificado es el modelo base Qwen3.8-27B.
 
 ## Limitaciones y advertencias
 
-- Resultados de benchmarks autoinformados por el autor, sin evaluacion independiente ni replicacion publica; el repositorio tiene 0 descargas y 0 likes.
-- La model card no documenta el procedimiento de entrenamiento, los datos utilizados ni el mecanismo interno de compresion del estado `O(1)`, lo que impide auditar el comportamiento.
-- El propio autor advierte que el modelo esta disenado para codigo, matematicas, razonamiento cientifico y seguimiento de estado, no como buffer literal de 16,58 GB para citar cientos de pasajes arbitrarios; la fidelidad de recuperacion a contexto largo no esta garantizada.
-- Caida de precision declarada en GSM8K (78,33% frente a ~93-95% del base con razonamiento verboso) y en HumanEval con tope de 192 tokens (59,15%).
-- Tasa baja en seguimiento de estado multi-salto: 37,50% a 4K y 45,00% a 32K, insuficiente para tareas de estado critico en produccion.
-- Idiomas soportados no disponibles; la evaluacion se limita a ingles.
-- Compatibilidad de despliegue limitada al runtime `arm64` de Apple Silicon incluido; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Licencia Apache-2.0 permite uso comercial, pero los pesos deben emparejarse con `Qwen/Qwen3.8-27B`, cuyas condiciones de licencia no se detallan en la informacion disponible.
-- El modelo tiene fecha de creacion 2026-12-19 y no se ha publicado informacion de mantenimiento ni de versiones posteriores.
+- **Validacion limitada**: el repositorio tiene 0 descargas y 2 likes, no hay publicacion tecnica revisada por pares y todos los benchmarks y ahorros de memoria son autoinformados.
+- **Arquitectura patentada**: la arquitectura de memoria constante y la tecnologia de compilacion estan sujetas a patente en tramitacion; solo los pesos son Apache-2.0. El uso comercial de la arquitectura subyacente puede quedar restringido por la patente.
+- **Dependencia del modelo base**: los pesos publicados (`synapse1_weights.safetensors`) son de la memoria dinamica y el "organo" de razonamiento latente, y requieren emparejarse con Qwen/Qwen3.8-27B; no son un modelo autocontenido.
+- **Brecha de rendimiento en matematicas**: GSM8K cae a 78,33% frente al 93-95% del base con tokens de razonamiento, y HumanEval a 59,15% cuando se limita a 192 tokens.
+- **Degradacion en contextos muy largos**: `RepoRefactor` baja de 70,00% a 16K a 56,67% a 32K, y `Multi-Hop Overwrites` se situa entre 37,50% y 45,00%, por lo que la longitud de contexto util parece mucho menor que la ventana nominal de 262K.
+- **Idiomas no disponibles**: no se declara la cobertura linguistica, por lo que no hay garantias de rendimiento en castellano.
+- **Ausencia de datos de entrenamiento**: no se especifican tokens, datasets, ni procesos de alineacion (RLHF, DPO), lo que impide evaluar sesgos y robustez.
+- **Formato y soporte**: no se confirma soporte en runtimes de produccion habituales (vLLM, llama.cpp, TGI) ni cuantizaciones GGUF oficiales.
+- **Riesgo de alucinacion**: no disponible; no hay evaluaciones de veracidad ni de tasa de alucinacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SYEDSHAAZ/Synapse-1-28B
-- Modelo companero micro-edge: https://huggingface.co/SYEDSHAAZ/Synapse-1-0.8B
-- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.8-27B (citado en la model card; no verificado en la busqueda)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/SYEDSHAAZ/Synapse-1-28B
+- Hermano micro-edge (0.8B): https://huggingface.co/SYEDSHAAZ/Synapse-1-0.8B
+- Playground en navegador (Synapse-1-0.8B en Modal): https://syed6991--synapse1-playground-synapse1playground-web.us-east.modal.run/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Patente en tramitacion citada: solicitud india 202611153289 (prioridad Paris en 157 paises), sin enlace proporcionado.
+- Paper, blog tecnico y repositorio de codigo: no disponibles.

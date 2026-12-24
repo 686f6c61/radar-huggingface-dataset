@@ -2,105 +2,125 @@
 
 ## Resumen
 
-Z-Image-Turbo para Tenstorrent Tensix es una distribucion cuantizada del modelo de difusion texto-a-imagen Z-Image-Turbo de Tongyi-MAI, adaptada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent (arquitectura Tensix, en particular Blackhole). El paquete incluye la pipeline completa empaquetada: tokenizer, scheduler, codificador de texto Qwen3, transformer de difusion y decodificador VAE, con las proyecciones de atencion y MLP del codificador y del transformer (490 matrices) redondeadas a bfloat8_b y almacenadas como tiles nativos de Tenstorrent.
+Z-Image-Turbo-Tenstorrent-Tensix-Components es un paquete de cuantizacion en BFP8 del modelo de generacion de imagenes Tongyi-MAI/Z-Image-Turbo, preparado por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix (en concreto, chips Blackhole). No es un modelo nuevo, sino una reempaquetacion del checkpoint original en bloques de tiles `bfloat8_b` nativos del hardware Tensix, con el tokenizador, el planificador, el codificador de texto Qwen3, el transformer de difusion y el decodificador VAE incluidos en un unico bundle de safetensors.
 
-El modelo resuelve el problema de desplegar generacion de imagenes de alta calidad en hardware no-GPU (aceleradores Tenstorrent) sin reentrenar, mediante cuantizacion post-entrenamiento a formato bfloat8_b. La relevancia actual radica en que abre la inferencia de difusion en silicio alternativo con una fidelidad medida: PCC de latentes de 0,9750 y PSNR RGB de 23,25 dB frente a la pipeline BF16 de Diffusers.
+El modelo base pertenece a la familia Z-Image: un diffusion transformer de flujo unico (single-stream) de 6B parametros, destilado para generar imagenes con un numero reducido de evaluaciones de funcion (NFE), lo que permite inferencia por debajo del segundo en GPUs H800 y en dispositivos de consumo con 16 GB de VRAM. La version cuantizada reduce el peso a 8,92 bits por peso y ocupa 11,425 GB en disco.
 
-El repositorio ocupa 23,7 GB e incluye dos variantes: un bundle BFP8 completo (11,425 GB, 8,92 bits por peso) para el runner de Tensix, y componentes BF16 del denoiser (12,31 GB) con un cargador en streaming. La licencia es Apache 2.0, heredada del release original.
+La relevancia de esta publicacion es que demuestra que un modelo de difusion de 6B puede ejecutarse de forma completa (texto + DiT + VAE) en hardware Tenstorrent con latencias competitivas: 0,569 s por imagen a 256x256 y 9 pasos, o 9,559 s a 1024x1024 con los mismos pasos, manteniendo una fidelidad PSNR de 23,25 dB y PCC de 0,9750 frente a la referencia en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer de un solo flujo (single-stream DiT) con codificador de texto Qwen3 y decodificador VAE |
-| Parametros totales | 10.226.922.307 (codificador de caption + transformer + VAE) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat8_b (BFP8) en 490 matrices de atencion y MLP; BF16 en embeddings, norms, proyecciones de caption, patch, timestep, modulacion, proyeccion final y VAE |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tiles nativos de Tenstorrent) |
+| Arquitectura | Diffusion transformer de flujo unico (single-stream DiT), derivado de Tongyi-MAI/Z-Image-Turbo; componentes encoder de texto Qwen3, DiT y decoder VAE |
+| Parametros totales | 6B (modelo base Z-Image-Turbo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusion texto-a-imagen) |
+| Tipos de cuantizacion | BFP8 (`bfloat8_b`) en 490 matrices de atencion y MLP; embeddings, normas, proyecciones de condicionamiento y VAE en BF16 |
+| Idiomas soportados | Ingles (`en`) y chino (`zh`) |
+| Licencia | Apache 2.0 (`LICENSE`, `NOTICE` incluidos) |
+| Formato de pesos | safetensors (carpeta `bfp8/`) |
+
+Datos adicionales del repo: tamano total 11,4 GB; 8,92 bits/weight; libreria declarada `pytorch`; pipeline `text-to-image`; creado el 2026-11-15 y actualizado el 2026-12-22; 0 descargas y 0 likes en el momento de consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Z-Image-Turbo es un diffusion transformer de un solo flujo (single-stream DiT) para generacion texto-a-imagen, descrito en el informe tecnico arXiv:2511.22699. La pipeline integra un codificador de texto Qwen3 para los caption embeddings, un scheduler de difusion, el transformer de difusion y un decodificador VAE. La adaptacion de Xylolabs no reentrena: aplica cuantizacion post-entrenamiento de las 490 matrices de proyeccion de atencion y MLP del codificador y del transformer a bfloat8_b, redondeando al valor bfloat8_b mas cercano y almacenando los pesos como tiles nativos de Tensix. El resto de tensores permanece en BF16 para preservar la fidelidad numerica.
+El modelo base Z-Image-Turbo es un diffusion transformer de flujo unico de 6B parametros, disenado para generar imagenes fotorrealistas con pocos pasos de muestreo. La familia Z-Image incluye cuatro variantes; Z-Image-Turbo es la version destilada que iguala o supera a modelos de referencia con solo 8 NFE. El repo de Xylolabs contiene la ruta completa de inferencia: tokenizador, planificador, codificador de texto Qwen3, transformer de difusion y decoder VAE.
 
-El proceso de exportacion se realizo con la herramienta tensix-bfp-gptq (commit 84bdeaf, config `configs/z-image-turbo.toml`). La validacion compara la salida BFP8 con la pipeline BF16 de Diffusers partiendo del mismo latente inicial FP32: 64 prompts reservados en ingles y chino, semillas 0, 42 y 4294967295, resoluciones 256x256 y 1024x1024, 9 pasos, total 384 imagenes. La reproducibilidad se verifico re-renderizando dos casos reservados desde los ficheros publicados, con coincidencia exacta.
+La cuantizacion aplicada por Xylolabs es BFP8 (`bfloat8_b`), el formato de bloque soportado de forma nativa por los tiles Tensix de Tenstorrent. Se cuantizan 490 matrices de atencion y MLP en BFP8, mientras que los embeddings, las capas de normalizacion, las proyecciones de condicionamiento y el VAE se mantienen en BF16 para preservar la calidad numerica. No se dispone de datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esos detalles no aparecen en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a partir de prompts en ingles y chino.
-- Pipeline completa empaquetada: tokenizer, scheduler, codificador Qwen3, transformer de difusion y VAE en un solo bundle.
-- Ejecucion sobre aceleradores Tenstorrent Tensix (Blackhole) mediante tensix-runner y oTensix.
-- Servicio HTTP de generacion de imagenes via `POST /v1/images/generations` en oTensix.
-- Resoluciones soportadas: 256x256 y 1024x1024 (esta ultima con limitaciones en silicio Blackhole, ver limitaciones).
-- Control de semilla y numero de pasos (por ejemplo, 9 pasos con semilla 42).
-- Variante de componentes BF16 del denoiser con cargador en streaming para integracion personalizada.
-- No soporta tool calling, agentes, vision ni audio: es un modelo de difusion texto-a-imagen.
+- Generacion de imagenes texto-a-imagen mediante diffusion transformer de flujo unico.
+- Inferencia con pocos pasos de muestreo: los benchmarks miden 4, 8 y 9 pasos; la model card de referencia habla de 8 NFE.
+- Renderizado bilingue de texto en ingles y chino dentro de la imagen.
+- Adherencia a instrucciones (instruction following) en prompts descriptivos.
+- Generacion fotorrealista y generacion de alta calidad estetica (variante base Z-Image).
+- Resoluciones evaluadas: 256x256 y 1024x1024.
+- El bundle incluye el pipeline completo (texto + DiT + VAE) para ejecutarse mediante `tensix-runner`.
+- No se indican capacidades de tool calling, agentes, vision de entrada, audio o razonamiento multi-paso: es un modelo puramente de texto-a-imagen.
 
 ## Casos de uso
 
-- Generacion de imagenes en hardware Tenstorrent: el bundle BFP8 permite ejecutar la pipeline completa en aceleradores Blackhole sin GPU, util para entornos con silicio Tenstorrent ya desplegado.
-- Prototipado de pipelines de difusion en silicio alternativo: los componentes BF16 del denoiser con cargador en streaming permiten integrar el transformer en flujos propios preservando los layouts de concatenacion, transposicion y reshape registrados en component.json.
-- Servicio de generacion de imagenes por API: oTensix expone `POST /v1/images/generations`, adecuado para montar un endpoint interno de generacion a partir de prompts en ingles o chino.
-- Evaluacion de cuantizacion bfloat8_b: el paquete incluye metricas de fidelidad (PCC de latentes, PSNR RGB, CLIP gap) que sirven para estudiar el impacto de BFP8 frente a BF16 en modelos de difusion.
-- Generacion bilingue de imagenes para mercados en y zh: el codificador Qwen3 y los prompts de validacion cubren ambos idiomas, util para contenido localizado.
-- Investigacion en eficiencia de inferencia: con 8,92 bits por peso y 11,425 GB de bundle, sirve para comparar throughput y fidelidad frente a alternativas GGUF Q4_K_M en el mismo hardware.
-- Reproduccion de experimentos: las semillas y prompts reservados permiten replicar exactamente las imagenes puntuadas, util para auditoria de resultados.
+- Generacion on-premise de imagenes en infraestructura Tenstorrent: el bundle es autocontenido (tokenizer, Qwen3, DiT, VAE) y se invoca con una sola orden `tensix-runner image`, por lo que es adecuado para despliegues aislados sin GPU NVIDIA.
+- Prototipado rapido de imagenes a baja resolucion: con 0,253 s por imagen a 256x256 y 4 pasos, sirve para iterar prompts y disenos en bucles interactivos.
+- Produccion de imagenes finales a 1024x1024: 9,559 s por imagen con PSNR 24,84 dB frente a BF16, suficiente para lotes offline donde la fidelidad importa mas que la latencia.
+- Renderizado de carteles o anuncios con texto en chino e ingles: la familia Z-Image destaca por su renderizado bilingue de texto, util para material editorial con rotulos en ambos idiomas.
+- Evaluacion comparativa de hardware IA: los datos de potencia (80,3-126,0 W) y energia por imagen (20,3-1.142,6 J) permiten medir eficiencia energetica frente a GPUs como la H800.
+- Investigacion en cuantizacion BFP8: el paquete documenta PCC, PSNR y CLIP gap sobre 64 prompts retenidos, lo que lo convierte en material de referencia para estudiar el efecto de BFP8 en modelos de difusion.
+- Despliegue en el borde (edge) o en cuadernos compactos TT-QuietBox 2: el perfil de consumo (80-126 W) encaja en entornos con presupuesto termico limitado.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BFP8 (bundle completo) | BF16 componentes | Referencia |
-|---|---|---|---|
-| Tamano | 11,425 GB | 12,31 GB | no disponible |
-| Bits por peso | 8,92 | 16 | no disponible |
-| PCC mediano de latentes | 0,9750 | no medido | Diffusers BF16 |
-| PSNR RGB mediano (dB) | 23,25 | no medido | Diffusers BF16 |
-| CLIP gap medio | -0,0009 | no medido | Diffusers BF16 |
-| Comprobacion de precision | PASS | no medido | GGUF Q4_K_M |
+Benchmarks de hardware en un chip Blackhole p300c (TT-QuietBox 2, pipeline completo texto+DiT+VAE, `tensix-runner` v0.2.0 o superior, `ttnn` 0.83.0):
 
-En simulacion (ttsim) sobre Blackhole, la pipeline completa a 256x256 con 2 pasos alcanza PCC de latentes de 0,9997 y PSNR RGB de 43,4 dB frente a la referencia en CPU. En silicio, 256x256 esta verificado; 1024x1024 produce imagenes incorrectas (correccion pendiente). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, al no ser un modelo de lenguaje.
+| Resolucion | Pasos | Mediana en caliente (s) | Throughput (img/min) | Potencia (W) | Energia (J/img) | Paridad vs referencia |
+|---|---:|---:|---:|---:|---:|---|
+| 256 x 256 | 4 | 0,253 | 237,2 | 80,3 | 20,3 | RGB finito |
+| 256 x 256 | 8 | 0,524 | 114,5 | 115,3 | 60,4 | RGB finito |
+| 256 x 256 | 9 | 0,569 | 105,4 | 80,8 | 46,0 | PSNR 23,80 dB vs BF16 |
+| 1024 x 1024 | 4 | 3,993 | 15,0 | 117,3 | 468,4 | RGB finito |
+| 1024 x 1024 | 8 | 8,458 | 7,1 | 126,0 | 1.065,9 | RGB finito |
+| 1024 x 1024 | 9 | 9,559 | 6,3 | 119,5 | 1.142,6 | PSNR 24,84 dB; 136 etapas VAE con PCC >= 0,9999 |
+
+Calidad de la cuantizacion frente al pipeline Diffusers BF16, sobre 64 prompts retenidos en ingles y chino (semillas 0, 42 y 4294967295; 256x256 y 1024x1024, 9 pasos):
+
+| Metrica | Valor |
+|---|---|
+| Tamano (GB) | 11,425 |
+| Bits/weight | 8,92 |
+| Mediana de PCC en el latente | 0,9750 |
+| Mediana de PSNR RGB (dB) | 23,25 |
+| CLIP gap medio | -0,0009 (negativo favorece a BFP8) |
+| Estado de la comprobacion | PASS |
+
+El CLIP gap se calcula como BF16 menos BFP8 en cosine ViT-L/14 sobre 30 prompts en ingles. No se han publicado resultados de benchmarks estandar de generacion de imagenes (FID, CLIP score, GenEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica directamente; el modelo se ejecuta sobre aceleradores Tenstorrent Tensix, no sobre GPU. El bundle BFP8 ocupa 11,425 GB en disco y los componentes BF16 12,31 GB.
-- Hardware recomendado: aceleradores Tenstorrent Blackhole. En silicio Blackhole solo esta verificado 256x256; 1024x1024 da imagenes incorrectas.
-- GPU consumer: no disponible; el paquete esta orientado a Tensix y no se documenta ejecucion en RTX 4090 u otras GPU consumer.
-- Despliegue: tensix-runner (commit fbb2d5a o posterior) sobre Linux x86_64 con Python 3.12, y oTensix (commit 683e1a4) para servicio HTTP.
-- Latencia y throughput: no disponible.
-- Instalacion: `scripts/install.sh`, entorno virtual, `tensix-runner download Z-Image-Turbo-Tenstorrent-Tensix --variant bfp8` y `tensix-runner image ... --size 256x256 --steps 9 --seed 42`.
+- Hardware objetivo: aceleradores Tenstorrent Tensix; los benchmarks se midieron en un chip Blackhole p300c integrado en un TT-QuietBox 2.
+- VRAM: no aplica en el sentido de GPU; el bundle ocupa 11,425 GB en disco y se ejecuta sobre la memoria del chip Tensix. No se especifica el requisito minimo de memoria del dispositivo.
+- GPU NVIDIA: el paquete esta orientado a Tenstorrent; no se indica compatibilidad con A100, H100 o RTX 4090. El modelo base Z-Image-Turbo si cabe en dispositivos de consumo con 16 GB de VRAM y logra latencia inferior al segundo en H800.
+- Despliegue: `tensix-runner` v0.2.0 o superior, con `ttnn` 0.83.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,253-9,559 s por imagen segun resolucion y pasos; 237,2 img/min a 256x256 con 4 pasos y 6,3 img/min a 1024x1024 con 9 pasos.
+- Consumo: entre 80,3 W y 126,0 W segun configuracion; energia de 20,3 a 1.142,6 J por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Z-Image-Turbo Tenstorrent Tensix (este) | 10.226.922.307 | no disponible | safetensors BFP8/BF16 | Apache 2.0 | Tenstorrent Tensix |
-| Tongyi-MAI/Z-Image-Turbo (base) | no disponible | no disponible | safetensors BF16 | Apache 2.0 | GPU |
-| GGUF Q4_K_M del transformer (referencia de validacion) | no disponible | no disponible | GGUF | no disponible | no disponible |
+| Z-Image-Turbo-Tenstorrent-Tensix (este) | 6B | 256x256 y 1024x1024 evaluadas | PSNR 23,25 dB y PCC 0,9750 vs BF16; 0,569 s a 256x256 | Apache 2.0 | Hugging Face (Xylolabs) |
+| Tongyi-MAI/Z-Image-Turbo (base BF16) | 6B | 256x256 y 1024x1024 | Referencia BF16; latencia sub-segundo en H800 | Apache 2.0 | Hugging Face y ModelScope |
+| Z-Image (variante base) | 6B | No disponible | Orientado a calidad estetica alta; sin datos numericos en la informacion | No disponible | Hugging Face / ModelScope |
+| Otros modelos de difusion de 6B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al modelo base y a la referencia GGUF usada en la validacion; no se dispone de datos de otros modelos de difusion comparables en la informacion proporcionada.
+La comparativa se limita a la familia Z-Image porque la informacion proporcionada no incluye datos de otros modelos de difusion comparables.
 
 ## Limitaciones y advertencias
 
-- En silicio Blackhole, la resolucion 1024x1024 genera imagenes incorrectas; solo 256x256 esta verificado. La correccion esta pendiente.
-- La cuantizacion BFP8 introduce perdida de fidelidad: PCC de latentes de 0,9750 y PSNR RGB de 23,25 dB frente a BF16, aceptable pero no identico.
-- Solo soporta prompts en ingles y chino; otros idiomas no estan cubiertos.
-- No es un modelo de lenguaje: no soporta tool calling, agentes, razonamiento multi-paso, vision ni audio.
-- Requiere hardware Tenstorrent Tensix y las herramientas tensix-runner u oTensix en versiones concretas (commits fbb2d5a y 683e1a4); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- La integracion de los componentes BF16 debe preservar los layouts registrados en component.json (concatenacion, transposicion, reshape); no hacerlo rompe la inferencia.
-- Licencia Apache 2.0 permite uso comercial, pero debe conservarse el NOTICE con la revision de origen y los cambios; cada carpeta (bfp8/ y denoiser-bf16/) lleva su propia LICENSE y NOTICE.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar contenido incoherente o no fiel al prompt, especialmente en composiciones complejas.
-- Sesgos: no se documentan sesgos especificos en la informacion disponible; al heredar el modelo base, pueden persistir sesgos de sus datos de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica adopcion temprana y poca validacion externa.
+- El paquete esta atado al hardware Tenstorrent Tensix y a `tensix-runner` v0.2.0 o superior; no funciona en GPUs NVIDIA ni en CPUs convencionales sin conversion adicional.
+- Solo se evaluan dos resoluciones (256x256 y 1024x1024) y dos idiomas (ingles y chino); el comportamiento en otras resoluciones o idiomas no esta documentado.
+- La cuantizacion BFP8 introduce una perdida medible de fidelidad: PSNR mediano de 23,25 dB y PCC de 0,9750 frente a BF16. Para aplicaciones con requisitos estrictos de fidelidad numerica conviene usar el modelo base en BF16.
+- Riesgo de alucinacion visual y de adherencia imperfecta a prompts complejos, inherente a los modelos de difusion; no se documentan tasas especificas.
+- No hay datos sobre sesgos demograficos o culturales del modelo base ni de la version cuantizada.
+- El proyecto es una comunidad independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc. Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria amplia.
+- La licencia Apache 2.0 permite uso comercial, pero deben conservarse `LICENSE` y `NOTICE`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Z-Image-Turbo-Tenstorrent-Tensix-Components
+- Carpeta de pesos BFP8: https://huggingface.co/Xylolabs/Z-Image-Turbo-Tenstorrent-Tensix/tree/main/bfp8
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Revision fijada del modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo/tree/f332072aa78be7aecdf3ee76d5c247082da564a6
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/fbb2d5a0a6f25361b568f4331ea818fa70212015
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/84bdeaf9f1fa0cfee2de8c6890c3a330445d38e8
-- oTensix: https://github.com/XylolabsInc/otensix/tree/683e1a4
-- Informe tecnico Z-Image: arXiv:2511.22699
-- Referencias adicionales citadas en los tags: arXiv:2511.22677, arXiv:2511.13649
-- Benchmarks del repositorio: ./BENCHMARKS.md (relativo a la model card)
+- Revision del checkpoint base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo/tree/f332072aa78be7aecdf3ee76d5c247082da564a6
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/z-image-turbo-tenstorrent-tensix/
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Web oficial de Z-Image: https://tongyi-mai.github.io/Z-Image-blog/
+- Repositorio Z-Image: https://github.com/Tongyi-MAI/Z-Image
+- Demo online en Hugging Face Spaces: https://huggingface.co/spaces/Tongyi-MAI/Z-Image-Turbo
+- Demo movil: https://huggingface.co/spaces/akhaliq/Z-Image-Turbo
+- Checkpoint en ModelScope: https://www.modelscope.cn/models/Tongyi-MAI/Z-Image-Turbo
+- Demo en ModelScope: https://www.modelscope.cn/aigc/imageGeneration?tab=advanced&versionId=469191&modelType=Checkpoint&sdVersion=Z_IMAGE_TURBO&modelUrl=modelscope%3A%2F%2FTongyi-MAI%2FZ-Image-Turbo%3Frevision%3Dmaster
+- Novelty documentada en BENCHMARKS.md: https://huggingface.co/Xylolabs/Z-Image-Turbo-Tenstorrent-Tensix-Components/blob/main/BENCHMARKS.md (ruta relativa segun la model card recomendada)
+- Papers: https://arxiv.org/abs/2511.22699, https://arxiv.org/abs/2511.22677, https://arxiv.org/abs/2511.13649

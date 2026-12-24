@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "Axyndra-Research/Axyndra-14B-R1",
+  "slug": "axyndra-research-axyndra-14b-r1",
+  "author": "Axyndra-Research",
+  "url": "https://huggingface.co/Axyndra-Research/Axyndra-14B-R1",
+  "created_at": "2026-12-24T05:51:00.000Z",
+  "updated_at": "2026-12-24T08:36:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "reasoning",
+    "math",
+    "code",
+    "deepseek-r1",
+    "anchor-kl",
+    "sft",
+    "axyndra",
+    "consumer-hardware",
+    "conversational",
+    "en",
+    "dataset:nvidia/OpenMathReasoning",
+    "dataset:open-r1/Mixture-of-Thoughts",
+    "base_model:Qwen/Qwen3-14B",
+    "base_model:finetune:Qwen/Qwen3-14B",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 29548336210,
+  "storage_human": "29.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-14B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Mathematical Reasoning (Greedy, Strict Post-</think>)",
+      "dataset": "MATH-500 (8192)",
+      "metric": "Accuracy (%)",
+      "value": 86.8
+    },
+    {
+      "task": "Mathematical Reasoning (Greedy, Strict Post-</think>)",
+      "dataset": "MATH-500 (4096)",
+      "metric": "Accuracy (%)",
+      "value": 75
+    },
+    {
+      "task": "Olympiad Reasoning (Greedy, Strict Post-</think>)",
+      "dataset": "AIME 2025 (8192)",
+      "metric": "Accuracy (%)",
+      "value": 33.3
+    },
+    {
+      "task": "Olympiad Reasoning (Greedy, Strict Post-</think>)",
+      "dataset": "AIME 2024 (8192)",
+      "metric": "Accuracy (%)",
+      "value": 40
+    },
+    {
+      "task": "Competition Math (Greedy, Strict Post-</think>)",
+      "dataset": "AMC 2023 (8192)",
+      "metric": "Accuracy (%)",
+      "value": 85
+    },
+    {
+      "task": "Language Modeling",
+      "dataset": "WikiText-2 (4096 tok)",
+      "metric": "Perplexity (↓)",
+      "value": 13.74
+    }
+  ],
+  "sources": []
+}

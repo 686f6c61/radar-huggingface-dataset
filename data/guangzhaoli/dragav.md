@@ -2,50 +2,50 @@
 
 ## Resumen
 
-DragAV es un adaptador de control de movimiento para generacion de audio y video, publicado por el usuario guangzhaoli (investigador independiente, segun la informacion disponible) sobre el modelo base MiniMaxAI/MiniMax-H3. El modelo se presenta como un checkpoint (`DragAV.safetensors`) que se acopla a los pesos FL2VA de MiniMax-H3, de modo que no es un modelo autonomo: requiere descargar y cargar el modelo base para funcionar.
+DragAV es un adaptador de generacion conjunta de audio y video con control de movimiento, desarrollado por Guangzhao Li, Jiaming Wang, Huayu Zheng, Qingyan Wei, Xiufeng Song, Yunan Ding, Chaoyang Zhang y Xiaohong Liu (publicado con el identificador arXiv 2612.34078). El modelo convierte un primer fotograma, un texto descriptivo y una serie de trayectorias de puntos en un video con audio estereo sincronizado, sin necesidad de audio de referencia.
 
-La propuesta tecnica es el control de movimiento ("motion control") en generacion conjunta de audio y video, un campo donde la mayoria de los sistemas solo permiten condicionar el video o la imagen. El repositorio ocupa 2,8 GB, lo que sugiere un adaptador de tamano moderado en comparacion con el modelo base, aunque no se han publicado detalles sobre el numero de parametros del adaptador ni del modelo base.
+Tecnicamente es un adaptador sobre la particion FL2VA del modelo base MiniMax-H3 (MiniMaxAI/MiniMax-H3). Las trayectorias de puntos alimentan dos representaciones distintas: tokens de memoria de movimiento (que agrupan puntos que se desplazan de forma coordinada) para la rama de video, y tokens de cinematica muestreados a 40 Hz para la rama de audio. Un transformer compartido aplica denoising sobre ambos flujos y decodificadores separados generan video y audio estereo.
 
-La relevancia de DragAV es limitada por el momento: el repositorio tiene 0 descargas y 0 likes, no declara licencia ni idiomas soportados, y la model card es minima (solo instrucciones de descarga y enlaces al codigo de inferencia y a la pagina del proyecto). Se trata, por tanto, de un lanzamiento muy reciente y poco documentado.
+Su relevancia radica en que el control de movimiento y la generacion de audio sincronizado se resuelven con las mismas trayectorias: la trayectoria indica donde se mueve un objeto y, simultaneamente, cuando ese movimiento debe producir sonido. El checkpoint ocupa 2.8 GB en el repositorio y requiere el modelo base MiniMax-H3 para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre MiniMaxAI/MiniMax-H3 (pesos FL2VA); arquitectura del adaptador no disponible |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (`DragAV.safetensors`), con `config.json` y `SHA256SUMS` |
+| Arquitectura | Transformer de denoising compartido para video y audio, con adaptador (motion memory tokens para video y kinematics tokens a 40 Hz para audio) sobre MiniMax-H3 FL2VA |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (DragAV.safetensors, con config.json y SHA256SUMS) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del adaptador. La model card indica unicamente que se trata de un adaptador (`base_model_relation: adapter`) que requiere los pesos FL2VA de MiniMax-H3, lo que implica que DragAV no genera audio y video desde cero, sino que modifica o condiciona el comportamiento del modelo base mediante pesos adicionales cargados junto a el. El tamano del repositorio (2,8 GB) corresponde al conjunto de ficheros del adaptador, no al modelo base.
+DragAV es un adaptador (base_model_relation: adapter) sobre la particion FL2VA de MiniMax-H3. La entrada son tres elementos: un primer fotograma, una descripcion textual y trayectorias de puntos. Las trayectorias se procesan por dos vias. Por un lado, los tokens de memoria de movimiento agrupan los puntos que se desplazan conjuntamente y alimentan la rama de video. Por otro, los tokens de cinematica codifican los cambios de movimiento a 40 Hz y se inyectan en la rama de audio. Un transformer compartido aplica el proceso de denoising a ambos flujos, y dos decodificadores independientes producen el video y el audio estereo.
 
-Tampoco hay datos sobre el entrenamiento: no se especifica el numero de tokens o clips utilizados, la composicion del dataset, ni si se emplearon tecnicas de ajuste fino supervisado, RLHF o DPO. La unica informacion tecnica disponible es el flujo de descarga (`hf download guangzhaoli/DragAV config.json DragAV.safetensors SHA256SUMS`) y la existencia de codigo de inferencia en un repositorio de GitHub externo. Cualquier afirmacion sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.) seria especulativa y no se incluye.
+La generacion no requiere audio de referencia: el audio se deriva de la trayectoria de movimiento y del texto. El modelo se publica junto con el dataset DragAV-500K y un banco de evaluacion (DragAV-Bench). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion conjunta de audio y video condicionada por el modelo base MiniMax-H3.
-- Control de movimiento ("motion control"), segun las etiquetas del repositorio.
-- Integracion como adaptador sobre los pesos FL2VA de MiniMax-H3.
-- Generacion de texto, razonamiento, codigo o matematicas: no disponible (el modelo es de generacion audiovisual, no de lenguaje).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): audio y video generativos; no se documentan otras.
+- Generacion conjunta de video y audio estereo sincronizado a partir de un primer fotograma, un texto y trayectorias de puntos.
+- Control de movimiento guiado por trayectorias: las mismas rutas determinan el desplazamiento de los objetos y el momento en que su movimiento produce sonido.
+- Generacion de audio sin audio de referencia, con estereo a 32 kHz.
+- Salida de video a 24 fps (en el ejemplo de demostracion, 124 fotogramas a 704 x 384).
+- Codificacion de cinematica a 40 Hz para alinear el audio con los cambios de movimiento.
+- Pipeline any-to-any segun los metadatos del repositorio.
+- No se documentan capacidades de tool calling, agentes, vision general ni modo de razonamiento.
 
 ## Casos de uso
 
-- Prototipado de video generativo con control de movimiento: el adaptador se cargaria sobre MiniMax-H3 y se usaria para dirigir el movimiento de sujetos u objetos en clips generados, aprovechando la condicion de movimiento que da nombre al proyecto.
-- Generacion de clips con audio sincronizado: al estar etiquetado como "audio-video-generation", permite producir escenas donde el audio y el video se generan de forma conjunta, util para demos y piezas cortas.
-- Investigacion en control de movimiento: el codigo de inferencia publico en GitHub y la pagina del proyecto permiten reproducir experimentos y comparar el efecto del adaptador frente al modelo base sin adaptador.
-- Creacion de contenido para redes sociales: generacion de clips cortos con movimiento controlado para pruebas de concepto, siempre que la licencia del modelo base lo permita (la del adaptador no esta declarada).
-- Evaluacion comparativa de adaptadores: al ser un checkpoint safetensors de 2,8 GB, se puede integrar en pipelines de evaluacion que comparen variantes de adaptadores sobre el mismo modelo base.
-- Linea base para futuros adaptadores: sirve como referencia para equipos que quieran entrenar sus propios adaptadores de control de movimiento sobre MiniMax-H3, reutilizando el formato de pesos y el flujo de descarga documentado.
+- Efectos de sonido sincronizados en postproduccion: dado un primer fotograma y trayectorias del movimiento de un objeto, DragAV genera el video y el audio del impacto o roce en el mismo paso, evitando el trabajo manual de alinear pistas de Foley.
+- Generacion de clips para redes sociales: a partir de una imagen fija y un texto, se obtienen clips verticales u horizontales con ambiente sonoro a 24 fps, utiles para prototipado rapido de contenido.
+- Previsualizacion de storyboards: el equipo de direccion define trayectorias de camara o de personajes y obtiene una previsualizacion animada con sonido para validar la secuencia antes de rodar.
+- Creacion de animaciones con objetos rigidos: las trayectorias de puntos permiten controlar el desplazamiento de un objeto concreto y obtener el sonido de su movimiento (rodadura, impacto, deslizamiento) sin grabacion adicional.
+- Simulacion de escenas fisicas para investigacion: el modelo sirve como banco de pruebas para estudiar la correlacion entre cinematica y audio, dado que expone tokens de cinematica a 40 Hz y el dataset DragAV-500K.
+- Generacion de assets para videojuegos: clips cortos con audio sincronizado a partir de una imagen y trayectorias, para animaciones de entorno o efectos ambientales de baja duracion.
+- Evaluacion comparativa de generacion audio-video: DragAV-Bench permite medir la calidad de la sincronizacion y del control de movimiento frente a otros metodos de generacion conjunta.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del modelo base MiniMax-H3 (pesos FL2VA), cuyos requisitos no se detallan en la informacion proporcionada; el adaptador ocupa 2,8 GB en disco.
-- GPU recomendadas: no disponibles. Un modelo base de generacion de video con pesos FL2VA requiere previsiblemente GPU de gama alta (A100/H100 o similares), pero no hay datos confirmados.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el flujo documentado usa `uv run hf download` y el codigo de inferencia del repositorio de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador DragAV ocupa 2.8 GB en el repositorio, pero la inferencia necesita el modelo base MiniMax-H3 (particion FL2VA) en `weights/MiniMax-H3/FL2VA/`, cuyo tamano no esta disponible en la informacion proporcionada; la VRAM total necesaria es, por tanto, no disponible.
+- No se indican GPU recomendadas ni si el modelo cabe en GPU de consumo.
+- Se desprende de la arquitectura de denoising compartido que la generacion requiere un proceso de difusion/denoising sobre video y audio, pero no se publican cifras de throughput ni latencia.
+- Opciones de despliegue documentadas: el repositorio de GitHub proporciona un script `infer_demo.sh` y la descarga se realiza con `hf download` (cliente de Hugging Face) mas la verificacion con `sha256sum`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Salida de referencia del ejemplo de demostracion: 124 fotogramas a 704 x 384 y 24 fps, mas audio estereo a 32 kHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DragAV | Adaptador de control de movimiento sobre MiniMax-H3 | No disponible | No disponible | No disponible | Hugging Face (0 descargas) |
-| MiniMax-H3 (modelo base) | Modelo de generacion audiovisual | No disponible | No disponible | No disponible | Hugging Face (MiniMaxAI) |
-| Alternativas de generacion audio-video con control de movimiento | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada; los datos del modelo base MiniMax-H3 no se detallan en la model card, por lo que no es posible establecer una comparativa cuantitativa.
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con otros adaptadores o modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DragAV (guangzhaoli) | no disponible | no disponible | no disponible | no disponible | repositorio publico en Hugging Face, 74 descargas, 4 likes |
+| Alternativas de generacion conjunta audio-video | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere los pesos FL2VA de MiniMax-H3 y el codigo de inferencia del repositorio de GitHub; sin ellos el checkpoint no es utilizable.
-- Licencia no declarada: no se especifica la licencia del adaptador, por lo que el uso comercial queda sin cobertura legal clara. Ademas, habria que verificar la licencia del modelo base MiniMax-H3.
-- Documentacion minima: la model card no incluye arquitectura, datos de entrenamiento, benchmarks ni limitaciones conocidas.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de calidad o estabilidad.
-- Riesgo de sesgos y alucinacion: no evaluado ni documentado; en modelos generativos de video y audio existe riesgo de artefactos visuales, desincronizacion audiovisual y contenido no fiel a la condicion de movimiento.
-- Idiomas: no disponibles; no se puede asumir soporte multilingue en el audio generado.
-- Fecha de creacion futura en los metadatos (2026-12-21): conviene verificar la integridad del repositorio y los hashes (`SHA256SUMS`) antes de usarlo en produccion.
+- La licencia no esta disponible en la informacion proporcionada; debe verificarse antes de cualquier uso comercial.
+- No se declaran los idiomas soportados, por lo que no se puede garantizar el comportamiento del control textual en castellano ni en otros idiomas.
+- El modelo es un adaptador: no funciona de forma autonoma y exige descargar y colocar la particion FL2VA de MiniMax-H3 en la ruta `weights/MiniMax-H3/FL2VA/`. La licencia y las condiciones del modelo base pueden restringir adicionalmente el uso.
+- Riesgo de alucinacion en el texto descriptivo y de incoherencias entre el audio generado y la fisica del movimiento; no se han publicado metricas que cuantifiquen este riesgo.
+- La fidelidad del control depende de la calidad de las trayectorias de puntos: la model card no documenta tolerancias ni casos de fallo.
+- No se publican benchmarks, por lo que no hay evidencia cuantitativa de rendimiento frente a otros metodos.
+- El numero de descargas (74) y de likes (4) es bajo, lo que indica un uso y una validacion en comunidad reducidos.
+- Es necesario verificar la integridad del checkpoint con `SHA256SUMS` antes de la inferencia, segun indica la propia documentacion.
+- No se documentan sesgos conocidos ni restricciones de contenido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/guangzhaoli/DragAV
-- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Codigo de inferencia (GitHub): https://github.com/guangzhaoli/DragAV
+- Repositorio en Hugging Face: https://huggingface.co/guangzhaoli/DragAV
+- Paper en arXiv: https://arxiv.org/abs/2612.34078
+- Version del paper en Hugging Face: https://huggingface.co/papers/2612.34078
+- Repositorio de codigo en GitHub: https://github.com/guangzhaoli/DragAV
 - Pagina del proyecto: https://drag-av.github.io/
+- Vista de arquitectura: https://drag-av.github.io/#method
+- Video del metodo: https://drag-av.github.io/#film
+- Ejemplos de salida con audio: https://drag-av.github.io/#examples
+- Ejemplos de entrada en GitHub: https://github.com/guangzhaoli/DragAV/tree/main/examples/demo
+- Dataset DragAV-500K: https://huggingface.co/datasets/guangzhaoli/DragAV-500K
+- DragAV-Bench: https://huggingface.co/datasets/guangzhaoli/DragAV-500K/tree/main/bench
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3

@@ -2,109 +2,119 @@
 
 ## Resumen
 
-Sprout es una suite de tres modelos de lenguaje base densos de 853 millones de parametros, desarrollada por Standard Logits como "organismos de interpretabilidad". El objetivo del proyecto no es competir en benchmarks generales, sino ofrecer modelos con inicializacion emparejada: las tres variantes (GA, DGA y TGA) comparten arquitectura, numero de parametros, inicializacion y orden exacto de los datos de entrenamiento sobre DCLM (`HuggingFaceFW/dclm_100BT-shuffled`), diferenciandose unicamente en como se aplican compuertas (gates) a las capas de atencion agrupada global (GQA). Esto permite aislar cientificamente el efecto de cada esquema de gating sobre la interpretabilidad mecanicista.
+Sprout es una suite de tres modelos de lenguaje base densos de 853 millones de parámetros, de inicialización emparejada, desarrollada por Standard Logits como "organismos de interpretabilidad". Los tres comparten arquitectura, recuento de parámetros, inicialización y orden de datos de entrenamiento sobre DCLM (`HuggingFaceFW/dclm_100BT-shuffled`), y difieren únicamente en cómo se aplican las compuertas a sus capas de atención global GQA: GA (compuerta de salida), DGA (compuerta de salida más `SiLU(K)` antes de RMSNorm) y TGA (compuerta de salida más `SiLU(Q)` y `SiLU(K)` antes de RMSNorm).
 
-La arquitectura es hibrida: 12 capas de Gated DeltaNet (GDN, una variante de recurrencia lineal estilo state-space) combinadas con 4 capas globales de GQA sin codificacion posicional (NoPE), entrenadas con un contexto de 4.096 tokens. Es relevante para investigadores de interpretabilidad mecanicista porque esta disenado para estudiar "bases privilegiadas": la alineacion de las direcciones de caracteristicas con los ejes de las matrices de pesos, algo que el gating selectivo de Q y K induce de forma controlada.
+La arquitectura es un híbrido de 16 capas con anchura `d_model` de 1536, organizado en cuatro celdas de 4 capas que combinan 12 capas de Gated DeltaNet (GDN) con 4 capas de GQA global sin codificación posicional (NoPE) en las posiciones L3, L7, L11 y L15. El objetivo es de interpretabilidad mecanicista: estudiar cómo la compuerta selectiva de `Q` y `K` alinea el espacio QK de GQA con su base de coordenadas sin degradar la pérdida de validación ni la precisión downstream.
 
-Existen tres variantes: Sprout GA (gated attention solo en salida), Sprout DGA (ademas SiLU(K) antes de RMSNorm) y Sprout TGA (ademas SiLU(Q)). Se publican checkpoints a dos horizontes de entrenamiento (17,5B y 35,1B tokens) junto con telemetria completa de entrenamiento y evaluaciones por documento. La licencia es CC-BY-SA-4.0 y el repositorio ocupa 60,5 GB.
+La relevancia actual reside en que demuestra que es posible obtener "bases privilegiadas" nítidas en el espacio QK de atención mediante un cambio arquitectónico mínimo y sin coste apreciable en rendimiento. Los tres modelos se publican con telemetría completa de entrenamiento y evaluación, checkpoints intermedios y registros de log-probabilidades por documento bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrido denso: 12 capas Gated DeltaNet (GDN) + 4 capas globales GQA NoPE (L3, L7, L11, L15), 16 capas de profundidad |
-| Parametros totales | 853.118.480 |
-| Parametros activos | no disponible (modelo denso: todos los parametros activos) |
-| Longitud de contexto | 4.096 tokens (contexto de entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | Checkpoints PyTorch (.pt), en directorios `sprout-ga/`, `sprout-dga/` y `sprout-tga/` |
+| Arquitectura | Híbrida transformer recurrente: 12 capas Gated DeltaNet (GDN) + 4 capas GQA global NoPE (L3, L7, L11, L15), 16 capas totales, ancho `d_model` 1536, 4 celdas de 4 capas |
+| Parametros totales | 853.118.480 (densos, todos activos) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (contexto de entrenamiento) |
+| Tipos de cuantizacion | No disponible en la información proporcionada |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | MIT |
+| Formato de pesos | Checkpoints PyTorch (`.pt`) en los directorios `sprout-ga/`, `sprout-dga/`, `sprout-tga/`; safetensors no confirmado |
+| Dimension de GDN | 16 cabezas × 128 dim de cabeza, convolución corta de anchura 4 |
+| Dimension de GQA | 8 cabezas Q, 4 cabezas KV, 256 dim de cabeza, QK RMSNorm, compuerta de salida |
+| FFN | SwiGLU denso, anchura oculta 6656 |
+| Embeddings | GPT-NeoX no atados, vocabulario 50304 |
+| Datos de entrenamiento | `HuggingFaceFW/dclm_100BT-shuffled`, mismo orden de documentos en las tres variantes |
+| Checkpoints | 25× (17.5B tokens, `step=16,731`) y 50× (35.1B tokens, `step=28,370`), además de frontera pre-decay `step=12548` |
+| Tamano del repositorio | 72,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura consta de 16 capas de anchura 1.536 (d_model), organizadas en cuatro celdas de 4 capas. De ellas, 12 son Gated DeltaNet con 16 cabezas de 128 dimensiones y convolucion corta de anchura 4, y 4 son capas globales de GQA en las posiciones L3, L7, L11 y L15, con 8 cabezas Q y 4 cabezas KV de 256 dimensiones, sin RoPE (NoPE), QK RMSNorm y compuerta de salida. Las FFN son SwiGLU densas de anchura oculta 6.656. Los embeddings GPT-NeoX y la cabeza de unembedding no estan atados (untied), con un vocabulario de 50.304 tokens. La novedad central es el esquema de gating de las capas GQA: GA aplica una compuerta de salida via `sigmoid(gate)`; DGA anade `SiLU(K)` antes del RMSNorm; TGA anade ademas `SiLU(Q)`.
+Sprout es un modelo denso híbrido de 16 capas y `d_model` 1536, estructurado en cuatro celdas de 4 capas. Cada celda combina capas recurrentes de Gated DeltaNet (12 en total, con 16 cabezas de dimensión 128 y una convolución corta de anchura 4) con una capa de atención global GQA sin codificación posicional (NoPE) en las posiciones L3, L7, L11 y L15. Las capas GQA usan 8 cabezas Q y 4 cabezas KV de dimensión 256, con QK RMSNorm y compuerta de salida. El FFN es un SwiGLU denso de anchura oculta 6656 y los embeddings GPT-NeoX están desatados (vocabulario de 50304 entradas).
 
-El entrenamiento se realizo sobre el dataset `HuggingFaceFW/dclm_100BT-shuffled`, manteniendo exactamente el mismo orden de documentos en las tres variantes para garantizar comparabilidad emparejada. Hay dos horizontes publicados: 25x (17,5B tokens, step=16.731) y 50x (35,1B tokens, step=28.370), con checkpoints de frontera pre-decay (steps 12.548 y 21.278) pensados para continuaciones exactas del entrenamiento. En el horizonte de 50x, las variantes GA y DGA estan completas y TGA seguia en entrenamiento en el momento de la ultima actualizacion. Los hallazgos clave de interpretabilidad: el gating de K y Q alinea selectivamente el espacio QK de la GQA con su base de coordenadas (curtosis mediana de K hasta 3,26 y de Q hasta 6,82 en TGA, frente a ~0 en GA) sin degradar la perdida de validacion ni la precision downstream, y produce pares de caracteristicas Q↔K directamente emparejados en canales compartidos de cabeza.
+Las tres variantes comparten inicialización y orden de documentos sobre `HuggingFaceFW/dclm_100BT-shuffled`, difiriendo solo en la compuerta de las capas GQA: GA aplica únicamente compuerta de salida; DGA añade `SiLU(K)` antes de RMSNorm; y TGA añade `SiLU(Q)` y `SiLU(K)` antes de RMSNorm. El entrenamiento cubre dos horizontes documentados: 25× (17,5B tokens, `step=16,731`) y 50× (35,1B tokens, `step=28,370`), con checkpoints de frontera pre-decay en `step=12548` para continuación exacta. No se documentan fases de RLHF ni DPO; se trata de modelos base de preentrenamiento.
+
+La innovación técnica principal es la alineación de base del espacio QK. En las tres variantes, las familias de unidades no GQA muestran bases privilegiadas fuertes (0,0 % de unidades muertas en 24 documentos de validación retenidos, 6144 tokens): curtosis mediana de 35–317 en neuronas MLP, 11–54 en GDN OV, 3,3–5,1 en GDN QK y 9–30 en GQA OV, frente a controles de rotación ortogonal aleatoria. Al compuertar `Q` y `K`, TGA obtiene curtosis medianas de hasta 6,82 en `Q` (capa L3) y reduce el desalineamiento rotacional, elevando `top5_dot` del 13–19 % de GA hasta el 19,6–39,5 % de TGA, todo ello sin degradar la pérdida de validación.
 
 ## Capacidades
 
-- Generacion de texto en ingles como modelo base preentrenado (pipeline text-generation)
-- Arquitectura hibrida GDN + GQA con contexto de 4.096 tokens, eficiente en secuencias largas gracias a las capas de recurrencia lineal
-- Tres variantes emparejadas para experimentos controlados de interpretabilidad mecanicista
-- Bases privilegiadas fuertes en neuronas MLP (curtosis mediana 35-317), GDN OV (11-54), GDN QK (3,3-5,1) y GQA OV (9-30), con 0,0% de unidades muertas en 24 documentos de validacion
-- Almacenamiento de log-probabilidades y predicciones por documento para comparaciones emparejadas exactas
-- Telemetria completa de entrenamiento y validacion paso a paso en los logs del repositorio
-- Checkpoints de frontera pre-decay para retomar el entrenamiento de forma exacta
-
-No hay soporte documentado de tool calling, agentes, modos de razonamiento, vision ni audio: se trata de un modelo base sin ajuste por instrucciones ni RLHF/DPO documentados.
+- Generación de texto autoregresiva en inglés con ventana de 4096 tokens.
+- Modelo base de preentrenamiento: no incluye ajuste por instrucciones ni modo conversacional.
+- Razonamiento de sentido común y comprensión lectora de múltiples opciones: evaluado en HellaSwag, PIQA, ARC-E, ARC-C, Winogrande, BoolQ, OBQA, SciQ y LAMBADA.
+- Capacidades de interpretabilidad mecanicista: bases privilegiadas en MLP, GDN y GQA, con métricas publicadas de curtosis y `top5_dot` por capa.
+- Pares de características Q↔K directamente emparejados en canales de cabeza compartidos en la variante TGA.
+- Sin soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Multilingüe: no disponible; solo inglés declarado.
 
 ## Casos de uso
 
-- Investigacion de bases privilegiadas: el modelo esta diseñado para estudiar por que ciertas familias de unidades (MLP, OV, QK) desarrollan ejes alineados, permitiendo comparar GA, DGA y TGA con inicializacion y datos identicos.
-- Estudio del efecto del gating en atencion: se puede analizar como `SiLU(K)` y `SiLU(Q)` rompen la simetria rotacional del espacio QK de la GQA sin penalizar la perdida de validacion.
-- Experimentos de ablacion emparejada: los registros JSON por documento permiten contrastes estadisticos exactos entre variantes sobre las mismas predicciones.
-- Investigacion de arquitecturas hibridas GDN + atencion global: util como punto de partida pequeno y barato para estudiar mezclas de recurrencia lineal y atencion completa.
-- Continuacion de preentrenamiento: los checkpoints pre-decay permiten retomar el entrenamiento desde pasos exactos para horizontes mayores.
-- Reproduccion de evaluaciones downstream: las telemetrias y registros por documento permiten replicar las nueve tareas evaluadas (HellaSwag, PIQA, ARC, Winogrande, BoolQ, OBQA, SciQ, LAMBADA) de forma determinista.
-- Desarrollo de metodos de interpretabilidad en escalas accesibles: con 853M de parametros, es viable iterar tecnicas de sparse autoencoders o analisis de circuitos en hardware de consumo.
+- Investigación en interpretabilidad mecanicista: comparar las tres variantes de compuerta (GA, DGA, TGA) usando los registros de log-probabilidades por documento y las métricas de curtosis para estudiar cómo se forman las bases privilegiadas en capas de atención.
+- Estudios controlados de ablación arquitectónica: al compartir inicialización, recuento de parámetros y orden de datos, las diferencias observadas pueden atribuirse únicamente al esquema de compuerta, lo que permite aislar el efecto de `SiLU(Q)` y `SiLU(K)`.
+- Análisis de circuitos y características en GQA: TGA ofrece pares Q↔K emparejados en canales de cabeza compartidos, lo que facilita proyectos de localización causal y edición de características.
+- Base para experimentos de alineación de base: el modelo sirve como sustrato para probar si las bases privilegiadas mejoran técnicas de diccionario disperso, SAE o visualización de neuronas.
+- Docencia e investigación reproducible: los checkpoints intermedios y la telemetría completa permiten reproducir curvas de entrenamiento y evaluar técnicas de interpretabilidad sin coste de entrenamiento.
+- Referencia para el diseño de arquitecturas híbridas recurrentes-atención: el 25 % de capas GQA global con NoPE y el 75 % de GDN constituyen un punto de partida con datos públicos de rendimiento downstream.
+- Benchmarking interno de pipeline: los registros `figures/downstream-*/standard.{16731,28370}.json` permiten construir comparativas emparejadas de modelos pequeños sin volver a ejecutar evaluaciones.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones zero-shot downstream (acc_norm donde aplica, acc en caso contrario). Nueve tareas de promedio:
+Evaluación zero-shot (`acc_norm` cuando aplica, `acc` en caso contrario; se incluye también `ppl` en LAMBADA).
 
-### 25x (17,5B tokens, step=16.731)
+### Horizonte 25× (17,5B tokens, `step=16,731`)
 
-| Modelo | Val loss | HellaSwag | PIQA | ARC-E | ARC-C | Winogrande | BoolQ | OBQA | SciQ | LAMBADA (acc/ppl) | Media 9 tareas |
+| Modelo | Val loss | HellaSwag | PIQA | ARC-E | ARC-C | Winogrande | BoolQ | OBQA | SciQ | LAMBADA (acc / ppl) | Media 9 tareas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sprout GA | 2,679 | 50,0 | 70,3 | 55,2 | 27,4 | 56,9 | 57,4 | 35,0 | 79,2 | 55,8 / 7,86 | 54,1% |
-| Sprout DGA | 2,679 | 50,8 | 71,5 | 53,9 | 27,6 | 53,4 | 52,3 | 34,2 | 78,3 | 56,1 / 7,96 | 53,1% |
-| Sprout TGA | 2,680 | 50,4 | 70,7 | 56,3 | 27,7 | 56,1 | 57,3 | 34,4 | 80,7 | 54,9 / 8,12 | 54,3% |
+| Sprout GA | 2,679 | 50,0 | 70,3 | 55,2 | 27,4 | 56,9 | 57,4 | 35,0 | 79,2 | 55,8 / 7,86 | 54,1 % |
+| Sprout DGA | 2,679 | 50,8 | 71,5 | 53,9 | 27,6 | 53,4 | 52,3 | 34,2 | 78,3 | 56,1 / 7,96 | 53,1 % |
+| Sprout TGA | 2,680 | 50,4 | 70,7 | 56,3 | 27,7 | 56,1 | 57,3 | 34,4 | 80,7 | 54,9 / 8,12 | 54,3 % |
 
-### 50x (35,1B tokens, step=28.370)
+### Horizonte 50× (35,1B tokens, `step=28,370`)
 
-| Modelo | Val loss | HellaSwag | PIQA | ARC-E | ARC-C | Winogrande | BoolQ | OBQA | SciQ | LAMBADA (acc/ppl) | Media 9 tareas |
+| Modelo | Val loss | HellaSwag | PIQA | ARC-E | ARC-C | Winogrande | BoolQ | OBQA | SciQ | LAMBADA (acc / ppl) | Media 9 tareas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sprout GA | 2,597 | 55,5 | 72,7 | 58,2 | 29,7 | 57,2 | 59,0 | 36,0 | 82,3 | 59,6 / 6,66 | 56,7% |
-| Sprout DGA | 2,595 | 55,9 | 72,6 | 59,3 | 30,6 | 59,7 | 62,5 | 34,8 | 83,5 | 58,8 / 6,76 | 57,5% |
+| Sprout GA | 2,597 | 55,5 | 72,7 | 58,2 | 29,7 | 57,2 | 59,0 | 36,0 | 82,3 | 59,6 / 6,66 | 56,7 % |
+| Sprout DGA | 2,595 | 55,9 | 72,6 | 59,3 | 30,6 | 59,7 | 62,5 | 34,8 | 83,5 | 58,8 / 6,76 | 57,5 % |
+| Sprout TGA | 2,596 | 55,0 | 72,5 | 58,9 | 29,3 | 59,4 | 59,1 | 35,8 | 83,2 | 58,3 / 6,84 | 56,8 % |
 
-La comparacion emparejada DGA − GA en las 9 tareas a 50x arroja +0,41 ± 0,20 pp (pooled por varianza inversa, z = +2,0), con 6/9 tareas positivas. No hay comparacion con modelos ajenos a la suite publicada en la informacion disponible.
+Diferencias emparejadas con varianza inversa combinada en las 9 tareas a 50×: DGA − GA `+0,41 ± 0,20 pp` (`z = +2,0`, 6/9 positivas); TGA − GA `-0,33 ± 0,20 pp` (`z = -1,7`, 4/9 positivas); TGA − DGA `-0,76 ± 0,20 pp` (`z = -3,8`, 1/9 positivas).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 1,7-2 GB en fp16/bf16 para 853M de parametros; menos de 1 GB con cuantizacion a 8 bits (aunque no hay cuantizaciones publicadas)
-- Consumer GPU: sobrado en una RTX 3060 de 12 GB, RTX 4060 o superior; incluso GPUs de 8 GB son suficientes para inferencia
-- GPU recomendadas para investigacion (analisis de activaciones, extraccion de neuronas): RTX 3090/4090 con 24 GB son adecuadas; no se requiere A100 ni H100
-- Formato de pesos: checkpoints PyTorch (.pt); no hay conversiones GGUF ni safetensors documentadas, por lo que llama.cpp y Ollama no estan soportados de forma nativa
-- Despliegue: PyTorch directo; no hay adaptadores de vLLM, TGI ni HF Transformers confirmados en la informacion disponible
-- Latencia y throughput: no disponibles en la documentacion
+- VRAM estimada para inferencia en precisión FP16/BF16: aproximadamente 1,7 GB solo para pesos (853M × 2 bytes), más caché KV y activaciones; la cifra exacta no está publicada.
+- En cuantización de 8 bits cabría en torno a 0,9 GB de pesos; en 4 bits, en torno a 0,45 GB. No se documentan formatos de cuantización disponibles en la información proporcionada.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU con al menos 4–8 GB de VRAM en FP16 debería poder ejecutar inferencia de un solo lote.
+- Cabe en GPU de consumo (RTX 3060, RTX 4060, RTX 4090) con margen amplio para secuencias de hasta 4096 tokens, aunque la viabilidad exacta depende de la longitud de contexto y del soporte de las capas Gated DeltaNet.
+- Opciones de despliegue: los checkpoints son PyTorch (`.pt`); no hay confirmación de soporte en vLLM, llama.cpp, Ollama o TGI, y la arquitectura híbrida GDN/GQA requeriría implementaciones específicas.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Contexto | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| Sprout (GA/DGA/TGA) | 853M | Hibrido GDN + GQA NoPE | 4.096 | CC-BY-SA-4.0 | Interpretabilidad mecanicista, variantes emparejadas |
-| Pythia-1B (EleutherAI) | ~1B | Transformer denso | 2.048 | Apache 2.0 | Suite de checkpoints para estudio de training dynamics |
-| OLMo-1B (AI2) | ~1,2B | Transformer denso | 2.048 | Apache 2.0 | Modelo totalmente abierto (datos, codigo y pesos) |
+| Sprout GA/DGA/TGA | 853M (denso) | 4096 | MIT | Checkpoints PyTorch públicos en HF | Media 9 tareas 56,7–57,5 % a 50× |
+| Qwen2.5-0.5B | 494M (denso) | 32.768 | Apache 2.0 | HF, vLLM, llama.cpp, Ollama | No comparable en la información disponible |
+| Gemma 2 2B | 2.600M (denso) | 8192 | Gemma Terms of Use | HF, vLLM, Ollama | No comparable en la información disponible |
+| SmolLM2-1.7B | 1.700M (denso) | 8192 | Apache 2.0 | HF, llama.cpp, Ollama | No comparable en la información disponible |
 
-Sprout se distingue por su diseno experimental de inicializacion emparejada y por combinar Gated DeltaNet con atencion global, mientras que Pythia y OLMo son Transformers convencionales orientados a reproducibilidad general. Numeros de benchmarks de las alternativas no disponibles en la informacion proporcionada.
+No se han publicado comparaciones directas con modelos de la misma categoría en la información disponible. La comparativa de los tres modelos Sprout entre sí se detalla en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alinear: no ha pasado por SFT, RLHF ni DPO documentados, por lo que generara texto crudo y puede producir contenido ofensivo o incorrecto
-- Entrenado exclusivamente en ingles: rendimiento indefinido en castellano y otros idiomas
-- Contexto de entrenamiento limitado a 4.096 tokens; no hay evidencia de extrapolacion mas alla
-- Los pesos se publican bajo CC-BY-SA-4.0, una licencia copyleft: cualquier obra derivada debe compartirse bajo la misma licencia con atribucion, lo que puede no encajar en usos comerciales cerrados
-- DCLM es un dataset web filtrado: hereda sesgos de contenido de internet (genero, ideologia, etc.)
-- Riesgo de alucinacion tipico de modelos base: el modelo no distingue verdad de verosimilitud estadistica
-- Sprout TGA no estaba completo en el horizonte de 50x en la ultima actualizacion del repositorio
-- Formato de pesos en .pt sin conversiones estandar (GGUF/safetensors), lo que dificulta el despliegue con el ecosistema habitual de inferencia
-- Proyecto de investigacion con 0 descargas: carece de comunidad, soporte y pruebas de estabilidad en produccion
+- Modelo base de preentrenamiento: no está ajustado para instrucciones ni diálogo; las respuestas directamente a preguntas serán completaciones de texto, no asistentes.
+- Solo inglés declarado: el rendimiento en otros idiomas, incluido el castellano, no está evaluado ni soportado oficialmente.
+- Ventana de contexto de 4096 tokens, corta en comparación con modelos contemporáneos de 32K o más.
+- Riesgo de alucinación típico de un modelo de 853M y 35B tokens de entrenamiento, sin fase de alineación documentada (sin RLHF/DPO).
+- Sesgos: no se documentan análisis de sesgo ni de toxicidad; el dataset DCLM es web filtrado y puede arrastrar sesgos de su fuente.
+- La utilidad principal es de investigación en interpretabilidad, no de producción: los tres modelos están pensados como organismos de estudio y no como productos.
+- Licencia MIT: permite uso comercial sin restricciones relevantes, pero el autor no declara garantías ni soporte.
+- Formato de pesos no confirmado como safetensors y arquitectura híbrida con Gated DeltaNet: el despliegue se complica en toolchains estándar que solo soportan transformers clásicos.
+- La compuerta de salida y la compuerta de `Q`/`K` requieren implementación fiel para reproducir resultados; no se documenta si existe una rama `Transformers` oficial.
+- Los números de benchmarks corresponden a checkpoints concretos (25× y 50×); el rendimiento en los checkpoints pre-decay no está tabulado.
 
 ## Enlaces
 
-- Model card principal: https://huggingface.co/stdlogits/sprout
-- Variantes: `sprout-ga/`, `sprout-dga/` y `sprout-tga/` dentro del repositorio anterior
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/dclm_100BT-shuffled
-- Autor: https://huggingface.co/stdlogits
-- Paper, blog y demos: no disponibles en la informacion proporcionada
+- Hugging Face: https://huggingface.co/stdlogits/sprout
+- Dataset: https://huggingface.co/datasets/HuggingFaceFW/dclm_100BT-shuffled
+- Directorios de variantes: `sprout-ga/`, `sprout-dga/`, `sprout-tga/` dentro del repositorio de Hugging Face
+- Registros de evaluación: `figures/downstream-*/standard.{16731,28370}.json`
+- Paper, blog y repositorio adicionales: no disponibles en la información proporcionada.

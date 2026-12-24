@@ -2,46 +2,52 @@
 
 ## Resumen
 
-h2-cup15-mi-only es un fine-tuning de Cosmos3-Nano, un modelo de generacion de video orientado a robotica desarrollado por KongkongLiu y publicado en Hugging Face. El modelo emplea condicionamiento sincronizado de tipo Motion-image (MI) con los tokens de accion y la prediccion de accion desactivados, lo que lo convierte en una variante especializada en generacion de video condicionada por movimiento sin control explicito por acciones. El repositorio incluye dos checkpoints de inferencia (step-10000 y step-20000) del mismo entrenamiento, ambos en precision BF16.
+H2 Cup 15 Hz es un conjunto de checkpoints de ajuste fino de Cosmos3-Nano, un modelo de generacion de video condicionado por MotionImage orientado a robotica. Lo publica el usuario KongkongLiu en Hugging Face dentro de la libreria `cosmos`, y el repositorio ocupa 146,6 GB. El modelo resuelve la generacion de trayectorias visuales y acciones a partir de imagenes de movimiento sincronizadas, un problema tipico de planificacion motriz en manipulacion robotica.
 
-El modelo se distribuye como pesos sharded en formato safetensors con el layout de claves `model.net.*` propio de Cosmos, e incluye la proyeccion `motion2llm` entrenada. El repositorio pesa 60,6 GB e incluye unicamente pesos e inferencia configurada; el VAE, los assets del tokenizer, los datos de entrenamiento y los estados de optimizador no estan incluidos. Es relevante ahora porque muestra un caso concreto de adaptacion de un modelo de generacion de video de proposito general (Cosmos3-Nano) a un dominio robotico especifico (H2 Cup a 15 Hz) mediante condicionamiento Motion-image.
+La model card describe tres familias de checkpoints: single-action (pasos 10.000 y 20.000, con tokens de accion y prediccion deshabilitados), multi-action sin memoria (`h2_cup_multi_nomem_20261218`) y una variante Joint4 con memoria KV por capas (`h2_cup_multi_joint4_a1r1_20261220`). Todos parten de la misma rama `net.*` en FP32 exportada a BF16 en safetensors troceados, con 806 tensores (807 en Joint4).
+
+Es relevante ahora porque el autor libera pesos de inferencia verificados tensor a tensor contra el casteo FP32, pero advierte que las exportaciones BF16 no se han evaluado en un nuevo rollout y que el repositorio solo contiene pesos y configuracion de inferencia: el VAE, los assets del tokenizer, los datos de entrenamiento y los estados del optimizador estan excluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cosmos3-Nano (transformer de generacion de video con condicionamiento Motion-image); detalles internos no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | Cosmos3-Nano, modelo de generacion de video condicionado por MotionImage con proyeccion `motion2llm`; variante Joint4 con memoria KV por capas y latentes conjuntos |
+| Parametros totales | no disponible (806 tensores por checkpoint en single-action y multi-action sin memoria; 807 en Joint4) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos exportados); no se documentan otras cuantizaciones |
+| Longitud de contexto | no disponible (se menciona un ancla, un frame reciente, ocho gist tokens y cuatro latentes conjuntos en Joint4) |
+| Tipos de cuantizacion | Peso exportado en BF16; no se documentan cuantizaciones adicionales |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (sharded, 806 tensores, layout `model.net.*`) |
+| Formato de pesos | safetensors troceados con layout `model.net.*`, indice de shards y sumas SHA256 |
+| Frecuencia de generacion | 15 Hz (condicionamiento MotionImage en los runs multi-action) |
+| Paso de entrenamiento | 10.000 y 20.000 pasos segun checkpoint |
+| Tamanio del repositorio | 146,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Cosmos3-Nano con condicionamiento sincronizado Motion-image y con los tokens de accion y la prediccion de accion desactivados. La proyeccion `motion2llm` esta entrenada y forma parte de los pesos incluidos. El checkpoint original de evaluacion usaba checkpoints nativos DCP; la exportacion a safetensors convierte cada tensor de FP32 a BF16 y verifica los valores guardados frente a esa conversion.
+El modelo es un ajuste fino de Cosmos3-Nano sobre la rama regular `net.*`, pensado para inferencia autoregresiva completa segun la model card. En los checkpoints single-action se emplea condicionamiento Motion-image sincronizado con tokens de accion y prediccion de accion deshabilitados; en los runs multi-action se usa condicionamiento MotionImage a 15 Hz. Todos los checkpoints incluyen la proyeccion entrenada `motion2llm`.
 
-Se publican dos checkpoints del mismo run de entrenamiento: step-10000 y step-20000, ambos procedentes de la rama "Regular network" (no EMA) en BF16. La configuracion refleja un setup de evaluacion de ocho rangos, y el cargador recomendado es `Cosmos3OmniModel.from_pretrained_dcp` del framework Cosmos con soporte Motion-image. No se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Los archivos exportados no han sido evaluados en un nuevo rollout, segun la model card.
+La variante Joint4 anade memoria KV por capas con una implementacion concreta (`h2-memory-joint4`): un frame ancla, un frame reciente, ocho gist tokens y cuatro latentes conjuntos, materializados en el tensor `model.net.layer_kv_gist_queries`. El proceso de exportacion convierte cada tensor FP32 a BF16 y verifica los valores guardados frente al casteo; los rollouts originales se ejecutaron sobre checkpoints nativos DCP, no sobre las exportaciones BF16. No se documentan el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video condicionada por Motion-image (condicionamiento sincronizado de movimiento e imagen).
-- Inferencia en modo MI-only: tokens de accion y prediccion de accion desactivados.
-- Proyeccion `motion2llm` entrenada para mapear movimiento a representaciones LLM.
-- Compatibilidad con el framework Cosmos y el cargador `Cosmos3OmniModel.from_pretrained_dcp`.
-- Uso previsto en robotica (pipeline `robotics`), con aplicaciones de generacion de video en dominios de manipulacion o tareas fisicas.
-- Soporte de tool calling, agentes, razonamiento multilingue o thinking mode: no disponible.
+- Generacion de video condicionada por imagen de movimiento sincronizada.
+- Generacion multi-accion a 15 Hz cuando se usan los checkpoints `h2_cup_multi_nomem_20261218` o `h2_cup_multi_joint4_a1r1_20261220`.
+- Prediccion de trayectorias robotica: el pipeline declarado en Hugging Face es `robotics`.
+- Modo single-action con tokens de accion y prediccion de accion desactivados para tareas de generacion puramente visual.
+- Memoria KV por capas en la variante Joint4 para conservar contexto temporal (ancla, frame reciente, gist tokens y latentes conjuntos).
+- Integracion con el framework Cosmos mediante el cargador `Cosmos3OmniModel.from_pretrained_dcp`.
+- No se documentan capacidades de tool calling, agentes, razonamiento textual ni audio.
 
 ## Casos de uso
 
-- Generacion de video robotico condicionado por movimiento: el modelo permite sintetizar secuencias de video a partir de condiciones Motion-image sincronizadas, util para aumentar datos de entrenamiento en tareas de manipulacion donde se conoce la trayectoria pero no la observacion visual.
-- Simulacion y planificacion visual en robotica: integrado en el framework Cosmos, puede emplearse para previsualizar resultados de politicas antes de ejecutarlas en hardware real, reduciendo el coste de rollouts fisicos.
-- Evaluacion de politicas de control en modo MI-only: al desactivar tokens y prediccion de accion, el modelo actua como generador de video condicionado, util para comparar trayectorias de movimiento sin que el modelo prediga acciones.
-- Aumento de datos para entrenamiento de politicas: los videos generados a 15 Hz pueden servir como datos sinteticos para entrenar o ajustar modelos de control en el dominio H2 Cup.
-- Investigacion en condicionamiento multimodal movimiento-imagen: la proyeccion `motion2llm` entrenada permite estudiar como se alinean representaciones de movimiento con representaciones de lenguaje en modelos de generacion de video.
-- Benchmarking de fine-tunings de Cosmos3-Nano: los dos checkpoints (step-10000 y step-20000) permiten comparar el efecto del numero de pasos de entrenamiento en la calidad de generacion, siempre que se ejecute un rollout de evaluacion propio.
+- Generacion de video robotico a 15 Hz: usar los checkpoints multi-action para producir secuencias visuales condicionadas por imagenes de movimiento en pipelines de simulacion y evaluacion de politicas.
+- Planificacion motriz en manipulacion: los checkpoints Joint4 permiten conservar un frame ancla mas un frame reciente, lo que encaja en tareas donde el estado inicial y el ultimo estado observado condicionan la siguiente fase del movimiento.
+- Evaluacion de trayectorias multi-accion: `h2_cup_multi_nomem_20261218` sirve para comparar el efecto de eliminar memoria explicita frente a la variante Joint4 con memoria KV.
+- Investigacion en condicionamiento MotionImage: los checkpoints single-action 10k y 20k permiten estudiar la evolucion del ajuste fino a lo largo del entrenamiento sin interferencia de la prediccion de acciones.
+- Reentrenamiento o destilado interno: los 806 (o 807) tensores en safetensors con layout `model.net.*` facilitan inspeccionar, recortar o recargar subconjuntos de pesos en workflows propios.
+- Banco de pruebas de infraestructura de inferencia Cosmos: el repositorio se puede usar para validar configuraciones de paralelismo, ya que el `config.json` refleja un setup de evaluacion a ocho rangos y admite ajustes de paralelismo segun hardware.
 
 ## Benchmarks y rendimiento
 
@@ -49,35 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo pesa 60,6 GB en BF16 y la configuracion refleja un setup de ocho rangos, lo que sugiere despliegue multi-GPU.
-- GPU recomendadas: no disponibles; por el tamano del repo y el setup de ocho rangos, se requiere un entorno multi-GPU de clase datacenter (A100, H100 o similar).
-- Cabe en consumer GPU: no disponible; el peso del repositorio y la configuracion de ocho rangos hacen improbable la inferencia en una unica GPU de consumo.
-- Opciones de despliegue: framework Cosmos con `Cosmos3OmniModel.from_pretrained_dcp`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
-- Requisitos adicionales: VAE Wan2.2 local (ruta configurada en `model.config.tokenizer.vae_path`) y tokenizer Qwen3-VL-8B-Instruct disponible; hay que aportar ajustes de paralelismo segun el hardware.
+- VRAM estimada para inferencia: no disponible. El peso en BF16 es de aproximadamente 2 bytes por parametro y el repositorio completo ocupa 146,6 GB, pero al no conocerse el numero total de parametros no se puede cerrar una cifra fiable.
+- GPU recomendadas: no disponibles. La configuracion de referencia declara un setup de evaluacion a ocho rangos, lo que sugiere despliegue multi-GPU.
+- GPU consumer: no disponible. Con el tamanio del repositorio, un unico dispositivo consumer no seria el escenario previsto.
+- Opciones de despliegue: framework Cosmos con soporte Motion-image y el cargador `Cosmos3OmniModel.from_pretrained_dcp`; se requiere Wan2.2 VAE local y el tokenizer Qwen3-VL-8B-Instruct.
+- Latencia y throughput: no disponibles.
+- Nota operativa: hay que fijar `model.config.tokenizer.vae_path` en el `config.json` descargado y aportar los ajustes de paralelismo acordes al hardware propio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| h2-cup15-mi-only | no disponible | no disponible | no disponible | no disponible | Hugging Face (repo publico) |
-| Cosmos3-Nano (base) | no disponible | no disponible | no disponible | no disponible | framework Cosmos |
-| Alternativas de generacion de video robotico | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| KongkongLiu/h2-cup15-mi-only | no disponible (806/807 tensores) | no disponible | no disponible | Hugging Face, libreria cosmos |
+| Cosmos3-Nano base | no disponible en esta busqueda | no disponible | no disponible | referenciado en la model card |
+| Alternativas de generacion de video robotica | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que contactar con el autor antes de usarlo en produccion.
-- Los archivos exportados a safetensors no han sido evaluados en un nuevo rollout; el rendimiento real de estos checkpoints no esta verificado.
-- El repositorio solo contiene pesos e inferencia configurada: faltan el VAE, los assets del tokenizer, los datos de entrenamiento, la rama EMA y los estados de optimizador y trainer.
-- La configuracion refleja un setup de evaluacion de ocho rangos; es necesario ajustar el paralelismo al hardware propio.
-- El modelo esta especializado en el dominio H2 Cup a 15 Hz y en modo MI-only; no se debe asumir capacidad general de generacion de video ni de prediccion de acciones.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplicables a modelos generativos de video.
-- Idiomas soportados y capacidades multilingues: no disponibles.
-- El checkpoint step-10000 es anterior y podria ofrecer menor calidad que step-20000; no hay evaluacion comparativa publicada.
+- Las exportaciones BF16 no se han evaluado en un nuevo rollout; los resultados de referencia corresponden a checkpoints DCP nativos.
+- El repositorio contiene solo pesos y configuracion de inferencia: faltan VAE, tokenizer, datos de entrenamiento, rama EMA y estados de optimizador y entrenador.
+- La licencia no esta declarada, por lo que el uso comercial queda sin cobertura clara.
+- La variante Joint4 exige la implementacion concreta `h2-memory-joint4`; cargarla con otra version del framework puede producir resultados incorrectos o errores por el tensor extra `model.net.layer_kv_gist_queries`.
+- Los checkpoints single-action tienen la prediccion de acciones deshabilitada, por lo que no son aptos para tareas que requieran salida de acciones.
+- El repositorio tiene 146,6 GB; la descarga selectiva de un solo checkpoint es recomendable frente a clonar el total.
+- No hay informacion sobre sesgos, idiomas ni comportamiento fuera del dominio robotico de H2 Cup.
+- El ID citado en el README para descarga (`KongkongLiu/h2-cup15-ckpt`) no coincide con el ID del repositorio (`KongkongLiu/h2-cup15-mi-only`); conviene verificar antes de automatizar descargas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KongkongLiu/h2-cup15-mi-only
-- Resultado de busqueda web: https://www.facebook.com/groups/8432377282/posts/10160918615712283/ (no relacionado con el modelo; descartado)
+- Repositorio Hugging Face: https://huggingface.co/KongkongLiu/h2-cup15-mi-only
+- Directorios de checkpoints citados: `step-10000`, `step-20000`, `h2_cup_multi_nomem_20261218/step-10000`, `h2_cup_multi_nomem_20261218/step-20000`, `h2_cup_multi_joint4_a1r1_20261220/step-10000`
+- ID alternativo de descarga citado en la model card: `KongkongLiu/h2-cup15-ckpt` (no verificado)
+- Ayuda `hf download`: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Assets referenciados: Wan2.2 VAE y tokenizer Qwen3-VL-8B-Instruct (no incluidos en el repositorio)

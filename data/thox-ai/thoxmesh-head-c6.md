@@ -2,93 +2,91 @@
 
 ## Resumen
 
-ThoxMesh-Head-C6 es un clasificador tabular de muy pequeno tamano (9.848 bytes en formato int8 TFLite) desarrollado por Thox.ai LLC como parte de su linea de investigacion de modelos pequenos THOX. No es un modelo de lenguaje: se trata de una cabeza de triaje que se ejecuta en el microcontrolador de un nodo de malla (mesh) y, a partir de un vector de 16 caracteristicas de radio y sensores, predice la clase de evento y una serie de ranuras de accion (target, command, argument). Su proposito es decidir que eventos de la malla merecen despertar a un modelo mayor.
+ThoxMesh-Head-C6 es un clasificador tabular de 9.848 bytes en formato int8 TFLite desarrollado por Thox-ai desde cero, sin modelo base externo. Su funcion es la triage de eventos en nodos de malla (mesh) con microcontrolador: a partir de un vector de 16 caracteristicas de radio y sensores predice la clase del evento y una serie de "slots" de accion (objetivo, comando y argumento) que se ensamblan en una linea de accion estructurada.
 
-El modelo se entrena desde cero, sin modelo base externo, y se distribuye como TFLite/LiteRT-Micro con exportacion a array C (`model_data.cc`) para su flasheo directo en firmware. La model card es inusualmente explicita sobre el estado de validacion: la cabeza de eventos supera sus umbrales (precision de evento 0,9979 sobre un conjunto de test sintetico), pero las tres ranuras de accion fallan sus umbrales (command 0,9608, target 0,7843, argument 0,4519), por lo que el autor indica que no debe desplegarse la ruta de accion con estos pesos.
+El modelo esta pensado para ejecutarse en LiteRT-Micro sobre microcontroladores de nodos de malla Matter, Thread y Zigbee, decidiendo que eventos merecen despertar a un modelo mayor. No es un modelo de lenguaje ni un transformer: es un clasificador tabular compacto disenado para despliegue en dispositivo con huella de memoria minima.
 
-Es relevante ahora como ejemplo de modelo de inferencia en el borde (edge) orientado a domotica y redes de malla (Matter, Thread, Zigbee), y como caso de model card que documenta honestamente los fallos de validacion en lugar de ocultarlos. Su utilidad practica queda restringida al triaje de eventos.
+La relevancia actual radica en su enfoque local-first y de bajo consumo, con licencia Apache-2.0. No obstante, la propia model card advierte que solo la cabeza de evento supera los umbrales de calidad; los slots de accion no alcanzan sus gates y no deben usarse en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (clasificador tabular en TFLite; arquitectura de red no detallada en la model card) |
-| Parametros totales | 9.848 bytes en int8 (recuento de parametros no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada fija de vector de 16 caracteristicas) |
+| Arquitectura | Clasificador tabular (no transformer; red neuronal int8 TFLite) |
+| Parametros totales | 9.848 bytes en int8 (tamano del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de 16 caracteristicas, no secuencial) |
 | Tipos de cuantizacion | int8 |
-| Idiomas soportados | Ingles (etiquetas de clase y slots) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | TFLite / LiteRT-Micro, con exportacion a array C (`model_data.cc`) y `meta.json` |
+| Formato de pesos | TFLite / LiteRT-Micro (con exportacion a array C, `model_data.cc`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la topologia interna de la red. Se describe como un clasificador tabular entrenado desde cero por THOX, que toma un vector de 16 caracteristicas de radio y sensores y produce dos salidas: una clase de evento y un conjunto de ranuras de accion enumeradas (target, command, argument). El modelo se empaqueta como TFLite int8 para LiteRT-Micro, con un fichero `meta.json` que define el orden de caracteristicas y clases como fuente de verdad legible por maquina.
+ThoxMesh-Head-C6 es un clasificador tabular entrenado desde cero por Thox.ai LLC, sin modelo base externo. Consume un vector de 16 caracteristicas de radio y sensores y produce dos salidas: la clase del evento y tres slots de accion (target, command y argument). La arquitectura concreta de capas no se detalla en la informacion disponible; lo documentado es el formato de despliegue (int8 TFLite / LiteRT-Micro) y el tamano final (9.848 bytes).
 
-El entrenamiento se realizo sobre datos sinteticos, generados a partir de identificadores publicados de clusters y atributos y de rangos de radio realistas, no sobre capturas de hardware. La model card no especifica numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (no procede en un clasificador de este tipo). El autor advierte que la separacion perfecta observada en las pruebas de wake-up refleja el generador sintetico, no el comportamiento en campo.
+El entrenamiento se realizo con datos sinteticos generados a partir de identificadores de cluster y atributos publicados, junto con rangos de radio realistas, y no a partir de capturas de hardware. No se menciona el uso de RLHF ni DPO, dado que no es un modelo generativo de lenguaje. La evaluacion se realizo sobre un conjunto de test sintetico, por lo que el rendimiento de campo queda sin medir segun la propia model card.
 
 ## Capacidades
 
 - Clasificacion de eventos de malla a partir de un vector de 16 caracteristicas de radio y sensores.
-- Prediccion de ranuras de accion estructuradas (target, command, argument) ensambladas en una linea de accion bien formada.
-- Triaje de eventos: decide que eventos merecen despertar a un modelo mayor.
-- Salida siempre bien formada gracias a la generacion a partir de ranuras enumeradas (bien formada no implica correcta).
-- Inferencia en el propio nodo (on-device) sobre microcontrolador, sin dependencia de red.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles en etiquetas.
-- Capacidades especiales: no dispone de modo de razonamiento, vision ni audio.
+- Prediccion de slots de accion estructurados (target, command, argument) ensamblados en una linea de accion bien formada.
+- Triage de eventos para decidir que eventos merecen despertar a un modelo mayor.
+- Separacion de eventos de tipo motion y sensor_alert con F1 superior a 0,98 en datos sinteticos.
+- No soporta tool calling ni function calling en el sentido de los LLM.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue: no disponible (solo etiqueta de idioma ingles).
 
 ## Casos de uso
 
-- Triaje de eventos en nodos de malla: el modelo clasifica eventos de radio y sensores en el propio microcontrolador y decide si conviene despertar a un modelo mayor, reduciendo el consumo energetico del nodo.
-- Filtrado de eventos en domotica Matter/Thread/Zigbee: al ejecutarse en LiteRT-Micro, permite descartar eventos irrelevantes antes de enviarlos a un concentrador o a la nube.
-- Deteccion de movimiento y alertas de sensor: con F1 de 0,9903 en `motion` y 0,9862 en `sensor_alert`, es adecuado para clasificar estos dos tipos de evento en el borde.
-- Disparo de wake-ups condicionados: la cabeza de eventos puede usarse para activar rutas de procesamiento mas costosas solo cuando el evento lo justifica.
-- Prototipado de firmware local-first: el formato TFLite int8 y la exportacion a array C facilitan integrar el modelo en toolchains de firmware para dispositivos con recursos muy limitados.
-- Clasificacion tabular de bajo coste en dispositivos con 4-12 GB (familia ThoxAir, ThoxMini, ThoxClip, segun la tabla de compatibilidad de la model card).
-- Validacion de pipeline de triaje en laboratorio: util para probar la infraestructura de inferencia en el borde antes de disponer de capturas reales etiquetadas.
+- Triage de eventos en nodos de malla: el modelo clasifica eventos de radio y sensores directamente en el microcontrolador del nodo para decidir si conviene despertar un modelo mayor, reduciendo el consumo energetico.
+- Filtrado de eventos de movimiento y alertas de sensores: con F1 de 0,9903 y 0,9862 respectivamente en el conjunto sintetico, es adecuado para descartar o priorizar eventos antes de su procesamiento posterior.
+- Despliegue en plataformas LiteRT-Micro: al ocupar solo 9.848 bytes y usar int8, se integra en firmwares de nodos con memoria muy limitada, exportandose tambien como array C (`model_data.cc`).
+- Generacion de lineas de accion bien formadas: aunque los slots no superan sus gates, el modelo puede usarse en fase de prototipado para emitir acciones estructuradas que el host valida contra politicas y el roster en vivo.
+- Investigacion en modelos pequenos locales: forma parte de la linea de investigacion de modelos pequenos de THOX, util para estudiar clasificacion tabular en dispositivo y comportamiento en redes de malla.
+- Validacion previa a capturas de campo: permite integrar el flujo de triage con datos sinteticos y comparar posteriormente con capturas etiquetadas de una malla poblada.
+- No esta destinado a actuacion directa: la model card excluye explicitamente el uso de los pesos para actuacion directa ni para decisiones medicas, legales, financieras o de seguridad sin revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados de la tabla de compuertas (gates) de la model card, sobre conjunto de test sintetico:
+Los datos disponibles son los del conjunto de test sintetico y las gates internas del proyecto:
 
-| Metrica | Umbral | Resultado | Estado |
+| Metrica | Umbral (gate) | Resultado | Estado |
 |---|---|---|---|
-| Precision de evento (int8) | >= 0,98 | 0,9979 | Pasa |
-| F1 `motion` | >= 0,97 | 0,9903 | Pasa |
-| F1 `sensor_alert` | >= 0,97 | 0,9862 | Pasa |
-| Precision ranura command | >= 0,97 | 0,9608 | Falla |
-| Precision ranura target | >= 0,95 | 0,7843 | Falla |
-| Precision bucket argument | >= 0,90 | 0,4519 | Falla |
+| Event accuracy (int8) | >= 0,98 | 0,9979 | Pass |
+| `motion` F1 | >= 0,97 | 0,9903 | Pass |
+| `sensor_alert` F1 | >= 0,97 | 0,9862 | Pass |
+| Command-slot accuracy | >= 0,97 | 0,9608 | Fail |
+| Target-slot accuracy | >= 0,95 | 0,7843 | Fail |
+| Argument-bucket accuracy | >= 0,90 | 0,4519 | Fail |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; no aplican a este tipo de modelo.
+No hay benchmarks comparativos con otros modelos publicados en la informacion disponible. Los resultados corresponden a datos sinteticos y no a capturas de hardware.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo ocupa 9.848 bytes en int8 y se ejecuta en microcontrolador.
-- GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en consumer GPU: si, aunque su destino es LiteRT-Micro en microcontrolador.
-- Opciones de despliegue: LiteRT-Micro / TFLite Micro (flasheo con la toolchain de firmware); descarga desde Hugging Face para integracion. No se sirve mediante llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Compatibilidad de dispositivo declarada: ThoxAir 4 GB, ThoxMini 12 GB, ThoxClip 12 GB (tabla de la model card).
+- VRAM estimada para inferencia: practicamente despreciable; el modelo ocupa 9.848 bytes en int8 y esta disenado para microcontroladores, no para GPU.
+- GPU recomendadas: no aplica; el destino es el microcontrolador del nodo de malla.
+- Cabe en consumer GPU: no aplica (no requiere GPU).
+- Opciones de despliegue: LiteRT-Micro / TFLite Micro, flasheado con la cadena de herramientas de firmware; exportacion a array C (`model_data.cc`). No se sirve mediante llama.cpp ni Ollama, y la model card indica que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponible.
+- Plataformas soportadas segun la model card: LiteRT-Micro / TFLite Micro (microcontrolador del nodo de malla) y descarga desde Hugging Face.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (clasificadores tabulares int8 para microcontrolador orientados a triaje de eventos de malla).
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (clasificadores tabulares int8 para triage en microcontroladores en mallas Matter/Thread/Zigbee).
 
 ## Limitaciones y advertencias
 
-- Las ranuras de accion (target y argument) estan por debajo de sus umbrales; el autor indica explicitamente no desplegar la ruta de accion con estos pesos y usar el modelo solo para triaje.
-- El entrenamiento es sobre datos sinteticos; el comportamiento en campo no esta medido. La separacion perfecta en wake-up refleja el generador sintetico.
-- El error restante en target y argument se describe como un problema de definicion de tarea (el vector de entrada no contiene la informacion que esas etiquetas necesitan), no como una carencia de ajuste.
-- El modelo nunca ejecuta acciones por si mismo: emite una linea que el host debe validar contra la politica y el roster en vivo; el firmware debe acotar (clamp) los argumentos predichos independientemente de la prediccion.
-- Sesgos conocidos: no disponibles, aunque el comportamiento refleja la distribucion de datos generada y mezclas de eventos inusuales pueden clasificarse peor.
-- Riesgo de alucinacion: no aplica en el sentido de modelos generativos; el riesgo es de clasificacion incorrecta con salida bien formada.
-- Uso fuera de alcance: actuacion directa, decisiones medicas, legales, financieras o de seguridad critica sin revision humana.
-- Licencia Apache-2.0: permite uso comercial, pero el autor restringe el uso de la ruta de accion por debajo de umbral en la propia model card.
+- Slots de accion por debajo de gate: target (0,7843) y argument (0,4519) no alcanzan los umbrales; la model card indica explicitamente no enviar la ruta de accion con estos pesos y usar solo para triage.
+- Datos de entrenamiento sinteticos: el comportamiento en campo no esta medido y los resultados reflejan el generador, no el rendimiento real.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; la model card senala que el comportamiento refleja la distribucion de los datos generados.
+- Riesgo de alucinacion: no aplica como en un LLM, pero las predicciones de slots pueden ser incorrectas pese a estar bien formadas.
+- Limitaciones de idioma: solo ingles; aun asi, la tarea es de clasificacion tabular, no linguistica.
+- Restricciones de licencia: Apache-2.0, uso comercial permitido segun licencia; el modelo y las adiciones del repositorio estan cubiertos por Apache-2.0.
+- Caveat de integracion: el firmware debe aplicar clamp a los argumentos predichos independientemente de la prediccion, y la cabeza nunca ejecuta una accion por si misma; emite una linea que el host valida contra politicas y el roster en vivo. El `meta.json` es la fuente de verdad legible por maquina para el orden de caracteristicas y clases; no codificar los ordenes a mano.
+- Uso fuera de alcance: no usar para actuacion directa ni para decisiones medicas, legales, financieras o de seguridad sin revision humana.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxMesh-Head-C6
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

@@ -37,11 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "node.js - Why is \"npm install\" really slow? - Stack Overflow",
-      "url": "https://stackoverflow.com/questions/41524903/why-is-npm-install-really-slow",
-      "snippet": "Jan 8, 2017 · Is there any more meaningful output when you do npm --loglevel=silly install?"
-    }
-  ]
+  "sources": []
 }

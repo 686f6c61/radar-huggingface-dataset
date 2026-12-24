@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Mistral-7B-Instruct-v0.3-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo base mistralai/Mistral-7B-Instruct-v0.3 sobre un unico chip Tenstorrent Blackhole. No es un modelo entrenado desde cero, sino una distribucion empaquetada con pesos en formato bfp8 (block floating point de 8 bits) y las herramientas necesarias para servirlo mediante el gestor tt-model de Tenstorrent.
+Mistral-7B-Instruct-v0.3-tt-model es un paquete de despliegue publicado por Xylolabs que permite servir el modelo Mistral-7B-Instruct-v0.3 de Mistral AI en un único chip Tenstorrent Blackhole. No es un modelo entrenado desde cero, sino una adaptación de los pesos del modelo base a un formato de cuantización bfp8 (block floating point de 8 bits) compatible con la arquitectura Tensix de Tenstorrent, empaquetada junto con las herramientas necesarias para su ejecución vía `tt-model`.
 
-El modelo subyacente es un transformer decoder-only de 7.000 millones de parametros con una ventana de contexto de 32.768 tokens, ajustado con instrucciones para seguir conversaciones, usar herramientas y generar codigo. La relevancia de este paquete concreto reside en que traslada esa carga de trabajo a aceleradores Blackhole de Tenstorrent, una alternativa a las GPU convencionales, mediante cuantizacion bfp8 y kernels especificos del chip.
+El paquete resuelve un problema de infraestructura: llevar un transformer de 7.000 millones de parámetros a aceleradores no-GPU con instrucciones específicas de kernel y pesos precompilados. El modelo mantiene la arquitectura y las capacidades del Mistral-7B-Instruct-v0.3 original, incluida la ventana de contexto de 32.000 tokens y el soporte de function calling, pero se orienta a integradores que usan hardware Blackhole (P150, QuietBox2) mediante TT-NN y SFPI.
 
-La ficha se centra en los datos disponibles en la model card y en las etiquetas del repositorio; cualquier dato no documentado se marca como no disponible.
+Su relevancia radica en que demuestra que un modelo de 7B puede servirse en un solo chip Blackhole sin depender de NVIDIA o AMD, con un flujo de despliegue reproducible mediante `tt-model pull` y `tt-model serve`. Es un proyecto comunitario independiente, no afiliado a Tenstorrent Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Mistral-7B-Instruct-v0.3) |
-| Parametros totales | 7.000 millones (7B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (segun el modelo base) |
-| Tipos de cuantizacion | bfp8 (block floating point 8 bits), empaquetado en bfp8-packed |
-| Idiomas soportados | no disponible en la model card (el modelo base es multilingue: ingles, frances, italiano, aleman, espanol) |
-| Licencia | Apache-2.0 (tanto el codigo del bundle como los pesos) |
-| Formato de pesos | bfp8-packed, distribuido mediante tt-model-manager (no GGUF ni safetensors estandar) |
+| Arquitectura | Transformer (Mistral-7B-Instruct-v0.3) |
+| Parametros totales | ~7.240 millones (según modelo base; no verificado en la ficha) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (modelo base); no verificado en la ficha |
+| Tipos de cuantizacion | bfp8 (block floating point 8 bits, formato `bfp8-packed/`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Formato propietario Tenstorrent/TT-NN (bfp8 empaquetado); no soporta safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo Mistral-7B-Instruct-v0.3: un transformer decoder-only con atencion de ventana deslizante, normalizacion RMSNorm, activacion SwiGLU y tokenizador SentencePiece con vocabulario ampliado respecto a versiones anteriores. Fue entrenado por Mistral AI con datos de texto multilingues y posteriormente ajustado con instrucciones (SFT y preferencias), lo que le permite seguir el formato de chat Mistral y usar herramientas.
+El modelo subyacente, Mistral-7B-Instruct-v0.3, es un transformer decoder-only denso de approximately 7.000 millones de parámetros, con atención de ventana deslizante y RoPE, ajustado mediante instruction tuning por Mistral AI. La versión publicada por Xylolabs no añade entrenamiento adicional: es un bundle de despliegue que reutiliza los pesos originales convertidos a bfp8 mediante el pipeline `tensix-bfp-gptq`.
 
-Sobre esa base, Xylolabs construye un bundle de despliegue para Tenstorrent Blackhole. El paquete incluye pesos cuantizados en bfp8 empaquetado, un servidor que formatea mensajes OpenAI chat con la plantilla Mistral del checkpoint y un launcher basado en tensix-runner y tensix-kernels. El repositorio indica que el servidor procesa una generacion cada vez, sin batching concurrente documentado. No se documentan detalles adicionales de entrenamiento, datos ni innovaciones tecnicas propias del bundle.
+El empaquetado incluye los kernels compilados para TT-NN 0.83.0 y SFPI 7.96.0, así como el runner (`tensix-runner`) y los kernels (`tensix-kernels`) en commits fijados. La primera ejecución compila los kernels de TT-NN (7 minutos sobre 4 núcleos de Ryzen 9 9950X); las ejecuciones posteriores arrancan en aproximadamente 87 segundos.
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional siguiendo la plantilla Mistral instruct.
-- Razonamiento basico y resolucion de problemas matematicos sencillos (la model card incluye un ejemplo de comprobacion con "What is 17 * 24?").
-- Generacion de codigo y explicaciones tecnicas, heredadas del modelo base.
-- Soporte de tool calling y function calling segun la model card del modelo base.
-- Capacidades multilingues segun el modelo base (no detalladas en esta ficha).
-- Servicio mediante API compatible con mensajes de chat OpenAI a traves de tt-model serve.
-- Despliegue en un unico chip Blackhole con pesos bfp8.
+- Generación de texto en inglés (idiomas adicionales no declarados en la ficha).
+- Formato de chat mediante la plantilla de instrucciones de Mistral incluida en el checkpoint.
+- Soporte de function calling heredado del modelo base (el servidor expone mensajes en formato OpenAI).
+- Generación secuencial: el servidor procesa una generación cada vez (sin batching concurrente).
+- Compatibilidad con la CLI `tt-model check` para pruebas básicas con y sin herramientas (`--no-tools`).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Inferencia local en aceleradores Tenstorrent: el paquete permite servir Mistral-7B-Instruct sobre un chip Blackhole sin GPU, util en entornos con hardware Tenstorrent disponible.
-- Asistentes conversacionales autoalojados: el servidor expone una API de chat compatible con el formato OpenAI, lo que facilita integrarlo en aplicaciones internas con la plantilla Mistral ya configurada.
-- Generacion de codigo en pipelines internos: el modelo base mantiene capacidades de programacion y tool calling, adecuadas para tareas de autocompletado y refactorizacion acotadas.
-- Prototipos de agentes de un solo hilo: al procesar una generacion cada vez, encaja en flujos secuenciales donde no se requiere batching concurrente.
-- Evaluacion de hardware Blackhole: el ejemplo `tt-model check --no-tools "What is 17 * 24?"` sirve como prueba rapida de puesta en marcha y verificacion del entorno.
-- Investigacion sobre cuantizacion bfp8: el bundle permite medir el comportamiento de Mistral-7B-Instruct con pesos bfp8 en Blackhole frente a otras cuantizaciones.
+- **Servicio de inferencia en hardware Tenstorrent**: desplegar Mistral-7B-Instruct-v0.3 en un único chip Blackhole usando `tt-model serve`, evitando GPUs NVIDIA/AMD en entornos con aceleradores Tensix disponibles.
+- **Integración en entornos edge o embebidos**: el chip Blackhole P150 y el chasis QuietBox2 permiten ejecutar un modelo de 7B en un despliegue de baja potencia, útil en prototipos industriales.
+- **Asistente conversacional con formato OpenAI**: el servidor acepta mensajes en formato chat, por lo que se puede conectar a clientes existentes que esperan una API compatible con OpenAI en el puerto 20000.
+- **Evaluación de la pila TT-NN/SFPI**: usar el bundle como referencia reproducible para validar versiones de TT-NN (0.83.0) y SFPI (7.96.0) en proyectos de desarrollo de kernels.
+- **Pruebas de function calling ligeras**: la CLI `tt-model check` permite verificar herramientas y respuestas en un flujo controlado, adecuado para validación de integración.
+- **Prototipado de pipelines de conversión a bfp8**: el bundle referencia el repositorio `tensix-bfp-gptq`, útil para equipos que quieran replicar el proceso de cuantización bfp8 sobre otros modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Un chip Tenstorrent Blackhole (el paquete esta orientado a Blackhole, con referencias a P150 y QuietBox2 en las etiquetas).
-- Plataforma x86-64 con Linux; el script install.sh configura TT-NN 0.83.0 y SFPI 7.96.0.
-- Pesos en bfp8-packed, lo que reduce el espacio respecto a fp16, aunque no se documenta la VRAM ni la memoria exacta requerida.
-- No cabe en GPU consumer ni en GPU convencionales: el formato y los kernels son especificos de Tenstorrent.
-- Despliegue mediante tt-model (tt-model pull y tt-model serve) con tensix-runner y tensix-kernels.
-- Latencia y throughput no disponibles.
+- **Acelerador**: un chip Tenstorrent Blackhole (P150, QuietBox2 o superior).
+- **Sistema operativo y arquitectura**: Linux x86-64 (el `install.sh` instala TT-NN 0.83.0 y SFPI 7.96.0).
+- **VRAM/memoria**: no disponible; el peso en bfp8 ocupa previsiblemente unos 7 GB de memoria del dispositivo, pero no se confirma.
+- **GPU consumer**: no aplica; el bundle está diseñado para chip Blackhole y no para GPUs convencionales.
+- **Despliegue**: `tt-model pull` y `tt-model serve --port 20000`; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- **Tiempos de arranque**: primera ejecución ~7 minutos (compilación de kernels TT-NN en 4 núcleos de Ryzen 9 9950X); siguientes ~87 segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mistral-7B-Instruct-v0.3-tt-model (este) | 7B | 32.768 tokens | bfp8-packed, chip Blackhole | Apache-2.0 | Hugging Face, via tt-model |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7B | 32.768 tokens | safetensors, GPU/CPU | Apache-2.0 | Hugging Face |
-| Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix | 7B | 32.768 tokens | pesos Tensix (bfp8-packed referenciado) | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo |
+|---|---|---|---|---|
+| Xylolabs/Mistral-7B-Instruct-v0.3-tt-model | ~7B | 32.768 | Apache-2.0 | Blackhole (Tenstorrent) |
+| mistralai/Mistral-7B-Instruct-v0.3 | ~7B | 32.768 | Apache-2.0 | GPU NVIDIA/AMD, CPU |
+| Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix | ~7B | 32.768 | Apache-2.0 | Blackhole (Tenstorrent) |
 
-La comparativa con modelos de otros fabricantes no esta documentada en la informacion disponible.
+La variante Tenstorrent-Tensix de Xylolabs es la fuente de pesos bfp8 que consume este bundle; la diferencia es el empaquetado y el flujo de despliegue. Frente a otras opciones de 7B en hardware no-GPU (por ejemplo, ejecuciones en CPU o NPU), este paquete ofrece kernels compilados específicos pero un ecosistema más reducido.
 
 ## Limitaciones y advertencias
 
-- El servidor procesa una generacion cada vez; no se documenta soporte de batching concurrente, lo que limita el throughput en produccion.
-- Dependencia estricta de hardware Tenstorrent Blackhole y de versiones concretas de software (TT-NN 0.83.0, SFPI 7.96.0); no es portable a GPU sin reconvertir pesos.
-- Los pesos estan en bfp8-packed, formato no estandar; herramientas habituales como llama.cpp, vLLM u Ollama no los consumen directamente.
-- Riesgo de alucinacion y sesgos propios de un modelo de 7B ajustado con instrucciones; no se documentan evaluaciones de seguridad en esta ficha.
-- Idiomas soportados no detallados en la model card; conviene verificar el comportamiento multilingue antes de usarlo en produccion.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- La licencia Apache-2.0 permite uso comercial, pero el bundle depende de componentes de terceros (tt-model-manager, tensix-runner, tensix-kernels) cuyas condiciones deben revisarse.
+- Proyecto comunitario independiente; no cuenta con respaldo, soporte ni endoso de Tenstorrent Inc.
+- Un solo request simultáneo: el servidor procesa una generación cada vez, lo que limita el throughput en producción.
+- No hay datos de benchmarks ni de calidad tras la cuantización bfp8 respecto al modelo original.
+- Formato de pesos no estándar (bfp8 empaquetado): no se puede cargar directamente con vLLM, llama.cpp, Ollama, TGI ni transformers.
+- La conversión a bfp8 puede introducir degradación en tareas sensibles (matemáticas, código), no medida en la información disponible.
+- Idiomas soportados no declarados en la ficha; se asume inglés por el modelo base, sin garantía.
+- Licencia Apache-2.0 para código y pesos; revisar condiciones de uso comercial del modelo base original.
+- Requiere versiones específicas de TT-NN (0.83.0) y SFPI (7.96.0); incompatibilidades con otras versiones no están documentadas.
+- Sin pipeline de batching, streaming documentado ni métricas de latencia por token.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-tt-model
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- Pesos Tensix de referencia: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix/tree/b664fed664e181bb77927cdf6782918b6cdfd73c/bfp8-packed
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/eabf478dc37db5707bebb437646cad58eba2d7b6
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/be7b4e29f02362d2dd1900a6bf79036f4742c750
+- Pesos bfp8 fuente: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-Tenstorrent-Tensix/tree/b664fed664e181bb77927cdf6782918b6cdfd73c/bfp8-packed
+- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
 - Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

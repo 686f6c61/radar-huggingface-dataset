@@ -2,85 +2,87 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-215-comfyui-workflows` no es un modelo de pesos en el sentido estricto, sino un repositorio de material didactico y flujos de trabajo para ComfyUI centrado en la generacion de video con LTX 2.3. El autor, AI-KSK, publica las notas del episodio 215 de su serie de tutoriales, en el que se anade una LoRA de transicion a un grafo de primer/ultimo fotograma con cuatro imagenes de entrada, de modo que las uniones imagen-a-imagen se perciban como movimiento continuo y no como cortes secos.
+AI-KSK/ksk-video-215-comfyui-workflows no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como apuntes del episodio 215 de la serie AI-KSK. Su contenido principal es un grafo JSON de 81 nodos que implementa una transición entre varias imágenes fijas (multi-imagen, primer y último fotograma) sobre el stack de vídeo LTX-2 2.3, añadiendo un LoRA de mejora de transiciones para que los empalmes entre imágenes se lean como movimiento y no como cortes.
 
-El repositorio no contiene pesos: el campo de tamano indica 0.0 GB y el unico fichero declarado es el `README.md`. Lo que si aporta es informacion tecnica concreta y verificable sobre la configuracion del grafo: 81 nodos, checkpoint `ltx-2.3-22b-dev.safetensors`, tres LoRAs con sus pesos de aplicacion, una cadena de sigmas para el primer pase y otra para los pases 2 y 3, latents de 320x288x97 con audio de 97 fotogramas a 25 fps y un upscaler espacial x2.
+El repositorio no entrena ni redistribuye pesos: los grafos hacen referencia por nombre exacto a ficheros de terceros como `ltx-2.3-22b-dev.safetensors`, `gemma_3_12B_it.safetensors` (codificador de texto Gemma-3 de 12B), un LoRA destilado de 384 pasos y un upscaler espacial x2. Lo relevante para quien evalúa modelos es que documenta una configuración concreta y reproducible de un pipeline de generación de vídeo de ~22B parámetros con codificador de texto de 12B, además de registrar los ajustes que fallaron.
 
-Su relevancia es practica para quien ya trabaja con LTX 2.3 en ComfyUI: documenta una receta de render en tres pases con un factor de escalado total de 4x, advierte de que el primer pase debe mantenerse pequeno por ese motivo y fija reglas de prompting (lenguaje de camara primero, cronologia explicita, palabra de activacion de la LoRA al final). Es material de referencia para reproducir el flujo, no un artefacto listo para desplegar.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, tamaño 0.0 GB (solo texto y 3 imágenes de portada extraídas de la ejecución grabada) y licencia `other` a nivel de repositorio, con los grafos y notas bajo Apache-2.0 según la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos; el flujo apunta al checkpoint LTX 2.3, del que no se detalla arquitectura en la informacion proporcionada) |
-| Parametros totales | no disponible (el nombre del checkpoint sugiere 22B, dato no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | no disponible (el repositorio solo incluye `README.md`; el grafo referencia checkpoints y LoRAs en `.safetensors`) |
+| Arquitectura | No es un modelo: repositorio de workflows ComfyUI; los grafos se construyen sobre LTX-2 2.3 (stack de vídeo de ~22B con codificador de texto Gemma-3 12B) |
+| Parametros totales | No disponible para el repositorio. Los pesos referenciados incluyen `ltx-2.3-22b-dev.safetensors` (22B) y `gemma_3_12B_it.safetensors` (12B) |
+| Parametros activos | No disponible (no se indica que LTX-2 2.3 sea MoE en la información proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos cargan safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | `en` (etiqueta del repositorio); la documentación de tutoriales está en chino e inglés |
+| Licencia | `other` en el repositorio; grafos y notas bajo Apache-2.0 según la model card; los pesos referenciados son de terceros con sus propias condiciones |
+| Formato de pesos | El repositorio no contiene pesos (0.0 GB). Los grafos referencian ficheros `.safetensors` de terceros: `LTX2.3_Reasoning_V1.safetensors`, `gemma_3_12B_it.safetensors`, `ltx-2.3-22b-dev.safetensors`, `ltx-2.3-22b-distilled-lora-384.safetensors`, `ltx-2.3-spatial-upscaler-x2-1.1.safetensors`, `ltx2.3-transition.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna de LTX 2.3 ni su proceso de entrenamiento. Lo que si se documenta es la topologia del grafo de inferencia en ComfyUI: 81 nodos que orquestan un checkpoint principal (`ltx-2.3-22b-dev.safetensors`) junto con tres LoRAs: `ltx-2.3-22b-distilled-lora-384` aplicada a 0.5, `ltx2.3-transition` a 1.0 y `LTX2.3_Reasoning_V1` a 1.0. La LoRA de razonamiento VBVR, segun las notas, empieza a ser efectiva a partir de 0.5, tiene un techo aproximado de 1.5 y el autor recomienda no pasar de 1.1, con 1.0 como valor equilibrado.
+El repositorio no entrena ningún modelo. Lo que aporta es cableado (wiring), ajustes de nodos y el registro de configuraciones fallidas para un grafo de ComfyUI de 81 nodos que genera vídeo a partir de varias imágenes fijas y prompts de texto sobre LTX-2 2.3, un stack de vídeo de 22B parámetros que utiliza Gemma-3 12B (versión instruct) como codificador de texto.
 
-El pipeline se estructura en tres pases. El primero usa el sampler `euler_ancestral_cfg_pp` con CFG 1 y una cadena de nueve valores de sigma partiendo de 1.0. Los pases 2 y 3 usan `euler_cfg_pp` con CFG 1 y la secuencia de sigmas `0.85, 0.7250, 0.4219, 0.0`. Los latents son de 320x288x97 con una pista de audio de 97 fotogramas a 25 fps, y se aplica el upscaler `ltx-2.3-spatial-upscaler-x2-1.1`. Como el render en tres pases produce un escalado total de 4x, el primer pase debe mantenerse en resolucion reducida para no disparar el coste computacional.
+La composición de nodos del grafo parseado es: `PrimitiveFloat` ×5, `LTXVPreprocess` ×4, `PrimitiveNode` ×4, `LoraLoaderModelOnly` ×4, `LoadImage` ×4 y `CFGGuider` ×3. Los cuatro cargadores de LoRA permiten intercambiar adaptadores sin recablear el grafo, y el grafo conserva el diseño de nodos original del export en lugar de una reconstrucción limpia. El repo incluye 1 fichero de workflow (`LTX 2.3 多图首尾帧高一致性丝滑过渡工作流.json`, 81 nodos) y 3 imágenes de portada que son fotogramas de la ejecución grabada, no material de stock.
 
 ## Capacidades
 
-- Generacion de video a partir de imagenes de primer y ultimo fotograma, con soporte de multiples imagenes de entrada (el grafo publicado trae cuatro; el numero es una modificacion local).
-- Transiciones suaves entre imagenes mediante la LoRA `ltx2.3-transition`, pensada para que las uniones imagen-a-imagen se lean como movimiento continuo.
-- Generacion de audio sincronizado con el video: la pista de audio se define a 97 fotogramas y 25 fps.
-- Escalado espacial x2 por pase mediante el upscaler dedicado, con un factor acumulado de 4x en el render de tres pases.
-- Control fino del muestreo mediante cadenas de sigma personalizadas y samplers `euler_ancestral_cfg_pp` y `euler_cfg_pp` con CFG 1.
-- Mejora de razonamiento visual mediante la LoRA `LTX2.3_Reasoning_V1`.
-- Soporte de tool calling, agentes o modo thinking: no disponible; el material no describe esas capacidades.
-- Capacidades multilingues: no disponible; el unico idioma declarado es en.
+- Generación de vídeo condicionada por varias imágenes fijas (primer y último fotograma) y por prompt de texto.
+- Transiciones entre imágenes mediante LoRA de mejora de transición (`ltx2.3-transition.safetensors`), aplicable a grafos de cuatro imágenes.
+- Sincronización labial guiada por audio (audio-driven lip sync), según las características declaradas.
+- Etapa dedicada de upscale y restauración con `ltx-2.3-spatial-upscaler-x2-1.1.safetensors`.
+- Repintado con máscara (masked repaint).
+- Ensamblaje de MP4 mediante VideoHelperSuite (`VHS_VideoCombine`) y salida de imágenes PNG.
+- Cuatro cargadores de LoRA para intercambiar adaptadores sin recablear.
+- Estrategia de re-ejecución por etapas: los grafos están encadenados y se recomienda re-renderizar solo la etapa que falla.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad adicional al margen del propio pipeline de vídeo.
 
 ## Casos de uso
 
-- Transiciones entre planos en postproduccion: el flujo permite encadenar cuatro imagenes clave y generar el movimiento intermedio, de modo que el montaje no dependa de cortes secos sino de transiciones generadas.
-- Storyboards animados: a partir de fotogramas clave dibujados o generados previamente, el grafo produce una version animada con audio, util para presentar una secuencia a un cliente antes de rodar.
-- Prototipado de anuncios cortos: la estructura de tres pases con escalado progresivo permite iterar rapido en baja resolucion y solo escalar las tomas que se aprueban.
-- Generacion de video para redes sociales: la salida a 25 fps con audio integrado encaja en formatos verticales u horizontales de duracion corta, donde la continuidad entre imagenes es el criterio de calidad principal.
-- Investigacion sobre LoRAs de transicion: el repositorio documenta pesos de aplicacion, cadenas de sigma y reglas de prompting, lo que sirve como punto de partida reproducible para experimentar con distintas intensidades de la LoRA.
-- Docencia y formacion en ComfyUI: las notas explican la logica del grafo nodo a nodo y las reglas de prompting, lo que las hace utiles como material de clase para quien se inicia en video generativo.
-- Automatizacion de pipelines de video en estudio: el grafo puede exportarse y ejecutarse por lotes sobre distintos juegos de imagenes de entrada, siempre que se respete la restriccion de mantener pequeno el primer pase.
+- Prototipado de transiciones entre fotogramas clave: cargar cuatro imágenes fijas y el LoRA de transición en el grafo de 81 nodos para obtener un MP4 donde los empalmes se perciben como movimiento; útil para equipos que prueban gramáticas de edición sin partir de un pipeline propio.
+- Edición de vídeo generativo con control de principio y fin: sustituir las imágenes de entrada por fotogramas de planos consecutivos y generar el intermedio, con el upscaler x2 como etapa de restauración.
+- Repintado con máscara sobre metraje existente: reutilizar la etapa masked repaint del grafo para corregir zonas concretas sin regenerar el plano completo.
+- Doblaje o locución sobre vídeo generado: usar la sincronización labial por audio para ajustar el habla de un personaje a una pista de voz.
+- Base de comparación de ajustes (ablations): el repositorio conserva los ajustes originales y los fallos documentados, lo que permite reproducir un resultado y variar un solo parámetro antes de comprometerse con un render largo.
+- Integración en ComfyUI como referencia de grafo: sirve de plantilla para montar un nodo de carga de modelos con `LoraLoaderModelOnly` ×4 y pares HIGH/LOW bien emparejados en otros proyectos.
+- Reproducción de una ejecución grabada: fijar la semilla y las entradas declaradas para regenerar los fotogramas de portada incluidos en el repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+"No se han publicado resultados de benchmarks en la informacion disponible." La model card indica explícitamente que no publica benchmark de tiempo de reloj y que el tiempo de ejecución depende de GPU, resolución, número de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El checkpoint referenciado se denomina `ltx-2.3-22b-dev.safetensors`, lo que sugiere un modelo de gran tamano, pero la informacion proporcionada no incluye requisitos de memoria.
+- VRAM estimada: no disponible en la información proporcionada. Los grafos referencian pesos de 22B (`ltx-2.3-22b-dev.safetensors`), un codificador de texto de 12B (`gemma_3_12B_it.safetensors`), un LoRA destilado y un upscaler espacial x2; la model card no da cifras de VRAM ni de offload.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. Un modelo de ese orden de parametros no suele caber en GPU de consumo sin cuantizacion, pero no hay datos que lo confirmen en la informacion disponible.
-- Opciones de despliegue: ComfyUI es el entorno documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no son adecuados para generacion de video.
-- Latencia y throughput: no disponible. El unico dato de coste indirecto es la advertencia de que el render en tres pases multiplica por 4 el escalado total, por lo que el primer pase debe mantenerse en 320x288x97 para que el proceso sea viable.
+- Cabe en GPU de consumo: no disponible.
+- Despliegue: ComfyUI (build reciente) con los nodos nativos de LTX-2, ComfyUI-VideoHelperSuite, ComfyUI-KJNodes y ComfyUI-Easy-Use. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; la model card evita dar cifras sin los parámetros de resolución, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de generacion de video, por lo que no es posible establecer una comparacion rigurosa.
+No disponible: el repositorio no es un modelo y no publica comparativas frente a otros modelos o stacks de vídeo. A título de referencia estructural, los pesos que referencia pertenecen al stack LTX-2 2.3 y al codificador Gemma-3 12B, ambos de terceros, pero no se ofrecen datos comparativos de rendimiento en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni el grafo en si: solo el `README.md`. Quien quiera reproducir el flujo debe obtener el checkpoint y las LoRAs por separado, y el grafo desde los enlaces externos indicados.
-- Los resultados son probabilisticos, tal como advierte el propio autor; no hay garantia de continuidad perfecta entre imagenes en cada ejecucion.
-- El numero de imagenes de entrada del grafo publicado es cuatro; cambiarlo requiere una modificacion local del grafo.
-- La estructura de tres pases es heredada y no se discute en las notas; modificarla puede alterar el resultado de forma no documentada.
-- La licencia es `other`, sin que la model card concrete los terminos. Antes de un uso comercial es imprescindible verificar las condiciones reales de la licencia y las de los modelos base referenciados.
-- El contenido incluye enlaces de afiliado y de invitacion (88API, RunningHub, Quark) con posible comision para el autor; no afectan al contenido tecnico pero conviene tenerlos en cuenta al evaluar las recomendaciones.
-- El idioma declarado es unicamente en, y no hay informacion sobre el comportamiento en otros idiomas.
-- No hay datos sobre sesgos, riesgo de alucinacion visual ni limites de contexto, por lo que no pueden evaluarse con la informacion disponible.
+- El repositorio no contiene pesos: quien quiera ejecutarlo debe obtener los safetensors de terceros por su cuenta y bajo sus propias licencias.
+- Los grafos resuelven los pesos por nombre exacto de fichero; renombrar o mover los ficheros de subcarpeta rompe los cargadores, de forma silenciosa o ruidosa según el nodo. Es la causa más común de fallo documentada.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; la recomendación del autor es cargar un movimiento o un estilo cada vez.
+- Los resultados dependen del hardware y de la versión: un grafo que funciona en un build de ComfyUI puede fallar en otro sin cambiar el JSON.
+- La licencia del repositorio es `other` y los grafos y notas se declaran Apache-2.0; los modelos referenciados son de terceros y no se redistribuyen. No se aclaran restricciones de uso comercial de los pesos de LTX-2 2.3 en la información disponible.
+- El idioma declarado del repositorio es inglés, aunque los tutoriales y el nombre del fichero de workflow están en chino; no hay traducción oficial al castellano.
+- Riesgo de alucinación: no aplica como tal al repositorio, pero sí a la salida del pipeline de vídeo, que puede generar contenido inconsistente con las imágenes de entrada; no se documenta ninguna evaluación de fidelidad.
+- Repositorio sin tracción: 0 descargas y 0 likes, con última actualización el 18 de diciembre de 2026 y creación el 9 de noviembre de 2026; no hay evidencia de mantenimiento ni de comunidad.
+- Los enlaces de afiliado de 88API y los recursos alojados en servicios externos (Quark, Bilibili, YouTube) pueden caducar o cambiar de condiciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-215-comfyui-workflows
-- Video en YouTube: https://www.youtube.com/watch?v=SreDG4JbT9U
-- Video en Bilibili: https://www.bilibili.com/video/BV18B9gB1Eni
-- Publicacion en RunningHub: https://www.runninghub.ai/zh-cn/post/2072999076343619584?inviteCode=rh-v1111
-- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-215-comfyui-workflows
-- Flujo en Civitai: https://civitai.com/models/3066061
-- Recursos del creador en Quark: https://pan.quark.cn/s/211fdd2355a7
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-215-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV18B9gB1Eni/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=SreDG4JbT9U
+- Paquete en Quark: https://pan.quark.cn/s/211fdd2355a7
+- Espejo del workflow en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-215-comfyui-workflows
+- Workflow en Civitai: https://civitai.com/models/3066061
+- Plataforma de API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

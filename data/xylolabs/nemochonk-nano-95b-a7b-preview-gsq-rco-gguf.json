@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
   "created_at": "2026-12-18T23:16:37.000Z",
-  "updated_at": "2026-12-22T15:58:05.000Z",
+  "updated_at": "2026-12-24T01:20:30.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -20,6 +20,7 @@
     "moe",
     "mistral",
     "text-generation",
+    "conversational",
     "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
     "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
     "license:other",
@@ -28,7 +29,7 @@
     "imatrix"
   ],
   "likes": 7,
-  "downloads_30d": 29171,
+  "downloads_30d": 45188,
   "trending_score": 0,
   "parameters": 95192439439,
   "parameters_human": "95.19B",
@@ -39,7 +40,7 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

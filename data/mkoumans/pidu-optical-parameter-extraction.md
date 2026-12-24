@@ -2,83 +2,88 @@
 
 ## Resumen
 
-PIDU (Physics-Infused Deep Unfolding) es un conjunto de checkpoints de PyTorch para la extraccion de parametros opticos a partir de espectros infrarrojos de peliculas delgadas. Lo desarrolla un equipo de la Eindhoven University of Technology (Koumans, Stevens, van Sloun, van Mechelen) y se publica bajo licencia MIT en Hugging Face. El modelo resuelve un problema inverso clasico en espectroscopia: recuperar los parametros Drude-Lorentz (permitividad de capa y, por oscilador, `w0`, `wp` y `g`) sin necesidad de inicializacion manual.
+PIDU (Physics-Infused Deep Unfolding) es un conjunto de checkpoints de PyTorch para la extraccion de parametros opticos a partir de espectros, desarrollado por MKoumans, Stevens, van Sloun y Van Mechelen en la Universidad Tecnica de Eindhoven (TU/e). El modelo resuelve un problema inverso de espectroscopia: recuperar los parametros del modelo de Drude-Lorentz (permitividad de fondo y, por oscilador, `w0`, `wp` y `g`) de forma directa, sin necesidad de inicializacion por muestra.
 
-La propuesta combina deep unfolding con conocimiento fisico: la red se desenrolla en iteraciones que imitan un algoritmo de optimizacion y en las que se inyecta el metodo de matriz de transferencia (transfer-matrix method) como restriccion fisica. El repositorio incluye tres variantes comparables por caso de uso: una CNN pura, un modelo de deep unfolding sin fisica (DU) y el modelo PIDU con fisica. No es un modelo de lenguaje: no tiene parametros en miles de millones, ni contexto textual, ni capacidades multilingues.
+La propuesta tecnica se basa en el deep unfolding: cada etapa del proceso iterativo incorpora un modelo directo diferenciable de matriz de transferencia (transfer-matrix method), de modo que la fisica del sistema optico esta embebida en el grafo de computo. Se publican checkpoints para dos casos de uso (espectros simulados y SrTiO3 real) y tres variantes de arquitectura: CNN, DU sin fisica y PIDU. El repositorio ocupa aproximadamente 0,1 GB.
 
-Su relevancia es metodologica mas que de escala: muestra que incorporar el modelo fisico dentro del bucle de inferencia reduce la dependencia de inicializaciones y mejora la extraccion de parametros frente a aproximaciones puramente aprendidas. El tamano del repositorio es de 0,0 GB segun los metadatos, lo que indica checkpoints ligeros.
+Es relevante para investigadores en espectroscopia infrarroja y metrologia optica porque sustituye el ajuste no lineal clasico, sensible a la inicializacion, por una inferencia neuronal informada por fisica y evaluable en un unico paso hacia adelante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Deep unfolding (red desenrollada en iteraciones) con CNN base e inyeccion del metodo de matriz de transferencia |
+| Arquitectura | Deep unfolding con modelo directo diferenciable de matriz de transferencia (redes neuronales unrolled) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: espectros infrarrojos, no texto) |
+| Longitud de contexto | no aplica (modelo de regresion sobre espectros; no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo numerico, sin capacidades linguisticas) |
+| Idiomas soportados | no disponible (dominio numerico/espectral, sin procesamiento de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | checkpoints PyTorch (`.pt`) |
+| Formato de pesos | Checkpoints PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en deep unfolding: una red neuronal cuyas capas corresponden a iteraciones de un algoritmo de optimizacion, de modo que la inferencia replica un proceso iterativo interpretable. Sobre esa estructura se incorpora el metodo de matriz de transferencia, que modela la respuesta optica de peliculas delgadas multicapa, actuando como restriccion fisica durante el calculo. El repositorio ofrece tres arquitecturas comparables: CNN (linea base puramente aprendida), DU (deep unfolding sin fisica) y PIDU (deep unfolding con fisica).
+PIDU emplea deep unfolding: un proceso iterativo de ajuste espectral se despliega en un numero fijo de etapas y cada etapa se parametriza con un bloque neuronal. La innovacion clave es que cada etapa incorpora un modelo forward de matriz de transferencia plenamente diferenciable, lo que permite propagar gradientes a traves de la fisica del sistema optico durante el entrenamiento y sustituir la inicializacion manual de parametros de Drude-Lorentz por una prediccion directa.
 
-El entrenamiento se realizo durante 200 epochs por semilla, con 8 semillas entrenadas en total (se publica la semilla 0, trail `t01`). Para el caso de uso 1 se publica el modelo final (epoch 200) entrenado en precision completa; para el caso de uso 2 se publica el mejor checkpoint por perdida de validacion (`-best`). Los registros de entrenamiento por epoch, las exportaciones de test y las ejecuciones de ablacion del perfil de ruido del caso 2 (`t02`, `t03`, `t04`) estan en el dataset `MKoumans/pidu-data`. No se detalla en la informacion disponible el numero de muestras del dataset de entrenamiento ni la composicion exacta de los espectros.
+Se liberan checkpoints para dos casos de uso: el caso 1 sobre espectros simulados y el caso 2 sobre mediciones reales de SrTiO3. Para cada caso hay tres variantes comparables: CNN (linea base puramente neuronal), DU sin terminos de fisica y PIDU completa. Los datos de entrenamiento, las curvas de perdida y las ejecuciones de ablacion se publican en el dataset `MKoumans/pidu-data`, con 8 semillas y checkpoints tanto finales como de mejor validacion. No se detalla en la informacion disponible el numero de espectros de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Extraccion de parametros Drude-Lorentz a partir de espectros infrarrojos de peliculas delgadas: permitividad de capa y, por oscilador, frecuencia de resonancia (`w0`), frecuencia de plasma (`wp`) y amortiguamiento (`g`).
-- Extraccion sin inicializacion manual de parametros (initialisation-free), lo que elimina la dependencia de valores de partida en el ajuste.
-- Inferencia en dos casos de uso diferenciados, cada uno con sus checkpoints CNN, DU y PIDU.
-- Capacidad de comparacion controlada entre modelo puramente aprendido (CNN), deep unfolding sin fisica (DU) y deep unfolding con fisica (PIDU).
-- No dispone de generacion de texto, razonamiento linguistico, codigo, vision, tool calling, agentes ni capacidades multilingues.
+- Extraccion de parametros Drude-Lorentz (permitividad de fondo y `w0`, `wp`, `g` por oscilador) a partir de espectros opticos.
+- Inferencia sin inicializacion por muestra: una sola pasada hacia delante sustituye el ajuste iterativo con semilla manual.
+- Modelo directo de matriz de transferencia diferenciable integrado en cada etapa de unfolding.
+- Capacidad de extrapolacion entre datos simulados (caso 1) y mediciones experimentales de SrTiO3 (caso 2).
+- Variantes comparables para ablacion (CNN y DU sin fisica) que permiten cuantificar el aporte de la componente fisica.
+- No incluye generacion de texto, tool calling, capacidades de agentes, vision ni audio.
 
 ## Casos de uso
 
-- Caracterizacion de recubrimientos opticos en laboratorio: a partir del espectro infrarrojo medido de una pelicula delgada, el modelo devuelve directamente los parametros Drude-Lorentz de la capa, evitando el ajuste iterativo manual con valores iniciales arbitrarios.
-- Control de calidad en fabricacion de peliculas delgadas: integrado en un pipeline de metrologia, permite estimar permitividad y parametros de oscilador de cada muestra para detectar desviaciones respecto a la especificacion de proceso.
-- Diseno de materiales fotonicos: los parametros extraidos alimentan simulaciones electromagneticas posteriores (por ejemplo, con el propio metodo de matriz de transferencia) para predecir el comportamiento optico de nuevas apilaciones.
-- Investigacion en espectroscopia: el modelo sirve como referencia metodologica para comparar deep unfolding con y sin restriccion fisica frente a una CNN pura en el mismo problema inverso.
-- Analisis de sensores infrarrojos: extraccion rapida de parametros de capas sensibles a partir de espectros ruidosos, aprovechando que el caso de uso 2 incluye ablaciones de perfil de ruido.
-- Reproducibilidad de experimentos: los checkpoints de las 8 semillas, sus perdidas por epoch y las exportaciones de test permiten replicar y auditar los resultados del articulo asociado.
-- Prototipado de metodos inversos en fisica: la combinacion de red desenrollada y matriz de transferencia sirve de plantilla para otros problemas inversos con modelo fisico conocido.
+- Caracterizacion rapida de materiales en espectroscopia infrarroja: dado un espectro medido, PIDU devuelve los parametros de Drude-Lorentz del material en una unica pasada, eliminando las horas de ajuste no lineal y la eleccion de valores iniciales.
+- Control de calidad en linea en fabricacion de peliculas delgadas: la inferencia directa permite integrar la extraccion de parametros en un bucle de monitorizacion de deposicion, donde la latencia por muestra es critica y no cabe un ajuste iterativo.
+- Analisis de conjuntos grandes de espectros simulados: el caso 1 permite procesar lotes de miles de espectros sinteticos generados por matriz de transferencia para construir tablas de parametros de referencia a escala.
+- Validacion cruzada entre simulacion y experimento: la disponibilidad de checkpoints para datos simulados y para SrTiO3 real permite evaluar el sesgo de simulacion-a-realidad en una misma arquitectura.
+- Investigacion reproducible en modelos informados por fisica: las variantes CNN, DU y PIDU, con 8 semillas y ablation runs publicadas, sirven como linea base para estudiar el efecto de inyectar fisica en el unfolding.
+- Prototipado de metrologia optima: al ser diferenciable el modelo forward, los parametros extraidos pueden usarse para seleccionar disenos experimentales (capas, espesores, rango espectral) que maximicen la identificabilidad de los parametros.
+- Docencia y formacion en espectroscopia inversa: el repositorio incluye un `examples/quickstart.py` que permite reproducir el flujo completo de descarga, inferencia y comparacion entre variantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la existencia de exportaciones de test y registros de entrenamiento en el dataset `MKoumans/pidu-data`, pero no incluye cifras de error ni comparativas numericas entre CNN, DU y PIDU.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia curvas de perdida, exportaciones de test y ejecuciones de ablacion en `MKoumans/pidu-data`, pero no incluye cifras de error de reconstruccion ni comparativas numericas con metodos clasicos de ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los checkpoints son ligeros (el repositorio ocupa 0,0 GB segun metadatos), por lo que es plausible ejecutarlos en GPU de consumo, aunque no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el modelo esta en PyTorch y no requiere infraestructura de gran escala segun el tamano del repositorio.
-- Opciones de despliegue: PyTorch nativo mediante el codigo del repositorio `MKoumans/PIDU` y el script `examples/quickstart.py`; descarga de checkpoints con `pidu-hub download --what models --usecase 1` o `hf download MKoumans/pidu-optical-parameter-extraction --revision paper-v1`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa aproximadamente 0,1 GB, por lo que los checkpoints son ligeros y previsiblemente caben en GPU de consumo (el detalle por checkpoint no se especifica).
+- GPU recomendadas: no disponible. Al ser modelos PyTorch pequenos y de regresion, no se requiere un acelerador de gran formato como A100 o H100.
+- Cabe en GPU de consumo: previsiblemente si, por el tamano del repositorio; no se indica el modelo minimo.
+- Opciones de despliegue: PyTorch nativo mediante la libreria `pidu` del repositorio (descarga con `python -m pidu.hub download` o `hf download --revision paper-v1`). No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PIDU (este repositorio) | Deep unfolding con fisica (matriz de transferencia) | no disponible | no aplica | MIT | Hugging Face + GitHub |
-| DU (mismo repositorio) | Deep unfolding sin fisica | no disponible | no aplica | MIT | Hugging Face + GitHub |
-| CNN (mismo repositorio) | CNN pura | no disponible | no aplica | MIT | Hugging Face + GitHub |
+| PIDU (MKoumans) | Deep unfolding informado por fisica | no disponible | no aplica | MIT | Hugging Face y GitHub |
+| DU sin fisica (misma release) | Deep unfolding sin termino fisico | no disponible | no aplica | MIT | Incluido en la misma release |
+| CNN (misma release) | Red convolucional de regresion | no disponible | no aplica | MIT | Incluido en la misma release |
+| Ajuste clasico de Drude-Lorentz | Optimizacion no lineal iterativa | no aplica | no aplica | no disponible | Metodo estandar en la literatura |
 
-No se dispone de informacion sobre otros modelos externos comparables para extraccion de parametros opticos a partir de espectros infrarrojos.
+No se dispone de modelos comparables publicados por terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy especifico: solo es aplicable a extraccion de parametros Drude-Lorentz de espectros infrarrojos de peliculas delgadas; no es un modelo de proposito general.
-- No se han publicado cifras de benchmarks ni de error de extraccion en la informacion disponible, por lo que no se puede evaluar su precision frente a metodos clasicos de ajuste.
-- La model card no documenta sesgos, regimenes de ruido fuera de los estudiados en las ablaciones ni limites de validez del modelo fisico subyacente.
-- Solo se publica la semilla 0 en el repositorio de modelos; el resto de semillas y las ablaciones estan en el dataset `MKoumans/pidu-data`, lo que anade un paso de descarga adicional para reproducir resultados completos.
-- Licencia MIT: permite uso comercial y modificacion, pero sin garantia implicita; el autor no ofrece soporte ni mantenimiento declarado.
-- La seccion de citacion del articulo esta marcada como "To be added", de modo que la referencia bibliografica formal no esta disponible en la model card.
-- El repositorio de modelos no incluye el codigo de inferencia: es necesario clonar el repositorio GitHub `MKoumans/PIDU` y respetar las rutas de ficheros para que los checkpoints se carguen correctamente.
+- Dominio acotado: el modelo extrae parametros de Drude-Lorentz para espectros opticos; no es un modelo de lenguaje ni de proposito general.
+- Los checkpoints publicados principalemente corresponden a una semilla (seed 0, epoca final); el resto de semillas esta en el dataset, no en el repositorio del modelo.
+- Riesgo de sesgo de dominio: el caso 2 se limita a SrTiO3, por lo que el comportamiento sobre otros materiales no esta documentado.
+- No se publican metricas de error ni de incertidumbre de los parametros extraidos; en produccion conviene validar contra un ajuste de referencia.
+- Riesgo de extrapolacion fuera del rango espectral o de dispersion usado en entrenamiento, no cuantificado en la informacion disponible.
+- La licencia MIT permite uso comercial, pero no se ofrecen garantias sobre exactitud metrologica; el usuario asume la validacion.
+- El codigo, los datos y los checkpoints deben versionarse juntos (`revision paper-v1`) para reproducir los resultados del articulo.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/MKoumans/pidu-optical-parameter-extraction
-- Hugging Face (dataset): https://huggingface.co/datasets/MKoumans/pidu-data
-- GitHub (codigo): https://github.com/MKoumans/PIDU
+- Modelo en Hugging Face: https://huggingface.co/MKoumans/pidu-optical-parameter-extraction
+- Repositorio de codigo: https://github.com/MKoumans/PIDU
+- Pagina del proyecto: https://mkoumans.github.io/PIDU/
+- Dataset y ejecuciones completas: https://huggingface.co/datasets/MKoumans/pidu-data
+- Citacion (CITATION.cff): https://github.com/MKoumans/PIDU/blob/main/CITATION.cff
+- Version asociada al articulo (revision `paper-v1`): https://huggingface.co/MKoumans/pidu-optical-parameter-extraction/tree/paper-v1

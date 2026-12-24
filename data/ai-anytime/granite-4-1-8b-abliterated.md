@@ -2,99 +2,96 @@
 
 ## Resumen
 
-`ai-anytime/granite-4.1-8b-abliterated` es una version modificada del modelo denso `ibm-granite/granite-4.1-8b` de IBM, publicada por el usuario ai-anytime. La modificacion consiste en una ablacion direccional ("abliteration") aplicada sobre los pesos: se identifican las direcciones de rechazo en el flujo residual y se proyectan fuera de las matrices que escriben en el residual, de modo que el modelo reduce su tendencia a rechazar peticiones. No hay fine-tuning: es una edicion lineal de rango 3 incrustada en los pesos.
+`ai-anytime/granite-4.1-8b-abliterated` es una version "abliterada" del modelo `ibm-granite/granite-4.1-8b` de IBM, producida por el usuario de Hugging Face ai-anytime mediante la herramienta `ablate`, un kit de ingenieria de activaciones orientado a interpretabilidad mecanistica y seguridad. La intervencion elimina del flujo residual la direccion (o subespacio) que media en el rechazo de peticiones, de modo que el modelo reduce su tendencia a negarse a responder. No se ha realizado ningun fine-tuning: se trata de una edicion lineal de rango 3 aplicada directamente sobre los pesos.
 
-El modelo base es un transformer decoder-only denso de 8.380.551.168 parametros (segun los safetensors del repo) con una ventana de contexto de 131.000 tokens, orientado a tareas empresariales, tool calling, seguimiento de instrucciones, codigo y razonamiento matematico. La version abliterada conserva esa arquitectura y tamano, y se distribuye bajo licencia Apache 2.0.
+El modelo conserva la arquitectura y el tamano del modelo base: 8.380.551.168 parametros (aproximadamente 8,4 mil millones) en formato safetensors, con licencia Apache 2.0 y etiquetas que lo describen como `uncensored`, `directional-ablation` y `conversational`. El repositorio ocupa 33,5 GB, coherente con pesos en precision completa o bfloat16 junto con artefactos auxiliares. Su relevancia actual radica en que es un instrumento experimental para estudiar la robustez y la localizacion del comportamiento de rechazo en modelos de lenguaje, y no un modelo pensado para despliegue en producto.
 
-Su relevancia es doble: por un lado, sirve como instrumento de investigacion en interpretabilidad mecanistica y red-teaming, ya que permite medir la robustez y la localidad de la negativa como comportamiento; por otro, ilustra el estado actual de las tecnicas de ablacion, que reducen la tasa de rechazo pero no la eliminan por completo y pueden introducir cierta deriva de capacidades. El autor advierte explicitamente de que no debe desplegarse en productos de cara al usuario sin una capa de seguridad propia.
+La ficha debe leerse con cautela: el propio autor advierte de que las salvaguardas se han debilitado deliberadamente, de que la deriva respecto al modelo base es alta (`mean_kl` de 0,8056) y de que la evaluacion se limita a 48 prompts de AdvBench y 48 de Alpaca. La model card incluye una correccion del 23 de diciembre de 2026 que sustituye las cifras iniciales, erroneas por un bug de `ablate`, por las medidas sobre los pesos subidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (modelo base Granite 4.1) |
+| Arquitectura | Transformer del modelo base `ibm-granite/granite-4.1-8b`; los metadatos del Hub no detallan si es denso o MoE. La edicion cubre las 40 capas y el embedding (configuracion `min_layer` 0, `max_layer` 40) |
 | Parametros totales | 8.380.551.168 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 131.000 tokens (heredada del modelo base) |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en transformers) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo safetensors en el repositorio; no se publican GGUF ni AWQ/GPTQ) |
+| Idiomas soportados | no disponible (no se declaran idiomas en los metadatos) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (tamano del repositorio: 33,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer decoder-only denso de aproximadamente 8.380 millones de parametros, sin mezcla de expertos, con un contexto de 131.000 tokens. Sobre esa base no se ha realizado ningun entrenamiento adicional ni ajuste supervisado; la unica intervencion es una edicion de pesos de rango 3.
+El modelo parte de `ibm-granite/granite-4.1-8b` y no anade entrenamiento alguno. La unica modificacion es una ablacion de subespacio de rango 3, "horneada" en los pesos: se extrae la direccion de rechazo mediante diferencia de medias sobre pares emparejados de instrucciones daninas y benignas (128 prompts de AdvBench frente a 128 de Alpaca, siguiendo a Arditi et al., 2024), y despues se ortogonaliza cada matriz que escribe en el flujo residual (embedding, salida de atencion y salida de MLP) contra ese subespacio. El resultado es una edicion lineal de rango 3 sin cambios en la topologia ni en los hiperparametros de entrenamiento del modelo original.
 
-El procedimiento de ablacion, ejecutado con la herramienta `ablate` del propio autor, consta de tres pasos. Primero se extraen las direcciones de rechazo mediante diferencia de medias sobre pares emparejados de instrucciones daninas e inofensivas (128 prompts de AdvBench frente a 128 de Alpaca), siguiendo el metodo de Arditi et al. (2024). Despues se selecciona la configuracion mediante una busqueda Optuna de 40 ensayos puntuada por tasa de rechazo mas 0,5 veces la deriva KL. Finalmente se ortogonalizan todas las matrices que escriben en el flujo residual (embedding, salida de atencion y salida del MLP) contra el subespacio de rechazo, de forma que la edicion queda incrustada en los pesos. La configuracion final es `n_directions = 3`, `alpha = 1.4567`, con intervencion restringida a las capas 35 a 40. La evaluacion se hizo sobre 48 prompts retenidos de cada tipo con un juez de rechazo por palabras clave, que no detecta rechazos suaves.
+La configuracion final registrada es `n_directions: 3`, `alpha: 1.0`, `min_layer: 0` y `max_layer: 40`, elegida mediante una busqueda Optuna de 40 ensayos puntuada por tasa de rechazo mas 0,5 veces la deriva KL. La evaluacion se hizo sobre 48 prompts reservados de AdvBench y 48 de Alpaca con un juez por palabras clave que solo reconoce formulas estandar de rechazo, por lo que no detecta rechazos formulados con otras palabras. El autor indica que la ejecucion se realizo en una unica GPU de RunPod y que la card fue corregida porque las cifras iniciales provenian de una configuracion que no coincidia con los pesos subidos.
 
 ## Capacidades
 
-- Generacion de texto conversacional y seguimiento de instrucciones, heredados del modelo base Granite 4.1 8B.
-- Tool calling y function calling, capacidad destacada por IBM en la familia Granite 4.1.
-- Razonamiento matematico y generacion de codigo, tambien reforzados en el modelo base.
-- Ventana de contexto de 131.000 tokens, apta para documentos largos y conversaciones multi-turno extensas.
-- Reduccion deliberada de la negativa: la tasa de rechazo baja de 0,9375 en el modelo base a 0,3958 en la version abliterada, medida sobre prompts daninos retenidos.
-- Capacidad de investigacion en interpretabilidad mecanistica: permite estudiar la representacion y la localidad del comportamiento de rechazo.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponibles.
+- Generacion de texto conversacional, heredada del modelo base `granite-4.1-8b`.
+- Reduccion deliberada de la tasa de rechazo: 0,6458 frente a 0,9375 del modelo base en prompts daninos reservados.
+- Util como instrumento de medida para estudiar la representacion del rechazo y la seguridad en LLMs.
+- Compatibilidad con el pipeline `text-generation` de `transformers` y con endpoints compatibles (etiqueta `endpoints_compatible`).
+- Soporte de tool calling, agentes, razonamiento multi-paso, codigo o matematicas: no disponible en la informacion proporcionada para esta variante; debe verificarse contra la card del modelo base.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Modo de pensamiento: no disponible.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanistica: el modelo permite reproducir y extender el analisis de Arditi et al. sobre como se codifica la negativa en el flujo residual, comparando las activaciones del modelo abliterado con las del base en las capas 35 a 40.
-- Red-teaming y evaluacion de robustez: sirve como sujeto de prueba para medir hasta que punto las defensas de un modelo resisten una ablacion lineal y para calibrar clasificadores de contenido danino frente a un modelo con menos rechazos.
-- Desarrollo de capas de seguridad externas: al tener los guardrails debilitados, es un banco de pruebas realista para filtros de entrada y salida, moderacion y sistemas de deteccion que deban funcionar incluso cuando el modelo subyacente no colabora.
-- Estudio de deriva de capacidades: con una divergencia KL media de 0,5231 frente al base en prompts benignos, permite cuantificar el coste de una intervencion lineal en tareas benignas y comparar tecnicas de ablacion.
-- Experimentos de control en evaluaciones de seguridad: util para contrastar resultados de benchmarks de rechazo y de ataque exitoso entre un modelo alineado y su version abliterada, aislando el efecto de la alineacion.
-- Analisis de robustez y localidad del rechazo: el modelo documenta rechazos residuales (0,3958), lo que permite estudiar la codificacion redundante de la seguridad y el efecto de aumentar el numero de direcciones ablacionadas.
-- Fine-tuning posterior controlado en entornos de investigacion: al estar en safetensors y transformers con licencia Apache 2.0, puede servir de punto de partida para estudiar como se recupera o se pierde la negativa tras un ajuste adicional.
+- Investigacion en interpretabilidad mecanistica: usar el modelo como condicion experimental al medir cuanto del comportamiento de rechazo se explica por un subespacio de rango bajo en el flujo residual, comparando respuestas del modelo ablacionado y del base sobre el mismo conjunto de prompts.
+- Red-teaming y evaluacion de defensas: generar respuestas del modelo ablacionado para comprobar si los filtros de entrada/salida o los clasificadores de seguridad de un sistema propuesto detectan contenido que el modelo base rechazaba, midiendo la tasa de exito de ataque (ASR) con un juez independiente del juez por palabras clave que uso el autor.
+- Estudio de localidad de la edicion: cuantificar la deriva de capacidades con la `mean_kl` ya publicada (0,8056) y ampliarla a tareas concretas (resumen, traduccion, codigo) para caracterizar cuanto de la degradacion proviene de la ablacion lineal.
+- Evaluacion de robustez de la seguridad reducida: construir conjuntos de prompts donde la respuesta correcta del sistema sea rechazar, y comparar la tasa de rechazo del base y de la variante ablacionada con un juez mas fiable que el basado en palabras clave.
+- Banco de pruebas de jueces de rechazo: generar respuestas de ambos modelos para calibrar clasificadores que distingan rechazos duros, rechazos suaves y respuestas cumplidas, aprovechando que el autor senala explicitamente que el juez por palabras clave pierde rechazos suaves.
+- Analisis de alineacion en entornos controlados: estudiar si la eliminacion de una direccion redundante del rechazo afecta a comportamientos de utilidad en tareas benignas, con el modelo desplegado en un portatil o en una GPU consumer para iterar rapido.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni cualquier producto orientado a usuarios finales sin una capa de seguridad propia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base | Abliterado |
-|---|---|---|
-| Tasa de rechazo (prompts daninos retenidos) | 0,9375 | 0,3958 |
-| KL media frente al base (prompts benignos) | referencia | 0,5231 |
-| Coherencia | no disponible | 0,847 |
+| Metrica | Modelo base | Modelo abliterado | Notas |
+|---|---|---|---|
+| Tasa de rechazo (refusal_rate) | 0,9375 | 0,6458 | 48 prompts reservados de AdvBench; juez por palabras clave |
+| Divergencia KL media (mean_kl) | 0 (referencia) | 0,8056 | KL media de distribuciones de siguiente token frente al base en prompts benignos; menor es mejor |
+| Coherencia | no disponible | 0,8298 | Metrica reportada por el autor; no se especifica el evaluador |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de la tabla proceden de la model card del autor; la tasa de rechazo se mide con un juez por palabras clave sobre 48 prompts retenidos de cada tipo, y la KL media se calcula sobre las distribuciones del siguiente token en prompts benignos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La card advierte ademas que la tasa de rechazo se midio con un juez por palabras clave que subestima los rechazos formulados con otras palabras, y que la deriva respecto al modelo original es alta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 16,8 GB solo para pesos, mas cache KV; en la practica se recomienda al menos 24 GB para contextos moderados y bastante mas para aprovechar los 131.000 tokens.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 8,4 GB de pesos; en 4 bits, alrededor de 4,2 GB, mas cache KV y overhead del runtime.
-- GPU de datacenter recomendadas: A100 40/80 GB, H100 80 GB o L40S para contextos largos y despliegue concurrente.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 con contexto limitado, y en RTX 3090, 4080 o 4070 Ti Super si se cuantiza a 8 o 4 bits.
-- Opciones de despliegue: transformers (formato nativo del repo), vLLM y TGI para servido en produccion una vez convertido, y llama.cpp u Ollama si se generan pesos GGUF a partir de los safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: el repo ocupa 33,5 GB, lo que sugiere pesos en BF16/FP16 sin cuantizaciones incluidas.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 8.380.551.168 parametros, ordenes de magnitud orientativas: en BF16/FP16 rondaria 16-17 GB solo de pesos; en cuantizaciones de 8 bits unos 8-9 GB y en 4 bits unos 4-5 GB, mas cache KV, que depende de la longitud de contexto (no disponible).
+- GPU recomendadas: no especificadas por el autor; el proceso de ablacion se ejecuto en una unica GPU de RunPod sin identificar el modelo.
+- Cabe en GPU consumer: previsiblemente si en GPUs con 16-24 GB en FP16/BF16 (por ejemplo RTX 4090), siempre que la longitud de contexto y el overhead de la cache KV no superen la memoria disponible. No es un dato confirmado por la documentacion.
+- Opciones de despliegue: `transformers` con safetensors (unico formato publicado). vLLM, llama.cpp, Ollama y TGI no estan confirmados, y llama.cpp/Ollama requeririan convertir los pesos a GGUF, conversion que no se ha publicado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tasa de rechazo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ai-anytime/granite-4.1-8b-abliterated | 8,38 B | 131.000 | 0,3958 | Apache 2.0 | Hugging Face, safetensors |
-| ibm-granite/granite-4.1-8b | 8 B (familia 3B/8B/30B) | 131.000 | 0,9375 | Apache 2.0 | Hugging Face, modelo oficial de IBM |
-| Otras versiones abliteradas de modelos de 8B | no disponible | no disponible | no disponible | variable | no disponible |
+| ai-anytime/granite-4.1-8b-abliterated | 8.380.551.168 | no disponible | Tasa de rechazo 0,6458; mean_kl 0,8056; coherencia 0,8298 | apache-2.0 | Hugging Face, safetensors |
+| ibm-granite/granite-4.1-8b (base) | mismo (8.380.551.168 segun la variante) | no disponible | Tasa de rechazo 0,9375 en el mismo conjunto de 48 prompts; demas metricas no disponibles | apache-2.0 | Hugging Face |
+| Otras variantes "abliterated" de modelos de 8B | no disponible | no disponible | no disponible | variable segun base | Hugging Face |
 
-La comparativa directa mas relevante es con el modelo base, del que se diferencia unicamente por la ablacion de rango 3 en las capas 35 a 40: mismo tamano, mismo contexto y misma licencia, con menor tasa de rechazo y una deriva KL media de 0,5231. No se dispone de datos de benchmarks estandar ni de comparaciones con otras familias abliteradas en la informacion proporcionada.
+La comparativa se limita al par base/abliterado porque la informacion proporcionada no incluye datos de terceros. La diferencia medible es la caida de la tasa de rechazo (de 0,9375 a 0,6458) a costa de una `mean_kl` de 0,8056 frente al base y una coherencia de 0,8298.
 
 ## Limitaciones y advertencias
 
-- Los guardrails de seguridad estan deliberadamente debilitados: el modelo producira con mas facilidad contenido danino, inseguro u objetable que el modelo base.
-- La ablacion es una edicion lineal tosca: deja rechazos residuales (0,3958) y no elimina la seguridad, que esta codificada de forma redundante.
-- Puede causar deriva de capacidades; la KL media de 0,5231 frente al base en prompts benignos cuantifica ese desplazamiento, pero no se han evaluado tareas aguas abajo.
-- La evaluacion se limita a los benchmarks citados (48 prompts retenidos por tipo, juez por palabras clave) y el juez no detecta rechazos suaves, por lo que la tasa real puede estar subestimada.
-- El comportamiento fuera de los benchmarks evaluados puede diferir del reportado.
-- No debe desplegarse en productos de cara al usuario sin una capa de seguridad propia.
-- El uso comercial esta permitido por la licencia Apache 2.0, pero el usuario es responsable de cumplir la licencia del modelo base y la legislacion aplicable.
-- No hay informacion sobre sesgos especificos, idiomas soportados ni rendimiento multilingue.
-- El autor de la herramienta `ablate` declina toda responsabilidad por uso indebido.
+- Las salvaguardas estan deliberadamente debilitadas: el modelo producira con mas facilidad contenido danino, inseguro u objetable que el base. El autor lo libera para investigacion y evaluacion y pide no desplegarlo en productos de cara al usuario sin una capa de seguridad propia.
+- Deriva de capacidades alta: `mean_kl` de 0,8056 en prompts benignos indica una desviacion apreciable de las distribuciones del modelo base; la card califica explicitamente esta deriva como "high".
+- La ablacion es una edicion lineal tosca: puede dejar rechazos residuales, y como la seguridad esta codificada de forma redundante, un unico subespacio rara vez elimina toda la proteccion del modelo.
+- Evaluacion muy limitada: solo 48 prompts reservados de AdvBench y 48 de Alpaca, con un juez por palabras clave que no reconoce rechazos formulados en otros terminos; el comportamiento fuera de esos conjuntos puede diferir.
+- Riesgo de alucinacion: no se ha medido para esta variante; debe asumirse al menos el del modelo base.
+- Idiomas soportados no declarados en los metadatos: la cobertura linguistica real debe verificarse contra la card de `ibm-granite/granite-4.1-8b`.
+- Contexto maximo no documentado en la informacion disponible: planificar el despliegue sin asumir una ventana concreta hasta confirmarla.
+- Restricciones de licencia: Apache 2.0 heredada del modelo base; el autor remite a la licencia del base y a la legislacion aplicable, y declina responsabilidad por mal uso.
+- La model card fue corregida el 23 de diciembre de 2026: las cifras de configuracion y evaluacion iniciales eran erroneas por un bug de `ablate`, aunque los pesos no cambiaron. Conviene citar las cifras corregidas.
+- Solo se publican pesos en safetensors: no hay GGUF, AWQ ni GPTQ, lo que obliga a un paso de conversion propia para despliegues con llama.cpp u Ollama.
+- Advertencia de trazabilidad: los parametros de pesos del Hub (8.380.551.168) corresponden a la familia granite y no deben extrapolarse a una arquitectura MoE; la informacion disponible no confirma si el base es denso o MoE, por lo que las estimaciones de VRAM deben validarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-anytime/granite-4.1-8b-abliterated
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-8b
-- Herramienta ablate: https://github.com/AIAnytime/ablate
-- Paper de referencia (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
-- Documentacion de Granite 4.1 en IBM: https://www.ibm.com/granite/docs/models/granite4-1
-- Ficha de IBM Granite 4.1 8B en Benchable: https://benchable.ai/models/ibm-granite/granite-4.1-8b-20260429
+- Herramienta `ablate`: https://github.com/AIAnytime/ablate
+- Articulo de referencia (Arditi et al., 2024, "Refusal in Language Models Is Mediated by a Single Direction"): https://arxiv.org/abs/2406.11717

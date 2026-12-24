@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "rashasalim22/dinov3s_water",
+  "slug": "rashasalim22-dinov3s_water",
+  "author": "rashasalim22",
+  "url": "https://huggingface.co/rashasalim22/dinov3s_water",
+  "created_at": "2026-12-24T06:31:39.000Z",
+  "updated_at": "2026-12-24T06:38:04.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "image-segmentation",
+    "satellite-imagery",
+    "water-segmentation",
+    "openstreetmap",
+    "openaerialmap",
+    "humanitarian",
+    "fair",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 210088123,
+  "storage_human": "210 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Weather and climate in Sevilla, when to go to Sevilla",
+      "url": "https://www.espagne-visite.com/en/climate-spain/climate-sevilla.html",
+      "snippet": "In summer the city of Sevilla is made for warriors of tourism because the temperature are very hot, take water and do not be afraid, in …"
+    }
+  ]
+}

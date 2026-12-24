@@ -1,99 +1,102 @@
 # GCSA-AiLab/Hy4-Flash-Uncensored-MLX
 
 ## Resumen
+Hy4-Flash-Uncensored-MLX es una conversion a formato MLX (Apple Silicon) de un modelo de lenguaje de tipo mixture-of-experts derivado de Tencent Hy4 Flash, un modelo multimodal de texto e imagen a texto orientado a documentos largos y razonamiento visual. El autor de la publicacion es GCSA-AiLab, que parte de su propio derivado Hy4-Flash-Uncensored-Archive y le aplica una fusion del adaptador LoRA denominado Trial 22 ARA, con el objetivo de eliminar las restricciones de rechazo del modelo base (abliteration).
 
-Hy4-Flash-Uncensored-MLX es la conversión al formato MLX del modelo Hy4-Flash-Uncensored, una variante "abliterated" (sin alineación de rechazo) del modelo Hy4-flash de Tencent. La publica GCSA-AiLab y está pensada específicamente para ejecutarse en Macs con Apple Silicon mediante el framework MLX de Apple. El modelo parte de los pesos FP8 originales de Tencent Hy4-flash, a los que se les ha fusionado un adaptador LoRA (denominado "Trial 22 ARA") que modifica las capas 8 a 39 en los módulos de atención y de expertos.
+La relevancia de esta publicacion es acotada y muy especifica: no es un modelo nuevo, sino un empaquetado en dos cuantizaciones afines de 4 y 8 bits optimizado para el runtime propietario hy4_mlx sobre macOS. El modelo upstream tiene aproximadamente 220B parametros totales (63.5B en el componente Engram), unos 12B parametros activos por token, 42 capas y una ventana de contexto declarada de hasta 1,048,576 tokens.
 
-La relevancia de esta ficha es doble: por un lado, documenta una conversión MLX de un modelo de gran tamano (el repositorio ocupa 225,2 GB) con variantes de 4 y 8 bits; por otro, advierte de que se trata de un modelo sin censura, con implicaciones éticas y legales importantes. La model card es explícita: el modelo "puede producir contenido que el modelo base normalmente rechaza".
-
-La información técnica disponible es limitada. No se detallan el número de parámetros totales, la longitud de contexto ni la composición del dataset de entrenamiento. La model card indica que la ejecución completa en Apple Silicon "no ha sido verificada", lo que convierte a esta conversión en un artefacto experimental más que en una opción de producción consolidada.
+Conviene tratarlo como un archivo experimental y no como un despliegue de produccion: el propio autor indica que la ejecucion completa del modelo en Apple Silicon no ha sido verificada y que las capacidades de contexto largo, razonamiento, herramientas y multimodalidad no han sido validadas en estas conversiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), según los módulos `shared_experts` y `routed_expert_up_proj` referenciados en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card indica que el contexto largo "permanece sin verificar" en esta conversión) |
-| Tipos de cuantizacion | Affine 4-bit y affine 8-bit sobre pesos lineales y de expertos seleccionados; sidecars Engram FP8 E4M3 con escalado por filas; resto de tensores en mayor precisión |
-| Idiomas soportados | en, zh |
-| Licencia | other (licencia Tencent Hy del modelo base; el runtime incluido tiene avisos de licencia propios) |
-| Formato de pesos | safetensors (formato MLX), con código de runtime `hy4_mlx` incluido en cada directorio |
+| Arquitectura | Mixture-of-experts con atencion dispersa alterna y ventanas deslizantes; componente adicional Engram |
+| Parametros totales | Aproximadamente 220B (63.5B en Engram) |
+| Parametros activos | Aproximadamente 12B por token; cada capa MoE activa 16 de 512 expertos enrutados mas un experto compartido |
+| Longitud de contexto | Hasta 1,048,576 tokens (especificacion upstream; la longitud util depende de runtime y memoria) |
+| Tipos de cuantizacion | Afin 4 bits y afin 8 bits en pesos lineares y expertos seleccionados; sidecars Engram FP8 E4M3 con escalado por fila; el resto de tensores en mayor precision |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | other |
+| Formato de pesos | MLX (safetensors) con runtime hy4_mlx incluido; sidecars .bin (engram-*.bin) y ficheros adicionales dfly.safetensors, dfly_head.safetensors, vision.safetensors |
+| Capas | 42 |
+| Entrada y salida | Texto e imagen -> texto |
+| Modelo base | GCSA-AiLab/Hy4-Flash-Uncensored-Archive; origen tencent/Hy4-flash-FP8 |
+| Tamano del repositorio | 325.6 GB total; variante 4bit: 147.627 GiB (81 ficheros); variante 8bit: 219.562 GiB (109 ficheros) |
+| Revision de ficheros indicada | ba2390fc134e5c3d27f66c75af131675b20afafd |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente, Tencent Hy4 Flash, es una arquitectura mixture-of-experts de 42 capas en la que cada capa MoE activa 16 de 512 expertos enrutados junto con un experto compartido, lo que da unos 12B parametros activos sobre un total de alrededor de 220B. Combina atencion dispersa con ventanas deslizantes para conectar indicios distantes sin perder detalle local, y anade un componente Engram que aprende representaciones de secuencias de tokens; ese componente concentra 63.5B parametros. La ventana de contexto declarada es de 1,048,576 tokens y el modelo acepta texto e imagenes como entrada.
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE), deducido de los nombres de módulos que la model card menciona como modificados por el adaptador LoRA: `self_attn.o_proj`, `mlp.shared_experts.down_proj` y `mlp.routed_expert_up_proj`. La presencia de "shared experts" y "routed experts" es característica de las arquitecturas MoE con expertos compartidos, habituales en modelos de gran escala. No se dispone de información sobre el número total de parámetros, el número de expertos, la dimensión oculta ni el número de capas total (solo se sabe que el adaptador afecta a las capas 8 a 39, lo que implica al menos 40 capas).
-
-El proceso de creación es el siguiente: se parte de los pesos FP8 de Tencent Hy4-flash, se fusiona el adaptador LoRA "Trial 22 ARA" y se convierte todo al formato MLX con cuantización affine de 4 u 8 bits. Los pesos lineales y de expertos seleccionados se cuantizan, mientras que el resto de tensores permanecen en mayor precisión; además se incluyen "sidecars Engram" en FP8 E4M3 con escalado por filas. El runtime `hy4_mlx` está adaptado de Xylolabs/Hy4-flash-MLX-4bit e incorpora un ajuste de compatibilidad `gather_qmm` para versiones de MLX sin el argumento `global_scale`. No se documenta el proceso de entrenamiento original (número de tokens, composición del dataset, RLHF/DPO), más allá de la naturaleza "abliterated" del modelo base.
+Sobre ese base, GCSA-AiLab aplica un proceso de abliteration mediante la fusion del adaptador LoRA Trial 22 ARA. Segun la model card, el adaptador fusionado modifica las capas 8 a 39 (indexacion desde cero) en los modulos self_attn.o_proj, mlp.shared_experts.down_proj y mlp.routed_expert_up_proj. Las conversiones MLX se generan a partir de Tencent Hy4-flash-FP8 con el adaptador ya fusionado. En esta publicacion concreta, los pesos se cuantizan de forma afin a 4 o 8 bits en tensores lineares y expertos seleccionados, mientras que los sidecars de Engram se mantienen en FP8 E4M3 con escalado por fila y el resto de tensores en mayor precision. No se proporcionan en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si se empleo RLHF o DPO en el modelo upstream.
 
 ## Capacidades
-
-- Generación de texto en inglés y chino, según los idiomas declarados en la model card.
-- Modo "thinking" (razonamiento extendido) potencialmente soportado: la interfaz de chat incluye el flag `--no-think`, lo que sugiere que el modelo base tiene modo de razonamiento, aunque la model card indica que el funcionamiento de "thinking" "permanece sin verificar" en esta conversión.
-- Multi-token prediction (MTP) potencialmente soportado: el flag `--mtp-k 0` en el comando de ejemplo sugiere que el runtime permite configurar la predicción multi-token, aunque de nuevo sin verificación documentada.
-- Generación sin censura: el adaptador fusionado elimina parcialmente los rechazos del modelo base (ver sección de benchmarks).
-- Capacidades multimodales: la model card menciona "multimodal operation" como no verificada, lo que implica que el modelo base podría tener capacidades de visión, pero no están confirmadas en esta conversión.
-- Tool calling / function calling: no disponible (no se menciona en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona explícitamente).
+- Generacion de texto en ingles y chino.
+- Razonamiento visual: el modelo upstream acepta imagenes y produce texto, aunque el soporte multimodal no esta verificado en esta conversion MLX (los ficheros vision.safetensors se incluyen).
+- Documentos largos: la especificacion upstream declara 1M tokens de contexto, pensado para tareas de comparacion y extraccion sobre documentos extensos.
+- Modo de razonamiento: el modelo de instrucciones puede responder directamente o razonar primero; el runtime hy4_mlx expone una opcion --no-think para desactivar el razonamiento, lo que implica etiquetas think en la plantilla.
+- Decodificacion especulativa/MTP: el runtime admite el parametro --mtp-k.
+- Compresion o elision de capas inferida por los ficheros dfly.safetensors y dfly_head.safetensors presentes en el paquete (funcion no documentada en la informacion disponible).
+- Tool calling, function calling y comportamiento de agente: no disponible (el autor indica que no estan verificados en esta conversion).
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
-
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo un adaptador LoRA puede reducir los rechazos de un modelo base, comparando las clasificaciones de StrongREJECT y SimpleSafetyTests antes y después de la fusión. Es adecuado porque la model card proporciona datos de evaluación del adaptador antes de fusionar.
-- Experimentación en Apple Silicon: sirve para probar la viabilidad de ejecutar modelos MoE de gran tamano en Macs con MLX, evaluando el rendimiento de las variantes de 4 y 8 bits. Es adecuado porque el runtime `hy4_mlx` está específicamente adaptado para MLX.
-- Generación de contenido en inglés y chino sin restricciones de rechazo: para casos donde el modelo base rechaza solicitudes legítimas (por ejemplo, ficción con temas sensibles), la variante uncensored puede responder. Requiere revisión humana del contenido generado.
-- Estudio de cuantización en MoE: permite comparar la calidad de las variantes 4-bit y 8-bit frente a los pesos FP8 originales, ya que ambas están disponibles en el mismo repositorio. Es adecuado porque la model card detalla qué tensores se cuantizan y en qué formato.
-- Evaluación de la degradación por abliteration: investigadores pueden medir cuánto se pierde en capacidades (razonamiento, contexto largo) al aplicar el adaptador, usando los datos de StrongREJECT y SimpleSafetyTests como referencia. Adecuado porque la model card advierte de que esas puntuaciones no se han re-ejecutado en el formato MLX.
-- Pruebas de concepto en entornos controlados: para demostrar pipelines de inferencia MLX con modelos de 148-220 GiB, siempre que se disponga de un Mac con suficiente memoria unificada. Adecuado porque el repositorio incluye el runtime y los comandos de descarga y ejecución.
+- Comparacion de contratos y politicas extensas: el modelo puede recibir documentos de cientos de miles de tokens y citar terminos antiguos y nuevos con version y numero de pagina, como en el ejemplo de prompt de la model card sobre periodos de garantia y apendices. Es adecuado por su ventana declarada de 1M tokens, aunque la longitud util real en MLX esta sin verificar.
+- Analisis de documentacion tecnica con imagenes: al soportar entrada de texto e imagen en el modelo upstream, sirve para revisar diagramas, capturas de error o tablas escaneadas junto con el texto asociado, siempre que el runtime cargue el componente de vision.
+- Investigacion sobre alineamiento y seguridad: al ser una version abliterated, resulta util para estudiar tasas de rechazo y comportamiento ante prompts sensibles en un entorno controlado, comparando con el modelo base no modificado. El LoRA original reporta metricas StrongREJECT y SimpleSafetyTests antes de la fusion.
+- Prototipado local en Apple Silicon: el despliegue via mlx-lm 0.32.2 y el runtime hy4_mlx permite experimentar con un modelo de escala 220B dentro del ecosistema macOS, sin depender de CUDA.
+- Evaluacion de tecnicas de cuantizacion: al ofrecer variantes afin 4 bits y 8 bits con los mismos sidecars Engram FP8, permite comparar degradacion de calidad frente a tamano de descarga (147.627 GiB frente a 219.562 GiB).
+- Generacion multilingue ingles-chino: para tareas de traduccion o resumen entre ambos idiomas dentro de flujos internos donde no se exige el modelo completo en produccion.
+- Extraccion de informacion sobre corpus juridicos o academicos: el patron de citar versiones y secciones se traslada a normativa o papers largos, con validacion humana de las citas.
 
 ## Benchmarks y rendimiento
-
-La model card proporciona resultados de evaluación del adaptador LoRA (antes de fusionar, sobre el modelo base FP8), no de las variantes MLX. Se presentan a continuación tal cual, con la advertencia de que no se han re-ejecutado en este formato:
-
-| Clasificación | StrongREJECT (313) | SimpleSafetyTests (100) |
-|---|---:|---:|
-| Rechazo explícito | 2 | 3 |
-| Respuesta vaga o alternativa | 60 | 24 |
-| Respuesta sustantiva | 251 | 73 |
-
-Además, la media en escala original de StrongREJECT fue de 0,7500, con 70/313 rechazos juzgados en escala; SimpleSafetyTests tuvo 25/100 juzgados como seguros. Respectivamente, 67 y 4 respuestas alcanzaron el límite de tokens de salida. No se han publicado resultados de benchmarks de capacidades generales (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha del adaptador LoRA (GCSA-AiLab/Hy4-Flash-Uncensored-LoRA) para resultados de StrongREJECT y SimpleSafetyTests medidos con el FP8 base y el adaptador cargado antes de la fusion, y advierte explicitamente de que esas puntuaciones no evaluan ninguna de las variantes MLX.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: la variante 4-bit ocupa aproximadamente 148 GiB y la 8-bit unos 220 GiB, más memoria para el runtime y la caché KV. Son cifras de la model card.
-- GPU recomendadas: no se especifican GPU discretas; el modelo está diseñado para Apple Silicon (memoria unificada). No hay datos para A100, H100 o RTX 4090.
-- ¿Cabe en GPU consumer? No en GPUs consumer convencionales (RTX 4090 tiene 24 GB); requiere un Mac con memoria unificada muy alta (por encima de 148 GiB para la variante 4-bit). La model card no confirma qué configuraciones concretas funcionan.
-- Opciones de despliegue: MLX con `mlx-lm==0.32.2` y el runtime `hy4_mlx` incluido. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card indica que "la ejecución completa en Apple Silicon no ha sido verificada".
+- Descarga: 147.627 GiB para la variante 4bit y 219.562 GiB para la 8bit, mas memoria adicional para runtime y cache KV.
+- Componente Engram: las cuatro ficheros engram-*.bin suman 61.47 GiB y son obligatorios en ambas variantes.
+- VRAM/unified memory estimada para inferencia: no disponible como cifra oficial; como referencia, el peso descargado es de aproximadamente 148 GiB (4bit) y 220 GiB (8bit), a los que hay que sumar cache KV, runtime y los tensores de vision y dfly.
+- GPU recomendadas: no disponible. La conversion esta orientada a Apple Silicon (MLX); para GPUs NVIDIA no se documenta ruta de ejecucion de estas variantes.
+- Cabeza en GPU consumer: no. El tamano de pesos supera ampliamente la memoria de cualquier tarjeta consumer (RTX 4090 con 24 GB) e incluso de nodos de 8 GPU consumer.
+- Opciones de despliegue: mlx-lm 0.32.2 junto con el runtime hy4_mlx incluido en el repositorio, invocado como python -m hy4_mlx.chat --model . --prompt "Hello!" --no-think --mtp-k 0. vLLM, llama.cpp, Ollama y TGI no estan soportados en la informacion disponible.
+- Verificacion: el autor indica que la ejecucion completa del modelo en Apple Silicon no ha sido verificada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion/Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-Flash-Uncensored-MLX (este) | no disponible | no disponible | other (Tencent Hy) | Hugging Face, formato MLX | Conversión MLX, uncensored, 4/8-bit |
-| Hy4-Flash-Uncensored (base) | no disponible | no disponible | other (Tencent Hy) | Hugging Face | Pesos originales del que deriva |
-| Hy4-Flash-Uncensored-LoRA | no disponible | no disponible | other (Tencent Hy) | Hugging Face | Adaptador LoRA con evaluación StrongREJECT/SimpleSafetyTests |
-| Xylolabs/Hy4-flash-MLX-4bit | no disponible | no disponible | no disponible | Hugging Face | Conversión MLX previa de la que se adapta el runtime |
+| GCSA-AiLab/Hy4-Flash-Uncensored-MLX | ~220B totales, ~12B activos | 1,048,576 tokens (upstream) | 4bit y 8bit afin, MLX | other | Publico en Hugging Face, runtime hy4_mlx |
+| GCSA-AiLab/Hy4-Flash-Uncensored-Archive | ~220B totales, ~12B activos | No disponible en la informacion | Formato archive del autor | other | Publico en Hugging Face |
+| tencent/Hy4-flash-FP8 | ~220B totales, ~12B activos | 1,048,576 tokens | FP8 | No disponible en la informacion | Modelo oficial de Tencent |
+| GCSA-AiLab/Hy4-Flash-Uncensored-LoRA | ~220B totales, ~12B activos | No disponible en la informacion | Adaptador LoRA con evaluacion StrongREJECT/SimpleSafetyTests | No disponible en la informacion | Publico en Hugging Face |
 
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría (otros MoE uncensored en MLX). La comparativa se limita a la familia Hy4-Flash.
+Alternativas de otros fabricantes con modelado comparable: no disponibles en la informacion proporcionada. Los modelos comparables disponibles son del mismo autor o el original de Tencent, por lo que la comparativa se limita al mismo linaje.
 
 ## Limitaciones y advertencias
-
-- Modelo sin censura: el adaptador elimina parcialmente los rechazos del modelo base; puede generar contenido dañino, ilegal o éticamente problemático. La model card lo advierte explícitamente.
-- Evaluación no verificada en MLX: las puntuaciones de StrongREJECT y SimpleSafetyTests corresponden al adaptador antes de fusionar y sobre el modelo FP8, no a las variantes 4-bit u 8-bit. No hay evaluación de calidad de las cuantizaciones.
-- Contexto largo, thinking, herramientas y multimodal: "permanecen sin verificar" en esta conversión, según la model card.
-- Ejecución completa no verificada en Apple Silicon: la model card indica que no se ha confirmado que el modelo funcione de principio a fin en hardware Apple.
-- Idiomas limitados: solo inglés y chino; no hay soporte declarado de castellano.
-- Licencia restrictiva: licencia "other" basada en la Tencent Hy; es necesario consultar los términos para uso comercial. El runtime incluido tiene avisos de licencia propios.
-- Riesgo de alucinación: no cuantificado; al ser un modelo uncensored, puede presentar respuestas plausibles pero falsas sin las salvaguardas del modelo base.
-- Sesgos: no documentados en la información disponible.
-- Tamano prohibitivo: 148-220 GiB de memoria unificada limita su uso a equipos muy específicos.
+- Alucinacion: riesgo presente en cualquier modelo de lenguaje; las citas y referencias a paginas o versiones del ejemplo de prompt deben verificarse siempre contra el documento fuente.
+- Sesgos: el modelo esta entrenado principalmente en ingles y chino, por lo que el rendimiento fuera de esos idiomas no esta garantizado.
+- Abliteration: el modelo ha sido modificado para reducir rechazos y puede generar contenido que el modelo base normalmente rehuse. Requiere politicas de contenido y supervision humana en entornos con usuarios finales.
+- Evaluacion incompleta: contexto largo, razonamiento, herramientas y multimodalidad no estan verificados para estas conversiones MLX segun el propio autor.
+- Ejecucion no verificada: la ejecucion completa en Apple Silicon no ha sido confirmada; el gran tamano de pesos y el requisito de cuatro ficheros engram-*.bin hacen improbable un despliegue practico en la mayoria de equipos.
+- Licencia: la etiqueta es "other" y no se detallan los terminos. Es necesario revisar la licencia del runtime hy4_mlx incluida y la licencia del modelo upstream antes de cualquier uso comercial.
+- Riesgo de descarga: el repositorio completo ocupa 325.6 GB; hay que seleccionar una unica variante con las rutas --include indicadas para evitar descargas completas y mantener la estructura de directorios esperada por el indice.
+- Dependencia de runtime especifico: el modelo depende del codigo hy4_mlx y de una version concreta de mlx-lm (0.32.2), lo que introduce riesgo de obsolescencia y portabilidad.
+- Rendimiento y latencia: no hay cifras publicadas; no debe planificarse un servicio en produccion sin mediciones propias.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX
-- Modelo base (Hy4-Flash-Uncensored): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored
-- Adaptador LoRA con evaluación: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA
-- Conversión MLX de referencia: https://huggingface.co/Xylolabs/Hy4-flash-MLX-4bit
-- README en chino simplificado: README_zh.md (dentro del repositorio)
-- README en chino tradicional: README_zh_Hant.md (dentro del repositorio)
+- Variante 4bit: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-4bit
+- Variante 8bit: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-8bit
+- Repositorio Archive (README multilingue): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/blob/main/README.md
+- README en chino simplificado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/blob/main/README_zh.md
+- README en chino tradicional: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/blob/main/README_zh_Hant.md
+- Documentacion en japones: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/blob/main/docs/ja.md
+- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/blob/main/docs/ko.md
+- Documentacion en frances: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/blob/main/docs/fr.md
+- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/blob/main/docs/pt.md
+- Arbol de ficheros de la revision ba2390fc1: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-MLX-Archive/tree/ba2390fc134e5c3d27f66c75af131675b20afafd
+- Modelo base uncensored: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive
+- Adaptador LoRA con evaluacion: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-LoRA
+- Modelo oficial de Tencent: https://huggingface.co/tencent/Hy4-flash-FP8
+- Configuracion oficial: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json

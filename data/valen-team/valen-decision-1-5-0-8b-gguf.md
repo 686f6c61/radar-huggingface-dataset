@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Valen-Decision-1.5-0.8B-GGUF es la conversion a formato GGUF del modelo Valen-Decision-1.5-0.8B, un modelo de 756.871.277 parametros (aproximadamente 0,76B) desarrollado por Valen-Team y construido sobre el modelo base Qwen/Qwen3.5-0.8B. Su proposito no es la generacion libre de texto, sino la toma de decisiones estructurada: clasificar mensajes de clientes, evaluar si imagenes cumplen requisitos y detectar acciones en videos, devolviendo probabilidades sobre opciones predefinidas (preguntas de tipo `choice`, `score`, `noul` y `bbox`) en una sola pasada hacia adelante.
+Valen-Decision-1.5-0.8B-GGUF es la conversion a formato GGUF del modelo Valen-Decision-1.5-0.8B, desarrollado por Valen-Team y construido sobre Qwen/Qwen3.5-0.8B. No es un modelo de generacion de texto al uso: es un modelo de decision que devuelve probabilidades para preguntas de tipo `choice` (eleccion entre candidatos), `score` (valoracion numerica), `noul` (predicado booleano) y `bbox` (caja delimitadora sobre imagenes), todo en un unico pase hacia adelante. Resuelve tareas de clasificacion y verificacion multimodal (mensajes de cliente, requisitos sobre imagenes, acciones en video) con salida estructurada y tipada en lugar de texto libre.
 
-El modelo esta disenado para producir salidas tipadas y estructuradas en lugar de texto libre, lo que lo hace adecuado para pipelines de enrutamiento, moderacion y vision por computador con requisitos de determinismo y baja latencia. La version GGUF se distribuye junto a un runtime propio de llama.cpp (version 0.2.0) que expone los endpoints `/v1/systemone` y `/v1/decisions`, y requiere un fichero de vision separado para peticiones de imagen y bounding boxes.
-
-Su relevancia actual radica en que ofrece una alternativa de menos de 1.000 millones de parametros, con licencia Apache 2.0 y ejecutable en CPU, para tareas de decision multimodal que normalmente requieren modelos mucho mayores o pipelines de varios modelos especializados.
+Con 756.871.277 parametros según los metadatos del Hub (etiquetado comercialmente como 0.8B), el modelo incorpora dos innovaciones respecto a su predecesor: atencion bidireccional por bloques (block-bidirectional attention) y una cabeza de grounding tipo bbox. Se distribuye en tres ficheros GGUF (texto Q8_0, texto F32 y vision F32) que se sirven mediante el runtime propietario Valen llama.cpp 0.2.0, con soporte de CPU x86-64 y API HTTP compatible con los endpoints `/v1/systemone` y `/v1/decisions`. Es relevante ahora porque ofrece una alternativa ligera, con licencia Apache 2.0 y ejecutable en CPU, para pipelines de enrutamiento y cribado que antes requerían modelos generativos de mayor tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-0.8B con atencion bidireccional por bloques y cabeza de grounding para bounding boxes |
-| Parametros totales | 756.871.277 (metadatos del Hub) |
+| Arquitectura | Transformer derivado de Qwen3.5 con atencion bidireccional por bloques y cabeza de grounding bbox |
+| Parametros totales | 756.871.277 (metadatos del Hub; etiquetado como 0.8B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de servicio usa `-c 4096` |
-| Tipos de cuantizacion | F32 y Q8_0 (ficheros GGUF); el fichero de vision se distribuye en F32 |
+| Longitud de contexto | no disponible en la model card; los ejemplos de servicio usan `-c 4096` |
+| Tipos de cuantizacion | F32 y Q8_0 (ficheros GGUF de texto); F32 para el fichero de vision |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto: `Q8_0` de 0,77 GiB y `F32` de 2,83 GiB; vision: `vision-native-limits-F32.gguf` de 0,37 GiB); pesos nativos tambien en el repo original |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (runtime Valen llama.cpp 0.2.0); pesos nativos en el repositorio base Valen-Decision-1.5-0.8B |
 
 ## Arquitectura y entrenamiento
 
-Valen-Decision-1.5 se construye sobre Qwen/Qwen3.5-0.8B e incorpora dos modificaciones tecnicas destacables segun la model card: atencion bidireccional por bloques (block-bidirectional attention) y una cabeza de grounding para bounding boxes. El modelo realiza una unica pasada hacia adelante que devuelve simultaneamente probabilidades para preguntas de tipo `choice` (clasificacion entre opciones), `score` (puntuacion) y `noul` (predicado booleano), y una caja delimitadora para cada pregunta de tipo `bbox`. Este diseno evita la generacion autoregresiva de texto y permite obtener resultados estructurados directamente de la distribucion de probabilidad.
+El modelo parte de Qwen/Qwen3.5-0.8B y anade, segun la model card, atencion bidireccional por bloques y una cabeza de grounding bbox. El resultado es un modelo que en un solo forward pass devuelve probabilidades para preguntas de predicado (`noul`), eleccion (`choice`) y puntuacion (`score`), ademas de una caja delimitadora por cada pregunta `bbox`. El repositorio incluye etiquetas `shared-state`, `structured-output` y `image-text-to-typed-output`, que describen el esquema de peticion basado en un estado compartido al que se adjuntan preguntas tipadas.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica explicitamente que los datos de entrenamiento de Valen-Decision-1.5 no son publicos, aunque el codigo de entrenamiento esta disponible en el repositorio de GitHub del proyecto. El runtime GGUF incluido (version 0.2.0) implementa el formato de preguntas nativo y sirve peticiones de texto e imagen.
+No se han publicado detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La model card indica explicitamente que los datos de entrenamiento de Valen-Decision-1.5 no son publicos. Si se referencia el articulo arXiv:2612.19976 y el codigo de entrenamiento en GitHub, que permite ajustar el modelo con datos propios. No hay informacion disponible sobre tecnicas de decodificacion especulativa, atencion lineal ni otros mecanismos de eficiencia.
 
 ## Capacidades
 
-- Clasificacion de texto mediante preguntas de tipo `choice`, devolviendo probabilidades por candidato.
-- Puntuacion de texto mediante preguntas de tipo `score`.
-- Evaluacion de predicados booleanos mediante preguntas de tipo `noul`.
-- Deteccion y localizacion de objetos mediante preguntas de tipo `bbox`, con cabeza de grounding que devuelve una caja delimitadora.
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), con fichero de vision separado para peticiones de imagen y bbox.
-- Salida estructurada y tipada, sin generacion libre de texto.
-- Evaluacion de una peticion completa en una sola pasada hacia adelante.
-- Soporte de peticiones paralelas configurable en el runtime (`--parallel`).
-- Analisis de acciones en videos segun la descripcion del proyecto (la model card menciona la identificacion de acciones en videos como caso de uso).
-- No se documentan capacidades de tool calling, agentes multi-paso ni modo de razonamiento explicito.
+- Clasificacion de texto mediante preguntas de tipo `choice`, con probabilidades por candidato.
+- Evaluacion de predicados booleanos (`noul`) sobre texto e imagen.
+- Puntuacion numerica (`score`) definida por el usuario mediante instrucciones y criterios.
+- Localizacion de objetos en imagen mediante preguntas `bbox`, con caja y confianza por caja.
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), con fichero de vision independiente (`vision-native-limits-F32.gguf`).
+- Identificacion de acciones en video, segun se describe en los tutoriales del proyecto (etiquetado de video).
+- Salida estructurada y tipada en lugar de texto generativo libre, apta para integrarse en logica de decision.
+- Evaluacion de todas las preguntas de una peticion en un unico pase, lo que reduce el coste frente a una llamada por pregunta.
+- No hay informacion disponible sobre tool calling, function calling, capacidades de agente o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de atencion al cliente: el modelo recibe el mensaje del usuario y una pregunta `choice` con las categorias de destino (por ejemplo, facturacion, soporte tecnico, reclamaciones) y devuelve la probabilidad de cada categoria en una sola pasada, lo que permite integrarlo en un sistema de triaje con umbral de confianza configurable.
-- Moderacion y clasificacion de sentimiento: con preguntas `choice` o `score` sobre el texto del mensaje, se obtiene una puntuacion de sentimiento o una etiqueta de toxicidad sin necesidad de generar texto, reduciendo la latencia frente a modelos generativos.
-- Cribado de imagenes de producto: usando el fichero de vision y preguntas `noul` o `choice`, el modelo comprueba si una imagen cumple requisitos (fondo blanco, presencia de producto, calidad minima) antes de publicarla en un catalogo.
-- Localizacion de objetos en imagenes: las preguntas `bbox` devuelven una caja delimitadora con su confianza, util para recortar regiones de interes o validar que un objeto aparece en la posicion esperada.
-- Etiquetado de acciones en video: aplicando el modelo sobre fotogramas o clips, se identifican acciones presentes mediante preguntas `choice`, segun el tutorial de video tagging del Cookbook oficial.
-- Filtrado previo en pipelines de vision por computador: el modelo actua como etapa de bajo coste que descarta imagenes que no cumplen criterios antes de pasar a un modelo mayor, reduciendo el coste computacional del pipeline.
-- Servicio en CPU sin GPU: gracias al runtime GGUF y a los ficheros Q8_0, el modelo puede desplegarse en servidores Linux x86-64 con AVX2/FMA/F16C/BMI2 para tareas de decision en entornos sin acelerador.
+- Enrutamiento de tickets de soporte: el modelo recibe el mensaje del cliente como estado y varias preguntas `choice` (categoria, urgencia, idioma) y devuelve probabilidades por candidato para decidir la cola de destino en un solo pase.
+- Cribado de imagenes de producto en comercio electronico: con el fichero de vision se plantean predicados `noul` ("fondo blanco", "producto centrado") y preguntas `bbox` para localizar el objeto principal antes de la revision humana.
+- Etiquetado de video para busqueda y moderacion: el tutorial oficial de video tagging describe el uso de preguntas de clasificacion sobre fotogramas o segmentos para asignar etiquetas de accion.
+- Monitorizacion de calidad de datos anotados: usando preguntas `score` con criterios definidos por el usuario se obtiene una puntuacion numerica comparable para filtrar muestras.
+- Moderacion de contenido en tiempo real en CPU: al ejecutarse con el runtime GGUF en x86-64 sin GPU, encaja en servicios donde la latencia importa mas que la longitud del contexto generado.
+- Ajuste fino para dominio propio: el codigo de entrenamiento publicado en GitHub permite entrenar el modelo con datos internos de la organizacion manteniendo el mismo esquema de preguntas tipadas.
+- Evaluacion de requisitos documentales: preguntas booleanas encadenadas sobre un texto (presencia de clausulas, fechas, firmas) para precribado antes de revision legal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
-La unica comparativa numerica proporcionada es la fidelidad de la conversion GGUF frente a la inferencia nativa en FP32 con `model.predict`, medida como diferencia absoluta maxima sobre seis peticiones (texto, imagen y cuatro peticiones bbox) en CPU Linux x86-64. El umbral de aceptacion del release es una diferencia de probabilidad de como maximo 0,08:
+Si se publican metricas de consistencia entre la conversion GGUF y el modelo nativo en FP32, medidas como diferencia absoluta maxima en seis peticiones (texto, imagen y cuatro bbox) en CPU x86-64 Linux:
 
 | Fichero | Probabilidad | Caja | Confianza de bbox |
 |---|---:|---:|---:|
-| F32 | 0,00029 | 0,0045 | 0,0031 |
-| Q8_0 | 0,02081 | 0,0335 | 0,0438 |
+| F32 | 0.00029 | 0.0045 | 0.0031 |
+| Q8_0 | 0.02081 | 0.0335 | 0.0438 |
 
-El numero de tokens fue identico en todas las peticiones comparadas.
+El umbral de aceptacion de la release es una diferencia de probabilidad maxima de 0.08.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por tamano de fichero, el modelo Q8_0 ocupa 0,77 GiB y el F32 2,83 GiB, a lo que se suma 0,37 GiB del fichero de vision si se usan peticiones de imagen.
-- GPU recomendadas: no se especifican; el runtime documentado es de CPU Linux x86-64 (Ubuntu 22.04+, glibc 2.35+, AVX2/FMA/F16C/BMI2) y el ejemplo de servicio usa `-ngl 0` y `--device none`, es decir, ejecucion en CPU.
-- Cabe en GPU consumer: si, por tamano de pesos, aunque no se documenta soporte GPU en el runtime 0.2.0.
-- Opciones de despliegue: runtime propio `valen-gguf-runtime-0.2.0-linux-x86_64` con `serve` y endpoints `/v1/systemone` y `/v1/decisions`; los pesos nativos se usan con `transformers` y `model.predict`. No se documenta compatibilidad con vLLM, Ollama, TGI ni llama.cpp estandar.
-- Latencia y throughput estimados: no disponibles; el ejemplo de servicio usa `-t 4 --parallel 1` y `-c 4096 -b 4096 -ub 4096` como configuracion de referencia.
+- VRAM estimada: no disponible de forma explicita. El fichero de texto Q8_0 ocupa 0.77 GiB, el F32 2.83 GiB y el fichero de vision F32 0.37 GiB.
+- GPU recomendadas: no disponible; la model card no menciona GPU concretas (A100, H100, RTX 4090, etc.).
+- Ejecucion en CPU: si, el runtime Valen llama.cpp 0.2.0 se distribuye para Linux x86-64 CPU (Ubuntu 22.04+, glibc 2.35+, AVX2/FMA/F16C/BMI2) y los ejemplos de servicio usan `-ngl 0`.
+- Consumer GPU: no se documenta; por tamano de pesos (menos de 1 GiB en Q8_0 y 3.2 GiB en F32 con vision), seria viable en GPUs de consumo, pero no hay confirmacion del autor.
+- Opciones de despliegue: runtime propietario Valen llama.cpp 0.2.0 con `serve`, que expone `/v1/systemone` y `/v1/decisions`; los pesos nativos estan en el repositorio Valen-Decision-1.5-0.8B con `transformers`. No se menciona soporte para vLLM, Ollama o TGI.
+- Latencia y throughput: no disponible; solo se documenta que el servidor se lanza con `-t 4 --parallel 1 --no-warmup` y procesa la peticion completa en un pase.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio proyecto distribuye Valen-Decision-1.5 en cinco tamanos (0.8B, 2B, 4B, 9B y un quinto tamano no detallado en el extracto), todos con la misma licencia Apache 2.0 y el mismo runtime GGUF:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo de tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Valen-Decision-1.5-0.8B | 756.871.277 | no disponible | Apache 2.0 | GGUF, pesos nativos | Hugging Face, API gratuita, demo web |
-| Valen-Decision-1.5-2B | no disponible | no disponible | Apache 2.0 | pesos nativos y GGUF | Hugging Face, API gratuita |
-| Valen-Decision-1.5-4B | no disponible | no disponible | Apache 2.0 | pesos nativos y GGUF | Hugging Face, API gratuita |
-| Valen-Decision-1.5-9B | no disponible | no disponible | Apache 2.0 | pesos nativos y GGUF | Hugging Face |
+| Valen-Decision-1.5-0.8B-GGUF | 756.871.277 | no disponible | Clasificacion, score y bbox multimodales con salida tipada | Apache 2.0 | GGUF en el Hub y API gratuita |
+| Valen-Decision-1.5-2B | no disponible en esta ficha | no disponible | Misma familia, mayor tamano | no disponible en esta ficha | Repositorio del Hub y API |
+| Valen-Decision-1.5-4B | no disponible en esta ficha | no disponible | Misma familia, mayor tamano | no disponible en esta ficha | Repositorio del Hub y API |
+| Qwen/Qwen3.5-0.8B | no disponible en esta ficha | no disponible | Modelo base generativo | no disponible en esta ficha | Repositorio del Hub |
+
+No hay datos de benchmarks que permitan comparar el rendimiento frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un generador de texto libre: solo responde a preguntas estructuradas de tipo `choice`, `score`, `noul` y `bbox`. No debe usarse para conversacion abierta ni para generar contenido.
-- Los datos de entrenamiento no son publicos, por lo que no se pueden evaluar sesgos conocidos ni la composicion del dataset.
-- No se documentan los idiomas soportados; la model card no incluye informacion sobre cobertura multilingue.
-- La longitud de contexto no esta documentada en la model card; el ejemplo de servicio usa 4096 tokens, pero no se garantiza como limite oficial.
-- El riesgo de alucinacion se traslada a la calibracion de las probabilidades: las salidas son distribuciones sobre opciones, no texto verificable, por lo que conviene aplicar umbrales de confianza en produccion.
-- La version GGUF requiere el runtime propio del proyecto (0.2.0) y no es compatible con llama.cpp estandar ni con servidores genericos; el fichero de vision debe emparejarse con el fichero de texto correspondiente.
-- El runtime documentado es solo para Linux x86-64 con instrucciones AVX2/FMA/F16C/BMI2; no se documentan builds para Windows, macOS ni ARM.
-- La licencia Apache 2.0 permite uso comercial, pero el proyecto no ofrece garantias sobre el rendimiento en dominios distintos a los entrenados.
-- La diferencia de fidelidad de la cuantizacion Q8_0 frente a FP32 alcanza 0,0438 en confianza de bbox, dentro del umbral de 0,08 pero no despreciable en aplicaciones sensibles.
+- Los datos de entrenamiento no son publicos, por lo que no se puede auditar la composicion del dataset ni estimar sesgos con rigor.
+- No se proporciona informacion sobre idiomas soportados; el comportamiento fuera del idioma de entrenamiento es desconocido.
+- No se documenta la longitud de contexto maxima del modelo nativo; los ejemplos de servicio usan 4096 tokens y la model card indica subir `-c`, `-b` y `-ub` juntos para peticiones mayores, sin especificar el limite real.
+- El runtime GGUF es un desarrollo propio de Valen-Team (0.2.0) y no se indica compatibilidad con llama.cpp estandar, Ollama, vLLM u otros servidores.
+- La cuantizacion Q8_0 introduce diferencias de probabilidad de hasta 0.02081 frente a FP32, y diferencias de caja y confianza bbox de hasta 0.0335 y 0.0438; conviene fijar umbrales de decision teniendo en cuenta ese margen.
+- El modelo devuelve probabilidades, no decisiones cerradas: la politica de umbral y el tratamiento de la incertidumbre son responsabilidad del integrador.
+- No se documentan capacidades de generacion de texto libre, tool calling ni agentes; no debe usarse como sustituto de un LLM conversacional.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen3.5-0.8B deben verificarse en su propio repositorio, que no se detalla aqui.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Valen-Team/Valen-Decision-1.5-0.8B-GGUF
+- Repositorio GGUF: https://huggingface.co/Valen-Team/Valen-Decision-1.5-0.8B-GGUF
 - Modelo nativo: https://huggingface.co/Valen-Team/Valen-Decision-1.5-0.8B
-- Modelo 2B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B
-- Modelo 4B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B
-- Modelo 9B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-9B
-- Paper: https://arxiv.org/abs/2612.19976
-- Hugging Face Daily Paper: https://huggingface.co/papers/2612.19976
-- Repositorio de codigo y entrenamiento: https://github.com/Valen-Team/Valen
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Articulo: https://arxiv.org/abs/2612.19976
+- Pagina del articulo en Hugging Face: https://huggingface.co/papers/2612.19976
+- Codigo de entrenamiento: https://github.com/Valen-Team/Valen
 - Release del runtime GGUF 0.2.0: https://github.com/Valen-Team/Valen/releases/tag/gguf-runtime-v0.2.0
-- API gratuita y demo web: https://valen-team.github.io/
+- API y demo web: https://valen-team.github.io/
 - Space de playground: https://huggingface.co/spaces/Valen-Team/Valen-API
 - Guia GGUF: https://valen-team.github.io/docs/valen/gguf/
-- Cookbook oficial: https://valen-team.github.io/cookbook/
+- Cookbook: https://valen-team.github.io/cookbook/
 - Tutorial de API: https://valen-team.github.io/cookbook/api-quickstart/
 - Tutorial de inferencia local: https://valen-team.github.io/cookbook/local-inference/
 - Tutorial de enrutamiento de tickets: https://valen-team.github.io/cookbook/ticket-routing/

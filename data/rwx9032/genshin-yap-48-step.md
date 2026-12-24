@@ -2,98 +2,110 @@
 
 ## Resumen
 
-Genshin-Yap-48-step es un modelo de reconocimiento óptico de caracteres (OCR) especializado en los avisos de recogida e interacción de Genshin Impact, desarrollado por el usuario rwx9032 como micro-ajuste del reconocedor Yap de 2.201 clases que utiliza BetterGI 0.68.0. Resuelve la lectura de textos cortos en chino simplificado (entre 1 y 8 caracteres) que aparecen en pantalla con efectos de aparición gradual, caracteres poco frecuentes y repeticiones consecutivas, casos en los que el modelo base presenta errores.
+Genshin-Yap-48-step es un modelo OCR especializado en texto corto de una sola línea (entre 1 y 8 caracteres) procedente de la interfaz en chino simplificado de Genshin Impact, como nombres de objetos recogidos o avisos de interacción. Lo desarrolla el usuario rwx9032 como proyecto comunitario independiente, derivado del motor de reconocimiento Yap y de los pesos base de BetterGI 0.68.0. La entrada es un recorte de imagen (no una captura completa): la localización del texto la realiza la aplicación anfitriona.
 
-El modelo se distribuye en dos formatos: un state dict nativo de PyTorch (`model.pt`) acompañado del grafo de entrenamiento (`training_graph.onnx`) para continuar el ajuste, y un ONNX de despliegue (`model_training.onnx`) con salida CTC de 48 pasos temporales que BetterGI puede cargar directamente. La arquitectura es una red convolucional-recurrente de reconocimiento de texto con decodificación CTC, que procesa recortes en escala de grises de 221×32 píxeles rellenados a 384×32 y produce una distribución sobre 2.201 clases (índice 0 reservado para el blanco CTC).
+El modelo combina una rama de reconocimiento convencional y otra para texto en fase de aparición (fade-in), con un clasificador de nitidez, un detector de presencia de texto y un validador de línea completa que filtran resultados poco fiables. La salida es una cadena de texto o una cadena vacía. La arquitectura es una red convolucional recurrente con decodificación CTC de 48 pasos sobre un vocabulario de 2.201 clases (incluido el índice 0 de CTC).
 
-La relevancia actual es acotada pero clara: es una pieza de infraestructura para automatización de un juego concreto, con métricas de exactitud muy altas sobre datos sintéticos (99,08 % de coincidencia exacta en el conjunto de prueba nuevo) y un coste de inferencia en CPU de unos 3,11 ms por imagen, lo que lo hace viable en tiempo real sin GPU.
+Es relevante porque ofrece una versión actualizada y ligera (repositorio de 0,2 GB) para automatización de lectura de pantalla en juegos, con métricas publicadas de precisión y un formato de despliegue sencillo: dos ficheros (`model_training.onnx` e `index_2_word.json`) más el diccionario `all_list.json` ya existente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de reconocimiento de texto (CNN + recurrente) con decodificacion CTC; 48 pasos temporales |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen fija de 32×384 en escala de grises |
-| Tipos de cuantizacion | no disponible (pesos en FP32 en ONNX y PyTorch) |
+| Arquitectura | Red convolucional con decodificación CTC (imagen a texto), con ramas convencional y de texto en fase de aparición |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; ventana de entrada fija de 32×384 píxeles y 48 pasos de decodificación (1–8 caracteres) |
+| Tipos de cuantización | no disponible; pesos distribuidos en ONNX FP32 y PyTorch |
 | Idiomas soportados | chino simplificado (zh) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | PyTorch state dict (`model.pt`), ONNX (`training_graph.onnx`, `model_training.onnx`) |
+| Formato de pesos | ONNX (`model_training.onnx`, `training_graph.onnx`) y PyTorch (`model.pt`, `fade_components.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor de texto de tipo secuencia-a-secuencia con CTC, heredado del proyecto Yap (Alex-Beng/Yap). La entrada es un recorte en escala de grises de 32 píxeles de alto y 384 de ancho (221×32 rellenado con negro a la derecha), con valores normalizados en [0, 1] y forma `[N, 1, 32, 384]`. La salida tiene forma `[48, N, 2201]`: 48 pasos temporales (frente a los 24 del modelo base de BetterGI 0.68.0) y 2.201 clases, donde el índice 0 corresponde al token blanco de CTC. La decodificación es greedy, siguiendo las reglas del decodificador de BetterGI. El vocabulario está en `index_2_word.json`.
+La red procesa una entrada en escala de grises FP32 de forma `[N, 1, 32, 384]` con píxeles normalizados a 0–1. El recorte original se escala a 221×32 píxeles con relleno negro a la derecha hasta 384×32, replicando el preprocesado de BetterGI. La salida es tensor de probabilidades CTC de forma `[48, N, 2201]`; la decodificación toma el máximo por tiempo, colapsa repeticiones adyacentes y elimina el índice 0. Los 48 pasos y el límite recomendado de 1–8 caracteres definen la longitud efectiva.
 
-El ajuste se realizó durante 16 épocas sobre una GPU RTX 3060, con un manifiesto final de 158.882 imágenes sintéticas generadas a partir del TextMap en chino simplificado de AnimeGameData. Los textos de entrenamiento, validación y prueba se normalizaron con plantillas aisladas entre sí para evitar fuga de información. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo discriminativo de OCR. La innovación principal es el aumento de pasos temporales de 24 a 48, que mejora la separación de caracteres consecutivos y la lectura de textos con aparición gradual.
+En cuanto a entrenamiento, el modelo se apoya en los pesos base y el diccionario de BetterGI 0.68.0, así como en el motor Yap y en el código de ajuste fino `genshin-ocr-finetune` (rama Yap). Los datos provienen de los TextMap de chino de AnimeGameData, con recortes de interfaz sintéticos y algunas texturas de fondo capturadas en juego. No se especifica el número de tokens, la composición exacta del dataset ni el uso de RLHF/DPO. La innovación destacada es la combinación de ramas para una misma instancia de texto a distintos niveles de contraste, junto con filtros de presencia y validación de línea.
+
+Los resultados de referencia se miden sobre datos sintéticos de un solo fotograma con ONNX Runtime en CPU, aislados por plantilla normalizada de los conjuntos de entrenamiento y calibración:
+
+| Tipo de recorte | Imágenes | Con salida | Errores | Tasa de salida | Acierto sobre salida |
+|---|---:|---:|---:|---:|---:|
+| Convencional | 2.000 | 1.974 | 6 | 98,70 % | 99,70 % |
+| Contraste débil (opacidad 12–24 %) | 2.000 | 1.099 | 3 | 54,95 % | 99,73 % |
+| Contraste muy débil (opacidad 6,5–12 %) | 2.000 | 484 | 7 | 24,20 % | 98,55 % |
+| Fondo sin texto | 200 | 0 | 0 | 0 % | — |
+
+El acierto sobre salida exige coincidencia exacta de la línea, incluidos espacios y signos. En el grupo muy débil, 1.516 de las 2.000 imágenes no produjeron salida.
 
 ## Capacidades
 
-- Reconocimiento de texto en chino simplificado en recortes de 1 a 8 caracteres, orientado a avisos de recogida e interacción de Genshin Impact.
-- Manejo de texto con efecto de aparición gradual (fade-in), con 99,50 % de coincidencia exacta en el subconjunto de prueba correspondiente.
-- Reconocimiento de caracteres poco frecuentes (definidos como aquellos presentes en 5 o menos etiquetas distintas del corpus inicial), con 99,50 % de coincidencia exacta.
-- Reconocimiento de caracteres repetidos consecutivos, con 83/88 (94,32 %) de acierto en el conjunto de prueba nuevo.
-- Robustez ante bajo contraste: 98,96 % de coincidencia exacta cuando el contraste local se reduce al 65 %.
-- Salida de probabilidades CTC en 48 pasos temporales, compatible con decodificación greedy y con cálculo de pérdida CTC para ajuste posterior.
-- Soporte de lotes dinámicos en ONNX; se validaron lotes de 1, 4 y 5 en CPU.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de imagen a texto.
+- Reconocimiento OCR de líneas cortas en chino simplificado (orientado a 1–8 caracteres) sobre recortes previamente localizados.
+- Rama secundaria para texto que aparece de forma progresiva (fade-in), lo que permite reconocer texto semitransparente en fotogramas tempranos.
+- Clasificador de nitidez, detector de presencia de texto y validador de línea completa para descartar lecturas dudosas.
+- Salida controlada: devuelve cadena vacía cuando no puede validar el contenido, en lugar de forzar una lectura.
+- Diseño sin estado entre fotogramas: la reidentificación debe gestionarla la aplicación en fotogramas posteriores.
+- Función de captura de objetos y prompts de interacción en pantalla, con el conjunto de nombres `all_list.json` de BetterGI.
+- Integración con BetterGI y con el runtime OpenVINO en CPU a través del plugin correspondiente; también validado con ONNX Runtime CPU.
+- No incluye localización de texto en pantalla completa, generación de lenguaje natural ni tool calling.
 
 ## Casos de uso
 
-- Automatización de recogida en Genshin Impact con BetterGI: el modelo se coloca en `Assets/Model/Yap/` junto con `index_2_word.json` y BetterGI lo usa como motor Yap para leer los avisos de interacción en pantalla; su latencia de 3,11 ms en CPU permite procesar fotogramas en tiempo real sin penalizar el rendimiento del juego.
-- Lectura fiable de avisos con aparición gradual: los textos que se desvanecen o aparecen progresivamente en la interfaz se reconocen con un 99,50 % de coincidencia exacta en el subconjunto específico, lo que reduce las pérdidas de detección en automatizaciones de farmeo.
-- Detección de objetos con nombres poco frecuentes: al cubrir caracteres raros con un 99,50 % de acierto, el modelo sirve para inventarios o menús que incluyen nombres de objetos atípicos que el modelo base confundía.
-- Reconocimiento de etiquetas con caracteres repetidos: útil en avisos como confirmaciones o nombres con dígitos y letras duplicadas, donde el modelo alcanza un 94,32 % en el subconjunto de repeticiones.
-- Procesamiento por lotes de capturas para análisis offline: la salida ONNX admite lotes dinámicos (validados con tamaños 1, 4 y 5), de modo que se pueden clasificar grandes volúmenes de recortes de pantalla en CPU para construir estadísticas de sesión o depurar automatizaciones.
-- Reentrenamiento y ajuste fino: el state dict de PyTorch junto con `training_graph.onnx` y `load_native.py` permiten cargar el modelo con onnx2torch, obtener log-probabilidades y continuar el entrenamiento con pérdida CTC sobre nuevos datos o dominios.
-- Filtrado de baja calidad en pipelines de OCR de juego: la evaluación bajo contraste reducido (98,96 %) permite usar el modelo como etapa de verificación en capturas con iluminación o transparencias adversas.
+- Automatización de recogida de objetos en Genshin Impact: el modelo lee el nombre del objeto en el aviso de la esquina de la pantalla y devuelve la línea; combinado con `all_list.json`, la aplicación puede decidir si conviene o no pulsar el botón de interacción.
+- Asistentes de inventario y registro: al procesar fotogramas durante el juego, se pueden contabilizar los objetos recogidos y exportar estadísticas, gracias a una tasa de salida del 98,70 % en texto convencional.
+- Integración en BetterGI como motor alternativo de OCR Yap: sustituyendo dos ficheros (`model_training.onnx` e `index_2_word.json`) en `Assets/Model/Yap/`, sin cambios en el diccionario de objetos.
+- Filtrado de falsos positivos en pantallas sin texto: en el conjunto de 200 fondos sin texto la tasa de salida fue 0 %, lo que evita interacciones erróneas sobre fondos vacíos o texturas del juego.
+- Reconocimiento en transiciones de aparición de avisos: la rama fade-in puede reconocer texto con opacidad del 12–24 % con una tasa de salida del 54,95 % y acierto superior al 99,7 % sobre salida, útil en automatismos que deben reaccionar rápido.
+- Detección de avisos de interacción en flujos de exploración guiada: el modelo lee los prompts de acción y un script decide el siguiente paso sin recurrir a plantillas de píxeles.
+- Evaluación y ajuste de pipelines OCR en CPU: la ejecución en ONNX Runtime y OpenVINO CPU permite desplegar en máquinas sin GPU y comparar el rendimiento frente a los datos sintéticos publicados.
 
 ## Benchmarks y rendimiento
 
-| Test | Correctos / muestras | Exactitud de linea completa | CER |
-|---|---:|---:|---:|
-| Conjunto de validacion | 1.233 / 1.234 | 99,92 % | 0,014 % |
-| Conjunto de prueba reservado original | 1.359 / 1.362 | 99,78 % | 0,037 % |
-| Nuevo conjunto de prueba independiente | 2.378 / 2.400 | 99,08 % | 0,190 % |
-| Nuevo test, texto con aparicion gradual | 1.194 / 1.200 | 99,50 % | 0,106 % |
-| Nuevo test, caracteres poco frecuentes | 995 / 1.000 | 99,50 % | 0,085 % |
-| Nuevo test, estres de bajo contraste (65 %) | 2.375 / 2.400 | 98,96 % | 0,205 % |
-
-Datos adicionales del conjunto de prueba nuevo: 257/258 muestras de cuatro caracteres solo en chino fueron correctas, con 0 casos de cuatro caracteres leídos como tres; las muestras con caracteres repetidos consecutivos alcanzaron 83/88 (94,32 %). La coincidencia exacta exige que todos los caracteres y signos de puntuación coincidan; el CER se calcula como distancia de edición total dividida entre el número de caracteres de referencia. La inferencia en CPU con ONNX Runtime (4 hilos, 100 mediciones) tiene una mediana de 3,11 ms por imagen, sin incluir el preprocesado de captura ni el resto del flujo de la aplicación. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks en la información disponible relativos a conjuntos estándar como MMLU, HumanEval o GSM8K. Los únicos datos de rendimiento son las métricas de OCR sintético mostradas en la sección de arquitectura y entrenamiento, extraídas de la model card y del fichero `metrics.json`. Para ampliar, se cita `metrics.json` como fuente primaria sin reproducir cifras adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecutarse en CPU y el tamaño del repositorio es de 0,0 GB, lo que indica pesos muy pequeños.
-- GPU recomendadas: no se especifican; el entrenamiento se realizó en una RTX 3060 durante 16 épocas.
-- Cabe en cualquier GPU consumer e incluso en CPU: la inferencia de referencia se midió en CPU con ONNX Runtime y 4 hilos (3,11 ms de mediana por imagen).
-- Opciones de despliegue: ONNX Runtime (formato de despliegue para BetterGI), PyTorch con onnx2torch para ajuste fino. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de OCR.
-- Latencia y throughput estimados: 3,11 ms por imagen en CPU (mediana, 4 hilos, sin preprocesado); el throughput exacto no está publicado, pero a esa latencia equivale a más de 300 imágenes por segundo en un solo hilo de ejecución efectivo.
+- No se han publicado requisitos de VRAM; al ser una red de entrada fija 32×384 con 48 pasos y pesos en ONNX, el tamaño del repositorio es de 0,2 GB y cabe en memoria de CPU.
+- Ejecución verificada en CPU mediante ONNX Runtime y OpenVINO CPU (plugin de BetterGI); no se han validado otras configuraciones ni otras versiones.
+- GPU: no disponible.
+- Despliegue: recomendado ONNX Runtime; los autores indican que otras backends y versiones no han sido probadas.
+- Inferencia en PyTorch para ajuste fino: requiere Python, PyTorch, `onnx` y `onnx2torch`, junto con `model.pt`, `training_graph.onnx`, `fade_components.pt` y los scripts `load_native.py` y `load_adaptive.py`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Pasos temporales | Exactitud reportada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Genshin-Yap-48-step | OCR CTC (Yap) | 2.201 | 48 | 99,08 % en test nuevo sintetico | GPL-3.0 | Hugging Face (rwx9032) |
-| Yap base (BetterGI 0.68.0) | OCR CTC (Yap) | 2.201 | 24 | no disponible en esta ficha | GPL-3.0 | Repositorio de BetterGI |
-| Yap (Alex-Beng) | OCR CTC | no disponible | no disponible | no disponible | GPL-3.0 | GitHub Alex-Beng/Yap |
+| Modelo | Tarea | Entrada | Idiomas | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| Genshin-Yap-48-step (este modelo) | OCR de línea corta en recortes | 32×384 en escala de grises | zh | GPL-3.0 | 48 pasos CTC, ramas normal y fade-in |
+| Yap (upstream) | OCR para automatización de juegos | Variable según instalación | no disponible | no disponible | Origen del código y los pesos base |
+| Genshin PP-OCRv6 Small Rec | OCR de líneas con ancho dinámico | Variable | no disponible | no disponible | Recomendado por el mismo autor cuando se necesita anchura variable |
+| OCR generalista de código abierto (por ejemplo, motores tipo PP-OCR) | OCR de página/línea en varios idiomas | Imagen completa | Multi-idioma | no disponible | No aporta el filtrado por presencia y la rama fade-in del modelo aquí descrito |
 
-No se dispone de datos comparativos de rendimiento del modelo base ni de otras alternativas de OCR para Genshin Impact en la información proporcionada. La única diferencia cuantificada es el número de pasos temporales (48 frente a 24) y las métricas del micro-ajuste sobre datos sintéticos.
+Los datos de los modelos de la comparativa no están detallados en la información disponible; solo se indica la relación con Yap y con Genshin PP-OCRv6 Small Rec en la model card.
 
 ## Limitaciones y advertencias
 
-- La exactitud se ha medido únicamente sobre imágenes sintéticas; la precisión en el juego real no se ha establecido, por lo que las cifras de la tabla no deben extrapolarse sin validación en capturas reales.
-- La exactitud global en el nuevo conjunto de prueba (99,08 %) sigue por debajo del 99,5 %, y el subconjunto de caracteres repetidos consecutivos es el más débil (94,32 %).
-- El modelo solo cubre chino simplificado y textos de 1 a 8 caracteres; no es un OCR general y fallará con otros idiomas, longitudes mayores o tipografías distintas a las del juego.
-- El vocabulario está fijado a 2.201 clases del diccionario de BetterGI 0.68.0; cualquier texto fuera de ese conjunto no puede reconocerse.
-- Licencia GPL-3.0: cualquier uso o distribución derivada debe cumplir las obligaciones de copyleft de la GPL, lo que puede ser restrictivo en productos propietarios.
-- Es un micro-ajuste de la comunidad, independiente de los proyectos oficiales de Genshin Impact, Yap y BetterGI; no hay garantía de soporte ni de compatibilidad con versiones futuras de BetterGI.
-- El repositorio no incluye fuentes, texturas ni el conjunto de datos de entrenamiento, lo que dificulta reproducir exactamente el ajuste.
-- Riesgo de alucinación en el sentido de lecturas erróneas: con entradas de bajo contraste o degradadas, el decodificador CTC puede producir cadenas plausibles pero incorrectas sin señal de confianza explícita en la interfaz de BetterGI.
+- Solo reconoce chino simplificado y texto corto (1–8 caracteres); no cubre textos largos, multilínea ni otros idiomas.
+- No localiza texto en capturas completas: la aplicación anfitriona debe aportar recortes ya alineados según el preprocesado de BetterGI (221×32 escalado y relleno a 384×32).
+- Puede devolver cadena vacía con texto apenas visible, parcialmente tapado o sobreexpuesto; la aplicación debe reintentar en fotogramas posteriores porque el modelo no guarda estado.
+- Las métricas se obtuvieron con datos sintéticos de un solo fotograma; en escenas reales con fondos complejos puede haber falsos positivos no medidos.
+- En texto muy débil la tasa de salida cae al 24,20 %, y puede perderse el signo de puntuación al final de la línea.
+- La licencia GPL-3.0 impone obligaciones de licencia copyleft para la redistribución y el uso derivado; es necesario evaluar la compatibilidad con productos propietarios.
+- Los recortes de prueba comparten plantillas normalizadas con datos de entrenamiento y calibración solo en el conjuntos de validación; no hay métricas publicadas sobre dominios no sintéticos.
+- El modelo no ha sido validado con backends distintos de ONNX Runtime CPU y OpenVINO CPU en BetterGI.
+- Existe riesgo de error en la coincidencia exacta de línea si aparecen espacios o caracteres no presentes en el diccionario `index_2_word.json`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rwx9032/Genshin-Yap-48-step
-- Implementación upstream Yap: https://github.com/Alex-Beng/Yap
-- BetterGI 0.68.0 (modelo y diccionario base): https://github.com/babalae/better-genshin-impact/tree/0.68.0
-- Código de micro-ajuste: https://github.com/rwx9032/genshin-ocr-finetune/tree/Yap
-- Fuente de textos (AnimeGameData): https://gitlab.com/Dimbreath/AnimeGameData
+- Pesos ONNX de despliegue: https://huggingface.co/rwx9032/Genshin-Yap-48-step/resolve/main/model_training.onnx
+- Diccionario de índices: https://huggingface.co/rwx9032/Genshin-Yap-48-step/resolve/main/index_2_word.json
+- Métricas: https://huggingface.co/rwx9032/Genshin-Yap-48-step/blob/main/metrics.json
+- Checkpoints históricos: https://huggingface.co/rwx9032/Genshin-Yap-48-step/blob/main/CHECKPOINTS.md
+- Licencia: https://huggingface.co/rwx9032/Genshin-Yap-48-step/blob/main/LICENSE
+- Repositorio de ajuste fino: https://github.com/rwx9032/genshin-ocr-finetune/tree/Yap
+- Yap (proyecto original): https://github.com/Alex-Beng/Yap
+- BetterGI: https://github.com/babalae/better-genshin-impact
+- Pesos base de BetterGI 0.68.0: https://github.com/babalae/better-genshin-impact/tree/0.68.0
+- TextMap de AnimeGameData: https://gitlab.com/Dimbreath/AnimeGameData
+- Alternativa recomendada para texto de ancho dinámico: https://huggingface.co/rwx9032/Genshin-PP-OCRv6-small-rec

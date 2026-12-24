@@ -2,101 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini-tt-model es un paquete de despliegue (bundle) publicado por Xylolabs que permite ejecutar el modelo thinkingmachines/Inkling-2-Mini sobre hardware Tenstorrent Blackhole P150 mediante el stack tensix-runner, tensix-kernels y ttnn 0.83.0, exponiendo un servidor HTTP compatible con la API de OpenAI. No es un modelo nuevo: es una adaptación de inferencia del modelo base, con pesos cuantizados en formato bfp4 (52,16 GB) almacenados en el repositorio Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix.
+Inkling-2-Mini-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de lenguaje thinkingmachines/Inkling-2-Mini sobre hardware Tenstorrent Blackhole P150 (un chip Blackhole), mediante el stack tensix-runner y tensix-kernels sobre ttnn 0.83.0 y un servidor HTTP compatible con la API de OpenAI. No se trata de un modelo entrenado desde cero, sino de una adaptacion de pesos y scripts de inferencia para aceleradores Tenstorrent, cuantizados en bfp4.
 
-El modelo base es un transformer de arquitectura MoE (mezcla de expertos) según las etiquetas del repositorio, y el grafo de decodificación descrito en la model card corresponde a 40 capas con 4 bucles MoE. La relevancia de esta ficha radica en que documenta una vía de ejecución alternativa a GPU (aceleradores Tenstorrent) para un modelo MoE de gran tamaño, con métricas de rendimiento medidas en QuietBox 2.
+El modelo base es un Mixture of Experts (MoE) del que la model card solo confirma la arquitectura MoE, 40 capas y un bucle de 4 iteraciones en el grafo de decodificacion; no se publican el numero total de parametros, los parametros activos ni la longitud de contexto nativa. Los pesos se distribuyen en el repositorio Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix en formato bfp4, con un tamano de 52,16 GB.
 
-El modelo se distribuye bajo licencia Apache-2.0, tanto los scripts del bundle como los pesos heredados del modelo base. El soporte está limitado a Linux x86_64 con una Blackhole P150, TT-KMD >= 2.11 y tt-model-manager.
+Su relevancia actual es acotada pero tecnica: demuestra la portabilidad de un MoE a Tenstorrent fuera del ecosistema GPU NVIDIA/AMD, con mediciones reales en QuietBox 2 (4x Blackhole p300c, 180 W TDP). Sin embargo, la propia model card advierte de que el bundle fijado tiene un fallo en tensix-runner que intercambia las matrices gate y up de cada experto, por lo que no debe servirse en produccion hasta que exista una version corregida que pase una prueba en chip.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos); grafo de decodificación de 40 capas x 4 bucles MoE |
+| Arquitectura | Transformer Mixture of Experts (MoE), 40 capas, bucle de 4 iteraciones en decodificacion |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1280 tokens (max_model_len configurado en el servidor) |
-| Tipos de cuantizacion | bfp4 (block floating point de 4 bits) |
+| Longitud de contexto | 1280 tokens (limite de despliegue fijado en el servidor) |
+| Tipos de cuantizacion | bfp4 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Pesos bfp4 en el repositorio Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix (52,16 GB); bundle con manifiesto y scripts de despliegue |
+| Licencia | Apache-2.0 (scripts y manifiesto del bundle; pesos sujetos a la licencia del modelo base, apache-2.0) |
+| Formato de pesos | bfp4 (52,16 GB, directorio `bfp4/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base thinkingmachines/Inkling-2-Mini emplea una arquitectura MoE, según las etiquetas del repositorio. La adaptación de Xylolabs ejecuta el grafo de decodificación sobre un único chip Blackhole P150 usando tensix-runner y tensix-kernels sobre ttnn 0.83.0, con pesos cuantizados a bfp4. El grafo de decodificación descrito abarca 40 capas con 4 bucles MoE y utiliza un búfer de traza en dispositivo de 256 MiB para max_model_len = 1280.
+El modelo subyacente, thinkingmachines/Inkling-2-Mini, es un Mixture of Experts con 40 capas y un bucle de 4 iteraciones en el grafo de decodificacion, segun los datos del despliegue. El paquete de Xylolabs no aporta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF, DPO u otras etapas de alineamiento; esos detalles pertenecen a la model card del modelo base y no estan disponibles en la informacion proporcionada.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. Tampoco se detallan innovaciones de entrenamiento; la contribución técnica del bundle es la integración de inferencia en hardware Tenstorrent con un servidor HTTP compatible con OpenAI y gestión de cachés MoE locales empaquetadas en el primer arranque.
+La innovacion tecnica del bundle es la ejecucion del MoE en el acelerador Blackhole de Tenstorrent mediante kernels Tensix personalizados (tensix-runner y tensix-kernels, con commits fijados en install.sh) sobre ttnn 0.83.0. Los pesos se cargan desde el repositorio Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix en bfp4. El despliegue expone un servidor HTTP compatible con OpenAI, con `max_num_seqs = 1` y `max_model_len = 1280`, y utiliza un buffer de traza de 256 MiB en dispositivo para el grafo de decodificacion MoE. En el primer arranque se empaquetan las cachés locales del MoE y se compilan los kernels TT-NN por cada longitud de prompt.
 
 ## Capacidades
 
-- Generación de texto en modo chat mediante servidor HTTP compatible con OpenAI.
-- Soporte de tool calling, verificable con el comando `tt-model check --tools`.
-- Ejecución de un modelo MoE cuantizado a bfp4 sobre acelerador Tenstorrent Blackhole P150.
-- Servicio de inferencia de una sola petición simultánea (`max_num_seqs = 1`).
-- Contexto máximo de 1280 tokens por petición.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no confirmado en la información disponible.
-- Visión y audio: no disponible.
+- Generacion de texto en modo autoregresivo mediante un servidor HTTP compatible con la API de OpenAI.
+- Inferencia de un Mixture of Experts con 40 capas y bucle de 4 iteraciones en decodificacion.
+- Ejecucion en un unico chip Blackhole P150 con pesos cuantizados en bfp4.
+- No hay informacion disponible sobre soporte de tool calling, function calling, uso de agentes, razonamiento multi-paso, capacidades multilingues, modo thinking, vision o audio.
+- No se confirma ninguna capacidad especial (etiquetas think, vision, audio) en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación de hardware Tenstorrent en laboratorio: el bundle permite medir latencia y throughput de un modelo MoE en una Blackhole P150 sin desarrollar kernels propios, usando `tt-model serve` y los comandos de comprobación incluidos.
-- Pruebas de integración con clientes OpenAI: al exponer un endpoint compatible con OpenAI en el puerto 20000, se puede conectar cualquier cliente que hable ese protocolo para validar flujos de chat y tool calling.
-- Prototipado de asistentes con tool calling: el soporte de herramientas (`tt-model check --tools`) permite validar llamadas a funciones en un entorno de desarrollo antes de migrar a producción.
-- Benchmarking de cuantización bfp4: el bundle sirve para comparar la precisión de respuestas y la divergencia KL frente al modelo base, según los datos publicados en el repositorio de pesos.
-- Investigación en inferencia de bajo consumo: con 38,4 W medidos en el perfil p150, es adecuado para estudiar eficiencia energética de modelos MoE en aceleradores dedicados.
-- Demostraciones de despliegue en QuietBox 2: el perfil medido sobre 4x Blackhole p300c (180 W TDP) permite reproducir configuraciones de servidor local para demos técnicas.
+- Prototipado de inferencia de un MoE sobre hardware Tenstorrent: permite a equipos de plataforma validar el pipeline tensix-runner, los kernels Tensix y la carga de pesos bfp4 en un Blackhole P150 antes de comprometerse con despliegues mayores.
+- Evaluacion de cuantizacion bfp4 frente a precisiones mas altas: el repositorio de pesos incluye datos de divergencia KL y precision de comprobacion de respuestas, utiles para medir el impacto de bfp4 en la calidad de salida.
+- Integracion con clientes OpenAI: al exponer un servidor compatible con OpenAI, se puede conectar a clientes existentes (SDKs, frameworks de orquestacion) sin cambios de codigo en el lado cliente.
+- Investigacion de consumo energetico en inferencia: las mediciones en QuietBox 2 (38,4 W y 7,764 J/token en el perfil p150) sirven para comparar eficiencia energetica frente a GPUs bajo cargas de un solo usuario.
+- Validacion de rendimiento de hardware alternativo: los datos de TTFT, pp y tg permiten construir lineas base para estudios de portabilidad de modelos MoE a aceleradores no GPU.
+- Banco de pruebas de servidores de inferencia de un solo usuario: el despliegue con `max_num_seqs = 1` resulta adecuado para entornos de demostracion y pruebas de integracion, no para produccion concurrente.
 
 ## Benchmarks y rendimiento
+
+Se han publicado mediciones de rendimiento del despliegue en el perfil p150, no benchmarks academicos de calidad del modelo.
 
 | Perfil | ISL | OSL | Usuarios | TTFT | pp | tg | W | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | p150 | 512 | 128 | 1 | 177162,6 | 2,9 | 4,80 | 38,4 | 7,764 | 1 chip, bfp4 |
 
-Medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0). La model card remite al repositorio Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix para datos de divergencia KL y precisión de comprobación de respuestas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0). Para divergencia KL y precision de comprobacion de respuestas, la model card remite al repositorio Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix.
+
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: 1 chip Tenstorrent Blackhole P150 (el perfil medido usa 1 chip bfp4).
-- Sistema operativo y software: Linux x86_64, TT-KMD >= 2.11, ttnn 0.83.0, tt-model-manager; el instalador aprovisiona SFPI 7.96.0 en el venv del bundle si es necesario.
-- Memoria: los pesos bfp4 ocupan 52,16 GB en el repositorio; el dispositivo reserva un búfer de traza de 256 MiB para el grafo de decodificación.
-- Consumo medido: 38,4 W en el perfil p150; 180 W TDP en la plataforma QuietBox 2 (4x Blackhole p300c).
-- Despliegue: `tt-model pull`, `tt-model serve --port 20000`, `tt-model check`, `tt-model stop`; servidor HTTP compatible con OpenAI.
-- Throughput medido: 2,9 tokens/s de prefill (pp) y 4,80 tokens/s de generación (tg) con ISL 512, OSL 128 y 1 usuario.
-- TTFT medido: 177162,6 ms en el perfil p150 con ISL 512.
-- Eficiencia: 7,764 J/token en el perfil p150.
-- Compatibilidad con GPU consumer: no aplica; el bundle está orientado a hardware Tenstorrent, no a CUDA.
-- Primer arranque: empaqueta cachés MoE locales y compila kernels TT-NN por longitud de prompt, lo que añade latencia inicial.
+- Un chip Tenstorrent Blackhole P150 para el perfil de despliegue documentado.
+- Pesos bfp4 de 52,16 GB, cargados desde el repositorio Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix.
+- Mediciones realizadas en QuietBox 2 con 4x Blackhole p300c a 180 W TDP, con ttnn 0.83.0.
+- Buffer de traza de 256 MiB en dispositivo para el grafo de decodificacion MoE (40 capas x 4 iteraciones, `max_model_len = 1280`).
+- No es compatible con GPU NVIDIA, AMD ni consumer GPU: el paquete depende del stack Tensix/TT-NN.
+- Software necesario: ttnn 0.83.0, tensix-runner y tensix-kernels (commits fijados en install.sh).
+- Primer arranque mas lento por empaquetado de cachés locales del MoE y compilacion de kernels TT-NN por longitud de prompt.
+- Rendimiento medido en un usuario, ISL 512 y OSL 128: TTFT de 177162,6 ms, 2,9 tokens/s de prefill, 4,80 tokens/s de generacion, 38,4 W y 7,764 J/token.
+- El despliegue es de una sola peticion concurrente (`max_num_seqs = 1`) y contexto maximo de 1280 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/Inkling-2-Mini-tt-model | no disponible (MoE, 40 capas x 4 bucles) | 1280 tokens | Apache-2.0 | Bundle para Blackhole P150 | Cuantización bfp4, servidor OpenAI, 1 petición simultánea |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Apache-2.0 | Pesos originales en Hugging Face | Modelo base sin adaptación a Tenstorrent |
-| Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix | no disponible | no disponible | Apache-2.0 | Pesos bfp4 (52,16 GB) | Repositorio de pesos con métricas de KL y precisión |
-
-No se dispone de datos suficientes para comparar con alternativas de otros fabricantes en la misma categoría.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos ni con otros bundles de despliegue.
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola petición simultánea (`max_num_seqs = 1`): no apto para cargas concurrentes sin escalado horizontal.
-- Contexto máximo de 1280 tokens, muy inferior al de modelos comparables; limita conversaciones largas y documentos extensos.
-- Rendimiento medido bajo: 4,80 tokens/s de generación y TTFT de 177 s con ISL 512, lo que descarta uso interactivo en tiempo real.
-- El primer arranque empaqueta cachés MoE y compila kernels TT-NN por longitud de prompt, añadiendo latencia y consumo de disco.
-- Dependencia estricta de hardware y software: Blackhole P150, TT-KMD >= 2.11, ttnn 0.83.0 y Linux x86_64.
-- La cuantización bfp4 puede degradar la calidad respecto al modelo base; la model card remite a métricas de divergencia KL no incluidas en esta ficha.
-- Idiomas soportados no disponibles; no se puede garantizar calidad multilingüe.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Licencia Apache-2.0 en scripts y pesos, pero el proyecto es una iniciativa comunitaria independiente y no está afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- Advertencia critica del autor: no servir este bundle en su estado actual. El tensix-runner fijado intercambia las matrices gate y up de cada experto, lo que provoca que las respuestas repitan una frase. La correccion existe en el codigo fuente del runner y el bundle se reabrira cuando pase una prueba en chip.
+- Servidor OpenAI HTTP de una sola peticion simultanea (`max_num_seqs = 1`) y `max_model_len = 1280`; no apto para cargas concurrentes.
+- Contexto maximo de 1280 tokens, muy por debajo de modelos comparables de la misma epoca.
+- El primer arranque requiere empaquetar cachés locales del MoE y compilar kernels TT-NN por longitud de prompt, lo que incrementa la latencia inicial.
+- No hay datos sobre sesgos, idiomas soportados ni riesgo de alucinacion en la informacion proporcionada.
+- Licencia: scripts y manifiesto Apache-2.0 (Copyright 2026 Jiyong Youn y Xylolabs Inc.); los pesos heredan la licencia Apache-2.0 de thinkingmachines/Inkling-2-Mini.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc. Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: poca visibilidad y validacion externa limitada.
 
 ## Enlaces
 
-- Bundle en Hugging Face: https://huggingface.co/Xylolabs/Inkling-2-Mini-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Inkling-2-Mini-tt-model
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/ec82aea4c15adb1bafce0ca986583ecf6501dc75
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/b77bc8545e3ad25f0e968d4dc9c00fe55fbcf2ff
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pesos bfp4: https://huggingface.co/Xylolabs/Inkling-2-Mini-Tenstorrent-Tensix
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

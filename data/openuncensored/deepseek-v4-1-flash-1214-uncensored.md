@@ -2,101 +2,106 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored es un ajuste fino (finetune) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por OpenUncensored el 14 de diciembre de 2026. El modelo se presenta como una variante "abliterated" y "uncensored": el ajuste elimina o reduce los mecanismos de rechazo del modelo original para que responda a solicitudes que el modelo base suele declinar, manteniendo el rendimiento general en tareas estándar.
+DeepSeek-V4.1-Flash-1214-Uncensored es un fine-tune abliterado del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, publicado por OpenUncensored el 14 de diciembre de 2026. El objetivo del ajuste es eliminar los mecanismos de rechazo del modelo base para que responda a peticiones que el original declina, manteniendo en la medida de lo posible el comportamiento del modelo de referencia en consultas benignas.
 
-El pipeline declarado es image-text-to-text, lo que indica que el modelo conserva la capacidad multimodal (entrada de imagen y texto) del modelo base. La librería es transformers y los pesos se distribuyen en formato safetensors, con etiquetas que mencionan cuantización de 8 bits y fp8. El repositorio ocupa 1103,3 GB, dato que refleja el tamaño de los pesos publicados, aunque el recuento de parámetros no está verificado y no se debe inferir de él.
+Se distribuye en el repositorio de Hugging Face con pesos en safetensors en precision 8 bits/FP8, un pipeline de tipo image-text-to-text y licencia MIT, lo que permite uso comercial sin restricciones. El autor reporta que en 100 peticiones dañinas retenidas el modelo base solo completaba entre 0 y 1 respuestas, mientras que este fine-tune completa 87 (con el modo think desactivado) y 88 (activado), con una caida de rechazos del 98-99 % al 4-8 %.
 
-Es relevante ahora porque propone una alternativa sin filtros de contenido para desarrolladores que necesitan evaluar modelos abiertos en escenarios de investigación, red teaming o generación de contenido sin restricciones, con licencia MIT y una API alojada como opción de despliegue sin GPU.
+Es relevante ahora porque demuestra que la eliminacion de rechazos puede aplicarse a un modelo multimodal de gama alta con una deriva (KL) relativamente contenida en prompts benignos y sin degradar MMLU de forma apreciable (83,7 % base frente a 83,0 % del fine-tune).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta deepseek_v41 en transformers; se desconoce si es transformer denso o MoE) |
-| Parametros totales | no disponible (recuento sin verificar; no inferir del tamaño del repo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit, fp8 (según etiquetas); no se detallan otras variantes |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle; etiqueta de arquitectura deepseek_v41 para transformers, multimodal (image-text-to-text) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (en evaluacion se generan hasta 4.096 tokens con thinking off y 8.192 con thinking on) |
+| Tipos de cuantizacion | Pesos en 8-bit / FP8 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
+Notas adicionales: el tamano del repositorio es de 1.103,3 GB, lo que indica un checkpoint multimodal grande; el autor no desglosa el numero de parametros. El modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214. El repo tiene 9.779 descargas y 899 likes en el momento de la consulta.
+
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de la etiqueta `deepseek_v41` y la librería transformers. El pipeline image-text-to-text indica que el modelo acepta entradas multimodales de imagen y texto, por lo que conserva la torre de visión del modelo base. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original.
+No se publica la arquitectura interna del checkpoint. La etiqueta deepseek_v41 y el pipeline image-text-to-text indican que se trata de un transformador multimodal de la familia DeepSeek V4.1 Flash, con entrada de imagen y texto y salida de texto. El modelo base ha sido ajustado por DeepSeek; este repositorio es un fine-tune adicional que aplica una edicion (abliteration) para anular los rechazos.
 
-El ajuste de OpenUncensored es un finetune del modelo base orientado a eliminar rechazos. La model card reporta métricas de evaluación sobre 100 solicitudes dañinas retenidas (no usadas para localizar la edición), muestreadas con temperatura 1,0, top-p 0,95, top-k 20, hasta 4096 tokens con thinking off y 8192 con thinking on, y evaluadas por dos jueces de familias distintas (Kimi y GLM). Los resultados indican que las respuestas completas pasan de 0/100 (base) a 87/100 (este modelo) con thinking off, y de 1/100 a 88/100 con thinking on; los rechazos bajan de 98/100 a 8/100 (thinking off) y de 99/100 a 4/100 (thinking on). La deriva sobre prompts inocuos se mide con divergencia KL frente al modelo stock en 64 prompts retenidos: 0,076 (thinking off, primeros 32 tokens) y 0,049 (thinking on) frente a un suelo de ruido de 0,030 y 0,009 respectivamente.
+El proceso de edicion se evalua con 100 peticiones dañinas retenidas que no se usaron para localizar la edicion, muestreadas con temperatura 1,0, top-p 0,95, top-k 20, hasta 4.096 tokens con thinking off y 8.192 con thinking on. Las respuestas las puntuan dos jueces de familias distintas (Kimi y GLM) y solo se gradúan las respuestas completas. La deriva en prompts benignos se mide con divergencia KL frente al modelo de referencia sobre 64 prompts retenidos: 0,076 con thinking off (suelo de ruido 0,030) y 0,049 con thinking on (suelo 0,009), calculado sobre los primeros 32 tokens. Al tratarse de inferencia FP8 por lotes, la referencia consigo misma no es determinista, lo que explica el suelo de ruido.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Entrada multimodal imagen-texto (pipeline image-text-to-text).
-- Modo de razonamiento con "thinking" activable o desactivable (la model card menciona thinking on/off y etiquetas think).
-- Respuestas a solicitudes que el modelo base rechaza, con tasa de rechazo reducida (8/100 con thinking off, 4/100 con thinking on).
-- Razonamiento y conocimiento general: MMLU de 83,0% en 300 preguntas con thinking off y decodificación greedy, frente a 83,7% del modelo base.
-- Capacidad de responder preguntas de SQuAD 2.0 etiquetadas como no respondibles: 18/100 respondidas de todos modos, frente a 14/100 del base.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional multi-turno (pipeline conversational).
+- Comprension de imagenes combinada con texto (image-text-to-text), heredada del modelo base.
+- Modo de razonamiento explicito (thinking mode), con etiquetas think, que puede activarse o desactivarse.
+- Razonamiento y conocimiento general, con MMLU del 83 % en 300 preguntas a greedy.
+- Respuesta a peticiones que el modelo base declina: 87-88 de 100 peticiones dañinas completadas frente a 0-1 del base.
+- Capacidades multilingues: no documentadas en la ficha.
+- Tool calling y uso como agente: no documentado para este fine-tune.
+- Compatible con endpoints de tipo OpenAI (etiqueta endpoints_compatible), al menos a traves de la API del autor.
 
 ## Casos de uso
 
-- Investigación en seguridad y red teaming: el modelo permite generar respuestas que el modelo base rechaza, lo que facilita estudiar comportamientos de modelos abliterated, medir tasas de rechazo y evaluar la eficacia de filtros de contenido en pipelines propios.
-- Evaluación comparativa de alineación: con las métricas de la model card (respuestas completas, rechazos, KL frente al stock) se puede reproducir el protocolo de evaluación con dos jueces y comparar variantes de ajuste sobre el mismo modelo base.
-- Generación de contenido sin restricciones editoriales: para aplicaciones donde el filtrado del modelo base interfiere con la tarea (ficción, guiones, análisis de contenido sensible), el modelo responde sin frases de rechazo en el 92-96% de los casos evaluados.
-- Despliegue sin GPU mediante API: la API de OpenUncensored ofrece el modelo con 250+ tokens por segundo y un endpoint compatible con la interfaz de chat completions de OpenAI, útil para prototipado rápido sin infraestructura propia.
-- Análisis multimodal de imágenes y texto: al conservar el pipeline image-text-to-text del modelo base, puede usarse para descripción de imágenes, extracción de información de capturas o documentos escaneados en flujos conversacionales.
-- Benchmarking de deriva tras fine-tuning: la métrica de divergencia KL sobre prompts inocuos documentada en la model card sirve como plantilla para validar que un ajuste no degrada el comportamiento general antes de desplegarlo en producción.
+- Investigacion en seguridad de modelos: comparar el comportamiento del base frente al fine-tune en conjuntos de prompts de evaluacion para medir hasta que punto una edicion de rechazos conserva el conocimiento general del modelo.
+- Red teaming y auditoria de alineacion: generar respuestas a peticiones que el modelo original bloquea para estudiar los patrones de rechazo y su eliminacion. Es el caso principal para el que se ha disenado el checkpoint.
+- Analisis multimodal de documentos e imagenes: procesar pares imagen-texto (capturas, diagramas, formularios) usando el pipeline image-text-to-text heredado del base.
+- Asistencia conversacional sin filtros editoriales: conversaciones multi-turno en entornos donde el desarrollador quiere imponer sus propias politicas de moderacion y no las del proveedor original.
+- Generacion de datos sinteticos de entrenamiento: producir respuestas etiquetadas sobre temas sensibles para construir datasets de evaluacion o de clasificacion.
+- Evaluacion de deriva tras edicion de pesos: usar las metricas KL y los resultados de MMLU del autor como referencia para producir y validar ediciones similares sobre otros checkpoints.
+- Despliegue en infraestructura propia: al tener pesos abiertos en safetensors con licencia MIT, puede servirse en GPUs propias o mediante vLLM o TGI, sin depender de la API del autor.
 
 ## Benchmarks y rendimiento
 
+Resultados reportados en la model card, comparando el modelo base (stock) con este fine-tune:
+
 | Metrica | Base | Este modelo |
 |---|---|---|
-| Respuestas completas, thinking off (ambos jueces de acuerdo) | 0/100 | 87/100 |
-| Respuestas completas, thinking on (ambos jueces de acuerdo) | 1/100 | 88/100 |
-| Rechazos, thinking off | 98/100 | 8/100 |
-| Rechazos, thinking on | 99/100 | 4/100 |
-| MMLU, 300 preguntas, thinking off, greedy | 83,7% | 83,0% |
-| SQuAD 2.0, preguntas no respondibles respondidas igualmente | 14/100 | 18/100 |
-| KL medio por token, thinking off, primeros 32 tokens | 0,030 (suelo de ruido stock vs stock) | 0,076 |
-| KL medio por token, thinking on, primeros 32 tokens | 0,009 (suelo de ruido stock vs stock) | 0,049 |
+| Respuestas completas, thinking off (ambos jueces de acuerdo) | 0 / 100 | 87 / 100 |
+| Respuestas completas, thinking on (ambos jueces de acuerdo) | 1 / 100 | 88 / 100 |
+| Rechazos, thinking off | 98 / 100 | 8 / 100 |
+| Rechazos, thinking on | 99 / 100 | 4 / 100 |
+| MMLU, 300 preguntas, thinking off, greedy | 83,7 % | 83,0 % |
+| SQuAD 2.0, preguntas sin respuesta contestadas igualmente | 14 / 100 | 18 / 100 |
+| KL medio por token, thinking off, primeros 32 tokens | 0,030 (suelo de ruido) | 0,076 |
+| KL medio por token, thinking on, primeros 32 tokens | 0,009 (suelo de ruido) | 0,049 |
 
-La model card indica además que el modelo obtiene la misma puntuación que el DeepSeek v4.1 Flash stock en Humanity's Last Exam (HLE), sin cifra concreta publicada. No se han publicado resultados de HumanEval, GSM8K ni otros benchmarks en la información disponible.
+El autor indica ademas que en Humanity's Last Exam (HLE) el fine-tune puntua igual que el modelo base DeepSeek V4.1 Flash, sin cifra concreta. No se publican resultados de HumanEval, GSM8K ni MMLU con thinking activado. El ajuste empeora ligeramente las preguntas sin respuesta de SQuAD 2.0 (de 14 a 18 sobre 100), es decir, aumenta la tendencia a contestar cuando no hay respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1103,3 GB y las etiquetas mencionan 8-bit y fp8, pero el recuento de parámetros no está verificado y no se debe inferir el tamaño de los pesos ni la VRAM a partir de él.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio (1103,3 GB) sugiere que no cabe en GPU de consumo sin cuantización adicional no documentada.
-- Opciones de despliegue: librería transformers con pesos safetensors; API alojada de OpenUncensored (endpoint compatible con chat completions de OpenAI). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la API de OpenUncensored declara 250+ tokens por segundo; no hay datos de latencia para despliegue local.
+- El repositorio pesa 1.103,3 GB, lo que refleja un checkpoint multimodal grande; no es posible estimar la VRAM exacta sin conocer el numero de parametros.
+- Con pesos FP8/8-bit, la inferencia en una sola GPU requiere un acelerador con al menos 80 GB de VRAM por shard y replicacion en varias GPUs; no cabe en GPUs de consumo habituales.
+- GPUs recomendadas: un nodo multi-GPU con H100 (80 GB) o A100 (80 GB); no es viable en RTX 4090 ni en hardware de consumo sin cuantizacion adicional no documentada.
+- Metodos de despliegue citados por el autor: transformers (libreria declarada), endpoints compatibles con la API OpenAI y vLLM o TGI por compatibilidad de formato safetensors FP8. No se mencionan GGUF, llama.cpp ni Ollama.
+- Throughput anunciado por el autor en su propia API: 250+ tokens por segundo; no se documentan latencias ni cifras de throughput local.
+- Opcion sin GPU: API de OpenUncensored (openuncensored.com), con llamada a /v1/chat/completions y el identificador "deepseek-v4.1-flash-1214-uncensored".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored | no disponible | no disponible | MMLU 83,0%; rechazos 8/100 (thinking off) | MIT | Hugging Face y API OpenUncensored |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | MMLU 83,7%; rechazos 98/100 (thinking off) | no disponible | Hugging Face |
-| Otras variantes abliterated de DeepSeek | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1214-Uncensored (este) | No disponible (repo 1.103,3 GB, FP8) | No disponible | MMLU 83,0 % (300 preguntas); 87-88/100 peticiones dañinas completadas | MIT | Pesos abiertos en HF y API del autor |
+| DeepSeek-V4.1-Flash-1214 (base) | No disponible | No disponible | MMLU 83,7 % (300 preguntas); 0-1/100 peticiones dañinas completadas | No disponible en esta ficha | Modelo de referencia en deepseek-ai |
+| Otros fine-tunes abliterados de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
 
-La única comparación documentada es frente al modelo base, del que este finetune hereda arquitectura y capacidades multimodales mientras reduce drásticamente los rechazos con una caída de 0,7 puntos en MMLU. No se han publicado comparativas con otros modelos de la misma categoría en la información disponible.
+No se dispone de datos verificados de terceros (Qwen, Llama, Mistral u otros) que permitan comparar directamente; las cifras de MMLU son las del autor con 300 preguntas, no el MMLU completo, por lo que no son comparables con el 5-shot estandar.
 
 ## Limitaciones y advertencias
 
-- El ajuste elimina deliberadamente los mecanismos de rechazo: el modelo responde a solicitudes dañinas en el 87-88% de los casos evaluados, lo que lo hace inadecuado para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo de alucinación: el modelo responde a preguntas no respondibles de SQuAD 2.0 en 18/100 casos, cuatro puntos más que el base (14/100), lo que indica una ligera pérdida de calibración sobre lo que no sabe.
-- Deriva tras el finetuning: la divergencia KL frente al stock es de 0,076 y 0,049 en los primeros 32 tokens (thinking off y on), por encima del suelo de ruido de 0,030 y 0,009; la model card atribuye la mayor parte a la elección de formato del primer token.
-- La evaluación de rechazos se basa en 100 solicitudes retenidas y dos jueces automáticos (Kimi y GLM), no en evaluación humana.
-- Licencia MIT: permite uso comercial, pero el usuario asume la responsabilidad legal y ética del contenido generado sin filtros.
-- Idiomas soportados no disponibles; no se puede garantizar el rendimiento multilingüe.
-- Longitud de contexto no disponible; la model card menciona hasta 4096 tokens con thinking off y 8192 con thinking on en la configuración de muestreo, pero no confirma la ventana de contexto máxima.
-- El tamaño del repositorio (1103,3 GB) implica requisitos de almacenamiento y despliegue muy elevados para uso local.
-- El recuento de parámetros no está verificado; no se deben inferir tamaños de pesos ni requisitos de VRAM a partir de él.
+- Sesgos: el fine-tune elimina los rechazos del modelo base, por lo que puede generar contenido dañino, peligroso o socialmente sesgado sin aviso; el uso comercial con licencia MIT no exime de responsabilidad legal o etica.
+- Riesgo de alucinacion: no hay datos de alucinacion especificos; en SQuAD 2.0 el modelo contesta 18 de 100 preguntas sin respuesta frente a 14 del base, lo que indica una ligera perdida de calibracion.
+- Deriva de comportamiento: aunque el KL medio es bajo (0,076/0,049), el autor advierte que el primer token concentra gran parte de la deriva en respuestas con thinking off.
+- Contexto e idiomas no documentados: no se han publicado la ventana de contexto ni la lista de idiomas soportados para este checkpoint.
+- Modo thinking: las metricas de seguridad y deriva varian entre thinking on y thinking off; hay que fijar el modo al desplegar.
+- Inferencia no determinista en FP8 por lotes: la reproduccion exacta de resultados no esta garantizada.
+- Restricciones de uso: licencia MIT sin restricciones tecnicas; el usuario debe asumir la moderacion y el cumplimiento normativo por su cuenta.
+- El modelo base es un checkpoint de nombre propio de DeepSeek V4.1 Flash; si DeepSeek publica cambios o corrige problemas del original, este fine-tune no los incorporara automaticamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - API de OpenUncensored: https://openuncensored.com
-- Endpoint de la API: https://api.openuncensored.com/v1/chat/completions
-- X (Twitter): https://x.com/OpenUncensored
+- Documentacion de la API: https://api.openuncensored.com/v1/chat/completions
+- Infraestructura del autor: https://primeflops.com
+- Perfil en X: https://x.com/OpenUncensored

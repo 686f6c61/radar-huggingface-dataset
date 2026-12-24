@@ -2,83 +2,89 @@
 
 ## Resumen
 
-Forbidden Peach Lost Man es un LoRA de personaje entrenado por el usuario snow884 sobre el modelo base Wan-AI/Wan2.2-T2V-A14B, un modelo de generacion de video texto-a-video. El adaptador se asocia a la plataforma Forbidden Peach y a una pieza concreta llamada Coils of Warmth, y su funcion es incorporar un personaje especifico ("Lost Man") a las generaciones del modelo base mediante una palabra de activacion (`fpchr0lostman`).
+`forbidden-peach-lost-man` es un adaptador LoRA publicado por el usuario snow884 sobre el modelo de generacion de video texto-a-video Wan-AI/Wan2.2-T2V-A14B. El adaptador esta etiquetado con el identificador "forbidden-peach" y esta disenado para fijar la identidad de un unico personaje (un hombre de 35 anos, pelo negro desordenado y barba descuidada, con chaqueta marron y vaqueros azules) y generar variaciones de ese mismo sujeto en distintas poses, angulos y escenarios.
 
-El repositorio incluye dos ficheros LoRA correspondientes a los expertos de bajo ruido y alto ruido de Wan 2.2, junto con un retrato y el video de origen. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un adaptador de bajo rango orientado a la personalizacion visual en un pipeline de generacion de video.
+El problema que resuelve es la consistencia de identidad en generacion de video e imagen: la model card incluye ejemplos de prompts que fuerzan a mantener al mismo sujeto en primer plano, en vistas de tres cuartos, perfil izquierdo y derecho, plano trasero, primer plano facial, cuerpo entero y planos medios sentado o de pie, con instrucciones explicitas de no sustituir al sujeto por un paisaje ni anadir otras personas.
 
-La relevancia es acotada: el repositorio no registra descargas ni likes, no publica evaluaciones ni documentacion tecnica detallada del proceso de entrenamiento, y su licencia es "other" sin texto explicito en la informacion disponible.
+Es relevante ahora como ejemplo de adaptadores personalizados de bajo coste (el repositorio ocupa 0,6 GB, coherente con pesos LoRA y no con un modelo completo) montados sobre un modelo base de video de gran tamano; sin embargo, el repositorio muestra 0 descargas y 0 likes, sin pipeline declarado ni idiomas soportados, por lo que no hay evidencia publicada de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Wan-AI/Wan2.2-T2V-A14B (modelo texto-a-video con dos expertos, alto y bajo ruido) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | LoRA sobre Wan-AI/Wan2.2-T2V-A14B (modelo base texto-a-video); arquitectura interna del adaptador no disponible |
+| Parametros totales | no disponible (repositorio de 0,6 GB, coherente con adaptador LoRA) |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | other |
-| Formato de pesos | no disponible (el repositorio contiene ficheros LoRA de bajo y alto ruido, mas un retrato y un video de origen) |
+| Formato de pesos | no disponible (el repositorio contiene pesos del adaptador; el formato exacto no se especifica) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA (Low-Rank Adaptation) acoplado al modelo base Wan2.2-T2V-A14B, un generador texto-a-video de Wan-AI. Wan 2.2 emplea una arquitectura de dos expertos (alto ruido y bajo ruido) para el proceso de difusion, y el repositorio distribuye dos ficheros LoRA separados para cubrir ambos expertos, lo que permite aplicar el adaptador en las dos fases del muestreo.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) acoplado al modelo base Wan-AI/Wan2.2-T2V-A14B, un modelo de generacion de video a partir de texto propiedad de Wan-AI. El adaptador no modifica el modelo base; anade matrices de bajo rango que especializan la generacion hacia un personaje concreto ("lost man" dentro de la serie "forbidden-peach").
 
-No se dispone de informacion sobre el numero de pasos de entrenamiento, el dataset utilizado, la resolucion de entrenamiento, el rango del LoRA ni si se aplicaron tecnicas de regularizacion o aumento de datos. La model card solo indica que se trata de un LoRA de personaje entrenado sobre Forbidden Peach para la pieza Coils of Warmth, con la palabra de activacion `fpchr0lostman`.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o fotogramas utilizados, la composicion de las muestras, ni si se aplicaron tecnicas de refinamiento como RLHF, DPO o ajuste con datos preferentes. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal en el adaptador.
+
+La model card incluye ejemplos de inferencia con prompts de texto e imagenes/ videos de salida referenciados (`portrait.png`, `coils-of-warmth.mp4` y una serie de `stills/*.png`), lo que sugiere que el adaptador se ha entrenado o evaluado con prompts de control de identidad y de punto de vista.
 
 ## Capacidades
 
-- Personalizacion de personaje en generacion de video texto-a-video: el adaptador introduce la apariencia de "Lost Man" cuando se invoca la palabra de activacion `fpchr0lostman`.
-- Compatibilidad con el modelo base Wan2.2-T2V-A14B, incluyendo sus dos expertos de ruido.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes.
-- No se documenta soporte multilingue ni modo de pensamiento.
-- El repositorio incluye material de referencia visual (retrato y video de origen) que puede servir para validar la fidelidad del personaje generado.
+- Generacion de video texto-a-video condicionada por el personaje fijado en el adaptador LoRA.
+- Generacion de imagenes fijas (stills) del mismo sujeto en distintos angulos: tres cuartos izquierda y derecha, perfil izquierdo y derecho, tres cuartos trasero, primer plano facial, primer plano riendo, cuerpo entero de pie y plano medio sentado.
+- Control de escena mediante prompts descriptivos (fondo negro plano, cueva iluminada, parque con luz de hora dorada, calle urbana nublada, interior con luz de ventana, iluminacion de tungsteno, patio de piedra, plaza al anochecer, cafeteria).
+- Consistencia de identidad: los prompts de ejemplo insisten en mantener rasgos faciales, pelo, proporciones corporales, colores y ropa del sujeto original.
+- Generacion de secuencias narrativas breves, como transformacion del hombre en serpiente en una cueva (ejemplo `coils-of-warmth.mp4`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidad especial: es un adaptador de identidad de personaje, no un modelo generalista de texto ni de vision.
 
 ## Casos de uso
 
-- Generacion de clips con un personaje consistente: aplicar el LoRA sobre Wan2.2-T2V-A14B usando `fpchr0lostman` en el prompt para mantener la identidad visual de Lost Man entre distintas tomas y planos.
-- Prototipado de escenas narrativas: producir variaciones de una misma escena con el personaje fijo, util para previsualizar storyboards antes de un rodaje o de una produccion de animacion.
-- Creacion de contenido para la plataforma Forbidden Peach: generar material promocional o ampliaciones de la pieza Coils of Warmth manteniendo coherencia de personaje.
-- Iteracion creativa sobre el video de origen: usar el video incluido en el repositorio como referencia para generar continuaciones o variantes con el mismo personaje.
-- Experimentacion con LoRA de doble experto: servir de ejemplo practico de como se distribuyen adaptadores separados para los expertos de alto y bajo ruido en Wan 2.2.
-- Integracion en pipelines de difusion personalizados: cargar los dos ficheros LoRA en el pipeline de Wan 2.2 para flujos de generacion por lotes con un personaje fijo.
+- Produccion de hojas de personaje (character sheets): generar un conjunto coherente de stills del mismo sujeto en multiples angulos (frontal, tres cuartos, perfil, trasero) para preproduccion de animacion o videojuegos.
+- Storyboards y prevision de escenas: crear planos de un personaje concreto en localizaciones variadas (parque, plaza, cafeteria, calle) manteniendo la identidad entre planos.
+- Prototipado rapido de cortos generativos: producir clips de unos segundos con un personaje consistente para validar una idea narrativa antes de rodar o renderizar en alta calidad.
+- Diseno de avatares y retratos consistentes: generar primeros planos faciales y medios planos del mismo sujeto bajo distintas condiciones de luz (luz de ventana, tungsteno, luz de dia nublada).
+- Pruebas de concepto de transformaciones de personaje: escenas de metamorfosis o efectos fantasticos (por ejemplo, conversion en serpiente) con el mismo sujeto como punto de partida.
+- Evaluacion comparativa de adaptadores LoRA: servir como caso de prueba para medir deriva de identidad, estabilidad entre fotogramas y fidelidad al prompt en pipelines de investigacion sobre Wan2.2-T2V-A14B.
+- Demo educativa de ajuste fino con LoRA sobre modelos de video: ilustrar el flujo completo de entrenamiento de un adaptador de personaje de bajo coste (0,6 GB) sobre un modelo base grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay metricas de FVD, CLIP-Score, consistencia de identidad (por ejemplo, similitud facial) ni comparativas cuantitativas con otros adaptadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del modelo base Wan2.2-T2V-A14B, cuyos requisitos no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. Al ser un LoRA, requiere cargarse junto al modelo base Wan2.2-T2V-A14B en el pipeline correspondiente.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: no disponible para el adaptador en si; depende del modelo base Wan2.2-T2V-A14B, cuyos requisitos no se detallan en la informacion proporcionada.
+- El tamano del repositorio es de 0,6 GB, lo que corresponde a los pesos del adaptador, no al modelo base; el modelo base debe descargarse por separado y tiene un coste de memoria muy superior.
+- GPU recomendadas: no disponibles. Por el tamano del modelo base (A14B en el nombre, indicativo de un modelo de aproximadamente 14 mil millones de parametros), se requerira previsiblemente hardware de gama alta (A100, H100 o similar); no se confirma en la informacion disponible.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponibles en la model card; al ser un LoRA sobre Wan2.2-T2V-A14B, cualquier despliegue debe ejecutarse sobre el codigo de inferencia del modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre adaptadores LoRA comparables en la documentacion proporcionada. Como referencia estructural, el unico punto de comparacion identificable es el propio modelo base Wan-AI/Wan2.2-T2V-A14B, del que este repositorio es un adaptador.
+No disponible: no se dispone de datos de otros adaptadores LoRA de identidad sobre Wan2.2-T2V-A14B ni de resultados comparativos en la informacion proporcionada.
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| snow884/forbidden-peach-lost-man | LoRA sobre Wan2.2-T2V-A14B | no disponible | no disponible | other | Hugging Face (0 descargas) |
-| Wan-AI/Wan2.2-T2V-A14B | Modelo base texto-a-video | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face |
+| snow884/forbidden-peach-lost-man | no disponible (repo 0,6 GB, LoRA) | no disponible | sin benchmarks | other | Hugging Face |
+| Wan-AI/Wan2.2-T2V-A14B | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
-- Documentacion minima: no se especifican hiperparametros de entrenamiento, rango del LoRA, dataset ni evaluaciones cualitativas o cuantitativas.
-- Licencia "other": no se incluye el texto de la licencia en la informacion disponible, por lo que las condiciones de uso comercial son desconocidas y deben verificarse antes de cualquier despliegue.
-- Dependencia del modelo base: el adaptador solo funciona junto a Wan2.2-T2V-A14B y hereda sus limitaciones y requisitos de hardware.
-- Riesgo de sobreajuste al personaje: al ser un LoRA de personaje entrenado sobre una pieza concreta, puede reproducir sesgos esteticos o de composicion del material de origen.
-- Ausencia de datos sobre sesgos, alucinacion visual o comportamiento en dominios fuera del personaje entrenado.
-- El uso de la palabra de activacion `fpchr0lostman` es obligatorio para invocar el personaje; sin ella el adaptador puede no tener efecto perceptible o degradar la generacion.
+- Licencia "other": las condiciones concretas no se detallan en la informacion disponible; es imprescindible revisar los terminos del modelo base Wan2.2-T2V-A14B y los del adaptador antes de cualquier uso comercial.
+- Sin descargas ni likes publicados (0 y 0) y sin pipeline declarado: no hay evidencia externa de calidad ni de mantenimiento del adaptador.
+- No se documentan idiomas soportados; los prompts de ejemplo estan en ingles y su comportamiento en otros idiomas es desconocido.
+- Riesgo de deriva de identidad: los prompts de ejemplo repiten instrucciones explicitas para evitar que el sujeto sea sustituido por un paisaje o que aparezcan otras personas, lo que sugiere que el adaptador puede fallar en ese sentido sin instrucciones refuerzadas.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no disponible como metrica; en generacion de video este riesgo se manifiesta como artefactos visuales o incoherencias entre fotogramas, pero no hay documentacion de tasas.
+- Sin documentacion sobre el formato exacto de pesos del adaptador ni sobre la version o configuracion del modelo base necesaria para cargarlo.
+- El contenido tematico ("forbidden-peach") sugiere una especializacion en un personaje concreto muy acotada; no es un modelo generalista y su utilidad fuera de ese personaje es nula.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/snow884/forbidden-peach-lost-man
+- Hugging Face: https://huggingface.co/snow884/forbidden-peach-lost-man
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
-- Plataforma Forbidden Peach: https://forbiddenpeach.adamland.net
-- Pieza Coils of Warmth: https://forbiddenpeach.adamland.net/browse/v/1f1f8bcd-730f-4c4a-bf4b-fc74dce14531
-- Pagina del LoRA en Forbidden Peach: https://forbiddenpeach.adamland.net/browse/loras/3fa00ae1-1d8a-42f6-9841-fbe9ee5ae6df

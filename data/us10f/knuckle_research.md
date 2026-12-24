@@ -2,89 +2,111 @@
 
 ## Resumen
 
-Knuckle_Research es un repositorio de investigacion publicado por el usuario US10F en Hugging Face que contiene el codigo, los modelos entrenados y los resultados de un estudio sobre reconocimiento biometrico de nudillos de los dedos (finger-knuckle recognition) mediante aprendizaje metrico profundo. El objetivo central es evaluar si el preentrenamiento con datos sinteticos generados (denominados knuckle_GEN) mejora la verificacion 1:1 y la identificacion 1:N frente al entrenamiento solo con datos reales.
+Knuckle_Research es un repositorio de investigacion de US10F que recoge los resultados de un estudio sobre reconocimiento de nudillos de dedo (finger-knuckle recognition) mediante preentrenamiento con imagenes sinteticas generadas por un modelo generativo propio, knuckle_GEN. No es un modelo de lenguaje ni un modelo de proposito general: el artefacto entregable es un reconocedor biometrico basado en ConvNeXt-Small (inicializado con DINOv3) que produce embeddings de 512 dimensiones para verificacion 1:1.
 
-El estudio plantea cuatro experimentos (A1, A2, B1 y B2) que cruzan dos variables: si el conjunto PolyU 3D Finger Knuckle se usa en entrenamiento (A) o solo en test (B), y si se emplea primero datos sinteticos seguido de datos reales (2) o unicamente datos reales (1). El modelo base es una ConvNeXt-Small inicializada con pesos DINOv3 que produce embeddings de 512 dimensiones, entrenada con CircleLoss y memoria entre lotes.
+El estudio compara cuatro escenarios factoriales (A1, A2, B1, B2) segun el acceso a datos reales del dominio objetivo (PolyU) y al uso de datos sinteticos antes de los reales. La conclusion principal es que el preentrenamiento sintetico mejora la verificacion dentro del dataset y, de forma mas acusada, la generalizacion cruzada entre datasets: en PolyU con 228 personas el EER baja de 6,26 % a 2,33 % y el TAR@FAR 0,1 % sube de 68,23 % a 93,07 %.
 
-El repositorio tiene un tamano de 0,6 GB y no dispone de model card convencional ni de metadatos de licencia, idiomas o pipeline. Se trata, por tanto, de un proyecto de investigacion biometrica mas que de un modelo de lenguaje, y su relevancia radica en la evidencia cuantitativa sobre el uso de datos sinteticos para mejorar la generalizacion entre dominios en reconocimiento de nudillos.
+Es relevante ahora porque aborda de forma cuantitativa el cuello de botella clasico de la biometria de nudillos: la escasez de identidades en los datasets publicos (456 nudillos en PolyU, 878 en 11k Hands), frente a las 44.400 identidades sinteticas generadas por knuckle_GEN. El repositorio ocupa 2,4 GB e incluye pesos entrenados (`best_convnext.pt`) y material de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt-Small (inicializada con DINOv3) como extractor de caracteristicas; salida de embedding de 512 dimensiones |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de vision) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica: modelo de vision) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio incluye notebooks y "best model" en carpetas A1, A2, B1 y B2) |
+| Arquitectura | ConvNeXt-Small inicializado con DINOv3; salida de embedding de 512 dimensiones (modelo generativo auxiliar: PCE-Palm, GAN en dos etapas) |
+| Parametros totales | No disponible numericamente; ConvNeXt-Small, aproximadamente 50 M parametros (dato no confirmado en la model card) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada de imagenes de 300 px durante el entrenamiento) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (vision por computador) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (`best_convnext.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red neuronal convolucional de vision ConvNeXt-Small inicializada con pesos DINOv3, configurada para producir un embedding de 512 dimensiones por imagen de nudillo. La funcion de perdida es CircleLoss combinada con memoria entre lotes (cross-batch memory), con un tamano de lote de 640 (40 nudillos x 16 imagenes), imagenes redimensionadas a 300 px y optimizador AdamW con tasa de aprendizaje coseno.
+El reconocedor es una red ConvNeXt-Small inicializada con DINOv3 que mapea una imagen de nudillo de 300 px a un embedding de 512 dimensiones. Se entrena con CircleLoss y cross-batch memory, con un batch de 640 (40 nudillos x 16 imagenes) y AdamW con scheduler de cosine learning rate. Los experimentos A2 y B2 entrenan primero con imagenes sinteticas y despues con imagenes reales; A1 y B1 solo con reales; A1-long y B1-long se entrenan con reales durante el mismo numero de pasos que A2 y B2 para aislar el efecto de la cantidad de datos sinteticos frente al tiempo de entrenamiento.
 
-El entrenamiento es identico para todos los experimentos en cuanto a hiperparametros, con 2.324 actualizaciones sobre datos reales; los experimentos A2 y B2 anaden 3.330 actualizaciones adicionales sobre datos sinteticos antes de las reales. Los conjuntos de datos empleados son 11k Hands (limpiado, 6.662 imagenes, 878 nudillos), un conjunto interno Inhouse (limpiado, 945 imagenes, 75 nudillos), PolyU 3D Finger Knuckle (40.128 imagenes, 456 nudillos) y el conjunto sintetico knuckle_GEN (1.420.800 imagenes, 44.400 nudillos).
+El generador knuckle_GEN es una adaptacion a nudillos de PCE-Palm, un generador de palmas en dos etapas. La primera red es un GAN de mapas de pliegues (CUT con el Line Feature Enhancement Block, LFEB) entrenado con traduccion no emparejada entre dibujos de pliegues y mapas de pliegues reales; la segunda es una GAN de apariencia (PCE U-Net) entrenada con pares de imagen real y su mapa de pliegues, que renderiza la imagen final condicionada por un codigo de apariencia. Ambas redes parten de los pesos de palma publicados de PCE-Palm y se ajustan solo con imagenes de 11k Hands. Cada nudillo sintetico se renderiza en 32 apariencias (tono de piel, iluminacion, nitidez, bordes del dedo): 44.400 nudillos x 32 = 1.420.800 imagenes. Las metricas de fidelidad del dibujo sintetico son 13 trazos por nudillo (real: 13), 2 cruces (real: 4) y 5,6 % de tinta (real: 6,5 %).
+
+Datos empleados: 11k Hands limpio (6.662 imagenes, 878 nudillos), Inhouse limpio (967 imagenes, 75 nudillos), PolyU 3D Finger Knuckle (40.128 imagenes, 456 nudillos) y el conjunto sintetico (1.420.800 imagenes, 44.400 nudillos). La identidad sintetica se construye tomando la disposicion de pliegues de un nudillo real y sustituyendo sus pliegues individuales por pliegues de otros nudillos, casi siempre de personas distintas.
 
 ## Capacidades
 
-- Reconocimiento biometrico de nudillos de los dedos mediante verificacion 1:1 (comparacion de pares) e identificacion 1:N (busqueda en galeria).
-- Generacion de embeddings de 512 dimensiones para cada imagen de nudillo, aptos para busqueda por similitud.
-- Evaluacion de generalizacion entre dominios (inhouse frente a PolyU) y entre sesiones de captura.
-- Analisis comparativo del impacto de datos sinteticos en el rendimiento biometrico.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes, razonamiento ni capacidades multilingues.
+- Extraccion de embeddings biometricos de 512 dimensiones para verificacion 1:1 de identidad a partir de imagenes de nudillos de dedo.
+- Discriminacion dentro del mismo dataset y entre sesiones distintas (cross-session), incluyendo cambio de camara (iPhone 16 Pro frente a OnePlus 15).
+- Generalizacion cruzada a datasets no vistos (PolyU como test con zero-shot de dominio).
+- Aprendizaje beneficiado por preentrenamiento con datos sinteticos de alta diversidad de identidades.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues: es un modelo puramente de vision.
+- El componente generativo (knuckle_GEN) permite sintetizar nuevas identidades de nudillo a partir de mapas de pliegues y codigos de apariencia.
 
 ## Casos de uso
 
-- Verificacion de identidad en control de acceso fisico: el modelo compara dos imagenes de nudillo y decide si pertenecen a la misma persona, con EER de 0,25 % en el conjunto combinado del experimento A2.
-- Identificacion 1:N en galerias biometricas: dado un nudillo consulta, el modelo devuelve el candidato mas cercano en el espacio de embeddings de 512 dimensiones, con curvas CMC evaluadas en el repositorio.
-- Investigacion sobre datos sinteticos: el repositorio permite reproducir el efecto del preentrenamiento sintetico (knuckle_GEN) sobre la generalizacion entre dominios, con comparaciones directas A1 frente a A2 y B1 frente a B2.
-- Desarrollo de sistemas biometricos sin contacto: el reconocimiento de nudillos puede integrarse en escenarios donde las huellas dactilares no son capturables, usando las metricas de GAR@FAR 1 % y 0,1 % como referencia de diseno.
-- Evaluacion de robustez entre sesiones: el repositorio incluye ejemplos de la misma sesion frente a sesiones cruzadas (Yousef P06 y PolyU PU004) para analizar variabilidad de captura.
-- Benchmark academico de aprendizaje metrico: la combinacion CircleLoss con memoria entre lotes y el esquema de lotes 40x16 sirven como referencia reproducible para experimentos de reconocimiento de patrones en vision por computador.
+- Verificacion 1:1 en control de acceso: el embedding de 512 dimensiones permite comparar la imagen capturada en el lector con la plantilla almacenada; con EER del 0,55 % en pares de videos distintos del dataset inhouse, es adecuado para autenticacion con umbrales estrictos.
+- Generalizacion a un dominio nuevo sin reentrenar: el experimento B2 muestra que un modelo entrenado solo con datos sinteticos y reales ajenos alcanza 2,33 % de EER en PolyU, util para desplegar en un sensor nuevo antes de disponer de datos etiquetados.
+- Reduccion de coste de adquisicion de datos: con 75 nudillos reales en inhouse, el preentrenamiento sintetico reduce el EER de 1,31 % a 0,67 %, lo que sirve cuando no es posible reunir miles de identidades por cuestiones de privacidad o coste.
+- Auditoria de rendimiento en biometria: los scripts y figuras de evaluacion permiten reproducir curvas DET (det_inhouse.png) y comparar variantes A1/A2/B1/B2 con metricas EER, TAR@FAR 1 % y TAR@FAR 0,1 %.
+- Investigacion en privacidad de datos: el generador crea identidades que no existen, evitando usar imagenes reales de personas en conjuntos de entrenamiento y facilitando el cumplimiento de normativa de proteccion de datos.
+- Benchmark academicos de biometria de nudillos: el repositorio publica los pesos `best_convnext.pt` y las particiones evaluadas (50 personas y 228 personas de PolyU, 1.959 pares genuinos y 444.075 impostores en cross-video), lo que permite comparar futuros metodos con una linea base documentada.
 
 ## Benchmarks y rendimiento
 
-Resultados de verificacion 1:1 publicados en la model card:
+Resultados de verificacion 1:1 (EER mas bajo es mejor; TAR@FAR en porcentaje):
 
-| Exp. | Entrenamiento PolyU | Datos sinteticos | Conjunto de test | EER | GAR@FAR 1 % | GAR@FAR 0,1 % | AUC |
-|---|---|---|---|---|---|---|---|
-| A1 | Si | No | inhouse | 1,17 % | 98,57 % | 94,95 % | 0,9993 |
-| A1 | Si | No | polyu | 0,30 % | 99,78 % | 99,55 % | 0,9996 |
-| A1 | Si | No | all | 0,32 % | 99,78 % | 99,49 % | 0,9996 |
-| A2 | Si | Si | inhouse | 0,51 % (-0,66) | 99,92 % (+1,35) | 97,78 % (+2,83) | 0,9999 (+0,0006) |
-| A2 | Si | Si | polyu | 0,27 % (-0,03) | 99,85 % (+0,07) | 99,64 % (+0,09) | 0,9999 (+0,0003) |
-| A2 | Si | Si | all | 0,25 % (-0,07) | 99,87 % (+0,09) | 99,65 % (+0,16) | 0,9999 (+0,0003) |
-| B2 | No | Si | polyu | 2,32 % | 96,82 % | 93,12 % | 0,9947 |
+| Exp. | PolyU en entrenamiento | Datos sinteticos | Conjunto de test | EER | TAR@FAR 1 % | TAR@FAR 0,1 % |
+|---|---|---|---|---|---|---|
+| A1 | Si | No | inhouse | 1,31 % | 98,23 % | 94,62 % |
+| A1 | Si | No | inhouse cross-video | 1,84 % | 96,99 % | 85,09 % |
+| A1 | Si | No | polyu | 0,31 % | 99,78 % | 99,55 % |
+| A2 | Si | Si | inhouse | 0,67 % (-0,64) | 99,54 % (+1,31) | 97,68 % (+3,06) |
+| A2 | Si | Si | inhouse cross-video | 0,55 % (-1,29) | 99,69 % (+2,70) | 95,41 % (+10,32) |
+| A2 | Si | Si | polyu | 0,28 % (-0,03) | 99,84 % (+0,06) | 99,60 % (+0,05) |
+| B1 | No | No | polyu | 6,26 % | 84,06 % | 68,23 % |
+| B2 | No | Si | polyu | 2,33 % (-3,93) | 96,79 % (+12,73) | 93,07 % (+24,84) |
 
-Los experimentos B1 y B2 en los conjuntos inhouse y all figuran como "in training" o "Pending" en la model card, por lo que no hay resultados cerrados para esas celdas. Los valores entre parentesis de A2 indican el cambio respecto a A1. En el conjunto polyu, A usa 50 personas retenidas y B usa las 228 personas completas.
+Efecto de un entrenamiento mas largo (EER):
+
+| Conjunto de test | Solo real (A1, B1) | Solo real, mas largo (A1-long, B1-long) | Sintetico y luego real (A2, B2) |
+|---|---|---|---|
+| inhouse | 1,31 % | 1,07 % | 0,67 % |
+| inhouse cross-video | 1,84 % | 1,53 % | 0,55 % |
+| polyu, 50 personas | 0,31 % | 0,46 % | 0,28 % |
+| polyu, 228 personas | 6,26 % | 7,39 % | 2,33 % |
+
+Notas: B1 y B2 tenian inhouse como entrenamiento, por lo que no se evaluan en ese conjunto y figuran como "en entrenamiento"; las cifras de los `best_convnext.pt` subidos difieren de estas porque se evaluaron sobre 945 imagenes inhouse.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo es una ConvNeXt-Small con salida de 512 dimensiones, lo que en la practica permite inferencia en GPU consumer de gama media, aunque el repositorio no publica mediciones.
-- GPU recomendadas: no disponible; al tratarse de un modelo de vision de tamano pequeno, cabe en GPU consumer como RTX 3060 o superiores, aunque no se especifica en la informacion proporcionada.
-- Cabe en GPU consumer: si, previsiblemente, dado que el backbone es ConvNeXt-Small; sin cifras oficiales de VRAM.
-- Opciones de despliegue: no disponible; el repositorio incluye notebooks de Kaggle y Colab, y carpetas con el "best model" por experimento.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: ConvNeXt-Small a 300 px requiere aproximadamente 1-2 GB en FP32 (estimacion propia, no confirmada en la model card); en FP16 o con cuantizacion baja, por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB, incluidas RTX 3060, RTX 4070, RTX 4090; para el entrenamiento con batch 640 a 300 px se necesita una GPU de datacenter (A100, H100) o consumer de gama alta con suficiente memoria.
+- Cabe en GPU consumer: si, practicamente en todas las RTX y muchas integradas, dado el tamano reducido de ConvNeXt-Small.
+- Opciones de despliegue: PyTorch (pesos `.pt`); no se documentan exportaciones ONNX, TensorRT, vLLM, llama.cpp ni Ollama (estas ultimas no aplican a un modelo de vision).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. El repositorio se limita a comparar internamente sus cuatro experimentos (A1, A2, B1 y B2) y no referencia lineas base externas de reconocimiento de nudillos.
+No se han publicado comparaciones con modelos de reconocimiento de nudillos en la informacion disponible. La comparativa interna es la siguiente:
+
+| Aspecto | A1 / B1 (solo real) | A2 / B2 (sintetico y real) |
+|---|---|---|
+| Identidades vistas en entrenamiento | 878 (11k Hands) + 456 (PolyU) como maximo | 44.400 sinteticas adicionales |
+| EER en PolyU 228 personas (B) | 6,26 % | 2,33 % |
+| EER en inhouse (A) | 1,31 % | 0,67 % |
+| TAR@FAR 0,1 % en inhouse cross-video | 85,09 % | 95,41 % |
+| Licencia | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se especifica permiso de uso comercial ni condiciones de redistribucion, lo que impide asumir uso en produccion sin consultar al autor.
-- Resultados incompletos: los experimentos B1 y B2 no tienen metricas cerradas en inhouse ni en all, y B1 no tiene resultados en polyu ("Pending").
-- Dominio muy especifico: el modelo trabaja exclusivamente con imagenes de nudillos de los dedos; no es transferible a otras tareas de vision ni de lenguaje.
-- Riesgo de sobreajuste al dominio: la diferencia entre A1 (PolyU en entrenamiento) y B2 (PolyU solo en test) muestra una caida notable de rendimiento (EER 0,27 % frente a 2,32 % en polyu), lo que evidencia sensibilidad a la disponibilidad de datos reales del dominio objetivo.
-- Sesgos y privacidad: al ser un sistema biometrico, su uso implica datos personales sensibles; no se documentan medidas de privacidad ni evaluacion de sesgos demograficos.
-- Repositorio sin model card estandar: faltan metadatos de pipeline, idiomas, cuantizacion y formato de pesos, lo que complica su integracion automatizada.
-- Fecha de creacion futura (2026-12-21) en los metadatos: conviene verificar la procedencia y el estado real del repositorio antes de reutilizarlo.
+- Licencia: la model card no especifica ninguna licencia, por lo que no puede asumirse uso comercial sin autorizacion explicita del autor.
+- Estado incompleto: los experimentos B1 y B2 no tenian resultados cerrados en inhouse (marcados como "en entrenamiento" en la documentacion analizada), por lo que la evaluacion cruzada no esta completa.
+- Riesgo de identificacion: se trata de un sistema biometrico; en despliegues reales debe aplicarse tratamiento de datos biometricos segun la normativa de proteccion de datos aplicable.
+- Sesgos de dominio: los datos reales provienen de 11k Hands, Inhouse y PolyU; el rendimiento en sensores, resoluciones o condiciones de iluminacion distintas no esta caracterizado.
+- Dependencia de la calidad del generador: la fidelidad de los dibujos sinteticos difiere de los reales (13 trazos frente a 13, 2 cruces frente a 4, 5,6 % de tinta frente a 6,5 %), lo que puede introducir artefactos aprendidos por el reconocedor.
+- Sin cuantizaciones: no hay versiones GGUF u ONNX publicadas, lo que obliga a usar PyTorch en Python para inferencia.
+- Ambiguedad de metricas: las cifras de la tabla principal corresponden al modelo al final del entrenamiento, mientras que los `best_convnext.pt` subidos se evaluaron sobre un subconjunto de 945 imagenes inhouse; comparar ambos resultados sin atender a esta diferencia lleva a conclusiones erroneas.
+- No apto para tareas generales de IA: no tiene capacidades de lenguaje, razonamiento ni generacion de texto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/US10F/Knuckle_Research
-- Carpetas de experimentos referenciadas en la model card: `A1/README.md`, `A2/README.md`, `B1/README.md`, `B2/README.md` (dentro del repositorio)
-- Carpeta de evaluacion: `evaluation/` (resultados completos 1:1 y 1:N de A1 y A2, imagenes DET y CMC)
-- No se han encontrado otros enlaces (paper, blog, demo) en la informacion proporcionada.
+- Paginas de experimentos citadas en la model card (rutas relativas dentro del repo): A1/README.md, A2/README.md, B1/README.md, B2/README.md, A1_FULLUPDATE/README.md, B1_FULLUPDATE/README.md
+- Material de evaluacion: carpeta `evaluation/` del repositorio (figuras yousef_sessions.png, polyu_sessions.png, polyu_samples.png, gan_training_data.png, synthetic_samples.png, det_inhouse.png)
+- Referencias citadas: PCE-Palm [1] y CUT [2] (sin URL explicita en la model card)

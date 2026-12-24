@@ -5,10 +5,10 @@
   "author": "Sqwish",
   "url": "https://huggingface.co/Sqwish/Kettei-Dot",
   "created_at": "2026-10-18T19:26:58.000Z",
-  "updated_at": "2026-12-10T07:03:23.000Z",
+  "updated_at": "2026-12-23T11:03:35.000Z",
   "license": "kettei-community-model-license-1.0",
   "license_family": "non-commercial",
-  "pipeline_tag": "other",
+  "pipeline_tag": "text-classification",
   "library": "transformers",
   "languages": [
     "en"
@@ -23,7 +23,9 @@
     "custom_code",
     "ippon",
     "apple-silicon",
-    "other",
+    "system-one",
+    "systemone",
+    "text-classification",
     "en",
     "base_model:IFM/K2-Horizon-0.9B",
     "base_model:finetune:IFM/K2-Horizon-0.9B",
@@ -31,7 +33,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 1104,
+  "downloads_30d": 1159,
   "trending_score": 0,
   "parameters": 1078285824,
   "parameters_human": "1.08B",

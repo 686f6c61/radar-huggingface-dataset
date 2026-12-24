@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "abbuibuibui/LinzeSilhoueska-Lora",
+  "slug": "abbuibuibui-linzesilhoueska-lora",
+  "author": "abbuibuibui",
+  "url": "https://huggingface.co/abbuibuibui/LinzeSilhoueska-Lora",
+  "created_at": "2026-12-24T06:46:37.000Z",
+  "updated_at": "2026-12-24T06:56:33.000Z",
+  "license": "creativeml-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "diffusers",
+    "sdxl",
+    "lora",
+    "pony",
+    "character",
+    "in-another-world-with-my-smartphone",
+    "linze-silhoueska",
+    "en",
+    "zh",
+    "license:creativeml-openrail-m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3197823023,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

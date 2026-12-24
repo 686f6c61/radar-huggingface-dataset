@@ -2,84 +2,87 @@
 
 ## Resumen
 
-SmolLM2-1.7B-Instruct-XENO es una redistribucion de los pesos del modelo HuggingFaceTB/SmolLM2-1.7B-Instruct almacenados en un contenedor propietario denominado XNT1, desarrollado por el usuario ichibanm y basado en el codec de compresion sin perdidas XENO del proyecto bahira/xeno. No se trata de una cuantizacion: cada tensor en BF16 se almacena comprimido y se reconstruye bit a bit identico al original, con verificacion mediante el hash SHA-256 de cada tensor registrado en la cabecera del contenedor.
+SmolLM2-1.7B-Instruct-XENO es una version reempaquetada del modelo SmolLM2-1.7B-Instruct de HuggingFaceTB, publicado por el usuario ichibanm el 19 de diciembre de 2026. No es un modelo nuevo ni un fine-tuning: los pesos BF16 del modelo base se han almacenado en un contenedor propietario denominado XNT1 con compresion sin perdida (lossless) implementada por el codec XENO del proyecto bahira/xeno.
 
-El modelo subyacente es SmolLM2-1.7B-Instruct, un transformer decoder-only de 1.7 mil millones de parametros publicado por Hugging Face TB (HuggingFaceTB) bajo licencia Apache 2.0, orientado a instrucciones y conversacion. La relevancia de esta ficha radica en que el artefacto publicado no es directamente cargable con `transformers`: requiere el cargador del proyecto XENO para desempaquetar los tensores y reconstruir un archivo `.safetensors` antes de la inferencia.
+El modelo conserva integramente el comportamiento del original porque la compresion es bit-exacta: cada tensor original se registra con su SHA-256 en la cabecera JSON del contenedor y se verifica al cargar. El shard unico `model.safetensors.xnt` pasa de 3,42 GB a 2,27 GB, una reduccion del 33,61 % (ratio de 66,39 % respecto al original).
 
-El repositorio ocupa 2.3 GB y contiene un unico archivo `model.safetensors.xnt` de 2.27 GB. La model card no documenta mejoras de rendimiento respecto al modelo base, sino unicamente un mecanismo de almacenamiento con verificacion de integridad.
+Su relevancia es practica: permite almacenar y distribuir un modelo de 1.700 millones de parametros en formato BF16 con un tercio menos de espacio y sin degradacion numerica, aunque exige el codec XENO para leer los pesos, por lo que no es un formato directamente consumible por transformers sin una etapa de descompresion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-1.7B-Instruct) |
-| Parametros totales | 1.700 millones (1.7B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No es cuantizacion: compresion sin perdidas en BF16 (metodo XENO) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor XNT1 (`.safetensors.xnt`), reconstruible a safetensors |
+| Arquitectura | no disponible en la informacion proporcionada (modelo base SmolLM2-1.7B-Instruct; transformador decoder-only segun el modelo base, no detallado en esta ficha) |
+| Parametros totales | aproximadamente 1.700 millones (segun el identificador SmolLM2-1.7B-Instruct) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no es cuantizacion: pesos BF16 comprimidos sin perdida con codec XENO (metodo `bf16` en el contenedor); algunos tensores pueden almacenarse como `raw` |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | contenedor XNT1 (`model.safetensors.xnt`), con cabecera JSON y blobs concatenados; requiere descompresion a safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde integramente a SmolLM2-1.7B-Instruct: un transformer decoder-only denso de 1.7B parametros con pesos en BF16. La model card de esta redistribucion no aporta detalles adicionales sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que dichos datos deben consultarse en la ficha original de HuggingFaceTB.
+La ficha del repositorio no describe la arquitectura interna ni el proceso de entrenamiento del modelo original; se limita a indicar que es una reempaquetacion de HuggingFaceTB/SmolLM2-1.7B-Instruct. El modelo base es un modelo de generacion de texto de 1,7 mil millones de parametros con pesos en BF16, y su configuracion y tokenizador son los de HuggingFaceTB bajo licencia apache-2.0.
 
-La innovacion tecnica del artefacto es el contenedor XNT1, con la siguiente estructura: la cadena magica `XNT1`, un entero sin signo de 32 bits en little-endian con la longitud de la cabecera, una cabecera JSON y a continuacion los blobs concatenados. Cada entrada JSON describe el nombre del tensor, su `dtype`, su `shape`, el metodo de almacenamiento (`bf16` para tensores comprimidos con XENO, `raw` para almacenamiento directo), las longitudes, el offset en bytes y el SHA-256 de los bytes originales del tensor. Al cargar con `verify=True`, el cargador comprueba la integridad de cada tensor reconstruido frente a ese hash, garantizando una reconstruccion bit-exacta.
+La innovacion tecnica del repositorio es el contenedor XNT1: una cabecera binaria `b"XNT1"`, un entero de 32 bits little-endian con la longitud de la cabecera, un JSON con metadatos por tensor (nombre, dtype, shape, metodo de compresion, longitudes, offset de bytes y SHA-256 de los bytes originales) y a continuacion los blobs concatenados. La compresion se aplica sobre representaciones BF16 y garantiza que cada tensor se reconstruye bit a bit, verificando el hash al cargar mediante `iter_xnt_tensors(..., verify=True)`. El modelo no incorpora ninguna modificacion de pesos ni entrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en el modelo base SmolLM2-1.7B-Instruct (capacidades heredadas; no se documentan mejoras en esta redistribucion).
-- Almacenamiento comprimido sin perdidas con verificacion criptografica de integridad por tensor (SHA-256).
-- Reconstruccion bit-exacta de los pesos originales en BF16, lo que permite recuperar el modelo sin degradacion numerica.
-- Compatibilidad con el ecosistema `transformers` tras reconstruir el archivo `.safetensors` con `safetensors.torch.save_file`.
-- Soporte de tool calling, agentes, modo thinking, vision o audio: no disponible en la informacion proporcionada para esta ficha.
+- Generacion de texto en ingles y otros idiomas segun el modelo base SmolLM2-1.7B-Instruct (los idiomas concretos no se detallan en la informacion disponible).
+- Razonamiento conversacional y respuesta a instrucciones heredados del modelo Instruct original.
+- Generacion de codigo y matematicas basicas, en la medida en que las soporte el modelo base (no se aportan benchmarks en esta ficha).
+- Carga y verificacion integridad de pesos mediante el codec XENO, con comprobacion SHA-256 tensor a tensor.
+- Descompresion a safetensors para su uso con transformers o carga directa en memoria con `load_xnt_into_model`.
+- No se documentan en la informacion disponible capacidades de tool calling, modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Distribucion de modelos con verificacion de integridad: el contenedor XNT1 permite publicar pesos con un hash SHA-256 por tensor, de modo que un pipeline de despliegue puede validar que los pesos descargados coinciden bit a bit con los originales antes de cargarlos en produccion.
-- Almacenamiento en repositorios con cuotas o ancho de banda limitado: el archivo unico de 2.27 GB reduce el numero de ficheros a gestionar frente a un repositorio safetensors convencional y facilita la transferencia en entornos con restricciones de red.
-- Archivado a largo plazo de checkpoints: al ser una compresion sin perdidas con verificacion, es adecuado para conservar pesos de referencia que deban reproducirse exactamente en el futuro.
-- Auditoria de cadena de custodia de modelos: los hashes por tensor registrados en la cabecera permiten demostrar que un modelo redistribuido no ha sido alterado respecto al original de HuggingFaceTB.
-- Investigacion sobre codecs de compresion de pesos: sirve como caso de estudio para evaluar el codec XENO y el formato XNT1 frente a formatos como safetensors sin comprimir o GGUF.
-- Integracion en pipelines de CI/CD de modelos: un paso de validacion puede desempaquetar el contenedor, verificar los hashes y regenerar el `.safetensors` antes de ejecutar pruebas de inferencia con `transformers`.
-- Uso como modelo de instrucciones de 1.7B en entornos con recursos moderados: una vez reconstruido, el modelo base puede emplearse en tareas de generacion de texto y asistencia conversacional, aunque esta ficha no documenta rendimiento especifico.
+- Distribucion de modelos en entornos con ancho de banda limitado: el contenedor XNT1 reduce el shard de 3,42 GB a 2,27 GB (33,61 % menos), lo que abarata la descarga y el almacenamiento en registros internos o espejos.
+- Archivo a largo plazo de checkpoints BF16: al ser bit-exacto y verificar SHA-256 al cargar, permite conservar pesos sin perdida frente a cuantizaciones irreversibles como int8 o int4.
+- Despliegue en servidores con almacenamiento restringido: se descomprime el shard a safetensors y se carga con transformers como cualquier otro modelo de generacion de texto de 1,7B.
+- Integracion en pipelines de evaluacion reproducible: la verificacion de hash permite comprobar que los pesos evaluados coinciden exactamente con los del modelo base.
+- Pruebas de codecs de compresion: el repositorio sirve como caso real de aplicacion de XENO sobre un modelo de 1,7B con datos de ratio medibles (66,39 %).
+- Uso como punto de partida para experimentos de cuantizacion: tras descomprimir, los pesos BF16 son idoneos para aplicar GPTQ, AWQ o GGUF sin partir de una fuente ya degradada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ningun otro conjunto de evaluacion, ni del modelo reempaquetado ni del base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia del modelo base en BF16, 1.7B parametros requieren aproximadamente 3.4 GB solo para pesos, mas memoria para el contexto y el estado de la cache KV; esta cifra es una estimacion general y no un dato publicado en la ficha.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada; no se documenta en la model card.
-- Opciones de despliegue: el artefacto no se carga directamente con vLLM, llama.cpp, Ollama ni TGI. Requiere el cargador `xnt.py` del repositorio github.com/bahira/xeno para desempaquetar los tensores, reconstruir un `.safetensors` y cargar despues el modelo con `transformers`. No se documentan otras opciones de despliegue.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada en BF16: aproximadamente 3,4 GB solo para pesos, mas memoria para KV cache y activaciones; en la practica se recomienda al menos 5-6 GB para contexto moderado.
+- Con cuantizacion posterior a la descompresion (por ejemplo int4 o GGUF Q4) el requisito baja a unos 1-1,5 GB de pesos, aunque la cuantizacion no forma parte de este repositorio.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas, como RTX 3060, RTX 4060, RTX 4070 o superiores; en GPUs profesionales funciona en A10, L4, A100 o H100 con holgura.
+- Cabe en GPU consumer, incluidas tarjetas de gama media con 6-8 GB en BF16 y de gama baja con 4 GB si se cuantiza tras la descompresion.
+- Opciones de despliegue: los pesos deben convertirse primero a safetensors con el codec XENO y luego cargarse con transformers, vLLM, TGI o llama.cpp (tras conversion a GGUF en este ultimo caso); no hay soporte nativo de XNT1 en vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Almacenamiento: 2,27 GB para el contenedor comprimido; 3,42 GB si se descomprime a safetensors y se mantienen ambos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato de pesos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM2-1.7B-Instruct-XENO | 1.7B | No disponible | XNT1 (`.safetensors.xnt`) | Apache 2.0 | Hugging Face (0 descargas, 0 likes en la fecha de la ficha) |
-| HuggingFaceTB/SmolLM2-1.7B-Instruct | 1.7B | No disponible en esta ficha | safetensors | Apache 2.0 | Hugging Face (modelo base oficial) |
-| Alternativas de 1.7B de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La unica comparativa documentada es frente al modelo base del que procede: mismos pesos en BF16, misma licencia Apache 2.0, pero con un formato de almacenamiento distinto que exige un cargador adicional. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+| SmolLM2-1.7B-Instruct-XENO | ~1,7B | no disponible | XNT1 (comprimido sin perdida) | apache-2.0 | Hugging Face, requiere codec XENO |
+| HuggingFaceTB/SmolLM2-1.7B-Instruct | ~1,7B | no disponible | safetensors BF16 | apache-2.0 | Hugging Face, carga directa |
+| SmolLM2-1.7B-Instruct en GGUF (cuantizado) | ~1,7B | no disponible | GGUF (Q4/Q8) | apache-2.0 | disponible en repos de terceros |
+| Modelos comparables de 1-2B (no disponibles) | - | - | - | - | - |
 
 ## Limitaciones y advertencias
 
-- El artefacto no es directamente cargable con `transformers`, vLLM, llama.cpp ni Ollama: requiere el cargador `xnt.py` de github.com/bahira/xeno para desempaquetar y reconstruir el `.safetensors`.
-- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma; estos aspectos deben evaluarse en la ficha del modelo base SmolLM2-1.7B-Instruct.
-- No se documentan idiomas soportados en la informacion proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero el codec XENO y el cargador pertenecen al proyecto bahira/xeno; la model card no detalla la licencia del codigo del codec, por lo que conviene verificarla antes de un uso en produccion.
-- El repositorio registra 0 descargas y 0 likes en la fecha de la ficha, y el pipeline no esta disponible: no hay evidencia publica de uso ni de validacion comunitaria del contenedor.
-- La verificacion de integridad depende de ejecutar el cargador con `verify=True`; si se omite, no se comprueba el SHA-256 de los tensores.
-- La model card no aporta datos de rendimiento, latencia ni requisitos de hardware, por lo que cualquier despliegue en produccion requerira una evaluacion propia.
+- No es un modelo entrenado ni ajustado: cualquier caracteristica, sesgo o limitacion del modelo base SmolLM2-1.7B-Instruct se mantiene intacta.
+- Al ser un reempaquetado, no se ha publicado ninguna evaluacion propia de este repositorio.
+- La carga exige el codec XENO (`bahira/xeno`, modulo `xnt.py`), por lo que el repositorio no funciona directamente con `AutoModelForCausalLM.from_pretrained` sin una etapa previa de descompresion.
+- El SHA-256 se verifica en carga con `iter_xnt_tensors(..., verify=True)`; si se omite la verificacion se pierde la garantia de integridad bit-exacta.
+- Riesgo de alucinacion: no evaluado en la informacion disponible, se hereda el comportamiento del modelo base.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia apache-2.0, permisiva para uso comercial, con las atribuciones a HuggingFaceTB (base) y bahira/xeno (codec) indicadas por el autor.
+- El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta y no esta verificado por el autor del modelo base, lo que conviene tener en cuenta para uso en produccion.
+- La ficha declara `region: usar` y `endpoints_compatible`, pero no se aportan datos sobre compatibilidad efectiva con Inference Endpoints al requerir descompresion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ichibanm/SmolLM2-1.7B-Instruct-XENO
+- Hugging Face: https://huggingface.co/ichibanm/SmolLM2-1.7B-Instruct-XENO
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
-- Repositorio del codec XENO y cargador `xnt.py`: https://github.com/bahira/xeno
+- Codec XENO: https://github.com/bahira/xeno
 - Apoyo al autor del codec: https://ko-fi.com/bahira

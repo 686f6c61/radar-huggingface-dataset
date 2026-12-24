@@ -2,111 +2,112 @@
 
 ## Resumen
 
-MicroManager-DOCX-ONNX es un clasificador tabular experimental publicado por tablinum, distribuido como un unico archivo `classifier.onnx` acompanado de un `Router.json`. Su tarea concreta es decidir si un estado de despacho (por ejemplo, Hold o Clear) es coherente con la regla de politica vigente en la fecha del pedido, resolviendo casos con revisiones en borrador, aprobaciones firmadas y conflictos entre aprobaciones. Forma parte de MicroManager 0.2.0rc2, un servidor MCP (Model Context Protocol) orientado a la automatizacion de documentos de Office, y se presenta como variante ONNX Runtime del modelo MicroManager-DOCX.
+MicroManager-DOCX-ONNX es una variante de ejecucion ONNX del clasificador MicroManager-DOCX publicado por el autor tablinum. Se distribuye como un unico fichero de pesos (`classifier.onnx`) acompanado de un `Router.json`, y esta pensado para ejecutarse en ONNX Runtime (CPU o DirectML) dentro de MicroManager 0.2.0rc3, una herramienta de automatizacion de Office conectada mediante Model Context Protocol (MCP). El modelo resuelve una tarea muy acotada de clasificacion tabular: determinar si el estado de un despacho concuerda con la norma vigente en la fecha del pedido cuando existen revisiones de politica con marcas de cambio.
 
-El modelo no es un LLM generativo: es un clasificador de tablas con salida de accion esperada (proponer Hold, mantener Clear o inspeccionar). Su relevancia radica en que permite ejecutar la verificacion de politicas de forma completamente local en CPU o DirectML, sin llamadas de red, integrándose en flujos MCP y en pipelines de revision documental. El repo tiene un tamano de 0.0 GB y registra 0 descargas y 0 likes en el momento de la consulta, lo que confirma su caracter de vista previa experimental.
+Es relevante porque representa un caso de uso de IA local extremadamente especializado y verificable: el MCP solo ejecuta `classifier.onnx` cuando reproduce las respuestas de referencia y supera a la busqueda local. El autor publica un conjunto de prueba disenado de 96 pedidos repartidos en cuatro escenarios de revision (borrador mas nuevo, revision aprobada mas nueva, aprobaciones en conflicto y fecha limite exclusiva), de los cuales 48 requieren inspeccion humana.
+
+No hay informacion publica sobre arquitectura, numero de parametros ni longitud de contexto. El repositorio asociado ocupa 0.0 GB y el modelo es una vista previa experimental con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador tabular; no se detalla la topologia interna) |
+| Arquitectura | no disponible (clasificador tabular exportado a ONNX) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en formato ONNX; la model card menciona tambien variantes GGUF y LiteRT en el ecosistema MicroManager) |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`classifier.onnx`), acompanado de `Router.json` |
+| Formato de pesos | ONNX (`classifier.onnx`) + `Router.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del clasificador ni el procedimiento de entrenamiento. Lo que si se documenta es el entorno de ejecucion: `classifier.onnx` se ejecuta con ONNX Runtime en CPU o DirectML, y el servidor MCP solo lo utiliza cuando reproduce las respuestas de referencia y supera a la busqueda local (lookup). El repositorio hermano MicroManager-DOCX conserva los resultados completos, graficas, grabaciones y el ZIP de inicio.
+No se ha publicado informacion sobre la arquitectura interna del clasificador ni sobre el proceso de entrenamiento (datos, numero de tokens, composicion del dataset, tecnicas de ajuste como RLHF o DPO). El unico dato tecnico explicito en la model card es que se trata de una variante ONNX del modelo MicroManager-DOCX, preparada para ejecutarse con ONNX Runtime en CPU o DirectML, y que el MCP selecciona el formato mas rapido entre los disponibles para el hardware del usuario (la lista de tags incluye tambien litert y gguf, lo que sugiere variantes adicionales en otros formatos).
 
-El conjunto de evaluacion descrito consta de 96 pedidos generados sinteticamente, repartidos en cuatro historiales de revision: 24 con borrador mas nuevo (debe proponerse Hold bajo la aprobacion anterior), 24 con revision aprobada mas nueva (mantener Clear), 24 con aprobaciones conflictivas en la misma revision (inspeccionar) y 24 con pedido en la fecha limite exclusiva (inspeccionar). La propia model card advierte de que se trata de un conjunto de prueba disenado y que sus proporciones no estiman la frecuencia real de esos casos en un negocio. No se indican volumen de datos de entrenamiento, composicion del dataset ni tecnicas de ajuste (RLHF, DPO u otras).
+El autor describe un conjunto de prueba disenado de 96 pedidos generados, repartidos en cuatro historias de revision (24 casos cada una), donde todos los pedidos partian del estado Clear y la misma factura calificaba para Hold bajo la aprobacion original. Los escenarios son: borrador mas nuevo (proponer Hold bajo la aprobacion anterior), revision aprobada mas nueva (mantener Clear), aprobaciones en conflicto en la misma revision (inspeccionar) y pedido en la fecha limite exclusiva (inspeccionar). El autor advierte explicitamente que las proporciones de ese conjunto disenado no estiman la frecuencia real de estos casos en un negocio.
 
 ## Capacidades
 
-- Clasificacion tabular de estado de despacho frente a la regla de politica vigente en la fecha del pedido.
-- Distincion entre propuesta de cambio (Hold), mantenimiento de estado (Clear) e inspeccion obligatoria ante conflicto o caso limite.
-- Gestion de revisiones documentales: borradores, revisiones aprobadas y aprobaciones conflictivas en una misma revision.
-- Integracion como servidor MCP mediante la herramienta `review_policy`, con el parametro `pack` fijado a `DOCX`.
-- Procesamiento por lotes: la model card reporta 6,26 ms para un lote de 96 pedidos frente a 169,99 ms en llamadas individuales.
-- Ejecucion local sin red (soporte de `HF_HUB_OFFLINE=1`) en CPU o DirectML.
-- Inspeccion de documentos DOCX locales mediante `inspect_office`, contando inserciones y eliminaciones registradas, tablas y anclas de comentarios en el cuerpo del documento.
-- Capacidad multilingue limitada al ingles (`en`).
-- No se documentan capacidades de generacion de texto, razonamiento libre, codigo, matematicas, vision ni audio.
+- Clasificacion tabular binaria/multiclase sobre el estado de un despacho (Clear, Hold, Inspect) en funcion de la revision de politica vigente.
+- Resolucion de conflictos entre revisiones de politica: un borrador mas reciente no sustituye a la aprobacion firmada; si dos aprobaciones de la misma revision discrepan, el resultado es Inspect.
+- Tratamiento de fechas limite exclusivas como casos que requieren inspeccion.
+- Integracion con Model Context Protocol via la herramienta `review_policy` (con `pack` = `DOCX`) y `inspect_office` para contar inserciones controladas, eliminaciones, tablas y anclas de comentarios en un DOCX local.
+- Procesamiento por lotes: la model card reporta 6,26 ms para un lote de 96 pedidos frente a 169,99 ms para 96 llamadas individuales, con decisiones identicas.
+- Ejecucion local sin red: soporta modo offline apuntando `MICROMANAGER_HOME` al directorio extraido y con `HF_HUB_OFFLINE=1`.
+- No se documentan capacidades de generacion de texto libre, razonamiento general, codigo, matematicas ni vision.
 
 ## Casos de uso
 
-- Revision de politicas de despacho en DOCX: el modelo decide si el estado actual de un pedido concuerda con la regla firmada vigente en la fecha del pedido, usando `review_policy` con `pack=DOCX` en un cliente MCP.
-- Deteccion de borradores no aprobados: cuando existe una revision mas nueva pero en borrador, el clasificador propone Hold en lugar de aplicar el cambio, evitando que un documento no firmado modifique el estado operativo.
-- Resolucion de aprobaciones conflictivas: ante dos aprobaciones que se contradicen en la misma revision, el modelo devuelve la accion Inspect y deriva el caso a revision humana.
-- Control de fechas limite exclusivas: los pedidos que caen exactamente en la fecha de fin exclusiva se marcan para inspeccion, cubriendo un caso limite habitual en reglas de vigencia.
-- Auditoria de documentos Office locales: `inspect_office` cuenta inserciones y eliminaciones registradas, tablas y anclas de comentarios en un DOCX local sin enviar el documento a la nube.
-- Procesamiento por lotes en pipelines internos: con 6,26 ms para 96 pedidos en llamadas locales por stdio, el modelo es apto para validar lotes de ordenes en un servidor MCP interno antes de cualquier escritura.
-- Ejecucion aislada en entornos sin conectividad: gracias a `HF_HUB_OFFLINE=1` y al peso ONNX unico, puede desplegarse en maquinas sin acceso a Internet para verificacion documental.
-- Integracion en flujos de agentes basados en MCP: el clasificador actua como herramienta determinista que un agente invoca para decidir si una accion sobre un documento Office es admisible.
+- Auditoria de documentos Word con control de cambios: usar `inspect_office` sobre un DOCX local para contar inserciones, eliminaciones, tablas y comentarios, y verificar a continuacion con el clasificador si el estado del despacho concuerda con la norma de la fecha del pedido.
+- Revision de politicas en gestion de pedidos: procesar un lote de pedidos exportados en formato tabular y marcarlos como Clear, Hold o Inspect segun la revision de politica activa, reduciendo los falsos cambios derivados de borradores no aprobados.
+- Control de calidad de un flujo de aprobaciones: detectar aprobaciones conflictivas sobre la misma revision y derivarlas automaticamente a revision humana en lugar de aplicar una decision arbitraria.
+- Automatizacion de Office con MCP: integrar el clasificador como herramienta local en un cliente MCP (Codex o ZCode) para revisiones documentales repetitivas dentro del entorno corporativo, sin enviar datos a la red.
+- Validacion de datos en pipelines de compliance: ejecutar el modelo en un entorno ONNX Runtime de CPU en un servidor sin GPU, con latencias de milisegundos por lote, para verificar estados contractuales antes de escrituras en sistemas de gestion documental.
+- Pruebas de regresion de politicas: reproducir el conjunto de prueba del autor (`benchmarks/policy_cards.py`) en cada nueva revision de la politica para comprobar que el clasificador sigue reproduciendo las respuestas de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye mediciones de latencia del servidor MCP, no metricas de calidad del clasificador:
+La model card no publica metricas clasicas (MMLU, HumanEval, GSM8K ni similares). Los resultados disponibles son de exactitud funcional y latencia sobre el conjunto disenado de 96 pedidos:
 
-| Medicion | Valor |
+| Escenario | Pedidos | Accion esperada |
+|---|---:|---|
+| Borrador mas nuevo | 24 | Proponer Hold bajo la aprobacion anterior |
+| Revision aprobada mas nueva | 24 | Mantener Clear |
+| Aprobaciones en conflicto en la misma revision | 24 | Inspeccionar |
+| Pedido en la fecha limite exclusiva | 24 | Inspeccionar |
+
+| Metrica de ejecucion | Valor |
 |---|---|
-| Llamadas individuales (96 pedidos, mediana) | 169,99 ms |
-| Lote unico (96 pedidos, mediana) | 6,26 ms |
-| Ratio lote frente a individual | 27,1x |
-| Entorno de medida | Windows ARM64, Python 3.12.16, ruta JSON en CPU, stdio local en caliente |
-| Exclusiones del cronometro | arranque, descargas de modelo, parseo de ficheros, llamadas de red y automatizacion de Office |
+| Llamadas individuales (96 pedidos) | 169,99 ms (mediana) |
+| Procesamiento en un lote (96 pedidos) | 6,26 ms (mediana) |
+| Ratio de mejora | 27,1x |
+| Entorno de medida | Windows ARM64, Python 3.12.16, JSON CPU path, MCP local sobre stdio |
+| Consistencia | Decisiones, estados objetivo y apps afectadas identicas; sin escrituras |
 
-Las decisiones, estados objetivo y aplicaciones afectadas coincidieron entre ambos modos y no se produjeron escrituras. Se alterno el orden de las dos ejecuciones en seis pares medidos.
+El autor indica que los tiempos miden gestion de peticion y respuesta, incluyendo comprobaciones repetidas de politica, pero excluyen arranque, descargas del modelo, parseo de ficheros, llamadas de red y la automatizacion de Office. No se publica accuracy agregada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo se ejecuta en CPU o DirectML mediante ONNX Runtime, sin requisito de GPU documentado.
-- GPU recomendadas: no disponible; la model card solo menciona ejecucion en CPU o DirectML.
-- Cabe en GPU de consumo: no disponible como dato explicito, aunque el soporte de DirectML sugiere ejecucion en equipos Windows con GPU integrada o discreta.
-- Opciones de despliegue: ONNX Runtime (CPU o DirectML) a traves del servidor MCP de MicroManager; el ecosistema MicroManager menciona tambien formatos GGUF y LiteRT, y el MCP selecciona el formato cualificado mas rapido para el hardware disponible.
-- Latencia y throughput: 6,26 ms por lote de 96 pedidos y 169,99 ms en 96 llamadas individuales, en Windows ARM64 con Python 3.12.16 y ruta JSON en CPU; el arranque, las descargas y el parseo de ficheros quedan fuera de la medicion.
+- El modelo se ejecuta sobre ONNX Runtime en CPU o DirectML, sin requisitos de GPU dedicate.
+- No se publica VRAM; con un repositorio de 0.0 GB y un unico `classifier.onnx`, cabe en cualquier equipo convencional.
+- Las medidas de latencia se realizaron en Windows ARM64 con Python 3.12.16; no hay datos de rendimiento en x86-64 ni en GPU dedicadas.
+- Recomendaciones de GPU: no disponibles; el diseno es de inferencia en CPU.
+- Opciones de despliegue: ONNX Runtime (CPU o DirectML) y, segun los tags, existen variantes en LiteRT y GGUF; el MCP de MicroManager selecciona el formato mas rapido disponible para el hardware.
+- Distribucion: fichero `classifier.onnx` mas `Router.json`; el ZIP de inicio y el MCP se descargan desde el modelo padre y el repositorio GitHub.
+- Latencia: 6,26 ms por lote de 96 pedidos en llamada MCP en lote; 169,99 ms en 96 llamadas individuales.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo pertenece a una categoria muy especifica (clasificador tabular de coherencia de politicas documentales empaquetado como herramienta MCP) y la model card no ofrece referencias a alternativas.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| MicroManager-DOCX-ONNX | no disponible | no disponible | Clasificacion de estados de despacho bajo politica con revisiones | MIT | Repositorio HF de tablinum |
+| MicroManager-DOCX (modelo padre) | no disponible | no disponible | Misma tarea; incluye resultados, graficos, grabaciones y ZIP de inicio | MIT | Repositorio HF de tablinum |
+| Variantes LiteRT y GGUF de MicroManager | no disponible | no disponible | Misma tarea con otros runtimes | MIT | Tags del repositorio |
+| Otros clasificadores tabulares genericos (no disponibles) | no disponible | no disponible | Clasificacion tabular general | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MicroManager-DOCX-ONNX | no disponible | no disponible | latencia de lote 6,26 ms (96 pedidos) | MIT | Hugging Face, 0 descargas |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se identifican alternativas publicas directamente comparables para esta tarea concreta de validacion de politicas con revisiones documentales; el autor no publica comparativas frente a otros modelos.
 
 ## Limitaciones y advertencias
 
-- Vista previa experimental (MicroManager 0.2.0rc2): la propia model card la etiqueta como experimental y no garantiza estabilidad de API ni de resultados.
-- Conjunto de evaluacion sintetico: los 96 pedidos fueron generados y disenados; sus proporciones no estiman la frecuencia real de los casos en produccion.
-- Idioma: solo ingles (`en`); no se documenta soporte para otros idiomas.
-- Alcance de la tarea: el clasificador decide sobre coherencia de politicas de despacho en DOCX; no es un modelo generativo ni cubre otras tareas de Office.
-- Verificacion de firmas: la model card advierte de que una marca de cambio no prueba quien la firmo; la revision aprobada debe verificarse de forma independiente.
-- Riesgo de alucinacion: no aplica en el sentido de generacion libre, pero el modelo puede clasificar incorrectamente casos limite; la accion Inspect existe precisamente para derivar los ambiguos.
-- Dependencia del entorno MCP: el uso offline requiere extraer el ZIP en su propio directorio, apuntar `MICROMANAGER_HOME` a el y fijar `HF_HUB_OFFLINE=1` tras instalar el MCP.
-- La release estable de MicroManager solo cubre PowerPoint y no ofrece revision de politicas.
-- Cero descargas y cero likes en el repositorio: no hay evidencia publica de adopcion ni de validacion por terceros.
-- Licencia MIT: permite uso comercial, pero al ser una vista previa experimental conviene evaluar su idoneidad en produccion antes de integrarla.
+- Vista previa experimental (MicroManager 0.2.0rc3): no es un lanzamiento estable y carece de descargas y validacion de la comunidad (0 descargas, 0 likes).
+- El modelo no puede verificar la autenticidad de una firma: la model card senala que un marcador de cambio no prueba quien lo firmo y que la revision aprobada debe verificarse de forma independiente.
+- El conjunto de prueba es disenado y sintetico; sus proporciones no representan la frecuencia real de estos escenarios en produccion.
+- Idioma soportado: solo ingles (`en`); el comportamiento en otros idiomas no esta documentado.
+- No consta informacion sobre sesgos, alucinacion, contexto ni datos de entrenamiento, lo que impide evaluar riesgos de sesgo o de generalizacion.
+- La dependencia del MCP y de la instalacion de MicroManager (rueda GitHub experimental) limita el uso fuera de ese ecosistema; la release estable solo cubre PowerPoint y no ofrece revision de politicas.
+- No se documenta soporte de GPU dedicada ni rendimiento fuera de Windows ARM64; los datos de latencia pueden variar en otros clientes y hardware.
+- Licencia MIT, sin restricciones conocidas para uso comercial, aunque la responsabilidad sobre las decisiones derivadas recae en el integrador.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tablinum/MicroManager-DOCX-ONNX
-- Modelo padre (MicroManager-DOCX): https://huggingface.co/tablinum/MicroManager-DOCX
-- Peso ONNX: https://huggingface.co/tablinum/MicroManager-DOCX-ONNX/resolve/main/classifier.onnx?download=true
-- Router.json: https://huggingface.co/tablinum/MicroManager-DOCX-ONNX/resolve/main/Router.json?download=true
-- ZIP de inicio: https://huggingface.co/tablinum/MicroManager-DOCX/resolve/main/MicroManager-DOCX.zip?download=true
-- Ejemplo de peticion: https://huggingface.co/tablinum/MicroManager-DOCX/resolve/main/example.json
-- Resultados brutos: https://huggingface.co/tablinum/MicroManager-DOCX/blob/main/Results.json
-- Release MCP v0.2.0rc2: https://github.com/chadstthomas-svg/MicroManager/releases/tag/v0.2.0rc2
+- Modelo en Hugging Face: https://huggingface.co/tablinum/MicroManager-DOCX-ONNX
+- Modelo padre (model card completo, resultados y graficos): https://huggingface.co/tablinum/MicroManager-DOCX
+- Descarga del starter ZIP: https://huggingface.co/tablinum/MicroManager-DOCX/resolve/main/MicroManager-DOCX.zip?download=true
+- Instalacion del MCP (release v0.2.0rc3): https://github.com/chadstthomas-svg/MicroManager/releases/tag/v0.2.0rc3
 - Cookbook de Office: https://github.com/chadstthomas-svg/MicroManager/blob/main/docs/cookbook.md
-- Graficas de Office: https://chadstthomas-svg.github.io/MicroManager/office.html#charts
-- Reproduccion del test: https://github.com/chadstthomas-svg/MicroManager/blob/v0.2.0rc2/benchmarks/policy_cards.py
-- Configuracion de Codex: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.toml
-- JSON de cliente y ZCode: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.json
-- Ejemplos de peticiones: https://github.com/chadstthomas-svg/MicroManager/blob/main/docs/cookbook.md#verify-one-app-at-a-time
-- Grafica de decision (imagen): https://huggingface.co/tablinum/MicroManager-DOCX/resolve/main/decision-still.webp
-- Grafica de batching (imagen): https://huggingface.co/tablinum/MicroManager-DOCX/resolve/main/batch-still.webp
+- Graficos de Office: https://chadstthomas-svg.github.io/MicroManager/office.html#charts
+- Resultados en bruto: https://huggingface.co/tablinum/MicroManager-DOCX/blob/main/Results.json
+- Reproduccion de la prueba de politicas: https://github.com/chadstthomas-svg/MicroManager/blob/v0.2.0rc3/benchmarks/policy_cards.py
+- Ajustes de Codex (preview.toml): https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.toml
+- Configuracion de cliente (preview.json): https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.json

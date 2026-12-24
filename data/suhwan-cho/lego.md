@@ -2,51 +2,48 @@
 
 ## Resumen
 
-LEGO (Lifting-Free Approach for Exocentric-to-Egocentric Video Generation) es un método de investigación para generar vídeo en primera persona (egocéntrico) a partir de un único vídeo grabado en tercera persona (excéntrico). Lo desarrolla un equipo de cinco autores encabezado por Suhwan Cho, y se distribuye con licencia MIT desde el repositorio de Hugging Face `suhwan-cho/lego`. El problema que aborda es la conversión de perspectiva en vídeo: dado un vídeo de una escena con una persona visible, producir lo que esa persona vería desde su punto de vista.
+LEGO (Lifting-free Exocentric-to-Egocentric generation) es una pareja de checkpoints publicada por suhwan-cho que convierte un video en tercera persona (exocéntrico) en el video correspondiente en primera persona (egocéntrico), sin estimar profundidad ni construir nubes de puntos. El sistema combina un sintetizador de vistas LVSM de 24 bloques y un LoRA de rango 256 adaptado al transformer de Wan2.1-I2V-14B-480P, y se entrenó sobre el conjunto de datos Ego-Exo4D.
 
-La innovación central es que evita el proceso habitual de "lifting": no estima profundidad ni construye una nube de puntos 3D intermedia para reproyectar la escena. Esto simplifica el pipeline y elimina una fuente importante de errores acumulados. El trabajo se publica como preprint en arXiv (2610.12442) y cuenta con página de proyecto y repositorio de código públicos.
+Es relevante porque resuelve una tarea clásica de síntesis de vistas novedosas (NVS) evitando por completo el paso de "lifting" 3D, que suele ser la principal fuente de artefactos en pipelines de exocéntrico a egocéntrico. El resultado es un flujo de dos etapas puramente en el dominio de la imagen y del video: el sintetizador renderiza fotogramas egocéntricos a partir de los mapas de rayos de ambas cámaras y el LoRA añade coherencia temporal y fotorrealismo con el modelo de vídeo difusión subyacente.
 
-Es relevante ahora porque la generación de vídeo egocéntrico tiene aplicaciones directas en robótica, aprendizaje por imitación y análisis de comportamiento, donde disponer de datos en primera persona es caro. Sin embargo, en el momento de redactar esta ficha **los pesos del modelo no están publicados**: la model card indica explícitamente "Coming soon". No se dispone de arquitectura, número de parámetros, contexto ni datos de entrenamiento detallados.
+El repositorio ocupa 4,0 GB y contiene únicamente pesos ajustados (no el modelo base, que aporta Wan-AI). Licencia MIT, publicada en octubre de 2026 y actualizada en diciembre de 2026.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Pipeline de dos etapas: sintetizador de vistas LVSM-style (24 bloques transformer, ancho 768, 12 cabezas, patches 8x8) + LoRA rango 256 sobre el transformer de Wan2.1-I2V-14B-480P (modelo de video difusion) |
+| Parametros totales | No disponible (los checkpoints pesan 0,68 GB y 3,36 GB; el modelo base Wan2.1-I2V-14B tiene 14B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp16/bf16 según repo; no se publican versiones GGUF) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (pesos no publicados; "coming soon") |
+| Formato de pesos | `synthesizer.pt` (state dict PyTorch, `torch.load(..., weights_only=True)`) y `dit_lora.safetensors` (LoRA en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. La model card solo describe el enfoque de alto nivel: un método "lifting-free" que, a partir de un vídeo excéntrico, genera el vídeo egocéntrico correspondiente sin estimar profundidad ni construir una nube de puntos. Se desconoce si se trata de un modelo de difusión de vídeo, un transformer autorregresivo sobre tokens de vídeo u otra familia.
+LEGO se descompone en dos módulos. Por un lado, `synthesizer.pt` es un transformer estilo LVSM (rendering de vistas sin volumen explícito) de 24 bloques, dimensión 768, 12 cabezas de atención y tokens de 8x8 parches; recibe los fotogramas exocéntricos y los mapas de rayos de las cámaras exocéntrica y egocéntrica, y produce los fotogramas egocéntricos correspondientes. Por otro lado, `dit_lora.safetensors` es un adaptador LoRA de rango 256 para el transformer de Wan2.1-I2V-14B-480P, aplicado sobre el lienzo combinado de 1232x448 que concatena el video exocéntrico y el egocéntrico en la misma secuencia.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas más allá de la propia eliminación del paso de lifting. No se han publicado resultados de benchmarks en la información disponible.
+Ambos módulos fueron entrenados por los autores sobre el dataset Ego-Exo4D, que proporciona pares sincronizados de grabaciones en primera y tercera persona. No se detalla en la información disponible el número total de tokens de vídeo, la composición exacta del dataset ni si se emplearon técnicas de alineamiento tipo RLHF/DPO; tampoco se han publicado detalles sobre datacenter, batch size o estrategia de optimización. La principal innovación técnica es precisamente la ausencia de estimación de profundidad: el sintetizador aprende directamente a mapear fotogramas y rayos sin construir una representación 3D intermedia, y el LoRA ajusta el modelo de difusión para preservar coherencia temporal y apariencia realista.
 
 ## Capacidades
 
-- Generación de vídeo egocéntrico a partir de un vídeo excéntrico de entrada.
-- Novel view synthesis en el dominio del vídeo (síntesis de una nueva vista desde la perspectiva del sujeto).
-- Conversión de perspectiva sin estimación de profundidad ni reconstrucción 3D explícita.
-- Aplicable a escenas con una persona visible cuyo punto de vista se quiere reconstruir.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no es un modelo de lenguaje).
-- Modo thinking, visión o audio: no disponible.
+- Generación de vídeo egocéntrico a partir de vídeo exocéntrico (condicionado por mapas de rayos de las dos cámaras).
+- Síntesis de vistas novedosas (NVS) en 2D sin profundidad ni nube de puntos.
+- Renderizado temporalmente coherente mediante el LoRA sobre Wan2.1-I2V-14B-480P.
+- Salida con lienzo combinado 1232x448 [exocéntrico | egocéntrico].
+- Capacidad de transferir apariencia fotorrealista aprendida del modelo base.
+- No dispone de tool calling, function calling, agentes, modo de razonamiento ni capacidades multilingües; es un modelo puramente visio-motor.
 
 ## Casos de uso
 
-- **Robótica y aprendizaje por imitación**: convertir demostraciones grabadas en tercera persona en trayectorias egocéntricas para entrenar políticas de manipulación, sin necesidad de un rig de cámara en la cabeza del operador.
-- **Análisis de comportamiento en vídeo**: reconstruir qué ve un sujeto en un vídeo de vigilancia o de estudio para analizar atención y toma de decisiones.
-- **Generación de datos sintéticos para datasets egocéntricos**: ampliar corpus de primera persona (por ejemplo, para modelos de asistencia en gafas inteligentes) a partir de vídeos ya existentes en tercera persona.
-- **Producción audiovisual y realidad virtual**: crear tomas subjetivas a partir de material rodado en plano general, útil en narrativa inmersiva o experiencias de VR.
-- **Entrenamiento de asistentes de navegación**: generar vistas subjetivas de un entorno para validar sistemas de guiado visual antes de desplegarlos con hardware real.
-- **Investigación en percepción egocéntrica**: disponer de pares excéntrico/egocéntrico alineados para estudiar correspondencia de vistas y evaluación de modelos de síntesis.
-- **Simulación y previsualización**: previsualizar el punto de vista de un actor o personaje en un set virtual a partir de metraje existente.
+- Aumento de datos para investigación en egocentric vision: el modelo genera pares (exocéntrico, egocéntrico) sintéticos que amplían datasets etiquetados como Ego-Exo4D para entrenar modelos de detección de manos, acciones o interacciones.
+- Simulación de wearables y gafas inteligentes: dadas grabaciones externas de un usuario, LEGO produce el flujo de vídeo que vería el dispositivo, útil para validar prototipos sin necesidad de grabar con hardware real.
+- Teleoperación y robótica asistida: a partir de vídeos de una cámara externa en un entorno controlado se obtiene la vista egocéntrica del manipulador, lo que facilita modelado de imitación y entrenamiento de políticas.
+- Previsualización virtual de escenas de rodaje: en cinematografía o formación profesional, se obtiene una vista aproximada "desde los ojos" del actor para planificar encuadres o evaluar la experiencia subjetiva.
+- Análisis de experiencias de usuario en retail, museos o aulas: con una única cámara externa se reconstruye la trayectoria visual subjetiva del visitante para estudios de atención.
+- Revisión de procedimientos médicos o industriales grabados en tercera persona: LEGO permite al revisor ver la escena desde la perspectiva del operario sin requerir grabación adicional.
 
 ## Benchmarks y rendimiento
 
@@ -54,29 +51,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen parámetros ni arquitectura).
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? no disponible.
-- Opciones de despliegue: no disponible (los pesos no están publicados).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma exacta; orientativamente, el sintetizador (0,68 GB) es ligero y cabe en GPUs de 8-12 GB, mientras que el LoRA (3,36 GB) se aplica sobre el modelo base Wan2.1-I2V-14B, que requiere del orden de 24-32 GB en fp16 y ~12-16 GB en cuantizaciones de 8 bits.
+- GPUs recomendadas: A100 40/80 GB o H100 para ejecutar la etapa de difusión en fp16 sin cuantizar; RTX 4090 24 GB funciona en bf16 con gestión cuidadosa de memoria o usando cuantización/offload.
+- GPUs de consumo: el sintetizador es apto para RTX 3080/4070 Ti o superiores; la etapa completa de difusión de 14B es exigente y encaja con dificultad en consumer GPUs, salvando cuantización y offload.
+- Opciones de despliegue: inferencia vía código del repositorio GitHub (no se documentan integraciones con vLLM, TGI, Ollama o llama.cpp en la información disponible). El modelo base Wan2.1-I2V-14B-480P tiene su propio ecosistema Diffusers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre parámetros, contexto o rendimiento del modelo, ni de alternativas concretas documentadas en la información proporcionada para establecer una comparación cuantitativa fiable.
+| Modelo | Categoría | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LEGO | Exocéntrico a egocéntrico (NVS + vídeo difusión) | Checkpoints 4 GB sobre Wan2.1-I2V-14B (14B) | No disponible | MIT | HF suhwan-cho/lego + GitHub |
+| Wan2.1-I2V-14B-480P | Vídeo imagen-a-vídeo difusión | 14B | No disponible | (licencia de Wan-AI) | HF Wan-AI/Wan2.1-I2V-14B-480P-Diffusers |
+| LVSM (estilo) | NVS sin volumen explícito | No disponible | No disponible | No disponible | Repositorios de investigación |
+
+No se dispone de comparativa cuantitativa con benchmarks frente a estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Pesos no publicados**: la model card indica "Coming soon"; no es posible ejecutar el modelo actualmente.
-- **Falta de especificaciones**: sin arquitectura, parámetros ni contexto documentados, no se puede evaluar su viabilidad en producción.
-- **Sesgos conocidos**: no disponible.
-- **Riesgo de alucinación**: no disponible; en generación de vídeo el riesgo análogo sería la invención de contenido no presente en la escena de entrada, pero no hay evidencia documentada.
-- **Limitaciones de contexto o idioma**: no disponible.
-- **Licencia**: MIT, permisiva para uso comercial, pero conviene verificar las condiciones de los pesos y del código una vez se publiquen.
-- **Madurez**: se trata de un preprint de investigación (arXiv 2610.12442) sin validación independiente conocida en la información disponible.
+- Sesgos: entrenado sobre Ego-Exo4D; el dominio de escenarios, demografía y entornos queda limitado a los presentes en dicho dataset.
+- Alucinación: envolver un LoRA sobre un modelo de vídeo difusión de 14B introduce riesgo de generación de contenido no fiel al vídeo exocéntrico en oclusiones o partes no visibles.
+- Contexto y duración: no se especifica la duración máxima de vídeo manejada; el lienzo 1232x448 limita la resolución final.
+- Licencia MIT en los pesos publicados, pero el uso está condicionado a la licencia del modelo base Wan2.1 (de Wan-AI); verificar términos antes de uso comercial.
+- Requiere descargar el modelo base Wan2.1-I2V-14B-480P por separado (no incluido en el repo).
+- Repositorio con 0 descargas y 4 likes en el momento de redacción; madurez y soporte comunitario limitados.
+- No dispone de cuantizaciones publicadas oficiales (GGUF/AWQ/GPTQ) para el LoRA.
+- No hay benchmarks públicos reportados.
+- La calidad depende críticamente de la calibración de las cámaras (mapas de rayos); entradas mal calibradas degradan la síntesis.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/suhwan-cho/lego
+- Modelo en Hugging Face: https://huggingface.co/suhwan-cho/lego
 - Paper (arXiv): https://arxiv.org/abs/2610.12442
 - Página del proyecto: https://suhwan-cho.github.io/LEGO/
 - Código: https://github.com/suhwan-cho/LEGO
+- Modelo base Wan2.1-I2V-14B-480P: https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-480P-Diffusers

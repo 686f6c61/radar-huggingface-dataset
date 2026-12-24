@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF",
   "created_at": "2026-12-15T12:07:35.000Z",
-  "updated_at": "2026-12-20T16:07:53.000Z",
+  "updated_at": "2026-12-24T08:34:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 19201,
+  "downloads_30d": 21270,
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",

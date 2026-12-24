@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "kachappillygeorgepeter/lexiq-distilbert",
+  "slug": "kachappillygeorgepeter-lexiq-distilbert",
+  "author": "kachappillygeorgepeter",
+  "url": "https://huggingface.co/kachappillygeorgepeter/lexiq-distilbert",
+  "created_at": "2026-12-24T05:46:49.000Z",
+  "updated_at": "2026-12-24T11:22:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "token-classification",
+    "grammatical-error-detection",
+    "lexiq",
+    "en",
+    "dataset:fce",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66364418,
+  "parameters_human": "66.4M",
+  "storage_bytes": 265470008,
+  "storage_human": "265 MB",
+  "context_length": null,
+  "base_model": "distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

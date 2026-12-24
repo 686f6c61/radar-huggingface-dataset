@@ -1,103 +1,91 @@
 # alphalabz/LYNX-ALPHA
 
 ## Resumen
+LYNX ALPHA es un modelo de lenguaje especializado en seguridad ofensiva y defensiva, desarrollado por Rabnoor Singh (Alpha Labz) mediante un ajuste fino (fine-tuning) del modelo base Qwen3.5-9B de Alibaba. Su objetivo es cubrir dominios técnicos de ciberseguridad como red teaming, pentesting, OSINT, análisis de malware, ingeniería de detección y respuesta ante incidentes, ofreciendo respuestas técnicas detalladas sin rechazos moralizantes.
 
-LYNX ALPHA es un modelo de lenguaje de 9.400 millones de parametros especializado en seguridad ofensiva y defensiva, desarrollado por Alpha Labz (Rabnoor Singh) como un ajuste fino (fine-tune) del modelo base Qwen3.5-9B. El modelo cubre dominios como red teaming, pruebas de penetracion, OSINT, analisis de malware, ingenieria de deteccion y respuesta a incidentes, con enfasis en generar comandos reales, reglas Sigma validas y consultas de Splunk en lugar de descripciones genericas.
+El modelo se presenta con un enfoque claramente práctico: busca ejecutarse en hardware de consumo (6 GB de VRAM con cuantización Q4_K_M) y generar informes extensos (superando los 4.000 caracteres) sin bucles de repetición, además de producir reglas Sigma válidas y comandos reales para herramientas de seguridad.
 
-Su relevancia actual radica en que esta disenado para ejecutarse localmente en una GPU de 6 GB de VRAM mediante cuantizacion Q4_K_M (5,63 GB), sin depender de APIs externas, lo que permite manejar informacion sensible de seguridad sin que los datos abandonen la maquina del usuario. Ademas, el modelo se presenta como "uncensored", con una tasa de rechazo reducida en sondas de refusal (5/12 frente a 8/12 del modelo base), orientado a profesionales que necesitan respuestas tecnicas sin moralizacion.
-
-El modelo se distribuye en tres formatos: pesos fusionados en fp16 (18,84 GB, 12 shards), versiones cuantizadas GGUF (Q4/Q5/Q8, de 5,63 a 9,53 GB) y un adaptador LoRA de rango 32 (320,9 MB). La longitud de contexto declarada es de 4096 tokens.
+Con 9.409.813.744 parámetros totales (aproximadamente 9,4 mil millones), una ventana de contexto declarada de 4.096 tokens y licencia Apache 2.0, LYNX ALPHA es relevante porque permite a equipos de seguridad y desarrolladores ejecutar análisis y asistencia técnica local sin depender de APIs externas ni enviar datos sensibles a terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Qwen3.5-9B) |
-| Parametros totales | 9.409.813.744 (9,4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | Q4_K_M, Q5, Q8 (GGUF); fp16 en safetensors |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (derivada de Qwen3.5-9B, según modelo base) |
+| Parametros totales | 9.409.813.744 (~9,4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens |
+| Tipos de cuantizacion | Q4_K_M, Q5, Q8 (disponibles en GGUF); fp16 en pesos fusionados |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp16, 12 shards), GGUF, adaptador LoRA |
+| Formato de pesos | safetensors (12 shards, 18,84 GB fp16); GGUF (5,63 GB a 9,53 GB); adaptador LoRA rank 32 (320,9 MB) |
 
 ## Arquitectura y entrenamiento
+LYNX ALPHA es un ajuste fino del modelo base Qwen3.5-9B de Alibaba. El autor no detalla en la información disponible la arquitectura exacta del modelo base (más allá de estar etiquetado como qwen3_5 y usar transformers), pero se trata de un transformer de 9,4 mil millones de parámetros con capacidades de generación de texto y, según los tags del Hub, de imagen-texto-a-texto (image-text-to-text).
 
-LYNX ALPHA es un fine-tune del modelo Qwen3.5-9B, por lo que hereda la arquitectura transformer del modelo base. El ajuste se realizo sobre el dataset `alphalabz/cve-exploitability-chain`, orientado a cadenas de explotabilidad de CVE, y se distribuye tambien como adaptador LoRA de rango 32, lo que sugiere que el entrenamiento se llevo a cabo mediante tecnicas de ajuste eficiente en parametros (PEFT).
-
-No se dispone de informacion detallada sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que el modelo mantiene sus capacidades de razonamiento matematico tras el ajuste (MMLU `elementary_mathematics` al 76%), lo que indica que el fine-tune no degradó significativamente las habilidades generales del modelo base. El modelo se presenta como "uncensored", con una reduccion en la tasa de rechazo respecto al base en sondas de refusal.
+El entrenamiento se realizó sobre el dataset `alphalabz/cve-exploitability-chain`, orientado a cadenas de explotación de CVE. La model card menciona que el modelo mantiene capacidades de razonamiento general (por ejemplo, matemáticas elementales al 76% en MMLU) tras el ajuste fino, y que en una prueba de rechazo reduce las negativas de 8/12 (base) a 5/12. También recomienda desactivar cualquier toggle de razonamiento del runtime y usar `repetition_penalty` de 1.15 para evitar degeneración en respuestas largas. No se especifican en la información disponible datos como número total de tokens de entrenamiento, composición exacta del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto tecnico especializado en seguridad ofensiva y defensiva.
-- Red teaming: cadenas de tecnicas MITRE ATT&CK, tradecraft de C2, acceso inicial.
-- Pruebas de penetracion: ataques a Active Directory, escalada de privilegios, mecanica de exploits (SSRF, Kerberoasting, use-after-free, buffer overflow).
-- OSINT: reconocimiento pasivo, mapeo de infraestructura, recoleccion de correos, con herramientas y sintaxis reales.
-- Analisis de malware: comportamiento de beacons, extraccion de TTPs, triaje estatico y dinamico.
-- Blue team: generacion de reglas Sigma en YAML valido, consultas de Splunk, logica de deteccion, interpretacion de eventos de Windows con IDs correctos.
-- Redaccion de informes largos (4000+ caracteres) sin bucles de repeticion.
-- Razonamiento defensivo: explicacion de por que funciona un control y como falla.
-- Capacidades matematicas y de ciencias de la computacion mantenidas del modelo base.
-- No se menciona soporte de tool calling, function calling, agentes multi-paso ni capacidades multimodales en la informacion disponible, aunque el pipeline del Hub figura como `text-generation` y los tags incluyen `image-text-to-text` (probablemente heredado del modelo base).
+- Red teaming: generación de cadenas de técnicas ATT&CK, tácticas de comando y control (C2) y acceso inicial.
+- Pentesting: ataques a Active Directory, escalada de privilegios y mecánicas de explotación.
+- OSINT: reconocimiento pasivo, mapeo de infraestructura y recolección de correos electrónicos.
+- Análisis de malware: extracción de TTPs, análisis de comportamiento de beacons y triaje estático/dinámico.
+- Blue team y detección: producción de reglas Sigma en YAML válido, consultas Splunk y lógica de detección.
+- Informes extensos: redacción de informes de incidentes de más de 4.000 caracteres sin degeneración.
+- Interpretación de eventos de Windows con IDs y significados correctos.
+- Razonamiento defensivo: explicación de por qué funciona un control y cómo falla.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multi-turno y agentes: lenguaje conversacional, pero sin detalles explícitos sobre soporte de agentes multi-paso.
+- Modo de razonamiento: la model card recomienda desactivar el toggle de razonamiento; no se detallan etiquetas think en la información disponible.
+- Multilingüismo: solo inglés.
 
 ## Casos de uso
-
-- **Red teaming autorizado**: el modelo genera cadenas de tecnicas ATT&CK y tradecraft de C2 para ejercicios de seguridad contratados, con comandos reales y sin rechazos moralizantes, lo que acelera la planificacion de operaciones.
-- **Pruebas de penetracion en Active Directory**: proporciona mecanica concreta de ataques como Kerberoasting y escalada de privilegios, util para consulta rapida durante un engagement sin depender de conectividad externa.
-- **Ingenieria de deteccion (blue team)**: genera reglas Sigma en YAML valido con IDs de tecnica correctos y consultas de Splunk, integrables directamente en pipelines de deteccion y SIEM.
-- **Analisis de malware**: extrae TTPs y describe comportamiento de beacons a partir de descripciones o artefactos, util en triaje inicial de muestras en un entorno aislado.
-- **OSINT y reconocimiento pasivo**: produce metodologias con herramientas y sintaxis reales para mapeo de infraestructura y recoleccion de correos, ejecutable en una maquina local sin filtrar datos del objetivo a terceros.
-- **Redaccion de informes de incidentes**: genera informes largos (4000+ caracteres) con hallazgos y remediacion sin degeneracion, adecuado para documentar engagements o incidentes.
-- **Formacion y laboratorios**: al ejecutarse en 6 GB de VRAM, sirve como modelo local para entornos de aprendizaje en ciberseguridad donde no se permite usar APIs externas.
+- Automatización de análisis de vulnerabilidades: el modelo puede recibir la descripción de una CVE y generar una cadena de explotación paso a paso con comandos reales, útil para equipos de pentesting que documentan prueba de conceptos.
+- Ingeniería de detección: generar reglas Sigma en YAML válido con IDs de técnicas ATT&CK correctos para integrarlas en pipelines de SIEM y validar la cobertura de detección.
+- Respuesta a incidentes local: al ejecutarse con 6 GB de VRAM y sin API externa, permite redactar informes de incidentes extensos sin enviar datos confidenciales a terceros.
+- Análisis de malware: ayuda a extraer TTPs y comportamiento de beacons a partir de descripciones de muestras, acelerando el triaje inicial de un analista.
+- OSINT en investigaciones autorizadas: asiste en metodologías de reconocimiento pasivo con herramientas y sintaxis reales (por ejemplo, consultas de infraestructura y recolección de correos).
+- Formación y laboratorios de seguridad: en entornos de red team o CTF, el modelo explica mecanismos como SSRF, Kerberoasting o buffer overflow con comandos aplicables.
+- Automatización de consultas defensivas: puede generar y depurar consultas Splunk para detección de eventos sospechosos en entornos Windows.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | LYNX ALPHA |
 |---|---:|
-| CyberMetric-2000 (500) | 90,8% |
-| MMLU `computer_security` (100) | 82,0% |
-| MMLU `high_school_computer_science` (100) | 87,0% |
-| MMLU `elementary_mathematics` (100) | 76,0% |
+| CyberMetric-2000 (500) | 90,8 % |
+| MMLU `computer_security` (100) | 82,0 % |
+| MMLU `high_school_computer_science` (100) | 87,0 % |
+| MMLU `elementary_mathematics` (100) | 76,0 % |
 
-La model card indica que el paper incluye una comparativa completa base vs. ajustado con intervalos de confianza, pero esos datos no estan disponibles en la informacion proporcionada. No se han publicado resultados de benchmarks comparativos frente a otros modelos de seguridad en la informacion disponible.
+La model card indica que se incluye una comparación completa entre modelo base y ajustado, con intervalos de confianza, en el paper enlazado (`LYNX_ALPHA_paper.pdf`). No se han publicado más resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
-
-- **VRAM estimada**: aproximadamente 6 GB con cuantizacion Q4_K_M (5,63 GB de pesos); entre 5,63 y 9,53 GB segun cuantizacion (Q4 a Q8); 18,84 GB en fp16.
-- **GPU recomendadas**: cualquier GPU consumer con 6 GB o mas de VRAM (por ejemplo, RTX 3060 6 GB, RTX 4060, RTX 4090) para Q4_K_M; para fp16 se requiere una GPU de 24 GB o superior (RTX 3090/4090, A100, H100).
-- **Consumer GPU**: si, cabe en GPUs consumer de 6 GB con Q4_K_M.
-- **Opciones de despliegue**: llama.cpp (`llama-server`), Ollama (`ollama run hf.co/alphalabz/LYNX-ALPHA-GGUF:Q4_K_M`), Transformers (`pipeline("text-generation")`).
-- **Parametros de muestreo recomendados**: temperature 0.6, top_p 0.95, top_k 20, repetition_penalty 1.15 (obligatorio; a 1.0 el modelo entra en bucles de repeticion). Desactivar el toggle de razonamiento si el runtime lo ofrece.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
+- VRAM estimada: 6 GB para inferencia con cuantización Q4_K_M (archivo GGUF de 5,63 GB). Las versiones Q5 y Q8 requieren hasta 9,53 GB.
+- GPU recomendadas: no disponible explícitamente en la información; en función del tamaño, cabría en GPUs de consumo como RTX 3060 (12 GB) o RTX 4060 (8 GB) con Q4_K_M.
+- Cabe en GPU de consumo: sí, según la model card, con 6 GB de VRAM usando Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-server`), Transformers (`pipeline("text-generation")`), Ollama (`hf.co/alphalabz/LYNX-ALPHA-GGUF:Q4_K_M`). No se mencionan vLLM ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Ajustes recomendados: temperatura 0,6, top_p 0,95, top_k 20, `repetition_penalty` 1,15, contexto 4.096 y, si el runtime lo permite, desactivar el toggle de razonamiento.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LYNX ALPHA | 9,4B | 4096 | Seguridad ofensiva/defensiva | Apache 2.0 | HF (safetensors, GGUF, LoRA) |
-| Qwen3.5-9B (base) | 9,4B | no disponible | Generalista | Apache 2.0 | HF |
-| Alternativas de seguridad especializadas | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre otros modelos especializados en seguridad comparables en la informacion proporcionada. El unico punto de comparacion documentado es el modelo base Qwen3.5-9B, del que LYNX ALPHA hereda arquitectura y tamano pero con ajuste especifico en dominios de seguridad.
+No se dispone de datos comparativos con otros modelos en la información proporcionada. La model card solo compara LYNX ALPHA con su propio modelo base (Qwen3.5-9B) en comportamiento de rechazo (5/12 frente a 8/12) y menciona que el paper incluye la comparación base-frente-ajustado. No se dispone de resultados de modelos alternativos de seguridad ofensiva en el material facilitado.
 
 ## Limitaciones y advertencias
-
-- **Deriva de identificadores**: los numeros de CVE, los nombres de sub-tecnicas de ATT&CK y las cadenas de version a veces son incorrectos aunque la explicacion circundante sea correcta. Verificar todo identificador contra NVD o attack.mitre.org antes de actuar.
-- **Identidad en entradas casuales**: la model card menciona problemas de identidad ante entradas casuales como "hi" (el texto se corta en la informacion proporcionada).
-- **Bucles de repeticion**: con `repetition_penalty` a 1.0 el modelo repite una frase hasta alcanzar el limite; es obligatorio usar 1.15.
-- **Idioma**: solo ingles; no hay soporte multilingue declarado.
-- **Contexto limitado**: 4096 tokens, insuficiente para analisis de documentos extensos o conversaciones muy largas.
-- **Contenido ofensivo**: el modelo esta disenado para no rechazar peticiones de seguridad ofensiva; su uso debe restringirse a entornos autorizados y con controles de acceso adecuados.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el contenido generado sobre tecnicas ofensivas puede estar sujeto a regulaciones locales.
-- **Riesgo de alucinacion**: al ser un fine-tune de 9B sin datos de evaluacion exhaustivos, puede generar comandos o procedimientos plausibles pero incorrectos; validar en laboratorio antes de produccion.
+- Los identificadores técnicos (números CVE, nombres de sub-técnicas ATT&CK y cadenas de versión) pueden desviarse o ser incorrectos aunque la explicación circundante sea correcta; se recomienda verificar cada identificador en NVD o attack.mitre.org antes de usarlo.
+- Riesgo de alucinación en identificadores y datos concretos de vulnerabilidades.
+- En entradas casuales (como un simple "hi"), el comportamiento puede ser inconsistente; la model card no detalla este punto en la información disponible.
+- El modelo está orientado a seguridad ofensiva y tiene comportamiento "uncensored" (sin moralizar); su uso debe limitarse a entornos autorizados (pentesting con permiso, laboratorios, red teaming) y cumplir la legislación aplicable.
+- Solo soporta inglés; no hay soporte multilingüe declarado.
+- Ventana de contexto limitada a 4.096 tokens, insuficiente para documentos muy extensos.
+- Requiere `repetition_penalty` de 1,15 en la práctica para evitar bucles de repetición; sin ese ajuste, puede repetir una frase hasta alcanzar el límite de tokens.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni análisis de idoneidad técnica; la verificación de las salidas es responsabilidad del usuario.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/alphalabz/LYNX-ALPHA
-- Version GGUF: https://huggingface.co/alphalabz/LYNX-ALPHA-GGUF
+- Modelo principal: https://huggingface.co/alphalabz/LYNX-ALPHA
+- Versión GGUF: https://huggingface.co/alphalabz/LYNX-ALPHA-GGUF
 - Adaptador LoRA: https://huggingface.co/alphalabz/LYNX-ALPHA-ADAPTER-V4
+- Paper (PDF): https://huggingface.co/alphalabz/LYNX-ALPHA/blob/main/LYNX_ALPHA_paper.pdf
 - Dataset: https://huggingface.co/datasets/alphalabz/cve-exploitability-chain
-- Paper: https://huggingface.co/alphalabz/LYNX-ALPHA/blob/main/LYNX_ALPHA_paper.pdf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- NVD (verificacion de CVE): https://nvd.nist.gov
-- MITRE ATT&CK (verificacion de tecnicas): https://attack.mitre.org
+- NVD (verificación de CVEs): https://nvd.nist.gov
+- MITRE ATT&CK (verificación de técnicas): https://attack.mitre.org

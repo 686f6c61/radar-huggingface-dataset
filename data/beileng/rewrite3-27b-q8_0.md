@@ -2,108 +2,99 @@
 
 ## Resumen
 
-rewrite3-27b-q8_0 es una cuantización GGUF Q8_0 de rewrite3-27B, un modelo especializado en la reescritura de texto narrativo chino (web novel) desarrollado por el usuario beileng. El modelo parte de Qwen/Qwen3.8-27B, un transformer denso de 27.320.697.856 parámetros, y se ha afinado para una tarea muy concreta: tomar texto degradado por generación automática (lo que el autor llama "AIGC 劣化稿", borradores con estilo de IA) y reescribirlo en prosa fluida, con voz de autor y sin copiar literalmente el original. El repositorio ocupa 29,0 GB y se distribuye bajo licencia Apache 2.0.
+rewrite3-27b-q8_0 es una cuantizacion GGUF Q8_0 de rewrite3-27B, un modelo de generacion de texto especializado en la reescritura de novelas web en chino. Lo publica el usuario beileng en Hugging Face y deriva del modelo base Qwen/Qwen3.8-27B, que aporta los 27.320.697.856 parametros de peso completos registrados en los metadatos del Hub. El problema que aborda es concreto: reescribir borradores con "sabor AIGC" para convertirlos en texto fluido, con estilo propio del autor y sin copiar literalmente el original.
 
-La propuesta técnica es poco habitual: el autor entrena el modelo con una señal de recompensa externa, un clasificador de 0,8B llamado jevnovel3 que asigna a cada frase una probabilidad de ser "mala" (p_bad), y construye cadenas de razonamiento que explican qué tipo de cliché de IA aparece en el texto y cómo corregirlo. El resultado se evalúa con esa misma métrica JEV, junto a métricas de "desvinculación" del original y de copia literal máxima. El modelo incluye además una cabeza MTP (multi-token prediction) para decodificación especulativa, lo que permite acelerar la inferencia en llama.cpp.
+El modelo se apoya en tres mecanismos propios: una cadena de razonamiento especializada en reescritura que mejora la generalizacion, un discriminador externo de calidad (el conjunto JEVnovel, con un evaluador de sentencias de 0,8B que puntua la probabilidad de que una frase sea "masiva de IA") y un modulo MTP (multi-token prediction) afinado para decodificacion especulativa que aumenta los tokens por segundo. El repositorio ocupa 29,0 GB y esta licenciado bajo Apache 2.0.
 
-Es relevante ahora porque ejemplifica una tendencia de 2026: modelos pequeños o medianos altamente especializados, con pipelines de datos sintéticos curados por varios modelos frontera (Claude Opus, Spark, Kimi, Gemini) y con métricas de evaluación propias del dominio en lugar de benchmarks genéricos. Su alcance es limitado: solo chino, solo reescritura literaria, y sin resultados publicados en MMLU, HumanEval o GSM8K.
+Su relevancia actual radica en que es la variante casi sin perdida de la familia GGUF: segun el autor, es la mas cercana a BF16 dentro de ese formato, por lo que sirve de peso de referencia para servir el modelo con llama.cpp en entornos locales sin renunciar a la calidad de la version de precision completa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen/Qwen3.8-27B) con cabeza MTP para decodificación especulativa |
-| Parámetros totales | 27.320.697.856 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de despliegue usa `-c 16384`) |
-| Tipos de cuantización | Q8_0 (este repo); también BF16, FP8 W8A8, NVFP4 W4A4, IQ4_XS, Q4_K_M, Q3_K_M, IQ3_XS |
-| Idiomas soportados | Chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (este repo); safetensors en las variantes BF16/FP8/NVFP4 |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.8-27B, con modulo MTP embebido (`blk.64.nextn.*`) |
+| Parametros totales | 27.320.697.856 (27,32 B) |
+| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion del repositorio; el ejemplo de arranque usa `-c 16384` |
+| Tipos de cuantizacion | Q8_0 (este repositorio, GGUF). Otras variantes publicadas: BF16, FP8 W8A8, NVFP4 W4A4, IQ4_XS, Q4_K_M, Q3_K_M |
+| Idiomas soportados | zh (chino) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con etiqueta tambien `compressed-tensors`; biblioteca declarada: transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 27,3B parámetros construido sobre Qwen/Qwen3.8-27B, sin mezcla de expertos. La innovación arquitectónica principal es la incorporación de una cabeza MTP embebida en el GGUF (tensores `blk.64.nextn.*`), que permite decodificación especulativa con llama.cpp mediante `--spec-type draft-mtp --spec-draft-n-max 3`. El autor reporta que esta cabeza se ha afinado específicamente para mejorar los tokens por segundo (TPS).
+La arquitectura es un transformer de 27,32B parametros heredado de Qwen/Qwen3.8-27B, al que se le ha incorporado un modulo MTP (multi-token prediction) afinado especificamente para esta tarea. El archivo GGUF incluye la cabecera MTP dentro del propio fichero (`blk.64.nextn.*`), de modo que llama.cpp puede usar decodificacion especulativa con `--spec-type draft-mtp` sin un modelo borrador separado. La cuantizacion es Q8_0, es decir, 8 bits con escala por bloque; el autor la describe como el nivel "casi sin perdida" de la familia GGUF.
 
-El entrenamiento se apoya en un dataset construido en varias fases. La versión anterior (rewrite2) contenía 20.000 pares de entrada degradada por IA y salida humana, con tres problemas identificados: el modelo tendía a acortar el texto, carecía de cadena de pensamiento y no distinguía con precisión los clichés de IA. La nueva versión introduce jevnovel3 0.8B como detector de clichés que anota cada frase con su probabilidad de ser "mala", seguido de una expansión con Claude Opus 5.5, puntuación con jevnovel3, revisión dirigida con Spark X 2.6 y una última pasada con Kimi K3. Las cadenas de pensamiento se generan con Gemini 4 Argon a partir de un corpus de tipos de cliché, el texto degradado, sus puntuaciones JEV y el texto enriquecido final. No se especifica el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
+No se detallan en la model card los datos de entrenamiento (numero de tokens, composicion del dataset ni uso de RLHF/DPO). Si se describen dos innovaciones tecnicas: una cadena de razonamiento ("thinking") especializada en reescritura para mejorar la generalizacion y un discriminador externo, JEVnovel, que puntua a nivel de frase la probabilidad de que el texto sea "de IA" y se utiliza como senal de calidad durante el proceso de reescritura. El autor indica que el propio README se genero en gran parte con rewrite3.
 
 ## Capacidades
 
-- Reescritura de prosa narrativa en chino: convierte borradores con estilo de IA en texto con voz de autor, evitando la copia literal (restricción declarada de no superar 15 caracteres consecutivos copiados).
-- Detección implícita de clichés de IA: el modelo razona sobre qué tipo de fórmula vacía aparece y cómo sustituirla.
-- Cadena de pensamiento especializada en reescritura, orientada a mejorar la generalización y reducir errores lógicos.
-- Decodificación especulativa mediante cabeza MTP integrada.
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni otras modalidades.
-- Capacidad multilingüe: no disponible; el modelo está etiquetado únicamente como chino.
+- Generacion de texto en chino orientada a reescritura creativa de novelas web.
+- Cadena de razonamiento interna (etiquetas think) especializada en tareas de reescritura.
+- Control de plagio estricto: restriccion dura de no copiar mas de 15 caracteres consecutivos del original; el autor reporta metricas de "desviacion del texto fuente" y de solapamiento literal maximo.
+- Decodificacion especulativa via MTP integrado, con hasta 3 tokens borrador (`--spec-draft-n-max 3`).
+- Evaluacion de calidad asistida: el backend asociado integra `locate` para localizar el cuerpo de texto y JEVnovel para puntuacion sentencia por sentencia.
+- Integracion en modo conversacional (etiqueta `conversational`) y compatible con endpoints.
+- Integracion mediante API con el backend `bei-leng/rewrite` y con SillyTavern.
 
 ## Casos de uso
 
-- Limpieza de manuscritos de web novel: el modelo recibe un capítulo con prosa artificial y devuelve una versión reescrita con estilo más humano, controlando la longitud mediante instrucciones explícitas en el prompt para evitar el efecto de "alargar para compensar".
-- Post-procesado de salidas de otros modelos: en un pipeline donde un LLM genera borradores y se detecta estilo de IA, rewrite3 actúa como segunda pasada de reescritura antes de publicar.
-- Edición asistida para autores: el modelo puede reescribir fragmentos manteniendo la trama pero cambiando la formulación, útil como herramienta de revisión estilística en chino.
-- Detección y corrección de fórmulas vacías: gracias al entrenamiento con el clasificador jevnovel3, puede señalar y sustituir expresiones típicas de IA en textos largos.
-- Generación de variantes de un mismo pasaje: útil para pruebas A/B de estilo en plataformas de ficción serializada.
-- Despliegue local en estaciones de trabajo con GPU de consumo: la variante IQ4_XS (15,5 GB) permite ejecución en GPUs de 16-24 GB con llama.cpp, adecuada para escritores que no quieren enviar manuscritos a la nube.
-- Aceleración de pipelines de edición: la cabeza MTP reduce latencia en llama.cpp, relevante cuando se procesan muchos capítulos por lotes.
+- Reescritura de borradores de novelas web generados por IA: el modelo toma un capitulo con "sabor AIGC" y lo reescribe manteniendo la trama pero rompiendo los cliches; el backend `locate` + JEVnovel puntua el resultado antes de devolverlo.
+- Deshumanizacion de texto para plataformas de ficcion china: dado que JEVnovel mide la probabilidad de que las frases parezcan generadas por IA, el modelo sirve para producir texto con huella humana y reducir el riesgo de deteccion automatica.
+- Localizacion y reescritura de guiones o relatos: util para autores que quieren reescribir sus propios textos con un estilo mas propio sin que el modelo copie el original, gracias a la restriccion de 15 caracteres consecutivos.
+- Integracion en asistentes de escritura (SillyTavern): el backend permite conectar el modelo a la interfaz del "tavern" chino para reescribir respuestas en tiempo real durante una partida.
+- Servicio de reescritura via API: exposicion del endpoint HTTP del backend `bei-leng/rewrite` para que otras aplicaciones (editores, CMS) consuman la reescritura como servicio.
+- Generacion aumentada de ficcion por lotes: con MTP habilitado y 16K de contexto, procesar capitulos largos en local en una GPU de 32-48 GB, aprovechando los tokens por segundo extra de la decodificacion especulativa.
+- Evaluacion automatica de la calidad de nuestros propios textos: usar JEVnovel (evaluador 0,8B) como filtro de calidad antes de publicar contenido generado.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación propia con seis prompts, KV cache en bf16 y la misma máquina, midiendo la métrica JEV (probabilidad media de frase "mala", menor es mejor), desvinculación del original (proporción de ventanas de 5 caracteres que no aparecen en el texto fuente, mayor es mejor), copia literal máxima y total (menor es mejor), y tiempo medio.
+El autor publica una tabla comparativa entre formatos de cuantizacion con la misma consulta de seis prompts, misma maquina y KV cache en bf16. La columna JEV es la probabilidad media a nivel de frase de "sabor IA" (mas bajo es mejor); 0,08 o menos se considera limpio, 0,08-0,12 es el rango normal de reescritura y a partir de 0,2 es evidente. Los tiempos incluyen el proceso de razonamiento y el texto completo.
 
-| Formato | JEV medio ↓ | Desvinculación ↑ | Copia máxima (caracteres) ↓ | Copia total ↓ | Longitud media | Tiempo medio |
-|---|---|---|---|---|---|---|
-| FP8 (W8A8) | 0,0966 | 0,844 | 31,2 | 54,2 | 1036 | 71 s |
-| IQ4_XS (GGUF) | 0,0982 | 0,767 | 25,2 | 86,0 | 1007 | 41 s |
-| NVFP4 (W4A4) | 0,1016 | 0,804 | 25,5 | 70,2 | 944 | 43 s |
-| Q8_0 (GGUF, este repo) | No evaluado en esta tabla | No evaluado | No evaluado | No evaluado | No evaluado | No evaluado |
+| Formato | JEV medio (menor) | Desviacion del texto fuente (mayor) | Copia consecutiva maxima (car.) | Copia total | Longitud del texto | Muestras demasiado largas | Tiempo medio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FP8 (W8A8) | 0,0966 | 0,844 | 31,2 | 54,2 | 1036 | 3/6 | 71 s |
+| IQ4_XS (GGUF) | 0,0982 | 0,767 | 25,2 | 86,0 | 1007 | 0/6 | 41 s |
+| NVFP4 (W4A4) | 0,1016 | 0,804 | 25,5 | 70,2 | 944 | 0/6 | 43 s |
+| Q8_0 (GGUF) | — | — | — | — | — | — | — |
 
-El autor indica que BF16 es la referencia de calidad y que Q8_0 es la variante GGUF más cercana a BF16, pero ninguna de las dos se ha evaluado con este conjunto de seis prompts. Tampoco hay resultados para Q3_K_M, Q4_K_M ni IQ3_XS. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor concluye que FP8 es la variante preferente, IQ4_XS es casi el doble de rapida con JEV solo ligeramente peor y NVFP4 tiene ventaja de memoria en Blackwell pero peor JEV. No se han publicado resultados de benchmarks en la informacion disponible para Q8_0, BF16, Q3_K_M, Q4_K_M ni IQ3_XS.
 
 ## Requisitos de hardware
 
-- VRAM para Q8_0: aproximadamente 29 GB de pesos, más KV cache; con contexto de 16.384 tokens y cache en bf16 se recomienda al menos 32-40 GB de VRAM.
-- GPUs recomendadas para Q8_0: A100 40/80 GB, H100, L40S, RTX 6000 Ada. No cabe en GPUs de consumo de 24 GB.
-- Alternativas para GPU de consumo: IQ4_XS (15,5 GB) cabe en RTX 4090/3090 de 24 GB y, con margen ajustado, en tarjetas de 16 GB; Q3_K_M (13,7 GB) e IQ3_XS (12,3 GB) están pensadas para 16 GB o menos.
-- Despliegue: llama.cpp (nightly b12374 o superior) con `llama-server` y decodificación especulativa MTP; vLLM para las variantes BF16, FP8 y NVFP4.
-- Latencia: el autor reporta 41 s para IQ4_XS y 71 s para FP8 en la evaluación de seis prompts con KV cache bf16, incluyendo razonamiento y texto final. No se publican cifras de throughput en tokens por segundo.
+- VRAM estimada para Q8_0: 29,0 GB (27,05 GiB) solo para los pesos; con contexto de 16K y KV cache en bf16 hay que sumar varios GB adicionales.
+- GPU recomendadas: una GPU con 48 GB (A6000, L40S) o H100 80 GB para servir con holgura; en 32 GB (RTX 5090 32GB) entra el fichero de pesos pero queda muy poco margen para el KV cache.
+- No cabe en GPU de consumo de 16/24 GB en Q8_0; para esas tarjetas el autor remite a IQ4_XS (15,5 GB) o Q4_K_M (17,0 GB) y avisa de que Q4_K_M no entra en 16 GB y que para ese caso conviene IQ4_XS.
+- Despliegue: llama.cpp con soporte MTP (nightly b12374 o superior) mediante `llama-server -m rewrite3-27b-Q8_0.gguf -c 16384 --n-gpu-layers 99 --spec-type draft-mtp --spec-draft-n-max 3`. Para vLLM el autor recomienda cambiar a los repositorios BF16, FP8 o NVFP4.
+- Latencia/throughput: no hay cifras concretas para Q8_0; como referencia, IQ4_XS con MTP hicieron seis prompts largos en 41 s de media y FP8 en 71 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rewrite3-27B (este) | 27,3B | No disponible | Reescritura de web novel en chino | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen/Qwen3.8-27B (base) | 27,3B | No disponible | Propósito general | No disponible en la información | Hugging Face |
-| Modelos de reescritura alternativos | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (reescritura literaria especializada en chino) en la documentación proporcionada. La comparación más directa es con su modelo base Qwen3.8-27B, del que hereda arquitectura y tamaño, pero no se han publicado métricas comparativas entre ambos.
+| Modelo | Parametros | Cuantizacion | Contexto | Benchmarks publicados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| rewrite3-27b-q8_0 (este) | 27,32 B | Ocho bits GGUF Q8_0 | No disponible (ejemplo: 16K) | Solo comparativa interna de cuantizaciones (JEV) | Apache 2.0 | HF y ModelScope |
+| rewrite3-27b-fp8 | Igual | FP8 W8A8, 35,9 GB | No disponible | JEV 0,0966 | Apache 2.0 | HF y ModelScope |
+| rewrite3-27b-iq4xs | Igual | 4 bits GGUF, 15,5 GB | No disponible | JEV 0,0982 | Apache 2.0 | HF y ModelScope |
+| Qwen/Qwen3.8-27B (base) | 27 B | BF16 y derivadas | No disponible | No disponible | No disponible en esta ficha | HF |
 
 ## Limitaciones y advertencias
 
-- Idioma único: solo chino; no se ha validado su comportamiento en castellano ni en otras lenguas.
-- Dominio estrecho: entrenado para reescritura de ficción serializada; su uso en otros géneros o en texto técnico no está evaluado.
-- Riesgo de alucinación narrativa: el pipeline de datos incluye expansión con modelos externos, por lo que puede introducir detalles no presentes en el original. El autor advierte del efecto "加料换长度" (alargar añadiendo contenido) y recomienda fijar la longitud en el prompt.
-- Sesgos: no se documentan evaluaciones de sesgo; el corpus son web novels chinas, con los sesgos propios del género.
-- Copia literal: aunque el objetivo es no superar 15 caracteres consecutivos copiados, la métrica de copia máxima en FP8 alcanza 31,2 caracteres, por lo que la restricción no se cumple de forma estricta en todos los casos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B puede tener condiciones adicionales que no se detallan en la información disponible.
-- El repositorio tiene muy poca tracción (89 descargas, 1 like) y fue creado en noviembre de 2026; no hay validación independiente de las métricas del autor.
-- La evaluación se basa en solo seis prompts, lo que limita la significación estadística de las comparaciones entre cuantizaciones.
+- El modelo solo esta entrenado y evaluado para chino; no se aportan garantias de calidad en castellano u otros idiomas.
+- Riesgo de "inflado" de longitud: en la evaluacion del autor, FP8 produjo 3 de 6 respuestas mas largas que la entrada; para evitarlo hay que fijar en la peticion de sistema una longitud maxima estricta.
+- La modelo card no documenta sesgos, datos de entrenamiento ni protocolo completo de evaluacion; la metrica JEV es propia del autor y no un benchmark publico estandarizado.
+- Riesgo de alucinacion en reescritura creativa: no hay metricas de fidelidad factual publicadas, solo de fidelidad a la forma del texto.
+- En Q8_0 no se ha ejecutado la evaluacion JEV de seis prompts; el comportamiento real del conciso es una extrapolacion del autor respecto a FP8/IQ4_XS.
+- La licencia es Apache 2.0, permitida para uso comercial; no obstante, se recomienda verificar que el modelo base Qwen/Qwen3.8-27B tenga la misma licencia y condiciones.
+- El nombre de repositorio con 246 descargas y un solo "like" indica un proyecto de autor individual temprano; la actualizacion mas reciente es del 23-12-2026 y las variantes Q3/Q4 rectangular aun no se han medido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/beileng/rewrite3-27b-q8_0
-- Variante BF16: https://huggingface.co/aikexue170/rewrite3-27b-bf16
-- Variante FP8: https://huggingface.co/aikexue170/rewrite3-27b-fp8
-- Variante NVFP4: https://huggingface.co/aikexue170/rewrite3-27b-nvfp4
-- Variante IQ4_XS: https://huggingface.co/aikexue170/rewrite3-27b-iq4xs
-- Variante Q4_K_M: https://huggingface.co/aikexue170/rewrite3-27b-q4km
-- Variante Q3_K_M: https://huggingface.co/aikexue170/rewrite3-27b-q3km
-- Variante IQ3_XS: https://huggingface.co/aikexue170/rewrite3-27b-iq3xs
-- ModelScope BF16: https://modelscope.cn/models/alkaid55555/rewrite3-27b-bf16
-- ModelScope Q8_0: https://modelscope.cn/models/alkaid55555/rewrite3-27b-q8_0
-- ModelScope FP8: https://modelscope.cn/models/alkaid55555/rewrite3-27b-fp8
-- ModelScope NVFP4: https://modelscope.cn/models/alkaid55555/rewrite3-27b-nvfp4
-- ModelScope IQ4_XS: https://modelscope.cn/models/alkaid55555/rewrite3-27b-iq4xs
-- ModelScope Q4_K_M: https://modelscope.cn/models/alkaid55555/rewrite3-27b-q4km
-- ModelScope Q3_K_M: https://modelscope.cn/models/alkaid55555/rewrite3-27b-q3km
-- ModelScope IQ3_XS: https://modelscope.cn/models/alkaid55555/rewrite3-27b-iq3xs
+- Modelo en Hugging Face: https://huggingface.co/beileng/rewrite3-27b-q8_0
+- Backend de reescritura: https://github.com/bei-leng/rewrite
+- Variante BF16: https://huggingface.co/beileng/rewrite3-27b-bf16
+- Variante FP8: https://huggingface.co/beileng/rewrite3-27b-fp8
+- Variante NVFP4: https://huggingface.co/beileng/rewrite3-27b-nvfp4
+- Variante IQ4_XS: https://huggingface.co/beileng/rewrite3-27b-iq4xs
+- Variante Q4_K_M: https://huggingface.co/beileng/rewrite3-27b-q4km
+- Variante Q3_K_M: https://huggingface.co/beileng/rewrite3-27b-q3km
+- ModelScope (misma organizacion "alkaid55555"): https://modelscope.cn/models/alkaid55555/rewrite3-27b-q8_0

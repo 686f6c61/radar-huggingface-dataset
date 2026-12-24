@@ -2,103 +2,98 @@
 
 ## Resumen
 
-AIAMD es un detector de contestador automatico (answering machine detection, AMD) para telefonia: dado el audio inicial de una llamada saliente, decide si ha respondido una persona o una maquina (buzon de voz, filtro de llamadas, IVR, tonos de red). Lo publica el usuario kugu en Hugging Face como implementacion del articulo *A Recurrent Neural Network Approach to the Answering Machine Detection Problem* (Altwlkany et al., 2024, arXiv:2410.08235).
+AIAMD es un detector de contestador automático (*answering machine detection*, AMD) para llamadas salientes de telefonía, publicado por el usuario kugu en Hugging Face. Su tarea es decidir, a partir del audio del receptor y mientras la llamada sigue en curso, si ha respondido una persona o una máquina (buzón de voz, filtro de llamadas, IVR o tonos de red). Implementa el enfoque del artículo *A Recurrent Neural Network Approach to the Answering Machine Detection Problem* (Altwlkany et al., 2024, arXiv:2410.08235).
 
-La arquitectura es un pipeline de dos etapas: un extractor YAMNet congelado que convierte cada 0,96 s de audio (con paso de 0,48 s) en un vector de 1.024 dimensiones, seguido de una capa densa de 32 unidades con activacion tanh, una GRU de 48 unidades y una capa final densa con sigmoid que produce `p(machine)`. El modelo entrenable es minimo: 44.657 parametros, lo que permite ejecutarlo en CPU y en entornos de telefonia con recursos limitados.
+El pipeline es un clasificador de audio en Keras: un extractor YAMNet congelado convierte cada ventana de 0,96 s (con salto de 0,48 s) en 1.024 características, y sobre ellas una capa densa de 32 unidades con activación tanh, una GRU de 48 unidades y una capa densa sigmoidea producen `p(machine)` cada 0,48 s. El modelo entrenable es muy pequeño: 44.657 parámetros por versión.
 
-Su relevancia practica esta en la decision incremental: al emitir una probabilidad tras cada ventana de 0,48 s, el sistema puede decidir mientras la llamada sigue en curso, con una precision balanceada de 0,868 a los 0,98 s de audio y 0,965 a los 2,90 s. El modelo solo procesa audio telefonico a 8 kHz y como maximo 3 s, y los datos de entrenamiento no se han publicado.
+La relevancia actual está en su despliegue en producción real: procesa audio telefónico de 8 kHz, aplica reglas de decisión asimétricas (exige más confianza para colgar a una persona que para detectar una máquina) y publica métricas sobre 3.503 llamadas reales retenidas, con una tasa de acierto de persona del 99,75 % y de captura de máquina del 65,5 % en la versión recomendada v2.4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YAMNet congelado (extractor de embeddings) + Dense(32, tanh) + GRU(48) + Dense(1, sigmoid) |
-| Parametros totales | 44.657 parametros entrenables (el backbone YAMNet es congelado y no se cuenta) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 3 s de audio de entrada; ventanas de 0,96 s con paso de 0,48 s |
-| Tipos de cuantizacion | no disponible (pesos en formato Keras; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (clasificacion acustica no linguistica; el autor no declara idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | Keras (`amd_gru.keras`) + JSON de calibracion + `config.yaml`; YAMNet se obtiene de TensorFlow Hub |
-| Frecuencia de muestreo | 8 kHz (audio telefonico) |
-| Salida | `p(machine)` por ventana y decision binaria con umbral calibrado (0,452) |
-| Calibracion | temperatura 1,156 y umbral 0,452 ajustados sobre validacion |
+| Arquitectura | YAMNet congelado (extractor de características de audio) seguido de Dense(32, tanh) -> GRU(48) -> Dense(1, sigmoid) |
+| Parametros totales | 44.657 parámetros entrenables; el extractor YAMNet congelado se suma aparte y su tamaño no se indica |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica como ventana de texto: trabaja con ventanas de audio de 0,96 s cada 0,48 s, con hasta 5 s de escucha adaptativa (y 8 s para detectar ausencia de voz) |
+| Tipos de cuantizacion | No disponible (pesos Keras en precisión de entrenamiento; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (clasificador acústico independiente del idioma; no se declara cobertura lingüística) |
+| Licencia | No disponible |
+| Formato de pesos | `model.keras` (Keras), junto con `calibration.json`, `config.yaml`, `inference.py`, `training_summary.json`, `history.csv` y `evaluation.json` por versión |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseno en cascada. El audio de entrada (8 kHz) se preprocesa rellenando los tramos de silencio digital exacto de duracion igual o superior a 10 ms con ruido a -70 dBFS, se filtra con un Butterworth causal de orden 8 a 3,6 kHz y se remuestrea a 16 kHz. YAMNet, congelado, genera un embedding de 1.024 dimensiones por cada ventana de 0,96 s con solapamiento de 0,48 s. Sobre esa secuencia actua una capa densa de 32 unidades (tanh), una GRU de 48 unidades y una capa densa final con sigmoid. El resultado es una probabilidad de maquina tras cada ventana, lo que habilita la decision incremental.
+El flujo de inferencia es: audio de 8 kHz al que se rellena con silencio digital y se aplica un filtro paso bajo a 3,6 kHz, remuestreo a 16 kHz, YAMNet congelado, Dense(32, tanh), GRU(48) y Dense(1, sigmoid) que emite `p(machine)` cada 0,48 s. El modelo no aprende el extractor acústico, solo la capa recurrente que integra la evolución temporal de las características de YAMNet.
 
-El entrenamiento usa 2.175 clips humanos (primera respuesta del interlocutor en llamadas salientes, de hasta 3 s, a 8 kHz) y 3.000 clips de maquina etiquetados por proveedor (buzon de voz, filtros de llamadas, IVR, tonos de red, pitidos), mas 7.000 clips de maquina adicionales en holdout. Los splits son 80/10/10 por llamada, de modo que ninguna llamada aparece en dos conjuntos. Para evitar atajos, ambas clases reciben el mismo silencio aleatorio inicial (0-1 s) y final (0-0,5 s) generado a partir del ruido de fondo del propio clip, y los clips de maquina se recortan a longitudes muestreadas de los clips humanos. Las ventanas por debajo de -50 dBFS reciben peso cero en el entrenamiento. La mejor epoca fue la 4 segun perdida de validacion. No se documenta uso de RLHF ni DPO; es un clasificador supervisado.
+Los datos de entrenamiento no se han publicado. Proceden de grabaciones de 8 kHz de llamadas salientes de un marcador VICIdial: primeras respuestas humanas y máquinas (saludos de buzón, filtros de llamadas, IVR, mensajes de red y tonos), con etiquetas de proveedor y de llamadas posteriores. La versión v2.4 usa aproximadamente 17.900 llamadas humanas y 14.500 de máquina. El particionado es por llamada, las copias de una misma grabación de operadora comparten partición y se ponderan como 1/copias, y las máquinas copian el arranque y la duración de un ejemplo humano aleatorio para que la duración no filtre la clase. La aumento solo se aplica en entrenamiento (+/-20 dB de volumen y ruido de fondo real en ambas clases) y las etiquetas en vivo se limpiaron con reconocimiento de voz para retirar de los conjuntos humanos clips con frases de buzón, IVR o filtro. Las reglas de decisión en streaming (MACHINE con p(machine) >= 0,95 tras al menos 1 s de voz, HUMAN con p(machine) <= 0,15 tras 0,5 s de voz, regla de pausa de 0,8 s con p(machine) < 0,3, "no seguro tras 5 s" como humano y `no_speech` si nadie habla en 8 s) se ajustan sin reentrenar.
 
 ## Capacidades
 
-- Clasificacion binaria humano/maquina sobre el audio inicial de una llamada saliente.
-- Decision incremental: emite `p(machine)` cada 0,48 s, permitiendo actuar antes de que termine el clip.
-- Deteccion especifica de buzon de voz, filtros de llamadas, IVR, tonos de red y pitidos.
-- Preprocesamiento autocontenido en `inference.py` (relleno de silencio, filtrado paso bajo, remuestreo, recorte a 3 s).
-- Entrada de audio mono en coma flotante a cualquier frecuencia de muestreo (el script remuestrea internamente).
-- Calibracion de temperatura y umbral incluida para ajustar el punto de operacion.
-- No soporta tool calling, agentes, vision, audio general ni generacion de texto: es un clasificador acustico especifico.
+- Clasificación binaria de audio en tiempo real: persona frente a máquina, con probabilidad `p(machine)` emitida cada 0,48 s.
+- Detección de buzón de voz, filtro de llamadas, IVR y tonos de red mediante el bloque `stream:` de `config.yaml`.
+- Escucha adaptativa con decisión temprana: los umbrales exigen más evidencia para declarar máquina que para declarar persona.
+- Regla específica de pausa tras la primera intervención del receptor.
+- Gestión explícita de la ausencia de voz: si nadie habla en 8 s se devuelve `no_speech` y se trata como persona.
+- Inferencia reproducible mediante `inference.py`, con la misma etiqueta, motivo y probabilidad que el servicio original (verificado en 40 llamadas reales).
+- No dispone de generación de texto, tool calling, capacidades de voz generativa ni multilingüismo declarado.
 
 ## Casos de uso
 
-- Enrutamiento de llamadas salientes en contact centers: si el detector marca "maquina" en los primeros 1,5-2 s, el sistema cuelga o deja un mensaje pregrabado en lugar de conectar a un agente, ahorrando tiempo de operador.
-- Marcadores predictivos y dialers: integrado en el pipeline de marcacion, permite decidir si transferir la llamada a un agente humano o a un flujo de buzon de voz con la precision balanceada de 0,927 a 1,46 s de audio.
-- Deteccion de buzon de voz en campanas de notificacion: con una recall de maquina de 0,974 en la categoria voicemail, el modelo identifica el buzon y dispara la grabacion del mensaje.
-- Filtrado de IVR y arboles de menu: la recall de 0,948 en IVR permite derivar la llamada a un bot de navegacion de menus o abandonar antes de consumir tiempo de agente.
-- Deteccion de tonos de red y pitidos: con recall de 0,955 en tonos de red, evita que el sistema trate numeros no asignados o fallos de red como contestaciones humanas.
-- Analitica de calidad de campanas: el modelo puede etiquetar retroactivamente grabaciones de llamadas para medir la tasa real de contacto humano frente a maquina.
-- Despliegue en telefonia embebida: con 44.657 parametros entrenables y YAMNet congelado, puede ejecutarse en CPU junto al stack de telefonia sin GPU dedicada.
+- Marcadores predictivos y campañas salientes: integrar `inference.py` en el flujo del dialer para decidir si transferir la llamada a un agente o colgar y programar reintento cuando se detecta buzón; la arquitectura GRU con YAMNet congelado permite ejecutarlo con muy pocos recursos por llamada.
+- Detección de buzón de voz automatizada a escala: con ventanas de 0,96 s y decisión cada 0,48 s, un contact center puede procesar miles de llamadas concurrentes y clasificar saludos de buzón sin escuchar la grabación completa.
+- Filtrado de IVR y filtros de llamadas antes de la atención humana: el modelo distingue máquinas por características acústicas, de modo que las enrolladoras pueden enrutar a un flujo de navegación de IVR en lugar de esperar a un operador.
+- Registro y analítica de calidad de personas frente a máquinas: usar las salidas `p_machine` y `decided_after_speech_s` para auditar la tasa de colgadas erróneas a personas y recalibrar umbrales en `config.yaml` sin reentrenar.
+- Segmentación de datos para mejora de modelos de reconocimiento de voz: clasificar llamadas humanas antes de alimentar conjuntos de entrenamiento de ASR o de análisis conversacional, evitando contaminar los corpora con mensajes de buzón y de IVR.
+- Ajuste de política de decisión en tiempo de ejecución: evaluar en las propias llamadas distintas combinaciones de umbral (0,95 / 0,15 / 0,3) y tiempo de escucha para equilibrar el coste de colgar a una persona frente al coste de mantener a un agente esperando una máquina.
+- Proyectos de investigación sobre detección de contestadores con restricciones de cómputo: el modelo actúa como línea base reproducible (44.657 parámetros entrenables) sobre la implementación del artículo en arXiv:2410.08235.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre test (212 clips humanos + 300 de maquina) y holdout (7.000 clips de maquina), decision tras el clip completo:
+No se han publicado resultados de benchmarks estándar en la información disponible. El autor publica tasas de evaluación en vivo sobre 3.503 llamadas reales retenidas del mismo marcador (1.571 personas y 1.932 máquinas):
 
-| Umbral | Recall humano | Recall maquina (test) | Recall maquina (holdout) | Precision balanceada | AUC |
-|---|---|---|---|---|---|
-| 0,5 | 0,972 | 0,950 | 0,962 | 0,961 | 0,993 |
-| 0,452 (calibrado) | 0,962 | 0,963 | 0,965 | 0,963 (IC 95 %: 0,947-0,979) | 0,993 |
+| Version | Cambio principal | Personas en vivo detectadas | Maquinas en vivo detectadas |
+|---|---|---|---|
+| v2.4 (recomendada) | Receta v2.2 + ~1.600 humanos en vivo más (locutores tempranos y todas las duraciones, incluidas > 6 s); llamadas mal etiquetadas eliminadas | 99,75 % | 65,5 % |
+| v2.3 | v2.2 con buzones en vivo infravalorados y locutores tempranos sobrevalorados | 99,55 % | 60,9 % |
+| v2.2 | + ~5.000 humanos en vivo (3-6 s y < 3 s) y ~5.000 buzones en vivo | 99,87 % | 61,2 % |
+| v2.1 | + buzones en vivo y personas en vivo; escucha adaptativa (hasta 5 s) y regla de pausa | 99,36 % | 55,6 % |
+| v2 | Entrenada solo con llamadas propias de un marcador; el reloj arranca en la primera voz | No medida | No medida |
+| v1 | Receta del artículo sobre los primeros 3 s (fuentes separadas de humano y máquina; ver limitaciones) | No medida | No medida |
 
-Decision tras k ventanas (test, umbral 0,452):
-
-| Audio escuchado | 0,98 s | 1,46 s | 1,94 s | 2,42 s | 2,90 s |
-|---|---|---|---|---|---|
-| Precision balanceada | 0,868 | 0,927 | 0,940 | 0,958 | 0,965 |
-
-Recall de maquina por categoria (test + holdout): voicemail 0,974; tonos de red 0,955; filtro de llamadas 0,949; IVR 0,948. Las categorias mas dificiles son buzon de voz personalizado, clics y saludos que solo contienen el nombre (aproximadamente 0,86-0,89).
+Las cifras de máquina en vivo son cotas inferiores, porque las grabaciones de prueba se cortan donde el AMD del dialer original tomó su decisión.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo entrenable son 44.657 parametros y YAMNet es un backbone pequeno que puede ejecutarse en CPU.
-- GPU recomendadas: no aplica para produccion tipica; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) aceleraria la inferencia, pero no es necesaria.
-- Cabe en GPU consumer: si, aunque el caso de uso natural es CPU junto al stack de telefonia.
-- Opciones de despliegue: TensorFlow/Keras con `inference.py` incluido; requiere `tensorflow`, `tensorflow-hub`, `soundfile`, `scipy`, `numpy` y `huggingface_hub`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no es un modelo generativo).
-- Latencia y throughput: no se publican cifras de latencia ni throughput. La decision incremental esta disponible a los 0,48 s de audio procesado; la precision balanceada alcanza 0,868 con 0,98 s de audio y 0,965 con 2,90 s.
+- VRAM estimada: no disponible de forma explícita por parte del autor; con 44.657 parámetros entrenables más el extractor YAMNet congelado, el requisito es de cientos de MB, no de GB.
+- GPU recomendadas: no hay recomendaciones del autor; cualquier GPU con soporte de TensorFlow es suficiente, y el despliegue típico es en CPU por canal.
+- Cabida en GPU de consumo: sí, el modelo pequeño cabe en versión CPU y en cualquier GPU de consumo con TensorFlow instalado; no se documentan mediciones específicas por tarjeta.
+- Opciones de despliegue: TensorFlow y TensorFlow Hub (dependencias `tensorflow`, `tensorflow-hub`, `setuptools<81`, `soundfile`, `scipy`, `numpy`, `pyyaml`, `huggingface_hub`); el autor proporciona `inference.py` y descarga vía `hf download kugu/AIAMD --include "v2.4/*"`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y su formato nativo (`model.keras`) no es GGUF.
+- Latencia y throughput: el modelo decide cada 0,48 s de audio con hasta 5 s de escucha adaptativa (8 s para declarar `no_speech`); no se publican cifras de latencia por llamada ni de llamadas concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto de audio | Precision balanceada | Licencia |
-|---|---|---|---|---|---|
-| AIAMD (este) | YAMNet + GRU | 44.657 entrenables | hasta 3 s | 0,963 (test) | no disponible |
-| Modelo de referencia del articulo (Altwlkany et al., 2024) | Red recurrente sobre caracteristicas acusticas | no disponible | 4 s | no disponible en la informacion proporcionada | no disponible |
-| Modelo gradient-boosted con caracteristicas de timing, sonoridad y MFCC (mencionado en la model card) | GBDT sobre caracteristicas manuales | no disponible | no disponible | recall de maquina de 0,94 con recall humano del 99 % | no disponible |
+No se dispone de datos comparativos con otros detectores de contestador en la información proporcionada. Como referencia de la misma categoría, el propio artículo arXiv:2410.08235 compara su enfoque con métodos anteriores, pero los resultados numéricos de esa comparación no figuran en la información disponible.
 
-No se dispone de datos publicados para comparar con alternativas comerciales de AMD ni con otros modelos abiertos de la misma tarea en la informacion proporcionada.
+| Modelo | Parametros | Contexto / ventana | Rendimiento en vivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AIAMD v2.4 (kugu) | 44.657 entrenables + YAMNet congelado | Ventanas de 0,96 s, salto 0,48 s; escucha hasta 5 s | 99,75 % personas / 65,5 % máquinas (3.503 llamadas retenidas) | No disponible | Hugging Face, 102 descargas |
+| Otros detectores de contestador | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Canal de grabacion: todo el audio humano proviene de un unico dialer y todo el de maquina de un unico proveedor, por lo que parte de lo aprendido puede ser el canal de grabacion. Las puntuaciones sobre audio de otros sistemas pueden ser inferiores.
-- Objetivos estrictos de seguridad para humanos: la validacion tiene solo 220 clips humanos, insuficiente para fijar de forma fiable un umbral con 99 % de recall humano; en test el umbral calibrado da 96,2 %. Con 99 % de recall humano solo se detecta alrededor del 73 % de las maquinas. En ese mismo escenario, un modelo gradient-boosted con caracteristicas manuales detectaba el 94 %. El umbral debe elegirse sobre datos propios.
-- Duracion maxima de 3 s de audio (los clips de entrenamiento eran de 3 s o menos); el articulo original usa 4 s.
-- Las etiquetas se filtraron automaticamente, no se revisaron a oido.
-- Solo audio telefonico a 8 kHz.
-- Licencia no declarada: no hay autorizacion explicita para uso comercial; debe contactarse con el autor antes de integrarlo en produccion.
-- Riesgo de falsos positivos en clips humanos con puntuaciones altas de "maquina", segun reconoce el propio autor.
-- Sin datos de sesgo linguistico ni demografico; al ser un clasificador acustico, el rendimiento puede variar segun acentos, ruido de fondo y calidad del canal.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- Los buzones no detectados contienen habitualmente palabras de máquina: alrededor de 9 de cada 10 falsos negativos de máquina incluyen frases como "leave a message" o "not available". YAMNet percibe sonido, no palabras, por lo que los saludos que arrancan igual que una persona ("Hi, this is ...") son el error principal; el autor propone combinarlo con reconocimiento de voz.
+- Las grabaciones de prueba en vivo se detienen antes de tiempo (en el punto de decisión del AMD del dialer original), de modo que las tasas de captura de máquina son cotas inferiores.
+- Las máquinas silenciosas (sin voz) se clasifican como persona por diseño.
+- Las etiquetas provienen del AMD del dialer y de la duración de la conversación, limpiadas de forma automática; no todos los clips fueron revisados a oído.
+- Los datos son audio telefónico de 8 kHz de un único marcador: las puntuaciones en otros sistemas o en audio de banda ancha pueden diferir, y los umbrales deberían ajustarse con llamadas propias.
+- La licencia no está declarada en la información disponible: no puede asumirse uso comercial libre sin confirmarlo con el autor.
+- La ventana de evaluación máxima es de 5 s de voz (hasta 8 s para ausencia de voz); no se documenta comportamiento en saludos más largos.
+- No se declara cobertura lingüística ni sesgos por acento o idioma, aunque la dependencia de características acústicas de YAMNet puede variar según la lengua y el canal.
+- La decisión de colgar a una persona es un riesgo de producción relevante: el umbral de máquina exige 0,95 tras 1 s de voz, pero conviene monitorizar la tasa de falsos positivos con llamadas reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kugu/AIAMD
-- Articulo de referencia: https://arxiv.org/abs/2410.08235
-- YAMNet en TensorFlow Hub: https://tfhub.dev/google/yamnet/1
+- Versión recomendada v2.4: https://huggingface.co/kugu/AIAMD/tree/main/v2.4
+- Artículo: https://arxiv.org/abs/2410.08235
+- Referencia de YAMNet en TF Hub: https://tfhub.dev/google/yamnet/1

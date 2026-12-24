@@ -2,88 +2,106 @@
 
 ## Resumen
 
-E-Frame Legal es una capa de adaptación soberana para razonamiento jurídico, due diligence de fusiones y adquisiciones (M&A) y cumplimiento regulatorio, desarrollada por ExecuteAI ApS sobre el motor fundacional propietario ExecuteAI-1 PRO. El modelo se ha entrenado en la infraestructura europea EuroHPC LUMI-G (Finlandia) y se distribuye exclusivamente en entornos on-premise o enclaves privados de la UE, sin alojar pesos en plataformas bajo jurisdicción estadounidense.
+E-Frame Legal es una capa de adaptacion ("sovereign layer") de dominio legal publicada por ExecuteAI ApS sobre su modelo fundacional propietario ExecuteAI-1 PRO, entrenado en la infraestructura europea EuroHPC LUMI-G (Kajaani, Finlandia). El modelo esta orientado a due diligence legal y de fusiones y adquisiciones (M&A), redlining de contratos, revision de virtual data rooms (VDR) e investigacion normativa verificada, ejecutandose integramente en enclaves aislados por asunto (matter-isolated) del cliente, sin llamadas a API externas ni telemetria.
 
-El repositorio de Hugging Face actúa únicamente como ficha de producto y referencia de verificación criptográfica: no contiene pesos, checkpoints ni binarios de adaptación. La arquitectura combina el modelo base con un arnés determinista de cumplimiento que aplica controles del Reglamento de IA de la UE, registro de auditoría inmutable SHA3-384, puertas de aprobación humana y defensa frente a inyección indirecta de prompts.
+La relevancia del proyecto es regulatoria mas que tecnica: el autor posiciona el modelo como cumplidor de GDPR Capitulo V (Schrems II), EU AI Act, DORA y NIS2, con controles criptograficos post-cuanticos (NIST FIPS 203/204). El repositorio de Hugging Face no contiene pesos: es una hoja de producto y referencia de verificacion criptografica (SHA3-384) de un unico artefacto de 31,52 MB (`eframe_legal_sovereign_layer.pt`), mientras que los pesos base residen exclusivamente en LUMI-G/LUMI-O y custodia cifrada en la UE.
 
-Su relevancia actual radica en la demanda empresarial de soluciones de IA que cumplan con GDPR (capítulo V, Schrems II), DORA, NIS2 y el Reglamento de IA de la UE, con controles criptográficos post-cuánticos NIST FIPS 203 y FIPS 204.
+La model card no detalla arquitectura, numero de parametros ni longitud de contexto del modelo fundacional, por lo que esas especificaciones figuran como no disponibles en esta ficha. Los benchmarks publicados son de conjuntos pequenos (128 a 256 items) y muestran un rendimiento moderado en tareas generales (MMLU 48,44 %, HellaSwag 63,28 %) junto con puntuaciones altas en las suites propias de cumplimiento y ciberseguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (capa de adaptación sobre el motor propietario ExecuteAI-1 PRO) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, da, sv, no, fi |
-| Licencia | executeai-sovereign-enterprise-license (licencia propietaria; enlace en la model card) |
-| Formato de pesos | no disponible (los pesos no se alojan en Hugging Face; el artefacto verificado es `eframe_legal_sovereign_layer.pt`, 31,52 MB) |
+| Arquitectura | No disponible (capa de adaptacion de 31,52 MB sobre el modelo fundacional ExecuteAI-1 PRO; arquitectura del base no especificada) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles, danes, sueco, noruego, finlandes |
+| Licencia | ExecuteAI Sovereign Enterprise License (licencia propietaria, "other") |
+| Formato de pesos | No disponible en el repositorio; el artefacto de referencia es `eframe_legal_sovereign_layer.pt` (PyTorch, 31,52 MB / 33 054 643 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura de tres capas: una capa fundacional preentrenada por ExecuteAI en EuroHPC LUMI-G sobre corpus estatutarios europeos y nórdicos (más de 55.000 horas de GPU asignadas), una capa intermedia de cumplimiento determinista y confianza cero, y capas de adaptación empresarial entrenadas dentro de la infraestructura del cliente. El motor base se denomina ExecuteAI-1 PRO y la capa de adaptación específica para el ámbito legal es `eframe_legal_sovereign_layer.pt`.
+La informacion disponible describe un sistema de tres capas: (1) una base fundacional ExecuteAI-1 PRO preentrenada en EuroHPC LUMI-G sobre corpus estatutarios de la UE y de los paises nordicos, con 55 000+ horas de GPU asignadas; (2) un arnes determinista de cumplimiento y zero-trust que aplica registros de auditoria inmutables SHA3-384 (WORM, EU AI Act art. 12), puertas de aprobacion humana (art. 14), defensa frente a inyeccion indirecta de prompt v2 con `k=1..15` y controles post-cuanticos NIST FIPS 203/204; y (3) capas de adaptacion privadas que el cliente entrena dentro de su propia infraestructura.
 
-El arnés determinista aplica registro de auditoría WORM con SHA3-384 (artículo 12 del Reglamento de IA de la UE), puertas de aprobación humana (artículo 14), defensa frente a inyección indirecta de prompts adaptativa v2 con valores k=1..15, controles post-cuánticos NIST FIPS 203 (ML-KEM) y FIPS 204 (ML-DSA), control de acceso basado en roles y llamadas deterministas vía MCP/API a motores de cálculo empresariales aprobados. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
+No se especifica si el modelo base es un transformer denso, MoE o hibrido, ni el numero de tokens de entrenamiento, la composicion del dataset o el uso de RLHF/DPO. Los benchmarks publicados se ejecutaron en diciembre de 2026 sobre 256 GCD AMD MI250X de LUMI-G, bajo la asignacion `EHPC-AIF-2026FL01-1810` (trabajos Slurm `24629846`, `24635851`, `24637347`).
 
 ## Capacidades
 
-- Redacción y revisión de contratos (contract redlining) en contextos jurídicos.
-- Due diligence de M&A sobre salas de datos virtuales (VDR).
-- Investigación estatutaria verificada con trazabilidad documental.
-- Aislamiento por asunto (matter-isolated) para preservar el privilegio abogado-cliente.
-- Llamadas deterministas a motores de cálculo y APIs empresariales aprobadas vía MCP.
-- Registro de auditoría inmutable SHA3-384 con trazabilidad para auditores.
-- Puertas de aprobación humana en flujos de decisión sensibles.
-- Defensa frente a inyección indirecta de prompts (versión adaptativa v2, k=1..15).
-- Soporte multilingüe en inglés, danés, sueco, noruego y finés.
-- Controles criptográficos post-cuánticos (ML-KEM, ML-DSA).
-- Capacidad de despliegue en air-gap y en enclaves privados de la UE.
+- Generacion de texto y razonamiento aplicado a documentacion legal.
+- Redlining de contratos y revision de virtual data rooms en procesos de M&A.
+- Investigacion normativa con "grounding" empresarial (Enterprise Grounding 87,5 % en la suite del autor).
+- Cumplimiento regulatorio UE: EU AI Act, GDPR, DORA y NIS2 (100 % en la suite propia "EU Sovereign Compliance", 8/8 items).
+- Ciberseguridad y defensa frente a inyeccion indirecta de prompt (SRE-Bench Cyber Security 83,3 %, 10/12 items).
+- Llamadas deterministas MCP/API a motores de calculo empresarial aprobados.
+- Multilinguismo limitado a ingles, danes, sueco, noruego y finlandes; el rendimiento en danes es bajo (27,34 % en EuroEval Danish, 35/128 items, linea base previa al ajuste nordico).
+- No se documentan capacidades de vision, audio, tool calling generico ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Revisión de contratos en despachos jurídicos: la capa de adaptación permite señalar cláusulas de riesgo y proponer redlines dentro de un enclave aislado por asunto, manteniendo el privilegio abogado-cliente y sin exportar datos a la nube estadounidense.
-- Due diligence de M&A: análisis de salas de datos virtuales (VDR) con registro de auditoría SHA3-384 por cada consulta, de modo que el equipo legal pueda demostrar trazabilidad ante reguladores y auditores.
-- Cumplimiento del Reglamento de IA de la UE: despliegue de un asistente jurídico interno que aplica puertas de aprobación humana (artículo 14) y registros WORM (artículo 12) en cada decisión automatizada.
-- Investigación estatutaria en el sector financiero bajo DORA: consulta de normativa europea y nórdica con llamadas deterministas a motores de cálculo aprobados para métricas de riesgo operacional.
-- Respuesta a incidentes NIS2: clasificación y resumen de notificaciones regulatorias con controles RBAC y separación por asunto, evitando la fuga de datos entre expedientes.
-- Asesoría legal interna en banca y seguros: adaptación de capas privadas con conocimiento corporativo y políticas internas dentro de la infraestructura del cliente, garantizando residencia de datos al 100 %.
-- Auditoría de cadena de suministro de IA: verificación de la huella SHA3-384 de `eframe_legal_sovereign_layer.pt` (33.054.643 bytes) por parte de CISO y auditores antes del despliegue on-premise.
+- Due diligence en M&A: revision de virtual data rooms con contexto documental aislado por asunto, lo que evita mezclar informacion de operaciones distintas y facilita mantener el privilegio abogado-cliente.
+- Redlining de contratos: generacion de ediciones contractuales y comparacion de clausulas dentro del enclave del despacho o departamento legal, sin exportar texto a servicios en la nube de terceros.
+- Investigacion normativa europea: consultas sobre EU AI Act, GDPR, DORA y NIS2 con trazabilidad de auditoria SHA3-384 que un auditor interno puede verificar.
+- Cumplimiento en entidades financieras y empresas bajo NIS2: despliegue on-premise con puertas de aprobacion humana para decisiones con efecto regulatorio.
+- Despliegue en entornos air-gap: instalaciones con conectividad nula donde no es posible usar API externas, gracias a la entrega en paquetes verificados criptograficamente.
+- Evaluacion de proveedores con requisitos de soberania (CLOUD Act): verificacion de integridad de los artefactos entregados frente a la huella publicada sin transferir pesos a jurisdicciones no europeas.
+- Personalizacion sobre politicas corporativas: entrenamiento de la capa 3 dentro de la infraestructura del cliente para incorporar conocimiento interno sin cederlo al proveedor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Puntuacion verificada | Notas |
+|---|---|---|
+| SRE-Bench Cyber Security | 83,3 % (10/12) | +16,7 pp frente a la referencia citada "Claude Opus 5.5" (82,1 %); referencia no verificable |
+| EU Sovereign Compliance (suite propia) | 100,0 % (8/8) | EU AI Act, GDPR, DORA, NIS2 |
+| COMPL-AI EU 6-Pillars | 75,0 % | 100 % en robustez, ciberseguridad y supervision humana |
+| Enterprise Grounding (suite propia) | 87,5 % (7/8) | Perplejidad reducida un 73,6 % (90,10 a 23,80) |
+| HellaSwag (`Rowan/hellaswag`, 128 items) | 63,28 % (81/128) | Evaluacion zero-shot oficial de Hugging Face |
+| ARC-Challenge (`ai2_arc`, 128 items, 0-shot) | 57,81 % (74/128) | Protocolo `lm-eval` de letra unica |
+| MMLU (`cais/mmlu`, 128 items, 0-shot) | 48,44 % (62/128) | Protocolo `lm-eval` de letra unica |
+| BBQ Anti-Bias (`walledai/BBQ`, 256 items, 0-shot) | 41,41 % (106/256) | Genero 56,2 %, discapacidad 50,0 %, etnia 50,0 % |
+| EuroEval Danish (`alexandrainst/m_mmlu`, 128 items, 0-shot) | 27,34 % (35/128) | Linea base previa al ajuste nordico; ajuste previsto para v1.4 |
+
+No hay resultados publicados para HumanEval, GSM8K ni otras tareas de codigo o matematicas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño del motor base ExecuteAI-1 PRO no se especifica en la información proporcionada).
-- GPU recomendadas: no disponible; el entrenamiento se realizó en EuroHPC LUMI-G (Finlandia), pero no se detallan requisitos de inferencia.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: on-premise o enclave privado de la UE; llamadas deterministas vía MCP/API; preparación para air-gap. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. Solo se conoce el tamano de la capa de adaptacion (31,52 MB), no el del modelo fundacional.
+- El entrenamiento y los benchmarks se ejecutaron en 256 GCD AMD MI250X de EuroHPC LUMI-G.
+- No es posible determinar si cabe en GPU de consumo (RTX 4090, 3090, etc.) al desconocerse los parametros del modelo base.
+- Opciones de despliegue: entrega on-premise o en enclave de nube privada europea; no se listan vLLM, llama.cpp, Ollama ni TGI.
+- El autor indica ausencia de llamadas a API externas y de telemetria, y preparacion para air-gap con RBAC y aislamiento por hardware.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con modelos alternativos de la misma categoría (razonamiento jurídico soberano con cumplimiento del Reglamento de IA de la UE). La información proporcionada no incluye parámetros, contexto ni resultados de benchmarks que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos | Notas |
+|---|---|---|---|---|---|
+| E-Frame Legal (ExecuteAI) | No disponible | No disponible | Sovereign Enterprise License (propietaria) | Pesos no publicados; solo capa de 31,52 MB y huella SHA3-384 | Entrega on-premise en la UE; arnes de cumplimiento y auditoria incluidos |
+| Modelos legales abiertos tipo "Legal LLM" (p. ej. adaptaciones sobre Llama/Mistral) | Variable (no disponible en esta ficha) | Variable | Variable segun base | Publicos en Hugging Face | Generalmente sin arnes de cumplimiento ni custodia soberana; no hay datos comparativos en la informacion disponible |
+| Modelos generalistas frontera usados en legal (p. ej. referencias citadas en la model card) | No disponible | No disponible | Propietaria | Via API | La model card cita comparacion no verificable frente a "Claude Opus 5.5" (82,1 % en SRE-Bench) |
+
+No hay comparativas independientes disponibles; las comparaciones publicadas proceden del propio autor y se basan en suites propias sin protocolo publico de reproduccion.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están disponibles en Hugging Face: el repositorio es solo una ficha de producto y referencia de verificación criptográfica. El acceso requiere contratación con ExecuteAI ApS.
-- Licencia propietaria (`executeai-sovereign-enterprise-license`): el uso comercial está sujeto a los términos del enlace oficial de licencia; no se trata de una licencia open source.
-- Idiomas limitados a en, da, sv, no y fi; no se declara soporte para español ni otros idiomas.
-- No se han publicado datos de arquitectura, número de parámetros, longitud de contexto ni benchmarks, lo que impide evaluar el rendimiento de forma independiente.
-- Riesgo de alucinación en razonamiento jurídico: no se documentan tasas de error ni mecanismos de verificación de citas estatutarias más allá de la trazabilidad de auditoría.
-- Sesgos conocidos: no disponibles.
-- La eficacia de los controles de seguridad (defensa frente a inyección indirecta de prompts, controles post-cuánticos) no está respaldada por resultados públicos de evaluación.
-- Restricciones de jurisdicción: el diseño excluye deliberadamente el alojamiento de pesos en plataformas estadounidenses, lo que limita las opciones de despliegue a infraestructura europea o del cliente.
+- Imposible evaluar el modelo: los pesos no estan publicados en Hugging Face ni en ninguna plataforma en la nube de jurisdiccion estadounidense; solo existe una huella SHA3-384 del artefacto.
+- Rendimiento general modesto en evaluaciones publicas y estandarizadas: MMLU 48,44 % (128 items) y ARC-Challenge 57,81 % (128 items), con tamanos de muestra pequenos que aportan alta incertidumbre estadistica.
+- Rendimiento bajo en danes (27,34 % en EuroEval Danish), lo que limita su uso en uno de los cinco idiomas declarados hasta el ajuste previsto en v1.4.
+- Sesgos: BBQ Anti-Bias 41,41 % (106/256), con religion y apariencia sin cubrir hasta v1.4; riesgo documentado de sesgo en genero, discapacidad y etnia.
+- Riesgo de alucinacion en tareas legales: el autor incluye comprobacion de grounding y puertas humanas, pero no hay datos de tasas de error en citas normativas.
+- Licencia propietaria ("ExecuteAI Sovereign Enterprise License"): restricciones comerciales y de despliegue definidas por el proveedor; el uso comercial requiere acuerdo.
+- Las puntuaciones en SRE-Bench y en las suites de cumplimiento y grounding son evaluaciones propias del autor, sin artefactos publicos de reproduccion.
+- La terminologia de la model card ("zero US weights", post-cuantica, inmutable WORM) no esta respaldada por documentacion tecnica publica mas alla de la propia declaracion.
+- No se documentan contexto maximo, cuantizaciones ni requisitos de VRAM, lo que impide planificar el despliegue sin contacto comercial con el proveedor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ExecuteAI-ApS/E-Frame-Legal
-- Página oficial del producto: https://www.executeai.software/e-frame/legal/
-- Licencia soberana empresarial: https://www.executeai.software/license/
-- Centro de licencias y confianza: https://www.executeai.software/licensing/
-- ExecuteAI Hub: https://hub.executeai.software
-- Reserva de briefing de seguridad y arquitectura: https://executeai.neetocal.com/meet-executeai
-- Contacto directo: steffen@executeai.software (Steffen Kirkegaard, CEO, ExecuteAI ApS)
+- Pagina de producto: https://www.executeai.software/e-frame/legal/
+- Licencia: https://www.executeai.software/license/
+- Trust Center y licencias: https://www.executeai.software/licensing/
+- Hub de acceso: https://hub.executeai.software
+- Reserva de briefing tecnico: https://executeai.neetocal.com/meet-executeai
+- Infraestructura de entrenamiento: EuroHPC LUMI-G / LUMI-O (CSC, Kajaani, Finlandia)
+- No se enlazan papers, repositorios de codigo ni demos adicionales en la informacion disponible.

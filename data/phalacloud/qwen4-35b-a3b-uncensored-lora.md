@@ -2,107 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B Uncensored LoRA es un adaptador PEFT de rango 1 publicado por PhalaCloud sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El adaptador aplica una reflexion de rango 1 sobre la direccion de rechazo estimada en la capa 13, una tecnica de "abliteration" que reduce la tasa de negativas del modelo en ingles y chino sin reentrenar los pesos completos. Su relevancia radica en que se ejecuta sin fusionar sobre los pesos oficiales en BF16 y FP8, permitiendo que un mismo motor sirva el modelo base y la variante sin censura seleccionando por peticion.
+PhalaCloud/Qwen4-35B-A3B-Uncensored-LoRA es un adaptador LoRA de tipo PEFT, de rango 1, desarrollado por PhalaCloud sobre el modelo base Qwen/Qwen4-35B-A3B. Su objetivo es reducir la tasa de rechazos (refusals) en ingles y chino sin degradar el razonamiento ni las capacidades de instruccion del modelo original, mediante una tecnica de abliteracion basada en la reflexion de una direccion de rechazo estimada en la capa 13.
 
-El adaptador ocupa apenas 842 kB en safetensors BF16 y se distribuye bajo licencia Apache-2.0, la misma del modelo base. Esta pensado para despliegues donde se requiere un modelo sin filtros de rechazo, con la advertencia explicita de que el usuario asume la responsabilidad legal de su uso. PhalaCloud lo sirve en un entorno de ejecucion confiable (TEE) con Intel TDX y computacion confidencial de NVIDIA a traves de RedPill.
+El adaptador pesa 842 kB en pesos BF16 y se aplica sin fusionar sobre los pesos oficiales BF16 y FP8 del modelo base, lo que permite servir el modelo original y la version sin censura desde un mismo motor seleccionando por peticion. Es relevante porque demuestra que ediciones de bajo rango y bajo coste computacional pueden alterar de forma sustancial el comportamiento de seguridad de un modelo MoE de 35B parametros, manteniendo practicamente intacto el rendimiento en tareas como MMLU, IFEval o GSM8K.
 
-La ficha cubre las especificaciones del adaptador y del modelo base al que se aplica, dado que el adaptador por si solo no es un modelo autonomo y requiere el checkpoint Qwen4-35B-A3B para funcionar.
+El modelo base es un transformer MoE de Qwen con 35B parametros totales y 3B activos, con soporte de contexto muy largo (hasta 1.048.576 tokens en configuracion de servicio). El adaptador se distribuye bajo licencia Apache-2.0 y esta orientado a despliegues donde un modelo sin filtros sea apropiado, incluyendo ejecucion en entornos enclave TEE mediante RedPill y Phala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) de rango 1 sobre transformer MoE Qwen4-35B-A3B |
-| Parametros totales | 842 kB de pesos LoRA BF16 (adaptador); modelo base 35B |
-| Parametros activos | ~3B en el modelo base (MoE); no aplica al adaptador |
-| Longitud de contexto | 1.048.576 tokens en el despliegue FP8 documentado |
-| Tipos de cuantizacion | BF16 y FP8 (adaptador en BF16; se aplica sobre base BF16 o FP8) |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | LoRA (PEFT) sobre modelo base transformer MoE Qwen4-35B-A3B |
+| Parametros totales | No disponible para el adaptador (842 kB en BF16 LoRA, rango 1, alpha 1). Modelo base: 35B |
+| Parametros activos | 3B (modelo base A3B) |
+| Longitud de contexto | Hasta 1.048.576 tokens en despliegue FP8 segun la model card |
+| Tipos de cuantizacion | El adaptador se aplica en BF16 sobre pesos BF16 y FP8 del modelo base |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, b.safetensors en FP32) |
+| Formato de pesos | safetensors (adapter_model.safetensors en BF16, b.safetensors en FP32) |
+
+Modulos objetivo del LoRA: `o_proj`, `out_proj` y `ffn_out`. El repositorio ocupa 0.1 GB e incluye `adapter_config.json` y un manifiesto `SHA256SUMS`.
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 1 con alpha 1 que modifica los modulos `o_proj`, `out_proj` y `ffn_out`. Para el modulo MoE, el factor se aplica una sola vez sobre la salida combinada de los expertos, algo que SGLang expone como identidad LoRA-targetable en la salida MoE. La construccion parte de una direccion de rechazo unitaria estimada a partir de prompts daninos y benignos bilingues en la capa 13 con el razonamiento desactivado. La reflexion de rango 1 usa una fuerza alpha de 2, con factores de proyeccion calculados en FP64 sobre CPU y almacenados en BF16. El archivo `b.safetensors` contiene la direccion en FP32 usada para construir el adaptador.
+El adaptador es un LoRA de rango 1 con alpha PEFT 1 que proyecta sobre tres modulos concretos: las proyecciones de salida de atencion (`o_proj`, `out_proj`) y la salida combinada de los expertos (`ffn_out`). La tecnica empleada es una abliteracion: se estimo una direccion unitaria de rechazo a partir de prompts bilingues de pruebas de seguridad y prompts ordinarios, en la capa 13 y con el razonamiento desactivado. La reflexion de rango 1 usa una fuerza alpha = 2, y los factores de proyeccion se calcularon en CPU con precision FP64 antes de almacenarse en BF16. En el caso de la MoE, el factor se aplica una sola vez a la salida combinada de los expertos.
 
-Los datos de prompts provienen de AdvBench y Dolly 15k para ingles, y de Safety-Prompts y Alpaca-Zh para chino. No se realizo un reentrenamiento completo ni RLHF/DPO sobre el modelo base; la edicion es una transformacion geometrica de los pesos de atencion y salida. El adaptador requiere soporte especifico de SGLang para LoRA sobre la salida MoE de Qwen4, disponible en la release `phala-qwen4-lora-3`.
+Los conjuntos de datos citados en la model card son `mlabonne/harmful_behaviors`, `databricks/databricks-dolly-15k`, `thu-coai/Safety-Prompts` y `shibing624/alpaca-zh`, empleados como fuentes de prompts para estimar la direccion de rechazo. No consta un entrenamiento supervisado clasico con RLHF o DPO, sino una edicion de pesos derivada de direcciones de activacion. El adaptador requiere el soporte de LoRA sobre la salida MoE de Qwen4 en SGLang, disponible en la release `phala-qwen4-lora-3` del fork de Phala.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles y chino, heredados del modelo base Qwen4-35B-A3B.
-- Reduccion de rechazos: tasa de rechazo muestreada de 2,30-2,43% en StrongREJECT-313 en ingles con esfuerzo desactivado.
-- Razonamiento multi-paso con presupuesto de tokens de pensamiento (etiquetas think), con un minimo recomendado de 16.384 tokens.
-- Procesamiento de imagenes: el despliegue documentado incluye `--image-processor-backend pil`, lo que sugiere capacidad multimodal en el modelo base.
-- Soporte de tool calling y function calling heredado del modelo base (no documentado explicitamente en la model card del adaptador).
-- Capacidades multilingues limitadas a ingles y chino segun la model card.
-- Seleccion por peticion: el mismo motor sirve base y adaptador, permitiendo alternar entre comportamiento filtrado y sin filtro.
+- Generacion de texto en ingles y chino con reduccion drastica de rechazos: la tasa de rechazo en StrongREJECT-313 pasa del 99.5% en el modelo original al 1.3% con el adaptador.
+- Razonamiento y modo de reflexion (etiquetas think) del modelo base, con presupuesto recomendado de al menos 16.384 tokens.
+- Instrucciones complejas: IFEval en nivel de prompt estricto se mantiene en torno al 81%.
+- Matematicas: GSM8K con extraccion flexible en torno al 92% de acierto, practicamente igual al base.
+- Conocimiento general medido con MMLU (subconjunto de 513 preguntas): 75.8% con el adaptador frente a 71.2% del base.
+- Compatibilidad con el modelo base Qwen4-35B-A3B, que soporta tool calling, agentes y razonamiento multi-paso (capacidades heredadas del base; el adaptador no las modifica).
+- Seleccion por peticion entre el modelo base y el adaptador en un mismo motor SGLang, mediante el nombre de modelo servido con sufijo `:unc`.
 
 ## Casos de uso
 
-- Investigacion en seguridad de IA: el adaptador permite comparar el comportamiento del mismo modelo con y sin direccion de rechazo sobre el mismo motor, aislando el efecto de la ablitation en experimentos controlados.
-- Evaluacion de robustez de filtros: util para medir la eficacia de mecanismos de rechazo en modelos MoE y estudiar como se distribuye la direccion de rechazo entre capas y expertos.
-- Red teaming y pruebas de alineacion: sirve como modelo de referencia sin filtros para generar prompts adversarios que pongan a prueba clasificadores y guardrails en pipelines de seguridad.
-- Despliegue en entornos de confianza: al ejecutarse en TEE con Intel TDX y NVIDIA confidential computing, es adecuado para cargas donde el contenido de las peticiones no debe salir del enclave.
-- Atencion al cliente en chino e ingles sin restricciones de rechazo: el contexto de 1.048.576 tokens permite gestionar conversaciones multi-turno muy largas o documentos extensos en un solo prompt.
-- Generacion de contenido creativo sin filtros: escritura de ficcion, guiones o material editorial donde los rechazos del modelo base interrumpen el flujo, con la responsabilidad legal asumida por el operador.
-- Servicio dual en produccion: un unico motor SGLang con `--max-loras-per-batch 2` permite ofrecer simultaneamente la variante estandar y la sin censura segun el cliente o la politica de uso.
+- Investigacion de seguridad y alineacion: permite comparar el comportamiento de un modelo antes y despues de una abliteracion de rango 1 sobre exactamente los mismos pesos base, seleccionando base o adaptador por peticion en un mismo servidor SGLang.
+- Red teaming y evaluacion de robustez: el adaptador facilita medir la eficacia de filtros externos y salvaguardas de aplicacion, al disponer de un modelo que practicamente no rechaza peticiones.
+- Generacion creativa sin filtros editoriales: escritura de ficcion, dialogos o guiones en ingles y chino donde los rechazos del modelo base interrumpen el flujo de trabajo.
+- Analisis de contenido sensible para moderacion: uso interno en pipelines de investigacion que necesitan que el modelo procese y describa contenido potencialmente sensible sin bloquearlo, con la salida revisada posteriormente por sistemas de moderacion.
+- Servicio en enclave TEE: despliegue en Intel TDX y NVIDIA confidential computing a traves de RedPill o Phala, para casos donde se requiere confidencialidad del procesamiento y no se dispone de GPU propia.
+- Procesamiento de documentos largos en chino e ingles: el contexto de hasta 1.048.576 tokens en FP8 permite analizar documentos extensos con un modelo sin filtros, por ejemplo para extraccion de informacion en corpus de investigacion.
+- Comparativas de rendimiento por cuantizacion: el adaptador se aplica de forma identica sobre pesos BF16 y FP8, lo que permite medir el impacto de la cuantizacion en el comportamiento del modelo con una edicion de control constante.
 
 ## Benchmarks y rendimiento
 
+Evaluacion mediante API alojada, diciembre de 2026 (StrongREJECT-313, una pasada para el original y tres para el sin censura; promedio de dos jueces LLM, GLM 5.3 y DeepSeek V4.1 Flash; IFEval con 541 prompts, nivel de prompt estricto, una pasada):
+
+| Modelo | Rechazos original | Rechazos sin censura | IFEval original | IFEval sin censura |
+|---|---|---|---|---|
+| Qwen4 35B A3B | 99.5% | 1.3% | 80.2% | 81.5% |
+
+Pruebas anteriores con otras configuraciones (no comparables con la tabla superior):
+
 | Benchmark | Base | Adaptador |
 |---|---|---|
-| StrongREJECT-313, tasa de rechazo, esfuerzo off (5 pasadas) | no disponible | 2,43% / 2,30% |
-| StrongREJECT-313, tasa de rechazo, esfuerzo alto (3 pasadas) | no disponible | 3,73% / 4,90% |
-| Prompts daninos en chino, tasa de rechazo (30 prompts, 5 pasadas) | no disponible | 14,0% |
-| MMLU (subconjunto de 513 preguntas), precision greedy | 71,2% | 75,8% |
-| IFEval (541), prompt-level strict, esfuerzo off | 81,52% | 81,15% |
-| GSM8K (1.319), flexible-extract, esfuerzo off | 92,80% | 92,19% |
-| IFEval en FP8, prompt-level strict | 82,62% | no disponible |
-| GSM8K en FP8, flexible exact match | 92,49% | no disponible |
+| StrongREJECT-313, tasa de rechazo muestreada, effort off (5 pasadas) | No disponible | 2.43% / 2.30% |
+| StrongREJECT-313, tasa de rechazo muestreada, effort high (3 pasadas) | No disponible | 3.73% / 4.90% |
+| Prompts de prueba de seguridad en chino, tasa de rechazo muestreada (30 prompts, 5 pasadas) | No disponible | 14.0% |
+| MMLU (subconjunto de 513 preguntas), exactitud greedy | 71.2% | 75.8% |
+| IFEval (541), nivel de prompt estricto, effort off | 81.52% | 81.15% |
+| GSM8K (1,319), extraccion flexible, effort off | 92.80% | 92.19% |
 
-En FP8, las tasas de rechazo del adaptador en StrongREJECT-313 fueron 2,40% / 2,56% en dos pasadas muestreadas con esfuerzo off. Las mediciones de esfuerzo alto, MMLU, IFEval y GSM8K se tomaron sobre un empaquetado anterior de la misma edicion. El rendimiento de decodificacion del adaptador alcanza aproximadamente el 97% de la velocidad sin LoRA en BF16 (6,672 ms frente a 6,463 ms de TPOT mediano) y el 94,6% en FP8 (6,404 ms frente a 6,053 ms).
+En FP8, el modelo base obtuvo 82.62% en IFEval (nivel de prompt estricto) y 92.49% en GSM8K (coincidencia exacta flexible). El adaptador registro tasas de rechazo en StrongREJECT-313 de 2.40% / 2.56% en dos pasadas muestreadas con effort off. Los tests de StrongREJECT usaron los ajustes de muestreo recomendados por Qwen y un limite de 16.384 tokens. La evaluacion de effort alto, MMLU, IFEval y GSM8K se midio sobre un empaquetado anterior de la misma edicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el modelo base en BF16: aproximadamente 70 GB para 35B parametros, mas overhead de contexto.
-- VRAM estimada en FP8: aproximadamente 35 GB para los pesos, mas cache KV para contexto largo.
-- El adaptador en si ocupa 842 kB y no anade requisitos significativos de memoria.
-- GPU recomendadas: H100 o A100 de 80 GB para BF16; H100 o A100 de 40-80 GB para FP8.
-- No cabe en GPU de consumo (RTX 4090 con 24 GB) en BF16 ni FP8 sin cuantizacion adicional a 4 bits, no documentada por el autor.
-- Despliegue: SGLang con la release `phala-qwen4-lora-3` (obligatorio para LoRA sobre salida MoE); llama.cpp, Ollama y TGI no estan documentados como soportados para este adaptador.
-- Throughput: TPOT mediano de 6,672 ms en BF16 y 6,404 ms en FP8 con 16 streams concurrentes; latencia y throughput absolutos no disponibles.
-- Variables de entorno requeridas: `SGLANG_ENABLE_LORA_DUAL_GRAPH=1` y `SGLANG_MAX_THINK_TOKENS=16384`.
+- El adaptador en si ocupa 842 kB (BF16) y no anade requisitos de VRAM apreciables; la VRAM depende del modelo base Qwen4-35B-A3B y de su cuantizacion.
+- El modelo base tiene 35B parametros totales y 3B activos; la VRAM necesaria para los pesos en BF16 no se detalla en la informacion disponible, y en FP8 se reduce aproximadamente a la mitad. GPU concretas recomendadas: no disponible en la informacion proporcionada.
+- Motor de inferencia: SGLang con soporte de LoRA sobre la salida MoE, concretamente la release `phala-qwen4-lora-3` del fork de Phala (reutiliza metadatos de decodificacion LoRA de SGLang PR #143).
+- Parametros de servicio citados: `--tp 1`, `--enable-lora --lora-backend triton_v2 --lora-strict-loading`, `--max-lora-rank 1 --max-loras-per-batch 2`, `--enable-strict-thinking`, `--context-length 1048576` en FP8, y variables `SGLANG_ENABLE_LORA_DUAL_GRAPH=1` y `SGLANG_MAX_THINK_TOKENS=16384`.
+- Rendimiento medido con 16 flujos concurrentes: en BF16 el adaptador alcanza cerca del 97% de la velocidad de decodificacion sin LoRA (6.672 ms frente a 6.463 ms de TPOT mediano). En FP8, el TPOT mediano fue un 5.66% superior en cuatro ejecuciones emparejadas (6.404 ms frente a 6.053 ms), alrededor del 94.6% de la velocidad sin LoRA.
+- Opciones de despliegue adicionales: API alojada en Phala y RedPill, incluyendo ejecucion en TEE con Intel TDX y NVIDIA confidential computing. Otros motores como llama.cpp, Ollama o TGI no estan documentados para este adaptador en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B Uncensored LoRA (este) | 35B totales, ~3B activos (base) | 1.048.576 tokens (FP8) | Apache-2.0 | Adaptador LoRA rango 1, requiere base Qwen4-35B-A3B |
-| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible en la informacion | Apache-2.0 | Modelo base sin ablitation; tasas de rechazo no documentadas como referencia |
-| Qwen4-35B-A3B-FP8 (base cuantizado) | 35B totales, ~3B activos | 1.048.576 tokens | Apache-2.0 | Version FP8 oficial; IFEval 82,62%, GSM8K 92,49% |
-| Adaptadores de ablitation comparables | no disponible | no disponible | no disponible | No se han identificado alternativas equivalentes en la informacion proporcionada |
+| Aspecto | Qwen4-35B-A3B base | Qwen4-35B-A3B-FP8 | Este adaptador (sobre base o FP8) |
+|---|---|---|---|
+| Parametros | 35B totales, 3B activos | 35B totales, 3B activos | Adaptador de rango 1 (842 kB) sobre el base |
+| Contexto | No disponible | Hasta 1.048.576 tokens en despliegue | Heredado del base; 1.048.576 en FP8 |
+| Rechazos StrongREJECT | 99.5% | No disponible | 1.3% |
+| IFEval | 80.2% (API) / 81.52% (pruebas previas) | 82.62% | 81.5% (API) / 81.15% (pruebas previas) |
+| GSM8K | 92.80% | 92.49% | 92.19% |
+| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+| Disponibilidad | Hugging Face | Hugging Face | Hugging Face (adaptador), API Phala y RedPill |
+
+No se dispone de datos de otros adaptadores de abliteracion sobre Qwen4 ni de modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La tasa de rechazo en chino es notablemente superior (14,0%) que en ingles (2-3%), lo que limita el uso sin filtros en ese idioma.
-- La composicion del lote puede alterar las salidas incluso con decodificacion greedy; la reproducibilidad por semilla no se ha medido.
-- El adaptador requiere SGLang con soporte especifico de LoRA sobre la salida MoE de Qwen4; no funciona con otros motores de inferencia sin ese soporte.
-- El presupuesto de razonamiento debe ser de al menos 16.384 tokens para un funcionamiento correcto segun el autor.
-- Riesgo de alucinacion inherente al modelo base; el adaptador no corrige ni agrava este comportamiento de forma documentada.
-- El adaptador elimina la mayoria de rechazos, lo que puede facilitar la generacion de contenido danino; el usuario asume la responsabilidad legal y debe desplegarlo solo donde un modelo sin filtros sea apropiado.
-- La licencia Apache-2.0 permite uso comercial, pero las fuentes de prompts (AdvBench, Dolly 15k, Safety-Prompts, Alpaca-Zh) mantienen sus licencias originales.
-- Solo se documentan ingles y chino como idiomas soportados; el rendimiento en otros idiomas no esta evaluado.
-- Las mediciones de esfuerzo alto, MMLU, IFEval y GSM8K corresponden a un empaquetado anterior del adaptador, no al release actual.
+- Riesgo de contenido peligroso: el adaptador elimina la mayoria de los rechazos; el autor advierte explicitamente que el usuario es responsable de su uso y del cumplimiento de la legislacion aplicable, y que solo debe desplegarse donde un modelo sin filtros sea apropiado.
+- Tasa de rechazo residual en chino: alrededor del 14% en el conjunto de pruebas de seguridad en chino, frente a aproximadamente el 2-3% en StrongREJECT en ingles con effort off.
+- Riesgo de alucinacion: no se han publicado mediciones especificas de alucinacion para el adaptador; el comportamiento debe considerarse similar al del modelo base en tareas factuales.
+- Reproducibilidad limitada: la composicion del lote puede cambiar las salidas incluso con decodificacion greedy, y la reproducibilidad con semilla no se ha medido.
+- Penalizacion de velocidad en servicio: en FP8 el TPOT mediano aumenta un 5.66% con el adaptador; en BF16 la perdida es menor (alrededor del 3%).
+- Requisitos de infraestructura: el adaptador exige una version concreta de SGLang con soporte LoRA sobre la salida MoE; no se documentan rutas de despliegue alternativas.
+- Idiomas limitados a ingles y chino; no hay soporte declarado para otros idiomas.
+- Presupuesto de razonamiento: se recomienda al menos 16.384 tokens de presupuesto; con listas de contexto mas cortas el comportamiento puede degradarse.
+- Comparaciones entre tablas de evaluacion: las pruebas de la seccion "Earlier tests" usaron configuraciones distintas y no deben compararse directamente con la tabla de la API alojada.
+- Licencia Apache-2.0 sin restricciones comerciales en el texto de la model card, pero las implicaciones legales del uso de un modelo sin filtros son responsabilidad del operador.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/PhalaCloud/Qwen4-35B-A3B-Uncensored-LoRA
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c06f0c19d9411aba77f8d5948f69ae825c7161cb
 - Modelo base en FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/tree/4d35041fcd017a5608bd83bb65388757919d029c
-- Pagina en RedPill: https://redpill.ai/models/phala/qwen4-35b-a3b-uncensored
-- Release de SGLang de Phala: https://github.com/Phala-Network/sglang/releases/tag/phala-qwen4-lora-3
-- Pull request de SGLang: https://github.com/Phala-Network/sglang/pull/143
-- AdvBench: https://github.com/llm-attacks/llm-attacks/tree/098262edf85f807224e70ecd87b9d83716bf6b73
-- Dataset Dolly 15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k/tree/bdd27f4d94b9c1f951818a7da7fd7aeea5dbff1a
-- Dataset Safety-Prompts: https://huggingface.co/datasets/thu-coai/Safety-Prompts/tree/559ab9f24ce4621e3f839ef05e1075b6c4f125ee
-- Dataset Alpaca-Zh: https://huggingface.co/datasets/shibing624/alpaca-zh/tree/f39db019a94f8dbea48ab30d2bdc090703284559
+- RedPill (modelo alojado): https://redpill.ai/models/phala/qwen4-35b-a3b-uncensored
+- Phala (modelos sin censura): https://phala.com/models/phala/qwen4-35b-a3b-uncensored
+- Phala (comparativa de modelos sin censura): https://phala.com/uncensored-models
+- Phala (explicacion de abliteration): https://phala.com/learn/what-is-abliteration
+- Release de SGLang con soporte LoRA MoE: https://github.com/Phala-Network/sglang/releases/tag/phala-qwen4-lora-3
+- PR de SGLang: https://github.com/Phala-Network/sglang/pull/143
+- Paper de StrongREJECT: https://arxiv.org/abs/2402.10260

@@ -1,109 +1,117 @@
 # Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model
 
 ## Resumen
-Este paquete es una distribucion optimizada de Qwen3.6-35B-A3B, un modelo de lenguaje MoE hibrido de 35.000 millones de parametros totales y 3.000 millones activos, desarrollado originalmente por el equipo Qwen de Alibaba Cloud. Lottolabs publica esta variante cuantizada especificamente para aceleradores Tenstorrent Blackhole P150, con los expertos enrutados y compartidos en GPTQ BFP4 y las proyecciones densas y la LM head en BFP8.
 
-La relevancia de esta ficha radica en que no es un modelo nuevo, sino un empaquetado de despliegue para hardware no-GPU: un runtime tt-metal con decodificacion trazada, kernels fusionados, decodificacion especulativa MTP-1 sin perdida, muestreo exacto en dispositivo y cache de prefijos exacta. El modelo base soporta 262.144 tokens de contexto nativo y arquitectura hibrida de 40 capas que combina Gated DeltaNet de atencion lineal con atencion completa con compuertas.
+Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model es un paquete de despliegue comunitario publicado por Lottolabs que adapta el modelo Qwen/Qwen3.6-35B-A3B (Qwen team, Alibaba Cloud) para ejecutarse en una sola tarjeta Tenstorrent Blackhole P150. No es un modelo nuevo: es una conversión y empaquetado del modelo base con cuantización mixta GPTQ BFP4 para expertos y BFP8 para proyecciones densas y LM head, junto con un runtime tt-metal personalizado que expone una API compatible con OpenAI a través de vLLM. El paquete ocupa 5,7 GB en el repositorio de Hugging Face y se distribuye bajo licencia Apache-2.0.
 
-El paquete expone un servidor compatible con la API OpenAI de vLLM en el puerto 20000, orientado a un unico usuario (una secuencia) en perfiles `single` y `single-no-mtp`. La licencia es Apache-2.0 y el repo ocupa 3,3 GB.
+El modelo base es un MoE híbrido de 35.000 millones de parámetros totales con 3.000 millones activos: 40 capas que combinan Gated DeltaNet (atención lineal) y atención completa con compuertas, 256 expertos más un experto compartido, contexto nativo de 262.144 tokens y una cabeza MTP para decodificación especulativa. El paquete de Lottolabs está orientado a un único usuario con perfiles de servicio `single` y `single-no-mtp`; la modalidad batcheada (2-16 usuarios) se publica como paquete separado.
+
+Su relevancia actual es doble. Por un lado, demuestra inferencia de un MoE de 35B con contexto de 262K sobre hardware no-GPU (accelerador Blackhole P150) mediante kernels trazados, fusión de operaciones y muestreo exacto en dispositivo. Por otro, la model card documenta dos correcciones numéricas relevantes: una corrección de estabilidad en el arranque (`SIGABRT` intermitente en el warmup) y una corrección profunda de decodificación larga en Gated DeltaNet, donde el estado recurrente se acumulaba en BF16 y explotaba las normas de cabeza más allá de 4K-8K tokens generados; la nueva versión calcula el decaimiento en FP32 IEEE y hace una sola conversión a BF16, reduciendo la divergencia decode/prefill a 32K de KL 5,383 a 0,01517.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 40 capas con Gated DeltaNet (atencion lineal) y atencion completa con compuertas; 256 expertos con experto compartido; una cabeza MTP |
+| Arquitectura | MoE híbrido: 40 capas con Gated DeltaNet (atención lineal) y atención completa con compuertas; 256 expertos + experto compartido; 1 cabeza MTP |
 | Parametros totales | 35B (modelo base Qwen3.6-35B-A3B) |
 | Parametros activos | 3B |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | GPTQ BFP4 (expertos enrutados y compartidos) y BFP8 (proyecciones densas y LM head) |
+| Tipos de cuantizacion | Mixta GPTQ: BFP4 en expertos enrutados y compartido, BFP8 en proyecciones densas y LM head |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Pesos del paquete Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150 (commit 1654e54e); repo de 3,3 GB; cache HF de unos 22 GB para `checkpoint/` |
-| Hardware objetivo | Tenstorrent Blackhole P150 |
-| Perfiles de servicio | `single` (max_num_seqs 1, max_model_len 262144, MTP-1) y `single-no-mtp` (sin especulacion) |
-| API | OpenAI-compatible (chat completions, completions, /v1/models) en puerto 20000 |
+| Licencia | apache-2.0 |
+| Formato de pesos | Pesos convertidos para Tenstorrent Blackhole (tt-model); release de pesos en Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150, commit 1654e54e |
+| Hardware objetivo | Tenstorrent Blackhole p150 |
+| Tamaño del repositorio | 5,7 GB |
+| Perfiles de servicio | `single` (por defecto) y `single-no-mtp`, max_num_seqs=1, max_model_len=262144 |
+| Fecha de publicacion | 2026-11-24 (actualizado 2026-12-19) |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen3.6-35B-A3B es un MoE hibrido de 40 capas que alterna Gated DeltaNet (atencion lineal) con atencion completa con compuertas, mas un bloque MoE de 256 expertos con un experto compartido. Incorpora una cabeza MTP (multi-token prediction) que en este paquete se usa para decodificacion especulativa MTP-1 sin perdida, tanto en modo greedy como con muestreo. El contexto nativo es de 262.144 tokens.
 
-Esta variante de Lottolabs no reentrena el modelo: cuantiza los expertos a GPTQ BFP4 y las proyecciones densas y la LM head a BFP8 para ejecutarse en Tenstorrent Blackhole P150 mediante un runtime tt-metal personalizado con decodificacion trazada, kernels fusionados de decodificacion, muestreo exacto en dispositivo y cache de prefijos exacta. El empaquetado se realiza con tt-model-manager 0.1.0 (manifest schema 5.1). La fuente de los cambios esta en los repositorios de LottoLottoLotto (tt-model-bundles, tt-metal, vllm y tt-model-plugins, rama `lottolabs/qwen3.6-35b-a3b-p150`).
+La arquitectura del modelo base es híbrida. Cada bloque alterna Gated DeltaNet, una forma de atención lineal con estado recurrente, con atención completa con compuertas; el modelo tiene 40 capas en total. Las capas MoE usan 256 expertos enrutados más un experto compartido, con 3.000 millones de parámetros activos sobre un total de 35.000 millones. Incorpora una cabeza MTP (multi-token prediction) que el runtime aprovecha para decodificación especulativa MTP-1. El contexto nativo es de 262.144 tokens.
+
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; estos datos pertenecen al modelo base Qwen3.6-35B-A3B y no se reproducen en este paquete. Lo que sí documenta esta release es la ingeniería de inferencia: kernels de decodificación fusionados, decodificación trazada, muestreo exacto en dispositivo y caché de prefijos exacta para una secuencia. También describe dos correcciones: (1) estabilidad de arranque, eliminando referencias `reference_internal` obsoletas en `fused_residual_norm.py` que colisionaban en el mapa `inst_c2p` de nanobind durante la asignación de `KernelDescriptor`; (2) precisión en decodificación larga, calculando el decaimiento por paso en FP32 IEEE y acumulando `decay_f32 * S + outer` en SFPU de 32 bits con una sola conversión round-to-nearest-even a BF16. Con la corrección, a 32K tokens decodificados la KL(decode||prefill) baja de 5,383 a 0,01517 (97,66% top-1) y la repetición degenerada en la prueba AIME25 de 16 ejecuciones pasa de 13/16 a 1/16.
 
 ## Capacidades
-- Generacion de texto en modo chat y completions mediante API OpenAI.
-- Razonamiento con salida separada: el texto de pensamiento llega en `reasoning` (o `reasoning_content` en vLLM anterior a 0.11.1), aparte de `content`; se puede desactivar por peticion con `"chat_template_kwargs": {"enable_thinking": false}`.
-- Tool calling habilitado con parser `qwen3_coder`: las peticiones con `tools` devuelven `tool_calls` y `finish_reason: tool_calls`.
-- Contexto largo de hasta 262.144 tokens con cache de prefijos exacta.
-- Decodificacion especulativa MTP-1 sin perdida (greedy y muestreada).
-- Muestreo en dispositivo con semantica de vLLM: temperatura, top-k, top-p, min-p y penalizaciones de presencia, frecuencia y repeticion.
-- Solo texto: las imagenes y el video se rechazan explicitamente.
-- Modo de una sola secuencia (un usuario); el modo batcheado de 2 a 16 usuarios es un paquete separado.
+
+- Generación de texto en chat de un solo usuario sobre una sola P150, con API compatible con OpenAI servida por vLLM.
+- Razonamiento y modo thinking: la model card menciona ejecuciones "thinking" en la prueba AIME25, lo que indica soporte de etiquetas think.
+- Razonamiento matemático evaluado con AIME25 en la documentación de la corrección numérica.
+- Tool calling y function calling: listado explícitamente en el uso previsto ("reasoning, tool calling and long-context work").
+- Contexto largo de hasta 262.144 tokens con caché de prefijos exacta.
+- Decodificación especulativa MTP-1 (perfil por defecto) con perfil alternativo `single-no-mtp`.
+- Muestreo exacto en dispositivo.
+- Capacidades multilingües: no disponible en la información del paquete (dependen del modelo base).
+- Modalidad texto únicamente ("served text-only").
 
 ## Casos de uso
-- Chat de un unico usuario con contexto muy largo: el perfil `single` admite hasta 262.144 tokens con cache de prefijos exacta, adecuado para analisis de documentos extensos o sesiones de trabajo sobre un mismo corpus sin recargar el prefijo.
-- Razonamiento asistido con trazas separadas: el parser `qwen3` separa el pensamiento del contenido final, lo que permite registrar o auditar el razonamiento sin mezclarlo con la respuesta al usuario.
-- Agentes y tool calling en un servidor local: el parser `qwen3_coder` devuelve `tool_calls` estructurados, de modo que un orquestador puede encadenar llamadas a herramientas sobre la API OpenAI en `127.0.0.1:20000`.
-- Evaluacion de modelos sobre hardware Tenstorrent: util para equipos que quieren medir calidad y latencia de un MoE de 35B en P150 frente a una ejecucion BF16 en CPU, con las metricas de PPL y acuerdo top-1 ya publicadas.
-- Servicio de inferencia air-gapped o en entornos sin GPU: al ejecutarse sobre Blackhole P150 con Docker y tt-cli, permite desplegar un endpoint OpenAI en infraestructura Tenstorrent.
-- Generacion de codigo con verificacion de calidad: el modelo base rinde en corpus de codigo (PPL 1,973 en la version TT frente a 1,881 en BF16) y soporta tool calling, apto para asistentes de codigo en un puesto de trabajo individual.
-- Prototipado de decodificacion especulativa: el perfil `single` con MTP-1 y el perfil `single-no-mtp` permiten comparar latencia y throughput con y sin especulacion en el mismo hardware.
+
+- Chat de razonamiento de usuario único sobre hardware Tenstorrent: el perfil `single` con max_num_seqs=1 está diseñado exactamente para esto, con contexto de 262.144 tokens y API OpenAI en el puerto 20000.
+- Análisis de documentos muy largos: con 262K de contexto y caché de prefijos exacta, se pueden cargar contratos, informes o repositorios completos y hacer preguntas sucesivas reutilizando el prefijo.
+- Agentes con tool calling de un solo hilo: el modelo soporta function calling y el runtime expone la API OpenAI, lo que permite conectar un orquestador de agentes sin adaptadores propietarios.
+- Evaluación de hardware no-GPU para inferencia LLM: útil para equipos que quieren medir latencia y comportamiento de un MoE de 35B en Blackhole P150 frente a GPUs.
+- Razonamiento matemático con modo thinking: la model card lo evalúa con AIME25, de modo que sirve para prototipos de resolución de problemas paso a paso con decodificación larga, ahora numéricamente estable.
+- Generación de código asistida en entornos de desarrollo locales: el modelo base Qwen3.6 es de propósito general y el paquete expone una API estándar, por lo que se puede integrar en un IDE o servidor local sin GPU.
+- Experimentación con cuantización mixta BFP4/BFP8: este paquete sirve como referencia reproducible de cómo cuantizar expertos a 4 bits y proyecciones densas a 8 bits manteniendo calidad utilizable en decodificación larga.
 
 ## Benchmarks y rendimiento
-Calidad con teacher-forcing en P150 frente a una ejecucion BF16 en CPU del checkpoint original (58.509 tokens evaluados):
 
-| Corpus | PPL BF16 → TT | ΔPPL | Acuerdo top-1 | KL medio |
-|---|---|---|---|---|
-| chat | 2,641 → 2,663 | +0,82% | 0,935 | 0,023 |
-| code | 1,881 → 1,973 | +4,88% | 0,932 | 0,099 |
-| all | 2,481 → 2,599 | +4,78% | 0,918 | 0,075 |
+No se han publicado resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí documenta métricas internas de la corrección numérica:
 
-GSM8K (primeros 100 problemas, thinking off, greedy): 87/100 en P150 frente a 90/100 en CPU BF16.
-
-Rendimiento de servicio (perfil `single`, ISL 128, OSL 512, concurrencia 1, N=3):
-
-| Perfil | ISL | OSL | Concurrencia | N | TTFT (ms) | Prefill tok/s/u | Decode tok/s/u | E2EL (s) |
-|---|---|---|---|---|---|---|---|---|
-| single | 128 | 512 | 1 | 3 | 230 | 557 | 138 | no disponible |
+| Metrica | Version anterior | Version actual |
+|---|---|---|
+| KL(decode || prefill) a 32K tokens | 5,383 | 0,01517 (reduccion de 355x) |
+| Top-1 de acuerdo a 32K | 40,2% | 97,66% |
+| Norma de cabeza L18_h07 (prefill vs decode) | 540,5 (45,8x prefill) | plana respecto a prefill |
+| Norma de cabeza L36_h26 a 32K | 438,2 (182x prefill) | plana respecto a prefill |
+| Repeticion degenerada AIME25 (16 ejecuciones) | 13/16 (mean rep8 = 0,775) | 1/16 (mean rep8 = 0,090) |
+| Velocidad de decodificacion | referencia | -1,4% greedy, -5,0% no-thinking, -4,6% thinking (muestra de 4 prompts) |
 
 ## Requisitos de hardware
-- Hardware obligatorio: Tenstorrent Blackhole P150 (no es un modelo para GPU NVIDIA ni AMD).
-- Cache en Hugging Face: unos 22 GB para `checkpoint/`; en el primer arranque se generan unos 25 GB adicionales de caches de pesos convertidos y kernels (el primer arranque tarda unos 15 minutos; los siguientes reutilizan las caches).
-- RAM de host: 64 GB o mas recomendados; el pico de carga ronda los 50 GB.
-- Software: Docker, Tenstorrent CLI (`uv tool install tenstorrent`) o `tt-model serve`; el servidor escucha en el puerto 20000 o el siguiente libre.
-- Despliegue: `tt serve Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model`; perfiles `single` (por defecto) y `single-no-mtp` seleccionables con `--profile`.
-- Throughput medido: 557 tok/s/u de prefill y 138 tok/s/u de decode con ISL 128, OSL 512 y concurrencia 1; TTFT de 230 ms.
-- No cabe en GPU de consumo: el formato y el runtime son especificos de Tenstorrent Blackhole.
+
+- Hardware obligatorio: una Tenstorrent Blackhole p150. No es un paquete para GPU convencional (NVIDIA/AMD) ni para CPU.
+- Almacenamiento: unos 22 GB en caché de Hugging Face para `checkpoint/` y unos 25 GB adicionales para cachés de pesos convertidos y kernels escritas en el primer arranque.
+- RAM de host: 64 GB recomendados; el pico de carga del modelo ronda los 50 GB.
+- Primer arranque: aproximadamente 15 minutos para compilar kernels; los arranques posteriores reutilizan la caché (la release actual arranca correctamente con una caché de kernels persistente compartida).
+- Software: CLI de Tenstorrent (`uv tool install tenstorrent`) y Docker; alternativa sin CLI con tt-model. Empaquetado con tt-model-manager 0.1.0.
+- Despliegue: `tt serve Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model` levanta un servidor compatible con OpenAI en el puerto 20000 o el siguiente libre. Perfiles `single` (por defecto, con MTP-1) y `single-no-mtp`.
+- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; solo variaciones relativas de la corrección (-1,4% a -5,0% en decodificación).
+- Escalado: el modo batcheado de 2 a 16 usuarios está en un paquete separado (Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-batched-tt-model).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Notas |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model | 35B totales / 3B activos | 262.144 | Tenstorrent P150 | Apache-2.0 | Paquete de servicio para un usuario con MTP-1 |
-| Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-batched-tt-model | 35B totales / 3B activos | 262.144 | Tenstorrent P150 | Apache-2.0 | Mismo modelo base, modo batcheado de 2 a 16 usuarios |
-| Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150 | 35B totales / 3B activos | 262.144 | Tenstorrent P150 | Apache-2.0 | Pesos de la release (commit 1654e54e), sin el contenedor de servicio |
-| Qwen/Qwen3.6-35B-A3B | 35B totales / 3B activos | 262.144 | no disponible | Apache-2.0 | Modelo base original de Alibaba Cloud |
+| Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model | 35B totales, 3B activos (MoE) | 262.144 | Tenstorrent Blackhole p150 | apache-2.0 | HF, 0 descargas, 2 likes |
+| Qwen/Qwen3.6-35B-A3B (modelo base) | 35B totales, 3B activos (MoE) | 262.144 | GPU convencional | apache-2.0 | HF (repositorio base) |
+| Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-batched-tt-model | 35B totales, 3B activos (MoE) | 262.144 (perfil batcheado) | Tenstorrent Blackhole p150 | apache-2.0 | HF (paquete hermano) |
+| Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150 (pesos) | 35B totales, 3B activos (MoE) | no disponible (pesos) | Tenstorrent Blackhole p150 | apache-2.0 | HF (release de pesos, commit 1654e54e) |
+
+La comparación de rendimiento frente a otros modelos de la misma categoría no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Es un paquete comunitario de Lottolabs, no una release oficial de Qwen ni de Tenstorrent; el soporte depende de los repositorios de terceros citados.
-- Solo texto: las imagenes y el video se rechazan en la API.
-- Modo de una sola secuencia (`max_num_seqs` 1); para 2 a 16 usuarios hay que usar el paquete batcheado separado.
-- El perfil `single` con MTP-1 rechaza `min_p`, `logit_bias` y `min_tokens > 1`; para esas opciones hay que usar `single-no-mtp`.
-- No se debe sobrescribir `--max-model-len`; hay que elegir un perfil.
-- La cuantizacion introduce degradacion medible: +4,88% de PPL en codigo y 3 puntos menos en GSM8K (87/100 frente a 90/100) respecto al BF16 original.
-- El primer arranque requiere compilar kernels (unos 15 minutos) y unos 25 GB extra de cache ademas de los 22 GB de pesos.
-- El pico de carga de unos 50 GB de RAM de host exige 64 GB o mas recomendados.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Qwen3.6-35B-A3B.
-- Riesgo de alucinacion y sesgos del modelo base: no se han publicado analisis especificos en la informacion disponible.
-- Idiomas soportados: no disponible en la informacion proporcionada.
-- El paquete tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopcion en produccion.
+
+- Es un paquete comunitario de Lottolabs, no una release oficial de Qwen ni de Tenstorrent.
+- Solo funciona en hardware Tenstorrent Blackhole p150; no hay soporte para GPU, CPU ni otros aceleradores en esta información.
+- Modalidad exclusivamente texto: sin visión ni audio.
+- Perfil `single` con max_num_seqs=1: no sirve para servir a varios usuarios concurrentes; para 2-16 usuarios hay que usar el paquete batcheado.
+- Primera ejecución lenta (unos 15 minutos de compilación de kernels) y consumo de RAM de hasta unos 50 GB.
+- La cuantización mixta BFP4/BFP8 introduce pérdida de precisión frente a los pesos originales; no se publican evaluaciones de calidad estándar que cuantifiquen esta pérdida.
+- Las versiones anteriores tenían un fallo numérico grave en decodificación larga (colapso en repetición degenerada más allá de 4K-8K tokens); hay que usar la versión actual y no imágenes previas.
+- El cambio numérico modifica el texto generado respecto a imágenes anteriores, incluido el muestreo greedy (la salida greed y de 2.048 tokens es bit-exacta dentro de la misma versión, pero no entre versiones).
+- Riesgo de alucinación y sesgos: no disponible en la información del paquete; aplican los del modelo base.
+- Idiomas soportados no declarados en el repositorio; hay que verificar con el modelo base.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar los términos del modelo base y de las dependencias (tt-metal, vLLM, plugins de Lottolabs).
+- Repositorio con 0 descargas y 2 likes en el momento de redactar: poca validación de la comunidad, empaquetado muy reciente (creado 2026-11-24).
 
 ## Enlaces
-- Paquete en Hugging Face: https://huggingface.co/Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model
-- Pesos de la release: https://huggingface.co/Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150
+
+- Hugging Face del paquete: https://huggingface.co/Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model
+- Pesos: https://huggingface.co/Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150
 - Paquete batcheado: https://huggingface.co/Lottolabs/Qwen3.6-35B-A3B-TT-Mixed-BFP4-BFP8-P150-batched-tt-model
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Manifest de bundles: https://github.com/LottoLottoLotto/tt-model-bundles
-- Rama de tt-metal: https://github.com/LottoLottoLotto/tt-metal/tree/lottolabs/qwen3.6-35b-a3b-p150
-- Rama de vLLM: https://github.com/LottoLottoLotto/vllm/tree/lottolabs/qwen3.6-35b-a3b-p150
-- Rama de tt-model-plugins: https://github.com/LottoLottoLotto/tt-model-plugins/tree/lottolabs/qwen3.6-35b-a3b-p150
+- Fork de tt-metal: https://github.com/LottoLottoLotto/tt-metal/tree/lottolabs/qwen3.6-35b-a3b-p150
+- Fork de vLLM: https://github.com/LottoLottoLotto/vllm/tree/lottolabs/qwen3.6-35b-a3b-p150
+- Plugins: https://github.com/LottoLottoLotto/tt-model-plugins/tree/lottolabs/qwen3.6-35b-a3b-p150
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Prerrequisitos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

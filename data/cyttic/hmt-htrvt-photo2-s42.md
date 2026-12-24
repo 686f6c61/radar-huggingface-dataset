@@ -2,92 +2,96 @@
 
 ## Resumen
 
-`cyttic/hmt-htrvt-photo2-s42` es un modelo de reconocimiento de texto manuscrito (HTR, *Handwritten Text Recognition*) entrenado con arquitectura de tipo CTC y publicado por el grupo cyttic. Forma parte de un estudio de aumentación de datos denominado `htr-metrics-transfer` (oleada 1), en el que se cruzan distintas arquitecturas y estrategias de aumento de imagen para medir su transferencia a métricas de reconocimiento. Este checkpoint concreto corresponde a la variante de arquitectura `htrvt` con el aumento `photo2` y la semilla 42.
+cyttic/hmt-htrvt-photo2-s42 es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) basado en un codificador visual con cabeza CTC, publicado por el usuario cyttic como parte de un estudio de aumento de datos denominado «htr-metrics-transfer» (oleada 1). El identificador indica la combinación de arquitectura `htrvt`, aumento `photo2` y semilla 42, y el modelo esta entrenado sobre el split de entrenamiento de `cyttic/hhd-optionb-split` excluyendo a los escritores de desarrollo.
 
-El modelo está especializado en hebreo (`he`) y se ha entrenado sobre el split de entrenamiento de `cyttic/hhd-optionb-split`, excluyendo los escritores reservados para desarrollo. Con 13,8 millones de parámetros y un peso de repositorio de 0,1 GB, es un modelo compacto pensado para evaluación comparativa más que para despliegue generalista. Su relevancia es acotada: sirve como referencia reproducible dentro de un estudio de ablación sobre aumentación de datos en HTR.
+El modelo resuelve el problema de transcripcion de imagenes de escritura manuscrita a texto, en este caso para hebreo (`he`), que es el unico idioma declarado. Su relevancia es acotada pero clara: sirve como punto de comparacion reproducible dentro de un barrido sistematico de tecnicas de aumento (aqui, `photo2`) y como checkpoint ligero (13,8 millones de parametros, ~0,1 GB de repositorio) para experimentar con transcripcion CTC en hebreo.
 
-La model card reporta un CER de 0,0639 y un WER de 0,2846 sobre el conjunto de test HHD Option-B con decodificación greedy y sin modelo de lenguaje. No se documentan detalles de arquitectura interna, composición del dataset ni proceso de entrenamiento más allá de la configuración del experimento.
+No dispone de pipeline declarado en el Hub, no tiene descargas ni likes, y la informacion publica se limita a la model card y a los metadatos del repositorio; los detalles completos del estudio remiten a un archivo `results.json` no incluido en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CTC (reconocimiento de texto manuscrito, variante `htrvt`); detalles internos no disponibles |
+| Arquitectura | no disponible (codificador visual con cabeza CTC; la model card no detalla la topologia) |
 | Parametros totales | 13.821.574 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | hebreo (`he`) |
-| Licencia | MIT |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una cabeza CTC (*Connectionist Temporal Classification*) para el reconocimiento de secuencias manuscritas, una elección habitual en HTR porque evita la necesidad de alineamientos explícitos entre imagen y transcripción. La etiqueta `htrvt` identifica la variante arquitectónica dentro del estudio, pero la model card no desglosa el codificador visual, el número de capas ni el mecanismo de atención empleado.
+La model card solo declara las etiquetas `htr` y `ctc`, lo que permite afirmar que el modelo realiza reconocimiento de texto manuscrito con una funcion de perdida CTC sobre una secuencia de caracteres. El identificador `htrvt` sugiere un codificador de tipo Vision Transformer adaptado a HTR, pero la informacion disponible no describe la arquitectura interna, la resolucion de entrada ni el tokenizador de salida.
 
-El entrenamiento se realizó sobre el split de train de `cyttic/hhd-optionb-split`, excluyendo los escritores reservados para el conjunto de desarrollo, con el aumento de datos `photo2` y la semilla 42. Se trata de un experimento de ablación controlado: la variable independiente es la estrategia de aumentación y el resto de la configuración se mantiene fija entre checkpoints de la misma oleada. No se documentan el volumen de tokens, la composición del corpus, ni si hubo etapas de ajuste fino adicionales.
+El entrenamiento se realizo sobre el split de entrenamiento del conjunto `cyttic/hhd-optionb-split`, excluyendo a los escritores reservados para desarrollo, con la variante de aumento `photo2` y semilla 42. No se indica el numero de tokens, el volumen de imagenes, si hubo preentrenamiento adicional ni si se aplicaron etapas de refinamiento. La evaluacion se hizo sobre el conjunto de test HHD Option-B con decodificacion voraz (greedy) y sin modelo de lenguaje, obteniendo CER 0,0639 y WER 0,2846.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito en hebreo a partir de imágenes de línea o página.
-- Decodificación CTC greedy, sin modelo de lenguaje externo en la configuración evaluada.
-- Salida de transcripción a nivel de carácter, apta para el cálculo de CER y WER.
-- No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- No dispone de modo *thinking*, visión general, audio ni capacidades multimodales más allá de la entrada de imagen propia del HTR.
-- Cobertura monolingüe: únicamente hebreo.
+- Transcripcion de texto manuscrito en hebreo a partir de imagenes, mediante decodificacion CTC.
+- Decodificacion voraz (greedy) sin modelo de lenguaje externo, tal y como se reporta en la evaluacion.
+- Salida a nivel de caracter, apta para calcular CER y WER de forma directa.
+- Capacidad de servir como checkpoint de referencia en estudios comparativos de aumento de datos.
+- Soporte de tool calling: no disponible.
+- Uso en agentes o razonamiento multi-paso: no disponible (no es un modelo de lenguaje generativo).
+- Capacidades multilingues: solo hebreo.
+- Modo de razonamiento extenso, vision generativa, audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluación comparativa de aumentación de datos: sirve como checkpoint de referencia para medir cómo el aumento `photo2` afecta al CER y al WER frente a otras variantes del estudio `htr-metrics-transfer`.
-- Reproducción de experimentos: al fijar la semilla 42 y publicar `results.json`, permite replicar la métrica reportada y auditar la metodología del estudio.
-- Digitalización de manuscritos hebreos en entornos controlados: puede transcribir líneas o páginas manuscritas cuando el dominio de entrada se aproxima al corpus HHD.
-- Investigación en HTR de bajo coste: con 13,8 M de parámetros, es viable ejecutarlo en CPU o en GPU de gama baja para prototipos académicos.
-- Generación de transcripciones para anotación asistida: las salidas del modelo pueden servir como preanotación que un revisor humano corrige después, dado su WER de 0,2846.
-- Base para *fine-tuning* en otras colecciones manuscritas hebreas: el checkpoint puede actuar como inicialización en dominios con pocos datos etiquetados.
-- Docencia y formación: ejemplo compacto y reproducible de un pipeline CTC aplicado a reconocimiento de escritura.
+- Digitalizacion de archivos historicos en hebreo: el modelo transcribe lineas manuscritas y genera una capa de texto indexable para busquedas sobre fondos documentales, con un CER reportado de 0,0639 como referencia de calidad.
+- Reproduccion de experimentos de aumento de datos: al estar identificado por arquitectura (`htrvt`), aumento (`photo2`) y semilla (42), permite replicar o contrastar la contribucion de dicha tecnica frente a otros checkpoints de la misma oleada.
+- Linea base ligera en pipelines de HTR: con 13,8 millones de parametros y 0,1 GB de repositorio, puede desplegarse en CPU o en GPU de gama baja como primer filtro antes de modelos mayores.
+- Evaluacion comparativa de metricas: sirve para validar herramientas internas de calculo de CER y WER sobre un modelo cuyo resultado publicado (CER 0,0639, WER 0,2846) es verificable.
+- Investigacion academica no comercial sobre reconocimiento de escritura semitica: al ser hebreo el unico idioma, es adecuado para estudios de transferencia entre sistemas de escritura sin consonantes vocales explicitas.
+- Prototipado rapido en un entorno de pruebas: la ausencia de dependencia de un modelo de lenguaje en la decodificacion simplifica la integracion en scripts de inferencia.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Configuracion | CER | WER |
-|---|---|---|---|
-| HHD Option-B test | Decodificacion greedy, sin LM | 0,0639 | 0,2846 |
+Datos publicados en la model card sobre el test HHD Option-B, decodificacion greedy y sin modelo de lenguaje:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no son aplicables a un modelo de HTR.
+| Metrica | Valor |
+|---|---|
+| CER | 0,0639 |
+| WER | 0,2846 |
+| Decodificacion | Greedy |
+| Modelo de lenguaje | No utilizado |
+
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa, dado el tamaño de 13,8 M de parámetros y el peso de repositorio de 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; no requiere A100 ni H100.
-- Cabe en GPU de consumo: sí, en cualquier RTX, GTX o incluso en iGPU modernas.
-- Ejecución en CPU: viable para inferencia por lotes pequeños, aunque el rendimiento dependerá del codificador de imagen no documentado.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser un modelo CTC de HTR, el despliegue habitual sería mediante PyTorch o un runtime ONNX propio.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 13,8 millones de parametros, los pesos en punto flotante de 16 bits ocupan aproximadamente 28 MB, y algo menos de 30 MB en cuantizacion de 8 bits, mas el estado intermedio del codificador visual y las activaciones.
+- GPU recomendadas: cualquier GPU con soporte de PyTorch (para un modelo de este tamano, incluso GTX 1660 o superiores son suficientes); A100 o H100 solo tendrian sentido para procesamiento por lotes masivo.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU de consumo actual; tambien es viable en CPU.
+- Opciones de despliegue: inferencia directa con `transformers`/PyTorch cargando los pesos safetensors; vLLM, llama.cpp u Ollama no son aplicables al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (HHD Option-B) | Licencia | Disponibilidad |
+| Modelo | Parametros | Idioma | Metrica | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cyttic/hmt-htrvt-photo2-s42 | 13,8 M | no disponible | 0,0639 | MIT | Hugging Face |
-| Otras variantes `hmt-*` del estudio `htr-metrics-transfer` | no disponible | no disponible | no disponible | MIT (presumible) | Hugging Face (serie cyttic) |
-| Modelos HTR generalistas (p. ej. TrOCR, Kraken) | no disponible | no disponible | no disponible | variable | Hugging Face / GitHub |
+| cyttic/hmt-htrvt-photo2-s42 | 13.821.574 | Hebreo | CER 0,0639 / WER 0,2846 (HHD Option-B, greedy, sin LM) | cc-by-nc-sa-4.0 | Repositorio de 0,1 GB, 0 descargas |
+| Otros checkpoints de la oleada `hmt-htrvt-*` | no disponible | Hebreo | no disponible | no disponible | Mismos metadatos de autor, no detallados en la informacion proporcionada |
+| Modelos HTR genericos (p. ej. TrOCR, Kraken) | no disponible | Multilingue (no hebreo declarado) | no disponible para hebreo | no disponible | no disponible |
 
-No se dispone de datos comparativos verificados con modelos de la misma categoría en la información proporcionada.
+La comparativa cuantitativa acaba aqui: no se dispone de cifras publicadas de alternativas evaluadas en el mismo conjunto HHD Option-B, por lo que una comparacion directa de rendimiento no es posible con la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: solo reconoce hebreo manuscrito; no es un modelo de propósito general.
-- WER de 0,2846 implica un porcentaje elevado de errores a nivel de palabra; requiere revisión humana en producción.
-- Métricas reportadas sin modelo de lenguaje; el rendimiento en un pipeline con LM podría diferir.
-- Entrenado sobre un único corpus (`hhd-optionb-split`); riesgo de sobreajuste al dominio y a los escritores de ese conjunto.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado con escritores concretos puede degradarse con estilos caligráficos no representados.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos del evaluado.
-- Sin información sobre cuantización, contexto ni formato de entrada exacto; la integración en producción exige inspeccionar el repositorio y `results.json`.
-- Creado y actualizado el 2026-11-01, con 0 descargas y 0 likes: sin validación comunitaria.
+- El modelo es especifico de hebreo; no se declara soporte para otros idiomas.
+- El resultado reportado corresponde a decodificacion greedy y sin modelo de lenguaje; al anadir un LM o lexicon externo las cifras variarian, por lo que CER 0,0639 no es directamente comparable con sistemas que usan post-procesado linguistico.
+- La licencia cc-by-nc-sa-4.0 impide el uso comercial y obliga a compartir igual (share-alike) las obras derivadas, ademas de requerir reconocimiento de autor.
+- El riesgo de alucinacion se manifiesta en HTR como sustitucion o eliminacion de caracteres en pasajes degradados; el WER de 0,2846 (mas de una palabra erronea de cada cuatro) indica que la salida requiere revision humana en documentos con valor legal o historico.
+- El entrenamiento excluye a los escritores de desarrollo del split, lo que puede reducir la generalizacion a estilos de escritura o dominios fotograficos no representados en `cyttic/hhd-optionb-split`.
+- Los detalles tecnicos completos remiten a `results.json`, no presente en la informacion disponible; sin ese archivo no pueden verificarse hiperparametros ni condiciones de entrenamiento.
+- El modelo tiene 0 descargas y 0 likes, y fecha de creacion 2026-11-01: es un artefacto de investigacion sin validacion externa conocida.
+- No se ha declarado pipeline en el Hub, lo que puede complicar la carga automatica en algunas herramientas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cyttic/hmt-htrvt-photo2-s42
-- Dataset de entrenamiento: https://huggingface.co/datasets/cyttic/hhd-optionb-split
-- Resultados del experimento: `results.json` en el repositorio del modelo
-- Estudio `htr-metrics-transfer` (oleada 1): sin URL pública en la información disponible
+- Repositorio Hugging Face: https://huggingface.co/cyttic/hmt-htrvt-photo2-s42
+- Conjunto de datos citado en la model card: `cyttic/hhd-optionb-split` (sin URL directa en la informacion disponible; tratar como ruta del Hub)
+- Archivo de resultados citado: `results.json` (no incluido en la informacion disponible)
+- Paper, blog, repositorio de codigo o demo: no disponibles

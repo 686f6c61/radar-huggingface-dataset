@@ -2,71 +2,89 @@
 
 ## Resumen
 
-SZLHOLDINGS/SZLHOLDINGS es un identificador de Hugging Face que no corresponde a un modelo de inteligencia artificial, sino a un "stub" histórico de organización. Fue creado por la organización SZL Holdings con el propósito de preservar un nombre de perfil en el Hub y evitar que ese identificador se confunda con un checkpoint oculto. La model card lo define explícitamente como "not a model" y "not weights", indicando que no contiene pesos, no es entrenable y no admite inferencia.
+La ficha corresponde a la organizacion SZLHOLDINGS en Hugging Face, cuyo repositorio `SZLHOLDINGS/SZLHOLDINGS` no describe un modelo de IA entrenado, sino una tarjeta institucional de infraestructura de procedencia para IA gobernada. Segun la propia model card, la organizacion construye recibos criptograficos de acciones de IA: registros firmados con DSSE y ECDSA-P256, verificables sin conexion, que documentan que hizo un agente autonomo, para que principal, bajo que politica y con que veredicto.
 
-El repositorio contiene únicamente dos archivos: un `README.md` y un `.gitattributes`. No existe arquitectura, parámetros, contexto, cuantización ni ningún dato técnico asociado. La propia organización redirige a otros repositorios reales, como `SZL-Khipu-1.5B` o `SZL-Forge-1.5B-ReceiptAgent`, que sí son modelos. Por tanto, cualquier intento de cargar este identificador mediante `from_pretrained` fallará.
+El repositorio se etiqueta como `szl-kind:card-only`, con auditoria `2026-12-21` y licencia Apache 2.0, y no declara pipeline de inferencia ni idiomas soportados. La model card enumera componentes operativos: el stack de recibos en GitHub (`szl-receipts`, `szl-receipt-dsse`, `trace-receipts`, `gate-replay`), la plataforma a11oy (a-11-oy.com, a11oy.net), paquetes PyPI (`szl-receipt`, `szl-governed-norm`, `governed-inference-meter`, `szl-energy-attest`) y el dataset publico de recibos y logs de auditoria `SZLHOLDINGS/wave-logs`.
 
-La relevancia de este perfil es organizativa, no técnica. Sirve para mantener la coherencia del espacio de nombres de SZL Holdings en Hugging Face y para documentar públicamente que este ID no es un modelo. Para desarrolladores e investigadores, la conclusión práctica es que no deben utilizarlo en ningún pipeline de inferencia o entrenamiento.
+No se dispone de arquitectura de red neuronal, numero de parametros, ventana de contexto ni datos de entrenamiento. Cualquier intento de usar este repositorio como modelo generativo seria un error de clasificacion: su funcion es documental y de gobernanza, no de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo) |
-| Parametros totales | no disponible (no es un modelo) |
-| Parametros activos | no disponible (no es un modelo) |
-| Longitud de contexto | no disponible (no es un modelo) |
-| Tipos de cuantizacion | no disponible (no es un modelo) |
-| Idiomas soportados | no disponible (no es un modelo) |
-| Licencia | apache-2.0 (solo para el contenido del stub) |
-| Formato de pesos | no disponible (no contiene pesos) |
+| Arquitectura | no disponible (repositorio de tipo card-only, sin artefacto de modelo declarado) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (no se declaran pesos; la model card actua como indice de infraestructura) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. Este identificador no contiene un modelo. No existe arquitectura, datos de entrenamiento, tokens procesados ni procesos de alineación como RLHF o DPO. La model card especifica que se trata de un perfil vacío con un README y un `.gitattributes`, y que no debe interpretarse como un checkpoint. No se ha publicado ninguna innovación técnica asociada a este ID.
+No existe arquitectura de modelo ni proceso de entrenamiento documentado. El repositorio se identifica con la etiqueta `szl-kind:card-only`, lo que indica que su contenido es una tarjeta descriptiva y no un conjunto de pesos. No se mencionan tokens de entrenamiento, composicion del dataset, RLHF, DPO ni innovaciones del tipo decodificacion especulativa o atencion lineal.
+
+La infraestructura descrita en la tarjeta se centra en recibos criptograficos firmados con DSSE y ECDSA-P256, verificables sin conexion, orientados a auditar acciones de agentes autonomos bajo politicas definidas. Los componentes citados (szl-receipts, szl-receipt-dsse, trace-receipts, gate-replay y los paquetes de PyPI) son herramientas de firma, verificacion y trazabilidad, no capas de un modelo de lenguaje. La tarjeta afirma que las metricas del "estate" se midieron el 2026-12-17: 340 modelos, 212 datasets y 94 spaces, con 135 modelos publicos, 178 datasets publicos y 84 spaces publicos, con trazabilidad en `wave-logs`.
 
 ## Capacidades
 
-- Ninguna. No es un modelo y no ofrece capacidades de generacion, razonamiento, codigo, vision, tool calling, agentes ni procesamiento del lenguaje.
-- No admite inferencia local ni remota.
-- No tiene soporte multilingue ni de ningun tipo.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso desde el propio modelo; los recibos descritos estan pensados para auditar acciones de agentes externos.
+- No se documentan capacidades multilingues.
+- Funcionalidad declarada de tipo gobernanza y auditoria: emision y verificacion de recibos criptograficos de acciones de IA, con firmas DSSE/ECDSA-P256 y verificacion offline.
+- Publicacion de un dataset asociado de recibos y logs de auditoria (`SZLHOLDINGS/wave-logs`).
 
 ## Casos de uso
 
-- No aplica. Este identificador no puede utilizarse en ningun escenario practico de desarrollo o investigacion.
-- Como referencia organizativa: puede servir para documentar que un nombre de perfil no es un modelo, evitando confusiones en busquedas de Hugging Face.
-- Como punto de partida para acceder a los modelos reales de SZL Holdings, a los que la model card enlaza explicitamente.
+- Auditoria de acciones de agentes autonomos: registrar con recibos firmados cada accion ejecutada, el principal responsable, la politica aplicada y el veredicto, de modo que un tercero pueda verificar la traza sin conexion.
+- Cumplimiento y trazabilidad regulatoria: archivar recibos verificables de inferencias y decisiones automatizadas para auditorias internas o externas, apoyandose en los paquetes `szl-receipt` y `szl-governed-norm`.
+- Verificacion offline en entornos aislados: validar recibos DSSE/ECDSA-P256 sin acceso a red, util en despliegues air-gapped o en instalaciones industriales.
+- Replay de politicas y gates: reconstruir decisiones de un gate mediante `gate-replay` para comprobar si el veredicto aplicado coincide con la politica vigente en el momento de la accion.
+- Medicion de uso de inferencia: integrar `governed-inference-meter` para contabilizar llamadas y consumo asociado a cada principal y politica.
+- Attestacion energetica: emitir recibos de consumo energetico por operacion con `szl-energy-attest` para informes de sostenibilidad o facturacion.
+- Analisis de logs publicos: usar el dataset `SZLHOLDINGS/wave-logs` para estudiar patrones de auditoria, incidencias y trazabilidad del estate declarado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene evaluaciones ni metricas de ningun tipo, ya que no existe un modelo que evaluar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplica. No hay modelo que ejecutar.
-- No requiere VRAM ni GPU.
-- No existen opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.) porque no hay pesos que servir.
+- VRAM estimada para inferencia: no disponible; el repositorio no contiene pesos de modelo.
+- GPU recomendadas: no disponibles; no aplica a una tarjeta de infraestructura.
+- Cabe en consumer GPU: no aplica.
+- Opciones de despliegue: no se declara despliegue de modelo en vLLM, llama.cpp, Ollama ni TGI. Los artefactos citados se distribuyen como repositorios de GitHub y paquetes PyPI (`szl-receipt`, `szl-governed-norm`, `governed-inference-meter`, `szl-energy-attest`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no ser un modelo, no existe una categoria comparable. Los modelos reales de SZL Holdings (como `SZL-Khipu-1.5B`) se pueden encontrar en el perfil de la organizacion, pero no son equivalentes a este stub.
+| Criterio | SZLHOLDINGS/SZLHOLDINGS | Modelo de referencia tipo LLM (p. ej. familia abierta de 7B-8B) | Marco de trazabilidad de agentes |
+|---|---|---|---|
+| Tipo de artefacto | Tarjeta institucional (card-only) | Pesos del modelo | Bibliotecas y recibos |
+| Parametros | No aplica | 7B-8B tipicos | No aplica |
+| Contexto | No disponible | 8k-128k tipico | No aplica |
+| Inferencia generativa | No | Si | No |
+| Licencia | Apache 2.0 | Variable (Apache 2.0, Llama, MIT) | Variable |
+| Funcion principal | Recibos firmados y auditoria | Generacion de texto | Registro de acciones de agentes |
+
+No se dispone de modelos comparables directos en la informacion proporcionada; la comparativa con LLM abiertos se incluye solo para aclarar que este repositorio no es un modelo de inferencia.
 
 ## Limitaciones y advertencias
 
-- Este identificador no es un modelo y no debe usarse con `from_pretrained` ni en ningun pipeline.
-- No contiene pesos ni datos de entrenamiento.
-- La licencia apache-2.0 se aplica solo al contenido textual del stub, no a capacidades de modelo.
-- No tiene soporte de inferencia, evaluacion ni despliegue.
-- Cualquier intento de usarlo como modelo fallara o producira errores.
-- La organizacion recomienda ignorar este perfil y dirigirse a los repositorios de modelos reales que enlaza.
+- No es un modelo de IA: no se deben esperar pesos, tokenizador, configuracion de inferencia ni pipeline.
+- La model card no proporciona datos de arquitectura, parametros, contexto ni idiomas; la ficha refleja esa ausencia de informacion.
+- El estado `card-only` y cero descargas y likes en el momento de la consulta indican que el repositorio no se ha validado por la comunidad.
+- Las metricas del estate (340 modelos, 212 datasets, 94 spaces) son declaraciones del autor medidas el 2026-12-17, no verificadas de forma independiente en esta ficha.
+- Las promesas de verificabilidad offline dependen de la implementacion de DSSE y ECDSA-P256 y de la gestion de claves; no se documenta en la tarjeta el modelo de amenazas ni la rotacion de claves.
+- La licencia Apache 2.0 se aplica al repositorio y a la tarjeta; no se especifican condiciones adicionales para los paquetes PyPI ni para los repositorios de GitHub enlazados.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones de idioma porque no hay modelo generativo asociado.
 
 ## Enlaces
 
-- Perfil de Hugging Face: https://huggingface.co/SZLHOLDINGS/SZLHOLDINGS
-- Organizacion SZL Holdings en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Modelo real sugerido: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B
-- Modelo real sugerido: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZLHOLDINGS
+- Dataset asociado: https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
 - Organizacion en GitHub: https://github.com/szl-holdings
-- Repositorio szl-serve: https://github.com/szl-holdings/szl-serve/blob/main/README.md
-- Medidor de inferencia gobernada: https://huggingface.co/SZLHOLDINGS/governed-inference-meter
-- Documentacion de SZL Holdings: https://szl-holdings.github.io/docs-site/
+- Plataforma a11oy: https://a-11-oy.com
+- Plataforma a11oy (dominio alternativo): https://a11oy.net

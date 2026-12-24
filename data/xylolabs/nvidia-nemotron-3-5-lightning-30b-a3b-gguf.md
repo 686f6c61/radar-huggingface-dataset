@@ -2,93 +2,97 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Lightning-30B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por NVIDIA Corporation, publicado el 11 de agosto de 2026. Su arquitectura es hibrida: combina capas Mamba-2 (state space models) con bloques MoE y atencion clasica, lo que le permite manejar contextos muy largos con un coste computacional reducido. Con 30.000 millones de parametros totales y solo 3.000 millones activos por token, esta disenado para despliegue eficiente en una unica GPU de 80 GB.
+Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF es una cuantización en formato GGUF (Q4_K_M) del modelo NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 de NVIDIA, preparada para su uso con llama.cpp en equipos con GPU de consumo o estaciones de trabajo con 24-32 GB de VRAM. El modelo original es un híbrido Mamba-2 + MoE + atención que combina 30.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, lo que permite una decodificación ágil pese a su tamaño.
 
-La ficha que nos ocupa corresponde a la cuantizacion GGUF Q4_K_M publicada por Xylolabs, orientada a `llama.cpp` y a equipos con 24-32 GB de memoria. El modelo base soporta una longitud de contexto de hasta 1 millon de tokens en configuraciones de un H100 (256K validados en una sola GPU) y ofrece un modo de razonamiento configurable mediante la plantilla de chat.
+El problema que resuelve es llevar un modelo de nivel empresarial, pensado inicialmente para despliegues en H100/A100 con ventanas de hasta 1M de tokens, a un formato ejecutable localmente con cuantización de 4 bits y un fichero de 25,3 GB. Incluye el tokenizador y plantilla de chat originales, así como un sidecar de imatriz de 55 MB para la cuantización.
 
-Su relevancia actual radica en que combina una ventana de contexto extrema, un coste de inferencia de solo 3B parametros activos y una licencia abierta OpenMDW-1.1, lo que lo hace atractivo para despliegues en produccion con requisitos de contexto largo y para investigacion sobre arquitecturas hibridas SSM+MoE.
+Su relevancia ahora radica en que los modelos híbridos SSM-MoE están emergiendo como alternativa a los transformadores puros para ventanas de contexto muy largas con coste computacional sublineal, y esta cuantización permite evaluar esa arquitectura sin infraestructura de centro de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: Mamba-2 + MoE + Attention |
-| Parametros totales | 30B (32.913.266.240 segun metadatos del Hub) |
+| Arquitectura | Mamba-2 + MoE + atención (híbrida) |
+| Parametros totales | 30B (~32.913.266.240 según metadatos del Hub) |
 | Parametros activos | 3B |
-| Longitud de contexto | Hasta 1M tokens (256K validados en 1x H100 80GB); 32K recomendados en la cuantizacion Q4_K_M |
-| Tipos de cuantizacion | Q4_K_M (GGUF, 25.27 GB), BF16 (referencia upstream), NVFP4 (variante oficial de NVIDIA) |
-| Idiomas soportados | Ingles (y lenguajes de programacion), espanol, frances, aleman, italiano, japones; metadatos del Hub: en, ko |
+| Longitud de contexto | Hasta 1M tokens (256K con un solo H100 80GB); 32K recomendado en la versión cuantizada |
+| Tipos de cuantizacion | Q4_K_M (fichero GGUF de 25,266 GB) |
+| Idiomas soportados | Inglés, coreano (según tags del Hub); modelo base: inglés, español, francés, alemán, italiano, japonés |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | GGUF (llama.cpp), BF16 (safetensors en el modelo base), NVFP4 |
+| Formato de pesos | GGUF (original en BF16 safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura hibrida que combina capas Mamba-2 (modelos de espacio de estados) con bloques de mezcla de expertos (MoE) y capas de atencion tradicional. Esta combinacion permite escalar la longitud de contexto de forma mas eficiente que un transformer puro, reduciendo el coste de memoria y computo asociado a la atencion cuadratica. El modelo tiene 30B parametros totales con 3B activos por token, lo que se traduce en un coste de inferencia equivalente al de un modelo denso de ~3B.
+El modelo base emplea una arquitectura híbrida que combina capas Mamba-2 (space state model) con capas de mezcla de expertos (MoE) y capas de atención, sobre un total de 30B parámetros con 3B activos por token. Esta combinación busca mantener la eficiencia en secuencias largas propia de los SSM mientras conserva la capacidad de recuperación selectiva de la atención. La versión distribuida aquí es una cuantización Q4_K_M con imatriz (sidecar `imatrix.gguf` de 55,3 MB) generada a partir de los pesos BF16 de referencia.
 
-Los datos de preentrenamiento tienen fecha de corte en septiembre de 2025 y los de postentrenamiento en mayo de 2026. El desarrollo del modelo se realizo entre diciembre de 2025 y mayo de 2026. La model card no detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset, ni especifica si se aplicaron tecnicas de RLHF o DPO.
-
-Una innovacion destacable es el soporte de decodificacion especulativa DSpark, orientada a despliegues de baja concurrencia en centros de datos. Ademas, el modelo permite activar o desactivar el modo de razonamiento mediante la variable `enable_thinking` en la plantilla de chat, lo que facilita alternar entre respuestas rapidas y razonamiento extendido segun la tarea.
+NVIDIA fecha el preentrenamiento con corte en septiembre de 2025 y el postentrenamiento con corte en mayo de 2026. La model card upstream no documenta el número de tokens de entrenamiento ni la composición exacta del dataset en la información disponible, ni detalla si se aplicó RLHF o DPO. Describe el modelo como destinado a personalización (SFT, RL, destilación) y adaptación de dominio.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat compatible con `llama.cpp --jinja`.
-- Modo de razonamiento configurable (activado o desactivado) mediante la plantilla de chat.
-- Capacidades multilingues: ingles, espanol, frances, aleman, italiano, japones y lenguajes de programacion.
-- Ventana de contexto muy extendida (hasta 1M tokens en configuraciones de datacenter; 256K en una sola H100; 32K en la cuantizacion Q4_K_M).
-- Adecuado para tareas de generacion de codigo y lenguajes de programacion (mencionado explicitamente en la model card).
-- Soporte de cuantizacion NVFP4 oficial para despliegue optimizado en hardware NVIDIA.
-- Compatible con endpoints (tag `endpoints_compatible` en el Hub).
-- No se menciona soporte explicito de tool calling, function calling ni vision en la informacion disponible.
+- Generación de texto conversacional con plantilla de chat compatible con llama.cpp (`--jinja`).
+- Modo de razonamiento configurable mediante la plantilla de chat (`enable_thinking=True/False`).
+- Capacidad de contexto extendida (hasta 1M tokens en el modelo base; 32K en la cuantización para 24-32 GB de VRAM).
+- Multilingüismo: inglés y coreano según los metadatos; el modelo base lista además español, francés, alemán, italiano y japonés.
+- Soporte de lenguajes de programación como parte de los idiomas de entrenamiento declarados.
+- Decodificación especulativa con DSpark en despliegues de centro de datos con baja concurrencia (en el modelo base, no aplicable directamente en llama.cpp).
+- Atención a tareas de postentrenamiento: el autor la recomienda como base para SFT, RL, destilación y evaluación a precisión completa.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 256K tokens en una sola GPU y a su modo de razonamiento desactivable para respuestas rapidas.
-- Analisis de documentos extensos: con hasta 1M tokens de contexto en configuraciones de datacenter, es adecuado para resumir, extraer informacion o responder preguntas sobre contratos, informes o bases de codigo completas.
-- Generacion de codigo en produccion: la model card indica soporte para lenguajes de programacion; puede integrarse en pipelines de generacion asistida de codigo con la cuantizacion Q4_K_M en GPUs de 24-32 GB.
-- Despliegue en hardware consumer o de gama media: la cuantizacion Q4_K_M (25.27 GB) permite ejecutar el modelo en una GPU de 24 GB con offload o en una de 32 GB con contexto de 32K, lo que facilita prototipado y evaluacion local.
-- Razonamiento multi-paso con coste controlado: al activar el modo de razonamiento y aprovechar que solo se activan 3B parametros por token, se obtiene razonamiento extendido con un coste de inferencia bajo.
-- Investigacion y postentrenamiento: el modelo base BF16 esta pensado para SFT, RL, destilacion, adaptacion a dominio y creacion de variantes cuantizadas, segun la model card.
-- Despliegue en centros de datos con baja concurrencia: la decodificacion especulativa DSpark esta orientada a este escenario, mejorando la latencia en configuraciones de un solo usuario o pocos usuarios concurrentes.
+- Generación de texto local con contexto ampliado: con 32K tokens de ventana en un fichero de 25,3 GB, puede servir para asistentes personales o herramientas internas que necesitan analizar documentos largos sin enviar datos a la nube.
+- Procesamiento de código en entornos de desarrollo: el modelo base incluye lenguajes de programación entre los idiomas declarados y la cuantización Q4_K_M con 96,6 % de acuerdo top-1 respecto al BF16 es suficiente para autocompletado, revisión de parches y generación de tests en pipelines locales.
+- Evaluación de arquitecturas híbridas Mamba-2/MoE: investigadores que quieran medir el comportamiento de esta familia frente a transformadores densos en tareas de longitud de contexto larga disponen del formato GGUF para experimentos reproducibles con llama.cpp.
+- Base para cuantizaciones alternativas: el sidecar de imatriz y la receta Q4_K_M documentada permiten generar variantes Q3/Q5/Q6 con el mismo pipeline, útil para desarrolladores que necesiten embarcar el modelo en distintos presupuestos de VRAM.
+- Postentrenamiento y adaptación de dominio (usando el BF16, no esta versión): SFT, RL y destilación sobre 30B con 3B activos es más asequible que sobre modelos densos equivalentes; esta cuantización sirve para prototipar el comportamiento antes de pasar a precisión completa.
+- Atención al cliente multilingüe (inglés y coreano): la ventana larga y el soporte de conversación multi-turno permiten gestionar hilos extensos con clientes en esos dos idiomas.
+- Despliegue en estaciones de trabajo con 24-32 GB de VRAM: incluida la opción de offload parcial en GPU de 24 GB para aplicaciones de inferencia local.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantizacion GGUF publica metricas de fidelidad frente a los pesos BF16 de referencia (WikiText-2, via `llama.cpp`):
+La model card de Xylolabs incluye una única fila de evaluación de la cuantización frente a los pesos BF16:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Held-out KL | Top-1 |
-|---|---:|---:|---:|---:|---:|
-| Xylolabs Q4_K_M | 25.266 GB | 0.006790 | 96.598% | 0.011575 | 95.618% |
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Held-out KL | Top-1 | Answer check |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Xylolabs Q4_K_M | 25,266 GB | 0,006790 | 96,598 % | 0,011575 | 95,618 % | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 25.27 GB para la cuantizacion Q4_K_M; BF16 completo requiere una GPU de 80 GB (H100 o A100) para despliegue en una sola tarjeta.
-- GPU recomendadas: NVIDIA Blackwell (GB200, B200), Hopper (H100, H200) y Ampere (A100) para BF16; para la cuantizacion Q4_K_M basta una GPU de 32 GB (por ejemplo, RTX 5090 o A6000) o una de 24 GB con offload parcial.
-- Cabe en GPU consumer: si, con la cuantizacion Q4_K_M en GPUs de 24 GB (con offload) o 32 GB, con contexto de 32K.
-- Opciones de despliegue: `llama.cpp` (requiere build cd959ba o posterior, con `--jinja`), vLLM y SGLang para BF16, y la variante NVFP4 oficial de NVIDIA para inferencia optimizada.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la model card menciona decodificacion especulativa DSpark para mejorar latencia en baja concurrencia, pero sin cifras concretas.
+- VRAM estimada: 24 GB con offload parcial (contexto 32K); 32 GB para carga completa del fichero Q4_K_M de 25,3 GB (contexto 32K).
+- GPU recomendadas para el modelo base en BF16: NVIDIA H100 80GB, H100/H200 en configuraciones multi-GPU (TP8 + EP para 1M de contexto), B200/GB200 y A100 80GB.
+- GPU de consumo: sí, el fichero cuantizado cabe en tarjetas de 24 GB (p. ej. RTX 4090) con offload y en tarjetas de 32 GB para carga completa.
+- Opciones de despliegue para esta versión: llama.cpp (commit cd959ba o posterior), típicamente con `llama-cli -m <fichero>.gguf --jinja -c 8192 -ngl 99`. Para despliegues optimizados en centro de datos del modelo base se recomienda la variante NVFP4 con vLLM o SGLang.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas. Como referencia estructural, la model card menciona la variante oficial NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 como opcion optimizada para despliegue, y el propio modelo base BF16 como referencia de precision completa. No se han encontrado en la informacion disponible modelos comparables de la misma categoria (MoE hibrida Mamba-2 + atencion con 30B totales y 3B activos) con datos de rendimiento publicados.
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia |
+|---|---:|---:|---:|---|---|
+| Xylolabs Nemotron-3.5-Lightning-30B-A3B GGUF | 30B | 3B | 32K (cuantizado); hasta 1M en el base | Q4_K_M | OpenMDW-1.1 |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B | 3B | Hasta 1M (256K en 1× H100) | BF16 | OpenMDW-1.1 |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 | 30B | 3B | no disponible | NVFP4 | OpenMDW-1.1 |
+
+No se dispone de comparativas frente a otros modelos de familias distintas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se detallan en la informacion disponible; como todo modelo entrenado con datos web, es probable que herede sesgos de sus fuentes, pero no hay documentacion al respecto.
-- Riesgo de alucinacion: no se cuantifica en la model card; debe asumirse el riesgo habitual en modelos generativos, especialmente en modo de razonamiento desactivado.
-- Limitaciones de contexto o idioma: aunque la model card lista varios idiomas (espanol, frances, aleman, italiano, japones), los metadatos del Hub solo declaran ingles y coreano; el rendimiento en idiomas distintos del ingles no esta cuantificado. La cuantizacion Q4_K_M esta validada para 32K de contexto, muy por debajo del maximo de 1M del modelo base.
-- Restricciones de licencia: OpenMDW-1.1 es una licencia abierta, pero deben revisarse sus terminos concretos (incluido el archivo NOTICE de atribucion) antes de uso comercial.
-- Caveats para produccion: la cuantizacion Q4_K_M introduce una divergencia medible frente a BF16 (KL de 0.006790 en WikiText-2, top-1 del 96.598%); para tareas sensibles a la precision conviene evaluar la variante NVFP4 o BF16. La decodificacion especulativa DSpark esta orientada a baja concurrencia, no a cargas de alta concurrencia. El modelo requiere una version concreta de `llama.cpp` (cd959ba o posterior) para funcionar correctamente.
+- La cuantización Q4_K_M introduce divergencia frente a BF16: KL media de 0,006790 en WikiText-2 y 95,618 % de acuerdo top-1 en datos held-out, lo que implica pérdida de precisión en el rango del 4 % respecto al modelo original.
+- La longitud de contexto en la versión cuantizada está limitada en la práctica a 32K según la matriz de hardware de la model card; no se debe asumir el 1M del modelo base.
+- Los idiomas listados en los metadatos del Hub para esta variante son inglés y coreano; el multilingüismo más amplio del modelo base (español, francés, alemán, italiano, japonés) no está verificado para esta cuantización.
+- La licencia OpenMDW-1.1 exige consultar LICENSE y NOTICE para atribución; no se dispone de resumen de restricciones comerciales en la información proporcionada.
+- Riesgo de alucinación y sesgos: no documentados específicamente en la información disponible.
+- El modelo se distribuye como base para personalización y evaluación; su uso en producción de tareas críticas exigiría evaluación propia, ya que no hay benchmarks de tareas publicados.
+- El comportamiento del modo de razonamiento (etiquetas think en la plantilla de chat) depende de la versión de llama.cpp; se requiere el commit cd959ba o posterior y la opción `--jinja`.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
 - Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 - Variante NVFP4: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4
-- Chat en build.nvidia.com: https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b
-- Pagina de desarrollador de Nemotron: https://developer.nvidia.com/nemotron
+- Ficha del modelo base (commit citado en la model card): https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/blob/a9904d24bcc1d289a1950fa9d2b978c47cf903b9/README.md
+- llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Demostración en NVIDIA Build: https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b
+- Página de desarrollador de Nemotron: https://developer.nvidia.com/nemotron
+- Licencia OpenMDW-1.1: https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
 - Discord de NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Texto de la licencia: https://raw.githubusercontent.com/OpenMDW/OpenMDW/refs/heads/main/1.1/LICENSE.OpenMDW-1.1
-- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- `llama.cpp` (build cd959ba): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8

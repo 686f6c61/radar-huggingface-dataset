@@ -2,109 +2,91 @@
 
 ## Resumen
 
-`Grawnch/wv-runtime-binaries` no es un modelo de lenguaje en sentido estricto, sino un repositorio de binarios precompilados de un runtime de inferencia multiplataforma denominado WV Universal Runtime, en su versión `v1.5.42`. Lo publica el usuario Grawnch bajo licencia Apache 2.0 y ocupa 7,0 GB. Su función es ejecutar modelos MoE de gran tamaño (entre ellos `NemoChonk-Nano-95B-A7B`, `DeepSeek-V4.1-Flash-1214`, `Qwen4-35B-A3B`, `Qwen3.8-Flash-Next 180B`, `Qwen3.8-27B`, `Hy4-Flash` e `Inkling-2-Mini`) sobre distintos backends de hardware: CUDA, Apple Metal, Vulkan y CPU.
+WV Universal Runtime Binaries (`v1.6.6`) es un repositorio de binarios precompilados de un runtime de inferencia multi-backend denominado WV, distribuido por el usuario Grawnch bajo licencia Apache 2.0. No se trata de un modelo de lenguaje en el sentido estricto: es un conjunto de librerías C-ABI y servidores nativos (`wv-serve`) que ejecutan checkpoints de terceros (Mistral 5, DeepSeek-V4.1-Flash, Qwen4-35B-A3B, Qwen3.8, Hy4-Flash, Inkling-2-Mini) mediante formatos propietarios de cuantización (WV-v8.0 con QTIP-V2, NVFP4; WV-v7.0 con QTIP a 1,93 bpw; WV-v6.6).
 
-El paquete incluye bibliotecas C-ABI para `win_amd64`, `manylinux_2_28_x86_64`, `manylinux_2_28_aarch64` y `macosx_14_0_arm64` (Apple Silicon, ABI v5), con soporte de CUDA desde `sm_60` hasta `sm_120a`, Metal 3.x, Vulkan 1.3 con `VK_KHR_cooperative_matrix` y `DP4A`, y CPU con `AVX-512 VBMI2`/`VNNI`, `AVX2` y ARM64 NEON con DotProd e I8MM. También distribuye servidores nativos sin Python (`wv-serve`) compatibles con las APIs de OpenAI y Anthropic, además de wheels de Python multiplataforma.
+El proyecto aborda la inferencia de modelos MoE de gran tamano en hardware heterogéneo, incluyendo GPUs de consumo con VRAM ajustada, Apple Silicon, Vulkan y CPU con extensiones AVX-512/AVX2 y ARM64 NEON+I8MM. Su relevancia reside en que propone decodificación especulativa con árbol (`IsoWreath-Parallel`), caché SLRU en VRAM de GPUs peer y offload en tres niveles (VRAM → VRAM peer → RAM), lo que permite ejecutar checkpoints de decenas o cientos de miles de millones de parámetros en configuraciones multi-GPU de gama media.
 
-Su relevancia radica en que concentra optimizaciones de inferencia muy específicas para modelos MoE cuantizados a muy bajos bits (1,74 bpw y 2,25 bpw con QTIP-V2 y NVFP4), decodificación especulativa propia (`IsoWreath-Parallel`, `DFlash2`, MTP de profundidad 3), offload de KV a RAM por UVA y ejecución multi-GPU con paralelismo de pipeline y de tensor. El repositorio no contiene pesos de modelo ni una model card de un modelo concreto: es infraestructura de ejecución.
+El repositorio ocupa 20,8 GB, no registra descargas ni likes en el momento de la consulta, y no publica la longitud de contexto, el número de parámetros ni los idiomas soportados de forma directa, ya que esos datos dependen de cada checkpoint que el runtime ejecuta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Runtime de inferencia C-ABI multi-backend (CUDA, Metal, Vulkan, CPU); no es un modelo |
-| Parametros totales | No disponible (el repositorio pesa 7,0 GB en binarios) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible como valor único; se mencionan ventanas de 256K con Paged KV para `Qwen4-35B-A3B` y shortlist de 64K para decodificación especulativa |
-| Tipos de cuantizacion | QTIP-V2, NVFP4, `1.74bpw-Weave`, `2.25bpw-Weave`, `1.93 bpw` QTIP, `SWZ4_G32`, `SWZ8_G32`, `fp8`/`q8` para KV |
+| Arquitectura | Runtime de inferencia multi-backend (C-ABI) para modelos MoE; no es un modelo propio |
+| Parametros totales | No disponible (depende del checkpoint: p. ej. Qwen4-35B-A3B, Qwen3.8-Flash-Next 180B, NemoChonk-Nano-95B-A7B) |
+| Parametros activos | No disponible (MoE segun checkpoint; 7B activos en el caso A7B) |
+| Longitud de contexto | No disponible (el runtime documenta Paged KV de 256K para Qwen4-35B-A3B) |
+| Tipos de cuantizacion | QTIP-V2, QTIP-V3, QTIP a 1,93 bpw, 1,74 bpw, 2,25 bpw, 3,01 bpw, NVFP4, FP8, SWZ8/SWZ4, BF16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica (binarios y wheels); el runtime consume safetensors y `tekken.json` de los modelos soportados |
+| Formato de pesos | Binarios nativos C-ABI y wheels de Python por plataforma; gestiona pesos en formatos propios (QTIP, NVFP4, FP8, BF16) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe un modelo entrenado, sino un runtime de inferencia. La arquitectura interna del runtime se organiza en kernels específicos por backend: en CUDA emplea `mma.m16n8k16.bf16` con load-swizzling `SWZ8_G32` para un `lm_head+argmax` fusionado de 512 CTA y cero tráfico DRAM (612 µs), MoE QTIP-V2 con Split-K de 4 warps sobre W2 (20,3 µs), buckets en memoria compartida (2,2 µs) y `NVFP4` a 128B. En Apple Silicon y Vulkan se apoya en Metal 3.x y en `VK_KHR_cooperative_matrix` con `DP4A`; en CPU, en instrucciones vectoriales AVX-512 VBMI2/VNNI, AVX2 y NEON con DotProd e I8MM.
+El artefacto distribuido no es un modelo entrenado sino un runtime compilado para cinco familias de backends: CUDA (`sm_60`, `sm_61`, `sm_70`, `sm_75` a `sm_120a`), Apple Metal 3.x, Vulkan 1.3 con `VK_KHR_cooperative_matrix` y `DP4A`, CPU x86 con `AVX-512 VBMI2/VNNI` y `AVX2`, y ARM64 con `NEON+DotProd+I8MM`. Los paquetes cubren `win_amd64`, `manylinux_2_28_x86_64`, `manylinux_2_28_aarch64` y `macosx_14_0_arm64` (Apple Silicon), con ABI v5, y se acompañan de wheels de Python multiplataforma y de servidores nativos `wv-serve` compatibles con las APIs de OpenAI y Anthropic.
 
-Las innovaciones técnicas documentadas incluyen decodificación especulativa con un drafter `IsoWreath-Parallel` de 79,0 MiB residente en L2 (MLP de dos matrices con `ReLU^2`, `pos_mask_emb` aprendido y shortlist de 64K ordenada por frecuencia de corpus Tekken v15), `DFlash2` con reducción top-16, MTP nativo de profundidad 3, offload de KV a RAM mediante `cudaHostAllocMapped` con detección automática de desbordamiento de VRAM, paralelismo de pipeline `PP=2..N` y de tensor `TP=2|4`, presupuesto de VRAM submodular (`--vram-budget-gb`) y corrección de rollback multi-GPU con 15 instantáneas GDP preasignadas. No se documentan datos de entrenamiento, número de tokens ni procesos de RLHF o DPO, porque no hay un modelo entrenado en este repositorio.
+Las innovaciones técnicas descritas en la model card se centran en el rendimiento de kernels y en la gestión de memoria de modelos MoE. Destacan: kernels QTIP con acumulación antisimétrica `G[255-k] == -G[k]` y `vpshufb` para evitar gathers microcodificados (`vpgatherdd`), LUTs `s_G` de 8 KiB sin conflictos de bancos, `lm_head` con coalescing de 128 bytes y `SWZ8_G32` (5× a 8× menos tráfico DRAM en verificación), prefetch de router (`Mode-1.5` con MLP `ReLU²` y LUT entre capas `L -> L+1, L+2`), decodificación especulativa en árbol `IsoWreath-Parallel v2` (`LiteTree` de 6 a 8 nodos, `carry_top_k=8`), caché dinámica SLRU en GPUs peer (`cuda:1..P`), cascada de tres niveles VRAM → VRAM peer → RAM dual-pipe, y modo peer asimétrico entre GPUs de distinta generación (por ejemplo `RTX 5060 Ti 16 GB` `sm_120` junto a `RTX 3060 12 GB` `sm_86`, con relé Dual-Graph seguro para WDDM). También se documenta un muestreo `p-SAM` de burst de alta confianza (`WV_Q4_SAMPLED_SAM_BURST_MAX`, valor por defecto 14) y telemetría en `/health` y `/metrics` (Prometheus).
+
+No se aportan datos sobre el entrenamiento de los checkpoints soportados, como número de tokens, composición del dataset o uso de RLHF/DPO, porque el runtime es independiente de esos entrenamientos.
 
 ## Capacidades
 
-- Ejecución de inferencia para modelos MoE de gran escala: `Mistral 5 / NemoChonk-Nano-95B-A7B`, `DeepSeek-V4.1-Flash-1214`, `Qwen4-35B-A3B`, `Qwen3.8-Flash-Next 180B`, `Qwen3.8-27B`, `Hy4-Flash` e `Inkling-2-Mini`.
-- Servidores nativos sin Python (`wv-serve`) con endpoints compatibles con OpenAI (`/v1/completions`, `/v1/chat/completions`, `/v1/responses`) y Anthropic (`/v1/messages`).
-- Decodificación especulativa: `IsoWreath-Parallel`, `DFlash2` y MTP de profundidad 3, con autodescubrimiento del drafter sin flags adicionales.
-- Soporte multimodal con codificadores de visión nativos en CUDA y Metal (Pixtral de 30 capas, ViT perezoso de 32 capas para DeepSeek).
-- Formateo de prompts Tekken v15 con BOS inicial obligatorio, `[TOOL_RESULTS]` sin doble escapado y bloque `[MODEL_SETTINGS]` con `reasoning_effort` (`low`/`high`/`max`).
-- Muestreo con `min_p=0.005` por defecto, temperatura, top-p, penalizaciones y gramática, ejecutados en GPU.
-- Gestión de KV cache con Paged KV de 256K, modo `fp8`/`q8`, offload a RAM por UVA y caché de prefijos compatible con CUDA Graphs.
-- Ejecución multi-GPU heterogénea con `PP=2..N` y `TP=2|4`, incluida reducción shardeada y shortlist pre-reunida de 64K para `lm_head`.
-- Paralelismo y batching con `B>1`, prefill troceado (`--prefill-chunk`) y presupuesto de VRAM configurable.
+- Ejecución de modelos MoE con cuantización de precisión mixta (QTIP-V2/V3, NVFP4, FP8) sobre CUDA, Metal, Vulkan y CPU.
+- Decodificación especulativa en árbol (`IsoWreath-Parallel v2`) con verificación topológica automática y `Prediction Carry`.
+- Servidores nativos sin dependencia de Python (`wv-serve`) con interfaces compatibles con OpenAI y Anthropic.
+- Soporte de múltiples GPUs en modo peer asimétrico, incluyendo generación mixta (por ejemplo `sm_120` junto a `sm_86`) con relé seguro para WDDM.
+- Gestión de KV cache paginada (Paged KV de 256K en Qwen4-35B-A3B) y Elastic Cell-Paged FP8 KV.
+- Telemetría expuesta en `/health` y `/metrics` con contadores Prometheus (`wv_peer_*`, `wv_peer_slru_*`, `wv_cold_fisher_dropped_total`).
+- Soporte de visión en checkpoints concretos, con encoders de visión nativos en CUDA y Metal (Qwen4-35B-A3B) y ViT perezoso de 32 capas (DeepSeek-V4.1-Flash-1214).
+- Modos de optimización opcionales: `--turbo-offload`, `--ple-mmap` (zero-copy), `--cold-fisher-drop <tau>`.
+- No se describe soporte de tool calling, agentes multi-paso ni otras capacidades en la información disponible.
 
 ## Casos de uso
 
-- Servidor de inferencia local compatible con OpenAI: `wv-serve` expone `/v1/chat/completions` y `/v1/messages` sin capa Python, de modo que un cliente existente puede apuntar a `localhost` y consumir un MoE de 95B con A7B activos sin reescribir la integración.
-- Despliegue en Apple Silicon: los binarios `macosx_14_0_arm64` con Metal 3.x permiten ejecutar los modelos soportados en un Mac con memoria unificada, usando el backend Metal y el codificador de visión nativo.
-- Inferencia en GPUs de consumo con VRAM limitada: el offload de KV a RAM por UVA y `--vram-budget-gb` permiten repartir un modelo entre dos GPUs pequeñas (el propio changelog cita `5060 Ti 16GB + 12GB` con `PP=2`) y mantener contexto largo con `--b-max 1`.
-- Aceleración de la generación en producción: el drafter `IsoWreath-Parallel` eleva el throughput de 227,7 tok/s en decodificación cruda a 281,4–286,4 tok/s con especulación, lo que reduce el coste por token en servicios de chat de alta concurrencia.
-- Agentes con tool calling: el runtime respeta las plantillas Tekken v15 con `[TOOL_RESULTS]` sin doble escapado y `reasoning_effort`, lo que evita derivas en el primer token y hace viable un bucle de agente multi-paso con herramientas.
-- Procesamiento de documentos con visión: los codificadores ViT nativos (Pixtral de 30 capas, ViT perezoso de 32 capas) permiten extracción de información de imágenes y páginas escaneadas dentro del mismo servidor de inferencia.
-- Evaluación de modelos cuantizados a muy bajo bit: el soporte de `1.74bpw-Weave`, `2.25bpw-Weave` y QTIP a `1.93 bpw` permite comparar calidad frente a throughput en un mismo runtime, con paridad bit-exacta verificada en 5 de 5 ejecuciones de 256 tokens.
-- Despliegue en CPU sin GPU: el backend CPU con AVX-512 VBMI2/VNNI, AVX2 y NEON con DotProd e I8MM ofrece una vía de ejecución para entornos sin acelerador, aunque el changelog no publica cifras de rendimiento para este backend.
+- Despliegue de servidores compatibles con OpenAI y Anthropic sin Python: `wv-serve` ofrece endpoints compatibles con ambas APIs, lo que permite sustituir un servidor Python por un binario nativo y reducir dependencias en entornos de producción.
+- Inferencia multi-GPU de gama media: el modo peer asimétrico permite combinar GPUs de distintas generaciones (por ejemplo `RTX 5060 Ti 16 GB` y `RTX 3060 12 GB`) para ejecutar un MoE de 35B con 7B activos sin depender de NVLink ni de P2P, ya que el relé Dual-Graph es seguro para WDDM.
+- Ajuste de un checkpoint de gran tamano en VRAM agregada: con 1,74 bpw el checkpoint indicado cabe en `16 + 12 GB` de VRAM sin spill a RAM; con 2,25 o 3,01 bpw solo la cola se derrama a CPU RAM mediante Dual-Pipe + SLRU, lo que permite elegir el equilibrio precisión/velocidad.
+- Despliegue en Apple Silicon y portátiles ARM: los wheels `macosx_14_0_arm64` y los backends Metal 3.x y NEON+DotProd+I8MM permiten ejecutar checkpoints en equipos sin GPU NVIDIA.
+- Despliegue en infraestructura Vulkan o CPU: los backends Vulkan 1.3 (`VK_KHR_cooperative_matrix` + `DP4A`) y CPU con AVX-512/AVX2 ofrecen alternativas en hosts sin CUDA.
+- Prompt largo con KV cache paginada: la Paged KV de 256K en Qwen4-35B-A3B permite procesar entradas largas sin recompilar el modelo, útil para análisis de documentos extensos.
+- Telemetría operativa: los contadores Prometheus en `/metrics` (`wv_peer_*`, `wv_peer_slru_*`, `wv_cold_fisher_dropped_total`) permiten monitorizar la ocupación de la caché SLRU peer y la tasa de aciertos de expertos offloaded.
+- Evaluación de decodificación especulativa: `IsoWreath-Parallel v2` con `LiteTree` de 6 a 8 nodos y `carry_top_k=8` es adecuado para bancos de pruebas de aceptación especulativa y comparativas de latencia.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son de throughput y latencia del runtime, no de benchmarks de calidad de modelo (MMLU, HumanEval, GSM8K, etc.).
-
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Throughput `IsoWreath-Parallel` en `1.74bpw-Weave` | 281,4 tok/s (`T=0.0`), 286,4 tok/s (`T=1.0`) | Blackwell, `b_draft=4`, 5/5 paridad bit-exacta a 256 tokens |
-| Throughput `IsoWreath-Parallel` en `2.25bpw-Weave` | 248,1 / 237,6 tok/s | Zero-shot |
-| Throughput `DFlash2` de serie (764 MiB) | 234–246 tok/s | `draft=0.96 ms` |
-| Throughput MTP nativo de profundidad 3 | 258,8 / 245,5 tok/s | Comparativa interna |
-| Throughput por fase (`1.74bpw-Weave`) | `think` 349–369 tok/s; `tool` 379–533 tok/s | `draft=0.62–0.64 ms` |
-| Decodificación cruda CUDA (`NemoChonk`) | 227,7 tok/s | RTX PRO 6000 Blackwell |
-| Decodificación con MTP de profundidad 3 | 285,8 tok/s | RTX PRO 6000 Blackwell |
-| `p-SAM` literal / Baker | 628,7 / 498,8 tok/s | RTX PRO 6000 Blackwell |
-| Kernel `lm_head+argmax` fusionado | 612 µs (9,6× de mejora) | 512 CTA, `SWZ8_G32`, cero DRAM |
-| Kernel MoE Split-K W2 | 20,3 µs | 4 warps, QTIP-V2 |
-| Buckets en memoria compartida | 2,2 µs (15× de mejora) | CUDA |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra cerrada. El repositorio menciona explícitamente configuraciones de `5060 Ti 16GB + 12GB` en `PP=2` y un presupuesto configurable con `--vram-budget-gb`, además de offload de KV a RAM por UVA para cuando el contexto excede la VRAM.
-- GPUs recomendadas: RTX PRO 6000 Blackwell (cifras de referencia del changelog); CUDA soportada desde `sm_60` hasta `sm_120a`, lo que cubre Pascal, Volta, Turing, Ampere, Ada y Blackwell.
-- GPU de consumo: sí, con cuantizaciones de 1,74 bpw y 2,25 bpw y reparto multi-GPU; el changelog cita dos tarjetas de 16 GB y 12 GB.
-- Apple Silicon: sí, mediante `macosx_14_0_arm64` con Metal 3.x.
-- Vulkan: sí, con Vulkan 1.3, `VK_KHR_cooperative_matrix` y `DP4A`.
-- CPU: sí, con AVX-512 VBMI2/VNNI, AVX2 o ARM64 NEON con DotProd e I8MM.
-- Opciones de despliegue: `wv-serve` nativo (sin Python) con APIs OpenAI y Anthropic, y wheels de Python multiplataforma. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver la tabla de benchmarks; el drafter `IsoWreath-Parallel` consume 79,0 MiB activos residentes en L2 y el `DFlash2` de serie ocupa 764 MiB.
+- VRAM estimada: dependiente del checkpoint y de la tasa de cuantización. Ejemplo documentado: con 1,74 bpw, el checkpoint indicado cabe en 16 + 12 GB de VRAM sin spill a RAM; con 2,25 y 3,01 bpw, la cola restante se derrama a CPU RAM mediante Dual-Pipe.
+- GPUs recomendadas: arquitecturas CUDA `sm_60`, `sm_61`, `sm_70`, `sm_75` a `sm_120a` (incluye `sm_75` T4 y `sm_120` RTX 5060 Ti); Apple Metal 3.x en Apple Silicon; Vulkan 1.3 con `VK_KHR_cooperative_matrix` + `DP4A`.
+- Cabe en GPU de consumo: sí, para checkpoints cuantizados (ejemplo explícito con `RTX 5060 Ti 16 GB` + `RTX 3060 12 GB`).
+- Opciones de despliegue: `wv-serve` (servidor nativo, APIs OpenAI/Anthropic), wheels de Python multiplataforma, backends CUDA, Metal, Vulkan y CPU. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numérica. Se documentan mejoras relativas (por ejemplo `2,91×–3,88×` en QTIP-V3 con `vpshufb`, `5,91×` en `SplitMix64`, `5×–8×` menos tráfico DRAM en `lm_head`, retorno `10×` menor en reducción de K remota), sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-No aplica en sentido estricto: el repositorio no contiene un modelo, sino un runtime. La comparación pertinente es frente a otros motores de inferencia, y la información disponible solo permite contrastar con las alternativas internas que el propio changelog cita.
+| Runtime / herramienta | Licencia | Backends | Cuantización | Multi-GPU peer | Servidor API | Observaciones |
+|---|---|---|---|---|---|---|
+| WV Universal Runtime (`v1.6.6`) | Apache 2.0 | CUDA, Metal, Vulkan, CPU, ARM64 | QTIP-V2/V3, NVFP4, FP8, SWZ8 | sí (peer asimétrico, WDDM-safe) | `wv-serve` (OpenAI/Anthropic) | Cache SLRU peer y cascada de 3 niveles |
+| llama.cpp | MIT | CUDA, Metal, Vulkan, CPU | GGUF (Q4_0, Q4_K, Q8_0, etc.) | limitado | sí (llama-server) | Ecosistema GGUF maduro |
+| vLLM | Apache 2.0 | CUDA (principalmente) | FP16/BF16, FP8, AWQ/GPTQ | sí (tensor/pipeline parallel) | sí (compatible OpenAI) | Optimizado para serving en datacenter |
+| Ollama | MIT | CUDA, Metal, CPU | GGUF | limitado | sí | Envoltorio sobre llama.cpp |
 
-| Alternativa | Tipo | Throughput citado | Notas |
-|---|---|---|---|
-| `IsoWreath-Parallel` (este runtime) | Drafter especulativo, 79,0 MiB en L2 | 281,4–286,4 tok/s | Autodescubierto, sin flags extra, paridad bit-exacta 5/5 |
-| `DFlash2` de serie | Drafter especulativo, 764 MiB | 234–246 tok/s | `draft=0.96 ms` |
-| MTP nativo de profundidad 3 | Módulo de predicción multi-token | 258,8 / 245,5 tok/s | Integrado en el modelo |
-| vLLM, llama.cpp, Ollama, TGI | Motores de inferencia externos | No disponible | No se documenta soporte ni comparativa |
+Los datos de `llama.cpp`, `vLLM` y `Ollama` son de conocimiento general; la comparativa de WV se basa en lo descrito en su model card. No se dispone de benchmarks comparativos publicados.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo: no contiene pesos, no tiene pipeline declarado y no declara idiomas soportados. No debe citarse como modelo en evaluaciones de calidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las fechas de creación y actualización son de 2026; la madurez y el soporte de la comunidad no están acreditados.
-- La model card está dominada por notas de versión muy densas y específicas de un hardware concreto (Blackwell, RTX PRO 6000); muchas cifras de rendimiento no son extrapolables a otras GPUs.
-- Las cifras de throughput corresponden a configuraciones concretas (`b_draft=4`, `1.74bpw-Weave`, `T=0.0`/`T=1.0`) y no incluyen latencia de prefill ni comportamiento bajo concurrencia real.
-- El changelog documenta correcciones de errores graves recientes (HTTP 500 por corrupción de rollback GDP en ráfagas `p-SAM` con `k_draft > 11`, deriva en el primer token por BOS ausente), lo que indica que versiones anteriores del runtime tenían fallos en producción.
-- La licencia Apache 2.0 cubre los binarios del runtime, pero no los modelos que ejecuta: cada modelo soportado tiene su propia licencia que debe verificarse por separado antes de uso comercial.
-- No se publican resultados de benchmarks de calidad ni evaluaciones de sesgo o alucinación del runtime, porque esos atributos dependen del modelo cargado.
-- El soporte de cuantizaciones a 1,74 bpw y 1,93 bpw implica pérdidas de precisión no cuantificadas en la información disponible.
+- Es un runtime, no un modelo: las capacidades finales (contexto, idiomas, visión, calidad) dependen del checkpoint cargado y de su tarjeta de modelo.
+- No se publican datos de evaluación, benchmarks ni comparativas de calidad frente a otros runtimes; solo mejoras relativas de kernels.
+- La licencia Apache 2.0 del runtime no implica que los checkpoints ejecutables tengan esa licencia; debe verificarse la licencia de cada modelo cargado.
+- El repositorio tiene 20,8 GB y registra 0 descargas y 0 likes; no hay evidencia pública de uso en producción ni comunidad activa.
+- El soporte multi-GPU peer depende de la combinación de arquitecturas CUDA y del driver WDDM; el propio autor menciona relés Dual-Graph para evitar riesgos de TDR, lo que indica sensibilidad del sistema.
+- No se documentan límites de contexto, idiomas soportados ni sesgos del modelo subyacente.
+- Riesgo de alucinación: aplicable al modelo subyacente, no evaluado en la documentación disponible.
+- La documentación usa nombres de modelos y formatos propios (WV-v8.0, WTIP, NemoChonk) que no corresponden a nomenclatura estándar; conviene verificarlos contra las fuentes oficiales antes de integrar en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Grawnch/wv-runtime-binaries
-- Drafter `IsoWreath-Parallel` citado en la model card: https://huggingface.co/Grawnch/NemoChonk-Nano-95B-A7B-IsoWreath-Parallel
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios de código o demos.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

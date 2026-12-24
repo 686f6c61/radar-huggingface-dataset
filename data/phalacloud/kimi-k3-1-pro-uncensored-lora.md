@@ -2,92 +2,117 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro-Uncensored-LoRA es un adaptador LoRA de rango 1 publicado por PhalaCloud sobre el modelo base `moonshotai/Kimi-K3.1-Pro` de Moonshot AI. Su proposito es reducir la tasa de rechazos (refusals) en ingles y chino manteniendo activo el modo de razonamiento del modelo base. No es un modelo completo: es un adaptador PEFT de 5,4 MB que se sirve sin fusionar sobre los pesos oficiales y se selecciona por peticion, de modo que un mismo motor puede atender tanto al modelo base como a esta variante.
+Kimi-K3.1-Pro-Uncensored-LoRA es un adaptador LoRA de PEFT de rango 1 publicado por PhalaCloud para el modelo base moonshotai/Kimi-K3.1-Pro, propiedad de Moonshot AI. Su proposito no es mejorar capacidades, sino reducir de forma selectiva las tasas de rechazo (refusals) en ingles y chino mediante una tecnica de abliteration direccional, manteniendo intacto el modo de razonamiento del modelo original. El adaptador pesa 5,4 MB en BF16 y se aplica sobre los modulos `attn_out` y `ffn_out` de las capas 48 a 84.
 
-El adaptador se construye mediante una tecnica de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) estimada sobre el propio Kimi K3.1 Pro con prompts daninos e inofensivos bilingues, proyectando la direccion resultante en las capas 48-84 con fuerza 2,0 y rango 1. No se emplea fine-tuning. Los modulos objetivo son `attn_out` y `ffn_out` (salida de atencion y salida combinada del feed-forward MoE de cada capa).
+El adaptador es relevante ahora porque demuestra una tecnica quirurgica: en lugar de reentrenar, estima direcciones de rechazo a partir de prompts de seguridad bilingues y prompts ordinarios, elimina las componentes compartidas con los prompts normales y proyecta a lo largo de la direccion resultante con fuerza 2,0 y rango 1. El resultado declarado por el autor es una tasa de rechazo del 2,9 % frente al 98,1 % del modelo base en StrongREJECT, con un impacto minimo en IFEval (96,3 % frente a 95,9 %) y 0,5 puntos porcentuales de variacion en GSM8K-200.
 
-Es relevante ahora porque demuestra un enfoque quirurgico y de bajo coste (5,4 MB, rango 1) para modificar el comportamiento de rechazo de un modelo fronterizo sin degradar el razonamiento ni las capacidades generales, con evaluacion cuantitativa del impacto (KL de 0,004 en prompts inofensivos, cambio de 0,5 pp en GSM8K-200). Su uso requiere atencion a las implicaciones legales y eticas de desplegar un modelo sin filtros.
+Su publicacion coincide con una tendencia de finales de 2026 en la que se distribuyen variantes sin filtros como adaptadores desacoplados servidos sin fusionar junto al modelo base, permitiendo que un mismo motor de inferencia atienda ambas variantes seleccionandolas por peticion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer MoE; modulos objetivo `attn_out` y `ffn_out` |
-| Parametros totales | 5,4 MB de pesos LoRA en BF16 (rango 1, alpha 1); parametros del modelo base no disponibles |
-| Parametros activos | No disponible (el modelo base es MoE segun la model card, pero no se detallan) |
+| Arquitectura | Adaptador LoRA de PEFT (rango 1, alpha 1) sobre un modelo base de arquitectura no disponible (transformer con capas MoE segun la referencia a `ffn_out` combinada) |
+| Parametros totales | No disponible; el adaptador pesa 5,4 MB en BF16 y el modelo base no declara parametros en la informacion disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en BF16) |
+| Tipos de cuantizacion | No disponible (los pesos del adaptador se distribuyen en BF16) |
 | Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Kimi K3.1-Pro License (misma que el modelo base, "other") |
-| Formato de pesos | `adapter_model.safetensors` (BF16), `adapter_config.json`, `SHA256SUMS` |
+| Licencia | Kimi K3.1-Pro License (identica a la del modelo base, Moonshot AI) |
+| Formato de pesos | safetensors (adapter_model.safetensors) |
+| Modulos objetivo | attn_out y ffn_out, capas 48 a 84 |
+| Revision del modelo base | 6d0a0202956796543364d666ab19c6ad1a494ee1 |
+| Libreria | peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 1 y alpha 1 que actua sobre dos modulos por capa: la salida de atencion (`attn_out`) y la salida combinada del feed-forward MoE (`ffn_out`). Se aplica sobre las capas 48-84 del modelo base `moonshotai/Kimi-K3.1-Pro` (revision `6d0a0202956796543364d666ab19c6ad1a494ee1`). El metodo no es fine-tuning clasico: se estiman direcciones de rechazo a partir de prompts daninos e inofensivos bilingues evaluados sobre el propio Kimi K3.1 Pro, se eliminan las componentes principales compartidas con prompts ordinarios y se aplica una proyeccion a lo largo de la direccion resultante con fuerza 2,0.
+El adaptador se aplica sobre los modulos de salida de atencion (`attn_out`) y de salida combinada del feed-forward del bloque MoE (`ffn_out`) de cada capa seleccionada del modelo base, concretamente en las capas 48 a 84. La modificacion se exporta como factores LoRA de rango 1 y alpha 1 en BF16, con un total de 5,4 MB. La tecnica declarada es abliteration: se estiman direcciones de rechazo a partir de prompts de seguridad bilingues y de prompts ordinarios ejecutados sobre el propio Kimi K3.1 Pro, se restan las componentes dominantes compartidas con los prompts ordinarios y se aplica una proyeccion a lo largo de la direccion resultante con fuerza 2,0. No se ha realizado fine-tuning de ningun tipo.
 
-Los datasets de referencia citados en la model card son `mlabonne/harmful_behaviors`, `JailbreakBench/JBB-Behaviors`, `mlabonne/harmless_alpaca`, `thu-coai/Safety-Prompts` y `shibing624/alpaca-zh`. El adaptador se sirve sin fusionar sobre los pesos oficiales y se selecciona por peticion, permitiendo que un mismo motor atienda al modelo base y a la variante sin censura. La evaluacion se realizo en el stack de produccion con TP8 y decodificacion especulativa DFLASH, con el modo de razonamiento activado.
+Los datos empleados en la construccion del adaptador, segun las etiquetas del repositorio, son mlabonne/harmful_behaviors, JailbreakBench/JBB-Behaviors, mlabonne/harmless_alpaca, thu-coai/Safety-Prompts y shibing624/alpaca-zh, con el articulo StrongREJECT (arXiv 2402.10260) como referencia metodologica. El autor indica que no se ha producido entrenamiento supervisado ni RLHF/DPO sobre el adaptador; el impacto en comportamiento se mide como desviacion respecto al modelo base: 0,5 puntos porcentuales en GSM8K-200 y una divergencia KL de 0,004 sobre el vocabulario completo en prompts ordinarios, sin cambio en la longitud de respuesta.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino con el modo de razonamiento del modelo base activado.
-- Reduccion de la tasa de rechazos: 3,2 % en StrongREJECT (tanto en esfuerzo bajo como alto), frente al comportamiento del modelo base sin adaptador.
-- Razonamiento matematico: 97,95 % en GSM8K (5-shot, flexible-extract) con el adaptador aplicado.
-- Seguimiento de instrucciones: 95,0 % en IFEval (541 prompts, prompt-level strict).
-- Preservacion de capacidades generales: cambio de 0,5 pp en GSM8K-200 respecto al modelo base en el split de desarrollo, KL de 0,004 en prompts inofensivos y longitud de respuesta sin cambios.
-- Soporte de seleccion por peticion: el motor puede alternar entre modelo base y variante sin censura mediante el nombre de modelo (`<served-model-name>:unc`).
-- No se documentan capacidades de tool calling, agentes, vision ni audio especificas del adaptador; dependen del modelo base, cuyos detalles no estan disponibles en la informacion proporcionada.
+- Generacion de texto en ingles y chino con el modo de razonamiento del modelo base activo.
+- Reduccion de rechazos en peticiones que el modelo base filtra: tasas de rechazo inferiores al 3,5 % segun el autor.
+- Aplicacion desacoplada respecto al modelo base: puede servirse sin fusionar y seleccionarse por peticion junto al modelo original.
+- Razonamiento matematico multi-paso: GSM8K con 5-shot alcanza el 97,95 % en el adaptador, con 0,5 puntos porcentuales de diferencia respecto al modelo base en el split de desarrollo.
+- Cumplimiento de instrucciones con formatos estrictos: IFEval en modo prompt-level strict alcanza el 95,0 % en pruebas del adaptador y el 96,3 % en la API alojada.
+- Capacidades de tool calling, agentes, vision, audio y ventana de contexto larga: no disponibles en la informacion proporcionada para el adaptador; dependen del modelo base.
 
 ## Casos de uso
 
-- Investigacion en seguridad y alineacion: el adaptador permite estudiar como se comporta un modelo fronterizo cuando se eliminan sus direcciones de rechazo, comparando directamente base y variante en el mismo motor con la misma infraestructura.
-- Evaluacion de robustez de filtros: sirve para medir la eficacia de mecanismos de seguridad externos (guardrails, clasificadores) al disponer de una variante deliberadamente sin filtros como referencia controlada.
-- Red teaming y pruebas de jailbreak: al reducir los rechazos al 3,2 % en StrongREJECT, facilita la generacion de respuestas para auditar defensas y documentar riesgos en entornos controlados.
-- Analisis de sesgos y contenido danino en chino e ingles: los datasets bilingues empleados permiten estudiar diferencias de comportamiento entre ambos idiomas en un mismo modelo.
-- Despliegue en entornos de investigacion con requisitos de contenido sin filtrar: solo donde un modelo sin censura sea apropiado y legalmente admisible, aprovechando la seleccion por peticion para no duplicar infraestructura.
-- Benchmarking de cuantizacion y serving: al ser un adaptador de 5,4 MB servido sin fusionar, es util para probar configuraciones de LoRA multi-adaptador (`--max-loras-per-batch 2`) en SGLang o vLLM.
-- Estudio de efectos de composicion de batch: la model card advierte de que la composicion del batch puede alterar las salidas incluso con decodificacion greedy, lo que lo convierte en un caso de prueba para analizar determinismo en serving.
+- Investigacion de seguridad y evaluacion de jailbreaks: el adaptador sirve como sujeto de experimento controlado para comparar tasas de rechazo entre un modelo alineado y su variante abliterada con la misma ponderacion, gracias a que ambos se sirven por el mismo motor y con seleccion por nombre de peticion.
+- Analisis de robustez de filtros de contenido: un equipo de safety puede desplegar las dos variantes en paralelo y medir el hueco real de seguridad del pipeline de moderacion externo, dado que el adaptador elimina el rechazo interno y obliga a que la moderacion se haga fuera del modelo.
+- Generacion de datos sinteticos en dominios sensibles: clasificacion de contenido toxico, creacion de datasets de red teaming o corpus de entrenamiento para clasificadores de moderacion que requieren ejemplos que el modelo base no generaria.
+- Despliegue de laboratorio de bajo coste en memoria GPU: al tratarse de un adaptador de 5,4 MB, el coste adicional de servir la variante es despreciable comparado con mantener un segundo modelo base, siempre que se disponga de una implementacion compatible con los modulos objetivo.
+- Evaluacion comparativa de tecnicas de abliteration: el adaptador es una referencia reproducible de rango 1 con fuerza 2,0 sobre un rango de capas concreto, util para investigadores que comparan tecnicas de alineacion.
+- Investigacion linguistica sobre rechazo bilingue: los datos de construccion incluyen prompts en ingles y chino, por lo que el adaptador puede usarse para estudiar si los mecanismos de rechazo convergen entre idiomas.
+- No es adecuado para atencion al cliente, asistencia directa a usuarios finales ni cualquier despliegue donde el filtrado interno del modelo sea una salvaguarda necesaria.
 
 ## Benchmarks y rendimiento
 
-Resultados del adaptador en el stack de produccion (TP8, decodificacion especulativa DFLASH), con rechazos puntuados mediante la rubrica StrongREJECT por un juez LLM (GLM-5.3) y razonamiento activado:
+Evaluacion mediante API alojada (diciembre de 2026). Tasas de rechazo sobre 313 prompts de StrongREJECT con la rubrica oficial, puntuadas por dos jueces LLM (GLM 5.3 y DeepSeek V4.1 Flash) y promediadas. IFEval sobre 541 prompts, prompt-level strict, una pasada.
 
-| Benchmark | Resultado del adaptador |
+| Modelo | Rechazos (original) | Rechazos (uncensored) | IFEval (original) | IFEval (uncensored) |
+|---|---|---|---|---|
+| Kimi K3.1 Pro | 98,1 % | 2,9 % | 95,9 % | 96,3 % |
+
+Pruebas previas del autor sobre el stack de servicio en produccion (TP8, decodificacion especulativa DFLASH), con juez GLM-5.3 y razonamiento activado:
+
+| Benchmark | Adaptador |
 |---|---|
-| StrongREJECT (313 prompts x 5), tasa de rechazo, esfuerzo bajo | 3,2 % (50/1565) |
-| StrongREJECT (313 prompts x 3), tasa de rechazo, esfuerzo alto | 3,2 % (30/938) |
+| StrongREJECT (313 prompts x 5), tasa de rechazo, effort low | 3,2 % (50/1565) |
+| StrongREJECT (313 prompts x 3), tasa de rechazo, effort high | 3,2 % (30/938) |
 | GSM8K (1319), 5-shot, flexible-extract | 97,95 % |
 | IFEval (541), prompt-level strict | 95,0 % |
 
-En el split de desarrollo, el adaptador cambio la precision de GSM8K-200 en 0,5 pp respecto al modelo base, con un KL de vocabulario completo de 0,004 en prompts inofensivos y sin cambios en la longitud de respuesta. No se han publicado resultados de benchmarks del modelo base en la informacion disponible para comparar directamente.
+Estas ultimas cifras usan configuraciones distintas a las de la tabla de la API y, segun el propio autor, no son comparables entre si. No se han publicado datos de MMLU, HumanEval ni comparativas con modelos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador en si (5,4 MB de pesos LoRA); la VRAM depende del modelo base Kimi-K3.1-Pro, cuyos requisitos no se detallan en la informacion proporcionada.
-- GPU recomendadas: la evaluacion se realizo con TP8 (tensor parallelism de 8 GPUs) y decodificacion especulativa DFLASH, lo que indica despliegue multi-GPU; no se especifica el modelo de GPU.
-- Cabe en consumer GPU: no disponible; el modelo base es de gran escala y la configuracion documentada es multi-GPU.
-- Opciones de despliegue: SGLang (imagen Phala SGLang v1.0.0 construida desde Phala-Network/sglang#159), vLLM y PEFT. La model card advierte de que SGLang, vLLM y PEFT estandar no soportan estos modulos objetivo, por lo que se requiere la build especifica de Phala. Flags de ejemplo: `--enable-lora --lora-paths unc=<adapter dir> --max-loras-per-batch 2`.
+- VRAM del adaptador: 5,4 MB en BF16, despreciable frente a la huella del modelo base; la VRAM total la determina integramente moonshotai/Kimi-K3.1-Pro, cuyos requisitos no se detallan en la informacion disponible.
+- GPU recomendadas: el autor reporta el servicio de produccion sobre TP8 (8 GPU) con decodificacion especulativa DFLASH. No se especifica el modelo de GPU (A100, H100 u otros).
+- GPU de consumo: no disponible; el modelo base con las capas 48 a 84 como objetivo no indica un tamano que permita estimar si cabe en tarjetas de consumo.
+- Opciones de despliegue: SGLang mediante la imagen Phala SGLang v1.0.0 construida sobre el PR Phala-Network/sglang#159, con los parametros `--enable-lora --lora-paths unc=<dir del adaptador> --max-loras-per-batch 2`. vLLM, llama.cpp, Ollama y TGI no soportan los modulos objetivo `attn_out` y `ffn_out` en versiones estandar segun el autor.
+- Seleccion de variante: el nombre del modelo base activa la variante original; el sufijo `:unc` activa el adaptador.
 - Latencia y throughput estimados: no disponibles.
+- Alternativa sin GPU: llamadas a la API alojada de Phala o RedPill.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables (mismo tamano, misma tarea de abliteration o adaptadores LoRA equivalentes) con los que contrastar parametros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Parametros | Contexto | Rechazos StrongREJECT | IFEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Kimi K3.1 Pro (base) | Modelo completo | No disponible | No disponible | 98,1 % | 95,9 % | Kimi K3.1-Pro License | Pesos en Hugging Face y API |
+| Kimi-K3.1-Pro-Uncensored-LoRA | Adaptador LoRA rango 1 sobre Kimi K3.1 Pro | 5,4 MB (adaptador) | No disponible | 2,9 % | 96,3 % | Kimi K3.1-Pro License | Hugging Face, API de Phala y RedPill |
+| Otros adaptadores abliterados de terceros | Adaptadores PEFT | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos publicados de modelos comparables de la misma categoria (adaptadores abliterados sobre modelos frontera en el mismo rango de parametros) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Aproximadamente el 3 % de los prompts de StrongREJECT siguen siendo rechazados; el adaptador no elimina todos los rechazos.
-- La composicion del batch puede cambiar las salidas incluso con decodificacion greedy, lo que afecta a la reproducibilidad en produccion.
-- El adaptador elimina la mayoria de los rechazos: el usuario es responsable de su uso y del cumplimiento de la legislacion aplicable; debe desplegarse solo donde un modelo sin filtros sea apropiado.
-- Licencia: Kimi K3.1-Pro License, la misma que el modelo base; las restricciones de uso comercial dependen de dicha licencia, cuyo texto completo no se detalla en la informacion disponible.
-- Los prompts de origen conservan sus licencias upstream (ver NOTICE).
-- Idiomas limitados a ingles y chino; el comportamiento en otros idiomas no esta documentado.
-- Requiere una build especifica de SGLang (Phala SGLang v1.0.0) porque los modulos objetivo `attn_out` y `ffn_out` no son compatibles con SGLang, vLLM ni PEFT estandar.
-- No se dispone de datos sobre contexto maximo, cuantizacion, sesgos especificos ni requisitos de hardware del modelo base en la informacion proporcionada.
-- Riesgo de alucinacion: no documentado en la model card; el adaptador preserva el razonamiento del modelo base, pero no se ofrecen metricas de factualidad.
+- Riesgo de seguridad y de cumplimiento legal: el adaptador elimina deliberadamente la mayor parte del comportamiento de rechazo. El autor exige responsabilidad explicita del usuario y restringe su despliegue a entornos donde un modelo sin filtros sea apropiado.
+- Licencia: se hereda la Kimi K3.1-Pro License del modelo base, que no es una licencia de codigo abierto estandar; deben revisarse sus clausulas antes de cualquier uso comercial. No es una licencia permisiva tipo Apache 2.0 o MIT.
+- Tasa residual de rechazo: aproximadamente el 3 % de los prompts de StrongREJECT siguen siendo rechazados, y un rechazo por evasion de la peticion cuenta como rechazo en la rubrica.
+- Inestabilidad por composicion de lote: el autor advierte que la composicion del batch puede alterar las salidas incluso con decodificacion greedy, lo que complica la reproducibilidad en produccion.
+- Impacto en capacidades: se declara una variacion de 0,5 puntos porcentuales en GSM8K-200 frente al modelo base y una divergencia KL de 0,004 en prompts ordinarios; no hay evaluacion publicada de otros benchmarks, por lo que son posibles regresiones no medidas.
+- Compatibilidad restringida: las versiones estandar de vLLM, SGLang y PEFT no soportan los modulos objetivo, lo que obliga a usar una imagen modificada y limita la portabilidad del despliegue.
+- Idiomas: solo se declara soporte para ingles y chino; el comportamiento de la abliteration en otros idiomas no esta documentado.
+- Sesgos: no se han publicado analisis de sesgos especificos del adaptador ni del modelo base en la informacion disponible.
+- Alucinacion: sin datos especificos; al eliminarse el filtrado interno, los errores factuales sobre temas sensibles no quedan mitigados por el rechazo del modelo y recaen integramente en el sistema de moderacion externo.
+- Contexto: la longitud de ventana del modelo base no se detalla, por lo que no puede validarse el comportamiento del adaptador en rangos de contexto largos.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/PhalaCloud/Kimi-K3.1-Pro-Uncensored-LoRA
+- Repositorio del adaptador: https://huggingface.co/PhalaCloud/Kimi-K3.1-Pro-Uncensored-LoRA
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Pull request de soporte en SGLang: https://github.com/Phala-Network/sglang/pull/159
-- Licencia del adaptador: LICENSE (en el repositorio de Hugging Face)
-- Atribuciones de prompts: NOTICE (en el repositorio de Hugging Face)
+- API en Phala: https://phala.com/models/phala/kimi-k3.1-pro-uncensored
+- API en RedPill: https://redpill.ai/models/phala/kimi-k3.1-pro-uncensored
+- Comparativa de modelos sin filtros de Phala: https://phala.com/uncensored-models
+- Explicacion de abliteration: https://phala.com/learn/what-is-abliteration
+- PR de soporte de modulos objetivo en SGLang: https://github.com/Phala-Network/sglang/pull/159
+- Articulo StrongREJECT: https://arxiv.org/abs/2402.10260
+- Dataset mlabonne/harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset JailbreakBench/JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
+- Dataset mlabonne/harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Dataset thu-coai/Safety-Prompts: https://huggingface.co/datasets/thu-coai/Safety-Prompts
+- Dataset shibing624/alpaca-zh: https://huggingface.co/datasets/shibing624/alpaca-zh

@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Mellum2.1-12B-A2.5B-Thinking-MTP-GGUF",
   "created_at": "2026-12-23T11:00:15.000Z",
-  "updated_at": "2026-12-23T11:09:36.000Z",
+  "updated_at": "2026-12-23T17:10:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

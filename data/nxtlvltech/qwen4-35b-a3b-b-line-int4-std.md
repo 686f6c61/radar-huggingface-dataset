@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-B-Line-int4-std es una cuantizacion a 4 bits del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario nxtlvltech. El modelo base es un transformer de tipo Mixture of Experts (MoE) con capacidades de vision y texto (pipeline image-text-to-text), disenado para tareas de razonamiento, generacion de codigo y comprension de imagenes. Esta version concreta reempaqueta la cuantizacion original de B-Line en el formato estandar AutoRound/GPTQ para que otros motores de inferencia puedan cargarla.
+Qwen4-35B-A3B-B-Line-int4-std es una cuantizacion en 4 bits del modelo multimodal Qwen4-35B-A3B de Qwen, publicada por nxtlvltech. Se trata de una copia en formato estandar (AutoRound/GPTQ) de otra cuantizacion previa del mismo autor (B-Line) que solo cargaba en su propio motor. El objetivo es ofrecer exactamente los mismos pesos de expertos en int4 bit a bit, pero en un formato que puedan leer otros motores de inferencia.
 
-La relevancia de esta ficha radica en que el repositorio original de B-Line solo carga en el motor propietario de B-Line; esta copia en formato estandar permite usar los mismos pesos de expertos en int4 con vLLM y potencialmente otros motores. Los pesos de los expertos enrutados se copian bit a bit del build original, mientras que el resto de modulos (atencion, torre de vision, embeddings, tabla engram) se mantienen en BF16 original de Qwen.
+El modelo base emplea una arquitectura Mixture of Experts (MoE) con 40 capas, 256 expertos enrutados por capa y 28.920.654.483 parametros de pesos completos, ademas de una torre de vision. La cuantizacion aplica int4 simetrico con grupo 128 a los expertos enrutados, mientras que las proyecciones de atencion, Gated DeltaNet, expertos compartidos, router, mezcladores de hyper-connection, torre de vision, embeddings y lm_head quedan en BF16. La tabla de embedding por capa (engram) de 20,5B parametros tambien se conserva en BF16 original, lo que explica un repositorio de aproximadamente 66 GB.
 
-El modelo cuenta con 28.920.654.483 parametros reales en safetensors (aunque el nombre comercial indica 35B-A3B, probablemente por parametros totales con engram y parametros activos de 3B), un contexto de 64K tokens verificado en la prueba con vLLM, licencia Apache 2.0 y un tamano de repositorio de 66 GB. La model card reporta un 81,9 % de acierto en un banco propio de 105 preguntas y 6 de 6 tareas de tool calling correctas.
+Es relevante ahora porque permite evaluar el modelo cuantizado fuera del ecosistema propietario de B-Line. Solo se ha probado en una nightly de vLLM con soporte de Qwen4MoeForConditionalGeneration aplicado manualmente, en 3 GPU con pipeline parallel 3, con carga en 208 segundos y contexto de 64K. El estado de soporte por parte de otros motores es limitado y esta documentado de forma transparente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Qwen4MoeForConditionalGeneration) con Gated DeltaNet, torre de vision y tabla engram por capa |
-| Parametros totales | 28.920.654.483 (safetensors); el nombre comercial indica 35B |
-| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, no confirmado en la informacion) |
-| Longitud de contexto | 64K tokens (verificado en prueba con vLLM) |
-| Tipos de cuantizacion | int4 group size 128 simetrico (AutoRound) para expertos enrutados; BF16 para atencion, Gated DeltaNet, shared expert, router, hyper-connection mixers, torre de vision, embeddings y lm_head; tabla engram en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE multimodal (imagen-texto) con 40 capas, 256 expertos enrutados por capa, Gated DeltaNet, hyper-connection mixers, torre de vision y capa MTP |
+| Parametros totales | 28.920.654.483 segun metadatos del Hub (repo de ~66 GB; la tabla engram de 20,5B en BF16 representa unos 41 GB) |
+| Parametros activos | No disponible de forma explicita en la informacion; la denominacion A3B sugiere aproximadamente 3B activos |
+| Longitud de contexto | 64K en la prueba de vLLM documentada (maximo nativo no disponible) |
+| Tipos de cuantizacion | Int4 simetrico, grupo 128, AutoRound para expertos enrutados; BF16 para el resto de modulos (excepto el MTP en BF16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout AutoGPTQ para expertos: qweight int32, qzeros, scales fp16); incluye `alt/config-gptq.quantization_config.json` para motores que leen GPTQ plano |
+| Formato de pesos | Safetensors; expertos enrutados en layout AutoGPTQ (qweight int32, qzeros, scales fp16); bloque alternativo con quantization_config GPTQ puro en alt/config-gptq.quantization_config.json (no probado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas y 256 expertos por capa (gate/up/down), ademas de proyecciones Gated DeltaNet, un shared expert, router, hyper-connection mixers y una torre de vision para entrada image-text-to-text. Incluye una tabla de embedding por capa (engram) de 20,5 B parametros y una capa MTP (multi-token prediction). En esta cuantizacion, los expertos enrutados se almacenan en int4 con group size 128 simetrico en layout AutoGPTQ, mientras que el resto de modulos permanecen en BF16 original de Qwen.
+El modelo base Qwen4-35B-A3B es un transformer Mixture of Experts con 40 capas y 256 expertos enrutados por capa, complementado con un modulo de expertos compartidos, un router y proyecciones Gated DeltaNet y hyper-connection mixers. La cuantizacion solo se aplica a los expertos enrutados (gate/up/down) mediante AutoRound con int4 simetrico y grupo 128, realizando 200 pasos de tuning sobre 296 muestras de 2048 tokens (256 para ajuste y 40 reservadas como validacion). Los pesos expertos dequantizados coinciden con los originales BF16 con aproximadamente un 11 % de error relativo, coherente con una cuantizacion int4 grupo 128 sin rotacion. La tabla engram por capa (20,5B parametros) y el resto de modulos se mantienen en BF16 original.
 
-El proceso de cuantizacion se realizo con AutoRound en GPU: 200 pasos de tuning sobre 296 muestras de 2048 tokens (256 para tuning y 40 reservadas para validacion del loss), con datos publicos y un pequeno conjunto propio, sin datos privados. No se aplico rotacion a los pesos (el bake log de B-Line no muestra rotacion en ninguna de las 40 capas), y los pesos desquantizados de los expertos coinciden con los BF16 originales de Qwen con aproximadamente un 11 % de error relativo, lo esperable para int4 group-128 plano. La tabla engram se mantiene en BF16 (a diferencia del build de B-Line, que la guarda en int8), y la capa MTP se incluye en BF16 con expertos separados por experto (no en int4 como en B-Line).
+No hay informacion sobre el entrenamiento original del modelo base Qwen4-35B-A3B (tokens, composicion de dataset, uso de RLHF o DPO) en la documentacion disponible. La copia estandar no introduce capas MTP cuantizadas en int4 (a diferencia de B-Line) y la capa MTP queda en BF16 con expertos separados. Los ficheros de tokenizador, chat template y procesador son los originales de Qwen sin cambios.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de razonamiento configurable (reasoning budget de hasta 6.144 tokens en las pruebas reportadas).
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text) gracias a la torre de vision integrada.
-- Tool calling / function calling: 6 de 6 tareas de agente dieron una llamada de herramienta correcta en la prueba con vLLM.
-- Soporte de agentes y razonamiento multi-paso, con integracion en flujos que requieren invocacion de herramientas externas.
-- Generacion de codigo y matematicas (capacidades inferidas del modelo base Qwen4, no detalladas en la informacion disponible).
-- Capacidades multilingues: no disponible (idiomas no especificados en la model card).
-- Modo de decodificacion especulativa: no disponible en esta version (la prueba con vLLM se realizo sin decodificacion especulativa).
+- Generacion de texto y razonamiento multimodal (pipeline image-text-to-text).
+- Procesamiento de imagenes combinado con texto, incluyendo entrada de imagenes mediante torre de vision.
+- Tool calling y function calling: en la prueba documentada, 6 de 6 tareas de agente generaron tool calls correctos.
+- Uso como agente multi-paso: compatible con flujos de varios turnos (verificado en 6 tareas agente).
+- Capacidad de razonamiento con presupuesto limite: el banco de pruebas usa un reasoning budget de 6144 tokens.
+- Capa MTP (multi-token prediction) presente pero en BF16 y no utilizada en las pruebas realizadas.
+- Multilingue: no disponible (no se documentan idiomas soportados).
+- Modo thinking: no disponible la informacion explicita; el banco de pruebas aplica un limite de razonamiento.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 64K tokens de ventana, manteniendo el hilo de la conversacion y consultando historial extenso sin truncar.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para generar parches, revisar codigo o invocar herramientas de build y test a traves de function calling.
-- Agentes autonomos con acceso a herramientas: las 6 de 6 tareas de agente correctas en la prueba con vLLM lo hacen adecuado para flujos que requieren invocar APIs externas, busquedas o calculos.
-- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios junto con texto para extraer informacion estructurada.
-- Asistente de razonamiento con presupuesto controlado: el modo de razonamiento con budget de 6.144 tokens permite equilibrar coste y precision en tareas de analisis complejo.
-- Despliegue en infraestructura con multiples GPU: el formato estandar AutoRound/GPTQ permite cargarlo en vLLM con pipeline parallel 3, adecuado para entornos con 3 GPU NVIDIA y RAM de host abundante (la tabla engram de 41 GB se mantiene en RAM de host).
-- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran comparar el rendimiento del build B-Line original frente a esta copia estandar en distintos motores.
+- Atencion al cliente con imagenes: el modelo acepta entradas image-text-to-text, por lo que puede atender consultas que incluyan capturas o fotos del producto, con un contexto de 64K para conversaciones multi-turno extensas. Apropiado porque la cuantizacion int4 reduce el coste de inferencia manteniendo capacidades multimodales.
+
+- Agentes automatizados con tool calling: las 6 tareas de agente documentadas obtuvieron tool calls correctos. Se puede integrar en pipelines de agentes que consulten APIs o ejecuten acciones estructuradas. Nota operativa: conviene lanzar vLLM con --exclude-tools-when-tool-choice-none cuando los clientes envien tool_choice: "none".
+
+- Analisis de documentos e imagenes escaneadas: combinacion de vision y lenguaje para extraer informacion de imagenes con contexto largo, integrable en pipelines de procesamiento documental.
+
+- Despliegue con restricciones de VRAM: al mantener los expertos en int4 y cargar la tabla engram en RAM del host, el modelo puede ejecutarse en 3 GPU con 6,8 GiB de pesos en la ultima etapa del pipeline parallel, abaratando el hardware frente al modelo BF16.
+
+- Prototipado de investigacion en cuantizacion: el repo incluye manifiesto de calibracion y documentos de trazabilidad (calibration-manifest.json), lo que facilita reproducir o comparar errores de cuantizacion contra B-Line y contra el modelo original.
+
+- Evaluaciones comparativas de motores: el modelo se ha probado con vLLM nightly y kernel Marlin MoE, sirviendo de caso de prueba para medir compatibilidad de motores con arquitecturas Qwen4 MoE cuantizadas. Apropiado para equipos que desarrollan kernels o integraciones.
+
+- Servicio de inferencia de bajo coste por peticion en entornos con vLLM: la cuantizacion reduce el peso en disco a unos 61-66 GiB, con carga documentada de 208 segundos en 3 GPU; util en escenarios de sirvicion de varias peticiones concurrentes sobre modelos cuantizados.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de la prueba propia del autor con vLLM (9 de diciembre de 2026, greedy, temperature 0), no de benchmarks academicos estandar:
-
-| Prueba | Resultado | Notas |
+| Prueba | Resultado | Condiciones |
 |---|---|---|
-| Banco propio de 105 preguntas (greedy, reasoning budget 6.144) | 86 correctas (81,9 %) y 83 correctas (79,0 %) en dos ejecuciones | 0 errores; greedy no es totalmente repetible con batching en vLLM |
-| Tool calling (6 tareas de agente) | 6 de 6 correctas | - |
-| Tool choice "none" con flags por defecto | 0 de 2 (respuesta vacia) | Falla; pasa 2 de 2 con `--exclude-tools-when-tool-choice-none` |
-| 8 prompts cortos (128 tokens) | 8 de 8 respuestas sensatas | 5 de 8 comparten al menos 40 caracteres iniciales con B-Line; ninguna identica |
+| Banco de preguntas propio (105 items) | 86 correctas (81,9 %) y 83 correctas (79,0 %) en dos ejecuciones el mismo dia | Greedy, reasoning budget 6.144 tokens, vLLM nightly con PR #71659 aplicado, 3 GPU, pipeline parallel 3 |
+| Tareas de tool calling (agentes) | 6 de 6 con tool call correcto | Greedy, con tool_choice activo |
+| Tool calling con tool_choice: "none" | Fallo 2 de 2 con flags por defecto; exito 2 de 2 con --exclude-tools-when-tool-choice-none | vLLM flags por defecto vs opcion habilitada; el chat template no se modifica |
+| Prompts cortos (8) | 8 de 8 respuestas coherentes; 5 de 8 comparten al menos 40 caracteres iniciales con B-Line; una respuesta derivo a texto raro antes de centrarse | Greedy, 128 tokens; comparacion no exacta con B-Line |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El 97,1 % mencionado en la model card de B-Line corresponde a otro banco de preguntas distinto y no es comparable.
+No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las cifras de la model card de B-Line corresponden a otro banco de pruebas y no son directamente comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en la prueba con vLLM y pipeline parallel 3, las tres GPU albergaron 6,8 GiB de pesos en la ultima etapa del pipeline. El repo ocupa unos 61 GiB en disco, de los cuales unos 41 GB son la tabla engram en BF16 que los motores mantienen en RAM de host (no medida en la prueba).
-- GPU recomendadas: NVIDIA (la prueba se realizo en 3 GPU NVIDIA con pipeline parallel 3). Modelos concretos no especificados en la informacion.
-- Cabe en consumer GPU: no confirmado; el requisito de RAM de host para la tabla engram (~41 GB) y el soporte multi-GPU sugieren que no es un modelo para una sola GPU de consumo.
-- Opciones de despliegue: vLLM (unica opcion verificada, con la entrada de arquitectura Qwen4MoeForConditionalGeneration aplicada); SGLang no probado; Transformers no probado (el layout por experto puede requerir un paso de unfuse); vLLM en Intel XPU no soportado (el upstream rechaza esta arquitectura como "CUDA and ROCm only").
-- Latencia y throughput: tiempo de carga de 208 s en la prueba con vLLM; throughput no reportado.
+- VRAM de inferencia: los expertos enrutados int4 y el resto de modulos BF16 ocupan, segun la documentacion, aproximadamente 6,8 GiB de pesos en la ultima etapa del pipeline con 3 GPU. El repo pesa unos 66 GB en disco y antes de la carga completa requiere unos 61 GiB, de los cuales unos 41 GB corresponden a la tabla engram BF16 que los motores guardan en RAM del host.
+- RAM del host: importante; la tabla engram de 20,5B parametros en BF16 requiere espacio en memoria del sistema. La model card indica que en la prueba con vLLM no se midio la RAM del host.
+- GPU recomendadas: probado con NVIDIA en 3 GPU con pipeline parallel 3 (modelo de GPU no especificado). No hay datos para A100, H100 o RTX 4090.
+- Computo en Intel XPU: no probado; vLLM devolvio "CUDA and ROCm only" para esta arquitectura cuando se consulto el 4 de diciembre de 2026.
+- Encaje en GPU consumer: no hay datos publicados; el peso completo (61 GiB + 41 GB en RAM del host) hace improbable el encaje en una unica GPU consumer.
+- Motores de despliegue probados: vLLM nightly 0.35.0rc1.dev200+g708fea576 con la entrada de arquitectura Qwen4MoeForConditionalGeneration del PR #71659, y opcion --exclude-tools-when-tool-choice-none para tool_choice "none". SGLang, Transformers y vLLM XPU no probados.
+- Latencia y throughput: no disponibles. Si se documenta el tiempo de carga: 208 segundos (9 de diciembre de 2026), con kernel Marlin MoE y sin decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-B-Line-int4-std (este) | 28,9 B (safetensors) | 64K | int4 expertos + BF16 resto | Apache 2.0 | Hugging Face, carga en vLLM |
-| nxtlvltech/Qwen4-35B-A3B-B-Line-int4 | no disponible | no disponible | int4 expertos + int8 engram + int4 MTP | Apache 2.0 | Solo carga en motor B-Line |
-| Qwen/Qwen4-35B-A3B (base) | ~35 B (nominal) | no disponible | BF16 original | Apache 2.0 | Hugging Face, motores con soporte Qwen4 |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-B-Line-int4-std (este) | MoE multimodal cuantizado int4 | 28,9B totales (approx. 3B activos por nombre A3B) | 64K (prueba vLLM) | 81,9 %/79,0 % en banco propio de 105 items; 6/6 tool calls; no hay MMLU/HumanEval | Apache 2.0 | Hugging Face |
+| nxtlvltech/Qwen4-35B-A3B-B-Line-int4 | MoE multimodal cuantizado int4 en formato B-Line | 28,9B totales | No disponible | Mismo error de cuantizacion en expertos; resultados de su motor (97,1 % en su propio banco, distinto del de este repo) | Apache 2.0 (segun model card) | Solo motor B-Line |
+| Qwen/Qwen4-35B-A3B | MoE multimodal BF16 original | 28,9B totales | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos de otros fabricantes no esta disponible en la informacion proporcionada.
+La comparativa con otros modelos de terceros no esta disponible en la informacion.
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado en vLLM con una build concreta (nightly `0.35.0rc1.dev200+g708fea576` con la entrada de arquitectura Qwen4MoeForConditionalGeneration aplicada); otros motores no estan verificados.
-- El soporte en Intel XPU esta explicitamente rechazado por el upstream de vLLM para esta arquitectura.
-- El rendimiento no es token-exacto respecto al build de B-Line: distintos kernels, el tratamiento BF16 o int8 de otras capas y la tabla engram en BF16 provocan deriva en las respuestas. Una de las 8 respuestas de prueba derivo en texto extrano antes de volver a la tarea.
-- Con `tool_choice: "none"` y flags por defecto de vLLM, las 2 pruebas fallaron con respuesta vacia; requiere `--exclude-tools-when-tool-choice-none` o no enviar `tools` desde el cliente.
-- La tabla engram en BF16 (~41 GB) debe residir en RAM de host, lo que eleva los requisitos de memoria del sistema.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero inherente a modelos generativos.
-- Sesgos conocidos: no disponibles en la model card.
-- Idiomas soportados: no especificados; el rendimiento multilingue no esta verificado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado (la model card indica Apache 2.0 para este repositorio).
-- El config GPTQ plano (`alt/config-gptq.quantization_config.json`) no se ha ejecutado en ningun motor; solo `config.json` esta probado.
-- La capa MTP no se usa en esta version (a diferencia de B-Line), por lo que no hay decodificacion especulativa disponible.
+- Sesgos conocidos: no disponible; la documentacion no menciona analisis de sesgos ni composicion detallada del dataset de calibracion.
+- Riesgo de alucinacion: no cuantificado. En 8 prompts cortos se observo una respuesta que derivo a texto raro antes de volver a la tarea (prompt 3). Las respuestas no son identicas a B-Line y pueden diferir en los primeros caracteres por diferencias de kernels y de tratamiento de la tabla engram.
+- Contexto e idiomas: la longitud de contexto verificada es 64K en la prueba de vLLM; el maximo nativo no esta documentado. Idiomas soportados no disponibles.
+- Licencia: Apache 2.0, con link a LICENSE en el repo. No se documentan restricciones adicionales de uso comercial; conviene revisar el fichero LICENSE completo antes de desplegar.
+- Produccion: el modelo solo se ha probado en una nightly de vLLM con la arquitectura Qwen4MoeForConditionalGeneration aplicada manualmente via PR #71659. Conviene verificar que el motor tenga esa arquitectura. SGLang, Transformers y XPU no estan probados.
+- Configuracion de tool calling: con tool_choice: "none" y flags por defecto de vLLM, las respuestas fueron vacias en 2 de 2 casos. Es necesario pasar --exclude-tools-when-tool-choice-none o no enviar tools desde el cliente.
+- Bloque GPTQ alternativo: alt/config-gptq.quantization_config.json no ha sido probado en ningun motor.
+- Arquitectura con capa MTP: la capa MTP esta en BF16 con expertos separados; no se usa en las pruebas. La tabla engram ocupa unos 41 GB y debe cargarse en RAM del host, lo que puede limitar el despliegue en maquinas con poca RAM.
+- Repositorio de 66 GB: el espacio en disco y el tiempo de carga (208 s verificados) son considerables para flujos de trabajo iterativos.
+- Repetibilidad: el propio autor indica que greedy en vLLM no es completamente repetible con batching, lo que afecta a pruebas comparativas sobre el mismo banco.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nxtlvltech/Qwen4-35B-A3B-B-Line-int4-std
+- Hugging Face (este modelo): https://huggingface.co/nxtlvltech/Qwen4-35B-A3B-B-Line-int4-std
+- Cuantizacion B-Line original: https://huggingface.co/nxtlvltech/Qwen4-35B-A3B-B-Line-int4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build original de B-Line: https://huggingface.co/nxtlvltech/Qwen4-35B-A3B-B-Line-int4
-- PR de vLLM con la arquitectura Qwen4 (#71659): https://github.com/vllm-project/vllm/pull/71659
-- Documentacion de AutoRound: no disponible en la informacion proporcionada
-- Paper de Qwen4: no disponible en la informacion proporcionada
+- PR de vLLM que anade la arquitectura Qwen4: vLLM PR #71659 (referenciado en la model card; enlace directo no disponible en la informacion)

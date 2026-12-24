@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Qwen3-14B-tt-model es un empaquetado listo para producir de Qwen/Qwen3-14B, preparado por Xylolabs para ejecutarse sobre un único chip Tenstorrent Blackhole. El repositorio no aporta pesos nuevos: redistribuye una exportación cuantizada en formato `bfp4-packed` (block floating point de 4 bits) del modelo Qwen3-14B original, junto con el bundle de código, caché de kernels y plantilla de chat necesarios para servirlo mediante `tt-model-manager`.
+Qwen3-14B-tt-model es un paquete de despliegue publicado por Xylolabs que empaqueta el modelo Qwen/Qwen3-14B en un formato adaptado a hardware Tenstorrent Blackhole, concretamente en cuantizacion BFP4 y ejecutable sobre un unico chip Blackhole mediante el gestor tt-model. No es un modelo entrenado desde cero, sino una exportacion optimizada (con tags bfp4, blackhole, p150 y quietbox2) del Qwen3-14B original bajo licencia Apache-2.0.
 
-El objetivo del proyecto es llevar un modelo de 14.000 millones de parámetros a aceleradores Tenstorrent (Blackhole P150, dentro de plataformas como QuietBox 2) sin depender de GPU NVIDIA, ofreciendo un endpoint compatible con la API de chat de OpenAI. Es relevante porque demuestra un flujo completo de cuantización GPTQ a BFP4 y despliegue en hardware no-CUDA, con compilación de kernels en el primer arranque.
+El paquete resuelve un problema muy concreto: ejecutar un modelo de 14.000 millones de parametros en un acelerador dedicado Tenstorrent sin depender de GPU NVIDIA. Incluye el servidor, el checkpoint con su plantilla de chat y el mecanismo de compilacion de kernels en el dispositivo, con una interfaz compatible con la API de chat de OpenAI.
 
-La ficha describe el paquete de despliegue; las características del modelo base (arquitectura, contexto, capacidades) provienen de Qwen3-14B y se indican como tales cuando el repositorio no las detalla explícitamente.
+Es relevante para quienes evaluan alternativas de inferencia en hardware no-NVIDIA. El modelo base Qwen3-14B destaca por su modo de razonamiento y su soporte multilingue amplio, y esta ficha documenta ambas capas: las capacidades del modelo Qwen3-14B y las particularidades del empaquetado de Xylolabs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only del modelo base Qwen3-14B (no detallada en el repositorio) |
-| Parametros totales | 14.000 millones (modelo base Qwen3-14B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en el repositorio (heredada del modelo base) |
-| Tipos de cuantizacion | BFP4 (block floating point de 4 bits, exportacion `bfp4-packed`) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (código del bundle y pesos) |
-| Formato de pesos | Bundle propietario de `tt-model-manager` con exportación `bfp4-packed` |
-| Modelo base | Qwen/Qwen3-14B |
-| Hardware objetivo | Tenstorrent Blackhole (un chip) |
-| Software requerido | TT-NN 0.83.0, SFPI 7.96.0, `tt-model` en x86-64 Linux |
+| Arquitectura | No disponible en la informacion proporcionada (modelo base Qwen3-14B, familia Qwen3; el paquete solo especifica cuantizacion BFP4 para Tenstorrent Blackhole) |
+| Parametros totales | 14B (segun el modelo base Qwen/Qwen3-14B) |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE; Qwen3-14B es un modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BFP4 (exportacion bfp4-packed) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Paquete tt-model con checkpoint y cache de kernels (formato propio de tt-model-manager; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe el entrenamiento del modelo: es un artefacto de despliegue derivado de Qwen/Qwen3-14B. La arquitectura subyacente es la del transformer decoder-only de Qwen3-14B, con etiquetas think heredadas del modelo base para el modo de razonamiento.
+El paquete esta construido sobre Qwen/Qwen3-14B como modelo base. Segun los tags, se exporta en formato bfp4-packed, un formato de cuantizacion de precisión reducida asociado a los aceleradores Tensix de Tenstorrent. La model card no documenta detalles de arquitectura, datos de entrenamiento, tokens de preentrenamiento, composicion del dataset ni metodos de alineacion como RLHF o DPO; toda esa informacion corresponde al modelo base y no se incluye en el paquete.
 
-La innovación técnica del paquete está en la cadena de conversión y ejecución: los pesos se exportan en `bfp4-packed` mediante la herramienta `tensix-bfp-gptq` de Xylolabs, se ejecutan con `tensix-runner` y `tensix-kernels`, y el bundle incluye una caché de kernels que se compila en el primer lanzamiento. El servidor acepta mensajes en formato OpenAI chat y aplica la plantilla de chat del checkpoint.
+La contribucion tecnica del paquete es de despliegue, no de entrenamiento. El servidor recibe mensajes en formato de chat de OpenAI y aplica la plantilla de chat del checkpoint. En el primer arranque compila los kernels de dispositivo incluidos en la cache del paquete, lo que puede hacer que la primera ejecucion sea significativamente mas lenta que las siguientes. El lanzador utiliza tensix-runner y tensix-kernels, con commits fijados en el script de instalacion.
 
 ## Capacidades
 
-- Generación de texto en formato chat (mensajes estilo OpenAI).
-- Razonamiento y matemáticas heredados de Qwen3-14B (el ejemplo de la model card es `17 * 24`).
-- Etiquetas think del modelo base para modo de razonamiento (según la model card de Qwen3-14B; no detallado en este repositorio).
-- Servido como endpoint HTTP local en el puerto 20000 mediante `tt-model serve`.
-- Verificación rápida con `tt-model check --no-tools`.
-- Capacidades de tool calling, agentes, visión o multilingüismo: no disponibles en la información del repositorio.
+- Generacion de texto a traves de una API compatible con OpenAI chat.
+- Modo de razonamiento del modelo base Qwen3, si la plantilla de chat del checkpoint lo expone (no detallado en la model card; las etiquetas think se mencionan en la documentacion general de Qwen3).
+- Multilingue segun las capacidades del modelo base Qwen3-14B, aunque la model card del paquete no lista idiomas soportados.
+- Interfaz de linea de comandos `tt-model check` para pruebas rapidas.
+- Soporte de flags como `--no-tools` en la comprobacion, lo que sugiere manejo configurable de herramientas.
+- Ejecucion en un unico chip Tenstorrent Blackhole sobre x86-64 Linux.
+
+No se documentan en la informacion disponible capacidades de vision, audio, tool calling completo ni agentes multi-paso para este paquete concreto.
 
 ## Casos de uso
 
-- Inferencia local en acelerador Tenstorrent: desplegar un LLM de 14B en un único chip Blackhole P150 sin GPU NVIDIA, útil en entornos con restricciones de suministro o consumo energético.
-- Servicio compatible con OpenAI en red interna: `tt-model serve` expone un endpoint de chat que clientes existentes pueden consumir sin cambios de código.
-- Pruebas de cuantización BFP4: evaluar la calidad de la exportación `bfp4-packed` frente a los pesos originales de Qwen3-14B en tareas de razonamiento y matemáticas.
-- Prototipado de agentes locales: usar el endpoint para pipelines de agentes que requieran un modelo de 14B en hardware propio, siempre que se validen las capacidades de tool calling del modelo base.
-- Investigación en compilación de kernels: el bundle con caché de kernels permite estudiar el flujo de compilación TT-NN/SFPI en el primer arranque.
-- Evaluación de plataformas QuietBox 2: comparar latencia y throughput de Qwen3-14B en Blackhole frente a despliegues en GPU.
+- Evaluacion de hardware Tenstorrent Blackhole: permite correr un modelo de 14B sobre un chip Blackhole con tt-model sin escribir kernels a mano. Adecuado para equipos que comparan throughput y calidad frente a GPUs.
+- Inferencia en entornos sin GPU NVIDIA: despliegue de un modelo de generacion de texto en maquinas x86-64 Linux con un acelerador Blackhole, util en laboratorios o nodos de borde con requisitos energeticamente restringidos.
+- Servicio local compatible con OpenAI: `tt-model serve` expone un endpoint de chat que puede consumir cualquier cliente que hable la API de OpenAI, facilitando integracion con aplicaciones existentes.
+- Pruebas de razonamiento y generacion de codigo: el modelo base Qwen3-14B es adecuado para tareas de generacion y matemáticas; el paquete permite validar su comportamiento cuantizado en BFP4.
+- Desarrollo de pipelines de cuantizacion: el paquete sirve de referencia para generar exportaciones bfp4-packed a partir de checkpoints Qwen3, replicando el flujo con otros modelos via tensix-bfp-gptq.
+- Prototipado de chat multi-turno en local: el servidor aplica la plantilla de chat del checkpoint y acepta mensajes estructurados, adecuado para demos y pruebas de integracion antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: un chip Tenstorrent Blackhole (P150; plataformas QuietBox 2).
-- Host: x86-64 Linux.
-- Software: TT-NN 0.83.0 y SFPI 7.96.0 (instalados por `install.sh`).
-- VRAM en GPU: no aplica; el modelo se ejecuta en memoria del chip Blackhole con pesos BFP4.
-- Opciones de despliegue: `tt-model-manager` (`tt-model pull`, `tt-model serve`, `tt-model check`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El primer arranque incluye compilación de kernels en caché, lo que añade tiempo inicial.
+- Hardware objetivo: un chip Tenstorrent Blackhole (tags blackhole, p150, quietbox2).
+- Host: x86-64 Linux con TT-NN 0.83.0 y SFPI 7.96.0, instalados por `install.sh`.
+- VRAM: no aplicable en el sentido de GPU; la memoria reside en el chip Blackhole. No se especifica consumo de memoria en la informacion disponible.
+- GPU recomendadas: no aplica; esta exportacion esta orientada a Tenstorrent Blackhole, no a NVIDIA.
+- Cumplimiento en GPU de consumo: no disponible (requiere Blackhole).
+- Opciones de despliegue: tt-model-manager (`tt-model pull`, `tt-model serve`), con tensix-runner y tensix-kernels.
+- Latencia y throughput: no disponibles; la primera ejecucion compila kernels y puede ser notablemente mas lenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3-14B-tt-model | 14B (BFP4) | No disponible | Tenstorrent Blackhole | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3-14B | 14B | No disponible en esta ficha | GPU (CUDA) | Apache-2.0 | Hugging Face |
-| Xylolabs/Qwen3-14B-Tenstorrent-Tensix | 14B | No disponible | Tenstorrent | Apache-2.0 | Hugging Face (exportación fuente) |
+| Modelo | Parametros | Contexto | Hardware | Licencia |
+|---|---|---|---|---|
+| Xylolabs/Qwen3-14B-tt-model | 14B | No disponible | Tenstorrent Blackhole | Apache-2.0 |
+| Qwen/Qwen3-14B | 14B | No disponible en esta informacion | GPU NVIDIA/AMD, CPU | Apache-2.0 |
+| Exportaciones GGUF de Qwen3-14B | 14B | No disponible en esta informacion | CPU y GPU via llama.cpp | Apache-2.0 |
 
-La comparativa con modelos de otros fabricantes para Blackhole no está disponible en la información proporcionada.
+La diferencia clave frente a Qwen/Qwen3-14B y sus derivados GGUF es el soporte de hardware: esta exportacion esta empaquetada para Blackhole en BFP4, mientras que el modelo original y los GGUF estan pensados para GPU y CPU convencionales. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Es un paquete de despliegue, no un modelo nuevo: cualquier limitación de Qwen3-14B (sesgos, alucinaciones, idiomas) se hereda.
-- La cuantización BFP4 puede degradar la precisión respecto a los pesos originales en BF16/FP16; no hay benchmarks publicados que lo cuantifiquen.
-- Requiere hardware Tenstorrent Blackhole y x86-64 Linux; no es ejecutable en GPU convencional ni en macOS.
-- El primer arranque compila kernels, con mayor latencia inicial.
-- El repositorio no documenta el soporte de tool calling ni de agentes; debe validarse antes de usarlo en producción.
-- Proyecto comunitario independiente: no está afiliado ni respaldado por Tenstorrent Inc.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-14B.
-- Repositorio con 0 descargas y 0 likes: madurez y soporte de la comunidad no verificables.
+- El paquete depende de versiones concretas de TT-NN (0.83.0) y SFPI (7.96.0); actualizaciones del stack Tenstorrent pueden romper la compatibilidad.
+- La cuantizacion BFP4 puede degradar la calidad respecto al modelo Qwen3-14B en precision completa o bf16; no se ofrecen datos de perdida de calidad.
+- El primer arranque compila kernels en el dispositivo, con impacto en latencia.
+- Proyecto comunitario independiente: no esta afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- No se listan idiomas soportados; el comportamiento multilingue depende del modelo base y puede verse afectado por la cuantizacion.
+- No se documentan sesgos, tasas de alucinacion ni restricciones adicionales de licencia; la licencia es Apache-2.0 tanto para el codigo del paquete como para los pesos, permitiendo uso comercial.
+- La model card no especifica longitud de contexto efectiva ni si el modo de razonamiento (etiquetas think) esta habilitado de forma predeterminada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-14B-tt-model
-- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Exportación fuente: https://huggingface.co/Xylolabs/Qwen3-14B-Tenstorrent-Tensix/tree/ef29a5673ca8e1e0bf3da3e0096936c382f60d42/bfp4-packed
+- Paquete en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-14B-tt-model
+- Modelo base Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
+- Exportacion Tenstorrent Tensix (bfp4-packed): https://huggingface.co/Xylolabs/Qwen3-14B-Tenstorrent-Tensix/tree/ef29a5673ca8e1e0bf3da3e0096936c382f60d42/bfp4-packed
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/eabf478dc37db5707bebb437646cad58eba2d7b6
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/be7b4e29f02362d2dd1900a6bf79036f4742c750
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
 - tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,75 +2,83 @@
 
 ## Resumen
 
-Coilstellaration-net-lm es un modelo compacto distribuido en formato ONNX por el autor a-hernandez, disenado especificamente para la tarea de diseno de bobinas magneticas del benchmark CoilStellaration. No se trata de un modelo de lenguaje generativo al uso, sino de una red neuronal que actua como generador de geometrias de bobinas: recibe un contorno de plasma, cuatro objetivos fisicos, el numero de periodos de campo y el numero de bobinas, y devuelve un conjunto de bobinas que cumple esos objetivos.
+`coilstellaration-net-lm` es un modelo de diseno de bobinas para el benchmark CoilStellaration, publicado por el autor `a-hernandez` en Hugging Face. No es un modelo de lenguaje convencional pese al sufijo "lm": se trata de un modelo neuronal que propone un conjunto de bobinas (coilset) a partir de un contorno de plasma, cuatro objetivos de diseno, el numero de periodos de campo y el numero de bobinas, y lo entrega como un unico fichero ONNX listo para inferencia.
 
-La innovacion principal reside en que el modelo integra, dentro del mismo grafo computacional, un optimizador de Levenberg-Marquardt que refina la propuesta inicial de la red contra los cuatro objetivos del benchmark. Esto significa que la salida del modelo no es una prediccion cruda, sino el resultado de un proceso de optimizacion embebido que se ejecuta en una sola pasada de inferencia ONNX.
+El problema que resuelve es el de la optimizacion de geometria de bobinas para dispositivos de fusion de tipo estelarator, donde es necesario ajustar la forma de las bobinas para satisfacer simultaneamente varios objetivos fisicos. El modelo combina una red neuronal que genera una propuesta inicial con un optimizador de Levenberg-Marquardt embebido en el mismo grafo computacional, de forma que la refinacion ocurre dentro de la propia inferencia ONNX sin dependencias externas.
 
-El modelo es relevante en el contexto de la fisica de plasmas y el diseno de reactores de fusion, donde la generacion automatica de configuraciones de bobinas que satisfagan restricciones fisicas multiples es un problema costoso. Su licencia MIT y su empaquetado en un unico fichero ONNX de aproximadamente 0,3 GB lo hacen facilmente desplegable. No se dispone de informacion publica sobre arquitectura interna, parametros o datos de entrenamiento mas alla de lo indicado en la model card.
+Su relevancia radica en dos puntos: por un lado, declara ambos tracks del benchmark CoilStellaration; por otro, el autor afirma que el split de evaluacion del benchmark no se uso en entrenamiento, ajuste ni seleccion de modelo. El repositorio ocupa 0,4 GB y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (red neuronal empaquetada en ONNX con optimizador Levenberg-Marquardt embebido) |
+| Arquitectura | Red neuronal de propuesta de coilset con optimizador Levenberg-Marquardt embebido en el mismo grafo computacional |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de diseno fisico, no de texto) |
-| Tipos de cuantizacion | no disponible (formato ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no especificado en la model card) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (fichero unico) |
+| Formato de pesos | ONNX (un unico fichero) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna de la red neuronal. La model card indica unicamente que una red propone un conjunto de bobinas y que un optimizador de Levenberg-Marquardt integrado en el mismo grafo la refina contra cuatro objetivos. El modelo toma como entradas el contorno del plasma, cuatro objetivos, el numero de periodos de campo y el numero de bobinas, y produce un unico coilset como salida.
+La model card describe un esquema en dos etapas dentro de un mismo grafo: una red neuronal propone un coilset y, a continuacion, un optimizador de Levenberg-Marquardt refina esa propuesta contra los cuatro objetivos del benchmark. La entrada del modelo incluye el contorno de plasma, los cuatro objetivos, el numero de periodos de campo y el numero de bobinas; la salida es un unico coilset. No se detallan en la informacion disponible el numero de capas, el tipo de bloques (MLP, transformer, etc.), el numero de parametros ni la composicion del dataset de entrenamiento.
 
-Respecto al entrenamiento, la unica informacion disponible es que el split de evaluacion del benchmark CoilStellaration no se utilizo en el entrenamiento, el ajuste ni la seleccion del modelo. No se documentan el numero de tokens o muestras, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO (que, por otra parte, no resultarian aplicables a este tipo de tarea). La innovacion tecnica destacable es la integracion del optimizador dentro del grafo ONNX, lo que permite obtener una solucion refinada en una sola llamada de inferencia.
+El autor indica que el split de evaluacion del benchmark no se utilizo en entrenamiento, ajuste ni seleccion de modelo, y que el modelo declara los dos tracks del benchmark. Tambien se documentan mejoras de eficiencia reimplementadas a partir de modelos del mismo autor: calcular el lado de bobina del campo una sola vez por coilset, evaluar los puntos de pico de la rejilla del scorer solo tras un chequeo fallido, construir partes de las ecuaciones normales unicamente cuando se da un paso y reutilizar tablas trigonometricas en el refinamiento de punto mas cercano. Ademas, las distancias al cuadrado del campo se escriben como un unico producto matricial siguiendo el producto escalar de cinco componentes de la segunda version de `coilstellaration-ctbv-fixed`. El autor aclara que las redes y el entrenamiento no proceden de esos dos modelos.
 
 ## Capacidades
 
-- Generacion de conjuntos de bobinas magneticas a partir de un contorno de plasma y cuatro objetivos fisicos.
-- Refinamiento automatico de la propuesta mediante un optimizador de Levenberg-Marquardt embebido en el grafo.
-- Parametrizacion flexible: acepta el numero de periodos de campo y el numero de bobinas como entradas.
-- Declara ambas pistas (tracks) del benchmark CoilStellaration.
-- Ejecucion en un unico fichero ONNX, sin dependencias de framework adicionales para la inferencia.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso textual ni capacidades multilingues, al no ser un modelo linguistico.
-- No se documentan modos especiales como thinking mode, vision o audio.
+- Propuesta de conjuntos de bobinas (coilset) condicionada por contorno de plasma, cuatro objetivos, numero de periodos de campo y numero de bobinas.
+- Refinamiento interno de la propuesta mediante Levenberg-Marquardt dentro del mismo grafo ONNX.
+- Ejecucion en un unico fichero ONNX, lo que permite despliegue con runtimes ONNX sin dependencias de codigo del autor.
+- Cobertura declarada de ambos tracks del benchmark CoilStellaration.
+- Sin capacidades de lenguaje natural, tool calling, agentes, vision ni audio documentadas.
 
 ## Casos de uso
 
-- Diseno de bobinas para reactores de fusion: el modelo genera configuraciones de bobinas que satisfacen los cuatro objetivos del benchmark CoilStellaration a partir de un contorno de plasma dado, acelerando la exploracion de disenos frente a la optimizacion manual.
-- Evaluacion comparativa de algoritmos de diseno de bobinas: al declarar ambas pistas del benchmark y no haber usado el split de evaluacion en el entrenamiento, sirve como referencia reproducible para comparar metodos de optimizacion de geometrias.
-- Generacion rapida de candidatos iniciales: el optimizador Levenberg-Marquardt embebido produce una solucion refinada en una sola pasada ONNX, lo que permite generar muchos candidatos en poco tiempo para filtrarlos posteriormente con simulaciones fisicas de alta fidelidad.
-- Integracion en pipelines de simulacion: al ser un unico fichero ONNX, puede insertarse en flujos de trabajo existentes que usen ONNX Runtime para preprocesar o inicializar busquedas de diseno.
-- Exploracion parametrica de periodos de campo y numero de bobinas: las entradas permiten barrer configuraciones (distinto numero de periodos y bobinas) para estudiar el compromiso entre complejidad del coilset y cumplimiento de objetivos.
-- Prototipado en entornos con recursos limitados: el tamano del repositorio (0,3 GB) y el formato ONNX facilitan el despliegue en estaciones de trabajo sin infraestructura de GPU especializada, aunque no se documentan los requisitos exactos.
+- Optimizacion de bobinas en diseno de estelaratores: se introduce el contorno de plasma objetivo y los cuatro objetivos de diseno, y el modelo devuelve un coilset refinado en una sola pasada de inferencia ONNX, lo que acelera la exploracion de disenos.
+- Barrido de hiperparametros geometricos: al parametrizar el numero de periodos de campo y el numero de bobinas en la entrada, se pueden lanzar barridos sistematicos de configuraciones sin reentrenar ni recodificar el optimizador.
+- Comparacion de propuestas iniciales: la salida del modelo puede servir como inicializacion para un optimizador externo de mayor fidelidad con campos magneticos mas costosos de evaluar.
+- Validacion frente al benchmark CoilStellaration: al declarar ambos tracks y no haber usado el split de evaluacion, el modelo puede evaluarse directamente contra el benchmark sin preocupaciones documentadas de fuga de datos.
+- Integracion en pipelines de diseno asistido por ordenador: el formato ONNX permite incrustar la inferencia en herramientas de escritorio o servicios en Python con `onnxruntime`, sin GPU obligatoria.
+- Reproduccion y auditoria cientifica: al ser un unico ONNX y estar bajo MIT, otros grupos pueden reproducir la inferencia, inspeccionar el grafo y sustituir componentes de eficiencia documentados.
+- Estudio de tecnicas de optimizacion embebida en grafos: el modelo ejemplifica como combinar una red neuronal con un optimizador numerico clasico en un unico artefacto desplegable, util como referencia metodologica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el modelo declara ambos tracks del benchmark CoilStellaration y que el split de evaluacion no se uso en desarrollo, pero no incluye valores numericos de las metricas del benchmark ni mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,3 GB, lo que sugiere un modelo compacto que probablemente cabe en GPU de consumo, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del fichero, aunque no se documenta.
-- Opciones de despliegue: ONNX Runtime (formato nativo); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,4 GB, por lo que la huella en memoria deberia ser del orden de cientos de MB en precision original, sin confirmacion del autor.
+- GPU recomendadas: no disponible. El modelo es un grafo ONNX con un optimizador numerico embebido; la inferencia puede ejecutarse en CPU con `onnxruntime` y en GPU con los execution providers de ONNX Runtime, pero no hay recomendaciones publicadas.
+- Compatibilidad con GPU de consumo: no confirmada; por tamano de repo (0,4 GB) es plausible que quepa en GPUs de consumo, pero no hay datos de memoria de activaciones ni de picos intermedios del optimizador.
+- Opciones de despliegue: ONNX Runtime (CPU/CUDA/DirectML), integracion en Python con `onnxruntime`, y cualquier runtime compatible con ONNX. No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la informacion proporcionada otros modelos publicos comparables especificamente para el benchmark CoilStellaration.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `a-hernandez/coilstellaration-net-lm` | Propuesta de coilset + refinamiento Levenberg-Marquardt (ONNX) | no disponible | no disponible | MIT | Hugging Face |
+| `NannaQin123/coilstellaration-ctbv-variable` | Copia optimizada en velocidad de una version anterior del mismo modelo | no disponible | no disponible | MIT | Hugging Face |
+| `NannaQin123/coilstellaration-ctbv-fixed` | Version fija que usa una version anterior como solver de respaldo | no disponible | no disponible | MIT | Hugging Face |
+
+Los dos modelos de `NannaQin123` son, segun la propia model card, versiones editadas de iteraciones anteriores de este modelo y comparten autor original; no se dispone de datos de parametros, contexto ni benchmarks para comparar cuantitativamente.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado sobre un benchmark concreto, su comportamiento fuera de la distribucion de dicho benchmark es incierto.
-- Riesgo de soluciones fisicamente invalidas: la salida es una propuesta de coilset refinada numericamente; no se garantiza que cumpla restricciones de fabricacion o estabilidad del plasma no incluidas en los cuatro objetivos.
-- Ambito restringido: el modelo solo aborda la tarea de diseno de bobinas del benchmark CoilStellaration; no es un modelo de proposito general.
-- Ausencia de documentacion: no se detallan arquitectura, datos de entrenamiento ni metricas, lo que dificulta evaluar su robustez y generalizacion.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias explicitas sobre idoneidad para produccion.
-- Sin datos de benchmarks publicados: no es posible verificar su rendimiento relativo frente a otros metodos.
+- La model card no documenta sesgos, riesgos de alucinacion ni limites de dominio; al no ser un modelo de lenguaje, la alucinacion en sentido textual no aplica, pero si la posibilidad de que el coilset propuesto no cumpla los objetivos si la refinacion no converge.
+- No se especifican los objetivos de diseno concretos, la tolerancia del optimizador ni el numero maximo de iteraciones, por lo que el comportamiento en casos fuera de distribucion es desconocido.
+- No hay datos publicados de benchmarks, latencia ni consumo de memoria; cualquier afirmacion de rendimiento en produccion requeriria medicion propia.
+- El modelo se creo el 18 de noviembre de 2026 y se actualizo el 19 de diciembre de 2026, con 0 descargas y 0 likes: no existe validacion externa de la comunidad.
+- La model card reconoce un error de atribucion en la primera subida de la version anterior (commit 55ccf0b), corregido despues; conviene revisar el historial de commits antes de citar el modelo en trabajos academicos.
+- La licencia MIT permite uso comercial y modificacion, pero no se documentan restricciones adicionales sobre los datos de entrenamiento ni sobre posibles derechos de terceros derivados de los modelos de los que se reimplementaron mejoras.
+- La entrada y la salida son numericas y propias del benchmark: el modelo no acepta texto ni produce explicaciones, por lo que no debe tratarse como un asistente conversacional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/a-hernandez/coilstellaration-net-lm
+- Modelo en Hugging Face: https://huggingface.co/a-hernandez/coilstellaration-net-lm
+- `NannaQin123/coilstellaration-ctbv-variable`: https://huggingface.co/NannaQin123/coilstellaration-ctbv-variable
+- `NannaQin123/coilstellaration-ctbv-fixed`: https://huggingface.co/NannaQin123/coilstellaration-ctbv-fixed

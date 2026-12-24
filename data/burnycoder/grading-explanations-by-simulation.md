@@ -2,105 +2,102 @@
 
 ## Resumen
 
-`BurnyCoder/grading-explanations-by-simulation` no es un modelo de lenguaje en el sentido convencional, sino un repositorio de artefactos cientificos asociados al estudio "Grading mechanistic explanations by weights-blind simulation", desarrollado por Libor "Burny" Burian y Victor Levoso en el marco de un hackathon de interpretabilidad mecanicista de la comunidad mechinterp.com. El repositorio contiene los pesos de redes de reemplazo generadas por un agente LLM, transcripciones completas de las ejecuciones, un compilador de referencia libre de agente y modelos entrenados (objetivos, estudiantes destilados y snapshots de entrenamiento).
+`BurnyCoder/grading-explanations-by-simulation` no es un modelo generativo al uso, sino el paquete de artefactos de un estudio de interpretabilidad mecanicista: el conjunto de redes de reemplazo, transcripciones de sesiones y modelos entrenados que acompañan al trabajo *Grading mechanistic explanations by weights-blind simulation*, de Libor "Burny" Burian y Victor Levoso, desarrollado en un hackathon de la comunidad mechinterp.com.
 
-El objeto de estudio es un transformer de una sola capa entrenado para suma modular (aritmetica modulo un primo), siguiendo el trabajo de Nanda et al. 2023 (arXiv:2301.05217). El agente recibe la tarea, la arquitectura, un auto-test y una explicacion mecanicista del modelo objetivo, y debe escribir los pesos de una red de reemplazo sin acceso a los pesos originales. La evaluacion se realiza comparando la divergencia KL de salida y la similitud de estados ocultos con validacion cruzada.
+El experimento consiste en que un agente LLM (Claude Haiku 5.5 en Claude Code, sin acceso a los pesos objetivo) lee una explicación de un transformer de una sola capa que suma módulos (Nanda et al., 2023) y escribe los pesos de una red de reemplazo. Dicha red se evalúa frente al objetivo mediante KL de salida y similitud de estados ocultos validada cruzadamente. El interés actual radica en que el repo documenta un resultado contraintuitivo: en la comparativa emparejada de diciembre de 2026 sobre 240 sesiones, el prompt "Pizza" obtuvo mayor similitud de estados ocultos que el prompt "Clock" (diferencia en T0 de -0,212, IC bootstrap del 95 % entre -0,245 y -0,162), y las auditorías independientes posteriores demuestran una imposibilidad de simetría de prompt en una capa que explica la inversión.
 
-El repositorio es relevante para investigadores en interpretabilidad mecanicista porque propone un protocolo verificable y reproducible para evaluar la calidad de explicaciones mecanicistas mediante simulacion ciega a los pesos. Incluye una auditoria cientifica publica (26 de noviembre de 2026) con veredictos de hipotesis y limites de medicion, asi como reconstruccion legible por maquina.
+El repositorio pesa 2,6 GB y agrupa pesos, compiladores y trazas de ejecución; no se le deben asignar capacidades de generación de texto, visión o tool calling, porque su función es servir de material reproducible y auditable para evaluar explicaciones de circuitos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de una capa (modelo objetivo de suma modular); redes de reemplazo con 11 arrays de punto flotante en el layout del paper |
-| Parametros totales | No disponible (no se especifica el numero de parametros del transformer objetivo) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No es un modelo preentrenado: artefactos de estudio sobre transformers de una capa para suma modular (redes de reemplazo entrenadas/compiladas) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en float64 validados por el grader; formato .npz) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (los artefactos no son un modelo multilingüe) |
 | Licencia | MIT |
-| Formato de pesos | NumPy `.npz` (11 arrays de punto flotante); scripts Python (`build_weights.py`); transcripciones Markdown; streams de eventos `.ndjson.gz` y logs `.gz` |
+| Formato de pesos | No disponible en la información proporcionada; el repo incluye archivos de pesos de sesiones (tres sesiones fallidas no tienen archivo de pesos y una carece además de builder) |
 
 ## Arquitectura y entrenamiento
 
-El modelo objetivo es un transformer de una sola capa entrenado en la tarea de suma modular, un caso de estudio clasico de "grokking" en interpretabilidad mecanicista. El repositorio incluye el objetivo retenido `T-new` entrenado tras el congelamiento del protocolo (receta del paper, semilla 11) con sus 401 checkpoints, curvas y metadatos, ademas de `planted_T0` (modelo E3 compilado por referencia para T0) con snapshots tras 100, 1.000 y 10.000 pasos adicionales de entrenamiento.
+Los objetos entrenados del repositorio son transformers de una sola capa que aprenden adición modular dentro del fenómeno de *grokking*, según la línea de Nanda et al. (2023, arXiv:2301.05217). El estudio no entrena un modelo de lenguaje generalista: compara explicaciones mecanísticas de esos circuitos puntuando redes de reemplazo generadas por un agente LLM. El agente recibe la tarea, la arquitectura y un auto-test, y produce los pesos de la red; la evaluación combina KL de salida y similitud de estados ocultos con validación cruzada.
 
-El entrenamiento de estudiantes incluye tres destilados sobre las probabilidades de salida de T0 (KL a temperatura 1, 20.000 pasos cada uno) y tres estudiantes entrenados para igualar los logits centrados de T0 (error cuadratico, 20.000 pasos cada uno, post hoc, auditoria 9). El agente simulador (Claude Haiku 5.5 en Claude Code; se probaron modelos Qwen locales que se detuvieron en azar) opera offline salvo por el endpoint del modelo, con los pesos objetivo ocultos. La innovacion metodologica principal es la evaluacion ciega a pesos mediante reconstruccion de red de reemplazo y comparacion por KL de salida y similitud de estados ocultos con validacion cruzada.
+El detalle metodológico relevante aparece en las auditorías de diciembre de 2026: la métrica histórica E2 mezcla frecuencias y entropía cruzada, el auto-test de la tarea daba retroalimentación sobre todo el dominio, los agentes Haiku históricos probaron a menudo varias configuraciones candidatas y el grupo sin explicación superó al grupo solo-algoritmo en T0. Dos auditorías independientes del 22 de diciembre demuestran la imposibilidad de simetría de prompt en una capa detrás de la inversión emparejada (118/120 rupturas posicionales de Clock frente a 0/117 de Pizza, con R²_sound ≤ 1 − f_antisym) y confirman identidad bit a bit de W_E..b_in entre controles de compilador emparejados. El estudio, según sus propios autores, no identifica un circuito causal único.
 
 ## Capacidades
 
-- Generacion de pesos de redes de reemplazo a partir de explicaciones mecanicistas en texto (tarea central del agente simulador).
-- Ejecucion de scripts Python (`build_weights.py`) para materializar los pesos en formato `.npz`.
-- Registro completo de trazas: transcripciones, streams de eventos y logs de peticiones/respuestas del sandbox al modelo.
-- Evaluacion automatica mediante grader: KL de salida y similitud de estados ocultos con validacion cruzada.
-- Compilacion de referencia libre de agente para cada explicacion de cada objetivo.
-- Destilacion de estudiantes sobre probabilidades de salida y sobre logits centrados.
-- Capacidades multilingues: no disponibles.
-- Tool calling / function calling: no disponible como capacidad del modelo (el agente usa herramientas en el sandbox, pero no es una capacidad del artefacto publicado).
+- Evaluación de explicaciones mecanísticas mediante simulación independiente de los pesos ("weights-blind simulation").
+- Generación de redes de reemplazo por parte de un agente LLM y puntuación frente al modelo objetivo con KL de salida y similitud de estados ocultos cruzada.
+- Material reproducible de experimentos de grokking en suma modular con transformers de una capa.
+- Transcripciones de sesiones, scripts de compilación de pesos y auto-tests de tarea.
+- Explorador interactivo de resultados y análisis direccionales (predicción generado→objetivo frente a objetivo→generado).
+- No soporta tool calling, agentes propios, visión, audio ni generación de texto como modelo desplegable: es un paquete de artefactos de investigación.
 
 ## Casos de uso
 
-- Evaluacion de explicaciones mecanicistas: un investigador puede usar el protocolo y los artefactos para medir si una explicacion textual de un circuito permite reconstruir los pesos del modelo objetivo, comparando KL de salida y similitud de estados ocultos frente a la explicacion verdadera.
-- Reproduccion de experimentos de grokking: los 401 checkpoints de `T-new` y los snapshots de `planted_T0` permiten reproducir curvas de entrenamiento y estudiar la transicion de grokking en suma modular.
-- Auditoria de agentes LLM en tareas cientificas: las transcripciones y streams de eventos permiten analizar como razona el agente al escribir pesos, incluyendo fallos (por ejemplo, Qwen3.5-4b y 9b se detuvieron en azar con accuracy 0.009 y KL 4.73-7.63).
-- Estudio de destilacion: los estudiantes destilados sobre probabilidades y sobre logits centrados permiten comparar estrategias de destilacion en un dominio controlado y verificable.
-- Desarrollo de graders para interpretabilidad: el codigo del grader (KL bidireccional y similitud de estados ocultos con validacion cruzada en entradas ordenadas retenidas) sirve como base para construir evaluadores propios.
-- Docencia en interpretabilidad mecanicista: el repositorio incluye paper, poster de NeurIPS y explorador interactivo de resultados, utiles como material didactico reproducible.
-- Comparacion de simuladores: las ablaciones con distintos formatos (fmt-code, fmt-math, noselftest) y temperaturas permiten estudiar el efecto del prompt y del simulador en la calidad de la reconstruccion.
+- Revisión de trabajos de interpretabilidad: investigadores que propongan explicaciones de circuitos pueden compilarlos como redes de reemplazo y puntuarlos contra el objetivo mediante KL y similitud de estados ocultos, comparando resultados con los 240 registros emparejados del estudio.
+- Auditoría de la inversión por prompt: el repositorio incluye las mediciones JSON de antisimetría (118/120 frente a 0/117) y los controles bit a bit para reproducir y verificar el mecanismo que invierte la métrica de estados ocultos.
+- Reproducibilidad de experimentos de grokking: los modelos de reemplazo y los pesos del repositorio hermano `BurnyCoder/grokking-modular-addition-runs` permiten volver a ejecutar la tarea de suma modular en el régimen de grokking sin reentrenar desde cero.
+- Desarrollo de métodos automáticos de evaluación: las transcripciones y las tramas de compilación sirven para entrenar o depurar métricas alternativas de fidelidad de explicaciones, evitando las contaminaciones señaladas por la revisión independiente (frecuencias mezcladas en E2, auto-test sobre el dominio completo, múltiples configuraciones candidatas).
+- Benchmarking de agentes LLM en tareas de escritura de pesos: cualquier evaluación posterior de un agente que compile explicaciones en pesos puede contrastarse con las sesiones de Claude Haiku 5.5 y las evaluaciones con modelos Qwen locales, que quedaron en nivel de azar.
+- Formación universitaria y talleres de mechinterp: los artefactos disponibles (paper en PDF, póster de NeurIPS, tarjeta resumen de una imagen, GIF de condiciones y explorador interactivo) sirven como material didáctico o de discusión sobre cómo puntuar explicaciones mecanísticas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (cohorte de ejecuciones del agente):
-
-| Stage | Target | Explanation | Simulator | T | Variant | N | failed | accuracy | KL_out ↓ (mean ± sd) | HS ↑ (mean ± sd) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ablations | T0 | E2 | qwen3.5-4b | 0.6 | – | 1 | 0 | 0.009 | 4.73 | 0.000 |
-| ablations | T0 | E2 | qwen3.5-9b | 0.6 | – | 1 | 0 | 0.009 | 7.63 | 0.000 |
-| ablations | T0 | E3 | claude-haiku-5-5 | default | fmt-code | 3 | 0 | 1.000 | 0.00175 ± 0.000396 | 0.897 ± 0.0301 |
-| ablations | T0 | E3 | claude-haiku-5-5 | default | fmt-math | 3 | 0 | 0.999 | 0.00322 ± 0.00379 | 0.915 ± 0.00311 |
-| ablations | T0 | E3 | claude-haiku-5-5 | default | noselftest | 3 | 0 | 1.000 | 0.00376 ± 0.00218 | 0.942 ± 0.0253 |
-| ablations | T0 | E4 | qwen3.5-4b | 0.6 | – | 1 | 0 | 0.009 | 4.73 | 0.000 |
-| ablations | T0 | W-freq | qwen3.5-4b | 0.6 | – | 1 | 0 | 0.009 | 6.07 | 0.000 |
-| controls | T0 | E0 | claude-haiku-5-5 | default | – | 3 | 0 | 1.000 | 0.00455 ± 0.00431 | 0.130 ± 0.109 |
-| controls | T0 | W-freq | claude-haiku-5-5 | default | – | 3 | 0 | 1.00 | (truncado en la informacion disponible) | (truncado) |
-
-La auditoria cientifica del 26 de noviembre de 2026 indica que la tendencia de estados ocultos del objetivo principal paso el criterio registrado, pero la tendencia decreciente de KL de salida fallo. En el checkpoint publicado, el KL de frecuencia erronea cae por debajo del rango observado de la explicacion verdadera y E2 esta ausente. Solo la lectura de cota superior pasa en los niveles medidos.
+No se han publicado resultados de benchmarks de modelos de lenguaje en la información disponible. Los únicos datos cuantitativos son los del estudio: en la comparativa emparejada de diciembre de 2026 sobre 240 sesiones en tres objetivos, Clock menos Pizza en similitud de estados ocultos sobre T0 fue -0,212 (IC bootstrap emparejado del 95 %: -0,245 a -0,162), mientras que Clock produjo probabilidades de respuesta más cercanas de media en todos los objetivos.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 1.0 GB; el almacenamiento necesario para cargar todos los artefactos es modesto.
-- Los pesos de reemplazo son arrays NumPy en float64; se cargan con `numpy.load("weights.npz")` en CPU sin requisitos de GPU.
-- El entrenamiento de los modelos objetivo y estudiantes (hasta 20.000 pasos) requiere GPU, pero no se especifica el hardware utilizado en la informacion disponible.
-- El agente simulador requiere acceso a un endpoint de modelo (Claude Haiku 5.5 en Claude Code); los modelos Qwen3.5-4b y 9b locales se probaron y se detuvieron en azar.
-- Opciones de despliegue: no disponible (no es un modelo servible via vLLM, llama.cpp, Ollama o TGI; es un repositorio de artefactos cientificos).
-- Latencia y throughput: no disponibles.
+- Los 2,6 GB del repositorio son artefactos almacenados (pesos de redes de una capa, transcripciones y compiladores), no un modelo de miles de millones de parámetros que requiera VRAM de inferencia intensiva; no se publican requisitos de VRAM concretos.
+- Al tratarse de transformers de una capa para suma modular, la ejecución de la compilación y del puntuado de reemplazo es viable en CPU convencional; GPU no es imprescindible.
+- No se indican GPU recomendadas (A100, H100, RTX 4090) ni opciones tipo vLLM, llama.cpp, Ollama o TGI: no aplica a este repositorio.
+- La ejecución del estudio histórico requería un endpoint de un LLM externo (Claude Haiku 5.5 en Claude Code); los modelos Qwen locales se probaron y resultaron en nivel de azar, sin que se especifique hardware.
+- No se han publicado datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria (artefactos de evaluacion de interpretabilidad mecanicista mediante simulacion). El trabajo se relaciona con Nanda et al. 2023 (arXiv:2301.05217) como referencia del modelo objetivo, pero no se ofrece una comparativa de rendimiento entre artefactos equivalentes.
+| Artefacto | Tipo | Propósito | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BurnyCoder/grading-explanations-by-simulation | Artifacts de estudio (redes de reemplazo, transcripciones, compiladores) | Puntuar explicaciones mecanísticas por simulación sin pesos | MIT | Hugging Face (0 descargas, 0 likes) |
+| BurnyCoder/grokking-modular-addition-runs | Modelos objetivo de grokking en suma modular | Referencia contra la que se puntúan los reemplazos | No disponible | Hugging Face |
+| Nanda et al. (2023) artefactos y código | Implementación de referencia del transformer de suma modular | Explicación de circuitos de adición modular | No disponible | arXiv 2301.05217, repositorio del paper |
+
+No hay en la información disponible un dataset o repositorio directamente homologable que proponga evaluación por simulación independiente de pesos con emparejamiento por prompts y auditoría de antisimetría.
 
 ## Limitaciones y advertencias
 
-- La tendencia decreciente de KL de salida fallo el criterio registrado en la auditoria cientifica; solo la lectura de cota superior pasa en los niveles medidos.
-- En el checkpoint publicado, el KL de frecuencia erronea cae por debajo del rango observado de la explicacion verdadera y E2 esta ausente.
-- El compilador recibio algunos coeficientes de explicacion con mayor precision que el texto del agente, lo que puede introducir ventaja en la reconstruccion de referencia.
-- El grader estima predictibilidad lineal bidireccional en entradas ordenadas retenidas; la generalizacion a pares de operandos no ordenados no vistos queda sin medir.
-- Los modelos Qwen3.5-4b y 9b locales se detuvieron en azar (accuracy 0.009, KL 4.73-7.63), lo que limita la reproducibilidad con simuladores de menor capacidad.
-- Solo 15 de las 116 ejecuciones son de desarrollo (stage-0) y quedan excluidas de la cohorte reportada; el resto constituye la cohorte del agente.
-- Los nombres de usuario locales y rutas home en los logs se reemplazan por `user`, pero los logs de peticiones/respuestas no incluyen cabeceras.
-- Licencia MIT permite uso comercial, pero el repositorio es material de investigacion, no un modelo listo para produccion.
-- No se dispone de informacion sobre sesgos, multilingueismo ni alucinacion en el sentido convencional de un LLM.
+- No es un modelo para producción: no genera texto, no hace tool calling ni tiene contexto o cuantizaciones aprovechables por el usuario.
+- La revisión independiente del 18 de diciembre de 2026 distingue entre puntuaciones fiables de checkpoints y evidencia causal limitada; no debe tomarse la habilidad del agente como una explicación causal del circuito.
+- La métrica histórica E2 mezcla frecuencias y entropía cruzada, y el auto-test de la tarea proporcionaba retroalimentación sobre el dominio completo, dos factores que pueden inflar los resultados.
+- El grupo no-explicación superó al grupo solo-algoritmo en T0: interpretar los resultados como confirmación de que la explicación mejora la simulación sería erróneo.
+- Las sesiones con Claude Haiku a menudo probaron varias configuraciones candidatas, lo que sesga la comparación frente a ejecuciones de un solo intento.
+- Tres sesiones fallidas carecen de archivo de pesos y una también de builder; el inventario no es completo.
+- La comparativa emparejada es de muestra única y los datos de antisimetría son un análisis posterior, no una validación externa a gran escala.
+- Licencia MIT: permisiva para reutilización y uso comercial de los artefactos, pero el estudio advierte de que no identifica un circuito causal único y recomienda no presentar los resultados como confirmación de una explicación mecanística.
+- Repositorio sin tracción (0 descargas, 0 likes) y sin pipeline o idiomas declarados en la ficha de Hugging Face.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BurnyCoder/grading-explanations-by-simulation
 - Modelos objetivo: https://huggingface.co/BurnyCoder/grokking-modular-addition-runs
-- GitHub del estudio: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations
+- Repositorio GitHub del estudio: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations
 - Paper (PDF): https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/paper.pdf
-- Poster NeurIPS (PDF): https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/figures/poster.pdf
+- Póster de NeurIPS (PDF): https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/figures/poster.pdf
+- Resumen en una imagen: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/figures/summary_card.png
+- GIF animado de condiciones: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/figures/conditions_T0.gif
 - Explorador interactivo de resultados: https://burnycoder.github.io/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/
-- Auditoria cientifica (26 nov 2026): https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/reviews/scientific-audit-2026-11-26.md
-- Reconstruccion legible por maquina: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/results/scientific-audit/reconstruction.json
-- Arquitectura del sandbox: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/sandbox_template/ARCHITECTURE.md
-- Paper de referencia (Nanda et al. 2023): https://arxiv.org/abs/2301.05217
-- Comunidad mechinterp.com: https://mechinterp.com/
+- Preregistro emparejado: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/paired/preregistration.md
+- Estado de ejecuciones: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/runs.md
+- Experimentos emparejados: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/experiments/04-paired/experiment.md
+- Revisión independiente (2026-12-18): https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/reviews/independent-review-2026-12-18.md
+- Comprobaciones de transcripciones: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/reviews/integrity-2026-12-18.md
+- Precisión de compilador: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/reviews/compiler-precision-2026-12-18.md
+- Análisis direccional: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/reviews/direction-2026-12-18.md
+- Auditoría independiente profunda (2026-12-22): https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/reviews/deep-independent-audit-2026-12-22.md
+- Informe de antisimetría: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/reviews/independent-audit-2026-12-22.md
+- Mediciones de antisimetría (JSON): https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/results/paired/antisymmetry_audit.json
+- Comparación de ecuaciones/refit: https://github.com/BurnyCoder/verifiable-mechanistic-interpretability-by-grading-explanations-using-simulations/blob/main/reports/reviews/refit-2026-12-18.md
+- Paper de referencia sobre grokking y suma modular: https://arxiv.org/abs/2301.05217

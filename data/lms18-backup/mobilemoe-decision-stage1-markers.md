@@ -2,84 +2,87 @@
 
 ## Resumen
 
-`lms18-backup/mobilemoe-decision-stage1-markers` es un checkpoint de la fase 1 ("Marker Alignment") de un proyecto de ajuste fino denominado **jina-decision-v1**, construido sobre el backbone congelado `facebook/MobileMoE-M-SFT` (dimensión oculta d=1024). El modelo no es un modelo de lenguaje generalista, sino un cabezal de decisión especializado que se entrena sobre una tabla de marcadores (*marker table*) de 267 entradas y un cabezal *bias-free* de 267 salidas, sumando 546.816 parámetros entrenables sobre el backbone congelado.
+`lms18-backup/mobilemoe-decision-stage1-markers` es un checkpoint de la primera etapa ("Marker Alignment") de un proceso de ajuste tipo `jina-decision-v1` sobre el modelo base `facebook/MobileMoE-M-SFT`. El autor, `lms18-backup`, lo publica en Hugging Face como un modelo de decisión (*decision-model*) orientado a tareas de clasificación y puntuación sobre preguntas estructuradas. El repositorio se creó el 17 de diciembre de 2026 y su tamaño declarado es de 0,0 GB, lo que indica que el checkpoint no incluye pesos completos del backbone, sino únicamente los parámetros alineados.
 
-El problema que aborda es el de la toma de decisiones estructurada sobre un modelo base tipo Mixture-of-Experts móvil, alineando representaciones internas mediante marcadores discretos en lugar de ajustar todos los pesos del backbone. Es relevante únicamente como artefacto de investigación intermedio: el propio autor reporta una precisión de validación del 27,00 % en el paso 15, lo que indica un entrenamiento temprano y lejos de converger a un rendimiento utilizable en producción.
-
-El repositorio tiene un tamaño de 0,0 GB, 0 descargas y 0 likes, lo que sugiere un espacio de respaldo (*backup*) de un experimento personal sin publicación formal ni documentación de licencia.
+Técnicamente, el backbone `facebook/MobileMoE-M-SFT` se mantiene congelado (dimensión `d=1024`) y solo se entrenan dos componentes: una tabla de marcadores de `267 × 1,024` y una cabeza de marcadores sin sesgo de `267 × 1,024`, con un total de 546.816 parámetros ajustados. El entrenamiento se detuvo en el paso 933 con una pérdida de validación de 0,9335 y una precisión de validación del 60,87 %. Es relevante ahora porque documenta un enfoque de alineación ligera y de bajo coste computacional para convertir un modelo MoE móvil en un clasificador de decisiones, aunque el propio checkpoint aún no tiene descargas ni validación externa publicada.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone `facebook/MobileMoE-M-SFT` congelado (d=1024) + tabla de marcadores (267 × 1.024) + cabezal de marcadores *bias-free* (267 × 1.024) |
-| Parámetros totales | 546.816 parámetros entrenables sobre el backbone congelado |
-| Parámetros activos | No disponible |
+| Arquitectura | Backbone `facebook/MobileMoE-M-SFT` congelado (`d=1024`) con tabla de marcadores y cabeza de marcadores añadidas |
+| Parametros totales | No disponible (el checkpoint reporta 546.816 parámetros alineados: 267 × 1.024 + 267 × 1.024) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (tamaño del repo: 0,0 GB) |
+| Formato de pesos | No disponible (tamaño del repositorio: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint sigue el esquema **jina-decision-v1** en su fase 1 de alineamiento de marcadores. El backbone `facebook/MobileMoE-M-SFT` permanece congelado y se añaden dos componentes entrenables: una tabla de marcadores de 267 filas por 1.024 dimensiones y un cabezal de decisión *bias-free* de la misma forma (267 × 1.024). El total de parámetros ajustados es de 546.816, lo que corresponde exactamente a la suma de ambas matrices (267 × 1.024 × 2 = 546.816).
+El modelo parte de `facebook/MobileMoE-M-SFT`, un backbone de tipo MoE con dimensión de modelo de 1024, que se mantiene congelado durante el proceso. Sobre esa representación se añaden dos matrices de marcadores de dimensión 267 × 1.024: una tabla de marcadores y una cabeza sin sesgo. El conjunto completo de parámetros entrenados asciende a 546.816, lo que supone un ajuste muy ligero respecto al backbone. El esquema sigue la metodología `jina-decision-v1`, definida en las etiquetas del repositorio como `stage1-marker-alignment`.
 
-El entrenamiento se realiza sobre el dataset `lms18-backup/mobilemoe-decision-v1-data` y se reporta en el paso 15 con una pérdida de validación de 2,6175 y una precisión de validación del 27,00 %. El desglose por tipo de pregunta muestra un rendimiento desigual: preguntas de tipo `noul` alcanzan 38,46 % de precisión (52 ejemplos, pérdida 1,2113), las de tipo `choice` 17,14 % (35 ejemplos, pérdida 3,6517) y las de tipo `score` 7,69 % (13 ejemplos, pérdida 5,4578). No se documenta el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento utilizó el dataset `lms18-backup/mobilemoe-decision-v1-data` y finalizó en el paso 933, con una pérdida de validación de 0,9335 y una precisión de validación del 60,87 %. El desglose por tipo de pregunta muestra un rendimiento desigual: las preguntas `noul` alcanzan un 68,42 % de precisión (1.558 ejemplos), las de tipo `choice` un 58,38 % (1.175 ejemplos) y las de tipo `score` un 45,70 % (582 ejemplos). No se documentan en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Decisión estructurada sobre preguntas de tipo `choice`, `noul` y `score`, según la taxonomía reportada en la model card.
-- Alineamiento de marcadores internos sobre un backbone MoE congelado, sin modificar los pesos del modelo base.
-- No se documenta generación de texto libre, razonamiento general, código, matemáticas ni capacidades de visión.
-- No se documenta soporte de *tool calling*, *function calling* ni uso en agentes multi-paso.
-- No se documenta soporte multilingüe.
-- No se documenta modo de razonamiento (*thinking*) ni etiquetas think.
+- Clasificación y decisión sobre preguntas estructuradas de tres tipos: `choice`, `noul` y `score`.
+- Alineación mediante marcadores sobre las representaciones del backbone `MobileMoE-M-SFT`.
+- Aprendizaje de bajo coste: solo se ajustan 546.816 parámetros, lo que permite adaptar el backbone sin reentrenarlo.
+- Decisión con puntuación (`score`), aunque con el rendimiento más bajo de los tres tipos evaluados (45,70 %).
+- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, tool calling, uso de agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento de marcadores: el checkpoint sirve como referencia reproducible para estudiar cómo una tabla de marcadores discreta modifica las representaciones internas de un backbone MoE congelado, con un coste de entrenamiento de solo 546.816 parámetros.
-- Experimentos de ablación sobre cabezales de decisión: al mantener fijo el backbone, permite aislar el efecto del cabezal y de la tabla de marcadores en tareas de clasificación estructurada.
-- Punto de partida para fases posteriores del proyecto jina-decision-v1: el checkpoint de fase 1 se usaría como inicialización para etapas de entrenamiento más largas o con más datos.
-- Diagnóstico de rendimiento por tipo de pregunta: el desglose `choice`/`noul`/`score` permite identificar qué subconjuntos necesitan más datos o un esquema de pérdida distinto.
-- Reproducción de pipelines de ajuste fino con backbone congelado: útil como plantilla para proyectos que quieran adaptar MobileMoE-M-SFT a tareas de decisión sin reentrenar el modelo completo.
-- Evaluación comparativa de esquemas de alineamiento: puede compararse con otros checkpoints de la misma familia para medir la contribución de la tabla de marcadores frente a otras estrategias de adaptación.
+- Clasificación de consultas en un sistema de enrutamiento: el modelo puede asignar una pregunta a una de varias categorías (`choice`) antes de derivarla a un módulo posterior, gracias a la cabeza de marcadores entrenada para decisiones discretas.
+- Detección de preguntas no respondibles: el tipo `noul` obtiene la mayor precisión (68,42 %), lo que lo hace adecuado como filtro previo para descartar consultas fuera de dominio en un pipeline de atención al cliente.
+- Puntuación de calidad o relevancia: el tipo `score` permite emitir una valoración numérica, útil para ordenar candidatos en un sistema de recuperación o revisión interna, siempre que se acepte su precisión del 45,70 %.
+- Adaptación barata a dominios concretos: al solo entrenar 546.816 parámetros con el backbone congelado, puede reajustarse con el dataset propio de un equipo sin GPU de gran memoria.
+- Investigación sobre alineación de marcadores: sirve como referencia reproducible del esquema `jina-decision-v1` etapa 1 (paso 933, val loss 0,9335) para comparar metodologías de alineación ligera.
+- Despliegue en entornos con recursos limitados: al heredar un backbone de la familia MobileMoE, el modelo apunta a escenarios móviles o de borde, aunque no se publican requisitos de memoria concretos.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (paso 15):
+Datos de validación reportados por el autor en la model card:
 
 | Tipo de pregunta | Val Loss | Val Accuracy | Ejemplos |
 |---|---:|---:|---:|
-| `choice` | 3,6517 | 17,14 % | 35 |
-| `noul` | 1,2113 | 38,46 % | 52 |
-| `score` | 5,4578 | 7,69 % | 13 |
-| **Global** | **2,6175** | **27,00 %** | **100** |
+| `choice` | 1,2905 | 58,38 % | 1.175 |
+| `noul` | 0,5424 | 68,42 % | 1.558 |
+| `score` | 1,2599 | 45,70 % | 582 |
+| Global | 0,9335 | 60,87 % | No disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,0 GB y no se especifica el formato de pesos, por lo que no puede estimarse con fiabilidad.
+- VRAM estimada para inferencia: no disponible; la model card solo declara 546.816 parámetros alineados y un repositorio de 0,0 GB, sin pesos completos del backbone.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
+- Encaje en GPU de consumo: no disponible.
 - Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (cabezales de decisión alineados sobre backbones MoE congelados).
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `lms18-backup/mobilemoe-decision-stage1-markers` | 546.816 alineados (backbone no incluido en el repo) | No disponible | 60,87 % de precisión global en validación | No disponible | Hugging Face, 0 descargas |
+| `facebook/MobileMoE-M-SFT` (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Otros checkpoints de decisión `jina-decision-v1` | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Precisión de validación global del 27,00 % en el paso 15: el modelo está en una fase muy temprana de entrenamiento y no es apto para uso en producción.
-- El subconjunto `score` presenta una precisión del 7,69 % sobre solo 13 ejemplos, lo que hace que la métrica tenga alta varianza y sea poco fiable.
-- El repositorio tiene 0 descargas y 0 likes, y el nombre del autor (`lms18-backup`) sugiere un espacio de respaldo personal sin mantenimiento garantizado.
-- No se especifica licencia, lo que impide determinar si el uso comercial está permitido.
-- No se documentan idiomas soportados ni sesgos conocidos.
-- El tamaño del repositorio es de 0,0 GB, por lo que no se puede verificar que los pesos estén realmente publicados.
-- El modelo depende de `facebook/MobileMoE-M-SFT`; cualquier restricción de licencia o uso del modelo base se hereda.
-- No se documenta la composición del dataset de entrenamiento, lo que impide evaluar riesgos de sobreajuste o sesgos de los datos.
+- Precisión de validación moderada (60,87 % global) y especialmente baja en el tipo `score` (45,70 %), insuficiente para decisiones críticas sin revisión humana.
+- No se publica licencia, por lo que el uso comercial queda sin aclarar y debe consultarse con el autor antes de cualquier despliegue.
+- El repositorio no contiene aparentemente los pesos completos del backbone (tamaño 0,0 GB), de modo que la carga directa y la reproducibilidad no están garantizadas.
+- No se documentan idiomas soportados; se desconoce el comportamiento multilingüe.
+- No se documenta la longitud de contexto del backbone, lo que impide planificar entradas largas.
+- Riesgo de alucinación no evaluado y sesgos no analizados en la información disponible.
+- Checkpoint en etapa 1 (`stage1-marker-alignment`), por lo que se trata de un artefacto intermedio y no de un modelo final validado.
+- Sin descargas ni validación externa publicada (0 descargas, 0 likes) en el momento de la consulta.
 
 ## Enlaces
 

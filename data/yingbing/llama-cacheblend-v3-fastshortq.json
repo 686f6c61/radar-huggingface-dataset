@@ -5,7 +5,7 @@
   "author": "Yingbing",
   "url": "https://huggingface.co/Yingbing/Llama-CacheBlend-V3-FastShortQ",
   "created_at": "2026-12-23T02:27:26.000Z",
-  "updated_at": "2026-12-23T02:27:28.000Z",
+  "updated_at": "2026-12-23T02:44:20.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 5,
   "trending_score": 0,
   "parameters": 36447651,
   "parameters_human": "36.4M",

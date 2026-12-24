@@ -55,6 +55,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "J'aime Ma Langue Fon (public test split)",
+      "metric": "WER",
+      "value": 16
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "J'aime Ma Langue Fon (public test split)",
+      "metric": "CER",
+      "value": 5.9
+    }
+  ],
   "sources": []
 }

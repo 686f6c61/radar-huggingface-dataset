@@ -2,52 +2,54 @@
 
 ## Resumen
 
-El modelo `cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k` es un checkpoint publicado por el usuario cyttic en Hugging Face. Por la nomenclatura del identificador (prefijo `exp39`, sufijos `ctc`, `human10bi`, `hhdgeom` y `llmgen-1k`) y por el tamano del repositorio (0,3 GB), se trata de un modelo pequeno, de aproximadamente 87,3 millones de parametros, presumiblemente vinculado a un experimento de investigacion sobre generacion condicionada a senales CTC (Connectionist Temporal Classification) y a geometria de manos (`hhdgeom`, probablemente mano-cabeza-cuerpo o hand-head geometry). No es un modelo de lenguaje de proposito general ni un modelo conversacional.
+`cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k` es un checkpoint publicado en Hugging Face por el usuario `cyttic`, con 87.279.756 parámetros según los metadatos del Hub y un repositorio de aproximadamente 0,3 GB en formato safetensors. El identificador sugiere un experimento numero 39 con un componente CTC (`ctc`) y un componente de generacion de lenguaje (`llmgen`), pero esta interpretacion no esta confirmada por el autor.
 
-La model card esta practicamente vacia: todos los campos tecnicos aparecen como `[More Information Needed]`, incluidos el tipo de modelo, los idiomas, los datos de entrenamiento y los resultados de evaluacion. La unica metainformacion fiable es la licencia MIT, el formato de pesos safetensors y la referencia al paper de Lacoste et al. (2019) sobre el calculo de emisiones de carbono, que aparece unicamente como enlace de utilidad en la plantilla estandar de Hugging Face y no como descripcion del modelo.
+La model card es la plantilla estandar de Hugging Face sin rellenar: todos los campos relevantes (desarrollador, tipo de modelo, datos de entrenamiento, evaluacion, uso previsto) aparecen como "[More Information Needed]". No hay pipeline declarado, no consta informacion de idiomas y la unica referencia tecnica visible es la cita generica de Lacoste et al. (2019) sobre emisiones de carbono, presente por defecto en la plantilla.
 
-Por tanto, esta ficha debe leerse como una evaluacion de un artefacto de investigacion opaco: util para quien quiera inspeccionar los pesos y reconstruir su funcion, pero sin garantias documentadas de comportamiento, idiomas, contexto ni rendimiento. Cualquier uso en produccion requeriria una validacion empirica previa por parte del integrador.
+Su relevancia practica es limitada en el estado actual: se trata de un artefacto con cero descargas y cero likes, sin documentacion tecnica ni benchmarks publicados. Aporta valor principalmente como objeto de estudio para quien quiera inspeccionar los pesos o reproducir el experimento, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura sugiere un componente CTC con condicionamiento geometrico, sin confirmar) |
+| Arquitectura | no disponible |
 | Parametros totales | 87.279.756 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,3 GB |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 |
+
+Datos adicionales de metadatos: tamano del repositorio 0,3 GB, creado el 2026-10-25 y actualizado el 2026-12-17; region `us`; etiqueta `arxiv:1910.09700` (referencia a Lacoste et al. 2019).
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna. La model card no describe si se trata de un transformer, un modelo convolucional, un sistema híbrido o un cabezal CTC sobre un extractor de caracteristicas. El nombre del repositorio contiene el token `ctc`, lo que apunta a una funcion de perdida o modulo de alineamiento temporal, y `hhdgeom`, que sugiere condicionamiento por geometria de manos y cabeza; sin embargo, no hay documentacion que confirme esta interpretacion.
+No disponible. La model card no describe la arquitectura, el objetivo de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO. El identificador del modelo contiene los segmentos `ctc`, `human10bi`, `hhdgeom` y `llmgen`, lo que podria indicar una combinacion de reconocimiento con capa CTC y partes generativas, pero no hay documentacion que lo confirme, por lo que cualquier conclusion arquitectonica seria especulativa.
 
-Tampoco se publican datos sobre el corpus de entrenamiento, el numero de tokens o de muestras, la composicion del dataset, la existencia de fases de RLHF o DPO, ni hiperparametros de entrenamiento. La plantilla de la model card conserva todos los apartados de preprocesado, regimen de entrenamiento e infraestructura de computo sin rellenar. No es posible, por tanto, evaluar la calidad ni la procedencia de los datos.
+Tampoco consta informacion sobre hiperparametros, precision de entrenamiento, hardware utilizado ni coste computacional. El campo de infraestructura de la plantilla esta sin completar.
 
 ## Capacidades
 
 - No hay capacidades documentadas por el autor.
-- No se confirma generacion de texto, razonamiento, codigo ni matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingue.
-- No se confirma vision, audio ni ningun otro modo de entrada.
-- El unico indicio funcional es el nombre del repositorio (CTC y geometria de manos), que sugiere una posible funcion de reconocimiento o generacion condicionada a secuencias, sin verificacion publica.
+- La etiqueta `llmgen` en el identificador podria sugerir generacion de texto, pero no hay confirmacion.
+- No consta soporte de tool calling, function calling ni de agentes.
+- No consta capacidad multilingue ni idiomas declarados.
+- No consta modo de razonamiento (etiquetas think) ni capacidades de vision o audio.
+- No hay pipeline asignado en el Hub, por lo que ni siquiera se puede validar el tipo de inferencia esperado (text-generation, automatic-speech-recognition, etc.).
 
 ## Casos de uso
 
-- Inspeccion forense de pesos: cargar el checkpoint en safetensors y analizar las formas y nombres de las capas para reconstruir la arquitectura real antes de cualquier uso.
-- Reproduccion de experimentos academicos: si el autor publica el codigo asociado, el modelo podria servir como punto de partida para replicar el experimento `exp39` en un entorno controlado.
-- Prototipado de investigacion en reconocimiento de secuencias: si se confirma que el modulo CTC esta operativo, podria emplearse como base para tareas de alineamiento temporal en laboratorio.
-- Evaluacion comparativa de checkpoints pequenos: con 87 millones de parametros y 0,3 GB, es adecuado para pruebas de infraestructura de carga y serializacion en pipelines de investigacion.
-- Docencia y formacion: util como ejemplo de repositorio con model card incompleta para ilustrar buenas practicas de documentacion en un curso de IA.
-- Auditoria de licencias: al estar bajo MIT, puede incorporarse a un catalogo interno de modelos con trazabilidad legal clara, aunque sin garantias funcionales.
+Dado que no hay documentacion tecnica, los casos siguientes son cautelosos y se plantean como lineas a validar, no como usos confirmados:
+
+- Investigacion reproducible sobre checkpoints de laboratorio: util para quien quiera inspeccionar los tensores safetensors y analizar la estructura de pesos de un modelo de 87 M de parametros.
+- Estudio de artefactos sin documentar: ejemplo practico de por que una model card vacia impide el uso responsable; util en formacion sobre publicacion de modelos.
+- Base para fine-tuning exploratorio: con 87 M de parametros y 0,3 GB, el checkpoint cabe en una GPU consumer y podria servir como punto de partida si se identifica su arquitectura real.
+- Analisis de licencias en conjuntos de modelos: muestra de un caso CC BY-NC-SA 4.0, no apta para uso comercial, util en auditorias de licencias.
+- Pruebas de carga y pipeline en entornos de CI: al ser un artefacto pequeno, sirve para validar flujos de descarga y carga de safetensors antes de pasar a modelos mayores.
+- Comparacion de experimentos internos: el prefijo `exp39` sugiere que forma parte de una serie; podria usarse como referencia en una tabla comparativa de experimentos del mismo autor.
+
+Ninguno de estos casos esta respaldado por documentacion del autor; deben tratarse como hipotesis.
 
 ## Benchmarks y rendimiento
 
@@ -55,30 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,35 GB en fp32 (87,3 millones de parametros a 4 bytes), y alrededor de 0,18 GB en fp16/bf16.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo cabe holgadamente en una GTX 1660, RTX 3060, RTX 4090 o incluso en CPU.
-- Cabe en GPU consumer: si, con margen amplio; tambien en memoria unificada de Apple Silicon y en sistemas embebidos con 1 GB de RAM libre.
-- Opciones de despliegue: al no publicarse arquitectura ni tokenizer, no es posible confirmar compatibilidad con vLLM, TGI, llama.cpp u Ollama. La carga directa con `safetensors` y PyTorch es la unica via garantizada a nivel de formato.
-- Latencia y throughput: no disponibles; dependen de la arquitectura real y del hardware, y no hay mediciones publicadas.
+- VRAM estimada en float16: aproximadamente 175 MB para los pesos (87,3 M de parametros x 2 bytes), mas overhead de activaciones y contexto.
+- VRAM estimada en int8: aproximadamente 88 MB para los pesos.
+- VRAM estimada en int4: aproximadamente 44 MB para los pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada para los pesos; tambien cabe en CPU y en entornos Apple Silicon.
+- Cabe en GPU consumer: si, en practicamente todas, con un margen amplio.
+- Opciones de despliegue: no disponibles de forma confirmada; al no haber pipeline ni documentacion, no se puede garantizar compatibilidad con vLLM, llama.cpp, Ollama o TGI. La carga con `safetensors` y `transformers` depende de conocer la arquitectura, que no esta documentada.
+- Latencia y throughput estimados: no disponibles.
+
+Advertencia: las cifras de VRAM son estimaciones basadas unicamente en el recuento de parametros y no garantizan que el modelo pueda ejecutarse si su arquitectura no esta soportada por las librerias estandar.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica la categoria funcional del modelo ni permite seleccionar alternativas comparables en parametros, contexto o tarea.
+No disponible. La ausencia de documentacion sobre arquitectura, tarea y rendimiento impide identificar modelos comparables de forma fundamentada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k | 87.279.756 | no disponible | no disponible | CC BY-NC-SA 4.0 | Hugging Face (0 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: todos los campos tecnicos estan sin rellenar, lo que impide conocer el proposito, los datos y el rendimiento del modelo.
-- Riesgo elevado de uso incorrecto: sin documentacion, cualquier integracion en produccion parte de suposiciones no verificadas.
-- Sesgos desconocidos: al no publicarse la composicion del dataset, no es posible evaluar sesgos demograficos, linguisticos o de dominio.
-- Riesgo de alucinacion: no evaluable sin conocer la tarea; si el modelo genera texto, no hay estudios de fidelidad publicados.
-- Idiomas y contexto: sin datos; no debe asumirse soporte de castellano ni de ninguna otra lengua.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero no exime al integrador de validar el comportamiento del modelo ni de cumplir normativa sectorial aplicable.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Fecha de creacion futura en los metadatos (2026-10-25): conviene verificar la integridad del repositorio antes de confiar en el.
-- Ausencia de tokenizer y de codigo de inferencia en la informacion disponible: la reproducibilidad no esta garantizada.
+- Model card sin rellenar: no hay informacion sobre desarrollador, datos, evaluacion ni uso previsto, lo que impide un uso responsable.
+- Riesgo de alucinacion: no cuantificable sin conocer la arquitectura y el entrenamiento.
+- Sesgos conocidos: no documentados.
+- Idiomas y contexto: no documentados; no se puede asumir cobertura multilingue ni una ventana de contexto concreta.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial, obligacion de atribucion y de compartir derivados con la misma licencia. Cualquier despliegue en producto o servicio comercial queda descartado.
+- Sin pipeline ni codigo de ejemplo: no se puede cargar el modelo con seguridad sin inspeccionar antes los pesos y su configuracion.
+- Cero descargas y cero likes: sin validacion comunitaria, no hay evidencia de que el checkpoint funcione o sea util.
+- Instrucciones de la model card: es una plantilla sin personalizar; los campos con "[More Information Needed]" indican que el autor no ha completado la documentacion.
+- El tag `arxiv:1910.09700` corresponde a un paper sobre emisiones y no debe interpretarse como una referencia arquitectonica del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cyttic/exp39-ctc-human10bi-hhdgeom-llmgen-1k
-- Paper citado en la model card (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental ML: https://mlco2.github.io/impact#compute
+- Paper citado en los metadatos (Lacoste et al., 2019, sobre emisiones): https://arxiv.org/abs/1910.09700
+- Repositorio, demo o paper del modelo: no disponibles

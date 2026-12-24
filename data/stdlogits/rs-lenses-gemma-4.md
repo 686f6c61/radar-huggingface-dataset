@@ -2,102 +2,99 @@
 
 ## Resumen
 
-`stdlogits/rs-lenses-gemma-4` es un conjunto de lentes lineales de interpretabilidad (R-lens y S-lens) ajustadas para los modelos Gemma 4 12B de Google, tanto en su variante base (`google/gemma-4-12B`) como en la instruida (`google/gemma-4-12B-it`). No es un modelo generativo en si: son matrices que proyectan representaciones internas del modelo a un ranking de tokens, permitiendo leer que "dice" o "espera" el modelo en una capa concreta.
+`stdlogits/rs-lenses-gemma-4` es un conjunto de lentes lineales de interpretabilidad (R-lens y S-lens) ajustadas sobre los modelos `google/gemma-4-12B` y `google/gemma-4-12B-it`, de 12.000 millones de parámetros y 48 capas de anchura 3.840. No es un modelo generativo: son matrices lineales que traducen un vector intermedio del modelo (estado residual o entrada de MLP) a un ranking de tokens, o a la inversa, permitiendo leer qué "dice" o qué "escucha" una neurona o cabeza de atención concreta.
 
-La R-lens lee un vector del residual stream en la capa `L` y predice lo que el modelo acabara emitiendo tras las capas posteriores (usando la normalizacion final y el unembedding `W_U`). La S-lens hace el camino inverso: dado un vector en la capa `L`, identifica que entradas (tokens, parches de imagen o muestras de audio) lo producen, usando el embedding `W_E`. Ambas se ajustaron con un unico estimador sobre 1.000 documentos web.
+La propuesta se inscribe en la línea de trabajo del *logit lens* y del *Jacobian lens*, pero añade dos operadores diferenciados: la R-lens proyecta la salida de una capa hacia la salida de la penúltima capa (usando la norma final y la matriz de desanclaje `W_U` del modelo), y la S-lens proyecta las embeddings `W_E` hacia la entrada o la salida de una capa. Al estar Gemma 4 equipado con embedders lineales para imagen y audio, las lentes se extienden también a esos dominios: la S-lens puede retrotraer un vector hasta píxeles o muestras de audio.
 
-El interes para investigadores es que Gemma 4 12B incorpora imagenes y audio mediante embedders lineales (sin encoder visual ni de audio dedicado), por lo que las lentes tambien se ajustaron sobre imagenes de COCO 2014 y clips de ESC-50, permitiendo leer hacia pixeles y muestras de audio. El repo pesa 38 GB y contiene matrices en fp32 por capa.
+El artefacto es relevante para investigación en interpretabilidad mecanística porque permite atribuir el comportamiento de cada neurona MLP y cada cabeza de atención de Gemma 4 12B de forma sistemática, y porque se publica junto al dataset `stdlogits/neuron-lens-gemma-4`, que contiene las lecturas de todas las neuronas y cabezas de estos modelos. El código, los métodos y los hallazgos están en el repositorio GitHub de stdlogits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lentes lineales (matrices `[d, d]` por capa) sobre el modelo base Gemma 4 12B (48 capas, `d` = 3.840) |
-| Parametros totales | No disponible (el repo contiene matrices de proyeccion, no pesos del modelo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (matrices en fp32) |
-| Idiomas soportados | No disponibles |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | `.pt` (dict de matrices fp32 por capa, 59 MB por capa, 2,8 GB por fichero) |
+| Arquitectura | Lentes lineales (matrices dispersas de proyección) ajustadas sobre un transformer Gemma 4 12B; no es un modelo generativo |
+| Parametros totales | Matrices `[d, d]` con d = 3.840 por capa; 59 MB por capa en la variante it (2,8 GB por fichero). El modelo base subyacente tiene 12B parámetros |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (artefacto de interpretabilidad); las lentes se siembran desde la posición 16 en adelante |
+| Tipos de cuantizacion | No aplica; los ficheros son matrices en fp32 |
+| Idiomas soportados | No disponible (heredados del modelo base Gemma 4 12B) |
+| Licencia | MIT |
+| Formato de pesos | Ficheros `.pt` (PyTorch) con diccionarios de matrices fp32 por capa; layout compatible con `camilablank/workspace-lenses` |
 
 ## Arquitectura y entrenamiento
 
-Las lentes se ajustan con un unico estimador sobre 1.000 documentos web. La R-lens (`J[L]`) mapea la salida de la capa `L` a la salida de la penultima capa (el residual que entra al ultimo bloque), con `J[n-2]` y `J[n-1]` iguales a la identidad. La S-lens (`K[L]`) mapea embeddings de tokens a la entrada del MLP de la capa `L` (`mid.pt`) o a la salida de la capa `L` (`out.pt`). Los ficheros `scale.pt` guardan la desviacion tipica por coordenada en la entrada de cada norma (`in[L]`, `mid[L]`).
+Las lentes se ajustan sobre los modelos Gemma 4 12B (base e instruction-tuned) con un único estimador y sobre el mismo corpus de 1.000 documentos web. La R-lens (`J[L]`) se define como el mapeo lineal desde la salida de la capa `L` hasta la salida de la penúltima capa (el residual que entra en el último bloque), y se lee con la norma final y la matriz de desanclaje `W_U` del modelo; las capas `n-2` y `n-1` son la identidad. La S-lens (`K[L]`) mapea las embeddings de tokens hacia la entrada de MLP o la salida de una capa, y permite leer qué entradas producen un vector dado. Existen variantes `mid` (entrada de MLP, residual tras la atención) y `out` (salida de capa / entrada de atención).
 
-Particularidades de Gemma 4 que las lentes incorporan: el softcap de logits `30 · tanh(x / 30)` (incluido en las probabilidades de la R-lens); los embeddings entran al residual multiplicados por `√d`, y la S-lens lee `W_E` a esa escala; las lentes se siembran desde la posicion 16 para evitar el token `<bos>` (attention sink); las capas son de ventana deslizante con 8 cabezas key-value de 256, y cada sexta capa es global con una cabeza key-value de 512 cuyas claves son tambien sus valores; la escritura de cada neurona pasa por una norma post-feedforward y el escalar de la capa.
+Entre los detalles técnicos específicos de Gemma 4 que las lentes modelan están: el *softcap* de logits `30 · tanh(x/30)`, que la R-lens incorpora en sus probabilidades; la escala `√d` con la que las embeddings entran en el residual, que la S-lens reproduce al leer `W_E`; y la exclusión del token `<bos>` (posición 0, *attention sink*) sembrando las lentes desde la posición 16. Además, Gemma 4 usa capas de ventana deslizante con 8 cabezas clave-valor de dimensión 256 y, cada sexta capa, una capa global con una cabeza clave-valor de dimensión 512 cuyas claves son también sus valores.
 
-Para imagenes y audio, Gemma 4 no usa encoder dedicado: una imagen son 64 slots de parches de 48 × 48 pixeles y un sonido son 64 slots de 40 ms a 16 kHz, cada uno entrando al residual mediante unas pocas normas y un mapa lineal. Las lentes de imagen se ajustaron sobre imagenes de validacion de COCO 2014 (`k` = 2048) y las de audio sobre clips de ESC-50 (`k` = 640).
+Para imagen y audio, Gemma 4 no tiene encoder visual ni de audio independiente: una imagen son 64 slots de parches de 48×48 píxeles y un sonido son 64 slots de 40 ms a 16 kHz, cada uno entrando en el residual mediante unas pocas normas y un mapa lineal. Las lentes específicas para esos dominios se ajustan respectivamente sobre las imágenes de validación de COCO 2014 y sobre clips de ESC-50, con bases de dimensión `k = 2048` (imagen) y `k = 640` (audio). Los ficheros `scale.pt` almacenan la desviación típica por coordenada a la entrada de cada norma (`in[L]` y `mid[L]`).
 
 ## Capacidades
 
-- Lectura de la salida de cada capa del residual stream como distribucion sobre tokens (R-lens, `lens.pt`).
-- Lectura de la entrada del MLP de cada capa como distribucion sobre tokens (R-lens, `mid.pt`).
-- Identificacion de que tokens de entrada producen un vector dado en cada capa (S-lens, `mid.pt` y `out.pt`).
-- Lectura de neuronas MLP: direccion de escritura (salida de capa) y direccion de lectura (filas gate y up).
-- Lectura de cabezas de atencion: claves y valores en la salida de la capa `L-1`, y queries tardias.
-- Lectura hacia pixeles y muestras de audio para las variantes multimodal de Gemma 4 12B base.
-- Regla de asignacion de ficheros: `out` lee salidas de MLP y entradas de atencion; `mid` lee entradas de MLP y salidas de atencion.
-- Fiabilidad por capa (diferencia split-half) documentada en `provenance`: 0,01-0,11 en R-lens y 0,01-0,11 en S-lens para la variante base.
+- Lectura de la salida de cada neurona MLP de Gemma 4 12B en forma de ranking de tokens (R-lens, fichero `r-lens/lens.pt`).
+- Lectura de la dirección de lectura de cada neurona MLP (filas gate y up) mediante la S-lens (`s-lens/mid.pt` en su versión inversa o `r-lens/mid.pt`).
+- Lectura de lo que "lee" una cabeza de atención (claves y valores) con la S-lens (`s-lens/out.pt` a la salida de la capa `L-1`).
+- Lectura de consultas tardías de atención (qué está a punto de decir una posición) con la R-lens (`r-lens/lens.pt`).
+- Extensión a dominio visual: lentes ajustadas sobre COCO 2014 que devuelven, además de tokens, direcciones en el espacio de píxeles de la base de 2.048 componentes.
+- Extensión a dominio de audio: lentes ajustadas sobre ESC-50 que devuelven direcciones en una base de 640 componentes de muestras de audio.
+- Métrica de fiabilidad por capa (diferencia entre mitades del corpus) incluida en la clave `provenance` de cada fichero.
 
 ## Casos de uso
 
-- Analisis de mecanismos internos en investigacion de interpretabilidad: aplicar la R-lens a la salida de cada capa de Gemma 4 12B para observar como evoluciona la prediccion del siguiente token a lo largo de las 48 capas, sin necesidad de reentrenar sondas.
-- Auditoria de neuronas MLP: usar `r-lens/mid.pt` y `s-lens/mid.pt` para obtener la direccion de lectura (filas gate y up) de cada neurona y correlacionarla con el dataset `stdlogits/neuron-lens-gemma-4`, que ya contiene la lectura de cada neurona y cabeza.
-- Estudio de cabezas de atencion: con `s-lens/out.pt` en la capa `L-1` se identifican las claves y valores que lee una cabeza, y con `r-lens/lens.pt` se lee la query tardia para saber que va a decir esa posicion.
-- Analisis de representaciones multimodales: aplicar las lentes de `image/` y `audio/` sobre los 64 slots de parches de imagen o de audio para ver que tokens activa una imagen de COCO o un clip de ESC-50 en cada capa.
-- Deteccion de sesgos y comportamientos no deseados: leer con la R-lens que tokens se promueven en capas intermedias ante prompts sensibles, antes de que el modelo genere la respuesta final.
-- Comparativa entre variantes base e instruida: el repo incluye lentes para `gemma-4-12B` y `gemma-4-12B-it`, lo que permite contrastar como cambia la representacion interna tras el ajuste por instrucciones en las mismas capas.
-- Validacion de tecnicas de interpretabilidad: usar los ficheros `scale.pt` y las diferencias split-half registradas en `provenance` como referencia para comparar estimadores de lentes (logit lens, J-lens, K-lens) en un modelo de 12B con atencion hibrida ventana/global.
+- Investigación en interpretabilidad mecanística: usar `r-lens/lens.pt` y `s-lens/mid.pt` para identificar qué neurona MLP de la capa 20 de Gemma 4 12B activa un token concreto en una prompt dada, y comprobar si esa neurona actúa de forma causal con un *ablation study* posterior.
+- Auditoría de comportamiento de un modelo en producción: aplicar la R-lens a una representación intermedia de una consulta sensible para ver qué tokens "empuja" hacia arriba el modelo antes de generar, permitiendo detectar sesgos antes de que salgan en la respuesta.
+- Análisis de atención en cabezas concretas: leer con `s-lens/out.pt` qué tokens de la capa `L-1` son atendidos por una cabeza de la capa `L`, útil para diagnosticar patrones de copia, inductivos o de *retrieval* en un pipeline de Gemma 4.
+- Construcción de datasets de análisis neuronal: las lentes son la base del dataset `stdlogits/neuron-lens-gemma-4`, que se puede cruzar con activaciones de un prompt nuevo para automatizar la anotación de qué hace cada neurona.
+- Interpretabilidad multimodal: con `gemma-4-12b/image/s-lens/` se puede leer a qué regiones o píxeles corresponde un vector del residuo cuando Gemma 4 12B procesa una imagen, lo que sirve para evaluar si un fallo de descripción de imagen se origina en una atención defectuosa.
+- Análisis de modelos de audio: con `gemma-4-12b/audio/s-lens/` se puede trazar un fallo de clasificación de un clip de ESC-50 hasta las muestras concretas de la señal que empujaron cierta neurona, útil para depurar modelos de audio.
+- Validación de interpretaciones de un modelo propio: usar la fiabilidad split-half publicada por capa (`provenance`) para decidir en qué capas tiene sentido aplicar la lente y en qué capas el ruido es demasiado alto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la fiabilidad split-half por capa: 0,01-0,08 (R-lens desde salidas y desde entradas de MLP) y 0,01-0,10 / 0,01-0,11 (S-lens hacia entradas de MLP y hacia salidas) para `gemma-4-12B-it`; y 0,03-0,11 / 0,02-0,11 (R-lens) y 0,01-0,07 (S-lens) para `gemma-4-12B`. La escala del residual es 0,01-0,02 en la variante instruida y 0,01-0,01 en la base.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La única métrica numérica que aparece en la model card es la fiabilidad split-half por capa, de 0,01 a 0,11 en la R-lens y de 0,01 a 0,11 en la S-lens para `gemma-4-12B-it`, y de 0,01 a 0,11 (R-lens) y de 0,01 a 0,07 (S-lens) para `gemma-4-12B`; más la escala de las embeddings, 0,01 a 0,02 y 0,01 a 0,01 respectivamente. No son resultados de evaluación del modelo sobre tareas de NLP.
 
 ## Requisitos de hardware
 
-- VRAM para cargar las lentes: 2,8 GB por fichero `.pt` (59 MB por capa en un modelo de 48 capas y `d` = 3.840); el repo completo ocupa 38 GB.
-- Para usar las lentes hay que cargar ademas el modelo Gemma 4 12B subyacente, cuyos requisitos de VRAM no se detallan en la informacion disponible.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: los ficheros son diccionarios `.pt` de PyTorch; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Inferencia del artefacto: cada fichero `.pt` ocupa 2,8 GB (48 capas × 59 MB), por lo que aplicarlo a un único prompt o capa requiere cargar una o un número reducido de matrices y basta con 16-32 GB de RAM o VRAM; la memoria para procesar el modelo Gemma 4 12B completo apunta a 24 GB en fp16 para el modelo base.
+- GPU recomendadas: cualquier tarjeta con 24 GB o más (RTX 3090/4090, L40S, A6000) para cargar el modelo base completo junto con las lentes; A100/H100 si se quiere procesar corpus grandes en paralelo.
+- En GPU de consumo cabe la colección completa: 38 GB de répositorio no caben en una sola GPU consumer, pero solo la variante de una familia (`gemma-4-12b-it/` o `gemma-4-12b/`) ocupa unos pocos GB de matrices, por lo que sí cabe en una RTX 4090 si el modelo base se carga aparte.
+- Despliegue: no hay integración oficial con vLLM, llama.cpp, Ollama o TGI; se usa como script PyTorch junto a `transformers` con el modelo base de Gemma 4 y los ficheros `.pt`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Capas / d | Licencia | Contenido |
-|---|---|---|---|---|
-| `stdlogits/rs-lenses-gemma-4` | Gemma 4 12B (base e it) | 48 / 3.840 | cc-by-4.0 | R-lens y S-lens, incluidos imagen (COCO) y audio (ESC-50) |
-| `stdlogits/rs-lenses-qwen3` | Qwen3 | No disponible | No disponible | R-lens y S-lens |
-| `stdlogits/rs-lenses-qwen3.5` | Qwen3.5 | No disponible | No disponible | R-lens y S-lens |
-| `stdlogits/rs-lenses-olmo-3` | OLMo 3 7B | No disponible | No disponible | R-lens y S-lens |
-| `camilablank/workspace-lenses` | No disponible | No disponible | No disponible | Lentes con el mismo layout (`J`, `n_prompts`, `source_layers`, `d_model`, `provenance`) |
-
-La ventaja especifica de la version de Gemma 4 frente a las de Qwen3, Qwen3.5, OLMo 3, Olmo Hybrid, Olmicro y Pythia es la cobertura multimodal: al no tener encoder visual ni de audio, las lentes pueden leer directamente hacia pixeles y muestras de audio.
+| Lente | Modelo base | Capas, d | Fiabilidad R-lens | Fiabilidad S-lens | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `stdlogits/rs-lenses-gemma-4` | Gemma 4 12B (base e it) | 48, 3.840 | 0,01-0,11 | 0,01-0,11 | MIT | Pública en Hugging Face, código en GitHub |
+| `stdlogits/rs-lenses-qwen3` | Qwen 3 | no disponible | no disponible | no disponible | no disponible | Pública en Hugging Face |
+| `stdlogits/rs-lenses-qwen3.5` | Qwen 3.5 | no disponible | no disponible | no disponible | no disponible | Pública en Hugging Face |
+| `stdlogits/rs-lenses-olmo-3` | OLMo 3 7B | no disponible | no disponible | no disponible | no disponible | Pública en Hugging Face |
+| `camilablank/workspace-lenses` | varios | no disponible | no disponible | no disponible | no disponible | Pública en Hugging Face (mismo layout que `lens.pt`) |
 
 ## Limitaciones y advertencias
 
-- Las lentes de imagen y audio solo estan disponibles para `gemma-4-12B` (base); las de `gemma-4-12B-it` estan pendientes de una ejecucion en su plantilla de chat (seccion 16 de la documentacion).
-- Las lentes se siembran desde la posicion 16, por lo que no ven el token `<bos>` ni las primeras posiciones.
-- La R-lens incluye el softcap `30 · tanh(x / 30)` en sus probabilidades; cualquier comparacion con logits sin softcap debe tenerlo en cuenta.
-- La S-lens lee `W_E` a la escala `√d` de Gemma 4; usar otra escala produce lecturas incorrectas.
-- La fiabilidad split-half varia por capa (hasta 0,11 en algunos casos), por lo que las lecturas en capas concretas pueden ser menos estables.
-- El repo no contiene pesos del modelo generativo: es necesario descargar Gemma 4 12B por separado y respetar su licencia propia, distinta de la cc-by-4.0 de las lentes.
-- No hay informacion sobre sesgos, alucinacion ni restricciones de uso comercial mas alla de la licencia cc-by-4.0 indicada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publicada.
+- Las lentes no son un modelo generativo: no se pueden utilizar para generar texto ni como sustituto de Gemma 4 12B.
+- Las lentes de la variante `gemma-4-12B-it` se ajustan en la plantilla del modelo base; la model card advierte que las correspondientes a la versión chat (`gemma-4-12B-it`) están pendientes de un run en su plantilla de chat (§16). Esto implica que la lectura en el modo it puede ser menos fiable que en el base hasta que se publique ese run.
+- La fiabilidad split-half por capa (0,01-0,11) es baja: las lecturas a capas concretas deben tomarse como indicativas y no deterministas.
+- Las lentes se siembran a partir de la posición 16, por lo que no son válidas para analizar el comienzo de una secuencia ni el token `<bos>`, que actúa de *attention sink*.
+- La `scale.pt` y las bases de imagen/audio (`k = 2048` y `k = 640`) son específicas del modelo y dominio para el que se ajustaron; no son transferibles entre familias ni entre dominios sin reajuste.
+- Aunque la licencia declarada es MIT, el uso comercial de las lentes va acompañado del uso de Gemma 4 12B, sujeto a los términos de Google (Gemma Terms of Use); conviene revisar esa cadena de licencias en un contexto comercial.
+- No se han publicado resultados de benchmarks sobre tareas de NLP ni evaluación del artefacto en tareas de interpretabilidad más allá de la fiabilidad split-half.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stdlogits/rs-lenses-gemma-4
-- Modelo base (instruido): https://huggingface.co/google/gemma-4-12B-it
+- Modelo en Hugging Face: https://huggingface.co/stdlogits/rs-lenses-gemma-4
+- Modelo base instruction-tuned: https://huggingface.co/google/gemma-4-12B-it
 - Modelo base: https://huggingface.co/google/gemma-4-12B
-- Dataset de neuronas: https://huggingface.co/datasets/stdlogits/neuron-lens-gemma-4
-- Codigo y metodos: https://github.com/stdlogits/neuron-lens
-- Lentes Qwen3: https://huggingface.co/stdlogits/rs-lenses-qwen3
-- Lentes Qwen3.5: https://huggingface.co/stdlogits/rs-lenses-qwen3.5
-- Lentes OLMo 3 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-3
-- Lentes Olmo Hybrid 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-hybrid
-- Lentes Olmicro: https://huggingface.co/stdlogits/rs-lenses-olmicro
-- Lentes Pythia: https://huggingface.co/stdlogits/rs-lenses-pythia
-- Layout de referencia: https://huggingface.co/camilablank/workspace-lenses
-- Paper citado en tags: https://arxiv.org/abs/2508.21258
+- Dataset de lecturas neuronales asociado: https://huggingface.co/datasets/stdlogits/neuron-lens-gemma-4
+- Repositorio de código, métodos y hallazgos: https://github.com/stdlogits/neuron-lens
+- Lentes de Qwen 3: https://huggingface.co/stdlogits/rs-lenses-qwen3
+- Lentes de Qwen 3.5: https://huggingface.co/stdlogits/rs-lenses-qwen3.5
+- Lentes de OLMo 3 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-3
+- Lentes de Olmo Hybrid 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-hybrid
+- Lentes de Olmicro: https://huggingface.co/stdlogits/rs-lenses-olmicro
+- Lentes de Pythia: https://huggingface.co/stdlogits/rs-lenses-pythia
+- Layout de referencia para workspace lenses: https://huggingface.co/camilablank/workspace-lenses
+- Paper citado (identificador arXiv): arxiv:2508.21258

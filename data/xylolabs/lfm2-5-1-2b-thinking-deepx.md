@@ -2,97 +2,99 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Thinking-DEEPX es un paquete cuantizado en INT8 del modelo LiquidAI/LFM2.5-1.2B-Thinking, preparado por Xylolabs para ejecutarse en el acelerador NPU DEEPX DX-M1 mediante el formato propietario DXNN v9 y el runtime open source dx-open-runtime. No es un modelo entrenado desde cero: es una redistribucion optimizada para inferencia en hardware de borde, con pesos convertidos a int8 y graficas de ejecucion precompiladas.
+LFM2.5-1.2B-Thinking-DEEPX es un empaquetado en formato DXNN v9 con cuantizacion INT8 de LiquidAI/LFM2.5-1.2B-Thinking (commit `fa4681e33c27`), preparado por Xylolabs para ejecutarse sobre la NPU DEEPX DX-M1 mediante el runtime `dx-open-runtime`. El modelo base es un modelo de razonamiento de 1,2 mil millones de parametros de la familia LFM2.5 (arquitectura no detallada en la informacion disponible), y este paquete no modifica los pesos mas alla de la conversion a INT8 y su empaquetado en grafos DXNN.
 
-El modelo base es un transformer de 1.2B parametros de LiquidAI con capacidad de razonamiento en modo "thinking" (etiquetas think), pensado para despliegue en dispositivos con recursos limitados. El paquete ocupa 3.0 GB en el repositorio de Hugging Face e incluye el pack de pesos, las graficas DXNN y un directorio de prefill para secuencias de hasta 16 tokens.
+El artefacto resuelve un problema muy concreto: llevar un modelo de razonamiento a una NPU de bajo consumo (DX-M1 en formato M.2) con un footprint de 1,10 GiB en decodificacion y 2,06 GiB con prefill (`S = 16`), y con metricas de fidelidad frente al modelo original (KL de 0,02003 en WikiText-2 y 0,02484 en chat, es decir, 92,7% y 96,4% de retencion). Es relevante porque muestra que la cuantizacion a INT8 sobre hardware NPU especifico es viable en el rango de 1B-2B de parametros, un tamano que hasta hace poco se reservaba a GPU consumer.
 
-Su relevancia radica en que permite ejecutar un modelo de razonamiento de 1.2B en una NPU de bajo consumo (formato M.2) con un footprint de 1.10 GiB en decodificacion, lo que habilita inferencia local en dispositivos de borde sin GPU dedicada. La licencia del modelo base es LFM 1.0, con cambios de empaquetado documentados en el fichero NOTICE.
+La licencia es `lfm1.0` (etiquetada como `other` en la model card) y el repo tiene un tamano de 3,0 GB. No se han publicado descargas ni likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base LFM2.5-1.2B-Thinking de LiquidAI); empaquetado DXNN v9 para NPU DEEPX DX-M1 |
-| Parametros totales | 1.2B (heredados del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso emplea --ctx 512) |
+| Arquitectura | No disponible (modelo base LiquidAI/LFM2.5-1.2B-Thinking; el paquete es un grafo DXNN v9) |
+| Parametros totales | 1,2B (segun nombre del modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el ejemplo de uso de la model card ejecuta con `--ctx 512`) |
 | Tipos de cuantizacion | INT8 |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (license_name: lfm1.0, license: other); cambios de empaquetado en NOTICE |
-| Formato de pesos | DXNN v9 (pack + graphs + prefill_s16), libreria dxrt |
+| Idiomas soportados | No disponibles |
+| Licencia | lfm1.0 (etiquetada como `other` en HF) |
+| Formato de pesos | DXNN v9 (grafos precompilados para NPU), con `pack/` y `graphs/`; tamano de repo 3,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, LiquidAI/LFM2.5-1.2B-Thinking (revision fa4681e33c27), es un transformer de 1.2B parametros con modo de razonamiento explicito mediante etiquetas think. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La informacion proporcionada no detalla la arquitectura del modelo base (LiquidAI/LFM2.5-1.2B-Thinking). Lo que si describe la model card es la capa de despliegue: se trata de un paquete en formato DXNN v9 generado para la NPU DEEPX DX-M1, dividido en un directorio `pack/` (con tokenizer y metadatos) y un directorio `graphs/`, mas un `prefill_s16` para el prefill con tamano `S = 16`. El runtime de inferencia es `dx-open-runtime` (Rust, binario `dx_open_llm`, version `v0.3.1`), con flags `--fast`, `--fast-math` y `--threads 6` en el ejemplo de la model card.
 
-La innovacion principal de este paquete es la conversion a INT8 y la compilacion a graficas DXNN v9 para la NPU DEEPX DX-M1, ejecutables con dx-open-runtime (binario dx_open_llm, compilado con Cargo/Rust). El pack incluye un directorio de prefill optimizado para S = 16 y soporta flags de ejecucion como --fast, --fast-math y --threads. No se documentan innovaciones de decodificacion especulativa ni atencion lineal en la informacion disponible.
+El proceso de conversion es una cuantizacion a INT8 con empaquetado en grafos; la model card no especifica tecnicas de cuantizacion post-entrenamiento (GPTQ, AWQ, etc.), ni datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO). Tampoco se indica si se aplico destilacion de razonamiento, aunque el sufijo `-Thinking` del nombre sugiere un modo de razonamiento con etiquetas think, sin que la informacion disponible lo confirme de forma explicita.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo "thinking" (etiquetas think), heredado del modelo base LFM2.5-1.2B-Thinking.
-- Inferencia en NPU DEEPX DX-M1 mediante el runtime dx-open-runtime y el formato DXNN v9.
-- Ejecucion con cuantizacion INT8 y footprint reducido (1.10 GiB en decodificacion).
-- Soporte de prefill por lotes de hasta 16 tokens (prefill_s16).
-- Capacidades de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva sobre NPU, con bucle de decodificacion gestionado por `dx_open_llm`.
+- Razonamiento en modo "thinking" (el nombre del modelo base lo indica; no se detallan capacidades especificas).
+- Prefill en bloques de 16 tokens (`prefill_s16`) y decodificacion token a token con contexto configurable (`--ctx 512` en el ejemplo).
+- Ejecucion en hardware de bajo consumo: DX-M1 en formato M.2, con `--fast` y `--fast-math` para priorizar velocidad.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni multilingues.
 
 ## Casos de uso
 
-- Inferencia de razonamiento en dispositivos de borde: el paquete permite ejecutar un modelo de 1.2B con modo thinking en una NPU DX-M1 en formato M.2, con 1.10 GiB de footprint en decodificacion, adecuado para equipos embebidos sin GPU.
-- Asistentes locales en hardware industrial: con 26.18 tok/s de decodificacion y 451.7 ms de TTFT, el modelo puede atender consultas interactivas en equipos de planta o vehiculos donde no hay conectividad a la nube.
-- Clasificacion y extraccion de informacion en el borde: el modelo base de 1.2B permite tareas de resumen y extraccion estructurada en local, con la ventaja de privacidad al no enviar datos a servidores externos.
-- Prototipado de pipelines de razonamiento en NPU: el runtime dx_open_llm y las graficas DXNN permiten validar flujos de inferencia con contexto de 512 tokens y hasta 128 tokens nuevos, util para pruebas de concepto en hardware DEEPX.
-- Evaluacion de cuantizacion INT8: los benchmarks publicados (WikiText-2 KL 0.02003, Chat KL 0.02484, answer check 22/33) permiten comparar la fidelidad del pack frente al modelo base en tareas de lenguaje y chat.
-- Despliegue en entornos con restricciones de memoria: el footprint de 1.10 GiB en decodificacion y 2.06 GiB con prefill S = 16 lo hace viable en dispositivos con menos de 4 GB de memoria disponible para el modelo.
+- Inferencia en el borde (edge) con restricciones de potencia: el paquete cabe en 1,10 GiB de memoria de decodificacion y 2,06 GiB con prefill, lo que lo hace adecuado para dispositivos que no pueden albergar una GPU pero si una NPU DX-M1 en formato M.2.
+- Despliegue en cajas industriales y equipos embebidos: al no requerir CUDA ni librerias de GPU, se puede integrar en sistemas con Linux y el binario `dx_open_llm` compilado en Rust.
+- Generacion de texto de baja latencia en el dispositivo: con un TTFT de 451,7 ms y 26,18 tok/s de decodificacion (38,20 ms/tok), el modelo es util para asistentes locales de respuestas cortas.
+- Evaluacion de cuantizacion INT8 sobre NPU: el paquete incluye metricas de KL frente al modelo de referencia (0,02003 en WikiText-2 y 0,02484 en chat), lo que permite comparar fidelidad sin reproducir el entrenamiento.
+- Prototipado de modelos de razonamiento en entornos sin GPU: el flujo `hf download` + compilacion de `dx-open-runtime` + ejecucion del binario es reproducible y no depende de frameworks como PyTorch o vLLM.
+- Investigacion academica sobre despliegue heterogeneo: permite comparar rendimiento en NPU frente a GPU consumer con el mismo modelo base, sin modificar la arquitectura original.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en DEEPX DX-M1 M.2 (dx_open_llm, dxm1-open 3.2.2, 128-in / 128-out greedy, mediana de 10 ejecuciones):
+Datos publicados por el autor en la model card para DEEPX DX-M1 M.2 (`dx_open_llm`, `dxm1-open 3.2.2`, 128-in / 128-out greedy, mediana de 10 ejecuciones):
 
 | Metrica | Valor |
 |---|---|
-| Footprint | 1.10 GiB decode / 2.06 GiB con prefill S = 16 |
-| TTFT / Decode | 451.7 ms / 26.18 tok/s (38.20 ms/tok) |
-| WikiText-2 KL | 0.02003 (92.7%) |
-| Chat KL | 0.02484 (96.4%) |
+| Footprint | 1,10 GiB (decode) / 2,06 GiB (con prefill `S = 16`) |
+| TTFT | 451,7 ms |
+| Velocidad de decodificacion | 26,18 tok/s (38,20 ms/tok) |
+| WikiText-2 KL (fidelidad) | 0,02003 (92,7%) |
+| Chat KL (fidelidad) | 0,02484 (96,4%) |
 | Answer check | 22/33 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: DEEPX DX-M1 en formato M.2, con runtime dx-open-runtime (dx_open_llm) compilado para el objetivo.
-- VRAM/memoria estimada: 1.10 GiB en decodificacion y 2.06 GiB con prefill S = 16, segun los benchmarks del autor.
-- GPU recomendadas: no aplica; el pack esta compilado para NPU DX-M1, no para GPU convencionales.
-- Cabe en consumer GPU: no disponible; el formato DXNN v9 es especifico de la NPU DEEPX.
-- Opciones de despliegue: dx-open-runtime (binario dx_open_llm, compilado con Cargo/Rust), con flags --prefill, --prefill-dir, --ctx, --max-new, --fast, --fast-math y --threads.
-- Latencia y throughput: TTFT de 451.7 ms y 26.18 tok/s de decodificacion (38.20 ms/tok) en DX-M1 M.2 con 128-in / 128-out greedy.
+- GPU: no aplica; el paquete esta pensado para la NPU DEEPX DX-M1, no para GPU.
+- NPU objetivo: DEEPX DX-M1 en formato M.2.
+- Memoria: 1,10 GiB para el grafo de decodificacion y 2,06 GiB adicionales en el escenario de prefill con `S = 16`.
+- Runtime: `dx-open-runtime` v0.3.1 (Rust; compilacion con `cargo build --release --locked`).
+- Lanzador: binario `dx_open_llm`, que acepta `--pack`, `--graphs`, `--prefill`, `--prefill-dir`, `--ids`, `--ctx`, `--max-new`, `--fast`, `--fast-math`, `--threads` y `--output`.
+- Dependencias en Python: `pip install 'tokenizers<1'` para tokenizar el prompt con `tokenizer.json`.
+- Latencia y throughput: 451,7 ms de TTFT y 26,18 tok/s (38,20 ms/tok) segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/LFM2.5-1.2B-Thinking-DEEPX | 1.2B | no disponible | DXNN v9 (INT8) | lfm1.0 | Hugging Face, runtime dx-open-runtime |
-| LiquidAI/LFM2.5-1.2B-Thinking (base) | 1.2B | no disponible | safetensors (formato original) | lfm1.0 | Hugging Face |
-| Otros modelos de 1.2B para borde | no disponible | no disponible | no disponible | no disponible | no disponible |
+La informacion disponible no incluye una comparativa con el modelo base LiquidAI/LFM2.5-1.2B-Thinking mas alla de las metricas de fidelidad KL, y no se identifican otros empaquetados DXNN de modelos equivalentes en los datos proporcionados.
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables en la misma NPU o en tareas equivalentes.
+| Modelo | Parametros | Contexto | Formato | Hardware objetivo | Licencia |
+|---|---|---|---|---|---|
+| LFM2.5-1.2B-Thinking-DEEPX | 1,2B | No disponible | DXNN v9 INT8 | DEEPX DX-M1 | lfm1.0 |
+| LiquidAI/LFM2.5-1.2B-Thinking | 1,2B | No disponible | No disponible | GPU/CPU | lfm1.0 |
 
 ## Limitaciones y advertencias
 
-- El pack esta compilado especificamente para la NPU DEEPX DX-M1 con DXNN v9; no es portable a GPU ni a otras NPU sin recompilacion.
-- La cuantizacion INT8 introduce perdida de fidelidad: los KL publicados (0.02003 en WikiText-2 y 0.02484 en chat) y el answer check de 22/33 indican degradacion respecto al modelo base.
-- La licencia lfm1.0 (license: other) impone restricciones de uso comercial que deben revisarse en el fichero LICENSE; los cambios de empaquetado se documentan en NOTICE.
-- El proyecto es una iniciativa comunitaria independiente, no afiliada ni patrocinada por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de DEEPX.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico del pack.
-- El ejemplo de uso emplea un contexto de 512 tokens y hasta 128 tokens nuevos; no se documenta la longitud de contexto maxima soportada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria extensa.
+- Contexto de ejecucion limitado en el ejemplo (`--ctx 512`); no se documenta la longitud de contexto maxima del modelo base.
+- No se han publicado datos sobre sesgos, idiomas soportados ni calidad en tareas fuera del conjunto `Answer check` (22/33).
+- Riesgo de alucinacion: no evaluado en la model card; el paquete no anade calibracion ni verificacion.
+- Dependencia hardware: el paquete solo funciona en NPU DEEPX DX-M1 con `dx-open-runtime` v0.3.1; fuera de ese entorno no es utilizable.
+- Licencia `lfm1.0` (etiquetada como `other` en Hugging Face): conviene revisar el archivo `LICENSE` y `NOTICE` antes de uso comercial, ya que la model card remite a ellos.
+- Descargas y likes: 0 en el momento de redactar la ficha; el proyecto es comunitario y no oficial de DEEPX.
+- Marcas: la model card indica que es un proyecto independiente no afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; DX-M1 y DEEPX son marcas de DEEPX Co., Ltd.
+- Calidad de la cuantizacion: la fidelidad frente al modelo original es del 92,7% (WikiText-2) y 96,4% (chat) en KL, por lo que se esperan diferencias respecto al modelo de referencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/LFM2.5-1.2B-Thinking-DEEPX
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking/tree/fa4681e33c27d2861d1eacc9d29ccb68840344a0
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/lfm2.5-1.2b-thinking-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
 - Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Repositorio tensix-bfp-gptq (assets): https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
-- Benchmarks del pack: BENCHMARKS.md (referenciado en la model card)
-- Manifiesto del pack: MANIFEST.json (referenciado en la model card)
+- Repositorio tensix-bfp-gptq (assets e informacion de Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md y MANIFEST.json: referenciados en la model card dentro del repositorio de Hugging Face.

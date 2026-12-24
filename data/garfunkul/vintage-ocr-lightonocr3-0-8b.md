@@ -1,97 +1,89 @@
 # garfunkul/vintage-ocr-lightonocr3-0.8b
 
 ## Resumen
+`garfunkul/vintage-ocr-lightonocr3-0.8b` es un bundle de inferencia para OCR de libros antiguos (pre-1930) construido sobre los pesos de `lightonai/LightOnOCR-3-0.8B` (0,8 B de parámetros). Incluye tres directorios: un espejo del modelo verificador base, una cabeza borrador EAGLE-3 entrenada sobre las propias salidas del lector (19.400 páginas, E12) y un borrador por bloques DFlash (E13, medido y no adoptado). El problema que resuelve es el de acelerar la transcripción masiva de libros antiguos con decodificación especulativa sin degradar la fidelidad del texto.
 
-`garfunkul/vintage-ocr-lightonocr3-0.8b` es un paquete de inferencia para OCR de libros antiguos (pre-1930) construido sobre el modelo base `lightonai/LightOnOCR-3-0.8B` (0,8 mil millones de parametros, licencia Apache-2.0). El autor, garfunkul, publica el verificador original junto con dos cabezas de decodificacion especulativa entrenadas sobre las propias salidas del lector: una cabeza EAGLE-3 (adoptada en produccion) y un borrador por bloques DFlash (medido pero descartado por ser mas lento que la decodificacion plana).
+Es relevante porque el autor reporta un rendimiento de 0,0363 s/página con la cabeza EAGLE-3 (k=3) frente a 0,0420 s/página con decodificación plana en RTX PRO 6000 (1,16× de aceleración), y aproximadamente 67.000 páginas/hora por tarjeta en RTX 5090 (0,048–0,054 s/página, 0,019–0,023 USD por 1.000 páginas). La receta de servicio se publica para vLLM 0.35.0 con caché KV en FP8, `TRITON_ATTN` y ventana de 16.384 tokens.
 
-El objetivo es acelerar la transcripcion masiva de paginas escaneadas sin degradar la fidelidad del texto: el paquete incluye la receta de servicio para vLLM 0.35.0 con cuantizacion FP8 de la cache KV, cache SSM en float16, procesamiento multimodal de una imagen por peticion y decodificacion especulativa con `num_speculative_tokens=3`. Segun las mediciones del autor sobre paginas reservadas, la cabeza EAGLE-3 reduce el tiempo por pagina de 0,0420 s a 0,0363 s en una RTX PRO 6000 (factor 1,16), con una tasa de aceptacion del 84-86 % de los tokens propuestos.
+El repositorio tiene 2,5 GB, licencia Apache-2.0 y etiquetas de idioma inglés, alemán, francés y latín. El pipeline no está especificado en los metadatos de Hugging Face.
 
-Su relevancia practica radica en que documenta un flujo completo de re-OCR a escala de millones de paginas (2,78 M paginas en el pase de matematicas de diciembre de 2026) con numeros de rendimiento, coste por millar de paginas y criterios de control de calidad, algo poco habitual en adaptaciones de modelos OCR pequenos.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base LightOnOCR-3 0.8B) con cabeza de decodificacion especulativa EAGLE-3; el borrador DFlash usa bloques con capas auxiliares 4, 8, 12, 16 y 20 |
-| Parametros totales | No disponible para el paquete completo; el modelo base es de 0,8 B (el tamano del repo es de 2,5 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 16.384 tokens en la receta de servicio (`--max-model-len 16384`) |
-| Tipos de cuantizacion | Cache KV en FP8, cache SSM en float16, `--dtype auto` en pesos; no se detallan otras cuantizaciones de pesos |
-| Idiomas soportados | Ingles (en), aleman (de), frances (fr), latin (la) |
-| Licencia | Apache-2.0 (modelo base, cabeza EAGLE-3 y borrador DFlash) |
-| Formato de pesos | safetensors; cabezas en formato `speculators`; libreria declarada: vLLM |
+| Arquitectura | Modelo multimodal de OCR (familia LightOnOCR-3) con decodificación especulativa EAGLE-3; detalles internos de la arquitectura base no disponibles |
+| Parámetros totales | 0,8 B (modelo base `LightOnOCR-3-0.8B`) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 16.384 tokens (`--max-model-len 16384` en la receta de servicio) |
+| Tipos de cuantización | No se publican GGUF ni cuantizaciones de pesos del verificador; la receta usa caché KV en FP8 y estado Mamba en FP16 |
+| Idiomas soportados | en, de, fr, la |
+| Licencia | apache-2.0 (verificador, cabeza EAGLE-3 y drafter DFlash) |
+| Formato de pesos | safetensors (repo de 2,5 GB), cargable con vLLM; cabeza EAGLE-3 en formato speculators |
 
 ## Arquitectura y entrenamiento
+El componente principal es el modelo verificador `LightOnOCR-3-0.8B` (espejo del original Apache-2.0 de LightOn). Sobre él se añade una cabeza borrador EAGLE-3 entrenada con las salidas greedy del propio lector bajo la receta de producción, sobre 2.800 volúmenes de Internet Archive × 8 hojas a 1.540 px de lado largo (19.400 páginas de libros pre-1930 en E12), con vocabulario de borrador de 32.000 tokens y tasa de aprendizaje 1e-4 mediante `vllm-project/speculators`. La receta de servicio incluye argumentos específicos de un modelo de estado (caché SSM en FP16, sugerente de componentes híbridos tipo Mamba/SSM más atención), pero el detalle arquitectónico interno del base no está disponible en la información suministrada.
 
-El verificador es un espejo de `lightonai/LightOnOCR-3-0.8B`, un modelo multimodal de 0,8 B de parametros para transcripcion de imagenes de pagina a Markdown con matematicas en `$…$` y tablas HTML. La receta de servicio usa cache SSM en float16 (`--mamba-ssm-cache-dtype float16`), lo que indica componentes de estado recurrente en el modelo base, y limita el procesamiento multimodal a una imagen por prompt (`--limit-mm-per-prompt '{"image":1}'`).
-
-La cabeza EAGLE-3 se entreno con `vllm-project/speculators` sobre 2.800 volumenes de Internet Archive (8 hojas por volumen a 1.540 px de lado largo, 19.400 paginas en total, libros anteriores a 1930), tomando como objetivos las salidas greedy del propio lector bajo la receta de produccion. Hiperparametros: learning rate 1e-4 y vocabulario del borrador de 32k tokens. El borrador DFlash se inicializo desde `Moonlight556/Qwen3.5-0.8B-DFlash` y se entreno 3 epocas con learning rate 1e-4, bloque de 16 y capas auxiliares en 4, 8, 12, 16 y 20; el autor documenta un desajuste de causalidad corregido mediante `config.native.json` y `e13_native_config.py`. No se detalla el volumen de datos de preentrenamiento del modelo base ni si hubo RLHF o DPO.
+La innovación destacable es la decodificación especulativa: con k=3 tokens borrador se aceptan el 84–86 % de los tokens propuestos y se confirman 3,5 tokens por paso. Se probó también un borrador DFlash por bloques (bloque 16, capas auxiliares 4, 8, 12, 16 y 20, 3 épocas, warm-start desde `Moonlight556/Qwen3.5-0.8B-DFlash`) que resultó más lento que la decodificación plana con tamaños de lote de flota (3,3 tokens por paso, 0,79×). El backend de atención `TRITON_ATTN` rindió 1,07–1,12× más rápido que `FLASHINFER` en el paso de verificación de múltiples tokens.
 
 ## Capacidades
-
-- Transcripcion OCR de imagenes de pagina a Markdown, con matematicas en `$…$` y tablas en HTML.
-- Modo transcripcion sin prompt de texto: la unica parte de contenido del mensaje de usuario es la imagen JPEG de la pagina (lado largo de 1.540 px).
-- Decodificacion especulativa con cabeza EAGLE-3 (`num_speculative_tokens=3`) y borrador DFlash (`num_speculative_tokens=7`).
-- Soporte de plantilla de chat con la opcion `enable_thinking` desactivada en la receta de produccion (etiquetas think del modelo base).
-- Multilingue en en, de, fr y la, orientado a libros antiguos.
-- Servicio por lotes de alto rendimiento: piscina de 128 hilos, `--max-num-seqs 128`, `temperature 0` y `max_tokens 2500` con detector de bucles (ratio zlib < 0,13).
-- No se documentan capacidades de tool calling, agentes, vision general fuera de OCR ni audio.
+- OCR de libros antiguos con salida en Markdown, incluyendo matemáticas en `$…$` y tablas HTML.
+- Modo transcripción sin prompt de texto: la imagen JPEG de la página (1.540 px de lado largo) se envía como único contenido de un mensaje de usuario.
+- Multilingüe en inglés, alemán, francés y latín, orientado a libros anteriores a 1930.
+- Despliegue optimizado para rendimiento agregado (lotes de 128–256 secuencias) en lugar de latencia de una sola petición.
+- Detector de bucles sobre la salida (ratio de compresión zlib < 0,13) recomendado en la receta.
+- Modo de razonamiento desactivado por plantilla (`enable_thinking: false`).
+- Una imagen por prompt (`--limit-mm-per-prompt '{"image":1}'`).
 
 ## Casos de uso
-
-- Digitalizacion masiva de fondos antiguos: el paquete esta disenado para servir paginas desde una piscina de 128 hilos con foco en throughput, no en latencia; en una RTX 5090 la decodificacion plana rinde 0,048-0,054 s por pagina (aproximadamente 67.000 paginas por hora y maquina).
-- Re-OCR de corpus matematicos historicos: el modelo emite matematicas en `$…$` y tablas HTML, y se uso como lector principal en un pase de 2,78 M paginas, lo que lo hace adecuado para recuperar formulas de tratados pre-1930.
-- Servicio de bajo coste por pagina: el autor estima 0,019-0,023 USD por cada 1.000 paginas en una RTX 5090, util para proyectos de digitalizacion con presupuesto ajustado.
-- Enrutado por calidad con revision humana: las celdas dificiles (REVIEW_GOLD, REVIEW2_HARD) presentan una distancia de contenido a la referencia de 6,5-10,6 % frente al 1,8 % en paginas limpias; esas celdas se derivan a un modelo mayor (Chandra 2) y el resto se acepta automaticamente.
-- Aceleracion de pipelines existentes de LightOnOCR-3: la cabeza EAGLE-3 se puede acoplar a un servidor vLLM ya desplegado con `--speculative-config` sin cambiar el verificador, con una ganancia medida de 1,16x y solo un 1,1 % de paginas con diferencia superior a 0,10 respecto a la decodificacion plana.
-- Procesamiento de libros en aleman, frances y latin: la cobertura de estos cuatro idiomas permite atacar fondos europeos anteriores a 1930 sin modelos adicionales.
-- Control de bucles en generacion larga: el detector basado en ratio zlib (< 0,13) y el limite de 2.500 tokens sirven como salvaguarda en produccion para paginas con tablas o formulas repetitivas.
+- Digitalización masiva de fondos antiguos: procesar lotes de cientos de miles de páginas con la cabeza EAGLE-3 para transcribir a Markdown textos históricos con tablas y notación matemática.
+- Preservación de literatura científica pre-1930: el modo transcripción sin prompt convierte directamente escaneos en texto con fórmulas LaTeX, útil para archivos de matemáticas antiguas.
+- Corpus multilingües de investigación histórica: problemas con textos en alemán, francés, inglés y latín (daguerrotipos, tratados, actas) sin cambiar de modelo.
+- Integración en pipelines de descubrimiento automático (web scraping de Internet Archive o Gallica): la receta con 128 hilos y `max_tokens` 2.500 encaja en un pipeline por lotes orientado a throughput.
+- Extracción de tablas HTML para análisis estadístico posterior: el modelo emite tablas en HTML que pueden parsearse a DataFrame directamente.
+- Servicio de OCR autohospedado con vLLM: un único nodo con RTX 5090 aporta ~67.000 páginas/hora, suficiente para casos de uso institucionales con requisitos de privacidad o coste.
+- Benchmarking de fidelidad OCR: el repo publica métricas de gate (distancia de contenido mediana 1,8 % en páginas limpias, 6,5–10,6 % en celdas difíciles) para evaluar mejoras frente a la decodificación plana.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre paginas reservadas (segundos por pagina, RTX PRO 6000, receta E9 + E12):
-
-| Decodificador | Slots | RTX PRO 6000 (s/pagina) | Factor vs. plano | Tokens confirmados por paso |
+| Decoder | Slots | RTX PRO 6000 (s/pág.) | × plain | Tokens confirmados/paso |
 |---|---:|---:|---:|---:|
-| Plano, receta E9 (estado fp16, KV FP8) | 256 | 0,0420 | 1,0 | 1 |
-| Cabeza EAGLE-3, k=3 | 128 | 0,0363 | 1,16 | 3,5 (84-86 % de tokens del borrador aceptados) |
-| Borrador DFlash, 7 borradores | 256 | 0,0535 | 0,79 | 3,3 |
+| Plano, receta E9 (estado FP16, KV FP8) | 256 | 0,0420 | 1,0 | 1 |
+| Cabeza EAGLE-3, k=3 | 128 | 0,0363 | 1,16 | 3,5 (84–86 % aceptados) |
+| EAGLE-3, k=3, TRITON_ATTN vs FLASHINFER (E14, otra máquina) | 128 | 0,0427 vs 0,0457 | 1,07–1,12× | mismos tokens por paso |
+| Drafter DFlash, 7 borradores | 256 | 0,0535 | 0,79 | 3,3 |
 
-Otras cifras reportadas: en RTX 5090 la decodificacion plana tarda 0,048-0,054 s por pagina (aproximadamente 67.000 paginas por hora, 0,019-0,023 USD por 1.000 paginas). La fidelidad de texto bajo la cabeza EAGLE-3 difiere de la decodificacion plana en mas de 0,10 en el 1,1 % de las paginas, dentro de la banda de ruido por batching. La distancia mediana de contenido a la referencia frontier es del 1,8 % en paginas limpias y del 6,5-10,6 % en celdas dificiles. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Otros datos reportados: en RTX 5090, decodificación plana a 0,048–0,054 s/página (≈67.000 páginas/hora, 0,019–0,023 USD por 1.000 páginas); fidelidad de texto con la cabeza EAGLE-3: el 1,1 % de las páginas difieren de la decodificación plana en más de 0,10. En calidad del lector, la distancia mediana de contenido al oro de frontera es del 1,8 % en páginas limpias y del 6,5–10,6 % en las celdas difíciles (REVIEW_GOLD, REVIEW2_HARD), donde se reenvía a Chandra 2. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita; el repo ocupa 2,5 GB y la receta usa `--gpu-memory-utilization 0.90`, lo que sugiere que el modelo cabe holgadamente en GPUs de 24 GB o mas.
-- GPUs recomendadas segun el autor: RTX 5090 y RTX PRO 6000 con vLLM 0.35.0.
-- Cabe en GPU de consumo: si, en RTX 5090 (mediciones directas); no se reportan pruebas en GPUs de gama inferior.
-- Opciones de despliegue: vLLM 0.35.0 con `--trust-remote-code`, `--max-num-seqs 128`, `--max-num-batched-tokens 32768`, `--kv-cache-dtype fp8`, `--mamba-ssm-cache-dtype float16`, `--mm-processor-cache-gb 0` y `--speculative-config` para EAGLE-3 o DFlash. No se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,0363 s por pagina con EAGLE-3 en RTX PRO 6000 (128 slots); 0,048-0,054 s por pagina en RTX 5090 con decodificacion plana.
+- GPU recomendadas: RTX 5090 y RTX PRO 6000, con vLLM 0.35.0.
+- Memoria: `--gpu-memory-utilization 0.90` con `--max-num-seqs 128`, `--max-num-batched-tokens 32768`, `--kv-cache-dtype fp8` y `--mm-processor-cache-gb 0`. No se publica VRAM exacta medida.
+- Cabe en GPUs de consumo (RTX 5090 ha sido validada en E15 y en la receta).
+- Despliegue: vLLM con `--trust-remote-code`, `--attention-backend TRITON_ATTN`, `--mamba-ssm-cache-dtype float16` y configuración especulativa `eagle3`. No hay pesos GGUF publicados ni instrucciones para llama.cpp u Ollama.
+- Throughput: 0,0363 s/página en RTX PRO 6000 con EAGLE-3 (1,16× sobre plano); 0,048–0,054 s/página con decodificación plana en RTX 5090. El objetivo es el rendimiento agregado, no la latencia por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento OCR | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `garfunkul/vintage-ocr-lightonocr3-0.8b` | 0,8 B (base) + cabezas | 16.384 | 0,0363 s/pagina (EAGLE-3, RTX PRO 6000); 1,8 % de distancia en paginas limpias | Apache-2.0 | Repo de Hugging Face (el autor indica que el repositorio es privado) |
-| `lightonai/LightOnOCR-3-0.8B` | 0,8 B | No disponible | Base del anterior; sin cabeza especulativa | Apache-2.0 | Publico en Hugging Face |
-| Chandra 2 | No disponible | No disponible | Se usa como respaldo en celdas dificiles | No disponible | No disponible |
-| `Moonlight556/Qwen3.5-0.8B-DFlash` | 0,8 B | No disponible | Usado solo como inicializacion del borrador DFlash | No disponible | Publico en Hugging Face |
+| `garfunkul/vintage-ocr-lightonocr3-0.8b` (este) | 0,8 B (+ cabeza EAGLE-3) | 16.384 | Apache-2.0 | Repo HF (privado según la model card) | Decodificación especulativa medida; idiomas en/de/fr/la |
+| `lightonai/LightOnOCR-3-0.8B` (base) | 0,8 B | no disponible en esta ficha | Apache-2.0 | Repo público de LightOn | Sin cabeza EAGLE-3 ni receta especulativa |
+| Chandra 2 | no disponible | no disponible | no disponible | uso como fallback en el flujo del autor | Se usa en celdas difíciles (6,5–10,6 % de distancia al oro) |
+| Modelos OCR generales de 0,8–1 B | no disponible | no disponible | variada | no disponible | No se aportan mediciones comparativas |
 
 ## Limitaciones y advertencias
-
-- El paquete no es un modelo nuevo: el verificador es un espejo de LightOnOCR-3 0.8B, por lo que hereda sus sesgos y errores de transcripcion.
-- La cabeza EAGLE-3 se entreno con las salidas greedy del propio lector; puede amplificar sus errores sistematicos en lugar de corregirlos.
-- El borrador DFlash es mas lento que la decodificacion plana en los tamanos de lote de la flota (0,79x) y el autor lo conserva solo como registro; no debe usarse en produccion.
-- La calidad cae en celdas dificiles: 6,5-10,6 % de distancia de contenido frente al 1,8 % en paginas limpias, con derivacion a Chandra 2 en esos casos.
-- Cobertura linguistica limitada a en, de, fr y la; no se garantiza el rendimiento en otros idiomas.
-- Riesgo de bucles en generaciones largas: la receta exige un detector basado en ratio zlib (< 0,13) y un limite de 2.500 tokens.
-- La model card indica que el repositorio es privado, aunque la ficha de Hugging Face es accesible; conviene verificar la disponibilidad real de los pesos antes de integrarlo.
-- Requiere `--trust-remote-code` en vLLM, lo que implica ejecutar codigo del repositorio.
-- No hay resultados de benchmarks estandar publicados, por lo que la evaluacion comparativa se limita a las metricas internas del autor.
+- La model card indica que el repositorio es privado, aunque los metadatos de Hugging Face lo muestran accesible; conviene verificar permisos antes de integrarlo en producción.
+- La ventana de contexto es de 16.384 tokens; páginas muy densas con tablas grandes pueden requerir `max_tokens` 2.500 y un detector de bucles para evitar degeneraciones.
+- Se recomienda el detector de bucle (ratio zlib < 0,13): hay riesgo real de repetición en salidas largas.
+- Los idiomas soportados se limitan a en, de, fr y la; el rendimiento en español u otras lenguas no está medido.
+- El entrenamiento de la cabeza EAGLE-3 usa las propias salidas del lector: la aceleración hereda y posiblemente amplifica los sesgos y errores del modelo base.
+- En celdas difíciles la distancia al oro sube al 6,5–10,6 %, por lo que conviene reenviar esas páginas a un modelo mayor (Chandra 2 en el flujo del autor).
+- El borrador DFlash incluido es más lento que la decodificación plana en lotes de flota y no debe activarse en producción.
+- No se publican datos de VRAM exacta, latencia por petición ni benchmarks estándar.
+- Riesgo de alucinación en OCR sobre tipografías dañadas, papel envejecido o sellos; el autor reporta 1,1 % de páginas con divergencia >0,10 respecto a la decodificación plana.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/garfunkul/vintage-ocr-lightonocr3-0.8b
+- Repositorio Hugging Face: https://huggingface.co/garfunkul/vintage-ocr-lightonocr3-0.8b
 - Modelo base: https://huggingface.co/lightonai/LightOnOCR-3-0.8B
-- Borrador usado para inicializar DFlash: https://huggingface.co/Moonlight556/Qwen3.5-0.8B-DFlash
-- Entrenador de cabezas especulativas: `vllm-project/speculators` (repositorio de GitHub; URL no proporcionada en la informacion disponible)
-- Resultados internos citados en la model card: `writeup/paper/results/ocr_profile/README.md`, secciones E9, E12 y E13 (repositorio de investigacion no publico; URL no disponible)
+- Trainer de la cabeza especulativa: https://github.com/vllm-project/speculators
+- Warm-start del drafter DFlash: https://huggingface.co/Moonlight556/Qwen3.5-0.8B-DFlash
+- Informe de resultados citado (`writeup/paper/results/ocr_profile/README.md`, §E9/§E12/§E13): no disponible en la información suministrada.

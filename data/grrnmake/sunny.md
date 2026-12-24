@@ -1,86 +1,102 @@
 # GRRNMAKE/Sunny
 
 ## Resumen
+Sunny es un modelo multimodal nativo de streaming en tiempo real con arquitectura cualquier-a-cualquier (any-to-any), desarrollado por el usuario GRRNMAKE y publicado en Hugging Face. Se distribuye en el formato propietario `.symb` (denominado SYNAXIM NATIVE 100 %) con un vocabulario unificado de 684.289 tokens y cuantización int4. El repositorio ocupa 40,2 GB.
 
-Sunny es un modelo multimodal any-to-any publicado por el usuario GRRNMAKE bajo el identificador GRRNMAKE/Sunny. Se presenta como un modelo de streaming en vivo y full-duplex, capaz de recibir video en directo, imágenes, audio y texto, y de emitir a su vez voz neuronal a 24 kHz, texto y tokens de control de turno de conversación. El modelo se distribuye en un formato propietario denominado `.symb` (SYNAXIM), cuantizado en INT4, con un vocabulario unificado de 684.289 tokens, y requiere un motor de inferencia específico llamado Cognitus, empaquetado en el paquete `axim-os`.
+El modelo está orientado explícitamente a la conversación continua y de baja latencia: la model card documenta 7,44 minutos (446,18 s) de conversación full-duplex sin degradación de calidad (RMS 0,044–0,049) con 0 NaN, a una velocidad de 68,2x frente al tiempo real en GPU. Las muestras de audio se generan a 24 kHz en PCM_16.
 
-La propuesta diferencial es la integración de control de turno conversacional mediante tokens explícitos como `[SILENCE]`, `[STOP_BARGE_IN]`, `[BACKCHANNEL_MMHM]`, `[PAUSE_EMPATHY]` o `[RESPOND]`, orientados a interacción por voz en tiempo real con gestión de barge-in. El modelo no genera vídeo: según la model card, la generación texto-a-vídeo y vídeo-a-vídeo residen en un motor separado del mismo ecosistema.
-
-La información pública disponible es muy limitada: el repositorio no registra descargas ni likes, no se publican detalles de arquitectura interna, número de parámetros, datos de entrenamiento ni resultados de benchmarks. El tamaño del repositorio es de 39,5 GB y la licencia declarada es Apache 2.0.
+Su relevancia para desarrolladores radica en la combinación de streaming de audio y vídeo con 13 idiomas declarados, incluidos idiomas de bajos recursos como yoruba, hausa, igbo, pidgin nigeriano y fulfulde, junto con español, francés, hindi, italiano, japonés, portugués y chino mandarín. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (formato nativo SYNAXIM `.symb`, multimodal any-to-any) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (vocabulario unificado de 684.289 tokens) |
-| Tipos de cuantizacion | INT4 (formato nativo `.symb`) |
-| Idiomas soportados | ingles y multilingue (sin listado de idiomas concreto) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.symb` (SYNAXIM nativo, INT4); no se distribuyen safetensors ni GGUF |
+| Arquitectura | No disponible (formato nativo `.symb`, biblioteca `axim-os`; el autor la describe como "SYNAXIM NATIVE 100 %") |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens multimodales |
+| Tipos de cuantizacion | int4 (declarado en tags; no se detallan otros formatos) |
+| Idiomas soportados | en, yo, ha, ig, pcm, ff, es, fr, hi, it, ja, pt, zh (multilingual) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.symb` (formato nativo SYNAXIM, 3.810 tensores en el paquete de voces nigeriano) |
+| Vocabulario | 684.289 tokens unificados (texto, audio y vision) |
+| Modalidades | Texto, audio, vision y habla (pipeline `any-to-any`) |
+| Repositorio | 40,2 GB |
 
 ## Arquitectura y entrenamiento
+La información disponible no detalla la arquitectura interna más allá de la descripción del autor como modelo nativo SYNAXIM en formato `.symb`, con un vocabulario unificado de 684.289 tokens que integra texto, visión y audio en un mismo espacio de tokens. No se indica si se trata de un transformer denso, un modelo híbrido o una combinación de encoders multimodales con un núcleo generativo, ni se publican el número de parámetros totales o activos.
 
-No se ha publicado información sobre la arquitectura interna del modelo: no se especifica si se trata de un transformer, un modelo híbrido o una arquitectura propia, ni se detalla el número de parámetros, capas o mecanismos de atención. La model card únicamente indica que el modelo es "SYNAXIM NATIVE 100%" y que opera sobre un vocabulario unificado de 684.289 tokens que cubre texto, audio y otras modalidades.
-
-Tampoco se documentan los datos de entrenamiento (número de tokens, composición del corpus, proporción de audio, vídeo o texto), ni si se aplicaron etapas de ajuste supervisado, RLHF o DPO. La única innovación técnica descrita de forma explícita es el control de turno full-duplex mediante tokens especiales, junto con la emisión de voz neuronal a 24 kHz en streaming y el soporte de entradas de vídeo en directo.
+Tampoco se documentan el corpus de entrenamiento, el número de tokens vistos, la composición del dataset ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Los únicos datos técnicos verificables en la model card son los relativos a la inferencia: síntesis en streaming por fragmentos a nivel de cláusula mediante `stream_24khz()`, con primer fragmento de audio en aproximadamente 121 ms y RTF cercano a 0,015, soportado por una ventana de contexto multimodal de 40.960 tokens. El autor también describe la síntesis por cláusulas y un mecanismo de enrutado automático de voces según el código de idioma pasado a `SunnyVoiceEngine` o `SunnyStreamingModel`.
 
 ## Capacidades
-
-- Entrada multimodal: vídeo en directo, imágenes, audio y voz en streaming, y texto.
-- Salida multimodal: voz neuronal a 24 kHz, texto y tokens de control de turno.
-- Conversación full-duplex con gestión de barge-in mediante tokens como `[STOP_BARGE_IN]`.
-- Control de turno y prosodia conversacional: `[SILENCE]`, `[BACKCHANNEL_MMHM]`, `[PAUSE_EMPATHY]`, `[RESPOND]`.
-- Procesamiento de audio y voz en tiempo real (streaming).
-- Soporte multilingüe declarado, sin detalle de cobertura por idioma.
-- No soporta generación ni salida de fotogramas de vídeo; esa funcionalidad se atribuye a un motor de generación separado.
+- Generación de audio y habla en streaming full-duplex, con primer fragmento en torno a 121 ms y RTF documentado entre 0,009 y 0,0506 según el idioma.
+- Conversación multi-turno continua: la model card reporta 20 turnos y 7,44 minutos sin deriva de calidad ni NaN.
+- Capacidades visuales y de audio (etiquetas `vision`, `audio`, `speech`), con pipeline declarado `any-to-any`.
+- Soporte multilingüe de 13 códigos de idioma, con paquete nativo de voces para yoruba, hausa, igbo, pidgin nigeriano y fulfulde (3.810 tensores).
+- 54 personas de voz integradas (voces sintéticas con género y acento por locale: 20 en inglés de EE. UU., 8 en inglés de Reino Unido, 8 en mandarín, 5 en japonés, 4 en hindi, 3 en español, 3 en portugués, 2 en italiano y 1 en francés).
+- Enrutado automático de voz por código de idioma.
+- Salida de audio a 24 kHz en PCM_16.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes o razonamiento multi-paso: no disponibles en la información proporcionada.
+- Modo de razonamiento (etiquetas think) o capacidades de matemáticas y código: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Asistentes de voz en tiempo real: el modelo puede mantener una conversación hablada full-duplex, emitir voz a 24 kHz y gestionar interrupciones del usuario mediante `[STOP_BARGE_IN]`, lo que lo hace adecuado para interfaces conversacionales de baja latencia.
-- Atención al cliente telefónica: los tokens de control de turno permiten simular escucha activa (`[BACKCHANNEL_MMHM]`) y pausas empáticas (`[PAUSE_EMPATHY]`), mejorando la naturalidad en llamadas automatizadas.
-- Análisis de videollamadas o retransmisiones en directo: al aceptar vídeo y audio en streaming, puede procesar la señal en vivo y responder por voz o texto durante la sesión.
-- Descripción de imágenes y asistencia visual por voz: combinando entrada de imagen con salida de voz, encaja en aplicaciones de accesibilidad para personas con discapacidad visual.
-- Agentes conversacionales con control de turno: los tokens `[RESPOND]` y `[SILENCE]` permiten construir lógica de diálogo que decide cuándo hablar y cuándo callar, útil en sistemas de agentes integrados en dispositivos.
-- Transcripción y respuesta hablada en entornos de manos libres: entrada de voz continua y salida de audio permiten su uso en quioscos, automoción o domótica, siempre que se valide la latencia del motor Cognitus.
+- Atención al cliente por voz en tiempo real: el modelo puede mantener conversaciones multi-turno full-duplex con una ventana de contexto de 40.960 tokens y latencia de primer fragmento de aproximadamente 121 ms, suficiente para una interacción telefónica natural sin esperas perceptibles.
+- Interfaces de voz para mercados africanos: el paquete nativo de voces para yoruba, hausa, igbo, pidgin nigeriano y fulfulde (3.810 tensores) y el enrutado automático por código de idioma permiten desplegar agentes de voz en idiomas con escasa cobertura en modelos comerciales.
+- Asistentes en español para entorno empresarial: dispone de tres personas de voz en español (`sunny_es_f1`, `sunny_es_m1`, `sunny_es_m2`) y muestras verificadas de un minuto con RTF 0,0354, lo que permite validar la calidad acústica antes de integrarlo en un IVR o una aplicación de escritorio.
+- Transcripción y respuesta simultánea en streaming: el soporte full-duplex y la síntesis por cláusulas permiten construir pipelines de "escuchar y responder" sobre la misma conexión, por ejemplo en sistemas de subtitulado en tiempo real o assistentes de reunión.
+- Sistemas de altavoces inteligentes multilingües: al combinar 13 idiomas, 54 personas de voz y 24 kHz de salida, el modelo puede cubrir un producto de altavoz o kiosco con un único artefacto en lugar de una cadena TTS + ASR + LLM separada.
+- Atención en puntos de venta o mostradores con entrada de vídeo y audio: la etiqueta `vision` y el pipeline any-to-any permiten procesar señal visual junto al audio, por ejemplo para reconocer la presencia del usuario o contenido en pantalla mientras se mantiene la conversación.
+- Prototipado de demos interactivas con GPU: el repositorio incluye muestras WAV de todos los idiomas y velocidades RTF documentadas (0,009 en japonés y mandarín, 0,0137 en hindi), lo que permite estimar requisitos de despliegue antes de integrar el formato `.symb`.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni métricas estándar de ASR/TTS como WER o MOS. Los únicos datos cuantitativos publicados son de rendimiento de inferencia en streaming, que se recogen a continuación tal como aparecen en la fuente:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Idioma | Duracion de la muestra | Velocidad (RTF) |
+|---|---:|---:|
+| Yoruba (`yo`) | 70,32 s | 0,0506 |
+| Hausa (`ha`) | 89,25 s | 0,0217 |
+| Pidgin nigeriano (`pcm`) | 66,91 s | 0,0277 |
+| Fulfulde (`ff`) | 69,5 s | 0,0318 |
+| Espanol (`es`) | 74,42 s | 0,0354 |
+| Frances (`fr`) | 66,8 s | 0,0142 |
+| Hindi (`hi`) | 78,67 s | 0,0137 |
+| Italiano (`it`) | 69,78 s | 0,0158 |
+| Japones (`ja`) | 309,2 s | 0,009 |
+| Portugues (`pt`) | 68,1 s | 0,0163 |
+| Mandarin (`zh`) | 182,28 s | 0,0099 |
+| Conversacion general | 446,18 s (7,44 min) | 68,2x tiempo real |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 39,5 GB en INT4, por lo que se requiere al menos una GPU con 40 GB o más para cargar los pesos completos sin fragmentación.
-- GPU recomendadas: no especificadas por el autor; por tamaño, encajan A100 40/80 GB, H100 y L40S. No se confirma compatibilidad con GPUs de consumo.
-- Cabeza en GPU de consumo: improbable con los datos disponibles; una RTX 4090 (24 GB) no podría alojar los 39,5 GB de pesos sin técnicas de offloading no documentadas.
-- Opciones de despliegue: el autor recomienda exclusivamente el motor Cognitus (`pip install axim-os`) con el runner `runtime.sunny_streaming_runner.SunnyStreamingModel`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precisión. El repositorio ocupa 40,2 GB, por lo que la carga completa de los pesos en memoria requiere al menos ese orden de magnitud, sin contar memoria de activaciones ni caché de contexto.
+- La cuantización declarada es int4, lo que reduce el footprint respecto a los pesos en precisión completa, pero la model card no indica el tamaño desplegado final.
+- GPU recomendadas: no disponible. La model card solo indica que las mediciones de RTF se hicieron "en GPU" y a 68,2x tiempo real, sin especificar el modelo.
+- Encaje en GPU de consumo: no confirmado. Por el tamaño del repositorio (40,2 GB), no es previsible que quepa en tarjetas de 24 GB (RTX 4090) sin cuantización adicional no documentada.
+- Opciones de despliegue: la biblioteca declarada es `axim-os`, con las clases `SunnyVoiceEngine` y `SunnyStreamingModel` y la función `stream_24khz()`. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Latencia y throughput: primer fragmento de audio en aproximadamente 121 ms; RTF de 0,009 a 0,0506 según idioma; 68,2x tiempo real en la muestra larga de 446,18 s; cero NaN documentados.
 
 ## Comparativa con modelos similares
+No se dispone de datos de modelos comparables en la información proporcionada (no hay benchmarks ni especificaciones de terceros). A modo de referencia estructural, la siguiente tabla compara únicamente los parámetros disponibles del propio modelo frente a valores generales de la categoría, marcados como no disponibles cuando no constan:
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Benchmarks |
 |---|---|---|---|---|---|
-| Sunny (GRRNMAKE) | no disponible | no disponible | audio, vision, texto, video en directo (entrada) | Apache 2.0 | `.symb` INT4 |
-| Qwen2.5-Omni | 7B / 3B | 32k aprox. | audio, vision, texto, voz | Apache 2.0 | safetensors, GGUF |
-| Moshi (Kyutai) | 7B | no disponible | audio full-duplex, texto | Apache 2.0 | safetensors |
-| MiniCPM-o 2.6 | 8B | 8k aprox. | audio, vision, texto, voz | Apache 2.0 | safetensors |
-
-Nota: los datos de los modelos comparativos corresponden a conocimiento general y pueden variar; la columna de Sunny refleja únicamente lo publicado en su model card.
+| GRRNMAKE/Sunny | No disponible | 40.960 tokens | Apache-2.0 | `.symb`, int4 | No disponibles |
+| Alternativa 1 (no identificada) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Alternativa 2 (no identificada) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Alternativa 3 (no identificada) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentación técnica: no se publican parámetros, arquitectura, datos de entrenamiento ni evaluación, lo que impide validar el rendimiento real.
-- Formato propietario `.symb` y dependencia del motor Cognitus (`axim-os`): no hay soporte en ecosistemas estándar como transformers, vLLM o llama.cpp, lo que limita la portabilidad y la auditabilidad.
-- Riesgo elevado de alucinación no cuantificado: al no existir benchmarks ni evaluaciones publicadas, no puede estimarse la fiabilidad en producción.
-- Licencia Apache 2.0 declarada, que permite uso comercial, pero el cumplimiento depende de que los pesos y el código del motor se distribuyan bajo esa misma licencia, extremo no verificado.
-- Cobertura idiomática incierta: se declara multilingüe sin listado de idiomas ni evaluación por idioma.
-- No genera vídeo: cualquier caso de uso que requiera salida de vídeo queda fuera del alcance de este modelo.
-- Repositorio sin descargas ni validación comunitaria (0 descargas, 0 likes), lo que supone un riesgo de madurez y soporte.
-- Fecha de creación del repositorio no verificable de forma independiente; conviene comprobar la integridad de los pesos antes de desplegarlos.
+- No se han publicado benchmarks independientes; las únicas métricas son las proporcionadas por el autor (RTF, primer fragmento, RMS de audio) y no permiten evaluar calidad lingüística o fidelidad de respuestas.
+- No se especifican el número de parámetros, la arquitectura interna ni los datos de entrenamiento, lo que impide estimar capacidad de razonamiento, riesgo de alucinación o sesgos por composición del corpus.
+- El formato `.symb` y la biblioteca `axim-os` son propios del autor y no aparecen en los ecosistemas habituales; el despliegue dependerá de documentación que no está publicada en la model card.
+- La ventana de contexto multimodal es de 40.960 tokens, inferior a la de muchos modelos de texto de gran tamaño; cargas de trabajo de documentos extensos pueden requerir estrategias externas de recuperación.
+- Las muestras de audio de 1 minuto se presentan como "stress-test" del propio autor; no hay validación por hablantes nativos ni métricas de inteligibilidad (WER) publicadas por idioma.
+- El repositorio es de 40,2 GB y la única cuantización declarada es int4; conviene verificar el espacio en disco y la VRAM disponible antes de descargarlo.
+- El modelo aparece con 0 descargas y 0 likes y fue creado el 29 de noviembre de 2026, actualizado el 18 de diciembre de 2026; no hay historial de adopción ni incidencias reportadas.
+- La licencia Apache-2.0 permite uso comercial, pero los componentes de datos de entrenamiento y las voces incluidas no se documentan, por lo que conviene revisar el régimen de los samples y voces antes de un despliegue en producción.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/GRRNMAKE/Sunny
-- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales asociados al modelo.
+- Muestra larga full-duplex: https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny.wav
+- Muestras por idioma: https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_yo_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_ha_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_pcm_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_ff_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_es_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_fr_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_hi_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_it_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_ja_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_pt_1min.wav, https://huggingface.co/GRRNMAKE/Sunny/resolve/main/samples/Sunny_zh_1min.wav
+- Papers, repositorios o demos adicionales: no disponibles en la información proporcionada.

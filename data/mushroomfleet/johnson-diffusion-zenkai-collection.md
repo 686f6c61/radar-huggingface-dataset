@@ -2,62 +2,51 @@
 
 ## Resumen
 
-Johnson Diffusion Zenkai Collection es un repositorio agregado publicado por el usuario `mushroomfleet` que reúne en un único lugar la colección completa Zenkai de Drift Johnson (djz): tres checkpoints ajustados de Stable Diffusion 2.1-768, sus cuantizaciones GGUF, conjuntos de LoRA/LyCORIS para SD 2.1-768, SD 1.5 y SDXL, y los ficheros de captions empleados en el entrenamiento. No es un modelo de lenguaje, sino un paquete de modelos de difusión texto-a-imagen orientados a estilos artísticos.
+Johnson Diffusion Zenkai Collection es un repositorio agregado publicado por el usuario mushroomfleet que reúne en un único lugar la colección completa de modelos de estilo Zenkai creados por Drift Johnson (djz): tres checkpoints fine-tuned de Stable Diffusion 2.1-768, conjuntos de LoRA y LyCORIS para SD 2.1-768, SD 1.5 y SDXL, cuantizaciones GGUF de los checkpoints, y los conjuntos de captions empleados en el entrenamiento. El objetivo es la generación de imágenes texto-a-imagen con control fino de estilo: cada estilo se direcciona mediante su propia palabra de activación (trigger) y puede mezclarse deliberadamente ponderando varios triggers en el prompt.
 
-La idea central de Zenkai es un dataset que agrupa cientos de modelos de estilo de djz reentrenados de forma conjunta en un solo modelo. Cada estilo sigue siendo direccionable mediante su propia palabra de activación (trigger), y gracias a un método de entrenamiento paralelo que evita que los conceptos se mezclen entre sí, los estilos pueden combinarse de forma deliberada ponderando sus triggers en el prompt. La colección cubre tres generaciones del dataset: Beta1 (230 estilos), Beta2 (350 estilos, con 124 nuevos y aproximadamente un 50 % más de datos de entrenamiento) y Beta3 para SDXL (15 estilos, reconstruido desde cero).
-
-El repositorio ocupa 40,5 GB e incluye pesos en `safetensors` (fp16) y cuantizaciones GGUF generadas con `stable-diffusion.cpp`. Es relevante para desarrolladores e investigadores que necesitan un único punto de descarga para experimentar con mezcla controlada de estilos en pipelines de generación de imagen.
+Zenkai es el nombre del dataset subyacente, formado por cientos de modelos de estilo de djz reentrenados conjuntamente en un único modelo mediante un método paralelo que evita la contaminación cruzada entre conceptos. La colección incluye tres variantes del checkpoint Beta1 (Beta1 base, Ultra Hermit y Ultra Shift) con 230 estilos, y LoRA/LyCORIS Beta2 con 350 estilos para SD 2.1-768 y SD 1.5, así como Zenkai XL (Beta3) para SDXL con 15 estilos. Es relevante para desarrolladores y artistas que necesitan un sistema de estilización multi-estilo reproducible, compatible con prompts `<lora:...>` existentes y desplegable en entornos con recursos limitados gracias a las cuantizaciones GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos de difusión (Stable Diffusion 2.1-768, SD 1.5 y SDXL 1.0) con adaptadores LoRA/LyCORIS |
-| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado) |
+| Arquitectura | Red de difusion (Stable Diffusion: U-Net + codificador de texto + VAE), con adaptadores LoRA/LyCORIS sobre modelos base |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no inferir tamano de pesos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo texto-a-imagen) |
-| Tipos de cuantizacion | GGUF Q8_0, Q5_1, Q5_0, Q4_1 y Q4_0 (solo checkpoints SD 2.1-768); pesos fp16 en `safetensors` |
-| Idiomas soportados | No disponible (prompts en inglés según los ejemplos de la model card) |
+| Longitud de contexto | No aplica (modelo de difusion texto-a-imagen; no hay ventana de contexto textual) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q5_1, Q5_0, Q4_1, Q4_0 (checkpoints); LoRA/LyCORIS en safetensors fp16 |
+| Idiomas soportados | No disponibles (prompts en ingles segun la guia del repo) |
 | Licencia | openrail++ |
-| Formato de pesos | `safetensors` (fp16) y GGUF |
-
-Datos adicionales del repositorio:
-
-| Elemento | Detalle |
-|---|---|
-| Modelos base | `stabilityai/stable-diffusion-2-1`, `stable-diffusion-v1-5/stable-diffusion-v1-5`, `stabilityai/stable-diffusion-xl-base-1.0` |
-| Resolución de entrenamiento (SD 2.1-768) | 768×768, predicción v |
-| Tamaño del repo | 40,5 GB |
-| Descargas / likes | 0 / 0 |
-| Pipeline | `text-to-image` |
+| Formato de pesos | safetensors (fp16) y GGUF (checkpoints cuantizados) |
 
 ## Arquitectura y entrenamiento
 
-Los tres checkpoints principales son ajustes finos en fp16 de Stable Diffusion 2.1-768 con predicción v, entrenados sobre el dataset Zenkai Beta1 (230 estilos) hasta la época 19, aproximadamente 97 000 pasos. Se ofrecen tres variantes: Johnson Diffusion Zenkai Beta1 (modelo base, publicado el 22 de abril de 2023), Zenkai Ultra Hermit (variación de Beta1 con la receta exitosa más antigua de djz, 30 de abril de 2023) y Zenkai Ultra Shift (variación de Beta1 con una receta más reciente).
+Los tres checkpoints son fine-tunes fp16 en formato `.safetensors` de Stable Diffusion 2.1-768 (prediccion v, resolucion 768x768), entrenados sobre el dataset Zenkai Beta1 (230 estilos) hasta la epoca 19, aproximadamente 97.000 pasos. Las variantes Ultra Hermit y Ultra Shift aplican recetas de entrenamiento distintas sobre la misma base Beta1 (la primera con la receta exitosa mas antigua de djz; la segunda con una receta mas reciente).
 
-La innovación técnica declarada es el entrenamiento paralelo de cientos de estilos en un único modelo manteniendo los conceptos separados, de modo que cada estilo responde a su trigger y la mezcla de estilos se controla mediante pesos de atención en el prompt. Los checkpoints responden al trigger aislado (por ejemplo `DarkExecutioner`), mientras que las versiones LoRA se entrenaron con la forma `Trigger style`. Los adaptadores LoRA/LyCORIS se distribuyen para tres bases: SD 2.1-768 (Beta1 y Beta2), SD 1.5 (Beta1) y SDXL 1.0 (Beta3, 15 estilos), con rangos y alfas variables (por ejemplo 256/128 con conv 64/1 para el LyCORIS Beta2 de SD 2.1-768, o 16/8 con conv 8/1 para el LoRA de SDXL). No se documentan datos sobre RLHF, DPO ni número total de imágenes o tokens de entrenamiento.
+El dataset Zenkai se construye reentrenando conjuntamente cientos de modelos de estilo individuales mediante un metodo paralelo que preserva la separabilidad entre conceptos, de modo que cada estilo queda indexado por su trigger y puede mezclarse con pesos de atencion. Los adaptadores incluyen LoRA y LyCORIS (LoCon) con distintos rangos y alfas (por ejemplo, Beta2 con rango 256/alfa 128 y conv 64/1; Beta3 SDXL con rango 16/alfa 8 y conv 8/1). Los checkpoints responden al trigger solo (por ejemplo `DarkExecutioner`), mientras que las versiones LoRA se entrenan con el formato `Trigger style`. No se mencionan datos sobre RLHF, DPO ni numero total de imagenes o tokens de entrenamiento.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen en resolución 768×768 con los checkpoints SD 2.1-768 (predicción v).
-- Estilización controlada mediante palabras de activación: cada uno de los 230 estilos de Beta1, 350 de Beta2 y 15 de Beta3 es direccionable por su trigger.
-- Mezcla deliberada de estilos ponderando triggers con pesos de atención en el prompt.
-- Uso sin triggers para generación genérica, o anclaje a un estilo concreto mediante su trigger.
-- Compatibilidad de los LoRA/LyCORIS de SD 2.1-768 tanto con el modelo base como con los tres checkpoints Zenkai.
-- Carga de LyCORIS en builds actuales de Automatic1111 y Forge mediante la sintaxis `<lora:filename:1>` (builds antiguas usaban `<lyco:filename:1>` con la extensión LyCORIS).
-- Cuantizaciones GGUF para inferencia con `stable-diffusion.cpp`, con Q8_0 como la más fiel al original y Q4_0 como la más pequeña.
-- Ficheros de wildcards y captions incluidos para replicar el prompting y el entrenamiento.
-- No se documentan capacidades de visión, audio, tool calling ni agentes (no aplican a un modelo de difusión).
+- Generacion de imagenes texto-a-imagen con control de estilo mediante triggers.
+- Mezcla deliberada de estilos combinando varios triggers con pesos de atencion en el prompt.
+- Multi-estilo: 230 estilos (Beta1), 350 estilos (Beta2, con 124 nuevos y ~50% mas datos que Beta1), 15 estilos en Zenkai XL (Beta3).
+- Compatibilidad con prompts `<lora:nombre:peso>` y, en builds antiguos, `<lyco:nombre:peso>`.
+- Soporte de wildcards para prompting segun `ZENKAI-GUIDE.md`.
+- Checkpoints con prompting libre sin triggers, o anclaje a un estilo concreto con su trigger.
+- Compatible con Automatic1111 y Forge (carga de LyCORIS como LoRA en builds actuales).
+- Inferencia cuantizada via stable-diffusion.cpp con archivos GGUF.
+- Capacidades multilingues: no disponibles (no se documenta soporte de idiomas).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio (es un modelo de difusion de imagenes).
 
 ## Casos de uso
 
-- Generación de ilustración con estilo consistente: fijar el trigger de un estilo concreto de Beta1 o Beta2 en el prompt para producir series de imágenes coherentes entre sí, útil en cómics, storyboards o assets de videojuego.
-- Mezcla controlada de estilos: combinar dos o más triggers con pesos de atención para obtener estilos híbridos reproducibles, algo que en modelos de difusión convencionales exige ajustar LoRAs separados.
-- Prototipado rápido de direcciones artísticas: usar los checkpoints directamente sin triggers para explorar variantes y luego anclar el resultado a un trigger concreto.
-- Despliegue en entornos con poca VRAM: emplear las cuantizaciones GGUF Q4_0/Q5_0 (1,74–1,82 GB) con `stable-diffusion.cpp` en máquinas sin GPU de gama alta.
-- Integración en pipelines de SD 1.5 o SDXL existentes: cargar los LoRA/LyCORIS correspondientes (`lora/sd15/zenkai/`, `lora/sdxl/ZenkaiXL-v0.2.safetensors`) en Automatic1111 o Forge sin cambiar el modelo base.
-- Reentrenamiento o investigación sobre estilos: reutilizar los ficheros de `captions/` y las wildcards para reproducir el dataset o entrenar variantes propias.
-- Evaluación comparativa de recetas: los tres checkpoints (Beta1, Ultra Hermit, Ultra Shift) permiten comparar recetas de ajuste fino sobre el mismo dataset.
+- Estilizacion consistente de ilustracion: usar el checkpoint Beta1 o el LoRA equivalente con el trigger de estilo deseado para generar series de imagenes coherentes en un estilo artistico concreto.
+- Mezcla controlada de estilos: combinar dos o mas triggers con pesos en el prompt para obtener estilos hibridos reproducibles sin reentrenar.
+- Despliegue en entornos con poca VRAM: emplear las cuantizaciones GGUF Q4_0 (1,74 GB) o Q8_0 (2,04 GB) con stable-diffusion.cpp para inferencia local en hardware modesto o CPU.
+- Integracion en pipelines de generacion por lotes: los archivos LoRA/LyCORIS se cargan con `<lora:...>` en Automatic1111/Forge, lo que permite automatizar generaciones con wildcards y los ficheros de la carpeta `captions/`.
+- Compatibilidad retroactiva en flujos existentes: al conservarse los nombres de archivo originales, prompts y configuraciones `<lora:...>` previas siguen funcionando sin cambios.
+- Aplicacion sobre distintas bases: los LoRA Zenkai permiten aplicar los estilos sobre SD 2.1-768, SD 1.5 o SDXL 1.0 Base, adaptandose a la base disponible en cada proyecto.
+- Investigacion sobre separabilidad de conceptos: los conjuntos de captions y el metodo paralelo de entrenamiento sirven como material de estudio para analizar interferencia entre estilos.
 
 ## Benchmarks y rendimiento
 
@@ -65,41 +54,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia de tamaño de fichero, las cuantizaciones GGUF de los checkpoints SD 2.1-768 ocupan entre 1,74 GB (Q4_0) y 2,04 GB (Q8_0); los pesos fp16 en `safetensors` no tienen tamaño desglosado en la información disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible de forma explícita; las cuantizaciones GGUF Q4_0/Q5_0 de menos de 2 GB están pensadas para `stable-diffusion.cpp`, lo que sugiere despliegue en equipos modestos, pero no se documentan requisitos concretos.
-- Opciones de despliegue: `stable-diffusion.cpp` (para los GGUF), Automatic1111 y Forge (para los LoRA/LyCORIS, con sintaxis `<lora:filename:1>`), y el ecosistema estándar de Stable Diffusion para los `safetensors` fp16.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial; los tamaños de los GGUF permiten estimar el peso en memoria (Q4_0: 1,74 GB; Q5_0: 1,82 GB; Q5_1: 1,85 GB; Q4_1: 1,78 GB; Q8_0: 2,04 GB), a los que hay que sumar la memoria del codificador de texto, el VAE y los tensores no cuantizados que permanecen en fp16 (el autor indica que los tensores grandes se cuantizan y el resto queda fp16).
+- GPU recomendadas: no disponibles en la informacion. Las cuantizaciones GGUF estan pensadas para stable-diffusion.cpp.
+- Consumer GPU: no se documenta compatibilidad explicita; el tamaño reducido de los GGUF sugiere viabilidad en GPUs de gama media-consumer, pero no hay confirmacion oficial.
+- Opciones de despliegue: stable-diffusion.cpp (via GGUF); Automatic1111 y Forge para checkpoints safetensors y LoRA/LyCORIS.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Estilos | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Johnson Diffusion Zenkai Collection | SD 2.1-768, SD 1.5, SDXL 1.0 | 230 (Beta1), 350 (Beta2), 15 (Beta3) | safetensors fp16, GGUF, LoRA/LyCORIS | openrail++ | Hugging Face (repo `mushroomfleet/Johnson-Diffusion-Zenkai-Collection`) |
-| Stable Diffusion 2.1 base | SD 2.1 | No aplica (modelo genérico) | safetensors | CreativeML OpenRAIL++-M | Hugging Face (`stabilityai/stable-diffusion-2-1`) |
-| Stable Diffusion XL 1.0 base | SDXL 1.0 | No aplica (modelo genérico) | safetensors | CreativeML OpenRAIL++-M | Hugging Face (`stabilityai/stable-diffusion-xl-base-1.0`) |
-| LoRA de estilo individual | SD 1.5 / SD 2.1 / SDXL | 1 por adaptador | safetensors | Variable según autor | Hugging Face / Civitai |
+| Aspecto | Johnson Diffusion Zenkai Collection | Stable Diffusion 2.1-768 (base) | Stable Diffusion XL 1.0 Base |
+|---|---|---|---|
+| Tipo | Fine-tunes + LoRA/LyCORIS multi-estilo | Modelo base de difusion | Modelo base de difusion |
+| Parametros | No disponible | No disponible en la info | No disponible en la info |
+| Contexto | No aplica (texto-a-imagen) | No aplica | No aplica |
+| Resolucion nativa | 768x768 (checkpoints) | 768x768 | 1024x1024 |
+| Estilos | 230 (Beta1), 350 (Beta2), 15 (Beta3) | Sin estilos indexados | Sin estilos indexados |
+| Licencia | openrail++ | openrail++ | openrail++ |
+| Disponibilidad | GGUF y safetensors en este repo | En Hugging Face | En Hugging Face |
 
-La comparativa con otros paquetes multi-estilo concretos no está disponible en la información proporcionada. Frente a los modelos base, la diferencia principal es la dirección de estilo por trigger y la mezcla ponderada; frente a LoRAs individuales, la ventaja es la consolidación en un único modelo con cientos de estilos entrenados de forma paralela.
+La comparativa con otros modelos de la misma categoria (por ejemplo, colecciones de LoRA de estilo alternativas) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Stable Diffusion 2.1, SD 1.5 y SDXL, hereda los sesgos de sus datasets de entrenamiento, pero no se detallan.
-- Riesgo de alucinación: no aplica en el sentido de un LLM, pero sí existe riesgo de artefactos y de deriva de estilo al combinar triggers con pesos altos.
-- Limitaciones de contexto o idioma: los ejemplos y triggers están en inglés; no se documenta soporte multilingüe de prompts.
-- Restricciones de licencia: openrail++, que impone restricciones de uso (incluidas cláusulas de uso aceptable) y obligaciones de atribución; conviene revisar los términos antes de uso comercial.
-- Los checkpoints están entrenados a 768×768 con predicción v; no se documenta comportamiento fuera de esa resolución.
-- Los LoRA/LyCORIS de SD 2.1-768 están entrenados sobre Beta1 y Beta2; el LoRA de SDXL solo cubre 15 estilos (Beta3), muy por debajo de los 230/350 de las versiones SD 2.1.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación comunitaria.
-- El alcance del recuento de parámetros del repo no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir de él.
-- Los ficheros de `captions/` son solo texto, sin imágenes; no permiten reconstruir el dataset completo por sí solos.
-- Los resultados de la búsqueda web no aportan información relevante sobre el modelo (el único resultado es una tienda de merchandising de Mercedes-Benz, sin relación).
+- No se proporcionan datos sobre sesgos del modelo ni del dataset de entrenamiento.
+- Riesgo de alucinacion: no disponible; en modelos de difusion el riesgo se traduce en artefactos visuales, pero no hay evaluacion publicada.
+- Limitaciones de idioma: la guia de prompting del repo esta en ingles; no se documentan otros idiomas.
+- Restricciones de licencia: openrail++ impone condiciones de uso; revisar los terminos completos antes de uso comercial. No se detallan restricciones adicionales en la informacion.
+- El recuento de parametros del repo no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Los GGUF solo se recomiendan para stable-diffusion.cpp; no hay confirmacion de compatibilidad con otros backends de GGUF.
+- En builds antiguos de Automatic1111, los LyCORIS requieren la extension LyCORIS y la sintaxis `<lyco:...>`; los builds actuales los cargan como `<lora:...>`.
+- La variante SDXL (Beta3) solo cubre 15 estilos, muy por debajo de Beta1/Beta2.
+- No hay datos de benchmarks ni de latencia que permitan comparar calidad objetiva frente a otros modelos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mushroomfleet/Johnson-Diffusion-Zenkai-Collection
-- Guía de prompting y mezcla de estilos: `ZENKAI-GUIDE.md` dentro del repositorio
+- Hugging Face: https://huggingface.co/mushroomfleet/Johnson-Diffusion-Zenkai-Collection
+- Guia de prompting y mezcla de estilos: `ZENKAI-GUIDE.md` dentro del repositorio
 - Modelo base SD 2.1: https://huggingface.co/stabilityai/stable-diffusion-2-1
 - Modelo base SD 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Modelo base SDXL 1.0: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
-- No se han encontrado papers, blogs ni demos adicionales en la búsqueda web proporcionada.
+- Modelo base SDXL 1.0 Base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Herramienta de inferencia GGUF: stable-diffusion.cpp (mencionada en la model card; sin URL directa en la informacion)

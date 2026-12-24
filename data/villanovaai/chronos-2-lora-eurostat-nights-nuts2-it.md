@@ -2,54 +2,48 @@
 
 ## Resumen
 
-Chronos-2-LoRA-Eurostat-Nights-NUTS2-IT es un adaptador LoRA (PEFT) publicado por VillanovaAI sobre el modelo base `autogluon/chronos-2`, orientado a la prediccion de series temporales de pernoctaciones turisticas mensuales en las regiones NUTS2 de Italia. El adaptador se ha entrenado con el dataset `VillanovaAI/Eurostat-Tourism-Nights-NUTS2-IT-Monthly`, derivado de datos de Eurostat, y se distribuye en formato safetensors con licencia Apache 2.0.
+Chronos-2-LoRA-Eurostat-Nights-NUTS2-IT es un adaptador LoRA (PEFT) desarrollado por VillanovaAI sobre el modelo base autogluon/chronos-2, orientado a la prediccion de series temporales de pernoctaciones turisticas mensuales en las regiones NUTS 2 de Italia. El adaptador se ha ajustado con el conjunto de datos VillanovaAI/Eurostat-Tourism-Nights-NUTS2-IT-Monthly, derivado de estadisticas de Eurostat, y se distribuye como pesos safetensors compatibles con la libreria peft.
 
-El modelo no es un LLM generativo de texto, sino un modelo de forecasting de series temporales ajustado mediante LoRA para un dominio geografico y una variable concretos: las noches de alojamiento turistico desagregadas por region italiana. Su relevancia radica en que permite obtener predicciones especializadas sin reentrenar el modelo base completo, con un coste computacional minimo y un artefacto de pesos de tamano reducido (el repositorio ocupa 0.0 GB segun la metadata de Hugging Face).
+La pieza relevante es que Chronos-2 es un modelo de series temporales de AutoGluon, y este adaptador lo especializa en un dominio concreto (turismo regional italiano) sin necesidad de reentrenar el modelo completo, lo que reduce costes de computo y permite reutilizar la representacion general de series temporales aprendida por el modelo base. El repositorio tiene un tamano de 0.0 GB en disco, coherente con un adaptador de bajo rango, y su acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
 
-La ficha se limita a los datos disponibles en la informacion proporcionada; muchos campos tecnicos del adaptador y del modelo base no estan documentados en la model card publica y se indican como "no disponible".
+Por su naturaleza, es un artefacto de nicho: muy pocas descargas (2) y ningun like en el momento de la consulta, creado el 15 de diciembre de 2026 y actualizado el 22 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre `autogluon/chronos-2` (modelo de series temporales); arquitectura del base no disponible en la informacion proporcionada |
-| Parametros totales | No disponible (adaptador LoRA; el repositorio ocupa 0.0 GB) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base autogluon/chronos-2 (modelo de series temporales) |
+| Parametros totales | No disponible (el modelo base no declara cifra en la informacion proporcionada; el adaptador LoRA no publica rango ni numero de parametros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (modelo de series temporales, no de texto) |
+| Tipos de cuantizacion | No disponible (solo pesos safetensors del adaptador) |
+| Idiomas soportados | No disponible (tarea numerica de series temporales; no aplica idioma natural) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft |
-| Modelo base | autogluon/chronos-2 |
-| Pipeline | time-series-forecasting |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Dataset de entrenamiento | VillanovaAI/Eurostat-Tourism-Nights-NUTS2-IT-Monthly |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) gestionado con la libreria PEFT, montado sobre el modelo base `autogluon/chronos-2`. Chronos-2 es un modelo de AutoGluon para forecasting de series temporales; la informacion proporcionada no detalla la arquitectura interna del base (tipo de transformer, mecanismo de tokenizacion de series, etc.), por lo que ese dato queda como no disponible.
+El artefacto es un adaptador LoRA de bajo rango que se aplica sobre el modelo base autogluon/chronos-2, un modelo de pronostico de series temporales de AutoGluon. Chronos-2 no es un transformer de lenguaje generico, sino un modelo especializado en predecir valores futuros a partir de contextos de series temporales; el adaptador LoRA congela los pesos del modelo base y anade matrices de bajo rango entrenadas para el dominio de pernoctaciones turisticas mensuales en regiones NUTS 2 de Italia.
 
-El ajuste se ha realizado sobre el dataset `VillanovaAI/Eurostat-Tourism-Nights-NUTS2-IT-Monthly`, que contiene series mensuales de pernoctaciones turisticas en regiones NUTS2 de Italia procedentes de Eurostat. No se dispone de informacion sobre el numero de tokens, la composicion exacta del dataset, el numero de pasos de entrenamiento, hiperparametros del LoRA (rank, alpha, modulos objetivo) ni sobre el uso de tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio uso de LoRA para especializacion de dominio.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens o ventanas de entrenamiento, la composicion exacta del dataset (mas alla de su origen en Eurostat y su granularidad mensual por region NUTS 2 italiana), ni sobre si se aplico tecnicas de RLHF o DPO (en principio no aplican a un modelo de forecasting). Tampoco se describe ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal. El unico dato tecnico verificable es el uso de PEFT y safetensors, y la relacion con el dataset VillanovaAI/Eurostat-Tourism-Nights-NUTS2-IT-Monthly.
 
 ## Capacidades
 
-- Prediccion de series temporales univariadas o multivariadas de pernoctaciones turisticas mensuales en regiones NUTS2 de Italia.
-- Forecasting de horizonte multiple sobre datos mensuales de Eurostat.
-- Especializacion geografica y sectorial: el adaptador esta ajustado a un dominio concreto (turismo, Italia, NUTS2).
-- Integracion con el ecosistema PEFT: el adaptador se carga sobre `autogluon/chronos-2` mediante la libreria `peft`.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling, agentes ni modo de razonamiento (thinking), al tratarse de un modelo de series temporales.
-- Capacidades multilingues: no aplica / no disponible.
+- Pronostico de series temporales univariantes o multivariantes de pernoctaciones turisticas mensuales en regiones NUTS 2 de Italia.
+- Especializacion por dominio mediante adaptador LoRA sobre un modelo base de forecasting.
+- Compatibilidad con el ecosistema PEFT/Transformers para cargar el adaptador junto al modelo base.
+- Capacidad de prediccion de horizontes temporales (la longitud concreta no esta publicada).
+- No es un modelo de lenguaje: no genera texto, no ejecuta tool calling, no tiene modo de razonamiento ni soporte de agentes.
+- No declara capacidades multilingues, de vision ni de audio.
 
 ## Casos de uso
 
-- Planificacion turistica regional: el adaptador permite proyectar la demanda de pernoctaciones mensuales en regiones NUTS2 italianas, lo que ayuda a administraciones y operadores a dimensionar capacidad de alojamiento y campañas estacionales.
-- Gestion de capacidad hotelera: cadenas y gestores de alojamiento pueden usar las predicciones por region para ajustar tarifas dinamicas y ocupacion prevista a medio plazo.
-- Analisis economico y politicas publicas: investigadores y organismos publicos pueden emplear el modelo para estimar el impacto de politicas turisticas o de shocks externos sobre la actividad regional.
-- Cuadros de mando de indicadores Eurostat: integracion del forecasting en pipelines de datos que alimentan dashboards con proyecciones de pernoctaciones por region.
-- Deteccion temprana de anomalias: comparar las predicciones del modelo con los valores observados para identificar desviaciones significativas en regiones concretas.
-- Evaluacion comparativa de modelos de forecasting: servir como referencia especializada para comparar el rendimiento de Chronos-2 base frente a la version ajustada con LoRA en el dominio turistico italiano.
-- Prototipado rapido con coste reducido: al ser un adaptador LoRA ligero, permite desplegar forecasting especializado sin reentrenar el modelo base completo.
+- Planificacion hotelera regional: el modelo puede pronosticar la demanda mensual de pernoctaciones por region NUTS 2 italiana, util para ajustar tarifas y ocupacion con antelacion gracias al ajuste especifico sobre datos de Eurostat.
+- Analisis de estacionalidad turistica: al estar entrenado sobre series mensuales, permite detectar patrones estacionales y picos de demanda en territorios concretos para politicas de capacidad.
+- Apoyo a decisiones de inversion en infraestructura turistica: proporciona proyecciones cuantitativas a medio plazo que alimentan modelos de negocio de alojamiento.
+- Cuadros de mando de administraciones publicas: integrable en pipelines que consuman series de Eurostat y generen previsiones actualizadas para boletines de coyuntura.
+- Investigacion economica regional: util como linea base ajustada frente a metodos estadisticos clasicos para series de turismo en Italia.
+- Alertas tempranas de caida de demanda: el pronostico puede compararse con datos observados para detectar desviaciones y activar alertas en sistemas de monitorizacion.
 
 ## Benchmarks y rendimiento
 
@@ -57,35 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un adaptador LoRA sobre Chronos-2, los requisitos dependen del modelo base y del rank del adaptador.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un adaptador LoRA sobre chronos-2, el consumo dependera del tamano del modelo base, que no se detalla.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga mediante la libreria `peft` sobre `autogluon/chronos-2`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLMs y no aplican directamente a este tipo de modelo).
-- Latencia y throughput estimados: no disponible.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: debe cargarse el modelo base autogluon/chronos-2 y aplicar el adaptador mediante peft/Transformers. No se mencionan soportes especificos como vLLM, llama.cpp, Ollama o TGI (no aplicables o no indicados para este tipo de modelo de forecasting).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Chronos-2-LoRA-Eurostat-Nights-NUTS2-IT | Adaptador LoRA sobre Chronos-2 (series temporales) | No disponible (adaptador; repo 0.0 GB) | No disponible | No disponible | Apache 2.0 | Gated en Hugging Face |
-| autogluon/chronos-2 (modelo base) | Modelo de series temporales | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face |
-| Chronos (versiones previas de Amazon) | Modelo de series temporales | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VillanovaAI/Chronos-2-LoRA-Eurostat-Nights-NUTS2-IT | Adaptador LoRA sobre Chronos-2 (forecasting) | No disponible | No disponible | Apache 2.0 | Gated en Hugging Face |
+| autogluon/chronos-2 | Modelo base de series temporales | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| Chronos (versiones previas de AutoGluon) | Modelo de series temporales | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| Metodos estadisticos clasicos (ARIMA/ETS) | Modelos estadisticos de forecasting | No aplica | No aplica | No aplica | Implementaciones abiertas (statsmodels, etc.) |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas de la misma categoria.
+La comparacion cuantitativa de rendimiento no esta disponible porque el repositorio no publica metricas.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta especializado exclusivamente en pernoctaciones turisticas mensuales de regiones NUTS2 de Italia; su uso fuera de ese dominio o geografia no esta validado.
-- No se documentan sesgos conocidos ni evaluaciones de robustez frente a shocks externos (pandemias, crisis economicas) en la informacion disponible.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero existe riesgo de predicciones poco fiables fuera del rango temporal o geografico cubierto por el dataset de entrenamiento.
-- Limitaciones de contexto o idioma: no aplica (modelo de series temporales); la longitud de contexto temporal no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio es restringido (gated) y requiere aceptar condiciones en Hugging Face; ademas, deben respetarse las condiciones del modelo base `autogluon/chronos-2` y del dataset de Eurostat.
-- Caveat para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado benchmarks ni metricas de error (MAE, MAPE, etc.), por lo que se recomienda validar el adaptador con datos propios antes de usarlo en produccion.
-- El tamano del repositorio figura como 0.0 GB, lo que sugiere que los pesos del adaptador pueden no estar subidos o son extremadamente pequenos; conviene verificar la integridad del artefacto antes de su uso.
+- El acceso al repositorio esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de la descarga, lo que puede limitar su uso automatizado.
+- Es un adaptador especifico para un dataset muy concreto (pernoctaciones turisticas mensuales en NUTS 2 de Italia); extrapolarlo a otros paises, sectores o granularidades puede degradar la calidad del pronostico.
+- Riesgo de sobreajuste al dominio y al periodo cubierto por el dataset de Eurostat, especialmente con tan pocos indicios de validacion externa (2 descargas).
+- No se publican metricas de error (MAE, RMSE, MAPE) ni validaciones, por lo que no es posible evaluar su precision frente al modelo base sin experimentacion propia.
+- Licencia Apache 2.0 permite uso comercial, pero al depender de un modelo base (autogluon/chronos-2) conviene revisar la licencia del modelo base antes de produccion.
+- No es un modelo de lenguaje: no debe usarse para tareas de texto, agentes o razonamiento.
+- Advertencia de gobernanza: el nombre del autor y la ausencia de documentacion detallada recomiendan tratar el artefacto con cautela en entornos de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VillanovaAI/Chronos-2-LoRA-Eurostat-Nights-NUTS2-IT
+- Modelo en Hugging Face: https://huggingface.co/VillanovaAI/Chronos-2-LoRA-Eurostat-Nights-NUTS2-IT
 - Modelo base: https://huggingface.co/autogluon/chronos-2
-- Dataset: https://huggingface.co/datasets/VillanovaAI/Eurostat-Tourism-Nights-NUTS2-IT-Monthly
-- Eurostat (fuente de datos): https://ec.europa.eu/eurostat
+- Dataset de entrenamiento: https://huggingface.co/datasets/VillanovaAI/Eurostat-Tourism-Nights-NUTS2-IT-Monthly

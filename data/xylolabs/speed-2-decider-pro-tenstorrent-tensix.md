@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Speed-2-Decider-Pro-Tenstorrent-Tensix es una cuantizacion del modelo Speed-2-Decider-Pro de sKT-Ai-Labs, publicada por Xylolabs y optimizada para su ejecucion en aceleradores NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo original se ha remapeado sin perdida a la arquitectura `MixtralForCausalLM`, con 12 capas, 32 expertos y enrutamiento top-2, embeddings BF16 sin atar (`tie_word_embeddings = false`) y un fichero `calibration_params.json` para la calibracion de la cuantizacion.
+Speed-2-Decider-Pro-Tenstorrent-Tensix es una conversión cuantizada del modelo sKT-Ai-Labs/Speed-2-Decider-Pro, preparada por Xylolabs para ejecutarse sobre NPUs Tenstorrent Tensix (Wormhole y Blackhole) mediante la pila TT-Metal/TT-NN. El repositorio no contiene pesos en formato estándar de GPU, sino dos carpetas empaquetadas optimizadas para el formato de bloque flotante propietario de Tensix: BFP8 y BFP4 (con GPTQ en los expertos enrutados de esta última).
 
-El problema que resuelve es la ejecucion eficiente de un modelo MoE de tipo Mixtral sobre hardware Tensix mediante formatos de bloque en coma flotante (`bfloat8_b` y `bfloat4_b`), propios de la pila `tt-metal`/`ttnn`. Se ofrecen dos variantes empaquetadas: BFP8 (1,208 GB, KL medio de 0,0073 frente a BF16) y BFP4 (0,906 GB, KL medio de 0,0244), ambas con una tasa de acuerdo en decisiones tipadas de 20/20 sobre los cuatro esquemas de workflow del modelo original.
+El modelo subyacente es un transformer de tipo mixto con arquitectura Mixture-of-Experts reinterpretada como `MixtralForCausalLM` (12 capas, 32 expertos, top-2) con embeddings BF16 sin atar. Está orientado a tareas de decisión tipificada (salidas estructuradas del tipo true/false o esquemas de flujo de trabajo) y generación de texto en inglés, no a razonamiento generalista de gran escala.
 
-Su relevancia radica en que demuestra inferencia de un MoE con calidad casi identica a BF16 en un unico chip Blackhole, con un consumo sostenido de unos 40-41 W y una latencia de decodificacion de 662-742 tok/s, lo que lo convierte en una alternativa de bajo consumo para tareas de decision estructurada.
+Es relevante porque demuestra una ruta concreta de despliegue de un modelo MoE cuantizado sobre silicio no-GPU, con métricas publicadas de fidelidad (KL media de 0,0073 en BFP8 y 0,0244 en BFP4 frente a BF16) y de rendimiento real (hasta 742 tok/s sostenidos en decode con una Blackhole p300c y 41 W). Para equipos que evalúan alternativas de inferencia energéticamente eficientes, ofrece datos verificables y un runner propio (`tensix-runner`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE tipo Mixtral (`MixtralForCausalLM`), 12 capas, 32 expertos, top-2 |
+| Arquitectura | Transformer Mixture-of-Experts, mapeado a `MixtralForCausalLM` (12 capas, 32 expertos, top-2) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con top-2 sobre 32 expertos) |
-| Longitud de contexto | no disponible (la evaluacion cubre hasta 4.096 tokens en decodificacion) |
-| Tipos de cuantizacion | BFP8 (`bfloat8_b` en atencion y expertos enrutados; router, normas y embeddings en BF16) y BFP4 (`bfloat4_b` con GPTQ en expertos enrutados; atencion en `bfloat8_b`; resto en BF16) |
-| Idiomas soportados | Ingles (`en`); la evaluacion de KL incluye tambien Wikipedia en coreano |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BFP8 (`bfloat8_b` en atencion y expertos enrutados; router, normas y embeddings en BF16) y BFP4 (`bfloat4_b` con GPTQ en expertos enrutados, atencion en `bfloat8_b`, resto en BF16) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors empaquetados en carpetas `bfp8-packed/` y `bfp4-packed/`; desempaquetables a BF16 |
+| Formato de pesos | Safetensors empaquetados para Tensix (carpetas `bfp8-packed/` y `bfp4-packed/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos (MoE) de tipo Mixtral, con 12 capas, 32 expertos por capa y enrutamiento top-2. Los pesos originales de sKT-Ai-Labs/Speed-2-Decider-Pro se han remapeado de forma sin perdida a `MixtralForCausalLM`, manteniendo los embeddings en BF16 sin atar. La cuantizacion se realiza con la herramienta `tensix-bfp-gptq` de Xylolabs, que aplica formatos de bloque en coma flotante (`bfloat8_b` y `bfloat4_b`) compatibles con la pila `tt-metal`/`ttnn` de Tenstorrent; en la variante BFP4 los expertos enrutados se cuantizan con GPTQ.
+El modelo base, producido por sKT-Ai-Labs, sigue un patron de mezcla de expertos con 12 capas y 32 expertos, seleccionando top-2 en cada token, y embeddings BF16 sin atar (`tie_word_embeddings = false`). Xylolabs remapea los pesos sin perdida al formato `MixtralForCausalLM`, lo que facilita la comparacion con la implementacion de referencia de `transformers` y permite medir fidelidad directamente contra la ejecucion en BF16. Tambien se incluye un fichero `calibration_params.json` asociado al proceso de cuantizacion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La validacion de la cuantizacion se ha hecho midiendo la divergencia KL frente a BF16 sobre 8.176 posiciones de WikiText-2 test y Wikipedia en coreano, y la concordancia en decisiones tipadas sobre 20 prompts repartidos en los cuatro esquemas de workflow del modelo original. La capa con peor correlacion (PCC) alcanza 0,999962 en BFP8 y 0,999963 en BFP4.
+La cuantizacion usa el formato de bloque flotante nativo de Tensix, no una rejilla entera: BFP8 aplica `bfloat8_b` a las proyecciones de atencion y expertos enrutados, manteniendo en BF16 el router, las normalizaciones y los embeddings. La variante BFP4 añade GPTQ en los expertos enrutados con `bfloat4_b`, mientras que la atencion permanece en `bfloat8_b`. La evaluacion de fidelidad se realizo sobre 8.176 posiciones de WikiText-2 test y Wikipedia en coreano, y la concordancia de decisiones tipificadas sobre 20 prompts repartidos en cuatro esquemas de flujo de trabajo del proyecto original. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de decision estructurada: el modelo esta disenado para emitir decisiones tipadas (por ejemplo, opciones `true`/`false`) ante prompts de workflow.
-- Razonamiento y clasificacion de decisiones sobre esquemas predefinidos (los cuatro esquemas de workflow del modelo base).
-- Capacidad de mezcla de expertos con enrutamiento top-2, lo que reduce el coste computacional por token frente a un modelo denso equivalente.
-- Inferencia cuantizada en formatos de bloque propios de Tenstorrent Tensix (Wormhole y Blackhole).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
-- Capacidad multilingue limitada: el modelo esta etiquetado solo como ingles, aunque la evaluacion de cuantizacion incluye texto en coreano.
+- Generacion de texto autoregresiva en ingles.
+- Clasificacion y decision tipificada con salidas estructuradas (booleanos true/false, esquemas de flujo de trabajo), que segun el autor es el uso principal del modelo.
+- Razonamiento de tipo "decider" dentro de pipelines: las cuatro esquemas de flujo descritas en la model card indican orientacion a decisiones encadenadas.
+- Ejecucion en NPUs Tenstorrent Tensix (Wormhole, Blackhole) via TT-NN 0.83.0 y los kernels `tensix-kernels`.
+- Cuantizacion con dos niveles de fidelidad seleccionables (BFP8 frente a BFP4) con metrica KL publicada.
+- Desempaquetado a BF16 mediante `tensix-bfp-gptq` para inspeccion o comparacion con `transformers`.
+- No se documentan capacidades de codigo, matematicas, vision, audio, tool calling, funcionamiento agentico ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Decisiones binarias automatizadas en pipelines de negocio: el modelo responde a prompts con opciones `true`/`false` (por ejemplo, "Should we refund?"), lo que permite integrarlo como clasificador de decision en flujos de aprobacion o triaje.
-- Enrutamiento de solicitudes en atencion al cliente: dado un esquema de workflow, el modelo elige la accion o el departamento adecuado con una concordancia de 20/20 frente a BF16 en las pruebas publicadas.
-- Clasificacion de tickets y solicitudes internas: su formato de prompt con opciones tipadas permite convertirlo en un componente de decision dentro de un sistema mayor, con bajo consumo energetico (0,055-0,056 J/token).
-- Inferencia en el borde o en entornos con restriccion termica: con 40-41 W sostenidos en un chip Blackhole p300c y 660-740 tok/s de decodificacion, es adecuado para despliegues donde el consumo importa.
-- Servicio de generacion de texto en ingles de baja latencia: la variante BFP8 ofrece la mayor fidelidad de decision (KL 0,0073) y la BFP4 reduce el espacio a 0,906 GB con un KL de 0,0244.
-- Evaluacion y prototipado en hardware Tenstorrent: sirve como referencia para validar la pila `tensix-runner` y `tensix-kernels` antes de desplegar modelos mayores.
-- Desempaquetado a BF16 para uso en `transformers`: la herramienta `tensix-bfp-gptq` permite recuperar los pesos en BF16 para ejecutar el modelo fuera de hardware Tensix.
+- Triage de soporte con salida booleana: la model card muestra exactamente el patron de prompt "### User: Should we refund? Options: true/false ### Assistant:", de modo que el modelo puede usarse como clasificador de decisiones binarias en buzon de reclamaciones, con prompt fijo y salida controlada.
+- Enrutado de flujos de trabajo: el autor evaluo concordancia de decision sobre cuatro esquemas de flujo, lo que encaja con un modelo que decide el siguiente paso de un pipeline empresarial (aprobar, escalar, rechazar) en lugar de generar texto libre.
+- Despliegues energéticamente restringidos en borde: con 0,055 J/token en BFP8 y 40,5 W medidos en una Blackhole p300c, el modelo es adecuado para inferencia donde el presupuesto de potencia sea la restriccion principal, no la latencia.
+- Evaluacion de silicio alternativo en I+D: el paquete incluye runner, kernels, metricas de PCC por capa (minimo 0,999962–0,999963) y comparativas greedy frente a `transformers`, lo que lo convierte en un banco de pruebas reproducible para investigar viabilidad de NPUs Tenstorrent.
+- Prototipado offline con huella reducida: la variante BFP4 ocupa 0,906 GB empaquetada, adecuada para embedded o cajas de inferencia con almacenamiento limitado donde la deriva probabilistica (KL 0,0244) es aceptable.
+- Clasificacion masiva en lote en ingles: con un contexto corto (no documentado) y un modelo de 12 capas MoE, el coste por token es pequeno; sirve para anotar grandes volumenes de textos con etiquetas booleanas o categoricas.
+- Investigacion sobre cuantizacion de bloques flotantes: el repositorio isolado permite reproducir la relacion entre bits por bloque y fidelidad KL, util para comparar BFP8/BFP4 con esquemas como INT8 o NF4.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c con limite de placa de 180 W, batch 1, decodificacion trazada simple, `tensix-runner` `13a8df9` con `tensix-kernels` `2dae43e` sobre TT-NN 0.83.0):
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos publicados son de fidelidad y rendimiento en hardware Tenstorrent.
 
-| Carpeta | Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | tg sostenido (tok/s) | Potencia (W) | Energia (J/tok) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `bfp8-packed/` | 1 | 8.345,09 | 662,56 | 579,51 | 736,76 | 40,5 | 0,055 |
-| `bfp4-packed/` | 1 | 8.554,41 | 667,32 | 560,48 | 742,06 | 41,4 | 0,056 |
+| Metrica | BFP8 (`bfp8-packed/`) | BFP4 (`bfp4-packed/`) |
+|---|---|---|
+| Tamano empaquetado (GB) | 1,208 | 0,906 |
+| KL media frente a BF16 | 0,0073 | 0,0244 |
+| Concordancia de decision tipificada | 20/20 | 20/20 |
+| Prefill pp512 (tok/s, 1 chip) | 8.345,09 | 8.554,41 |
+| Decode tg128 (tok/s) | 662,56 | 667,32 |
+| Decode d4096 (tok/s) | 579,51 | 560,48 |
+| Decode sostenido (tok/s) | 736,76 | 742,06 |
+| Potencia (W) | 40,5 | 41,4 |
+| Energia (J/token) | 0,055 | 0,056 |
+| Greedy-32 frente a `transformers` | 28+2/32, PCC minimo por capa 0,999962 | 32/32, PCC minimo por capa 0,999963 |
 
-Metricas de fidelidad de la cuantizacion:
-
-| Carpeta | Tamano empaquetado (GB) | KL medio a BF16 | Acuerdo en decisiones tipadas |
-|---|---:|---:|---:|
-| `bfp8-packed/` | 1,208 | 0,0073 | 20/20 |
-| `bfp4-packed/` | 0,906 | 0,0244 | 20/20 |
-
-La comparacion greedy-32 frente a `transformers` da 28+2/32 en BFP8 (PCC minimo por capa de 0,999962) y 32/32 en BFP4 (PCC minimo por capa de 0,999963). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Condiciones de medida: Blackhole p300c con limite de placa de 180 W, batch 1, decode trazado simple, `tensix-runner` de 2026-12-20 con `tensix-kernels` de 2026-12-17 sobre TT-NN 0.83.0.
 
 ## Requisitos de hardware
 
-- VRAM/espacio de pesos: 1,208 GB empaquetado en BFP8 y 0,906 GB en BFP4; el repositorio completo ocupa 2,1 GB.
-- Hardware objetivo: NPU Tensix de Tenstorrent (Wormhole y Blackhole). Los benchmarks publicados se han ejecutado en un unico chip Blackhole p300c con limite de placa de 180 W.
-- No esta pensado para GPU convencionales (A100, H100, RTX 4090) en su formato empaquetado; para ejecutarlo en GPU o CPU es necesario desempaquetar a BF16 con `tensix-bfp-gptq` y usar una pila estandar como `transformers`.
-- Opciones de despliegue: `tensix-runner` (con `tensix-kernels`) sobre TT-NN 0.83.0 para hardware Tensix; `transformers` tras el desempaquetado a BF16.
-- Latencia y throughput: prefill pp512 de 8.345-8.554 tok/s, decodificacion tg128 de 662-667 tok/s, decodificacion d4096 de 560-580 tok/s y tg sostenido de 737-742 tok/s, con 0,055-0,056 J/token.
-- No se dispone de datos de VRAM para ejecucion en GPU tras desempaquetar a BF16.
+- Hardware objetivo: NPUs Tenstorrent Tensix, familias Wormhole y Blackhole. No hay pesos para CUDA/ROCm ni para CPU en formato estandar.
+- Memoria: no se publica VRAM equivalente; en disco el paquete es de 2,1 GB, de los cuales 1,208 GB son BFP8 y 0,906 GB BFP4 empaquetados.
+- Medida de referencia publicada: 1 chip Blackhole p300c, placa limitada a 180 W, con throughputs de la tabla anterior.
+- No cabe en GPU de consumo en sense estricto, porque el formato de pesos es especifico de Tensix; para desplegar en RTX 4090 o similar habria que desempacar a BF16 con `tensix-bfp-gptq` o buscar el modelo base en Hugging Face.
+- Opciones de despliegue documentadas: `tensix-runner` (repositorio de Xylolabs) con `tensix-kernels` y TT-NN 0.83.0; desempacado a BF16 con `python -m tensix_bfp.packed unpack` para inspeccion o ejecucion en otro stack.
+- Latencia y throughput: prefill de aproximadamente 8,3k–8,6k tok/s, decode de aproximadamente 660–740 tok/s a batch 1 en una sola Blackhole p300c.
+- No se documentan cifras para Wormhole ni para configuraciones multi-chip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Metrica publicada | Licencia | Despliegue objetivo |
 |---|---|---|---|---|---|
-| Speed-2-Decider-Pro-Tenstorrent-Tensix (BFP8/BFP4) | no disponible (MoE 12 capas, 32 expertos, top-2) | no disponible | KL 0,0073/0,0244 a BF16; 662-742 tok/s en Blackhole | Apache 2.0 | Hugging Face (Xylolabs) |
-| sKT-Ai-Labs/Speed-2-Decider-Pro (modelo base) | no disponible | no disponible | referencia BF16 | Apache 2.0 | Hugging Face (sKT-Ai-Labs) |
-| Mixtral estandar (referencia de arquitectura) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| Speed-2-Decider-Pro-Tenstorrent-Tensix (BFP8/BFP4) | 12 capas, 32 expertos, top-2 (total no disponible) | no disponible | KL 0,0073 / 0,0244; 742 tok/s sostenidos en 1 chip Blackhole | Apache 2.0 | NPUs Tenstorrent (TT-NN, `tensix-runner`) |
+| sKT-Ai-Labs/Speed-2-Decider-Pro (modelo base) | igual que el cuantizado | no disponible | referencia BF16 frente a la que se mide la KL | Apache 2.0 | `transformers` (BF16) |
+| Xylolabs/Speed-2-Decider-Pro Tenstorrent Wormhole (si existiese) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MixtralForCausalLM de referencia (clase arquitectonica) | 12 capas, 32 expertos, top-2 | no disponible | no aplica (es la implementacion de referencia usada) | Apache 2.0 | GPU CPU con `transformers` |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas cuantizadas para Tensix de otros autores.
+No se documentan en la informacion disponible modelos directamente comparables publicados por el mismo autor con resultados de throughput o KL equivalentes. La comparativa natural es entre BFP8 y BFP4 dentro del propio repositorio y con el modelo base BF16.
 
 ## Limitaciones y advertencias
 
-- El modelo esta etiquetado solo para ingles; su uso en otros idiomas no esta garantizado, aunque la evaluacion de cuantizacion incluya texto en coreano.
-- La variante BFP4 introduce una deriva de probabilidad mayor (KL 0,0244 frente a 0,0073 en BFP8); para tareas sensibles a la fidelidad de decision se recomienda BFP8.
-- No hay informacion publicada sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad del modelo base.
-- La longitud de contexto no esta documentada; los benchmarks solo cubren hasta 4.096 tokens en decodificacion.
-- El formato empaquetado solo es utilizable en hardware Tensix; fuera de ese hardware requiere desempaquetado a BF16 y una pila de inferencia estandar.
-- La licencia Apache 2.0 permite uso comercial, pero el proyecto es una iniciativa comunitaria independiente y no cuenta con el respaldo de Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- El modelo esta orientado a decisiones estructuradas y generacion de texto; no se documentan capacidades de tool calling, agentes, vision ni audio.
+- Cobertura idiomatica: solo se declara ingles (`language: en`), pese a que parte de la evaluacion de KL se hizo sobre Wikipedia en coreano; no hay declaracion de soporte multilingue.
+- Tarea acotada: el patron de prompt de la model card y las esquemas de decision sugieren un modelo especializado en decisiones tipificadas, no un modelo de razonamiento general; los benchmarks de MMLU, codigo o matematicas no estan publicados, por lo que no hay evidencia de rendimiento en esas areas.
+- Longitud de contexto no documentada: no se puede asumir un contexto largo; las metricas de decode d4096 miden posiciones, no afirman que el contexto efectivo del modelo sea de 4096 tokens.
+- Riesgo de alucinacion: los modelos cuantizados a 4 bits (BFP4) presentan una deriva probabilistica mayor (KL 0,0244 frente a 0,0073 en BFP8); para decisiones criticas conviene usar BFP8 o, si se requiere fidelidad exacta, el BF16 original.
+- Dependencia de hardware especifico: la ejecucion eficiente requiere NPUs Tenstorrent y versiones concretas del stack (TT-NN 0.83.0, snapshots de `tensix-runner` y `tensix-kernels` fechados en diciembre de 2026); cualquier cambio de version puede alterar los resultados.
+- Compatibilidad de prompts: la calidad depende de respetar el formato exacto de prompt ("### User: ... ### Assistant:") documentado en el repositorio; no hay funcionalidades de plantilla de chat publicadas.
+- Repositorio muy reciente y con 0 descargas y 0 likes al momento de la consulta, por lo que el soporte de la comunidad es nulo y la validacion independiente no existe.
+- Licencia Apache 2.0 compatible con uso comercial, con NOTICE de cambios obligatorio al distribuir; el autor declara que no esta afiliado a Tenstorrent y que las marcas Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- La variante BFP4 usa GPTQ en los expertos enrutados: si el calibrado (`calibration_params.json`) no refleja tu dominio, la perdida de fidelidad puede ser mayor que la reportada sobre WikiText-2.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/sKT-Ai-Labs/Speed-2-Decider-Pro
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/speed-2-decider-pro-tenstorrent-tensix/
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Metricas completas: BENCHMARKS.md en el repositorio del modelo
+- Runner de inferencia: https://github.com/XylolabsInc/tensix-runner
+- Kernels Tenstorrent: https://github.com/XylolabsInc/tensix-kernels
+- Herramienta de cuantizacion y desempaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/speed-2-decider-pro-tenstorrent-tensix/
+- Benchmarks detallados del repositorio: https://huggingface.co/Xylolabs/Speed-2-Decider-Pro-Tenstorrent-Tensix/blob/main/BENCHMARKS.md

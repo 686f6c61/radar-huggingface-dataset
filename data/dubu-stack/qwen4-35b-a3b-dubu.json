@@ -5,7 +5,7 @@
   "author": "dubu-stack",
   "url": "https://huggingface.co/dubu-stack/Qwen4-35B-A3B-DUBU",
   "created_at": "2026-12-19T05:15:16.000Z",
-  "updated_at": "2026-12-23T05:31:00.000Z",
+  "updated_at": "2026-12-24T06:47:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -17,7 +17,6 @@
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
-    "model-index",
     "eval-results",
     "region:us"
   ],
@@ -26,8 +25,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 40656240035,
-  "storage_human": "40.7 GB",
+  "storage_bytes": 99731382307,
+  "storage_human": "99.7 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [],
@@ -40,5 +39,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "DuBu - Liquipedia Dota 2 Wiki",
+      "url": "https://liquipedia.net/dota2/DuBu",
+      "snippet": "Kim \"DuBu\" Doo-young (born July 12, 1993) is a Korean/Canadian Coach who last worked for Blacklist International."
+    },
+    {
+      "title": "DuBu - YouTube",
+      "url": "https://www.youtube.com/@DubuDota",
+      "snippet": "Live Playlists Posts A Day in the Life of a Professional Dota2 Player | DuBu Dota2 356,930 views 4y ago"
+    },
+    {
+      "title": "home - dubu",
+      "url": "https://www.dubu.co/",
+      "snippet": "dubu Homepage: a database of your favorite KPOP idols, albums, songs, and credits."
+    },
+    {
+      "title": "DUBU - Self Photo Studio",
+      "url": "https://dubuphoto.fr/",
+      "snippet": "DUBU est né de notre passion pour la culture coréenne et l'envie de faire découvrir l'expérience des \"self-photo studios\" en France. …Read more"
+    },
+    {
+      "title": "Dubu Restaurant",
+      "url": "https://duburestaurant.com/",
+      "snippet": "Our name, \"Dubu,\" pays homage to the silken tofu that forms the soul of our signature soondubu jjigae - a bubbling, fiery stew that …Read more"
+    }
+  ]
 }

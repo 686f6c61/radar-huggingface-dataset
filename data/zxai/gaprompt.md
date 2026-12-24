@@ -2,95 +2,97 @@
 
 ## Resumen
 
-GAPrompt (Geometry-Aware Point Cloud Prompt) es un metodo de ajuste fino eficiente en parametros (parameter-efficient fine-tuning) para clasificacion de nubes de puntos 3D, propuesto por Zixiang Ai, Zichen Liu, Yuanhang Lei, Zhenyu Cui, Xu Zou y Jiahuan Zhou (Laboratorio OV3 de la Universidad de Pekin) y publicado en ICML 2025. No es un modelo generativo de lenguaje, sino un mecanismo de prompting visual que se acopla a backbones 3D preentrenados congelados (Point-MAE, ReCon y Point-FEMAE) para adaptarlos a tareas de clasificacion de objetos.
+GAPrompt (Geometry-Aware Point Cloud Prompt) es un metodo de ajuste fino eficiente en parametros (PEFT) para modelos de vision 3D que procesan nubes de puntos, desarrollado por el grupo PKU-OV3-LAB y presentado en ICML 2025. En lugar de entrenar todo el backbone, GAPrompt introduce un conjunto compartido de puntos aprendibles que aumenta cada forma, un desplazamiento condicionado por instancia que ajusta los puntos observados y un mecanismo de Prompt Propagation que traslada la geometria a la red congelada.
 
-La idea central es intervenir en la geometria en la etapa temprana de agrupacion de puntos: un conjunto compartido de puntos aprendibles aumenta cada forma, un desplazamiento condicionado por instancia ajusta los puntos observados y un mecanismo llamado Prompt Propagation transporta esa geometria hacia la red congelada. Con solo entre el 2,19 % y el 2,71 % de parametros entrenables, GAPrompt supera al ajuste fino completo en los benchmarks evaluados.
+El metodo se evalua sobre tres backbones de transformers de nubes de puntos (Point-MAE, ReCon y Point-FEMAE) en cuatro configuraciones de clasificacion cada uno, con 12 checkpoints ajustados publicados por los autores. Entrenando solo entre el 2,19 % y el 2,71 % de los parametros, GAPrompt supera al ajuste fino completo en precision global sobre PB_T50_RS y ModelNet40, lo que lo hace relevante para escenarios con recursos de entrenamiento limitados.
 
-Es relevante ahora porque demuestra que el prompting visual, habitual en vision 2D y en modelos de lenguaje, es trasladable a vision 3D con una ganancia de precision y un coste de entrenamiento muy reducido. El repositorio de Hugging Face es documental: no aloja binarios de pesos, que se distribuyen a traves del repositorio de GitHub del proyecto.
+La relevancia actual radica en que ofrece una alternativa ligera al ajuste completo de backbones 3D preentrenados, manteniendo o mejorando la precision en clasificacion de objetos. Esta ficha documenta la implementacion y el estado de publicacion; el repositorio de Hugging Face no aloja binarios de pesos, que se distribuyen desde el repositorio de codigo del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Prompting geometrico sobre backbones 3D preentrenados (Point-MAE, ReCon, Point-FEMAE) |
-| Parametros totales | No disponible (depende del backbone; GAPrompt anade un 2,19 %-2,71 % de parametros entrenables respecto al backbone completo) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre nubes de puntos) |
+| Arquitectura | Backbones de transformer para nubes de puntos (Point-MAE, ReCon, Point-FEMAE) con modulo GAPrompt de prompting geometrico |
+| Parametros totales | No disponible (depende del backbone; se reporta el porcentaje de parametros entrenables: 2,19 % a 2,71 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision 3D, no de lenguaje) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (etiqueta de idioma de la model card; la tarea es de vision 3D, no linguistica) |
+| Idiomas soportados | Ingles (etiqueta de idioma de la model card) |
 | Licencia | No disponible |
-| Formato de pesos | No disponible en el repositorio de Hugging Face; los checkpoints se publican en el repositorio de GitHub del proyecto |
+| Formato de pesos | No disponible; los checkpoints se descargan desde el repositorio de GitHub del proyecto, no desde este repositorio de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-GAPrompt es un metodo de adaptacion, no un backbone. Se construye sobre tres arquitecturas de vision 3D basadas en transformers de nubes de puntos (Point-MAE, ReCon y Point-FEMAE), que permanecen congeladas durante el ajuste. El metodo introduce tres componentes: un conjunto compartido de puntos aprendibles que se anade a cada nube de puntos de entrada, un desplazamiento condicionado por instancia que modifica los puntos observados, y Prompt Propagation, que propaga la geometria modificada a traves de la red congelada. El resultado es que la representacion geometrica se altera antes de la fase de agrupacion de puntos, en lugar de limitarse a anadir tokens en capas profundas.
+GAPrompt actua en la etapa temprana de agrupacion de puntos, antes del embedding. Un conjunto compartido de puntos aprendibles aumenta cada forma de entrada, un desplazamiento condicionado por instancia ajusta los puntos observados y el mecanismo de Prompt Propagation transfiere la geometria modificada a la red congelada. El backbone permanece congelado y solo se entrenan los componentes de prompting, lo que reduce los parametros entrenables al 2,19 % (Point-FEMAE) o al 2,71 % (Point-MAE) del backbone completo.
 
-El entrenamiento se realiza en tareas de clasificacion de objetos 3D. La model card indica que los autores publican 12 checkpoints ajustados por tarea, cuatro configuraciones de clasificacion por cada uno de los tres backbones. Los ficheros de preentrenamiento originales se usan para inicializar el entrenamiento y son independientes de estos modelos. No se detallan en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO (no aplicables a esta tarea). La model card menciona que la evaluacion del articulo de ICML cubre clasificacion de objetos, mientras que GSModel60, uCO3D80, el Keypoint Prompter especifico de instancia y los experimentos de segmentacion pertenecen a una extension de revista.
+Los experimentos del paper ICML evaluan clasificacion de objetos sobre los datasets PB_T50_RS y ModelNet40, sin voting en test. Los autores publican 12 checkpoints ajustados por tarea sobre Point-MAE, ReCon y Point-FEMAE, con cuatro configuraciones de clasificacion por backbone. Los archivos de preentrenamiento upstream inicializan el entrenamiento y son independientes de estos modelos. La extension a journal incluye GSModel60, uCO3D80, un Keypoint Prompter especifico de instancia y experimentos de segmentacion, que no forman parte del paper ICML. No se dispone de datos sobre numero de tokens, composicion del dataset de entrenamiento ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de objetos 3D a partir de nubes de puntos (Point Cloud Classification).
-- Ajuste fino eficiente en parametros: solo se entrenan entre el 2,19 % y el 2,71 % de los parametros del backbone.
-- Adaptacion de backbones 3D preentrenados congelados (Point-MAE, ReCon, Point-FEMAE) sin reentrenarlos.
-- Prompting visual geometrico: puntos aprendibles compartidos, desplazamiento condicionado por instancia y Prompt Propagation.
-- Evaluacion en los benchmarks PB_T50_RS y ModelNet40.
-- No dispone de generacion de texto, razonamiento linguistico, codigo, matematicas, vision 2D, tool calling, soporte de agentes ni capacidades multilingues.
+- Clasificacion de objetos en nubes de puntos 3D con ajuste fino eficiente en parametros.
+- Aumento geometrico de formas mediante puntos aprendibles compartidos.
+- Ajuste condicionado por instancia de los puntos observados.
+- Propagacion de geometria a traves de backbones congelados (Point-MAE, ReCon, Point-FEMAE).
+- Compatibilidad con backbones de transformers para nubes de puntos preentrenados.
+- Capacidades de segmentacion mencionadas solo en la extension de journal, no en el paper ICML.
+- No dispone de tool calling, function calling, soporte de agentes ni capacidades multilingues (es un modelo de vision 3D, no de lenguaje).
 
 ## Casos de uso
 
-- Clasificacion de objetos 3D en pipelines de vision por computador: integrar GAPrompt sobre un backbone preentrenado congelado para clasificar nubes de puntos de escaneos LiDAR o reconstrucciones RGB-D, reduciendo el coste de entrenamiento al 2-3 % de parametros ajustables.
-- Adaptacion rapida a nuevos dominios de nubes de puntos: cuando se dispone de un backbone 3D ya preentrenado y un conjunto etiquetado pequeno de una nueva categoria de objetos, GAPrompt permite adaptarlo sin reentrenar la red completa.
-- Investigacion en prompting visual 3D: servir como linea base reproducible para comparar tecnicas de parameter-efficient fine-tuning en vision 3D, con resultados publicados en PB_T50_RS y ModelNet40.
-- Prototipado en robotica y conduccion autonoma: clasificar objetos segmentados de escenas 3D con un modelo ajustado a bajo coste, siempre que la tarea se limite a clasificacion de formas.
-- Evaluacion comparativa de backbones 3D: los 12 checkpoints publicados permiten comparar Point-MAE, ReCon y Point-FEMAE bajo el mismo metodo de prompting en cuatro configuraciones de clasificacion.
-- Docencia y reproduccion cientifica: el repositorio de GitHub incluye configuraciones, logs y resultados en formato JSON legible por maquina para reproducir las cifras del articulo de ICML 2025.
+- Clasificacion de objetos 3D en produccion con presupuesto de entrenamiento reducido: al entrenar solo entre el 2,19 % y el 2,71 % de los parametros, se puede adaptar un backbone congelado a nuevas categorias con menos GPU y menos tiempo que el ajuste completo.
+- Reconocimiento de objetos en escaneos LiDAR o RGB-D: el modelo clasifica nubes de puntos de sensores 3D, util en robotica movil y vehiculos autonomos para identificar obstaculos y clases de objeto.
+- Inventario y catalogo de objetos en 3D: digitalizacion de piezas o productos mediante nubes de puntos y clasificacion automatica en categorias predefinidas con precision superior al ajuste completo en ModelNet40 (94,2 % frente a 93,2 % en Point-MAE).
+- Investigacion en PEFT para vision 3D: base reproducible para comparar metodos de prompting geometrico frente a ajuste completo usando los 12 checkpoints y los logs publicados.
+- Aumento de datos geometricos: los puntos aprendibles compartidos y el desplazamiento condicionado por instancia pueden generar variaciones geometricas controladas de formas para aumentar datasets de entrenamiento.
+- Prototipado rapido de pipelines de vision 3D: al no requerir reentrenar el backbone, se pueden evaluar multiples configuraciones de clasificacion (cuatro por backbone) en un mismo entorno de experimentacion.
 
 ## Benchmarks y rendimiento
 
-Resultados de precision global (%) sin test-time voting, segun la Tabla 1 de la model card. Las comparaciones deben hacerse dentro de cada backbone; el porcentaje de parametros entrenables usa el backbone completo como denominador.
+Datos de precision global (%) sin voting en test, extraidos de la model card. Las comparaciones deben hacerse dentro de un mismo backbone.
 
-| Backbone | Metodo | Entrenables (%) | PB_T50_RS | ModelNet40 |
+| Backbone | Metodo | Parametros entrenables (%) | PB_T50_RS | ModelNet40 |
 |---|---|---|---|---|
-| Point-MAE | Ajuste fino completo | 100 | 85,18 | 93,2 |
+| Point-MAE | Full fine-tuning | 100 | 85,18 | 93,2 |
 | Point-MAE | GAPrompt | 2,71 | 85,57 | 94,2 |
-| Point-FEMAE | Ajuste fino completo | 100 | 90,22 | 94,0 |
+| Point-FEMAE | Full fine-tuning | 100 | 90,22 | 94,0 |
 | Point-FEMAE | GAPrompt | 2,19 | 90,67 | 94,5 |
+
+No se han publicado en la informacion disponible resultados para el backbone ReCon ni para otros benchmarks distintos de PB_T50_RS y ModelNet40.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del backbone 3D subyacente (Point-MAE, ReCon o Point-FEMAE), cuyo tamano no se detalla.
-- GPU recomendadas: no disponible. Al tratarse de un metodo de ajuste fino sobre backbones 3D, se espera que el entrenamiento requiera GPUs con memoria suficiente para el backbone congelado y los gradientes de los prompts, pero no se especifican modelos concretos.
-- Cabe en GPU de consumo: no disponible; no se indica.
-- Opciones de despliegue: no disponible. El proyecto se distribuye como codigo PyTorch en GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible; depende del backbone (Point-MAE, ReCon o Point-FEMAE) y del tamano de la nube de puntos.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; al congelar el backbone y entrenar solo el 2,19 %-2,71 % de los parametros, el coste de entrenamiento es menor que el ajuste completo, pero no se especifican requisitos concretos.
+- Opciones de despliegue: no disponible; la libreria declarada es PyTorch y los checkpoints se distribuyen desde el repositorio de GitHub del proyecto.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar GAPrompt con el ajuste fino completo del mismo backbone. No se proporcionan datos de otros metodos de prompting 3D ni de modelos comparables externos.
+| Modelo | Parametros entrenables | PB_T50_RS | ModelNet40 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GAPrompt + Point-MAE | 2,71 % | 85,57 | 94,2 | No disponible | Checkpoints en GitHub del proyecto |
+| Full fine-tuning + Point-MAE | 100 % | 85,18 | 93,2 | No disponible | Backbone upstream |
+| GAPrompt + Point-FEMAE | 2,19 % | 90,67 | 94,5 | No disponible | Checkpoints en GitHub del proyecto |
+| Full fine-tuning + Point-FEMAE | 100 % | 90,22 | 94,0 | No disponible | Backbone upstream |
 
-| Metodo | Backbone | Entrenables (%) | PB_T50_RS | ModelNet40 |
-|---|---|---|---|---|
-| Ajuste fino completo | Point-MAE | 100 | 85,18 | 93,2 |
-| GAPrompt | Point-MAE | 2,71 | 85,57 | 94,2 |
-| Ajuste fino completo | Point-FEMAE | 100 | 90,22 | 94,0 |
-| GAPrompt | Point-FEMAE | 2,19 | 90,67 | 94,5 |
+La comparativa se limita al ajuste completo de los mismos backbones, que es la referencia del paper. No se dispone de datos de otros metodos PEFT de vision 3D en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face no aloja binarios de pesos; solo documenta la implementacion. Los checkpoints deben descargarse del repositorio de GitHub del proyecto.
-- La licencia no esta disponible en la informacion proporcionada, por lo que no puede confirmarse si el uso comercial esta permitido.
-- La evaluacion del articulo de ICML se limita a clasificacion de objetos; GSModel60, uCO3D80, el Keypoint Prompter especifico de instancia y los experimentos de segmentacion pertenecen a una extension de revista y no estan cubiertos por los resultados publicados aqui.
-- Los resultados se reportan sin test-time voting y solo son comparables dentro de cada backbone; no deben compararse entre backbones distintos.
-- No se detallan sesgos conocidos, riesgo de alucinacion (no aplica a una tarea de clasificacion), limitaciones de contexto ni caveats de produccion mas alla de los indicados.
-- El modelo esta etiquetado con idioma ingles, aunque la tarea es de vision 3D y no linguistica.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopcion muy limitada en Hugging Face.
+- El repositorio de Hugging Face no aloja binarios de pesos; los checkpoints deben descargarse desde el repositorio de GitHub del proyecto.
+- La licencia no esta indicada en la informacion disponible, por lo que el uso comercial no puede confirmarse sin consultar el repositorio de codigo.
+- Los resultados del paper ICML cubren solo clasificacion de objetos; segmentacion, GSModel60, uCO3D80 y el Keypoint Prompter pertenecen a una extension de journal no incluida en esta evaluacion.
+- No se dispone de datos sobre sesgos, riesgo de alucinacion ni robustez ante dominios fuera de PB_T50_RS y ModelNet40.
+- El modelo trabaja exclusivamente con nubes de puntos y no ofrece capacidades de lenguaje, tool calling ni agentes.
+- La comparativa entre backbones no es valida de forma directa; las cifras deben interpretarse dentro de cada backbone.
+- No se especifican requisitos de hardware ni opciones de cuantizacion, lo que limita la planificacion de despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zxAi/GAPrompt
-- Articulo ICML 2025 (PMLR): https://proceedings.mlr.press/v267/ai25a.html
+- Paper ICML 2025 (PMLR): https://proceedings.mlr.press/v267/ai25a.html
 - arXiv: https://arxiv.org/abs/2505.04119
-- Pagina del proyecto: https://pku-ov3-lab.github.io/ICML2025-GAPrompt/
+- Proyecto: https://azx030512.github.io/papers/gaprompt/
 - Codigo y checkpoints: https://github.com/PKU-OV3-LAB/ICML2025-GAPrompt
-- Resultados en JSON: https://github.com/PKU-OV3-LAB/ICML2025-GAPrompt/blob/main/docs/data/results.json
-- PDF del articulo: https://raw.githubusercontent.com/mlresearch/v267/main/assets/ai25a/ai25a.pdf
+- Resultados en formato legible por maquina: https://github.com/PKU-OV3-LAB/ICML2025-GAPrompt/blob/main/docs/data/results.json

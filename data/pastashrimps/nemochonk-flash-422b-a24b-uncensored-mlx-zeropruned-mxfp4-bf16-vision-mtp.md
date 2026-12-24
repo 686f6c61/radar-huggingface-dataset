@@ -2,87 +2,90 @@
 
 ## Resumen
 
-NemoChonk Flash 422B A24B Uncensored MLX ZeroPruned MXFP4 BF16 Vision MTP es un checkpoint derivado del modelo Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit, publicado por el usuario pastashrimps en formato MLX (Apple Silicon). Se trata de un modelo de mezcla de expertos (MoE) de gran escala con 422.000 millones de parametros totales y 24.000 millones activos, orientado a inferencia en hardware Apple con cuantizacion MXFP4 en los expertos y BF16 en embeddings, cabeza de salida, vision y capa de multi-token prediction (MTP).
+NemoChonk Flash 422B A24B Uncensored MLX ZeroPruned MXFP4 BF16 Vision MTP es una reconstruccion/repackaging experimental de un modelo de lenguaje Mixture-of-Experts de gran escala, publicado por el usuario pastashrimps sobre el checkpoint base no censurado de Xylolabs (derivado a su vez de la familia Mistral Large 5). El paquete redistribuye los pesos en formato MLX, con expertos enrutados cuantizados en MXFP4, embeddings y cabeza de salida restaurados a BF16, encoder de vision Pixtral en BF16 y una capa de borrador de multi-token prediction (MTP).
 
-El checkpoint se presenta como un archivo de reconstruccion reproducible: incluye receta, checksums, metadatos y un parche para el lector, de modo que el modelo completo (202,652 GB) se regenera localmente descargando los pesos publicos fijados. La innovacion principal es el "ZeroPruned": se eliminan canales de experto solo cuando todos sus 1.536 pesos salientes son exactamente cero, lo que reduce el modelo un 17,18% respecto al checkpoint MLX original sin perdida numerica verificada.
+Su relevancia practica no reside en un avance de arquitectura nuevo, sino en la tecnica de compresion "ZeroPruned": se eliminan solo las canales de experto cuyos 1.536 pesos salientes en `W2` son exactamente cero, sin calibracion ni umbrales. El autor reporta la eliminacion de 22.145.703 de 132.120.576 canales (16,76 %) y una reduccion del 17,18 % en el peso del modelo de lenguaje respecto al checkpoint MLX de Xylolabs, lo que acerca un MoE de esta escala a hardware Apple Silicon de gama alta con 128 GB o mas de memoria unificada.
 
-Es relevante porque demuestra tecnicas de poda exacta y empaquetado de escalas (P64) aplicables a MoE cuantizados en MXFP4, y porque anade vision (encoder Pixtral de 30 capas) y decodificacion especulativa mediante MTP, capacidades poco frecuentes en checkpoints MLX de este tamano.
+El repositorio ocupa 202,652 GB repartidos en 77 shards y requiere un parche de carga externo (ZeroPruned oMLX Patcher) para leer los expertos empaquetados con Trust Remote Code desactivado. Es una build experimental con 50 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mistral-large-5) con atencion lineal y completa, vision encoder Pixtral y capa MTP |
-| Parametros totales | 422B (indicado en el nombre; no se detalla desglose) |
-| Parametros activos | 24B (indicado en el nombre) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 en expertos enrutados y capa MTP; BF16 en embeddings, output head, vision y projector; escalas empaquetadas con P64 |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (other) |
-| Formato de pesos | safetensors (MLX), 77 shards; tamano total 202,652 GB |
+| Arquitectura | Transformer Mixture-of-Experts con atencion completa y lineal (40 capas lineales y 12 de atencion completa), encoder de vision Pixtral de 30 capas y capa MTP |
+| Parametros totales | 422B segun el nombre del modelo (recuento de parametros no verificado; no se infieren tamanos de pesos a partir de el) |
+| Parametros activos | 24B segun el nombre del modelo (no verificado); cada capa enrutada selecciona 10 expertos de 512 por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MXFP4 para los 36 bancos de expertos enrutados (512 expertos cada uno), la capa MTP y sus escalas; BF16 para embeddings, cabeza de salida, encoder de vision y proyector; escalas de experto empaquetadas en formato P64 con diferencias de 2 bits |
+| Idiomas soportados | No disponibles |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `license: other` en Hugging Face) |
+| Formato de pesos | MLX safetensors (77 shards, 2.700 tensores), con tokenizer, procesador de vision y capa MTP incluidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE de tipo mistral-large-5 con 40 capas de atencion lineal y 12 de atencion completa, 36 bancos de 512 expertos enrutados (se seleccionan 10 por token) y expertos compartidos. Los expertos enrutados estan cuantizados en MXFP4 (grupos de 32 canales), mientras que embeddings de token (262.144 x 5.632), output head (proyeccion separada a 262.144 puntuaciones), encoder de vision (30 capas Pixtral con parches de 14x14, 272 tensores BF16) y projector (4 tensores BF16) se mantienen en BF16. La capa MTP es una unica capa con 512 expertos MXFP4 de ancho completo (40 tensores con escalas).
+El modelo sigue el esquema de Mistral Large 5: un MoE con 36 capas de expertos enrutados, cada una con 512 expertos y 7.168 canales ocultos por experto, de los que se activan 10 por token. El bloque de lenguaje combina 40 capas de atencion lineal con 12 capas de atencion completa. La pila visual es un encoder Pixtral de 30 capas con parches de 14 x 14 pixeles en BF16, acoplado mediante un proyector de cuatro tensores BF16 que mapea caracteristicas de imagen al espacio del modelo de lenguaje. Se incluye ademas una capa de borrador MTP con 512 expertos MXFP4 de ancho completo (40 tensores propios mas escalas) para decodificacion especulativa: el modelo base de Xylolabs verifica los tokens propuestos por la capa de borrador.
 
-El checkpoint aplica poda exacta de canales: se elimina un canal de experto solo si los 1.536 pesos de su columna W2 son cero, retirando tambien la fila correspondiente de W1 (3.072 pesos por canal). Se eliminaron 22.145.703 de 132.120.576 canales (16,76%), omitiendo 68,03 mil millones de entradas antes de padding. Las escalas se recomprimen con P64 (bloques de 64 exponentes: minimo mas diferencias de 2 bits si el rango es <= 3; 98,02% de bloques caben en 20 bytes). La verificacion bit a bit frente al original en M5 Ultra reporto 0 diferencias en 73.800 evaluaciones de expertos individuales y en cinco casos de modelo completo. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni procesos de RLHF/DPO.
+No hay informacion sobre el proceso de entrenamiento original (datos, numero de tokens, composicion del dataset, RLHF/DPO) en la documentacion disponible. La innovacion de esta build es de compresion posterior: el autor inspecciona las 7.168 canales ocultas de cada experto y elimina una canal solo si los 1.536 pesos salientes de su columna `W2` son exactamente cero, en cuyo caso elimina tambien la fila correspondiente de `W1` (3.072 pesos por canal). No usa conjunto de calibracion ni umbrales. Los 109.974.873 canales supervivientes se conservan en orden y se registra su posicion original en un mapa de bits; cada experto se rellena a un multiplo de 8 canales, con 41.375 huecos extra en todo el modelo. Las escalas se almacenan en P64: por cada bloque de 64 exponentes se guardan el minimo y diferencias de 2 bits si el rango es como maximo 3, con cabecera de 4 bytes; el 98,02 % de los bloques ocupa 20 bytes y el resto 68, sin perdida de precision. Los bancos de expertos pasan de 215,621 GB a 172,806 GB, y la restauracion de embeddings BF16 (matriz de 262.144 tokens x 5.632 caracteristicas) y cabeza de salida BF16 anade 2,768 GB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un MoE de gran escala (422B totales, 24B activos).
-- Capacidad de vision: encoder Pixtral de 30 capas con parches de 14x14 y projector BF16 hacia el modelo de lenguaje.
-- Decodificacion especulativa mediante capa MTP (multi-token prediction) para acelerar la generacion.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Variante "uncensored": edicion upstream que elimina filtros de rechazo, sin garantia de comportamiento concreto.
-- Modo de razonamiento explicito: no disponible.
+- Generacion de texto en modo autoregresivo, con decodificacion especulativa acelerada por la capa MTP incluida en el repositorio.
+- Comprension de imagenes mediante el encoder Pixtral y el proyector BF16 (entrada de vision de parches 14 x 14).
+- Razonamiento multi-paso y conversacion multi-turno; el contexto maximo no esta documentado.
+- Capacidades multilingues: no documentadas en la model card, por lo que no pueden confirmarse.
+- Variante "uncensored": el autor aclara que el adjetivo describe la edicion upstream y no garantiza ningun comportamiento concreto de respuesta.
+- Soporte de tool calling, function calling y uso en agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon de alta gama: el formato MLX y la cuantizacion MXFP4 permiten ejecutar un MoE de 422B en equipos con memoria unificada amplia (M5 Ultra y similares), algo inviable en BF16 completo.
-- Asistentes multimodales con imagenes: el encoder Pixtral y el projector BF16 permiten tareas de descripcion, extraccion de informacion de documentos o analisis visual integradas en el mismo modelo de lenguaje.
-- Generacion acelerada con decodificacion especulativa: la capa MTP propone tokens que el modelo principal verifica, reduciendo latencia en generacion autoregresiva.
-- Investigacion en poda y cuantizacion de MoE: el paquete de reconstruccion reproducible (receta, checksums, parche de lector) sirve como referencia para experimentos de poda exacta de canales y empaquetado P64 de escalas.
-- Despliegue de modelos sin filtros de contenido en entornos controlados: la variante uncensored es adecuada para investigacion de seguridad, red teaming o generacion creativa sin restricciones, con las advertencias legales correspondientes.
-- Evaluacion comparativa de tecnicas de compresion: permite medir el impacto de la poda ZeroPruned y del empaquetado P64 frente al checkpoint original en tareas de lenguaje y vision.
+- Investigacion sobre compresion de MoE: el repositorio y los mapas de posicion permiten estudiar cuantas canales son exactamente nulas en un modelo de 36 bancos x 512 expertos y como cambia la distribucion entre capas (layer 9 con 75,65 % de canales eliminadas frente a layer 42 con 0,032 %).
+- Prototipado local en Apple Silicon: la build MLX reduce el peso del modelo de lenguaje a 193,094 GB, encajando en estaciones con M5 Ultra y 128 GB o mas de memoria unificada donde el checkpoint original de 233,140 GB no cabria.
+- Decodificacion especulativa experimental: la capa MTP de un solo estrato con 512 expertos permite medir ganancias de throughput cuando el modelo verificador coincide con la familia base.
+- Integracion multimodal en pipelines internos: el encoder Pixtral BF16 con parches de 14 x 14 permite procesar documentos escaneados o capturas junto con texto en el mismo grafo.
+- Reproduccion y auditoria de cuantizacion: las comprobaciones SHA256SUMS y la verificacion capa a capa frente al checkpoint de Xylolabs en un M5 Ultra sirven como caso de estudio metodologico para validar conversiones de precision.
+- Desarrollo de parches de carga: el ZeroPruned oMLX Patcher necesario para leer los expertos empaquetados es un ejemplo practico de adaptacion de cargadores MLX con Trust Remote Code desactivado.
+- Evaluacion de riesgo de modelos "uncensored": el checkpoint derivado de Xylolabs permite a equipos de seguridad medir comportamientos no filtrados en un MoE de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica verificacion reportada es de equivalencia numerica: 0 diferencias en 73.800 evaluaciones de expertos individuales y en cinco casos de modelo completo (texto corto, codigo, prompts de 204 y 205 tokens y prompt de 512 tokens) frente al modelo Xylolabs original en M5 Ultra.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe una verificacion capa a capa en un M5 Ultra comparando la primera build ZeroPruned con el modelo original de Xylolabs usando los mismos tokens, pero no se incluido cifras de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el checkpoint completo ocupa 202,652 GB en disco; la inferencia requiere memoria unificada equivalente o superior, con margen para activaciones y cache KV.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia (M5 Ultra, segun la verificacion del autor); no se indican GPUs NVIDIA compatibles con MLX.
-- Cabe en consumer GPU: no, un modelo de 202 GB no cabe en GPUs de consumo convencionales (RTX 4090 de 24 GB, etc.).
-- Opciones de despliegue: MLX (libreria mlx) y el runtime oMLX con el parche incluido; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM o memoria unificada: el repositorio completo ocupa 202,652 GB en disco. El autor indica que los pesos de lenguaje suman 193,094 GB y que vision, MTP, cabeceras y archivos auxiliares anaden 9,558 GB.
+- Backend: exclusivamente MLX (etiqueta `mlx` y libreria `mlx` en Hugging Face), orientado a hardware Apple Silicon; en la model card se cita una comprobacion en M5 Ultra.
+- GPUs recomendas: no disponible para backend CUDA/NVIDIA; las builds MLX no se ejecutan en A100, H100 ni RTX 4090 sin reconversion previa.
+- Encaje en GPU de consumo: no cabe en GPU convencionales de 24 GB (RTX 4090) ni en 48 GB; requiere Apple Silicon de gama alta con al menos 256 GB de memoria unificada para cargar el paquete completo, o tan solo el bloque de lenguaje si se omite vision y MTP.
+- Opciones de despliegue: oMLX con el ZeroPruned oMLX Patcher v1.0.0 obligatorio para leer los expertos empaquetados. No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Backend / disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk Flash 422B A24B ZeroPruned (este) | 422B totales / 24B activos | no disponible | MLX safetensors, MXFP4 + BF16 | mistral-5-ecosystem-open-weight-license | Hugging Face (0 descargas) |
-| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit | 422B / 24B | no disponible | MLX 4-bit | no disponible | Hugging Face (modelo base) |
-| Mistral Large (familia mistral-large-5) | no disponible | no disponible | safetensors | licencia Mistral | Hugging Face |
+| NemoChonk Flash 422B A24B ZeroPruned (este) | 422B / 24B activos (no verificado) | No disponible | MXFP4 expertos, BF16 resto | mistral-5-ecosystem-open-weight-license | MLX, 202,652 GB, requere patcher externo |
+| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit | 422B / 24B activos en nombre | No disponible | 4-bit | No disponible | MLX, checkpoint base de este build |
+| Mistral Large 5 (familia original) | No disponible en la informacion | No disponible | No disponible | Licencia de la familia Mistral | No disponible |
 
-No se dispone de datos de rendimiento comparativo ni de otros checkpoints MLX equivalentes en la informacion proporcionada.
+Los datos de contexto, rendimiento y disponibilidad de las alternativas no aparecen en la informacion proporcionada, por lo que la comparativa se limita a identidad y formato. La diferencia cuantificable mas relevante es que esta build reduce el peso de lenguaje un 17,18 % respecto al checkpoint MLX de Xylolabs, a costa de incrementar 2,768 GB en embeddings y cabeza de salida al volver a BF16.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; la variante "uncensored" elimina filtros de rechazo, lo que aumenta el riesgo de contenido inapropiado o danino.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; es un riesgo inherente a modelos de lenguaje de gran escala.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan declarados.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license ("other") impone condiciones que deben revisarse en LICENSE.md antes de uso comercial.
-- Caveat de produccion: el checkpoint es un archivo de reconstruccion que requiere ejecutar el comando de restauracion para descargar los pesos fijados y reconstruir el modelo localmente; no es un paquete de pesos listo para usar.
-- Requiere hardware Apple Silicon con memoria unificada muy amplia (202 GB en disco), lo que limita su despliegue a equipos de gama alta.
-- La poda ZeroPruned y el empaquetado P64 requieren el parche de lector incluido; sin el, el modelo no se carga correctamente en MLX estandar.
-- "Uncensored" describe la edicion upstream y no garantiza ningun comportamiento concreto.
+- La cuantizacion MXFP4 aplica solo a los expertos enrutados; embeddings, cabeza de salida, vision y proyector quedan en BF16, con el coste de memoria que implica (casi 6 GB solo entre embeddings y output head).
+- La build requiere el ZeroPruned oMLX Patcher externo y no funciona con cargadores MLX estandar ni con Trust Remote Code activado sin adaptaciones.
+- El recuento de parametros del nombre (422B totales, 24B activos) no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- La etiqueta "uncensored" no garantiza ningun comportamiento: el propio autor indica que describe la edicion upstream. Existe riesgo de respuestas inapropiadas en produccion.
+- No hay datos de benchmarks, longitud de contexto, idiomas soportados ni proceso de entrenamiento, lo que impide evaluar calidad y seguridad de forma objetiva.
+- La licencia mistral-5-ecosystem-open-weight-license y la etiqueta `license: other` imponen condiciones que deben revisarse en LICENSE.md antes de cualquier uso comercial; no se detallan en la informacion disponible.
+- El modelo esta orientado exclusivamente a MLX y Apple Silicon; no hay ruta documentada para CUDA ni para servidores de inferencia habituales.
+- Las dimensiones del repositorio (202,652 GB) y la presencia de 77 shards hacen que la descarga y la integridad de archivos requieran verificacion con SHA256SUMS.
+- Riesgo de alucinacion no cuantificado: no se ha publicado ninguna evaluacion al respecto.
+- La capa MTP solo es valida si el verificador pertenece a la misma familia de modelos; su uso con otros modelos invalidaria la decodificacion especulativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pastashrimps/NemoChonk-Flash-422B-A24B-Uncensored-MLX-ZeroPruned-MXFP4-BF16-Vision-MTP
+- Modelo en Hugging Face: https://huggingface.co/pastashrimps/NemoChonk-Flash-422B-A24B-Uncensored-MLX-ZeroPruned-MXFP4-BF16-Vision-MTP
+- Comprobacion de integridad SHA256SUMS: https://huggingface.co/pastashrimps/NemoChonk-Flash-422B-A24B-Uncensored-MLX-ZeroPruned-MXFP4-BF16-Vision-MTP/blob/main/SHA256SUMS
 - Modelo base: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit
-- PR de referencia oMLX: https://github.com/jundot/omlx/pull/6626
-- Licencia: LICENSE.md (en el repositorio del modelo)
+- ZeroPruned oMLX Patcher v1.0.0: https://github.com/pastashrimps/ZeroPruned-oMLX-Patcher/releases/tag/v1.0.0
+- PR de oMLX #6626 (referencia tecnica citada por el autor): https://github.com/jundot/omlx/pull/6626

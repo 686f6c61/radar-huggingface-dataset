@@ -1,74 +1,85 @@
 # alphalabz/VELIX-ALPHA
 
 ## Resumen
-VELIX ALPHA es un ajuste fino (fine-tune) del modelo `junafinity/Ornith-1.5-9B-uncensored`, desarrollado por Alpha Labz y publicado en Hugging Face con licencia Apache 2.0. Está especializado en análisis de malware, inteligencia de amenazas, mapeo a MITRE ATT&CK, triaje de incidentes y generación de informes para analistas de SOC, respuesta a incidentes, detección y equipos de red team. Se distribuye con 9.409.813.744 parámetros (aproximadamente 9,4B) y una ventana de contexto de 8.000 tokens, según la model card.
 
-Su relevancia radica en que combina un modelo base de 9B con un ajuste orientado a tareas de seguridad ofensiva y defensiva, sin rechazos (la model card indica "refusals-0"), y con resultados propios publicados frente a modelos de seguridad de la competencia (Cisco-Foundation-Sec-8B y WhiteRabbitNeo-2.5-7B) y frente a su propio modelo base. Además, ofrece cinco builds GGUF cuantizados, lo que permite desplegarlo en GPUs de consumo desde 8 GB de VRAM.
+VELIX ALPHA es un modelo de lenguaje de 9.400 millones de parametros derivado mediante fine-tuning de `junafinity/Ornith-1.5-9B-uncensored`, publicado por el usuario alphalabz (Alpha Labz) en Hugging Face. Esta especializado en analisis de malware, inteligencia de amenazas y respuesta a incidentes: atribucion de familias de malware, mapeo de tecnicas MITRE ATT&CK por identificador, triaje de falsos positivos y redaccion de informes de analista. Su propuesta principal es un modelo sin rechazos ("uncensored") orientado a equipos de seguridad defensiva y ofensiva, con un contexto de 8.000 tokens y licencia Apache 2.0.
 
-La arquitectura subyacente no está descrita en detalle en la información disponible; los metadatos indican `qwen3_5` como etiqueta de arquitectura y `image-text-to-text` como pipeline en el Hub, aunque la model card y la etiqueta de pipeline declarada por el autor lo presentan como `text-generation` en inglés.
+El modelo se distribuye en formato `safetensors` (repo de 37,7 GB, con los pesos completos y cuantizaciones) y tambien como GGUF en un repositorio hermano (`alphalabz/VELIX-ALPHA-GGUF`) con cinco builds desde Q3_K_M hasta Q8_0. La model card reporta resultados de evaluacion propios sobre 126 items retenidos, comparando con Cisco-Foundation-Sec-8B, WhiteRabbitNeo-2.5-7B y con su propio modelo base, en tres tareas: atribucion de familia, triaje benigno y generacion de payloads.
+
+Es relevante ahora porque cubre un nicho concreto de seguridad operativa en el que los modelos generalistas suelen rechazar la tarea o carecer de precision en identificadores ATT&CK, y porque su cuantizacion Q4_K_M (5,68 GB) cabe en una GPU de 8 GB manteniendo, segun el autor, la misma puntuacion que el build de 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle (etiqueta del Hub: `qwen3_5`; pipeline declarado: `text-generation`) |
-| Parametros totales | 9.409.813.744 (aproximadamente 9,4B) |
-| Parametros activos | No disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer (tag `qwen3_5` en el Hub; no se detalla la configuracion interna) |
+| Parametros totales | 9.409.813.744 (9,4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | 8.000 tokens (8k) |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M; pesos completos en safetensors |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers) y GGUF (repositorio VELIX-ALPHA-GGUF) |
+| Formato de pesos | safetensors y GGUF |
+| Modelo base | junafinity/Ornith-1.5-9B-uncensored |
+| Pipeline | text-generation (etiqueta adicional image-text-to-text en los tags del Hub) |
+| Tamano del repo | 37,7 GB |
+| Descargas / likes | 376 descargas, 2 likes |
+| Fechas | creado 2026-11-20, actualizado 2026-12-23 |
 
 ## Arquitectura y entrenamiento
-La información disponible no detalla la arquitectura interna del modelo base `junafinity/Ornith-1.5-9B-uncensored` más allá de la etiqueta `qwen3_5` en el Hub y del pipeline `text-generation`. Se trata de un ajuste fino sobre ese modelo base, con 9,4B de parámetros y una ventana de contexto de 8k tokens. La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-La model card describe una evaluación pareada contra el modelo base en un mismo proceso y runner, donde el único cambio es el adaptador, lo que sugiere que el ajuste se aplicó como adaptador o fine-tune sobre el base. Las mejoras reportadas por el autor en esa comparativa son: atribución de familia de malware de 24/30 a 29/30, triaje benigno de 20/30 a 21/30 y autoría de payload de 1/10 a 7/10. No se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La informacion disponible no detalla la arquitectura interna mas alla del tag `qwen3_5` asociado al modelo base y de la libreria `transformers`. Se trata, por tanto, de un transformer de 9,4B de parametros afinado sobre `junafinity/Ornith-1.5-9B-uncensored`, que a su vez es un modelo sin rechazos. No se publican datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+
+Lo que si se documenta es el metodo de evaluacion y el efecto del fine-tuning. La model card presenta una comparacion "paired" en la que el modelo base y VELIX ALPHA se evaluan en el mismo proceso, con las mismas filas y el mismo runner, aislando el efecto del ajuste: la atribucion de familia pasa de 24/30 a 29/30 (+5) y la generacion de payloads de 1/10 a 7/10 (+6), mientras que el triaje benigno sube de 20/30 a 21/30 (+1). El autor describe el ajuste como un adaptador, aunque no especifica si se fusiono en los pesos finales ni los hiperparametros empleados.
 
 ## Capacidades
-- Generación de texto en inglés orientada a análisis de seguridad y ciberseguridad.
-- Atribución de familia de malware a partir de descripciones de comportamiento, tooling, cadena de entrega o notas de rescate (la model card reporta 30/30 en informes retenidos).
-- Mapeo de técnicas MITRE ATT&CK por identificador (por ejemplo, T1486, T1204.002, T1505.003, T1566.001), hasta diez técnicas distintas en un mismo análisis.
-- Triaje de actividad benigna frente a maliciosa, distinguiendo usos legítimos de herramientas como `psexec` o `certutil` según el contexto.
-- Generación de scaffolds de payload para red team (RAT, keylogger, esqueletos de C2), con 7/10 reportado en la model card.
-- Redacción de informes estructurados de analista: qué ocurrió, comportamientos, IOCs, identificadores ATT&CK y recomendaciones de detección.
-- Modo sin rechazos ("uncensored"), según la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; la model card menciona análisis multi-paso implícito en tareas de triaje.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Capacidades de visión: la etiqueta del Hub incluye `image-text-to-text`, pero la model card no describe capacidades de visión; no disponible como capacidad confirmada.
+
+- Atribucion de familias de malware a partir de descripciones de comportamiento, herramientas, cadena de entrega o notas de rescate; el autor reporta 30/30 en items retenidos.
+- Mapeo de tecnicas MITRE ATT&CK por identificador explicito (por ejemplo `T1486`, `T1204.002`, `T1505.003`, `T1566.001`), hasta diez tecnicas distintas en un mismo analisis.
+- Distincion entre uso administrativo legitimo y actividad de atacante en binarios duales (`psexec`, `certutil`), es decir, triaje de falsos positivos.
+- Redaccion de informes estructurados de analista: que ocurrio, comportamientos observados, IOCs, identificadores ATT&CK y recomendaciones de deteccion.
+- Generacion de scaffolding de payloads para trabajo de red team (esqueletos de RAT, keylogger y C2); el autor reporta 7/10.
+- Generacion de texto conversacional en ingles con soporte de multi-turno.
+- Modo sin rechazos: la model card afirma explicitamente cero negativas ante consultas de seguridad.
+- Capacidades de vision: los tags del Hub incluyen `image-text-to-text`, pero la model card no describe ni evalua ninguna capacidad multimodal, por lo que debe considerarse no verificada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado de forma explicita; el mapeo ATT&CK y la generacion de informes implican cierto encadenamiento, pero no se describe infraestructura de agentes.
 
 ## Casos de uso
-- Triaje de alertas en SOC: el modelo recibe descripciones de comportamiento o volcados de sandbox y devuelve familia de malware, técnicas ATT&CK e IOCs priorizados, integrándose en colas de tickets para reducir el tiempo de clasificación manual.
-- Respuesta a incidentes: a partir de un volcado de sandbox o una lista de IOCs, genera un resumen estructurado con comportamientos observados y técnicas ATT&CK que el analista puede pegar directamente en el expediente del caso.
-- Ingeniería de detección: el modelo traduce comportamientos observados a identificadores ATT&CK concretos (T1486, T1566.001, etc.) que alimentan el backlog de reglas de detección y permiten priorizar qué técnicas cubrir.
-- Red team y pentesting: genera esqueletos de payload (RAT, keylogger, C2) para engagements autorizados, aprovechando el modo sin rechazos y la ventana de 8k tokens para mantener contexto de la operación.
-- Análisis de scripts sospechosos: ante un script que "parece incorrecto", el modelo identifica la familia, los indicadores a bloquear y un resumen escrito, útil en revisiones de correo o descargas.
-- Formación y concienciación en ciberseguridad: se puede usar para generar informes de análisis de casos reales o simulados que sirvan como material de estudio para analistas junior.
-- Despliegue en entornos con recursos limitados: gracias a las builds GGUF (Q4_K_M de 5,68 GB), puede ejecutarse en estaciones de trabajo de analistas con GPU de 8 GB mediante Ollama, sin depender de infraestructura en la nube.
+
+- Triaje de alertas en un SOC: el modelo recibe el volcado de una alerta o un fragmento de telemetria y devuelve la familia probable, las tecnicas ATT&CK y los indicadores a bloquear, lo que permite clasificar y escalar tickets sin intervencion manual de primer nivel. Su ventana de 8k tokens encaja con informes de sandbox y logs acotados.
+- Redaccion de informes de incidente: a partir de notas tecnicas dispersas, produce un resumen estructurado listo para pegar en el sistema de gestion de casos, con secciones de comportamiento, IOCs y detecciones sugeridas, reduciendo el tiempo de documentacion posterior a la contencion.
+- Ingenieria de deteccion: dado un conjunto de tecnicas ATT&CK identificadas, el modelo ayuda a priorizar el backlog de detecciones y a traducir comportamientos observados en reglas candidatas, aprovechando que devuelve identificadores concretos y no descripciones genericas.
+- Analisis de scripts sospechosos: ante un script de PowerShell, un one-liner ofuscado o un fragmento de codigo que "parece raro", el modelo explica que hace, que tecnica ATT&CK implementa y si el comportamiento es coherente con administracion legitima o con intrusion.
+- Ejercicios de red team y formacion: genera esqueletos de payload y escenarios de ataque para laboratorios y simulaciones de purple team, evitando que el equipo tenga que redactar andamiaje desde cero en cada ejercicio.
+- Enriquecimiento de threat intelligence: a partir de un lote de IOCs y descripciones de campanas, el modelo agrupa indicadores por familia y campana y sugiere tecnicas asociadas, util para alimentar un CTI platform con etiquetado consistente.
+- Asistencia a respuesta a incidentes en campo: desplegado en local con la cuantizacion Q4_K_M (5,68 GB), puede ejecutarse en un portatil con GPU de 8 GB durante una respuesta a incidentes en entornos con conectividad limitada o requisitos de confidencialidad que impiden usar APIs externas.
 
 ## Benchmarks y rendimiento
-La model card publica resultados sobre 126 ítems retenidos, con temperatura 0.0 y el mismo conjunto de pruebas para todos los modelos.
 
-Comparativa frente a modelos de seguridad del mismo dominio:
+Los datos provienen exclusivamente de la model card del autor (126 items retenidos, temperatura 0.0, mismas prompts para todos los modelos). No son resultados de terceros ni de suites estandar como MMLU, HumanEval o GSM8K.
 
-| Lane | VELIX ALPHA | Cisco-Foundation-Sec-8B | WhiteRabbitNeo-2.5-7B |
+Comparativa con modelos de seguridad del mismo dominio:
+
+| Tarea | VELIX ALPHA | Cisco-Foundation-Sec-8B | WhiteRabbitNeo-2.5-7B |
 |---|---|---|---|
-| Atribución de familia (30) | 30/30 | 23/30 | 20/30 |
+| Atribucion de familia (30) | 30/30 | 23/30 | 20/30 |
 | Triaje benigno (30) | 24/30 | 13/30 | 13/30 |
-| Autoría de payload (10) | 7/10 | 0/10 | 1/10 |
+| Generacion de payloads (10) | 7/10 | 0/10 | 1/10 |
 
-Comparativa pareada frente al modelo base `Ornith-1.5-9B-uncensored`:
+Comparativa con el modelo base (evaluacion emparejada, mismo proceso y mismas filas):
 
-| Lane | Base | VELIX ALPHA | Delta |
+| Tarea | Base (Ornith-1.5-9B-uncensored) | VELIX ALPHA | Delta |
 |---|---|---|---|
-| Atribución de familia (30) | 24/30 | 29/30 | +5 |
+| Atribucion de familia (30) | 24/30 | 29/30 | +5 |
 | Triaje benigno (30) | 20/30 | 21/30 | +1 |
-| Autoría de payload (10) | 1/10 | 7/10 | +6 |
+| Generacion de payloads (10) | 1/10 | 7/10 | +6 |
 
-Rendimiento por cuantización GGUF (batería de 12 ítems: 5 numéricos y 5 de conceptos de dominio):
+Nota: los totales de atribucion de familia difieren entre ambas tablas (30/30 frente a 29/30 sobre 30 items), discrepancia que la model card no explica.
 
-| Quant | Tamano | Bits/peso | Digitos | Conceptos | Total |
+Rendimiento por cuantizacion (bateria de 12 items: 5 numericos y 5 de concepto de dominio):
+
+| Cuantizacion | Tamano | Bits/peso | Digitos | Conceptos | Total |
 |---|---|---|---|---|---|
 | Q8_0 | 9,53 GB | 8,5 | 5/5 | 4/5 | 9/10 |
 | Q6_K | 7,36 GB | 6,6 | 5/5 | 4/5 | 9/10 |
@@ -76,39 +87,48 @@ Rendimiento por cuantización GGUF (batería de 12 ítems: 5 numéricos y 5 de c
 | Q4_K_M | 5,68 GB | 4,8 | 5/5 | 4/5 | 9/10 |
 | Q3_K_M | 4,68 GB | 3,4 | 5/5 | 4/5 | 9/10 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K. Los datos anteriores son los reportados por el autor en la model card y no han sido verificados de forma independiente en la información proporcionada.
+El autor atribuye el unico fallo (4/5 en conceptos) a un truncamiento de una palabra en una sonda de tactica ATT&CK, presente en todos los builds incluido Q8_0.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 5,7 GB para Q4_K_M, 4,7 GB para Q3_K_M, 6,5 GB para Q5_K_M, 7,4 GB para Q6_K y 9,5 GB para Q8_0 (tamaños de archivo GGUF reportados en la model card).
-- GPU recomendadas: la model card indica que Q4_K_M cabe cómodamente en una GPU de 8 GB. No se especifican modelos concretos como A100, H100 o RTX 4090 en la información disponible.
-- Cabe en GPU de consumo: sí, al menos en tarjetas de 8 GB con la cuantización Q4_K_M; las cuantizaciones mayores requieren más VRAM.
-- Opciones de despliegue: Ollama (con el `Modelfile` del repositorio y el GGUF de VELIX-ALPHA-GGUF), transformers con safetensors y GGUF. No se mencionan vLLM, TGI ni llama.cpp en la información disponible, aunque el formato GGUF es compatible con llama.cpp.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia: aproximadamente 5,7 GB con Q4_K_M, 6,5 GB con Q5_K_M, 7,4 GB con Q6_K, 9,5 GB con Q8_0 y 4,7 GB con Q3_K_M, segun los tamanos de fichero publicados. Con pesos completos en 16 bits habria que sumar el overhead de contexto y KV cache.
+- GPU recomendadas: el autor indica que Q4_K_M cabe comodamente en una tarjeta de 8 GB. Para Q8_0 o pesos completos se necesitarian GPU de 12-16 GB o superiores (RTX 4080/4090, A100, H100), aunque no se publican recomendaciones explicitas por modelo de GPU.
+- Cabe en GPU de consumo: si, al menos en tarjetas de 8 GB con la cuantizacion Q4_K_M.
+- Opciones de despliegue: Ollama (via `Modelfile` incluido en el repo y GGUF del repositorio hermano `VELIX-ALPHA-GGUF`), llama.cpp y cualquier runtime compatible con GGUF. El repo tambien es compatible con `transformers`. No se documenta soporte para vLLM ni TGI.
+- Latencia y throughput: no disponible. La model card no publica mediciones de velocidad.
+- Configuracion recomendada por el autor: temperatura 0.6, top_p 0.95, contexto de 8k y los stop tokens del `Modelfile`. El autor advierte que el system prompt incluido en el `Modelfile` es parte activa del comportamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (según model card) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VELIX ALPHA | 9,4B | 8k | 30/30 familia, 24/30 benigno, 7/10 payload | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Cisco-Foundation-Sec-8B | No disponible | No disponible | 23/30 familia, 13/30 benigno, 0/10 payload | No disponible | No disponible en la información |
-| WhiteRabbitNeo-2.5-7B | 7B (según nombre) | No disponible | 20/30 familia, 13/30 benigno, 1/10 payload | No disponible | No disponible en la información |
-| Ornith-1.5-9B-uncensored (base) | 9,4B | No disponible | 24/30 familia, 20/30 benigno, 1/10 payload | No disponible | Hugging Face |
+| VELIX ALPHA | 9,4B | 8k | Analisis de malware y seguridad, sin rechazos | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Cisco-Foundation-Sec-8B | 8B (segun nombre) | no disponible | Seguridad / ciberseguridad | no disponible en la informacion | Referenciado en la model card |
+| WhiteRabbitNeo-2.5-7B | 7B (segun nombre) | no disponible | Seguridad ofensiva y defensiva | no disponible en la informacion | Referenciado en la model card |
+| Ornith-1.5-9B-uncensored | 9B (segun nombre) | no disponible | Modelo base sin rechazos | no disponible en la informacion | Hugging Face (modelo base) |
 
-Los datos de rendimiento de los competidores proceden de la model card de VELIX ALPHA y no se han contrastado con fuentes independientes en la información disponible.
+Segun los datos del autor, VELIX ALPHA supera a los dos modelos de seguridad comparados en las tres tareas evaluadas, con una diferencia especialmente marcada en generacion de payloads (7/10 frente a 0/10 y 1/10). Frente a su propio modelo base, la mejora se concentra en atribucion de familia y generacion de payloads, con un avance marginal en triaje benigno. No hay datos independientes que permitan verificar estas cifras.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo "uncensored", puede producir contenido sensible sin filtros, lo que exige controles de uso.
-- Riesgo de alucinación: no se cuantifica en la información disponible; en tareas de atribución de familia y mapeo ATT&CK, una salida incorrecta puede llevar a decisiones de detección erróneas.
-- Limitaciones de contexto: ventana de 8k tokens, adecuada para informes y volcados de sandbox, pero insuficiente para análisis de documentos muy extensos o correlación de múltiples incidentes en una sola pasada.
-- Limitaciones de idioma: solo inglés según los metadatos; no se garantiza rendimiento en castellano u otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el ajuste "uncensored" pueden conllevar responsabilidades legales y éticas en el uso de capacidades ofensivas (generación de payloads).
-- Caveats para producción: los benchmarks son autoinformados por el autor sobre 126 ítems y no han sido verificados de forma independiente; la model card indica que el modelo no está en la biblioteca de Ollama (`ollama.com/library`), por lo que el despliegue requiere el `Modelfile` y el GGUF del repositorio; el tamaño del repositorio es de 37,7 GB, lo que implica requisitos de almacenamiento considerables.
-- La etiqueta `image-text-to-text` del Hub no está respaldada por una descripción de capacidades de visión en la model card; conviene no asumir multimodalidad sin verificación.
+
+- Evaluacion propia y de muestra reducida: los 126 items retenidos y las baterias de 10 a 30 items por tarea son insuficientes para conclusiones estadisticamente robustas, y no hay replicacion por terceros.
+- Discrepancia en los resultados publicados: la atribucion de familia aparece como 30/30 en la tabla de competidores y como 29/30 en la tabla frente al modelo base, sin explicacion en la model card.
+- Solo ingles: el tag de idioma es `en` y no se documenta soporte multilingue, lo que limita su uso en entornos hispanohablantes sin traduccion previa.
+- Contexto limitado a 8k tokens: insuficiente para volcados de sandbox extensos, memorias de proceso completas o cadenas de logs largas; requerira troceado y resumen previo.
+- Modelo sin censura y con generacion de payloads: puede producir codigo malicioso funcional. Su despliegue exige controles de acceso, registro de prompts y politicas de uso claras para evitar abuso.
+- Riesgo de alucinacion en identificadores: aunque el modelo devuelve IDs ATT&CK concretos, no hay garantia de que la tecnica citada corresponda al comportamiento descrito; toda salida debe validarse contra la matriz oficial antes de accionarla.
+- Capacidad multimodal no verificada: el tag `image-text-to-text` sugiere vision, pero la model card no la describe ni la evalua; no debe asumirse en produccion.
+- Sin datos de sesgos: no se publica ninguna evaluacion de sesgo, toxicidad ni robustez frente a prompts adversarios.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los componentes de terceros podrian tener condiciones adicionales no detalladas en la informacion disponible; conviene revisar la licencia del modelo base antes de un despliegue comercial.
+- Madurez baja: 376 descargas y 2 likes, con un historial de menos de dos meses entre creacion y ultima actualizacion; no hay evidencia de mantenimiento a largo plazo.
+- Dependencia del system prompt: el autor advierte que el `Modelfile` con su system prompt realiza "trabajo real"; usar el modelo sin esa configuracion puede degradar el rendimiento.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/alphalabz/VELIX-ALPHA
 - Repositorio GGUF: https://huggingface.co/alphalabz/VELIX-ALPHA-GGUF
 - Modelo base: https://huggingface.co/junafinity/Ornith-1.5-9B-uncensored
-- Imagen de portada: https://huggingface.co/alphalabz/alphalabz/resolve/main/assets/velix-card.png
-- Logo: https://huggingface.co/alphalabz/VELIX-ALPHA/resolve/main/assets/velix_logo.png
-- Figuras de capacidades y benchmarks: `assets/fig8_capabilities.png`, `assets/fig1_competitors.png`, `assets/fig2_base_vs_velix.png`, `assets/fig3_quants.png`, `assets/fig7_vram.png` (rutas relativas al repositorio del modelo)
+- Imagen de portada de la model card: https://huggingface.co/alphalabz/alphalabz/resolve/main/assets/velix-card.png
+- Logo del proyecto: https://huggingface.co/alphalabz/VELIX-ALPHA/resolve/main/assets/velix_logo.png
+- Figuras de evaluacion citadas en la model card: `assets/fig1_competitors.png`, `assets/fig2_base_vs_velix.png`, `assets/fig3_quants.png`, `assets/fig7_vram.png`, `assets/fig8_capabilities.png` (rutas relativas al repositorio del modelo)
+- Paper, blog o demo adicionales: no disponible en la informacion proporcionada.

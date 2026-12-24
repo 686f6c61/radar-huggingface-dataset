@@ -5,7 +5,7 @@
   "author": "aidevgen",
   "url": "https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF",
   "created_at": "2026-12-15T12:55:45.000Z",
-  "updated_at": "2026-12-23T06:39:45.000Z",
+  "updated_at": "2026-12-24T05:49:33.000Z",
   "license": "aidevgen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 6723,
+  "downloads_30d": 7474,
   "trending_score": 0,
   "parameters": 1875743488,
   "parameters_human": "1.88B",

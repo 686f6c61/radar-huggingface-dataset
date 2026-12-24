@@ -2,114 +2,107 @@
 
 ## Resumen
 
-`xiain/medgemma2-e4b-slake-qlora` es un adaptador LoRA (entrenado con QLoRA en 4 bits NF4) sobre el modelo base `google/medgemma-2-E4B-it`, orientado a respuesta visual a preguntas (VQA) en el ambito medico. Lo publica el usuario `xiain` en Hugging Face y esta ajustado sobre el conjunto de datos SLAKE (Liu et al., ISBI 2021), que cubre imagenes radiologicas con preguntas y respuestas en ingles y chino.
+MedGemma 2 E4B x SLAKE QLoRA es un adaptador LoRA (QLoRA, cuantización 4-bit NF4) publicado por el usuario xiain sobre el modelo base google/medgemma-2-E4B-it de Google. Su propósito es el问答 visual médico bilingüe (inglés/chino) sobre el conjunto SLAKE, un benchmark de VQA médica con imágenes y preguntas de tipo abierto, cerrado (sí/no), posición, anormalidad, cantidad, órgano, modalidad y conocimiento (KG).
 
-El adaptador resuelve una tarea concreta: dado un estudio de imagen y una pregunta clinica, devolver una respuesta corta (si/no o abierta) en ingles o chino. Es relevante como ejemplo reproducible de ajuste eficiente en parametros sobre un modelo medico multimodal: se entreno en una unica GPU T4 con 9.835 ejemplos, 300 pasos de optimizador y una perdida final registrada de 0,1907, lo que lo hace accesible para investigadores con recursos limitados.
+El adaptador se entrenó en dos fases sobre GPUs Kaggle T4: una primera época con 9.835 ejemplos y una segunda época con 13.513 ejemplos que incluye 3.678 copias aumentadas con flip horizontal de los tipos de pregunta débiles (con intercambio de izquierda/derecha o 左/右 en pregunta y respuesta). El resultado reportado es del 85,34 % de precisión canónica sobre el conjunto de test completo de SLAKE (n = 2.094), frente al 81,52 % de la versión anterior.
 
-El repositorio pesa 0,2 GB y contiene solo los pesos del adaptador, no el modelo base. La licencia es "other" y el modelo base esta sujeto a los terminos de Health AI Developer Foundations de Google, por lo que es necesario aceptarlos y aportar un token de Hugging Face para cargarlo. El autor lo declara explicitamente como artefacto de investigacion y educacion, no validado para uso clinico.
+Es relevante ahora porque demuestra que un ajuste LoRA de bajo coste (r=16, alpha=32, presupuesto de 280 soft tokens de imagen, entrenamiento en T4) puede llevar a un modelo médico multimodal de 4B parámetros a un rendimiento competitivo en VQA médica bilingüe, aunque el propio autor lo declara como artefacto de investigación/educación no validado para uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer multimodal (base `google/medgemma-2-E4B-it`) |
-| Parametros totales | No disponible (el adaptador tiene r=16, alpha=32; el tamano del base es E4B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible; presupuesto de soft tokens de imagen de 280 |
-| Tipos de cuantizacion | QLoRA 4-bit NF4 en entrenamiento; inferencia evaluada en 4-bit NF4 |
-| Idiomas soportados | Ingles y chino (bilingue EN/ZH) |
-| Licencia | other (terminos de Health AI Developer Foundations del modelo base) |
-| Formato de pesos | safetensors (adaptador LoRA; repo de 0,2 GB) |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal (MedGemma 2 E4B); QLoRA 4-bit NF4, LoRA r=16, alpha=32 |
+| Parametros totales | No disponible (adaptador LoRA sobre base E4B; tamano de repo 0,3 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit NF4 (QLoRA); presupuesto de 280 soft tokens de imagen |
+| Idiomas soportados | Ingles y chino (bilingue EN/ZH segun la model card) |
+| Licencia | other (sujeta a los terminos Health AI Developer Foundations del modelo base) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `google/medgemma-2-E4B-it`, un modelo multimodal de Google disenado para tareas medicas. El ajuste se realizo con QLoRA en cuantizacion 4-bit NF4, con rango LoRA r=16 y alpha=32, un presupuesto de 280 soft tokens para la imagen, tamano de lote efectivo 16, tasa de aprendizaje 2e-4 con decaimiento coseno, una epoca sobre 9.835 ejemplos y 300 pasos de optimizador, todo en una sola GPU T4. La perdida final registrada fue 0,1907211184501648.
+Se trata de un adaptador LoRA de rango 16 y alpha 32 aplicado mediante QLoRA en 4-bit NF4 sobre google/medgemma-2-E4B-it, un modelo multimodal médico de 4B parámetros de Google. El entrenamiento se realizó en dos etapas sobre el dataset SLAKE (CC BY 4.0, Liu et al., ISBI 2021): la etapa 1 cubre 1 época sobre 9.835 ejemplos con learning rate 2e-4 y scheduler coseno; la etapa 2 continúa desde el adaptador de la etapa 1 durante una segunda época con lr 5e-5 coseno, LoRA dropout 0 y 13.513 ejemplos, que incluyen 3.678 copias aumentadas con flip horizontal de los tipos de pregunta débiles (todas las de Position y Abnormality, la mitad de KG), intercambiando Left/Right y 左/右 en pregunta y respuesta para alinear con la imagen volteada. La etapa 2 realizó 423 pasos de optimizador con pérdida de 0,170 a 0,138. Todo el entrenamiento se hizo en GPUs Kaggle T4.
 
-El conjunto de datos de ajuste es SLAKE (CC BY 4.0), un benchmark de VQA medica con imagenes radiologicas y preguntas en ingles y chino. No se dispone de informacion sobre otras tecnicas de entrenamiento (RLHF, DPO, decodificacion especulativa) ni sobre la composicion detallada del dataset mas alla de SLAKE.
+La innovación destacable es el esquema de aumento de datos consciente del intercambio izquierda/derecha para corregir confusiones de lateralidad y presencia de anormalidad, que son los fallos principales identificados en la versión anterior. La inferencia se realiza con el modelo base cargado en 4-bit NF4, el adaptador y max_soft_tokens=280, coherente con el entrenamiento, con decodificación greedy.
 
 ## Capacidades
 
-- Respuesta visual a preguntas (VQA) sobre imagenes medicas, con respuestas cerradas (si/no) y abiertas.
-- Procesamiento bilingue ingles-chino en la tarea de VQA medica.
-- Clasificacion de contenido visual: plano, modalidad, tamano, color, organo, cantidad, conocimiento (KG), anormalidad, posicion y forma.
-- Inferencia en 4-bit NF4 con decodificacion greedy, con `max_new_tokens=48` en la evaluacion publicada.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otras modalidades (audio, video).
+- Generación de respuestas a preguntas visuales médicas (VQA) sobre imágenes clínicas.
+- Preguntas de tipo abierto y cerrado (sí/no) en inglés y chino.
+- Clasificación de posición/lateralidad, presencia de anormalidad, cantidad, órgano, modalidad de imagen y conocimiento médico (KG).
+- Capacidad multimodal imagen-texto heredada de MedGemma 2 E4B (no se detallan otras modalidades en la información disponible).
+- No hay información sobre tool calling, function calling, agentes o razonamiento multi-paso en la documentación disponible.
+- No se describe un modo de razonamiento (thinking mode) ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Investigacion en VQA medica: el adaptador permite reproducir y comparar resultados sobre SLAKE en ingles y chino con un coste de computo bajo (una T4), usando la misma receta de evaluacion del autor.
-- Educacion y formacion: como herramienta de practica para estudiantes que quieran explorar preguntas sobre imagenes radiologicas y comparar respuestas del modelo con las etiquetas de referencia.
-- Desarrollo de pipelines de evaluacion: integrable en scripts de benchmark para medir exact match y coincidencia canonica sobre conjuntos de test de VQA medica.
-- Ajuste eficiente en parametros como referencia: sirve de plantilla reproducible (QLoRA 4-bit NF4, r=16, alpha=32, 300 pasos) para adaptar modelos multimodales medicos a dominios concretos con recursos limitados.
-- Estudio de errores y sesgos: los modos de fallo documentados (confusion izquierda-derecha, inversion de presencia de anormalidad, errores de categoria de enfermedad) lo convierten en un caso de analisis para investigacion sobre robustez en VQA medica.
-- Prototipado de asistencia bilingue en entornos de investigacion: para explorar respuestas en ingles y chino sobre imagenes de radiologia en entornos controlados, siempre fuera de uso clinico.
+- Evaluación de sistemas de VQA médica en investigación: el adaptador permite reproducir el benchmark SLAKE con el protocolo reportado (n=2.094, greedy, exact match y canon) para comparar arquitecturas o técnicas de ajuste.
+- Asistencia a la anotación de datasets médicos: el modelo puede predecir respuestas tentativas a preguntas sobre imágenes para que un revisor humano las valide, acelerando el etiquetado.
+- Docencia y formación de profesionales sanitarios: uso en entornos educativos para ilustrar cómo un modelo multimodal responde a preguntas estructuradas sobre imágenes clínicas, siempre con supervisión.
+- Investigación en técnicas de aumento de datos: el esquema de flip horizontal con intercambio izquierda/derecha sirve como referencia para estudiar cómo mitigar sesgos de lateralidad en modelos médicos.
+- Benchmarking de adaptadores LoRA de bajo coste: permite medir el impacto de un ajuste entrenado en T4 sobre un modelo base de 4B frente a otras configuraciones (rango, épocas, aumento).
+- Validación de pipelines de cuantización: el adaptador se ha evaluado en 4-bit NF4, por lo que es útil para estudiar el efecto de la cuantización en tareas de VQA médica.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada por el autor sobre el conjunto de test completo de SLAKE (n = 2.094), modelo base en 4-bit NF4 con el adaptador, `max_soft_tokens=280`, decodificacion greedy (`max_new_tokens=48`), lote 8, una T4. Se reporta exact match normalizado y "canon" (que normaliza sinonimos de si/no). La variante insensible al orden obtiene 81,61%.
+Evaluación sobre el conjunto de test completo de SLAKE (n = 2.094), modelo base en 4-bit NF4 con adaptador, max_soft_tokens=280, decodificación greedy, cero predicciones vacías. Exact = coincidencia exacta normalizada; Canon = normaliza sinónimos de sí/no (Yes / 是 / 存在).
 
 | Split | n | Exact | Canon |
 |---|---:|---:|---:|
-| Overall | 2094 | 81,23% | 81,52% |
-| Ingles | 1061 | 82,00% | 82,00% |
-| Chino | 1033 | 80,45% | 81,03% |
-| Abiertas | 1258 | 77,34% | 77,34% |
-| Cerradas (si/no) | 836 | 87,08% | 87,80% |
-| EN abiertas | 645 | 77,21% | 77,21% |
-| EN cerradas | 416 | 89,42% | 89,42% |
-| ZH abiertas | 613 | 77,49% | 77,49% |
-| ZH cerradas | 420 | 84,76% | 86,19% |
+| Global | 2094 | 85,10 % | 85,34 % |
+| Inglés | 1061 | no disponible | 85,67 % |
+| Chino | 1033 | no disponible | 85,00 % |
+| Abierto | 1258 | no disponible | 82,75 % |
+| Cerrado (sí/no) | 836 | no disponible | 89,23 % |
 
-Por tipo de contenido de la pregunta (canon):
+Mejoras por tipo de pregunta tras la etapa 2 (exact match):
 
-| Tipo de contenido | n | Precision |
+| Tipo | Etapa 1 | Versión actual |
 |---|---:|---:|
-| Plane | 116 | 100,0% |
-| Modality | 228 | 96,1% |
-| Size | 124 | 91,1% |
-| Color | 65 | 90,8% |
-| Organ | 507 | 90,7% |
-| Quantity | 89 | 79,8% |
-| KG (conocimiento) | 267 | 72,3% |
-| Abnormality | 311 | 68,2% |
-| Position | 375 | 66,9% |
-| Shape | 12 | 58,3% |
+| Position | 66,93 % | 75,73 % |
+| Abnormality | 68,17 % | 74,60 % |
+| KG | 72,28 % | 78,65 % |
+| Quantity | 79,78 % | 85,39 % |
+| Organ | 90,73 % | 91,72 % |
+| Modality | 96,05 % | 97,37 % |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Versión anterior (superada): etapa 1, 1 época sin aumento, 81,52 % canon (81,23 % exact); inglés 82,00 %, chino 81,03 %, abierto 77,34 %, cerrado 87,80 %. La versión actual mejora +3,82 puntos en canon. No se han publicado comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: una unica GPU T4 con QLoRA 4-bit NF4 (segun la receta del autor).
-- Inferencia: evaluado en una T4 con el modelo base en 4-bit NF4 y el adaptador; el repositorio del adaptador ocupa 0,2 GB, pero hay que cargar el modelo base `google/medgemma-2-E4B-it`.
-- VRAM estimada: no disponible de forma explicita; la evaluacion en 4-bit NF4 en T4 sugiere que cabe en GPUs de 16 GB, aunque no se publica el consumo exacto.
-- GPU recomendadas: T4 (validada por el autor); no se documentan pruebas en A100, H100 ni RTX 4090.
-- Opciones de despliegue: no se documentan (no hay referencias a vLLM, llama.cpp, Ollama ni TGI en la informacion disponible).
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento se realizó en GPUs Kaggle T4 (16 GB VRAM), lo que sugiere que el modelo base en 4-bit NF4 con adaptador cabe en ese entorno.
+- GPU recomendadas: no se especifican; T4 es la referencia del entrenamiento. No hay datos para A100, H100 o RTX 4090.
+- Cabe en consumer GPU: no confirmado; el uso de QLoRA 4-bit NF4 y el entrenamiento en T4 indican viabilidad en GPUs de 16 GB, pero no se detalla.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento SLAKE | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `xiain/medgemma2-e4b-slake-qlora` | Adaptador LoRA sobre E4B | No disponible | 81,52% canon (n=2094) | other (terminos HAI-DEF) | Hugging Face |
-| `google/medgemma-2-E4B-it` | E4B | No disponible | No disponible en la informacion | other (terminos HAI-DEF) | Hugging Face |
-| Otros adaptadores SLAKE | No disponible | No disponible | No disponible | No disponible | No disponible |
+| xiain/medgemma2-e4b-slake-qlora | Adaptador LoRA sobre E4B | no disponible | 85,34 % canon (n=2094) | other (terminos Health AI Developer Foundations) | Hugging Face, 0 descargas |
+| google/medgemma-2-E4B-it | 4B | no disponible | no disponible | other (Health AI Developer Foundations) | Hugging Face |
+| Versión anterior del adaptador (etapa 1) | Adaptador LoRA sobre E4B | no disponible | 81,52 % canon | other | Reemplazada |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa mas alla del modelo base.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion y educacion: el autor lo declara explicitamente no validado para uso clinico.
-- Modos de fallo documentados (387 errores canon): confusion de posicion e izquierda-derecha (por ejemplo, predice "left" cuando la referencia es "right"), inversion de presencia de anormalidad (predice "yes" cuando la referencia es "no") y errores de categoria de enfermedad (por ejemplo, cardiomegalia frente a atelectasia).
-- Rendimiento desigual por tipo de pregunta: posicion (66,9%), forma (58,3%), anormalidad (68,2%) y conocimiento (72,3%) son los ambitos mas debiles.
-- Riesgo de alucinacion en preguntas abiertas y de conocimiento, con precision del 77,34% en abiertas.
-- Cobertura limitada a un unico conjunto (SLAKE) y a dos idiomas (ingles y chino); no se documenta generalizacion a otras modalidades de imagen ni a otros idiomas.
-- Licencia "other" con los terminos de Health AI Developer Foundations de Google: es necesario aceptar dichos terminos y aportar un token de Hugging Face para cargar el modelo base; las restricciones de uso comercial no estan detalladas en la informacion disponible.
-- Requiere cargar el modelo base ademas del adaptador; el repositorio no es autonomo.
+- Artefacto de investigación/educación: el autor declara explícitamente que NO está validado para uso clínico.
+- La licencia "other" remite a los términos Health AI Developer Foundations del modelo base, que exigen aceptarlos y proporcionar un token de Hugging Face para cargar el modelo; restricciones comerciales concretas no disponibles.
+- Sesgos potenciales: el ajuste se centra en SLAKE, por lo que puede degradarse en dominios clínicos distintos o en imágenes fuera de distribución.
+- Riesgo de alucinación en respuestas abiertas (precisión del 82,75 % en preguntas abiertas) y en preguntas de posición/lateralidad (75,73 % exact), donde siguen produciéndose confusiones izquierda/derecha.
+- Cobertura lingüística limitada a inglés y chino; no se garantiza rendimiento en otros idiomas.
+- La evaluación usa decodificación greedy y un presupuesto fijo de 280 soft tokens; resultados pueden variar con otras configuraciones.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validación independiente.
+- Longitud de contexto no documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xiain/medgemma2-e4b-slake-qlora
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
 - Dataset SLAKE: https://huggingface.co/datasets/BoKelvin/SLAKE
-- Sitio de SLAKE: https://www.med-vqa.com/slake
-- Referencia de SLAKE: Liu et al., ISBI 2021 (CC BY 4.0)
+- Sitio del dataset SLAKE: https://www.med-vqa.com/slake
+- Paper SLAKE (Liu et al., ISBI 2021): no disponible como enlace directo en la información proporcionada

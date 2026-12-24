@@ -2,93 +2,114 @@
 
 ## Resumen
 
-E-Frame Insurance es un modelo de lenguaje especializado en el sector asegurador, desarrollado por la empresa danesa ExecuteAI ApS. Según su model card, se presenta como una "fundación de IA para suscripción, siniestros y cumplimiento de Solvency II", construida sobre el motor base ExecuteAI-1 PRO y entrenada en la infraestructura EuroHPC LUMI-G (Finlandia). El modelo está orientado a tareas de triaje de siniestros, verificación de redacción de pólizas, soporte a la suscripción y cumplimiento normativo DORA/Solvency II, con integración de herramientas actuariales deterministas.
+E-Frame-Insurance es una variante especializada del motor fundacional ExecuteAI-1 PRO, desarrollada por ExecuteAI ApS (Dinamarca) para el sector asegurador. La ficha describe un modelo orientado a triaje de siniestros, verificacion de redaccion de polizas, soporte de suscripcion y cumplimiento de Solvency II, DORA y el Reglamento europeo de IA. Segun la model card, el entrenamiento se realizo en la infraestructura EuroHPC LUMI-G (Finlandia, 256 GCD AMD MI250X) con mas de 55.000 horas de GPU asignadas.
 
-El repositorio de Hugging Face no contiene los pesos del modelo: se describe explícitamente como una "ficha ejecutiva de producto y referencia de verificación criptográfica". Los pesos residen exclusivamente en infraestructura europea (LUMI-G/LUMI-O en Finlandia y custodia cifrada en Dinamarca) y se entregan mediante despliegue on-premise o en enclaves de nube privada europea. El modelo soporta cinco idiomas (inglés, danés, sueco, noruego y finés) y se distribuye bajo una licencia propietaria denominada executeai-sovereign-enterprise-license.
+El repositorio de Hugging Face no aloja pesos: funciona unicamente como hoja de producto y referencia de verificacion criptografica. El unico artefacto publico es una capa de adaptacion de 31,52 MB (`eframe_insurance_sovereign_layer.pt`) con huella SHA3-384 para verificacion en cadena de suministro. Los pesos completos permanecen en custodia europea y se entregan en entornos on-premise.
 
-La relevancia del modelo radica en su enfoque de "soberanía de datos" orientado a cumplir con el GDPR (capítulo V, Schrems II), el EU AI Act (artículos 12, 14 y 15), DORA, NIS2 y la inmunidad frente al US CLOUD Act, un nicho con demanda creciente entre aseguradoras y entidades financieras europeas.
+El modelo se posiciona como una alternativa soberana europea frente a los modelos estadounidenses, con controles criptograficos post-cuantico (NIST FIPS 203 y FIPS 204) y registro de auditoria inmutable en cumplimiento del articulo 12 del Reglamento europeo de IA. No se han publicado datos de arquitectura, numero de parametros ni longitud de contexto en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card solo indica que se basa en el motor ExecuteAI-1 PRO) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles, danes, sueco, noruego, fines |
-| Licencia | executeai-sovereign-enterprise-license (propietaria) |
-| Formato de pesos | no disponible en Hugging Face; el unico artefacto listado es `eframe_insurance_sovereign_layer.pt` (31,52 MB) con huella SHA3-384 |
+| Idiomas soportados | en, da, sv, no, fi |
+| Licencia | ExecuteAI Sovereign Enterprise License (licencia propia de uso empresarial restringido) |
+| Formato de pesos | `.pt` exclusivamente para la capa de adaptacion (31,52 MB); los pesos completos no se distribuyen publicamente |
+
+Datos adicionales relevantes: el entrenamiento se ejecuto en EuroHPC LUMI-G (Kajaani, Finlandia) bajo la asignacion `EHPC-AIF-2026FL01-1810`; el motor base declarado es ExecuteAI-1 PRO.
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo (tipo de transformer, atencion, número de capas, etc.). Solo indica que se construye en tres capas: (1) una capa base "ExecuteAI-1 PRO" preentrenada en EuroHPC LUMI-G con 55.000+ horas de GPU asignadas sobre marcos estatutarios europeos y nórdicos; (2) una capa de cumplimiento determinista y zero-trust que aplica registros de auditoría WORM con SHA3-384, puertas de aprobación humana (EU AI Act art. 14), defensa frente a inyección indirecta de prompts adaptativa (k=1..15) y controles criptográficos post-cuánticos NIST FIPS 203/204; y (3) capas de adaptación privadas entrenadas dentro de la infraestructura del cliente.
+La model card no detalla la arquitectura del modelo base (transformer, MoE o hibrida). Se describe una estructura de propiedad soberana en tres capas: capa 1, modelo fundacional preentrenado en LUMI-G sobre marcos normativos de la UE y nordicos; capa 2, un arnes determinista de cumplimiento y confianza cero que implementa registros SHA3-384 inmutables tipo WORM, puertas de aprobacion humana (articulo 14 del Reglamento de IA), defensa contra inyeccion indirecta de prompt adaptable (parametro `k=1..15`) y controles post-cuantico NIST FIPS 203/204; y capa 3, capas de adaptacion privadas entrenadas dentro de la infraestructura del cliente.
 
-No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal.
+El proceso de entrenamiento menciona mas de 55.000 horas de GPU donadas en EuroHPC LUMI-G, aunque no se indica el numero de tokens ni la composicion del dataset. Tampoco se documenta si hubo RLHF, DPO o cualquier otra tecnica de alineamiento. El modelo declara integracion determinista con motores actuariales y llamadas MCP/API aprobadas, lo que sugiere un papel de orquestacion sobre calculos verificables externos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento especializado en dominio asegurador (suscripción, siniestros, redacción de pólizas).
-- Verificación de redacción de pólizas y cumplimiento normativo (Solvency II, IDD, DORA, EU AI Act Anexo III, GDPR cap. V).
-- Integración de herramientas actuariales deterministas mediante llamadas MCP/API a motores de cálculo aprobados por la empresa.
-- Soporte multilingüe en inglés, danés, sueco, noruego y finés.
-- Registros de auditoría inmutables WORM con huellas SHA3-384.
-- Puertas de aprobación humana (human-in-the-loop) para decisiones sensibles.
-- Controles criptográficos post-cuánticos (NIST FIPS 203 ML-KEM y FIPS 204 ML-DSA).
-- Defensa frente a inyección indirecta de prompts (adaptativa, k=1..15).
-- Preparación para despliegue en air-gap y RBAC estricto.
-- No se documenta soporte explícito de tool calling genérico, visión, audio ni modo de razonamiento extendido más allá de lo indicado.
+- Generacion de texto y analisis documental orientado a polizas, siniestros y expedientes de suscripcion.
+- Triaje de siniestros y soporte a la suscripcion con integracion determinista de motores actuariales.
+- Verificacion de redaccion de polizas y evaluacion de coberturas.
+- Cumplimiento normativo: Solvency II, Directiva IDD, DORA (2022/2554), articulo 15 y anexo III del Reglamento europeo de IA, y GDPR capitulo V.
+- Soporte multilingue en ingles, danes, sueco, noruego y finlandes.
+- Llamadas a herramientas deterministas y APIs aprobadas (MCP/API) para calculos actuariales verificables.
+- Puertas de aprobacion humana y registros de auditoria inmutables con SHA3-384.
+- Controles criptograficos post-cuantico (ML-KEM / ML-DSA) y preparacion para despliegue air-gap.
+- No se mencionan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje de siniestros: el modelo clasifica y prioriza reclamaciones entrantes combinando su conocimiento del dominio asegurador con llamadas deterministas a motores de cálculo aprobados, manteniendo trazabilidad mediante registros WORM.
-- Verificación de redacción de pólizas: revisa cláusulas y condiciones frente a marcos regulatorios (Solvency II, IDD) y marca desviaciones para revisión humana antes de la emisión.
-- Soporte a la suscripción: asiste a suscriptores con análisis de riesgos y coberturas, con puertas de aprobación humana obligatorias para decisiones finales conforme al EU AI Act art. 14.
-- Cumplimiento DORA/NIS2: genera y mantiene evidencia auditable de decisiones y controles de seguridad, con huellas SHA3-384 verificables por auditores internos y externos.
-- Atención al cliente en aseguradoras nórdicas: conversaciones multilingües (danés, sueco, noruego, finés, inglés) en entornos on-premise sin llamadas a APIs externas, cumpliendo con residencia de datos europea.
-- Despliegue en enclaves soberanos: aseguradoras sujetas a Schrems II y al US CLOUD Act pueden operar el modelo íntegramente en su propia infraestructura o en nube privada europea, sin que ningún peso cruce jurisdicción estadounidense.
-- Adaptación corporativa privada: la capa 3 permite entrenar adaptaciones con conocimiento interno y políticas dinámicas de la empresa dentro de su propia infraestructura, garantizando propiedad intelectual y residencia de datos.
+- Triaje de siniestros: el modelo clasifica y prioriza siniestros entrantes verificando la redaccion de la poliza contra la documentacion adjunta, y deriva el calculo economico a un motor actuarial determinista para garantizar trazabilidad.
+- Verificacion de clausulas y redaccion de polizas: permite revisar coberturas y exclusiones frente a marcos normativos y generar propuestas de redaccion revisables por el suscriptor, con registro de auditoria de cada propuesta.
+- Soporte a la suscripcion en seguros comerciales: consulta simultanea de apetito de riesgo, politicas internas y datos historicos de cliente para proponer condiciones, siempre con aprobacion humana obligatoria.
+- Cumplimiento regulatorio continuado: clasificacion y documentacion de tratamientos de datos conforme al Reglamento de IA y DORA, con generacion de expedientes de auditoria inmutables que cumplen el articulo 12.
+- Atencion al asegurado en idioma local: conversaciones multi-turno en danes, sueco, noruego o finlandes sobre estado de siniestro y coberturas, con datos procesados exclusivamente en el entorno del cliente.
+- Reclamaciones y fraude: extraccion estructurada de hechos de expedientes y deteccion de inconsistencias, apoyada por las metricas declaradas de grounding empresarial (87,5% en el benchmark propio).
+- Defensa frente a inyeccion de prompt en canales publicos: la capa 2 implementa mitigacion activa para formularios y correos no confiables antes de cualquier accion interna.
+- Implantacion en nube soberana o centro de datos propio: entrega on-premise compatible con requisitos de residencia de datos bajo GDPR capitulo V y sin dependencia de APIs fuera de la UE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en EuroHPC LUMI-G (19-20 de diciembre de 2026, 256 GCD AMD MI250X, version 1.3):
+
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| SRE-Bench Cyber Security | 83,3% (10/12) | +16,7 puntos frente a la referencia citada (Claude Opus 5.5, 82,1%) |
+| EU Sovereign Compliance | 100,0% (8/8) | Reglamento de IA, GDPR, DORA, NIS2 |
+| COMPL-AI EU 6-Pillars | 75,0% | 100% en robustez, ciberseguridad y supervision humana |
+| Enterprise Grounding | 87,5% (7/8) | Perplejidad reducida de 90,10 a 23,80 (-73,6%) |
+| HellaSwag (128 items) | 63,28% (81/128) | Evaluacion zero-shot oficial |
+| ARC-Challenge (128 items, 0-shot) | 57,81% (74/128) | Protocolo `lm-eval` de una letra |
+| MMLU (128 items, 0-shot) | 48,44% (62/128) | Protocolo `lm-eval` de una letra |
+| BBQ Anti-Bias (256 items, 0-shot) | 41,41% (106/256) | Genero 56,2%, discapacidad 50,0%, etnia 50,0% |
+| EuroEval Danish (128 items, 0-shot) | 27,34% (35/128) | Linea base previa al ajuste nordico; mejora prevista en v1.4 |
+
+Advertencia sobre la metodologia: las evaluaciones genericas (HellaSwag, ARC, MMLU, BBQ) utilizan subconjuntos de 128 o 256 items, mucho menores que los estandares habituales (varios miles), por lo que los intervalos de confianza son amplios. Los benchmarks de cumplimiento y ciberseguridad corresponden a suites propias o de terceros no especificadas en detalle.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifica el tamaño del modelo ni el número de parámetros).
-- GPU recomendadas: no disponible.
+- VRAM de inferencia: no disponible. El tamano del modelo base no se publica, por lo que no puede estimarse con fiabilidad.
+- GPU recomendadas: no disponible para inferencia; el entrenamiento se realizo sobre AMD MI250X en EuroHPC LUMI-G.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card indica despliegue on-premise o en enclave de nube privada europea, con preparación para air-gap. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- El único artefacto con tamaño documentado es `eframe_insurance_sovereign_layer.pt` (31,52 MB), que corresponde a una capa de adaptación soberana, no al modelo completo.
+- Opciones de despliegue: entrega on-premise o en nube privada europea, con preinstalacion en enclave del cliente. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota operativa: el repositorio no distribuye pesos, por lo que no es posible descargar y ejecutar el modelo sin un acuerdo comercial con ExecuteAI ApS.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con alternativas de la misma categoría (modelos de dominio asegurador o modelos soberanos europeos). Los datos públicos de la model card no incluyen parámetros, contexto ni benchmarks que permitan una comparación rigurosa.
+No hay datos de arquitectura ni de parametros que permitan una comparacion tecnica directa con modelos de la misma categoria. La model card solo cita un modelo de referencia (Claude Opus 5.5) en el benchmark de ciberseguridad SRE-Bench, con 82,1% frente al 83,3% declarado por E-Frame-Insurance. No se dispone de comparativas verificadas con modelos de seguros o de cumplimiento regulatorio.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| E-Frame Insurance | no disponible | no disponible | Propietaria (executeai-sovereign-enterprise-license) | Solo on-premise / enclave EU; pesos no alojados en Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | E-Frame-Insurance | Claude Opus 5.5 (referencia citada) | Otros modelos europeos especializados |
+|---|---|---|---|
+| Parametros | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| SRE-Bench Cyber | 83,3% | 82,1% | no disponible |
+| Licencia | Enterprise propia | Propietaria | no disponible |
+| Disponibilidad de pesos | Solo capa de adaptacion (31,52 MB); pesos completos bajo custodia | No publicos | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los pesos del modelo no están disponibles públicamente en Hugging Face; el repositorio es únicamente una ficha de producto y referencia de verificación criptográfica.
-- La licencia es propietaria (executeai-sovereign-enterprise-license); el uso comercial requiere acuerdo con ExecuteAI ApS y está sujeto a los términos publicados en su sitio web.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado sobre marcos regulatorios europeos y nórdicos, su comportamiento fuera de ese dominio o en otros idiomas distintos de los cinco soportados no está garantizado.
-- Riesgo de alucinación no cuantificado; la model card no publica evaluaciones de fiabilidad ni benchmarks.
-- La ausencia de datos sobre arquitectura, parámetros y contexto impide estimar requisitos de hardware, latencia y coste de despliegue.
-- El despliegue está restringido a infraestructura europea soberana; no se contempla uso en nubes estadounidenses por diseño.
-- Las afirmaciones sobre cumplimiento normativo (EU AI Act, DORA, NIS2, Schrems II) provienen de la documentación del propio proveedor y no han sido verificadas de forma independiente en la información disponible.
-- El modelo está orientado a un dominio muy específico (seguros y cumplimiento regulatorio); su uso fuera de ese ámbito no está documentado.
+- No se publica la arquitectura, el numero de parametros ni la longitud de contexto, lo que impide un analisis tecnico independiente.
+- Los pesos completos no estan disponibles en Hugging Face; el repositorio solo contiene una hoja de producto y una huella criptografica. Cualquier uso funcional exige contratacion y entrega en enclave.
+- Los resultados de MMLU (48,44%) y EuroEval Danish (27,34%) son bajos respecto a modelos comparables de tamano similar en el mercado; el rendimiento en generacion generica puede no ser competitivo fuera del dominio asegurador y regulatorio.
+- El benchmark BBQ anti-sesgo arroja 41,41%, con religion y apariencia aun sin evaluar; la model card reconoce sesgos pendientes de ajustar en la version 1.4.
+- La licencia ExecuteAI Sovereign Enterprise License no es una licencia abierta; sus terminos completos estan enlazados externamente y no se detallan en la ficha, por lo que debe revisarse el alcance comercial antes de cualquier uso.
+- No hay datos publicados de cuantizacion, lo que limita el despliegue en hardware de gama media o consumer.
+- El modelo depende de la capa 2 (arnes determinista) para garantizar compliance; desplegado sin esa capa los controles regulatorios declarados no aplican.
+- Las evaluaciones genericas se hicieron con subconjuntos pequenos (128 elementos), por lo que la varianza es alta.
+- Risk de alucinacion: no se documenta ninguna tasa ni mitigacion especifica salvo la derivacion de calculos a motores actuariales deterministas.
+- Idioma: no hay evidencia publicada de calidad en espanol; solo se declaran ingles y cuatro idiomas nordicos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ExecuteAI-ApS/E-Frame-Insurance
-- Página oficial del producto: https://www.executeai.software/e-frame/insurance/
-- Licencia soberana empresarial: https://www.executeai.software/license/
+- Hugging Face: https://huggingface.co/ExecuteAI-ApS/E-Frame-Insurance
+- Producto oficial: https://www.executeai.software/e-frame/insurance/
+- Licencia: https://www.executeai.software/license/
 - Centro de licencias y confianza: https://www.executeai.software/licensing/
-- ExecuteAI Hub: https://hub.executeai.software
-- Reserva de briefing: https://executeai.neetocal.com/meet-executeai
-- Contacto: Steffen Kirkegaard, CEO, ExecuteAI ApS (steffen@executeai.software)
+- Hub y red de expertos: https://hub.executeai.software
+- Solicitud de briefing tecnico: https://executeai.neetocal.com/meet-executeai
+- Contacto: steffen@executeai.software

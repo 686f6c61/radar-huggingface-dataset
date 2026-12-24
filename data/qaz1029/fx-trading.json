@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Reinforcement Learning for FX trading Yuqin Dai, Chris Wang, Iris ...",
-      "url": "http://go/v1/ARGMvmthdUHfaya4EAFWXcmFf7jLKYgXbmvUHgzWgLWjB3JKubEPahv20BMuqyztlXLrDzJTR9tX0ilwop1lMlD5sPyY-WQSG-S8bjMZhlBP_wOajr3f8KBrjHBgyRZj5KPGH38mwpg7QtHMk5mgo0gLCIK3q0lk1iuNAmltQwZNnSozOc40oKs0nVMzLX9ePshwbYb77WcDOKw5sC03IEa-ZA2E5J9wH1Qri_bEESJtt52Z0QQ",
-      "snippet": "Reinforcement learning presents a unique opportunity to model the complexities of trading in which traditional supervised learning models may not be able to explore."
-    }
-  ]
+  "sources": []
 }

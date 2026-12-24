@@ -2,49 +2,50 @@
 
 ## Resumen
 
-RK182X-VIT-siglip2-so400m-patch14-384 es una conversión al formato RKNN del codificador visual de Google SigLIP 2, concretamente del checkpoint `google/siglip2-so400m-patch14-384`. Lo publica el usuario UGREENDEV y su propósito no es otro que el de permitir la ejecución del extractor de características visuales sobre las NPU Rockchip de la familia RK182X (chips RK1820 y RK1828). No se trata, por tanto, de un modelo nuevo, sino de un artefacto de despliegue derivado de los pesos originales.
+El modelo `UGREENDEV/RK182X-VIT-siglip2-so400m-patch14-384` es una conversión a RKNN del codificador de visión SigLIP 2 desarrollado por Google, concretamente de `google/siglip2-so400m-patch14-384`. Lo publica el usuario UGREENDEV orientado a la aceleración por NPU de los SoC Rockchip RK1820 y RK1828, con el pipeline de extracción de características de imagen (*image feature extraction*). El modelo original es un Vision Transformer entrenado con la metodología SigLIP 2 (aprendizaje contrastivo tipo sigmoide) que genera representaciones vectoriales de imágenes para tareas de recuperación, clasificación *zero-shot* y cálculo de similitud imagen-texto.
 
-El modelo base es un Vision Transformer de tipo SigLIP 2 con parches de 14x14 píxeles y resolución de entrada fija de 384x384. La conversión incluye únicamente el codificador de imagen: el codificador de texto del SigLIP 2 original no forma parte de este repositorio, de modo que el artefacto sirve para extracción de embeddings visuales, no para tareas de alineación imagen-texto completas.
+La relevancia práctica de esta ficha radica en que permite desplegar el codificador visual en hardware embebido Rockchip con cuantización de pesos a 4 y 6 bits y activaciones en 16 bits (w4a16 y w6a16) sobre 8 núcleos NPU, a una resolución fija de 384×384 píxeles. El paquete incluye únicamente el codificador de visión a resolución fija, no el codificador de texto, por lo que no es un modelo de generación ni de descripción de imágenes por sí mismo.
 
-Su relevancia es acotada pero práctica: permite llevar un extractor visual de calidad a hardware de borde con aceleración NPU, con dos variantes de cuantización (w4a16 y w6a16) y ocho núcleos NPU. Es un recurso de interés para quien despliegue pipelines de visión en dispositivos Rockchip, no para quien busque un modelo de propósito general.
+El repositorio ocupa aproximadamente 0,7 GB, se publica bajo licencia Apache 2.0 y declara compatibilidad con la versión de runtime RKNN v1.1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (SigLIP 2), parches 14x14, resolución fija 384x384 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (codificador visual sin texto; entrada de imagen 384x384) |
-| Tipos de cuantizacion | w4a16 y w6a16 (pesos 4 o 6 bits, activaciones 16 bits) |
-| Idiomas soportados | no disponible (solo codificador visual, sin capacidades lingüísticas) |
+| Arquitectura | Vision Transformer (ViT), derivado de google/siglip2-so400m-patch14-384 |
+| Parametros totales | No disponibles en la informacion proporcionada (el modelo base se denomina "so400m", sin cifra explicita de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de entrada fija de 384x384 px con patch de 14 px |
+| Tipos de cuantizacion | w4a16 y w6a16 (dos configuraciones: `w4a16-8` y `w6a16-8`) |
+| Idiomas soportados | No disponibles declarados en la ficha; al contener solo el codificador visual no aplica de forma directa |
 | Licencia | Apache 2.0 |
-| Formato de pesos | RKNN (runtime v1.1.0); no incluye safetensors ni GGUF |
+| Formato de pesos | RKNN (runtime v1.1.0) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del codificador visual de SigLIP 2, un transformer de visión con tokenización por parches de 14x14 y una resolución de entrada fijada en 384x384 píxeles. El repositorio no documenta el número de capas, dimensión oculta ni número de parámetros del checkpoint original; esos datos corresponden a la model card de `google/siglip2-so400m-patch14-384`, que no se ha incluido en la información disponible.
+Se trata de una conversión cuantizada a RKNN del codificador visual SigLIP 2 en configuración ViT con patch de 14 píxeles y resolución de entrada de 384×384. El modelo base `google/siglip2-so400m-patch14-384` pertenece a la familia SigLIP 2 de Google, que entrena la alineación imagen-texto con una pérdida contrastiva sigmoide en lugar de softmax; el encoder visual se usa después para extraer embeddings de imagen.
 
-El proceso de entrenamiento original tampoco se detalla aquí: no hay datos sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO, porque el artefacto publicado es una conversión, no un entrenamiento. La innovación técnica relevante en este repositorio es la propia conversión a RKNN: cuantización de pesos a 4 o 6 bits con activaciones en 16 bits, compilación para ocho núcleos NPU de los chips RK1820 y RK1828, y empaquetado con sumas de verificación SHA-256 para validar la integridad de los ficheros antes del despliegue. El runtime RKNN requerido es la versión v1.1.0.
+El autor indica que los artefactos son derivados convertidos de los pesos originales, no pesos sin modificar. La conversión aplica cuantización de pesos a 4 o 6 bits con activaciones a 16 bits (w4a16, w6a16) y se compila sobre 8 núcleos NPU para los chips RK1820 y RK1828, con runtime RKNN v1.1.0. No se proporcionan detalles sobre la composición del dataset de entrenamiento, el número de tokens, el uso de RLHF/DPO ni innovaciones técnicas del proceso de conversión (por ejemplo, calibración o método de cuantización más allá de los tipos declarados). El paquete incluye únicamente el codificador visual a resolución fija y excluye el codificador de texto.
 
 ## Capacidades
 
-- Extracción de características visuales: genera embeddings de imagen a partir de entradas de 384x384 píxeles.
-- Ejecución en NPU Rockchip: soporte para los chips RK1820 y RK1828 con ocho núcleos NPU.
-- Dos perfiles de cuantización: w4a16 (menor huella) y w6a16 (mayor fidelidad numérica).
-- Verificación de integridad: los directorios de configuración incluyen `SHA256SUMS` para validar los ficheros.
-- Sin codificador de texto: no realiza búsqueda imagen-texto ni zero-shot classification por sí solo.
-- Sin generación de texto, razonamiento, código, matemáticas, tool calling ni capacidades de agente.
-- Sin soporte multilingüe: al carecer de torre de texto, no hay procesamiento de lenguaje.
+- Extracción de características de imagen (`image_feature_extraction`): produce representaciones vectoriales de imágenes de entrada fijas a 384×384 píxeles.
+- Búsqueda de imágenes por similitud, clustering y detección de duplicados en base a embeddings.
+- Clasificación *zero-shot* si se combina el embedding de imagen con los embeddings de texto adecuados generados fuera de este paquete.
+- Recuperación imagen-texto en el lado visual (solo mediante embeddings de imagen; sin codificador de texto incluido).
+- Ejecución en NPU de SoC Rockchip RK1820 y RK1828 con el runtime y driver correspondientes (RKNN v1.1.0).
+- No dispone de generación de texto, razonamiento, *tool calling*, agentes, capacidades multilingües ni modo de pensamiento, al ser un codificador visual.
+- No incluye el codificador de texto de SigLIP 2, por lo que no puede calcular similitud imagen-texto de forma autónoma.
 
 ## Casos de uso
 
-- Búsqueda visual en dispositivos de borde: extraer embeddings de imágenes con el codificador SigLIP 2 en la NPU RK182X y compararlos por similitud coseno contra un índice vectorial precalculado, sin necesidad de GPU ni de conexión a la nube.
-- Clasificación de imágenes por vecino más cercano: usar los embeddings como entrada a un clasificador k-NN o una regresión logística entrenada aparte, aprovechando que el codificador ya está cuantizado para el hardware objetivo.
-- Deduplicación y agrupamiento de imágenes: calcular embeddings de un lote de imágenes y agruparlas por similitud para detectar duplicados o near-duplicates en un pipeline de ingesta.
-- Filtrado previo en cámaras y dispositivos IoT: descartar fotogramas irrelevantes o detectar cambios de escena comparando embeddings consecutivos, con el bajo consumo que permite ejecutar el modelo en NPU.
-- Recuperación multimodal con torre de texto separada: emparejar este codificador visual con un codificador de texto SigLIP 2 compatible ejecutado en otro backend, siempre que se respete la alineación del espacio de embeddings del modelo original.
-- Control de calidad en líneas de producción: comparar la imagen capturada con una referencia mediante distancia de embeddings para detectar desviaciones, con verificación SHA-256 de los pesos antes de cada despliegue.
+- Búsqueda visual y recuperación de imágenes en dispositivos embebidos: el modelo genera un embedding de cada imagen a 384×384, almacenado en una base vectorial local; los resultados se obtienen por vecinos más cercanos, adecuado en cámaras o *docks* con SoC RK1820/RK1828.
+- Deduplicación y gestión de galerías fotográficas en el dispositivo: calcular embeddings de cada foto y detectar imágenes casi idénticas o duplicadas mediante umbral de similitud coseno, sin enviar imágenes a la nube.
+- Clasificación *zero-shot* en el borde: combinando los embeddings de imagen del modelo con embeddings de texto precalculados del nombres de clases, se pueden clasificar imágenes en el dispositivo (por ejemplo, escenas, productos o categorías de inspección).
+- Filtrado de contenido y moderación en cámara: con un clasificador lineal o *few-shot* sobre los embeddings extraídos, detectar contenido no deseado en flujo de captura de una cámara embebida RK1820/RK1828.
+- Organización y agrupación de catálogo por similitud visual en aplicaciones de almacenamiento NAS con SoC RK182X: agrupar fotos por contenido similar para creación de álbumes o *clustering*.
+- Etiquetado asistido en pipelines de datos para entrenamiento: usar el encoder visual dentro de un *dock* RK182X para precalcular embeddings de datasets de imágenes antes de entrenar clasificadores o sistemas de recuperación.
+- Inspección de productos en línea de producción con baja latencia: extracción de embeddings a 384×384 en NPU y comparación contra embeddings de referencia para detectar desviaciones de apariencia.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: chips Rockchip RK1820 y RK1828, con ocho núcleos NPU asignados a esta configuración.
-- Runtime: RKNN Runtime v1.1.0 y driver compatible; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- VRAM: no aplica; el modelo se ejecuta en NPU, no en GPU. La memoria necesaria depende del perfil de cuantización (w4a16 o w6a16) y del tamaño del repositorio, 0,7 GB en total para ambas configuraciones.
-- GPU: no soportado ni previsto; el artefacto es específico de NPU Rockchip.
-- Despliegue: descarga vía `hf download` o `modelscope download`, verificación con `sha256sum -c SHA256SUMS` y ejecución con el runtime RKNN. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware obligatorio: SoC Rockchip RK1820 o RK1828 con su NPU de 8 núcleos; no está diseñado para ejecutarse en CPU o GPU x86/ARM genéricas en formato RKNN.
+- Runtime: RKNN Runtime v1.1.0 y driver compatible; el autor recomienda comprobar la versión en dispositivo con `rknn-smi -v`.
+- Memoria: se desconoce el consumo exacto de RAM o memoria NPU; el repositorio ocupa 0,7 GB y contiene dos configuraciones (w4a16 y w6a16).
+- Cuantizaciones disponibles: w4a16 (menor huella y probablemente mayor velocidad) y w6a16 (mayor calidad de representación con más bits de peso).
+- Despliegue: el artefacto RKNN se genera e instala con el ecosistema RKNN Toolkit y Runtime; no se mencionan soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia en la información disponible.
+- Latencia y throughput: no disponibles; dependen del SoC (RK1820 o RK1828), la configuración de cuantización y los 8 núcleos NPU usados.
+- Resolución de entrada fija: 384×384 píxeles; no se ha documentado preprocesado alternativo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Hardware | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada / contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK182X-VIT-siglip2-so400m-patch14-384 (este) | RKNN | NPU RK1820/RK1828 | w4a16, w6a16 | Apache 2.0 | Hugging Face y ModelScope |
-| google/siglip2-so400m-patch14-384 | safetensors (PyTorch) | GPU/CPU | no cuantizado en origen | Apache 2.0 | Hugging Face |
-| Otras conversiones RKNN de codificadores visuales | RKNN | NPU Rockchip | variable | según modelo base | no disponible |
+| UGREENDEV/RK182X-VIT-siglip2-so400m-patch14-384 | No disponible (base "so400m") | 384x384 px fijos | w4a16 y w6a16, RKNN v1.1.0 | Apache 2.0 | Hugging Face (UGREENDEV) |
+| google/siglip2-so400m-patch14-384 | No disponible en la informacion | 384x384 px | Pesos originales en el formato del autor base | Apache 2.0 | Hugging Face (Google) |
+| Visión ViT genérica orientada a NPU (p. ej. ViT-B/16 RKNN) | No disponible | Fijada por el autor | No disponible | No disponible | No disponible |
 
-La comparación directa con alternativas equivalentes en formato RKNN no está disponible en la información proporcionada. Frente al checkpoint original de Google, la diferencia principal es el formato y el hardware objetivo: el modelo de Google requiere framework de deep learning y GPU o CPU, mientras que este artefacto está compilado para NPU Rockchip con cuantización de pesos.
+El modelo original de Google y esta conversión comparten arquitectura y licencia; la diferencia principal es la cuantización y el formato orientado a NPU RK1820/RK1828. No hay datos de rendimiento publicados para esta versión que permitan compararla en precisión frente al modelo base.
 
 ## Limitaciones y advertencias
 
-- Solo incluye el codificador visual: el codificador de texto del SigLIP 2 original no está presente, por lo que no sirve para tareas imagen-texto sin un componente adicional.
-- Resolución fija de 384x384: no admite otras resoluciones de entrada en esta conversión.
-- Cuantización con pérdida: los perfiles w4a16 y w6a16 degradan la precisión numérica respecto a los pesos originales; conviene validar la calidad de los embeddings en el caso de uso concreto.
-- Hardware restringido: únicamente chips RK1820 y RK1828 con el runtime RKNN v1.1.0 y driver compatible; no funciona en GPU ni en CPU convencional.
-- Artefacto derivado: los pesos son una conversión, no los originales de Google, y siguen sujetos a la licencia Apache 2.0 del modelo base y a las restricciones de uso del mismo.
-- Licencias adicionales: el RKNN Toolkit y el RKNN Runtime tienen sus propias licencias; las librerías de runtime no se incluyen en el paquete.
-- Sin datos de sesgo ni de alucinación: al no generar texto, no aplican en el sentido habitual, pero los sesgos del dataset de entrenamiento original de SigLIP 2 pueden reflejarse en los embeddings.
-- Sin métricas publicadas: no hay benchmarks ni datos de latencia o throughput que permitan estimar el rendimiento en producción.
+- Solo incluye el codificador de visión a resolución fija (384×384); no incluye el codificador de texto, por lo que no sirve por sí solo para tareas de descripción de imagen o búsqueda texto→imagen sin un encoder de texto adicional.
+- Dependencia estricta de hardware: solo RK1820 y RK1828 con RKNN Runtime v1.1.0 y driver compatibles; comprobar la versión con `rknn-smi -v` antes de ejecutar.
+- Los archivos de una configuración deben usarse juntos; mezclar directorios de configuración puede provocar incompatibilidad.
+- Los artefactos son derivados convertidos y cuantizados de los pesos originales, no equivalen numéricamente al modelo base; no hay benchmarks publicados que cuantifiquen la pérdida de precisión en w4a16 o w6a16.
+- Licencia Apache 2.0 del modelo base; adicionalmente se aplican las licencias de RKNN Toolkit y RKNN Runtime (no incluidas en el paquete).
+- No hay datos publicados de sesgos, alucinación o rendimiento multilingüe; al ser un encoder visual, las consideraciones de sesgo dependen del dataset original de SigLIP 2 y no se detallan aquí.
+- Utilizar solo tras verificar la integridad con `sha256sum -c SHA256SUMS` en el directorio de configuración.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VIT-siglip2-so400m-patch14-384
 - Modelo base: https://huggingface.co/google/siglip2-so400m-patch14-384
-- Documentación de configuración w4a16: https://huggingface.co/UGREENDEV/RK182X-VIT-siglip2-so400m-patch14-384/tree/main/siglip2-so400m-patch14-384-384x384-w4a16-8
-- Documentación de configuración w6a16: https://huggingface.co/UGREENDEV/RK182X-VIT-siglip2-so400m-patch14-384/tree/main/siglip2-so400m-patch14-384-384x384-w6a16-8
-- ModelScope: https://modelscope.cn/models/UGREENDEV/RK182X-VIT-siglip2-so400m-patch14-384
+- Repositorio derivado (nombre en model card): `UGREENDEV/VIT-siglip2-so400m-patch14-384-T20`, revisión `v1.1.0`

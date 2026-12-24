@@ -2,81 +2,87 @@
 
 ## Resumen
 
-Write es una aplicacion de notas de codigo abierto para Android y Windows, no un modelo de inteligencia artificial. El repositorio `H0pelessR0mant1c/write-releases` en Hugging Face actua exclusivamente como espejo de los instaladores de la aplicacion; no contiene pesos, checkpoints ni artefactos de un modelo entrenado. El proyecto lo desarrolla el usuario H0pelessR0mant1c y su codigo fuente se publica en GitHub bajo licencia GPL-3.0-or-later.
+Write es una aplicacion de notas de codigo abierto, privada y orientada a la escritura, disponible para Android y Windows. La desarrolla H0pelessR0mant1c y su codigo fuente se publica bajo licencia GPL-3.0-or-later en GitHub. El repositorio de Hugging Face descrito aqui no aloja pesos de un modelo de inteligencia artificial, sino los instaladores binarios de la aplicacion (14,5 GB en total), que se actualizan con cada version.
 
-La aplicacion resuelve la gestion de notas, cuadernos, boveda de contrasenas, escritura manual, reconocimiento de texto (OCR) y sincronizacion entre dispositivos propios sin cuenta, sin servidor en la nube y sin analitica. El cifrado se realiza en el dispositivo con AES-256-GCM y derivacion de claves Argon2id, y las claves quedan custodiadas por el chip de seguridad del telefono o el TPM del PC.
+El problema que resuelve es la gestion de notas, libretas, boveda de contrasenas, escritura a mano, reconocimiento de texto (OCR) y sincronizacion entre dispositivos propios sin cuenta, sin servidor en la nube y sin analitica. Todo el contenido se cifra en el dispositivo con AES-256-GCM y Argon2id, y la clave se guarda en el chip de seguridad del telefono o en el TPM del PC. La sincronizacion se realiza por Wi-Fi propio con cifrado extremo a extremo.
 
-Su relevancia actual radica en el enfoque de privacidad radical y funcionamiento offline, con sincronizacion punto a punto por Wi-Fi propio y cifrado de extremo a extremo. El repositorio ocupa 13,4 GB, lo que corresponde a los binarios de instalacion y recursos graficos de la aplicacion, no a parametros de un modelo. La ficha se redacta siguiendo la estructura solicitada, indicando "no disponible" en todos los campos propios de un modelo de IA que no aplican a este artefacto.
+Es relevante porque propone un modelo de privacidad por diseno: la aplicacion no contacta con Hugging Face ni con ningun otro servidor. No contiene un modelo de lenguaje ni una arquitectura de red neuronal como objeto principal, aunque incluye reconocimiento de texto local. El estado actual es beta y no se han asociado idiomas, pipeline ni metricas al repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es una aplicacion de notas para Android y Windows) |
+| Arquitectura | no disponible (aplicacion de notas; no es un modelo de IA) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | GPL-3.0-or-later |
-| Formato de pesos | no disponible (el repositorio contiene instaladores, no pesos) |
+| Licencia | GPL-3.0 |
+| Formato de pesos | no disponible (el repositorio contiene instaladores para Android y Windows) |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo de lenguaje ni ningun artefacto entrenado. Se trata de un repositorio de distribucion de binarios de una aplicacion de escritorio y movil. La arquitectura del software cliente no se detalla en la informacion proporcionada, aunque la model card menciona cifrado AES-256-GCM con derivacion de claves Argon2id, almacenamiento de claves en el chip de seguridad del telefono o en el TPM del PC, y sincronizacion entre dispositivos propios mediante Wi-Fi local con cifrado de extremo a extremo.
+No hay informacion sobre una arquitectura de modelo, parametros, datos de entrenamiento, tokens procesados ni tecnicas de ajuste como RLHF o DPO. La model card describe una aplicacion de notas con cifrado AES-256-GCM y derivacion de claves mediante Argon2id, autenticacion con huella dactilar o Windows Hello, y sincronizacion cifrada extremo a extremo por Wi-Fi local. El OCR se ejecuta en el dispositivo sin servidor, lo que implica un componente local de reconocimiento de texto, pero no se especifica su arquitectura ni su modelo subyacente.
 
-No hay datos de entrenamiento, dataset, RLHF, DPO ni innovaciones de inferencia porque no existe un modelo subyacente. El codigo fuente se aloja en GitHub con un commit por release y los binarios de Windows se compilan alli.
+El repositorio de Hugging Face solo aloja los instaladores generados en el repositorio GitHub de origen, con un commit por version. No hay informacion sobre el tamano de los binarios por plataforma ni sobre el proceso de compilacion.
 
 ## Capacidades
 
-- Gestion de notas y cuadernos con formato de libro (papel, tipografia y portada configurables).
-- Boveda de contrasenas con segundo bloqueo, que almacena logins, redes Wi-Fi, tarjetas y PINs con comprobaciones de salud.
-- Escritura manual y reconocimiento de texto (OCR) ejecutado en el dispositivo, sin servidor.
-- Escaneo de paginas con enderezado automatico, conversion de eventos en recordatorios y lectura de codigos QR.
-- Sincronizacion entre dispositivos propios por Wi-Fi local, con cifrado de extremo a extremo y sin servidor intermediario.
-- Planificador diario con tareas, eventos y notas por dia, con parseo de lineas como "lunch with Ana 1pm" para crear eventos y recordatorios.
-- Seguimiento de habitos y metricas (animo, agua, sueno, gasto, medicacion o personalizadas) con objetivos y limites.
-- Separacion de contextos trabajo y personal con planificadores, recordatorios y trackers independientes.
-- Copias de seguridad cifradas automaticas con verificacion de integridad.
-- Proteccion de privacidad: notificaciones que ocultan titulos en pantalla de bloqueo, exclusion de la boveda y la pantalla de bloqueo en capturas y grabaciones, limpieza del portapapeles tras 30 segundos y eliminacion de metadatos de ubicacion en imagenes.
-- Modo zurdo, movimiento reducido y ajuste de colores legibles.
+- Gestion de notas y libretas con paginacion tipo libro, papel, tipografia y cubierta personalizables.
+- Boveda de contrasenas con una segunda capa de bloques: inicios de sesion, Wi-Fi, tarjetas y PIN, con comprobaciones de salud locales.
+- Escritura a mano y dibujo sobre las notas.
+- Escaneo de texto con OCR local: deteccion, enderezado de paginas y lectura de texto sin servidor.
+- Conversion de eventos escaneados en recordatorios y lectura de codigos QR.
+- Planificador diario con tareas, eventos, notas, habitos, seguimiento de estado de animo, agua, sueno, gastos y medicacion.
+- Sincronizacion entre dispositivos propios por Wi-Fi con cifrado extremo a extremo y sin servidor intermedio.
+- Copias de seguridad cifradas automaticas a una carpeta local.
+- Modo simple para escribir notas y tareas sin configuracion adicional.
+- Separacion de contextos laboral y personal, con recordatorios que pueden limitarse a horas de trabajo.
+- No se menciona soporte de tool calling, agentes, razonamiento multi-paso ni capacidades de vision generales, salvo el OCR.
 
 ## Casos de uso
 
-- Gestion personal de notas offline: la aplicacion almacena notas y cuadernos cifrados en el dispositivo, sin cuenta ni nube, adecuada para usuarios que no quieren exponer su informacion a servidores de terceros.
-- Custodia de credenciales en el dispositivo: la boveda de contrasenas con segundo bloqueo y claves en el chip de seguridad o TPM permite guardar logins, tarjetas y PINs sin depender de un gestor en la nube.
-- Digitalizacion de documentos en papel: el OCR local con enderezado de paginas convierte textos escaneados en notas editables sin enviar imagenes a ningun servidor.
-- Planificacion diaria y recordatorios: el planificador convierte lineas de texto en eventos y tareas, con recordatorios que pueden restringirse a horario laboral en el contexto de trabajo.
-- Seguimiento de habitos y salud: los trackers de animo, agua, sueno, gasto o medicacion con objetivos y limites permiten llevar un registro privado que no sale del dispositivo.
-- Sincronizacion entre telefono y PC sin nube: la sincronizacion por Wi-Fi local con cifrado de extremo a extremo permite mantener la biblioteca al dia entre dispositivos propios sin servidor intermediario.
-- Escaneo de recibos y control de gasto: el escaneo de recibos que alimenta el tracker de gasto resulta util para llevar un registro financiero personal sin conexion.
+- Notas personales cifradas: el usuario guarda notas y diarios en el dispositivo con AES-256-GCM y Argon2id, sin que los datos salgan del telefono o del PC.
+- Gestion de contrasenas: la boveda con segunda bloquea almacena inicios de sesion, redes Wi-Fi, tarjetas y PIN con comprobaciones de salud ejecutadas localmente.
+- Digitalizacion de documentos en papel: el OCR local endereza paginas escaneadas y extrae texto, util para recibos, apuntes o etiquetas sin enviar imagenes a la nube.
+- Planificacion diaria y seguimiento de habitos: el planificador convierte lineas como "lunch with Ana 1pm" en eventos con recordatorio y permite registrar estado de animo, agua, sueno, gastos o medicacion.
+- Sincronizacion entre telefono y PC: el usuario sincroniza sus libretas por su propia Wi-Fi con cifrado extremo a extremo, evitando servidores de terceros.
+- Entorno laboral con separacion de datos: cada lado (trabajo y personal) tiene su propio planificador, rastreadores y recordatorios, y los recordatorios laborales pueden esperar a horas de oficina.
+- Escritura a mano y dibujo en notas: util para bocetos, firmas o apuntes manuscritos que se conservan dentro de la misma libreta cifrada.
+- Copias de seguridad automaticas: la opcion de backup cifrado a una carpeta local permite recuperar el contenido ante perdida del dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de IA, no aplican metricas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no es un modelo de IA).
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Plataformas de despliegue: aplicacion nativa para Android y Windows; los instaladores se distribuyen desde este repositorio y desde la pagina de Releases de GitHub.
-- Almacenamiento: el repositorio ocupa 13,4 GB, correspondiente a los binarios de instalacion y recursos de la aplicacion.
-- Latencia y throughput: no disponibles; el OCR y el cifrado se ejecutan en el dispositivo, pero no se publican cifras de rendimiento.
+- No se especifican requisitos minimos en la informacion proporcionada.
+- Plataformas soportadas: Android y Windows, segun los instaladores del repositorio y la model card.
+- Autenticacion biometrica: requiere huella dactilar en Android o Windows Hello en PC; el cifrado usa el chip de seguridad del telefono o el TPM del PC.
+- Espacio en disco: el repositorio completo ocupa 14,5 GB, aunque es el conjunto de instaladores, no el tamano de una instalacion individual.
+- No hay datos de VRAM, GPU recomendadas, latencia, throughput ni opciones de despliegue como vLLM, llama.cpp, Ollama o TGI, porque no se trata de un modelo de lenguaje.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado alternativas comparables en la informacion recibida. Como referencia de categoria, la aplicacion compite con gestores de notas y bovedas de contrasenas de codigo abierto con cifrado local, pero no se dispone de datos de comparacion en la informacion proporcionada.
+| Producto | Tipo | Privacidad | Licencia | Plataformas | Notas |
+|---|---|---|---|---|---|
+| Write | Aplicacion de notas con OCR local | Cifrado en dispositivo, sin nube ni analitica | GPL-3.0 | Android y Windows | Beta; sincronizacion por Wi-Fi propio |
+| Alternativas de notas cifradas | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos comparativos |
+
+No hay modelos de IA comparables en la informacion disponible, ya que el repositorio contiene una aplicacion y no un modelo con parametros.
 
 ## Limitaciones y advertencias
 
-- El proyecto esta en fase beta: la propia model card advierte de que la aplicacion funciona en el dia a dia pero recomienda mantener copias de seguridad de lo que no se pueda perder.
-- No es un modelo de IA: cualquier evaluacion como modelo de lenguaje, vision o agente no aplica.
-- La licencia GPL-3.0-or-later impone obligaciones de copyleft en la distribucion de versiones modificadas; conviene revisar su compatibilidad antes de integrarla en productos propietarios.
-- El repositorio de Hugging Face solo aloja instaladores; la aplicacion no contacta con Hugging Face ni con ningun otro servidor, segun la model card.
-- No se dispone de datos sobre sesgos, alucinacion o limitaciones de idioma porque no hay modelo subyacente.
-- La sincronizacion depende de la red Wi-Fi local y del cifrado de extremo a extremo; no se documentan en la informacion proporcionada los mecanismos de recuperacion ante perdida de claves.
-- El tamano del repositorio (13,4 GB) puede resultar elevado para descargas en conexiones limitadas.
+- Estado beta: la propia model card advierte de que la aplicacion esta en beta y recomienda mantener copias de seguridad de lo que no se pueda perder.
+- No es un modelo de lenguaje: no ofrece generacion de texto, razonamiento ni tool calling; quien busque un LLM debe acudir a otro recurso.
+- No se han publicado datos sobre sesgos, alucinacion, idiomas soportados ni calidad del OCR.
+- La licencia GPL-3.0 impone obligaciones de copyleft si se redistribuye o modifica el software; no es una licencia permisiva para integracion propietaria.
+- Dependencia de hardware de seguridad: el cifrado con clave en chip de seguridad o TPM puede no estar disponible en todos los dispositivos.
+- La sincronizacion requiere que ambos dispositivos esten en la misma red Wi-Fi; no hay servidor intermedio ni sincronizacion por internet.
+- El repositorio de Hugging Face solo contiene instaladores; el codigo fuente y los binarios de Windows se publican en GitHub.
+- No hay informacion sobre auditorias de seguridad externas del cifrado ni del OCR.
 
 ## Enlaces
 

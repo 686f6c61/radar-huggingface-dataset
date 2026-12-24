@@ -2,79 +2,97 @@
 
 ## Resumen
 
-`E6885Proj/leduc-mmd-lora` es un adaptador LoRA publicado en Hugging Face por la organización E6885Proj bajo licencia MIT. El nombre sugiere que se trata de un ajuste fino (LoRA) orientado a tareas de *maximum mean discrepancy* (MMD) sobre un conjunto de datos o entorno denominado "leduc", probablemente relacionado con el juego de cartas Leduc poker, un entorno clásico de la teoría de juegos y el aprendizaje por refuerzo. Sin embargo, la model card publicada no contiene ninguna descripción funcional, arquitectura base, hiperparámetros de entrenamiento ni datos de uso, por lo que estas hipótesis no pueden confirmarse con la información disponible.
+`E6885Proj/leduc-mmd-lora` es un adaptador LoRA entrenado sobre el modelo base `Qwen/Qwen2.5-0.5B-Instruct` para jugar a Leduc Hold'em, una variante reducida del poker. Lo desarrolla el equipo del proyecto final de la asignatura ELEN E6885 y se publica bajo licencia Apache 2.0 en Hugging Face con la librería PEFT. El adaptador se ha entrenado mediante self-play con magnetic mirror descent (MMD) sobre valores contrafactuales exactos, sin etiquetas de solver.
 
-El repositorio no incluye pipeline declarado, idiomas soportados ni documentación técnica más allá de la etiqueta de licencia. Fue creado y actualizado el 4 de diciembre de 2026, cuenta con cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de un artefacto de investigación reciente o de un proyecto académico en fase muy temprana, sin adopción por parte de la comunidad.
+El interés del modelo es metodológico: demuestra que un LLM pequeño (0,5B parámetros) puede ajustarse con LoRA (r=32) para aproximar una política de equilibrio en un juego de información imperfecta, reduciendo la exploitability de 1,567 (modelo sin entrenar) a 0,0985 en el último paso. El repositorio ocupa unos 0,1 GB e incluye únicamente el adaptador (`seed0`), no los pesos completos del modelo base.
 
-Dado que la información publicada es mínima, esta ficha documenta exclusivamente lo que puede verificarse y marca explícitamente como "no disponible" todo aquello que el autor no ha especificado. Cualquier evaluación de rendimiento, capacidades o idoneidad para producción requiere contactar con el autor o inspeccionar directamente los pesos del adaptador.
+Se trata de un artefacto de investigación con un solo seed y sin benchmarks generales publicados; su uso está restringido a experimentación en juegos de poker reducidos y no está pensado como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene un adaptador LoRA; se desconoce el modelo base) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo base, no especificado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el nombre indica LoRA; no se detalla el formato de los ficheros) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA (r=32) |
+| Parametros totales | No disponible (modelo base: 0,5B; adaptador LoRA: no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (heredada del modelo base Qwen2.5-0.5B-Instruct) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
+| Libreria | peft |
+| Tamano del repo | 0,1 GB |
+| Subcarpetas | `seed0` |
+| Pipeline | reinforcement-learning |
 
 ## Arquitectura y entrenamiento
 
-La única información estructural disponible es la indicada por el nombre del repositorio: se trata de un adaptador LoRA (Low-Rank Adaptation), una técnica de ajuste fino eficiente en parámetros que congela el modelo base e introduce matrices de bajo rango entrenables en determinadas capas. El nombre "leduc-mmd-lora" apunta a un entrenamiento sobre el entorno Leduc poker y a una función objetivo basada en maximum mean discrepancy, pero ni la model card ni los metadatos confirman estos extremos.
+El adaptador se aplica sobre `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only de 0,5B parámetros. El ajuste se realiza con LoRA de rango 32, lo que permite entrenar un subconjunto reducido de parámetros manteniendo congelado el modelo base. El repositorio contiene únicamente los pesos del adaptador en formato safetensors, cargables con `PeftModel.from_pretrained`.
 
-No se especifica el modelo base sobre el que se aplica el adaptador, el número de tokens de entrenamiento, la composición del dataset, el rango del LoRA, la tasa de aprendizaje ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales. Toda esta información figura como no disponible en el repositorio público.
+El entrenamiento utiliza self-play con magnetic mirror descent (MMD) sobre valores contrafactuales exactos, sin emplear etiquetas de un solver como supervisión. Según la model card, se realizaron 60 ajustes de 10 pasos MMD cada uno. El código de entrenamiento está en `rl/train_mmd.py` del repositorio `e6885-poker-team/poker-llm-rl`. Solo se publica un seed (`seed0`), por lo que los resultados deben considerarse indicativos y no estadísticamente robustos.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad funcional en la model card.
-- No se especifica si el adaptador soporta generación de texto, razonamiento, código o matemáticas.
-- No hay información sobre soporte de tool calling o function calling.
-- No se indica soporte para agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingües ni idiomas cubiertos.
-- No se mencionan modos especiales (thinking mode, visión, audio).
-- Por el nombre, podría estar orientado a entornos de teoría de juegos (Leduc poker), pero es una inferencia no verificada.
+- Generación de texto y razonamiento heredados del modelo base Qwen2.5-0.5B-Instruct.
+- Política entrenada específicamente para Leduc Hold'em mediante self-play con MMD.
+- Aproximación de estrategia de equilibrio en un juego de información imperfecta (exploitability reducida frente al modelo base).
+- Capacidad de cargarse como adaptador PEFT sobre el modelo base sin modificar sus pesos.
+- Soporte de tool calling, agentes o visión: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la model card (dependen del modelo base).
 
 ## Casos de uso
 
-- Investigación en teoría de juegos: si el adaptador se ha entrenado sobre Leduc poker, podría emplearse en experimentos de aprendizaje por refuerzo y cálculo de estrategias de equilibrio; requiere verificación previa por parte del autor.
-- Reproducción de experimentos académicos: útil para investigadores que quieran replicar el pipeline de ajuste LoRA descrito por el nombre del repositorio, siempre que se identifique el modelo base.
-- Estudio de funciones objetivo basadas en MMD: el adaptador podría servir como referencia para comparar métodos de entrenamiento con máxima discrepancia media frente a otras pérdidas.
-- Ajuste fino eficiente en parámetros: como ejemplo de LoRA de bajo coste computacional, puede integrarse en flujos de trabajo que ya dispongan de un modelo base compatible.
-- Docencia y formación: material de partida para explicar cómo se publica y versiona un adaptador LoRA en Hugging Face.
-- Integración en pipelines de evaluación: si se confirma su tarea, podría incorporarse a suites de test de agentes en entornos de juego con información imperfecta.
-
-Ninguno de estos casos está confirmado por la documentación del autor; se derivan del nombre del repositorio y deben validarse antes de cualquier uso en producción.
+- Investigación en teoría de juegos con LLM: el adaptador sirve como caso de estudio para evaluar si el self-play con MMD permite aproximar políticas de equilibrio en juegos de información imperfecta sin supervisión de solver.
+- Reproducción de experimentos académicos: el código en `rl/train_mmd.py` y el adaptador `seed0` permiten reproducir el pipeline de entrenamiento y medir exploitability exacta.
+- Benchmark de métodos de RL para LLM: se puede comparar MMD frente a otros algoritmos (PPO, DPO, CFR-based) usando Leduc Hold'em como entorno controlado y de bajo coste computacional.
+- Docencia en aprendizaje por refuerzo: el tamaño reducido (0,5B + LoRA) permite ejecutar experimentos en una GPU de consumo, útil para cursos y proyectos fin de máster.
+- Punto de partida para extensiones a juegos mayores: el adaptador puede servir como inicialización para experimentos en variantes más complejas de poker o juegos de información imperfecta.
+- Evaluación de robustez de políticas: al disponer de exploitability exacta, se puede analizar cómo varía el rendimiento de la política bajo perturbaciones o cambios en el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La única métrica publicada en la model card es la exploitability exacta en el último paso de entrenamiento:
+
+| Modelo | Exploitability (exacta, último paso) |
+|---|---|
+| `seed0` (adaptador LoRA entrenado) | 0,0985 |
+| Modelo base sin entrenar | 1,567 |
+
+Nota: solo se publica un seed, por lo que el dato debe tratarse como indicativo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (depende del modelo base, que no se especifica).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al ser un adaptador LoRA, requeriría cargarse junto con el modelo base correspondiente mediante librerías como PEFT, pero no se detalla el procedimiento.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia, el modelo base Qwen2.5-0.5B-Instruct en fp16 requiere aproximadamente 1 GB de VRAM; el adaptador LoRA añade una cantidad marginal.
+- GPU recomendadas: cualquier GPU con al menos ~2 GB de VRAM para el modelo base en fp16; el adaptador es compatible con GPU de consumo (RTX 3060, RTX 4090, etc.).
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna con 4 GB o más de VRAM, aunque no se proporcionan cifras oficiales.
+- Opciones de despliegue: carga mediante `transformers` + `peft` (como se muestra en la model card). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado adaptadores LoRA comparables en la información proporcionada, y la falta de especificaciones del modelo base impide establecer una comparación técnica rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el adaptador se apoya en `Qwen/Qwen2.5-0.5B-Instruct` (0,5B parámetros, licencia Apache 2.0), pero no se han publicado comparativas frente a otros adaptadores LoRA para Leduc Hold'em ni frente a políticas clásicas de teoría de juegos (por ejemplo, CFR) en la información disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `E6885Proj/leduc-mmd-lora` (seed0) | Base 0,5B + LoRA r=32 | No disponible | Exploitability 0,0985 en Leduc | Apache 2.0 | Hugging Face |
+| Qwen/Qwen2.5-0.5B-Instruct (base) | 0,5B | No disponible | Exploitability 1,567 en Leduc (sin entrenar) | Apache 2.0 | Hugging Face |
+| Otros adaptadores LoRA para Leduc | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Documentación prácticamente inexistente: la model card solo declara la licencia MIT, sin descripción, uso previsto ni limitaciones.
-- Modelo base desconocido: no puede determinarse qué arquitectura, tamaño ni contexto subyacen al adaptador.
-- Riesgo de alucinación y sesgos: imposible de evaluar sin información sobre entrenamiento y datos.
-- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene revisar también la licencia del modelo base antes de desplegar.
-- Fecha de creación futura (diciembre de 2026): conviene verificar la autenticidad y procedencia del repositorio antes de confiar en él.
-- No apto para producción sin una auditoría previa de los pesos y del pipeline de entrenamiento.
+- Un solo seed publicado (`seed0`): los resultados no son estadísticamente robustos y pueden variar con otra inicialización.
+- Entrenado exclusivamente para Leduc Hold'em; no es un modelo de propósito general ni se ha evaluado en otras tareas.
+- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que se desconoce si el ajuste LoRA degrada capacidades generales del modelo base.
+- Riesgo de alucinación: no evaluado en la información disponible; el modelo base Qwen2.5-0.5B-Instruct es pequeño y puede alucinar en tareas abiertas.
+- Idiomas soportados: no disponibles en la model card; dependen del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero el adaptador está pensado para investigación en juegos; el uso en producción requeriría validación adicional.
+- El repositorio solo contiene el adaptador (0,1 GB); es necesario descargar el modelo base por separado.
+- No se especifica la longitud de contexto efectiva tras el ajuste LoRA.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/E6885Proj/leduc-mmd-lora
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/E6885Proj/leduc-mmd-lora
+- Repositorio de código: https://github.com/e6885-poker-team/poker-llm-rl
+- Script de entrenamiento: `rl/train_mmd.py` (dentro del repositorio anterior)
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

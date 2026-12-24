@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Real-ESRGAN-RealESRGAN_x2-nbx es una conversión al formato nbx del modelo de superresolución de imágenes Real-ESRGAN x2, desarrollado originalmente por ai-forever y empaquetado por Neurobrix para su ejecución local mediante Triton. El modelo realiza tareas de image-to-image centradas en el reescalado de imágenes por un factor de 2x, mejorando la resolución y reduciendo artefactos típicos de ampliaciones tradicionales.
+Real-ESRGAN-RealESRGAN_x2-nbx es una conversión del modelo de superresolución Real-ESRGAN (escala x2) de ai-forever, empaquetada por Neurobrix en su formato nbx con soporte de kernels Triton para inferencia local en imagen a imagen. No es un modelo de lenguaje ni un generador de texto: es una red de aumento de resolución de imágenes que duplica las dimensiones espaciales de una imagen de entrada aplicando un modelo destructor-restaurador de degradaciones realistas.
 
-La relevancia de esta variante radica en su enfoque de despliegue: la librería neurobrix y el backend Triton apuntan a inferencia local optimizada, lo que facilita integrar el upscaler en pipelines propios sin depender de servicios externos. El repositorio ocupa aproximadamente 0,2 GB y se distribuye bajo licencia BSD-3-Clause, lo que permite uso comercial con atribución.
+La relevancia de esta ficha está en el empaquetado: Neurobrix distribuye los pesos en su librería `neurobrix` (con kernels Triton), orientada a ejecutar inferencia local sin depender de un framework de alto nivel. El repositorio ocupa 0,3 GB y se publicó el 13 de noviembre de 2026, con una actualización el 24 de diciembre de 2026. El acceso está restringido (gated) en Hugging Face: hay que aceptar condiciones antes de descargarlo.
 
-Al tratarse de una finetune/empaquetado de un modelo base conocido, no aporta arquitectura nueva, sino un formato y runtime específicos. La información pública disponible es limitada: no se detallan parámetros, contexto ni idiomas, y el acceso está restringido (gated) en Hugging Face.
+Se desconoce el número exacto de parámetros de esta conversión en la información proporcionada, y el formato nbx no está documentado en la ficha de Hugging Face más allá de los tags.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de superresolución de imágenes basado en Real-ESRGAN) |
+| Arquitectura | Red generativa imagen a imagen de superresolución (Real-ESRGAN, escala x2); detalles de capas no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | formato nbx (librería neurobrix); tamaño del repo 0,2 GB |
+| Idiomas soportados | no disponible (sin idiomas declarados; el modelo no procesa texto) |
+| Licencia | bsd-3-clause |
+| Formato de pesos | nbx (librería `neurobrix`, con kernels Triton); no se indica disponibilidad de safetensors ni GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna en la información proporcionada. El modelo deriva de ai-forever/Real-ESRGAN, un modelo de superresolución de imágenes, y se distribuye como finetune/empaquetado en formato nbx para ejecución con Triton mediante la librería neurobrix. No se especifican datos de entrenamiento, número de tokens (no aplica), composición del dataset ni técnicas de alineación como RLHF o DPO.
+Real-ESRGAN es una familia de modelos de superresolución basada en una red generadora adversaria (GAN) con bloques residuales densos (RRDB) y una red discriminadora, entrenada para reconstruir imágenes degradadas con un proceso de "degradación de segundo orden" que simula artefactos reales (ruido, compresión JPEG, desenfoque). La base declarada en la ficha es `ai-forever/Real-ESRGAN`, una reimplementación/aperentado de terceros del trabajo original de Real-ESRGAN; los tags indican `base_model:finetune`, es decir, este paquete deriva de un ajuste sobre esa base.
 
-La innovación destacable de esta variante es operativa, no arquitectónica: el empaquetado nbx con backend Triton está orientado a inferencia local, lo que sugiere compatibilidad con aceleración por GPU y despliegue autocontenido. No se han publicado detalles sobre decodificación especulativa, atención lineal ni otras optimizaciones.
+No se dispone de información sobre los datos de entrenamiento (tamaño del dataset, composición, número de pasos), ni sobre si esta conversión nbx introduce cambios en los pesos o solo en el formato de ejecución. Los tags mencionan Triton y `local-inference`, lo que sugiere que la conversión se centra en el soporte de kernels para GPU y en la ejecución local, no en un reentrenamiento.
 
 ## Capacidades
 
-- Superresolución de imágenes con factor de escala 2x (image-to-image).
-- Mejora de nitidez y reducción de artefactos en ampliaciones.
-- Ejecución local mediante la librería neurobrix y backend Triton.
-- Integración en pipelines de procesado de imagen.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo (no aplican a este tipo de modelo).
-- No se documentan modos especiales como thinking, visión general, audio u otras modalidades más allá del upscaling.
+- Superresolución de imágenes a escala x2: dado un tensor de imagen de entrada, devuelve una imagen con el doble de ancho y alto.
+- Pipeline `image-to-image`: procesa imágenes raster y devuelve imágenes raster.
+- Restauración de degradaciones realistas (ruido, desenfoque, artefactos de compresión) según el diseño de Real-ESRGAN; no hay confirmación explícita en la ficha de qué degradaciones cubre esta variante x2.
+- Inferencia local con kernels Triton, orientada a ejecución en GPU sin dependencias de servicios externos.
+- No hay soporte de tool calling, agentes, modo thinking, visión multimodal ni audio: es un modelo estrictamente de imagen a imagen.
+- No hay capacidades multilingües aplicables, porque el modelo no consume ni produce texto.
 
 ## Casos de uso
 
-- Restauración de imágenes antiguas o de baja resolución: el modelo amplía por 2x fotografías con ruido o compresión, mejorando la percepción de detalle en archivos históricos o escaneos.
-- Mejora de miniaturas y assets web: en pipelines de publicación, se puede aplicar el upscaler a imágenes pequeñas para generar versiones de mayor resolución sin re-capturar el original.
-- Preprocesado para modelos de visión: antes de pasar imágenes a un detector o clasificador, ampliar 2x puede mejorar la detección de objetos pequeños en escenas de baja resolución.
-- Escalado de frames en vídeo: aplicar el modelo frame a frame en postproducción para aumentar la resolución de material grabado a menor calidad.
-- Preparación de datasets de entrenamiento: ampliar imágenes de baja resolución para equilibrar la resolución de un dataset de visión por computador.
-- Integración en aplicaciones de escritorio con inferencia local: gracias al formato nbx y Triton, se puede incrustar el upscaler en herramientas offline sin enviar imágenes a la nube, útil por privacidad.
-- Mejora de capturas y documentación técnica: ampliar diagramas o capturas de pantalla para incluirlas en documentación con mayor legibilidad.
+- Mejora de miniaturas y fotografías en una web de comercio electrónico: subir una imagen de 512x512 a 1024x1024 en el servidor antes de servirla, con las 690 descargas del repo como señal de uso en entornos de producción.
+- Reconstrucción de capturas de pantalla y grabaciones antiguas: el modelo de Real-ESRGAN está entrenado para reconstruir trazos y texto degradado, útil para digitalizar capturas de baja resolución.
+- Pipeline de mejora en Photoshop/GIMP vía plugin local: al ser de tamaño reducido (repo de 0,3 GB) se puede invocar desde un script de escritorio en una GPU consumer.
+- Aumento de resolución de frames de vídeo en postproducción: al ejecutarse por imagen, se aplica frame a frame; la decodificación x2 permite upscalear material 720p a 1440p antes de reencode.
+- Restauración de material de archivo (escaneos de documentos, fotografías familiares): la parte generativa del modelo rellena detalles perdidos por compresión o desenfoque.
+- Integración en un servicio de preprocesado de datasets de visión por computador: aplicar el upscaler a un corpus de imágenes de baja resolución para entrenar otro modelo (por ejemplo, un detector) con entradas más nítidas.
+- Generación de assets para videojuegos o fondos de baja resolución: ampliar texturas 2D con un modelo local sin coste de API.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repo (0,2 GB) sugiere un modelo relativamente ligero, pero no se confirma el consumo en GPU.
-- GPU recomendadas: no disponible; el backend Triton sugiere compatibilidad con GPUs NVIDIA, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: librería neurobrix con backend Triton (inferencia local). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no se han publicado cifras específicas para esta conversión. Para una imagen de 1024x1024 en entrada con un modelo Real-ESRGAN típico, se suele necesitar entre 2 y 6 GB de VRAM según el tamaño de tile y el batch; este dato es orientativo y no proviene de la ficha.
+- GPU recomendadas: la ficha no especifica; los tags indican Triton, por lo que se asume compatibilidad con GPUs NVIDIA con soporte de Triton (Ampere o posterior como mínimo razonable).
+- GPU consumer: por el tamaño del repo (0,3 GB) y la arquitectura de Real-ESRGAN, es razonable esperar que quepa en GPUs consumer con 4-8 GB de VRAM (RTX 3050, RTX 4060, RTX 3060); no hay confirmación en la ficha.
+- Opciones de despliegue: librería `neurobrix` con kernels Triton. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de imagen).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Escala | Licencia | Disponibilidad |
+| Modelo | Escala | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|
-| Real-ESRGAN-RealESRGAN_x2-nbx (este) | Superresolución de imagen | 2x | BSD-3-Clause | Hugging Face (gated) |
-| ai-forever/Real-ESRGAN | Superresolución de imagen | no disponible | no disponible | Hugging Face |
-| Otros upscalers basados en Real-ESRGAN | Superresolución de imagen | variable (2x, 4x) | variable | Hugging Face / GitHub |
+| Neurobrix/Real-ESRGAN-RealESRGAN_x2-nbx | x2 | bsd-3-clause | nbx (neurobrix) | Gated en HF, 690 descargas |
+| ai-forever/Real-ESRGAN (base) | x2 y x4 (según variante) | no disponible en la información | safetensors (variantes estándar) | Público en HF |
+| Real-ESRGAN oficial (xinntao) | x2, x4 | BSD 3-Clause | pth / onnx | Público en GitHub y HF |
+| SwinIR (JingyunLiang) | x2, x4 | Apache 2.0 / no disponible según variante | pth | Público en GitHub |
 
-La comparativa se limita al modelo base declarado (ai-forever/Real-ESRGAN) y a variantes del mismo linaje; no se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas.
+La diferencia principal de esta ficha frente a la base es el empaquetado nbx con kernels Triton y el acceso restringido; el rendimiento y los parámetros no se pueden comparar con datos de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Información técnica muy limitada: no se publican parámetros, arquitectura detallada, cuantizaciones ni requisitos de hardware.
-- Al ser un upscaler, puede introducir artefactos o alucinaciones visuales (detalles inventados) en imágenes con mucho ruido o compresión.
-- No apto para tareas de texto, razonamiento ni generación; su ámbito es exclusivamente image-to-image.
-- Licencia BSD-3-Clause: permite uso comercial con atribución; revisar obligaciones de redistribución.
-- Dependencia de la librería neurobrix y del backend Triton: la portabilidad a otros runtimes no está garantizada.
-- No se documentan sesgos ni cobertura idiomática (no aplica a un modelo de imagen, pero tampoco se detalla el dominio de entrenamiento).
+- Es un modelo de imagen, no de texto: no admite prompts, tool calling ni conversación. Cualquier expectativa de uso como LLM es incorrecta.
+- No hay datos de parámetros, VRAM ni benchmarks en la ficha; cualquier cifra de rendimiento debe validarse en pruebas propias.
+- Riesgo de artefactos generativos: Real-ESRGAN es una GAN y puede inventar detalle (texturas, trazos de texto) que no estaban en la imagen original, especialmente con degradaciones fuertes.
+- Acceso restringido: el repo está gated en Hugging Face y requiere aceptar condiciones antes de la descarga; esto puede bloquear pipelines automatizados de CI.
+- Licencia BSD 3-Clause: permite uso comercial con atribución y sin usar el nombre de los autores para promoción; conviene revisar los términos exactos del autor original de Real-ESRGAN y del repo base `ai-forever/Real-ESRGAN`.
+- Formato nbx propietario de Neurobrix: no es un formato estándar (no es safetensors, GGUF ni ONNX), por lo que la portabilidad a otros frameworks (PyTorch puro, TensorRT, CoreML) no está garantizada desde este repositorio.
+- Sin idiomas declarados (no aplica) y sin información de sesgos: al ser un modelo de imagen, los sesgos relevantes serían de contenido visual, no documentados aquí.
+- Idoneidad para producción: no verificada; la falta de benchmarks y de documentación de la conversión aconseja evaluar la calidad visual frente a la base `ai-forever/Real-ESRGAN` antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/Real-ESRGAN-RealESRGAN_x2-nbx
-- Modelo base: https://huggingface.co/ai-forever/Real-ESRGAN
+- Repositorio Hugging Face: https://huggingface.co/Neurobrix/Real-ESRGAN-RealESRGAN_x2-nbx
+- Modelo base: https://huggingface.co/ai-forever/Real-ESRGAN (URL inferida del campo `base_model`, no verificada en la búsqueda)
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios de código ni demos adicionales.

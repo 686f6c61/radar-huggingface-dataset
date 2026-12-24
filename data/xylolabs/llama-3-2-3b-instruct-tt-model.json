@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Upload YouTube videos",
+      "url": "https://support.google.com/youtube/answer/57407?hl=en&co=GENIE.Platform%3DAndroid",
+      "snippet": "Upload YouTube videos You can upload videos to YouTube in a few easy steps. Use the instructions below to upload your videos …Read more"
+    }
+  ]
 }

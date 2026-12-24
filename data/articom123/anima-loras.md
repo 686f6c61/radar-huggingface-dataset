@@ -2,48 +2,47 @@
 
 ## Resumen
 
-Anima-Loras es un repositorio alojado en Hugging Face por el usuario Articom123 que, por su nombre y por el contenido de su model card, contiene una coleccion de adaptadores LoRA (Low-Rank Adaptation) para modelos de generacion de imagenes, presumiblemente del ecosistema Stable Diffusion. El autor remite a su perfil de CivitAI como ubicacion principal de publicacion de sus LoRAs e imagenes de previsualizacion, lo que indica que se trata de un repositorio de artefactos creativos mas que de un modelo fundacional entrenado desde cero.
+Anima-Loras es un repositorio de la comunidad, publicado por el usuario Articom123 en Hugging Face, que reúne una colección de adaptadores LoRA de personajes y estilos entrenados sobre el modelo base circlestone-labs/Anima (Anima Base 1.0). No se trata de un modelo de lenguaje generativo completo, sino de un paquete de pesos auxiliares que modifican el comportamiento del modelo base al que acompañan. El repositorio ocupa 0,4 GB.
 
-El repositorio no proporciona informacion tecnica sobre arquitectura, parametros, datos de entrenamiento ni proceso de entrenamiento. La model card se limita a indicar donde encontrar los archivos y las previsualizaciones, con una advertencia de que algunos contenidos pueden requerir cuenta y modo "red" (contenido para adultos) en CivitAI.
+La relevancia de este repositorio es logística y de preservación: según su model card, agrupa LoRAs que el autor había publicado en CivitAI, incluidas algunas que fueron eliminadas de esa plataforma. Para desarrolladores e investigadores que quieran reproducir estilos o personajes concretos con el modelo base Anima, este paquete actúa como archivo consolidado de adaptadores.
 
-Por tanto, esta ficha debe interpretarse como una descripcion de un repositorio de LoRAs de autoria individual, no de un modelo de lenguaje o multimodal con especificaciones publicadas. La mayoria de los campos tecnicos habituales figuran como no disponibles.
+La información pública es muy escasa: no se declaran licencia, idiomas, pipeline ni detalles de arquitectura o entrenamiento más allá del modelo base. Fecha de creación: 25 de octubre de 2026; última actualización: 17 de diciembre de 2026. Descargas: 0; likes: 1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente adaptadores LoRA sobre un modelo de difusion, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts dependen del modelo base, no del LoRA) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (tamano del repo: 0,4 GB, compatible con pesos de LoRA en safetensors) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo base circlestone-labs/Anima; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (pesos LoRA; tamaño del repositorio: 0,4 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base sobre el que se aplican estos LoRAs, ni sobre el numero de pasos de entrenamiento, el dataset utilizado, la resolucion de las imagenes de entrenamiento o la tecnica de ajuste empleada. El unico dato objetivo es el tamano del repositorio (0,4 GB), coherente con un conjunto de adaptadores LoRA de rango bajo en lugar de pesos completos de un modelo de difusion.
+El repositorio contiene adaptadores LoRA (Low-Rank Adaptation) entrenados mediante fine-tuning sobre el modelo base circlestone-labs/Anima, según los metadatos de Hugging Face (`base_model:finetune:circlestone-labs/Anima`). Los LoRA añaden matrices de bajo rango a capas seleccionadas del modelo base, lo que permite especializarlo en personajes o estilos concretos sin modificar los pesos originales. El tamaño total de 0,4 GB es coherente con un conjunto de adaptadores ligeros que pueden cargarse de forma dinámica sobre el modelo base.
 
-No hay informacion sobre si los LoRAs se entrenaron con tecnicas como DreamBooth, fine-tuning clasico de LoRA, LyCORIS o variantes. Tampoco se documenta el modelo base (por ejemplo, SD 1.5, SDXL, Pony, Illustrious u otro), lo cual es critico para poder utilizarlos.
+No hay información disponible sobre el número de LoRAs incluidos, el rango de las matrices, los datos de entrenamiento, la composición del dataset, el proceso de ajuste (por ejemplo, si hubo RLHF, DPO o simplemente fine-tuning supervisado) ni las hiperparámetros utilizados. Tampoco se detalla ninguna innovación técnica más allá del uso estándar de LoRA.
 
 ## Capacidades
 
-- Generacion de imagenes condicionada por el modelo base sobre el que se apliquen los LoRAs (la capacidad real depende del checkpoint base, no del adaptador).
-- Aplicacion de estilos, personajes o conceptos especificos segun el LoRA concreto, tal como sugiere la practica habitual en CivitAI.
-- Compatibilidad potencial con herramientas de inferencia de difusion (AUTOMATIC1111, ComfyUI, Forge) si los archivos estan en formato compatible, extremo no confirmado.
-- No se documentan capacidades de texto, codigo, matematicas, tool calling, agentes, vision analitica ni audio.
-- No hay informacion sobre capacidades multilingues.
+- Especialización de estilo y personaje: los adaptadores modifican la generación del modelo base Anima para reproducir estilos visuales o personajes concretos definidos por el autor.
+- Composición con el modelo base: los LoRA se cargan sobre circlestone-labs/Anima, por lo que heredan las capacidades de dicho modelo (no detalladas en la información disponible).
+- Combinación de adaptadores: al ser LoRAs independientes, pueden combinarse o apilarse según el framework de inferencia utilizado, siempre que este lo soporte.
+- Preservación de adaptadores retirados de CivitAI: el repositorio incluye LoRAs que ya no están disponibles en la plataforma original.
+- Generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes o capacidades multilingües: no disponible; dependen del modelo base y no se especifican.
 
 ## Casos de uso
 
-- Generacion de ilustracion con estilo personalizado: aplicar el LoRA sobre el checkpoint base adecuado para reproducir un estilo visual concreto en herramientas como ComfyUI o AUTOMATIC1111, siempre que se confirme la compatibilidad de formato.
-- Creacion de personajes consistentes: usar el adaptador para mantener rasgos de un personaje a lo largo de varias generaciones, tipico uso de LoRAs de personaje en CivitAI.
-- Prototipado creativo en estudios de diseno: explorar variaciones de estilo sobre un modelo base ya integrado en el pipeline del estudio.
-- Contenido para redes y publicaciones: generar imagenes de previsualizacion o material grafico con una estetica determinada.
-- Investigacion sobre adaptadores de bajo rango: usar el repositorio como ejemplo practico de empaquetado y distribucion de LoRAs.
-- Experimentacion con mezclas de LoRAs: combinar este adaptador con otros para estudiar interacciones y pesos, si el formato lo permite.
-- Archivo y preservacion de arte generativo: conservar los adaptadores ante posibles retiradas de contenido en plataformas como CivitAI, riesgo que el propio autor menciona.
+- Reproducción de estilos visuales concretos: cargar un LoRA de estilo sobre Anima Base 1.0 para generar imágenes con una estética consistente, útil en proyectos de ilustración o diseño que requieren coherencia visual.
+- Generación de personajes recurrentes: usar los LoRA de personaje para mantener la apariencia de un personaje a lo largo de una serie de imágenes, por ejemplo en cómics, storyboards o material promocional.
+- Archivo y continuidad de proyectos: recuperar adaptadores eliminados de CivitAI que formaban parte de un flujo de trabajo previo, evitando la pérdida de estilos o personajes ya no disponibles públicamente.
+- Investigación sobre LoRA y fine-tuning: analizar el conjunto como caso de estudio de adaptadores de bajo rango entrenados sobre un mismo modelo base, comparando tamaño, número de adaptadores y efecto sobre la generación.
+- Integración en pipelines de generación de imágenes: cargar los adaptadores en frameworks compatibles con LoRA (por ejemplo, bibliotecas de difusión o entornos de inferencia que soporten pesos de adaptador) para automatizar la producción de variantes estilísticas.
+- Evaluación comparativa de adaptadores: medir el impacto de distintos LoRA sobre las salidas del modelo base para seleccionar los más adecuados en un producto o prototipo.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; depende enteramente del modelo base de difusion sobre el que se apliquen los LoRAs y de la resolucion de generacion.
-- GPU recomendadas: no disponible; en la practica, las necesidades vienen marcadas por el checkpoint base (por ejemplo, una RTX 3060 de 12 GB suele bastar para SD 1.5 y una RTX 4090 o A100 para SDXL a alta resolucion, como referencia general del ecosistema, no de este repositorio).
-- Compatibilidad con GPU de consumo: probable si el modelo base cabe en la GPU, pero no confirmado por el autor.
-- Opciones de despliegue: no documentadas; potencialmente AUTOMATIC1111, ComfyUI, Forge o Diffusers si los archivos son compatibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,4 GB, pero el requisito real depende del modelo base circlestone-labs/Anima, cuyas especificaciones no se detallan.
+- GPU recomendadas: no disponible; depende del modelo base y del framework de inferencia.
+- Compatibilidad con GPU de consumo: no disponible; no se puede confirmar sin conocer el modelo base.
+- Opciones de despliegue: no disponible; los LoRA requieren un runtime que soporte carga de adaptadores sobre el modelo base (no se especifica ninguno en la información).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Anima-Loras (Articom123) | Repositorio de LoRAs | no disponible | no aplica | no disponible | Hugging Face (0 descargas, 0 likes) |
-| LoRAs publicados en CivitAI por el mismo autor | Adaptadores LoRA | no disponible | no aplica | segun cada publicacion | CivitAI (requiere cuenta para parte del contenido) |
-| Repositorios de LoRAs de referencia de la comunidad | Adaptadores LoRA | variable | no aplica | variable (a menudo CreativeML OpenRAIL-M u otras) | Hugging Face / CivitAI |
+| Articom123/Anima-Loras | Colección de LoRA sobre Anima Base 1.0 | No disponible (repo de 0,4 GB) | No disponible | No disponible | Hugging Face (0 descargas, 1 like) |
+| circlestone-labs/Anima | Modelo base | No disponible | No disponible | No disponible | Hugging Face (referenciado como base) |
+| Alternativas de LoRA de la comunidad | Adaptadores LoRA para modelos base diversos | Variable | Depende del base | Variable | Hugging Face / CivitAI |
 
-No se dispone de datos objetivos para una comparativa cuantitativa; la comparacion se limita a la naturaleza del artefacto.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se indica modelo base, formato de pesos, rango del LoRA ni hiperparametros, lo que impide garantizar su funcionamiento.
-- Licencia no especificada: no puede asumirse uso comercial; es imprescindible contactar con el autor o consultar la publicacion original en CivitAI.
-- Riesgo de contenido para adultos: el autor advierte que parte del contenido puede requerir modo "red" y sesion iniciada en CivitAI.
-- Riesgo de retirada o desaparicion de los archivos originales, mencionado explicitamente por el autor.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Posibles sesgos estilisticos o de representacion heredados del dataset de entrenamiento y del modelo base, no documentados.
-- No apto para tareas de lenguaje, razonamiento, codigo o agentes; su ambito es la generacion de imagenes.
+- Información muy escasa: no se declaran licencia, idiomas, pipeline ni especificaciones técnicas; esto impide evaluar su idoneidad para uso comercial o producción sin consultar al autor.
+- Dependencia del modelo base: el comportamiento y los requisitos de hardware dependen por completo de circlestone-labs/Anima, cuyas características no se detallan aquí.
+- Licencia no disponible: no se puede asumir permiso de uso comercial, redistribución ni modificación de los adaptadores.
+- Sesgos conocidos: no disponibles; al ser adaptadores de personajes y estilos, pueden heredar sesgos del modelo base y de los datos de entrenamiento no documentados.
+- Riesgo de alucinación: no aplica de forma directa a adaptadores LoRA, pero sí al modelo base sobre el que se aplican; no hay información al respecto.
+- Limitaciones de contexto o idioma: no disponibles.
+- Caveat de producción: con 0 descargas y 1 like, el repositorio no tiene validación comunitaria; conviene verificar la integridad de los pesos y probar los adaptadores antes de integrarlos en un flujo de trabajo.
+- Los LoRA proceden de un perfil de CivitAI y algunos fueron eliminados de esa plataforma; se desconoce el motivo de esas eliminaciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Articom123/Anima-Loras
-- Perfil del autor en CivitAI: https://civitai.com/user/Articom123
+- Hugging Face: https://huggingface.co/Articom123/Anima-Loras
+- Modelo base: https://huggingface.co/circlestone-labs/Anima
+- Perfil de CivitAI del autor: https://civitai.com/user/Articom123

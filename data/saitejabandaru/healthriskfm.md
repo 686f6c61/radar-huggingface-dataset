@@ -2,52 +2,55 @@
 
 ## Resumen
 
-HealthRiskFM es un clasificador tabular de riesgo cardiaco publicado por Sai Teja Bandaru, distribuido originalmente en Kaggle y replicado en Hugging Face. A pesar de la denominacion "foundation model" y "Global Health Risk Prediction Foundation Model", el artefacto real es un pipeline de scikit-learn cuyo componente predictivo es un Random Forest Classifier entrenado sobre el Heart Failure Prediction Dataset. El modelo recibe registros medicos estructurados (demografia, signos vitales, resultados de laboratorio) y devuelve una clasificacion binaria de enfermedad cardiaca junto con probabilidades de riesgo.
+HealthRiskFM (Global Health Risk Prediction Foundation Model) es un pipeline de aprendizaje automatico publicado por Sai Teja Bandaru, disponible en Hugging Face como espejo de su publicacion original en Kaggle. A pesar del termino "foundation model" en su nombre, se trata de un clasificador tabular basado en Random Forest entrenado con scikit-learn, no de una red neuronal ni de un modelo de lenguaje. Su objetivo es predecir el riesgo de enfermedad cardiaca a partir de registros clinicos estructurados (edad, sexo, colesterol, frecuencia cardiaca maxima, etc.) y devolver tanto la probabilidad de riesgo como explicaciones SHAP de la importancia de cada variable.
 
-Su relevancia practica no reside en la arquitectura —no hay red neuronal ni transformers implicados— sino en el empaquetado: se distribuyen conjuntamente el pipeline de preprocesado, el modelo y un explicador SHAP, lo que permite integrar predicciones y explicaciones locales en un flujo de datos clinicos tabulares con muy pocas dependencias. La licencia Apache 2.0 y el DOI de Kaggle facilitan la trazabilidad y el uso comercial, aunque el alcance del modelo esta limitado a un unico dominio (riesgo cardiaco) y a un dataset de tamano reducido.
+El modelo se distribuye como artefactos joblib (pipeline de preprocesamiento, clasificador y explainer), lo que facilita su integracion en entornos Python de ciencia de datos sin necesidad de GPU. La version actual esta entrenada exclusivamente sobre el Heart Failure Prediction Dataset, un conjunto tabular pequeno de ambito cardiaco, y reporta metricas de evaluacion en test (accuracy 0.8750, ROC AUC 0.9436). Su relevancia es limitada: no es un modelo de proposito general, sino una pieza de demostracion reproducible en un contexto sanitario concreto.
+
+La ficha se redacta a partir de la informacion disponible en Hugging Face y la model card; los datos no presentes se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random Forest Classifier (scikit-learn) |
-| Parametros totales | no disponible (no es un modelo de parametros en el sentido de redes neuronales; numero de arboles y profundidad no publicados) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, sin ventana de contexto) |
-| Tipos de cuantizacion | no aplica (artefactos joblib de scikit-learn) |
-| Idiomas soportados | no disponible (no procesa texto libre; entradas tabulares con nombres de columnas) |
+| Arquitectura | Random Forest (scikit-learn) |
+| Parametros totales | no disponible (no es un modelo neuronal; no se publica numero de arboles ni profundidad) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo tabular) |
+| Tipos de cuantizacion | no aplica (artefactos joblib) |
+| Idiomas soportados | no disponible (entrada numerica/categorica, sin texto libre) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | joblib (model.joblib, pipeline.joblib, explainer.joblib) |
+| Formato de pesos | joblib (scikit-learn), artefactos `pipeline.joblib`, `model.joblib`, `explainer.joblib` |
+
+Notas adicionales: pipeline de Hugging Face `tabular-classification`; libreria `scikit-learn`; tamano del repositorio 0.0 GB; descargas 0; likes 1; creado el 2026-12-19; actualizado el 2026-12-19.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Random Forest Classifier de scikit-learn encapsulado en un pipeline que incluye las transformaciones de preprocesado necesarias para datos tabulares clinicos. Las entradas documentadas son edad, sexo, colesterol, frecuencia cardiaca maxima (MaxHR) y otras variables clinicas del Heart Failure Prediction Dataset. La salida es una clasificacion binaria (0 = sin enfermedad cardiaca, 1 = enfermedad cardiaca) y probabilidades de riesgo mediante `predict_proba`.
+La arquitectura es un clasificador Random Forest de scikit-learn combinado con un pipeline de preprocesamiento (transformacion de datos tabulares clinicos) y un explainer SHAP para interpretabilidad. La model card incluye un diagrama de flujo que describe el recorrido: caracteristicas del paciente, preprocesamiento, modelo predictivo, probabilidad de riesgo y explicacion SHAP. Cabe senalar una inconsistencia en la documentacion: el diagrama etiqueta el modelo como "Gradient-boosted model" mientras que el resto de la model card especifica Random Forest Classifier.
 
-No se documenta el numero de arboles, la profundidad maxima, el criterio de division, el tamano del conjunto de entrenamiento ni si hubo validacion cruzada o ajuste de hiperparametros. Tampoco se menciona ningun proceso de RLHF, DPO ni tecnicas de calibracion probabilistica. El unico componente adicional destacable es un explicador SHAP (`explainer.joblib`) que permite obtener importancias de caracteristicas globales y explicaciones locales por paciente, lo que aporta interpretabilidad en un contexto clinico donde la caja negra no es aceptable.
+No se detalla el proceso de entrenamiento: no se indica numero de arboles, profundidad maxima, criterio de particion, hiperparametros, proceso de validacion, ni el numero de muestras del dataset. El conjunto de entrenamiento citado es el Heart Failure Prediction Dataset, que contiene variables clinicas tipicas (Age, Sex, Cholesterol, MaxHR, entre otras). No se menciona uso de validacion cruzada, calibracion de probabilidades ni tecnicas de regularizacion.
 
 ## Capacidades
 
-- Clasificacion binaria de riesgo de enfermedad cardiaca a partir de registros tabulares estructurados.
-- Prediccion de probabilidad de riesgo (`predict_proba`), no solo etiqueta dura.
-- Explicabilidad mediante SHAP: importancias globales de caracteristicas y explicaciones locales por instancia.
-- Preprocesado integrado en el pipeline (transformacion de columnas de entrada antes de la inferencia).
-- Sin soporte de tool calling, function calling ni agentes.
-- Sin capacidades multimodales (no vision, no audio, no texto generativo).
-- Sin capacidades multilingues en el sentido habitual: no procesa lenguaje natural, solo columnas tabulares.
-- Sin modo de razonamiento extendido ni etiquetas think.
+- Clasificacion binaria tabular: predice presencia o ausencia de enfermedad cardiaca (0 = sin enfermedad, 1 = enfermedad) y devuelve probabilidades de riesgo.
+- Explicabilidad: genera valores SHAP globales y locales para la importancia de caracteristicas.
+- Preprocesamiento integrado: el pipeline transforma los datos de entrada antes de la inferencia.
+- Sin capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling, function calling ni agentes.
+- No tiene capacidades multilingues ni de procesamiento de lenguaje natural.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Triaje preliminar de riesgo cardiaco en entornos de atencion primaria: el pipeline consume un DataFrame con variables clinicas del paciente y devuelve una probabilidad de riesgo que puede priorizar derivaciones a cardiologia, aprovechando que el preprocesado va incluido en el mismo artefacto.
-- Sistemas de alerta en historia clinica electronica: integrado como servicio de inferencia por lotes sobre registros estructurados, el modelo marca pacientes con probabilidad alta para revision humana, y el explicador SHAP genera la justificacion de cada alerta.
-- Investigacion epidemiologica reproducible: al estar publicado con DOI de Kaggle y licencia Apache 2.0, sirve como linea base reproducible para comparar nuevos modelos de riesgo cardiaco sobre el mismo dataset.
-- Auditoria de modelos clinicos y docencia: los artefactos SHAP y las figuras de matriz de confusion y curva ROC permiten ilustrar conceptos de interpretabilidad y evaluacion en entornos formativos.
-- Prototipado rapido de productos de salud digital: un equipo puede cargar `pipeline.joblib` y `model.joblib` con `joblib.load` y tener inferencia funcional en minutos, sin infraestructura de GPU ni servidores de modelos.
-- Validacion de pipelines de datos clinicos: el modelo actua como prueba de humo para verificar que los esquemas de columnas (Age, Sex, Cholesterol, MaxHR, etc.) llegan correctamente transformados antes de conectar modelos mas complejos.
+- Triaje preliminar de riesgo cardiaco en entornos de investigacion: el modelo clasifica fichas tabulares de pacientes y devuelve una probabilidad de riesgo, util como primera capa de cribado en estudios retrospectivos con datos tabulares limpios.
+- Analisis de estudios sobre el Heart Failure Prediction Dataset: sirve como baseline reproducible para comparar pipelines de clasificacion tabular o tecnicas de seleccion de caracteristicas.
+- Educacion y experimentacion con explainability: las explicaciones SHAP incluidas permiten demostrar como interpretar un clasificador de riesgo clinico en cursos de machine learning aplicado a salud.
+- Prototipado de sistemas de decision asistida: al serializarse en joblib, se integra en scripts Python de ciencia de datos para generar informes de riesgo con justificacion por variable.
+- Auditoria de modelos tabulares: la combinacion de pipeline, modelo y explainer en un paquete permite reproducir auditorias de reproducibilidad y sesgo en datasets clinicos de pequeno tamano.
+- Integracion en notebooks de Kaggle: al estar publicado originalmente en Kaggle con DOI, se usa dentro de notebooks para reproducir resultados y comparar metricas frente a otros clasificadores tabulares.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test de Heart Disease:
+Metricas reportadas por el autor en test sobre el Heart Failure Prediction Dataset:
 
 | Metrica | Valor |
 |---|---|
@@ -56,41 +59,39 @@ Resultados publicados en la model card sobre el conjunto de test de Heart Diseas
 | F1 Score | 0.8900 |
 | MCC | 0.7466 |
 
-No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible frente a modelos de referencia (XGBoost, LightGBM, regresion logistica) ni frente a otros modelos de riesgo clinico.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; es un modelo de scikit-learn que se ejecuta en CPU.
-- GPU recomendadas: ninguna; no requiere aceleracion grafica.
-- Cabe en cualquier maquina, incluidos portatiles consumer y entornos sin GPU.
-- Opciones de despliegue: carga directa con `joblib.load` en Python, integracion en servicios FastAPI o Flask, o ejecucion por lotes con pandas. No aplica vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la documentacion; en la practica, la inferencia de un Random Forest sobre filas tabulares es del orden de microsegundos a milisegundos por instancia en CPU, aunque no se ha medido ni publicado.
+- VRAM para inferencia: no requiere GPU; el modelo es un Random Forest de scikit-learn que se ejecuta en CPU.
+- GPU recomendadas: no aplica; cualquier CPU es suficiente.
+- Cabe en consumer GPU y en CPU de gama baja: si, sin requisitos de aceleracion.
+- Opciones de despliegue: Python con scikit-learn y joblib; no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponible en la model card; en la practica seran del orden de microsegundos a milisegundos por muestra en CPU, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HealthRiskFM | Random Forest (scikit-learn) | no aplica | Accuracy 0.875, ROC AUC 0.944 | Apache 2.0 | Hugging Face y Kaggle |
-| XGBoost sobre Heart Failure Prediction | Gradient boosting | no aplica | no disponible | Apache 2.0 | libreria open source |
-| Regresion logistica sobre el mismo dataset | Modelo lineal | no aplica | no disponible | open source | scikit-learn |
-| Redes neuronales tabulares (TabNet, FT-Transformer) | Deep learning tabular | no aplica | no disponible | variable | repositorios open source |
+No se dispone de comparativas publicadas en la informacion proporcionada. Como alternativas tecnicas de la misma categoria (clasificacion tabular binaria de riesgo cardiaco), cabria considerar LightGBM y XGBoost, pero la model card no aporta datos comparativos.
 
-La comparativa se limita a alternativas genericas de clasificacion tabular, ya que no se han encontrado modelos publicados directamente comparables en la informacion disponible.
+| Modelo | Arquitectura | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HealthRiskFM | Random Forest | no aplica | Accuracy 0.8750, ROC AUC 0.9436 | Apache 2.0 | Hugging Face / Kaggle |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El termino "foundation model" no se corresponde con la naturaleza del artefacto: es un Random Forest entrenado sobre un unico dataset de tamano reducido, no un modelo preentrenado de proposito general.
-- Entrenado exclusivamente sobre el Heart Failure Prediction Dataset; la generalizacion a otras poblaciones, sistemas de salud o esquemas de variables no esta validada.
-- Riesgo de sobreajuste y de sesgos derivados de la composicion demografica del dataset original, que no se documenta.
-- Las metricas publicadas (Accuracy 0.875, ROC AUC 0.944) provienen de una unica particion de test sin intervalos de confianza ni validacion cruzada reportada.
-- No es un dispositivo medico ni sustituye el juicio clinico; su uso en produccion sanitaria exigiria validacion regulatoria y clinica adicional.
-- El pipeline asume un esquema de columnas concreto (Age, Sex, Cholesterol, MaxHR, etc.); cambios en nombres o tipos de columnas rompen la inferencia.
-- La licencia Apache 2.0 permite uso comercial, pero no exime de las obligaciones regulatorias aplicables a software sanitario.
-- No procesa texto libre ni imagenes; cualquier caso de uso con notas clinicas no estructuradas queda fuera de su alcance.
+- El modelo esta entrenado sobre un unico dataset (Heart Failure Prediction Dataset) y probablemente sobre un numero reducido de muestras; su generalizacion a poblaciones, hospitales o paises distintos no esta validada.
+- No es un dispositivo medico ni una herramienta clinica; cualquier uso en decisiones sanitarias requiere validacion externa y supervision profesional.
+- Riesgo de sobreajuste y de sesgo por subrepresentacion de grupos demograficos en los datos de entrenamiento; no se documentan analisis de sesgo.
+- La model card presenta una inconsistencia tecnica (menciona "Gradient-boosted model" en el diagrama y "Random Forest Classifier" en el texto), lo que reduce la confianza en la documentacion.
+- No hay datos sobre calibracion de probabilidades, deriva de datos ni rendimiento en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero al tratarse de datos clinicos deben considerarse las obligaciones regulatorias aplicables (por ejemplo, RGPD y normativa de productos sanitarios).
+- Descargas 0 y likes 1 en Hugging Face: el modelo no tiene adopcion significativa ni comunidad que lo respalde.
+- El termino "foundation model" es enganoso: no es un modelo fundacional entrenado a gran escala, sino un clasificador tabular convencional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/saitejabandaru/healthriskfm
-- Kaggle (publicacion original): https://www.kaggle.com/models/saitejabandaruin/healthriskfm
-- DOI: https://doi.org/10.34740/kaggle/m/740117
+- Kaggle: https://www.kaggle.com/models/saitejabandaruin/healthriskfm
+- DOI Kaggle: https://doi.org/10.34740/kaggle/m/740117
 - ORCID del autor: https://orcid.org/0009-0006-7797-2635

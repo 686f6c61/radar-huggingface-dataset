@@ -2,93 +2,97 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Uncensored es una derivacion no oficial de zai-org/GLM-5.3-Flash publicada por GCSA-AiLab. El modelo base, desarrollado por Z.ai, es el primer GLM-5 entrenado de forma nativa con multiples modalidades: interpreta texto, imagenes y video para generar codigo o planificar secuencias de llamadas a herramientas. Su preentrenamiento utilizo aproximadamente 30 billones de tokens multimodales y combina atencion dispersa y lineal para reducir el coste de entradas largas.
+GLM-5.3-Flash-Uncensored es una derivación comunitaria no oficial del modelo multimodal zai-org/GLM-5.3-Flash, publicada por GCSA-AiLab. Consiste en una versión completa del modelo con un LoRA v2 ya fusionado (lora-merged) y modificaciones experimentales del comportamiento de rechazo mediante técnicas de abliteration. El modelo base, desarrollado por Z.ai (Zhipu), es el primer integrante de la familia GLM-5 entrenado de forma nativa en múltiples modalidades: interpreta texto, imágenes y vídeo para generar código o planificar secuencias de llamadas a herramientas.
 
-La arquitectura es un transformer MoE de 320.000 millones de parametros totales con 18.000 millones activos por token, 45 capas y 8 de 288 expertos enrutados mas un experto compartido por capa. La ventana de contexto del modelo original alcanza 1.048.576 tokens y ofrece tres niveles de esfuerzo de razonamiento.
+El modelo base emplea una arquitectura de mezcla de expertos (MoE) con 320.000 millones de parámetros totales y 18.000 millones activos por token, distribuidos en 45 capas donde cada capa MoE selecciona 8 de 288 expertos enrutados más un experto compartido. Su ventana de contexto alcanza 1.048.576 tokens en la configuración original, con atención dispersa y lineal para reducir el coste de las entradas largas, y ofrece tres niveles de esfuerzo de razonamiento. El repositorio público es un archivo con dos variantes cuantizadas (FP8 y NVFP4) que suman 511 GB, lo que obliga a descargar una sola versión en lugar del conjunto completo.
 
-Esta variante aplica un ajuste de comportamiento de rechazo (etiquetado como "abliteration") mediante LoRA v2 ya fusionado en los pesos, con cuantizaciones FP8 y NVFP4 publicadas. Es relevante para quienes necesitan un modelo multimodal de gran contexto sin filtros de rechazo, aunque su caracter no oficial y la ausencia de evaluaciones publicadas exigen validacion propia antes de usarlo en produccion.
+Este derivado resulta relevante para equipos que necesitan un modelo multimodal de gran escala con restricciones de rechazo reducidas y despliegue en inferencia cuantizada de 8 o 4 bits. Al tratarse de un archivo comunitario con apenas descargas y sin benchmarks propios publicados, conviene evaluarlo con cautela antes de llevarlo a producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (45 capas, 288 expertos enrutados, 8 activos + 1 compartido por capa), atencion dispersa y lineal |
+| Arquitectura | Transformer MoE multimodal (texto, imagen y vídeo); 45 capas; 8 de 288 expertos enrutados + 1 experto compartido por capa MoE; atención dispersa y lineal |
 | Parametros totales | 320.000 millones (320B) |
 | Parametros activos | 18.000 millones (18B) por token |
-| Longitud de contexto | Hasta 1.048.576 tokens en la configuracion original |
-| Tipos de cuantizacion | FP8 y NVFP4 (carpetas publicadas); pesos en safetensors |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Longitud de contexto | Hasta 1.048.576 tokens en la configuración original (sujeta a ficheros, runtime y memoria) |
+| Tipos de cuantizacion | FP8 y NVFP4 |
+| Idiomas soportados | No disponible (la model card no detalla la lista de idiomas) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (LoRA v2 fusionado) |
+| Formato de pesos | Safetensors (variantes FP8 y NVFP4); LoRA v2 ya fusionado |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de tipo mixture-of-experts con 45 capas. Cada capa MoE selecciona 8 de 288 expertos enrutados y suma un experto compartido, lo que da 18.000 millones de parametros activos sobre un total de 320.000 millones. El preentrenamiento del modelo original consumio unos 30 billones de tokens multimodales (texto, imagen y video) y emplea atencion dispersa junto con atencion lineal para contener el coste computacional en secuencias muy largas.
+El modelo base GLM-5.3-Flash es un transformer de mezcla de expertos con 45 capas, 320B parámetros totales y 18B activos por token. Cada capa MoE enruta 8 expertos de 288 disponibles y añade un experto compartido. La arquitectura combina atención dispersa y atención lineal para abaratar el procesamiento de entradas extensas, lo que permite una ventana de 1.048.576 tokens en la configuración original. El entrenamiento abarca tres niveles de esfuerzo de razonamiento y una modalidad nativa de entrada que cubre texto, imágenes y vídeo con salida en texto.
 
-La derivacion de GCSA-AiLab no documenta datos de entrenamiento propios: se limita a indicar que el LoRA v2 de "abliteration" ya esta fusionado en los pesos y que no debe reaplicarse el adaptador original. No se especifican detalles del dataset de ajuste, si hubo DPO o RLHF, ni la metodologia exacta del ajuste de rechazo. El modelo base soporta tres niveles de esfuerzo de razonamiento, pero la model card no indica si esta variante los conserva intactos.
+Según la model card, el preentrenamiento del modelo base consumió aproximadamente 30 billones (30 trillion) de tokens multimodales. La model card no especifica la composición detallada del dataset ni si se aplicaron etapas de RLHF o DPO. El derivado de GCSA-AiLab aplica un LoRA v2 fusionado (etiquetas lora-merged y lora-v2) y técnicas de abliteration con cambios experimentales en el comportamiento de rechazo; no se publican detalles del dataset ni del procedimiento de estos ajustes.
 
 ## Capacidades
 
-- Generacion de texto en modo multimodal: entrada de texto, imagenes y video, salida de texto.
-- Generacion y edicion de codigo a partir de descripciones textuales o visuales (capturas, diagramas, video).
-- Planificacion de secuencias de llamadas a herramientas para aplicaciones (tool calling multi-paso).
-- Razonamiento con tres niveles de esfuerzo configurables en el modelo base.
-- Procesamiento de contexto muy largo (hasta 1.048.576 tokens en la configuracion original).
-- Comportamiento de rechazo alterado experimentalmente respecto al modelo base.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto e interpretación de imágenes y vídeo con salida textual.
+- Generación de código a partir de contexto textual o visual.
+- Planificación de secuencias de llamadas a herramientas para aplicaciones (comportamiento descrito en el modelo base).
+- Tres niveles de esfuerzo de razonamiento configurables.
+- Procesamiento de entradas largas gracias a la ventana de 1.048.576 tokens del modelo base.
+- Comportamiento de rechazo experimentalmente reducido respecto al modelo original.
+- Capacidades multilingües: no disponible (no se detalla la cobertura de idiomas en la información proporcionada).
 
 ## Casos de uso
 
-- Automatizacion de soporte tecnico con imagenes: el modelo puede recibir capturas de pantalla o fotos de errores junto con texto y generar diagnosticos o pasos de resolucion, aprovechando su entrada image-text-to-text.
-- Generacion de codigo desde video o diagramas: a partir de una grabacion de una interfaz o un esquema de arquitectura, el modelo puede producir scaffolding de codigo o documentacion tecnica.
-- Agentes de automatizacion con tool calling: su capacidad para planificar secuencias de llamadas a herramientas permite integrarlo en pipelines que consultan APIs, ejecutan comandos o encadenan acciones multi-paso.
-- Analisis de documentos extensos: con hasta 1.048.576 tokens de contexto en la configuracion original, es adecuado para resumir o extraer informacion de repositorios, expedientes o transcripciones largas.
-- Asistencia en investigacion con contenido sensible: al eliminar el comportamiento de rechazo, puede emplearse en analisis de seguridad, red teaming o estudio de contenido que el modelo base filtraria, siempre con validacion humana.
-- Prototipado de asistentes visuales: para demos que combinan imagen y texto (accesibilidad, descripcion de escenas, extraccion de datos de formularios escaneados) con despliegue en GPU de alta gama.
-- Evaluacion comparativa de cuantizaciones: las variantes FP8 y NVFP4 permiten medir el impacto de la precision reducida en tareas multimodales dentro de un mismo modelo.
+- Análisis de documentación técnica con imágenes y diagramas: el modelo recibe capturas de arquitectura o esquemas junto con el texto de un README y devuelve explicaciones o código de ejemplo, aprovechando la modalidad nativa de imagen-texto.
+- Generación de código desde interfaces gráficas: a partir de una captura de una aplicación, el modelo puede proponer el código de componentes o de rutas de API, útil para prototipado rápido en equipos de front-end.
+- Planificación de agentes con tool calling: el modelo base planifica secuencias de llamadas a herramientas, por lo que puede usarse como cerebro de un agente que encadena consultas a APIs externas en pipelines de automatización.
+- Revisión de vídeo para extracción de requisitos: el modelo acepta vídeo como entrada y puede generar texto descriptivo o código a partir de demostraciones grabadas, adecuado para documentar flujos de usuario.
+- Procesamiento de expedientes extensos con ventana de 1M de tokens: casos de cumplimiento normativo, análisis de contratos o resúmenes sobre corpus largos donde un contexto grande evita trocear el material.
+- Prototipado en entornos de investigación con requerimientos de contenido permisivo: su comportamiento de rechazo reducido lo orienta a pruebas de red teaming o análisis de contenido sensible, siempre con supervisión y cumplimiento legal.
+- Despliegue en clústeres con cuantización de 8 o 4 bits: las variantes FP8 y NVFP4 permiten servir el modelo en hardware tipo H100/B200 conmemoria optimizada, escenario de uso típico de infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en FP8 ocupan aproximadamente 320 GB (320B parametros a 8 bits); en NVFP4, aproximadamente 160 GB. El repo completo pesa 511,0 GB.
-- GPU recomendadas: para FP8, configuraciones multi-GPU con H100 80 GB (al menos 4-5 unidades) o H200; para NVFP4, GPUs Blackwell (B200) con soporte nativo de FP4.
-- No cabe en GPUs de consumo (RTX 4090, 24 GB) ni en una unica GPU de datacenter de 80 GB en ninguna de las cuantizaciones publicadas.
-- Opciones de despliegue: no documentadas en la informacion proporcionada; por formato safetensors y tamano, requiere frameworks de inferencia distribuida (vLLM, TGI o SGLang) con soporte de FP8/FP4.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio completo ocupa 511 GB; la variante FP8 ronda los 320 GB de pesos, mientras que NVFP4 reduce el espacio a aproximadamente 160-180 GB, a lo que hay que sumar KV cache y activaciones.
+- GPU recomendadas: para FP8, clústeres de 4 a 8 GPU tipo H100 (80 GB) o B200; para NVFP4, hardware Blackwell con soporte nativo de FP4; no se recomienda intentar el despliegue en GPUs consumer de 24 GB.
+- GPU consumer: no cabe en configuraciones de 24 GB (RTX 4090) ni en 48-80 GB de una sola tarjeta sin cuantización adicional no publicada.
+- Opciones de despliegue: la model card no detalla runtimes recomendados; las variantes FP8 y NVFP4 apuntan a despliegue en vLLM o motores compatibles con Transformer y FP8/NVFP4. No se mencionan GGUF, Ollama ni llama.cpp.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-Uncensored (esta variante) | 320B totales / 18B activos | 1.048.576 tokens (original) | Texto, imagen, video | MIT | Hugging Face, no oficial |
-| zai-org/GLM-5.3-Flash (base) | 320B totales / 18B activos | 1.048.576 tokens | Texto, imagen, video | MIT | Hugging Face, oficial |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La unica comparacion directa documentada es con el modelo base: misma arquitectura y contexto, con la diferencia del LoRA de abliteration fusionado y las cuantizaciones FP8/NVFP4. No se dispone de datos de rendimiento que permitan comparar con otros modelos de la misma categoria.
+| GLM-5.3-Flash-Uncensored (este) | 320B totales / 18B activos | 1.048.576 | Texto, imagen, vídeo | MIT | Derivado comunitario con LoRA fusionado y abliteration |
+| zai-org/GLM-5.3-Flash | 320B totales / 18B activos | 1.048.576 | Texto, imagen, vídeo | MIT | Modelo base oficial de Z.ai |
+| Otros modelos MoE multimodales de escala similar | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No se dispone de datos comparables en el material |
 
 ## Limitaciones y advertencias
 
-- El ajuste de comportamiento de rechazo es experimental y puede alterar las salvaguardas del modelo; la propia model card recomienda validar salidas y medidas de seguridad antes de usarlo.
-- Derivacion no oficial: no cuenta con soporte ni garantias de Z.ai, y las actualizaciones del modelo base no se propagan automaticamente.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa del impacto del ajuste en calidad, razonamiento o multimodalidad.
-- Riesgo de alucinacion no evaluado en esta variante; en modelos de este tamano y con contexto muy largo conviene verificar hechos y citas.
-- Idiomas soportados no documentados.
-- Requisitos de hardware muy elevados: incluso en NVFP4 necesita aproximadamente 160 GB de VRAM, lo que excluye GPUs de consumo.
-- El LoRA v2 ya esta fusionado; aplicar de nuevo el adaptador original corromperia los pesos.
-- Licencia MIT heredada del modelo base; el uso comercial esta permitido, pero la responsabilidad legal por el contenido generado recae en el usuario.
-- El repo ocupa 511,0 GB, lo que implica costes de almacenamiento y descarga considerables.
+- Al tratarse de un derivado no oficial, no dispone de garantía del fabricante original ni de soporte de Z.ai.
+- La abliteration y los cambios experimentales de rechazo pueden alterar las salvaguardas originales; es necesario validar los resultados y aplicar medidas de seguridad propias antes de uso en producción.
+- El modelo puede seguir generando contenido incorrecto o inapropiado: no se han publicado evaluaciones propias de alucinación ni de seguridad.
+- El repositorio tiene 0 descargas y 0 likes, publicado en septiembre de 2026 y actualizado en diciembre de 2026, por lo que la comunidad no lo ha validado ampliamente.
+- La lista de idiomas soportados no está disponible; el comportamiento multilingüe no está documentado específicamente para este derivado.
+- Licencia MIT heredada del modelo base; es obligatorio adherirse a los términos del upstream (zai-org/GLM-5.3-Flash) y a la legislación aplicable.
+- No se deben aplicar de nuevo adaptadores LoRA originales: el LoRA v2 ya está fusionado en los pesos.
+- La longitud de contexto real utilizable depende del runtime, la memoria y los ficheros seleccionados; la cifra de 1.048.576 tokens es la del modelo base, no una garantía efectiva en este derivado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored
-- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Configuracion oficial: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json
-- Documentacion de Z.ai: https://docs.z.ai/guides/vlm/glm-5.3-flash
-- Licencia upstream: https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/LICENSE
-- Guia en ingles: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored/blob/main/docs/en.md
-- Detalles tecnicos en ingles: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored/blob/main/docs/technical-en.md
-- Pesos FP8: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored/tree/main/FP8
-- Pesos NVFP4: https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored/tree/main/NVFP4
+- [Hugging Face: GCSA-AiLab/GLM-5.3-Flash-Uncensored](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored)
+- [Hugging Face: zai-org/GLM-5.3-Flash (modelo base)](https://huggingface.co/zai-org/GLM-5.3-Flash)
+- [Configuración del modelo base](https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json)
+- [Documentación de Z.ai para GLM-5.3-Flash](https://docs.z.ai/guides/vlm/glm-5.3-flash)
+- [Variante NVFP4](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-NVFP4)
+- [Variante FP8](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-FP8)
+- [Guía en inglés](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/en.md)
+- [Guía en chino simplificado](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/zh-CN.md)
+- [Guía en chino tradicional](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/zh-TW.md)
+- [Guía en japonés](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/ja.md)
+- [Guía en coreano](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/ko.md)
+- [Guía en francés](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/fr.md)
+- [Guía en portugués](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/pt.md)
+- [Detalles técnicos en inglés](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/technical-en.md)
+- [Detalles técnicos en chino simplificado](https://huggingface.co/GCSA-AiLab/GLM-5.3-Flash-Uncensored-Archive/blob/main/docs/technical-zh-CN.md)
+- [Licencia MIT del upstream](https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/LICENSE)

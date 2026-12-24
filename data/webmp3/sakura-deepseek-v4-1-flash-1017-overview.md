@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Sakura DeepSeek-V4.1-Flash-1017-Overview es un repositorio catálogo publicado por el usuario webmp3 que agrupa ocho paquetes GGUF derivados del modelo DeepSeek-V4.1-Flash-1017 original de DeepSeek. No se trata de un modelo nuevo ni de un reentrenamiento: Sakura copia los ficheros backbone de los autores upstream (peasantsmith/Maya y Unsloth) con identidad SHA-256 idéntica, conserva todos los expertos y todas las filas Engram, y sustituye únicamente las tablas de búsqueda Engram por su versión completa en cuantización Q3_K. El resultado son paquetes más pequeños que los originales, con ahorros de entre 26 y 76 GB según la variante.
+Sakura DeepSeek-V4.1-Flash-1017 Overview es un repositorio catálogo publicado por el usuario webmp3 que agrupa ocho paquetes GGUF derivados de DeepSeek-V4.1-Flash (build 1017 y 1214), orientados a reducir el tamaño en disco de las tablas de lookup del módulo Engram manteniendo intacto el backbone del modelo original. En lugar de reentrenar o podar, Sakura copia los ficheros de backbone de terceros acreditados (peasantsmith Maya y Unsloth) con identidades LFS SHA-256 idénticas y sustituye únicamente las tablas Engram por una versión completa cuantizada en Q3_K.
 
-La relevancia de este catálogo es logística: permite descargar variantes GGUF de DeepSeek-V4.1-Flash-1017 con tablas Engram completas sin necesidad de almacenar el payload íntegro en cuantizaciones superiores. El repositorio es exclusivamente un índice; los pesos reales residen en ocho repositorios enlazados. El autor advierte explícitamente de que no se ha realizado ninguna prueba de inferencia completa sobre estos paquetes modificados: las verificaciones cubren integridad, layout, direccionamiento y rutas de decodificador aisladas, pero no existen métricas de calidad de generación, perplejidad, velocidad ni encaje en hardware.
+La propuesta es relevante para evaluación técnica porque demuestra un enfoque de compresión selectiva de capas de memoria: el payload compartido de lookup son 768.022.850 filas × 256 valores a 110 bytes por fila, es decir, 84.482.513.500 bytes antes de cabeceras GGUF. El repositorio es solo el catálogo; los pesos se descargan de las variantes enlazadas (Maya-XS-IQ1_S, UD-IQ1_S, UD-IQ1_M, UD-IQ2_XXS, Maya-S-IQ2_XXS, UD-Q2_K_XL, UD-IQ3_XXS y UD-IQ3_S).
+
+Punto crítico: el autor advierte explícitamente de que no se ha realizado ninguna prueba de inferencia completa sobre estos paquetes modificados. Las verificaciones cubren integridad, layout, direccionamiento y rutas aisladas de decodificador; no hay puntuaciones de calidad de generación, perplejidad, velocidad ni encaje en hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la información proporcionada (backbone DeepSeek-V4.1-Flash-1017 con tablas Engram) |
-| Parametros totales | No disponible en la información proporcionada |
-| Parametros activos | No disponible en la información proporcionada |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, Q2_K_XL, IQ3_XXS, IQ3_S (backbone); Q3_K para tablas Engram |
+| Arquitectura | DeepSeek-V4.1-Flash con modulo Engram (tablas de lookup) cuantizadas en Q3_K; arquitectura interna detallada no disponible |
+| Parametros totales | No disponible en la informacion proporcionada |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_K_XL, IQ3_XXS, IQ3_S en el backbone; tablas Engram siempre en Q3_K |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors original del upstream: ~510,297 GB) |
+| Formato de pesos | GGUF (5 a 8 ficheros principales segun variante) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del backbone más allá de identificarlo como DeepSeek-V4.1-Flash-1017, un modelo de DeepSeek con mecanismo Engram de tablas de búsqueda. Lo que Sakura modifica es exclusivamente ese componente Engram: el payload de búsqueda compartido tiene 768.022.850 filas × 256 valores, con 110 bytes por fila, lo que suma 84.482.513.500 bytes antes de las cabeceras GGUF. Esa tabla se almacena íntegra en Q3_K en todas las variantes. La cuantización Q3_K aplica solo a las tablas, no al backbone, y el autor subraya que Q3_K no implica que el modelo completo sea de 3 bits.
+No hay información sobre entrenamiento: Sakura no entrena ni afina pesos. El procedimiento consiste en reutilizar los backbones ya cuantizados de Maya (peasantsmith) y Unsloth procedentes de DeepSeek-V4.1-Flash-1017 y 1214, conservando cada fila de experto y de Engram, y reemplazar las tablas de lookup por datos completos en Q3_K. Q3_K se aplica exclusivamente a las tablas, no al backbone. No se realiza poda, reentrenamiento ni nueva cuantización del backbone.
 
-No se realiza poda, reentrenamiento ni nueva cuantización del backbone: los ficheros backbone se copian byte a byte desde Maya o Unsloth con los mismos tamaños y hashes LFS SHA-256. Las diferencias entre variantes Maya y Unsloth son de contrato de cabecera y runtime: Maya dispone de ficheros de tabla separados para las capas 1 y 14, mientras que Unsloth usa una tabla combinada; la reutilización del payload no hace que los ficheros completos sean intercambiables. La verificación realizada en cada paquete incluye tamaños y SHA-256 de los ficheros principales, cabeceras reales de tabla y 192 filas Q3 reales en ambas capas. No hay información sobre datos de entrenamiento, tokens, RLHF/DPO ni innovaciones técnicas del backbone en la información proporcionada.
+La innovación técnica concreta es la deduplicación de almacenamiento del payload Engram: 768.022.850 filas de 256 valores a 110 bytes por fila, 84.482.513.500 bytes antes de cabeceras. Maya usa ficheros separados para las capas 1 y 14; Unsloth usa una tabla combinada, y los contratos de cabecera y runtime difieren. El ahorro frente al GGUF upstream equivalente va de 26,113 GB (UD-IQ1_S, UD-IQ1_M) a 76,802 GB (Maya-XS-IQ1_S, Maya-S-IQ2_XXS, UD-IQ3_XXS, UD-IQ3_S).
 
 ## Capacidades
 
-- El catálogo no documenta capacidades funcionales del modelo; estas corresponden al backbone DeepSeek-V4.1-Flash-1017 upstream, no descrito en la información disponible.
-- No se documenta soporte de tool calling, function calling ni agentes.
-- No se documenta modo thinking ni etiquetas think.
-- No se documenta visión, audio ni otras modalidades (aunque se mencionan ficheros opcionales de vision/projector fuera de los totales).
-- Idiomas declarados en metadatos: inglés y chino.
-- La única capacidad verificada de los paquetes Sakura es la integridad estructural: direccionamiento correcto de tablas Engram y rutas de decodificador aisladas.
+- Generación de texto en inglés y chino heredada de DeepSeek-V4.1-Flash: razonamiento, código, matemáticas y escritura técnica, siempre que la variante se ejecute con el runtime cualificado.
+- Uso de tablas Engram de lookup completo, que el modelo original emplea para memorización y consulta; su efecto exacto sobre calidad no está verificado en estos paquetes.
+- Capacidades multimodales: los ficheros vision/projector son opcionales y quedan fuera de los totales de tamaño; su soporte efectivo en Sakura no está confirmado.
+- DSpark/drafter (decodificación especulativa): presente como fichero opcional fuera de los totales; no hay datos de rendimiento con él.
+- Tool calling, agentes y razonamiento multi-paso: heredados del backbone, pero no verificados en estos paquetes.
+- Modo de razonamiento con etiquetas think: no confirmado en la información proporcionada.
 
 ## Casos de uso
 
-- Descarga de variantes GGUF compactas de DeepSeek-V4.1-Flash-1017: un usuario que necesite el backbone con tablas Engram completas puede elegir entre ocho cuantizaciones (desde UD-IQ1_S con 206,867 GB hasta UD-IQ3_S con 346,829 GB) según su presupuesto de disco, evitando el paquete safetensors original de ~510,297 GB.
-- Evaluación comparativa de cuantizaciones Engram Q3_K: los paquetes permiten comparar el efecto de mantener tablas Engram en Q3_K frente a otras configuraciones, siempre que el investigador asuma que no hay métricas de calidad publicadas y deba medirlas por su cuenta.
-- Reproducción de builds con contratos de runtime fijados: cada variante enlaza una revisión de model card verificada (por ejemplo, `7767a09857026f848981878768844e0ab3319da3` para Maya-XS-IQ1_S) y un runtime concreto (Project Maya v1.1.22 o la rama DeepSeek-4.1 de llama.cpp), lo que permite reproducir exactamente el entorno de ejecución.
-- Integración en pipelines de almacenamiento y distribución: al ser un catálogo con hashes y tamaños por variante, encaja en flujos de verificación de integridad antes de desplegar pesos en clústeres.
-- Uso en entornos con cuota de almacenamiento restringida: las variantes IQ1_S e IQ2_XXS reducen el tamaño de ficheros principales hasta 199,824 GB y 249,786 GB respectivamente, útiles cuando el almacenamiento es el cuello de botella.
-- Referencia para desarrolladores de runtimes GGML/llama.cpp: los contratos de cabecera Maya (tablas separadas capas 1/14) frente a Unsloth (tabla combinada) sirven como casos de prueba para implementaciones de carga de tablas Engram.
+- Despliegue local de DeepSeek-V4.1-Flash en equipos con disco limitado: usar UD-IQ3_S (346,829 GB de ficheros principales) o UD-IQ3_XXS (317,934 GB) cuando el almacenamiento sea la restricción principal y se acepte un backbone cuantizado en IQ3.
+- Evaluación de la técnica Engram Q3_K en investigación: comparar la perplejidad y la calidad del backbone original frente a Sakura con el mismo runtime, para medir el coste real de comprimir las tablas de lookup en Q3_K (requiere ejecutar las pruebas que el autor no ha hecho).
+- Pipeline de cuantización con requisitos de trazabilidad: cada variante está fijada a una revisión verificada de la model card y a hashes SHA-256 de ficheros principales, lo que permite reproducir builds en entornos de auditoría.
+- Escenarios con runtime GGML/llama.cpp específico: las variantes Unsloth usan una rama fijada de DeepSeek-4.1 en llama.cpp y las Maya la revisión de Project Maya; útil en entornos donde la versión del runtime está congela­da por contrato.
+- Almacenamiento y distribución de modelos en entornos con ancho de banda reducido: los ahorros de 26 a 76 GB por variante reducen el coste de transferencia y espejo de pesos GGUF.
+- Experimentación con cuantizaciones agresivas (IQ1_S, IQ2_XXS): disponibles como paquetes ligeros para probar el límite inferior de cuantización, siempre asumiendo que no hay evaluación de calidad publicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no existen puntuaciones de calidad de generación, perplejidad, velocidad ni encaje en hardware para estas releases, y que no se ha realizado ninguna prueba de inferencia completa sobre los paquetes modificados.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no existen puntuaciones de calidad de generación, perplejidad, velocidad ni encaje en hardware para estas releases; las verificaciones realizadas cubren integridad, layout, direccionamiento y rutas aisladas de decodificador (192 filas Q3 reales en ambas capas, cabeceras reales y hashes).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El autor advierte que el tamaño en disco no equivale al consumo de memoria.
-- GPU recomendadas: no disponible; no se ha realizado prueba de inferencia en GPU.
-- Encaje en GPU de consumo: no verificado. El autor señala que la paridad en CPU y la compilación CUDA no constituyen una prueba de inferencia en GPU ni en Windows/AMD.
-- Opciones de despliegue: Project Maya (revisión exacta y parche de código indicados en la model card de cada variante; Maya-XS requiere soporte IQ1 del backbone en v1.1.22) y rama fijada de llama.cpp para DeepSeek-4.1 en las variantes Unsloth. Los runtimes estándar arbitrarios no están cualificados.
-- Latencia y throughput: no disponible.
-- Ejecución pública: solo runners estándar de CPU gratuitos; no hay runner de pago, GPU ni API de inferencia.
+- VRAM estimada: no disponible; el autor advierte de que el tamaño en disco no equivale al consumo en memoria. Referencia orientativa: los ficheros principales van de 199,824 GB (Maya-XS-IQ1_S) a 346,829 GB (UD-IQ3_S).
+- GPU recomendadas: no disponible; no se han ejecutado pruebas en GPU ni en Windows/AMD. El autor indica que la paridad CPU y la compilación CUDA no constituyen un test de inferencia en GPU.
+- Encaje en GPU consumer: no disponible; a la vista de los tamaños de paquete (mínimo 199,824 GB) no cabe en GPU consumer individuales salvo partición externa, pero no hay datos confirmados.
+- Opciones de despliegue: llama.cpp con la rama fijada de DeepSeek-4.1 para variantes Unsloth; Project Maya en la revisión exacta con parche fuente para Maya-S y Maya-XS (Maya-XS requiere soporte de backbone IQ1 en v1.1.22). Runtimes stock arbitrarios no están cualificados.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sakura DeepSeek-V4.1-Flash-1017 (variantes GGUF) | No disponible | No disponible | Sin benchmarks publicados | MIT | 8 paquetes GGUF en HF |
-| DeepSeek-V4.1-Flash-1017 original (safetensors) | No disponible | No disponible | No disponible en esta ficha | No disponible | ~510,297 GB en HF |
-| Backbones Maya (peasantsmith) | No disponible | No disponible | No disponible en esta ficha | No disponible | GGUF en HF |
-| Backbones Unsloth | No disponible | No disponible | No disponible en esta ficha | No disponible | GGUF en HF |
+| Variante Sakura | Backbone upstream (GB) | Backbone sin cambios (GB) | Ficheros principales Sakura (GB) | Ahorro (GB) |
+|---|---:|---:|---:|---:|
+| Maya-XS-IQ1_S | 276,626 | 115,342 | 199,824 | 76,802 |
+| UD-IQ1_S | 232,980 | 122,384 | 206,867 | 26,113 |
+| UD-IQ1_M (1214) | 250,404 | 139,809 | 224,292 | 26,113 |
+| UD-IQ2_XXS (1214) | 300,475 | 165,303 | 249,786 | 50,690 |
+| Maya-S-IQ2_XXS | 339,478 | 178,193 | 262,676 | 76,802 |
+| UD-Q2_K_XL | 334,794 | 199,622 | 284,104 | 50,690 |
+| UD-IQ3_XXS | 394,737 | 233,452 | 317,934 | 76,802 |
+| UD-IQ3_S | 423,631 | 262,346 | 346,829 | 76,802 |
 
-La comparación relevante es de tamaño de paquete: frente al safetensors original (~510,297 GB), las variantes Sakura van de 199,824 GB (Maya-XS-IQ1_S) a 346,829 GB (UD-IQ3_S). Frente a los backbones upstream correspondientes, el ahorro es de 26,113 GB en las variantes IQ1_S/IQ1_M y de hasta 76,802 GB en Maya-XS, Maya-S, IQ3_XXS e IQ3_S. El autor advierte que un paquete más pequeño no es prueba de mejor calidad.
+Referencias de tamaño comparadas en la propia model card: el checkpoint original en safetensors ronda los 510,297 GB y el Maya-S original ocupa 339,478 GB. No se dispone de comparativa de rendimiento frente a modelos de la misma categoría ni de benchmarks de alternativas.
 
 ## Limitaciones y advertencias
 
-- No se ha realizado ninguna prueba de inferencia completa sobre los paquetes modificados; no hay evidencia publicada de calidad de generación, perplejidad, velocidad ni encaje en hardware.
-- El tamaño en disco no equivale al consumo de memoria durante la inferencia.
-- Los runtimes no estándar no están cualificados: Maya exige revisión exacta y parche de código, y Unsloth exige la rama fijada de llama.cpp para DeepSeek-4.1.
-- Los ficheros completos de Maya y Unsloth no son intercambiables pese a compartir payload, por diferencias de cabecera y contrato de runtime.
-- La cuantización Q3_K aplica solo a las tablas Engram; no debe interpretarse como que el modelo completo es de 3 bits.
-- El almacenamiento público en Hugging Face es best-effort y no se asume deduplicación entre repositorios sin coste de cuota.
-- No hay información sobre sesgos, riesgo de alucinación, límites de contexto ni restricciones adicionales del backbone; la licencia declarada es MIT, con avisos MIT conservados en los paquetes.
-- El repositorio es solo un catálogo: no contiene pesos y no debe usarse como fuente de descarga directa de ficheros principales.
+- No se ha realizado ninguna prueba de inferencia completa sobre los paquetes modificados: no hay garantía de calidad de generación, perplejidad, velocidad ni encaje en hardware.
+- Q3_K aplicado a las tablas Engram es una compresión con pérdida sobre datos de lookup; el impacto en la calidad no está medido.
+- Los ahorros de tamaño no implican equivalencia funcional: cabeceras y contratos de runtime difieren entre Maya y Unsloth, y el payload reutilizado no hace que los ficheros completos sean intercambiables.
+- Las variantes UD-IQ1_M y UD-IQ2_XXS están construidas sobre DeepSeek-V4.1-Flash-1214, no sobre 1017; la de 1214 usa una tabla Q3_K de otro proveedor.
+- Requiere runtimes estrictamente fijados: rama de DeepSeek-4.1 en llama.cpp para Unsloth, revisión y parche de Project Maya para Maya; Maya-XS necesita soporte IQ1 de backbone en v1.1.22. Runtimes stock arbitrarios no están cualificados.
+- Los ficheros opcionales (vision/projector, DSpark/drafter, imatrix, runtime) quedan fuera de los totales y su disponibilidad funcional no está verificada.
+- Discriminación de riesgos heredada del modelo base (sesgos en inglés y chino) no documentada en la model card.
+- Solo se distribuye almacenamiento público de HF; el autor señala que el almacenamiento público de HF sigue siendo "best-effort" (texto truncado en la model card).
+- Licencia MIT declarada, pero las notas MIT relevantes se mantienen dentro de cada paquete de pesos y deben revisarse por variante.
 
 ## Enlaces
 
 - Repositorio catálogo: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Overview
-- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Backbone Maya: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF
-- Backbone Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
-- Fuente de tablas Q3_K: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Maya-S-IQ2_XXS-Engram-Q3_K-GGUF
 - Variante Maya-XS-IQ1_S: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Maya-XS-Engram-Q3_K-GGUF
 - Variante UD-IQ1_S: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Unsloth-UD-IQ1_S-Engram-Q3_K-GGUF
-- Variante UD-IQ1_M: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Unsloth-UD-IQ1_M-Engram-Q3_K-GGUF
-- Variante UD-IQ2_XXS: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Unsloth-UD-IQ2_XXS-Engram-Q3_K-GGUF
+- Variante UD-IQ1_M (1214): https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1214-Unsloth-UD-IQ1_M-Engram-Q3_K-GGUF
+- Variante UD-IQ2_XXS (1214): https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1214-Unsloth-UD-IQ2_XXS-Engram-Q3_K-GGUF
 - Variante Maya-S-IQ2_XXS: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Maya-S-IQ2_XXS-Engram-Q3_K-GGUF
 - Variante UD-Q2_K_XL: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Unsloth-UD-Q2_K_XL-Engram-Q3_K-GGUF
 - Variante UD-IQ3_XXS: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Unsloth-UD-IQ3_XXS-Engram-Q3_K-GGUF
 - Variante UD-IQ3_S: https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1017-Unsloth-UD-IQ3_S-Engram-Q3_K-GGUF
+- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Backbone Maya: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF
+- Backbone Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF

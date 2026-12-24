@@ -5,7 +5,7 @@
   "author": "m1rkocasu",
   "url": "https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-text-MLX-mxfp4",
   "created_at": "2026-08-27T13:53:56.000Z",
-  "updated_at": "2026-12-20T10:40:29.000Z",
+  "updated_at": "2026-12-23T22:15:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,6 +29,8 @@
     "base_model:swiss-ai/Apertus-v1.5-8B",
     "base_model:quantized:swiss-ai/Apertus-v1.5-8B",
     "license:apache-2.0",
+    "model-index",
+    "eval-results",
     "4-bit",
     "region:us"
   ],
@@ -53,6 +55,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Instruction Following",
+      "dataset": "IFBench (non-thinking)",
+      "metric": "Prompt-level loose",
+      "value": 40.33
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFBench (thinking)",
+      "metric": "Prompt-level loose",
+      "value": 44.67
+    },
+    {
+      "task": "Reasoning",
+      "dataset": "GPQA Main (0-shot CoT)",
+      "metric": "Exact match",
+      "value": 29.24
+    },
+    {
+      "task": "Math",
+      "dataset": "GSM8K (8-shot CoT)",
+      "metric": "Exact match",
+      "value": 78.32
+    }
+  ],
   "sources": []
 }

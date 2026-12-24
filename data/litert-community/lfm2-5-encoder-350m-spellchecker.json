@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/LFM2.5-Encoder-350M-Spellchecker",
   "created_at": "2026-08-04T04:35:02.000Z",
-  "updated_at": "2026-12-13T04:47:20.000Z",
+  "updated_at": "2026-12-23T21:07:08.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "token-classification",

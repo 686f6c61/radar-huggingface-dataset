@@ -2,103 +2,110 @@
 
 ## Resumen
 
-WIA-35B-A3B es un modelo de mundo (world model) de tipo mixture-of-experts desarrollado por el proyecto World Intelligence Agent (WIA), distribuido por el usuario darwinagent en Hugging Face. Con 35.505.251.456 parámetros totales y aproximadamente 3B parámetros activos por token, su propósito no es el chat de propósito general, sino predecir observaciones condicionadas por acciones en entornos digitales: Android, MCP, escritorio, búsqueda, SWE, terminal y web. Es, por tanto, una pieza orientada a la evaluación de agentes y a la generación de entornos sintéticos para entrenamiento.
+WIA-35B-A3B es un modelo de lenguaje de tipo *world model* desarrollado por el proyecto World Intelligence Agent (WIA) y publicado en Hugging Face por el usuario `darwinagent`. Se trata de un Mixture-of-Experts (MoE) con 35.505.251.456 parámetros totales y aproximadamente 3.000 millones de parámetros activos, inicializado a partir del backbone Qwen3.5-35B-A3B. Su función no es la conversación generalista, sino predecir observaciones condicionadas por acciones en entornos digitales: Android, MCP, sistemas operativos de escritorio, búsqueda, ingeniería de software (SWE), terminal y web.
 
-El modelo se inicializa a partir de un backbone Qwen3.5-35B-A3B y se entrena en tres fases: WIA-CPT (preentrenamiento continuado), WIA-SFT (ajuste supervisado solo sobre observaciones) y WIA-WM, un refuerzo basado en GSPO específico para modelado de mundo. La arquitectura subyacente es la del transformer MoE de Qwen3.5, con la etiqueta `qwen3_5_moe_text` en transformers.
+El modelo se entrena con un pipeline específico denominado WIA: preentrenamiento continuado (WIA-CPT), ajuste supervisado solo sobre observaciones (WIA-SFT) y refuerzo con GSPO orientado a *world model* (WIA-WM). Según la model card, está pensado para evaluación de world models y como entorno sintético para el entrenamiento de agentes y la previsión de acciones en tiempo de inferencia (*test-time action lookahead*), y explícitamente no como asistente conversacional de propósito general.
 
-Su relevancia actual reside en que aborda un problema poco cubierto por los asistentes conversacionales: simular la respuesta del entorno ante una acción de agente, lo que permite hacer lookahead de acciones en tiempo de test y entrenar políticas sin interactuar con sistemas reales. El repo ocupa 71 GB y el modelo se publica en safetensors.
+Su relevancia actual radica en que ocupa una categoría poco poblada: modelos abiertos de predicción de observaciones para agentes, evaluados con un benchmark propio (WIA-Bench) en condiciones dentro y fuera de distribución. En la comparativa publicada por el propio proyecto, WIA-WM-35B-A3B alcanza un promedio de 55,72 (OOD) y 65,04 (ID) frente a, por ejemplo, 46,01 y 45,47 de su backbone Qwen3.5-35B-A3B, lo que supone una mejora sustancial del orden de nueve a veinte puntos en la misma arquitectura y tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (backbone Qwen3.5-35B-A3B, tag `qwen3_5_moe_text`) |
+| Arquitectura | Mixture-of-Experts (MoE) sobre backbone Qwen3.5 (`qwen3_5_moe_text`); sin chain-of-thought |
 | Parametros totales | 35.505.251.456 |
-| Parametros activos | Aproximadamente 3B (denominacion A3B) |
+| Parametros activos | ~3.000 millones (denominación A3B) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (segun metadatos de la model card); resto no disponible |
+| Idiomas soportados | inglés (`en`); no se detallan más idiomas |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamaño del repo: 71,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone Qwen3.5-35B-A3B, un transformer con mezcla de expertos en el que solo se activan aproximadamente 3B parámetros por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano total. Sobre esa base se aplica un pipeline de entrenamiento en tres etapas descrito en la model card: WIA-CPT (preentrenamiento continuado), WIA-SFT (ajuste supervisado con observaciones únicamente) y WIA-WM, una fase de refuerzo basada en GSPO orientada al modelado de mundo.
+La arquitectura es un Mixture-of-Experts de tipo transformer, heredada del backbone Qwen3.5-35B-A3B, con 35,5 miles de millones de parámetros totales de los que solo unos 3.000 millones se activan por token. El modelo está etiquetado como "No Cot" (sin cadena de pensamiento), es decir, genera la predicción de observación directamente en lugar de emitir un razonamiento intermedio antes de la respuesta. Esta elección encaja con su papel de simulador de entorno: el objetivo es producir la observación siguiente dado un estado y una acción, no exponer un proceso deliberativo.
 
-La innovación principal no es arquitectónica sino de objetivo: el modelo se entrena para predecir observaciones condicionadas por acciones en siete dominios (Android, MCP, OS, Search, SWE, Terminal y Web), en lugar de para responder instrucciones conversacionales. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni detalles sobre RLHF/DPO más allá de la mención a GSPO.
+El entrenamiento consta de tres fases según la model card: WIA-CPT (preentrenamiento continuado sobre datos del dominio de world modeling), WIA-SFT (ajuste supervisado únicamente sobre observaciones) y WIA-WM (refuerzo basado en GSPO aplicado al world model). No se proporcionan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases adicionales de RLHF o DPO distintas del refuerzo mencionado. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal. Sí se indica que la variante de 122B-A10B emplea una configuración distinta, solo con RL y con un esquema de RL diferente.
 
 ## Capacidades
 
-- Predicción de observaciones condicionadas por acciones en entornos digitales (Android, MCP, escritorio, búsqueda, SWE, terminal y web).
-- Modelado de mundo para evaluación de agentes y como entorno sintético de entrenamiento.
-- Lookahead de acciones en tiempo de test (test-time action lookahead).
-- Generación de texto orientada a trayectorias de agente, no a conversación general.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes multi-paso: implícito en su diseño como world model, aunque no se detalla en la model card.
-- Capacidades multilingües: solo se declara inglés.
-- Modo thinking, visión o audio: no disponible.
+- Predicción de observaciones condicionadas por acción en siete dominios: Android, MCP, OS de escritorio, Search, SWE, Terminal y Web.
+- Modelado de entornos digitales como *world model*: dado un estado y una acción del agente, genera la observación resultante.
+- Uso como entorno sintético para entrenamiento de agentes y para *test-time action lookahead* (previsualizar las consecuencias de acciones candidatas antes de ejecutarlas).
+- Generación de texto en inglés, con etiqueta `text-generation` en el pipeline de Hugging Face.
+- Integración con el ecosistema `transformers` y con endpoints compatibles (`endpoints_compatible`).
+- Modo sin cadena de pensamiento (No Cot) de forma predeterminada.
+- No está diseñado como asistente conversacional generalista; las capacidades de chat, tool calling, visión o audio no se describen en la información disponible.
 
 ## Casos de uso
 
-- Evaluación de agentes en Android: el modelo puede simular la observación resultante de una acción sobre la interfaz, permitiendo evaluar políticas de agente sin desplegar dispositivos reales.
-- Entrenamiento por refuerzo de agentes de terminal: genera transiciones sintéticas de comandos y salidas para alimentar bucles de RL sin riesgos sobre sistemas productivos.
-- Lookahead de acciones en pipelines de agentes SWE: antes de ejecutar un parche o comando, el modelo estima la observación esperada y permite descartar acciones de alto riesgo.
-- Simulación de entornos MCP: reproduce respuestas de servidores MCP para probar orquestadores de herramientas en condiciones controladas.
-- Benchmarking de world models: sirve como referencia para comparar la fidelidad de otros modelos de mundo en los siete dominios cubiertos.
-- Generación de datos sintéticos para ajuste de agentes de búsqueda y web: produce trayectorias observación-acción que complementan datos reales escasos.
-- Pruebas de regresión de agentes de escritorio: simula el estado del SO tras acciones concretas para validar cambios en la política del agente.
+- Evaluación de world models en investigación: usar WIA-Bench (ID y OOD) para medir la fidelidad con la que el modelo anticipa observaciones en los siete dominios; el modelo está declarado explícitamente para este fin y proporciona una línea base abierta frente a modelos propietarios.
+- Simulación de entorno para entrenamiento de agentes: generar transiciones sintéticas (acción propuesta → observación) que permitan entrenar políticas de agente sin necesidad de ejecutar cada paso en un dispositivo o servicio real, reduciendo costes y latencia de entorno durante el bucle de aprendizaje.
+- *Action lookahead* en tiempo de inferencia: antes de que un agente ejecute una acción sobre Android, terminal o web, consultar al modelo la observación prevista y descartar las acciones cuya consecuencia modelada resulte no deseada.
+- Preentrenamiento de agentes de búsqueda y web: cuando el entorno real es lento o tiene coste por consulta, el modelo puede generar observaciones plausibles de resultados de búsqueda o páginas que sirvan como datos de entrenamiento adicionales.
+- Desarrollo de agentes de escritorio y OS: utilizar las predicciones del modelo para verificar si un clic, un cambio de foco o una operación de fichero produce el efecto esperado en el estado de la interfaz modelada, alimentando bucles de planificación con verificación.
+- Generación de trazas sintéticas para pipelines de ingeniería de software y terminal: producir observaciones de salida de comandos y parches así como secuencias de estado para ampliar datasets de entrenamiento de agentes SWE/Terminal donde los datos reales son escasos.
 
 ## Benchmarks y rendimiento
 
-Resultados de WIA-Bench según el informe técnico del proyecto, en escala 0-100 y evaluados por DeepSeek-V4-Pro. `Avg` es la media ponderada por muestra y `MAvg` la media macro sobre siete dominios.
+Resultados de WIA-Bench OOD (escala 0–100, evaluado con DeepSeek-V4-Pro; `Avg` ponderado por muestras y `MAvg` media macro sobre siete dominios), extraídos de la model card:
 
-Out-of-distribution (OOD):
+| Grupo | Modelo | Android | MCP | OS | Search | SWE | Terminal | Web | Avg | MAvg |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Propietario | GPT-5.6-sol | 49,39 | 45,75 | 59,70 | 39,99 | 58,61 | 63,63 | 55,00 | 53,58 | 53,15 |
+| Propietario | Claude-Opus-4.8 | 48,98 | 53,97 | 63,02 | 39,10 | 58,15 | 57,93 | 55,26 | 53,40 | 53,77 |
+| Open source | Qwen-AgentWorld | 47,43 | 42,63 | 64,21 | 45,02 | 56,31 | 57,22 | 53,68 | 52,87 | 52,36 |
+| Qwen3.5 (backbone) | Qwen3.5-35B-A3B | 47,09 | 42,69 | 56,59 | 32,03 | 45,70 | 49,80 | 49,55 | 46,01 | 46,21 |
+| WIA-WM | WIA-WM-27B | 50,51 | 52,53 | 63,42 | 46,36 | 59,92 | 60,73 | 54,52 | 55,45 | 55,43 |
+| WIA-WM | **WIA-WM-35B-A3B** | 48,76 | 43,72 | 63,86 | 51,33 | 59,19 | 62,52 | 54,95 | 55,72 | 54,90 |
+| WIA-WM | WIA-WM-122B-A10B | 50,59 | 40,00 | 64,71 | 58,18 | 60,46 | 64,62 | 53,59 | 57,35 | 56,02 |
 
-| Modelo | Android | MCP | OS | Search | SWE | Terminal | Web | Avg | MAvg |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| WIA-WM-35B-A3B | 48.76 | 43.72 | 63.86 | 51.33 | 59.19 | 62.52 | 54.95 | 55.72 | 54.90 |
-| WIA-WM-27B | 50.51 | 52.53 | 63.42 | 46.36 | 59.92 | 60.73 | 54.52 | 55.45 | 55.43 |
-| Qwen3.5-35B-A3B | 47.09 | 42.69 | 56.59 | 32.03 | 45.70 | 49.80 | 49.55 | 46.01 | 46.21 |
-| GPT-5.6-sol | 49.39 | 45.75 | 59.70 | 39.99 | 58.61 | 63.63 | 55.00 | 53.58 | 53.15 |
-| Claude-Opus-4.8 | 48.98 | 53.97 | 63.02 | 39.10 | 58.15 | 57.93 | 55.26 | 53.40 | 53.77 |
+Resultados de WIA-Bench ID (misma escala y evaluador):
 
-In-distribution (ID):
+| Grupo | Modelo | Android | MCP | OS | Search | SWE | Terminal | Web | Avg | MAvg |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Propietario | GPT-5.6-sol | 43,62 | 61,02 | 33,08 | 50,66 | 53,11 | 59,96 | 62,38 | 52,04 | 51,98 |
+| Propietario | Claude-Opus-4.8 | 41,59 | 59,08 | 33,00 | 63,50 | 56,46 | 65,91 | 66,21 | 55,76 | 55,11 |
+| Open source | Qwen3.8-max | 41,18 | 58,32 | 32,39 | 61,00 | 51,06 | 65,09 | 65,82 | 54,06 | 53,55 |
+| Qwen3.5 (backbone) | Qwen3.5-35B-A3B | 37,50 | 56,75 | 32,21 | 39,15 | 41,76 | 50,03 | 61,36 | 45,47 | 45,54 |
+| WIA-WM | WIA-WM-27B | 43,21 | 67,74 | 35,28 | 88,54 | 66,24 | 80,85 | 73,84 | 66,41 | 65,10 |
+| WIA-WM | **WIA-WM-35B-A3B** | 43,49 | 67,45 | 34,39 | 89,30 | 64,18 | 76,36 | 71,86 | 65,04 | 63,86 |
+| WIA-WM | WIA-WM-122B-A10B | 41,44 | 64,33 | 33,01 | 86,66 | 57,74 | 71,43 | 66,21 | 61,16 | 60,12 |
 
-| Modelo | Android | MCP | OS | Search | SWE | Terminal | Web | Avg | MAvg |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| WIA-WM-35B-A3B | 43.49 | 67.45 | 34.39 | 89.30 | 64.18 | 76.36 | 71.86 | 65.04 | 63.86 |
-| WIA-WM-27B | 43.21 | 67.74 | 35.28 | 88.54 | 66.24 | 80.85 | 73.84 | 66.41 | 65.10 |
-| Qwen3.5-35B-A3B | 37.50 | 56.75 | 32.21 | 39.15 | 41.76 | 50.03 | 61.36 | 45.47 | 45.54 |
-| GPT-5.6-sol | 43.62 | 61.02 | 33.08 | 50.66 | 53.11 | 59.96 | 62.38 | 52.04 | 51.98 |
-| Claude-Opus-4.8 | 41.59 | 59.08 | 33.00 | 63.50 | 56.46 | 65.91 | 66.21 | 55.76 | 55.11 |
+No se han publicado en la información disponible resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) para este modelo. Los datos anteriores evalúan predicción de observaciones con un juez LLM (DeepSeek-V4-Pro), no la calidad de generación generalista.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 35.505.251.456 parámetros, en FP16 se requieren aproximadamente 71 GB de pesos, lo que exige múltiples GPU o cuantización.
-- GPU recomendadas: no especificadas por el autor. Por tamano, un despliegue en FP16 encaja en configuraciones multi-GPU tipo A100 80GB o H100; en cuantización de 8 bits o 4 bits podría reducirse el requisito, aunque no se publican cuantizaciones.
-- Cabe en GPU de consumo: no disponible; con el tamano total y sin cuantizaciones publicadas, no es viable en una sola GPU de consumo.
-- Opciones de despliegue: transformers (librería declarada). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- Los pesos completos en safetensors suman 35,5 mil millones de parámetros; el repositorio ocupa 71,0 GB, de modo que la inferencia en precisión nativa (BF16) requiere del orden de 71 GB de VRAM más el overhead de activaciones.
+- Estimación orientativa: en BF16, una GPU de 80 GB (A100 80GB, H100 80GB) es el mínimo práctico para una única tarjeta con margen; en cuantización de 8 bits, aproximadamente 36–40 GB, lo que encaja en una RTX 5090 (32 GB) no, pero sí en A6000 48 GB o H100; en esquemas de 4 bits, cerca de 18–20 GB, potencialmente en una RTX 4090 (24 GB) si se dispone de un GGUF o checkpoint cuantizado equivalente.
+- No se ha indicado en la información disponible cuáles son los formatos cuantizados publicados ni los requisitos exactos del autor, por lo que las cifras anteriores son estimaciones de conversión y no datos verificados del repositorio.
+- El backend nativo es `transformers`; su integración con vLLM, SGLang, llama.cpp, Ollama o TGI no está confirmada en la documentación disponible. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints gestionados.
+- Al ser un MoE con ~3.000 millones de parámetros activos por token, el coste computacional por token debería ser inferior al de un denso de 35B, pero la memoria de pesos permanece igual al tamaño total si no se cuantiza ni se usa offloading.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | WIA-Bench OOD (Avg) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| WIA-35B-A3B | 35,5B | ~3B | no disponible | 55,72 | no disponible | Hugging Face |
-| Qwen3.5-35B-A3B | 35B | ~3B | no disponible | 46,01 | no disponible | Hugging Face |
-| WIA-WM-27B | 27B | denso (no confirmado) | no disponible | 55,45 | no disponible | Hugging Face |
-| Qwen-AgentWorld | no disponible | no disponible | no disponible | 52,87 | no disponible | Hugging Face |
+| Modelo | Parámetros | Parámetros activos | Contexto | Etiqueta WIA-Bench OOD Avg / ID Avg | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|---|
+| WIA-WM-35B-A3B | 35,5B | ~3B | no disponible | 55,72 / 65,04 | no disponible | Pesos abiertos en HF |
+| Qwen3.5-35B-A3B (backbone) | 35,5B | ~3B | no disponible | 46,01 / 45,47 | no disponible | Pesos abiertos en HF |
+| WIA-WM-27B | 27B (denso o no detallado) | n/a | no disponible | 55,45 / 66,41 | no disponible | Pesos abiertos en HF |
+| Qwen-AgentWorld | no detallado | no detallado | no disponible | 52,87 / 52,51 | no disponible | Pesos abiertos en HF |
+| DeepSeek-V4-Pro | no detallado | no detallado | no disponible | 50,73 / 50,76 | open source (según informe) | Pesos abiertos en HF |
+
+La comparación muestra que WIA-WM-35B-A3B supera a su backbone Qwen3.5-35B-A3B en todas las métricas del WIA-Bench, tanto ID como OOD, y que una variante más pequeña y densa (WIA-WM-27B) rinde en el mismo rango de puntuaciones con un macro-average ligeramente superior en ID (65,10 frente a 63,86), lo que puede ser relevante si se busca minimizar el tamaño total de pesos.
 
 ## Limitaciones y advertencias
 
-- No es un asistente conversacional de propósito general; la model card lo declara explícitamente como world model para evaluación y entrenamiento de agentes.
-- Riesgo de alucinación en la predicción de observaciones: al generar estados de entorno, puede producir transiciones plausibles pero incorrectas, lo que afecta a la fiabilidad del lookahead.
-- Idiomas: solo se declara inglés, lo que limita su uso en entornos en castellano.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Contexto máximo no documentado, lo que complica dimensionar trayectorias largas de agente.
-- El modelo de 122B-A10B citado en los benchmarks es RL-only y usa datos distintos, por lo que no es directamente comparable.
-- Sin cuantizaciones publicadas ni soporte confirmado en motores de inferencia distintos de transformers.
+- El modelo no es un asistente conversacional de propósito general: la propia model card advierte que está orientado a evaluación de world models y a simulación, no a chat.
+- Solo se documenta inglés como idioma; el comportamiento multilingüe no está evaluado.
+- El entrenamiento está centrado en predicción de observaciones sobre siete dominios de agentes (Android, MCP, OS, Search, SWE, Terminal y Web), por lo que fuera de esos entornos las observaciones generadas pueden ser poco fiables.
+- La licencia no está declarada en el Hub; queda pendiente confirmar condiciones de uso comercial antes de desplegar en producción.
+- Los resultados de WIA-Bench están evaluados con un juez LLM (DeepSeek-V4-Pro) y sobre un benchmark propio del proyecto, lo que introduce un sesgo probable hacia el estilo y criterio del propio autor del informe; no son directamente comparables con benchmarks estándar MMLU/HumanEval/GSM8K.
+- No se informa de la longitud de contexto soportada, datos de entrenamiento ni tokenizador, lo que complica dimensionar entornos de configuración y evaluar deriva de comportamiento a larga secuencia.
+- La variante de 122B-A10B se entrenó con un esquema distinto (solo RL), lo que evidencia la heterogeneidad de la familia; no debe asumirse equivalencia entre escalas.
+- No hay evidencia en la información disponible sobre sesgos, alucinación o robustez frente a entradas adversarias en los dominios objetivo; el uso como entorno sintético de entrenamiento puede amplificar los sesgos del modelo si se reutiliza sin filtrado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/darwinagent/WIA-35B-A3B
+- [Hugging Face: darwinagent/WIA-35B-A3B](https://huggingface.co/darwinagent/WIA-35B-A3B)

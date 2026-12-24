@@ -2,87 +2,86 @@
 
 ## Resumen
 
-GeoPres projection es un artefacto de reduccion de dimensionalidad publicado por el usuario kkalyfo (Konstantinos Kalyfommatos) que proyecta los embeddings de 1024 dimensiones del modelo Qwen/Qwen3-Embedding-0.6B a solo 2 dimensiones mediante un mapa lineal aprendido. No es un modelo de lenguaje ni un modelo de embeddings autonomo: es una matriz de proyeccion W de forma 2 x 1024 entrenada con la libreria GeoPres para preservar las distancias euclideas por pares entre los embeddings originales. El backbone Qwen3-Embedding-0.6B permanece congelado y no se incluye en el repositorio.
+GeoPres Qwen3 Embedding 0.6B a 2 dimensiones es una matriz de proyección lineal de tamaño 2 x 1024 entrenada por kkalyfo (Konstantinos Kalyfommatos) para reducir los embeddings de 1024 dimensiones de Qwen/Qwen3-Embedding-0.6B a solo 2 dimensiones, preservando las distancias euclídeas por pares. No es un modelo de lenguaje generativo ni un modelo de embeddings completo: el backbone (Qwen3-Embedding-0.6B) está congelado y no se incluye en el repositorio; el artefacto publicado es únicamente la transformación lineal W.
 
-El interes de este artefacto es metodologico: forma parte del trabajo "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027) y representa el caso extremo de reduccion, util para visualizacion en 2D de espacios de embeddings. El repositorio tiene un tamano practicamente nulo (0.0 GB) porque solo contiene la matriz de proyeccion y metadatos, no pesos de red neuronal. La inferencia consiste en una unica multiplicacion de matrices.
+El objetivo es dar soporte a la técnica GeoPres, presentada en el artículo "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027), que estudia cómo comprimir embeddings de texto a posteriori manteniendo la estructura geométrica original. El caso bidimensional es un extremo pensado para visualización: permite proyectar corpus codificados con Qwen3-Embedding-0.6B a un plano de dos ejes manteniendo la topología relativa de las distancias.
 
-Es relevante para desarrolladores e investigadores que quieran explorar tecnicas de reduccion post-hoc de embeddings con preservacion geometrica, o que necesiten visualizar colecciones de documentos proyectando sus embeddings Qwen3 en un plano. No debe confundirse con un modelo generativo ni con un sustituto del modelo de embeddings base.
+Es relevante ahora porque cuantifica con precisión el coste de una reducción tan agresiva: según la model card, la retención de MTEB se desploma a aproximadamente el 35–38 % del modelo completo, lo que lo convierte en una herramienta útil para exploración y visualización, pero no para recuperación semántica o búsqueda vectorial en producción. El repositorio tiene 40 descargas y 0 likes, y ocupa 0.0 GB, coherente con contener solo una matriz de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mapa lineal (matriz de proyeccion 2 x 1024) sobre embeddings congelados |
-| Parametros totales | 2048 valores en la matriz de proyeccion (no disponible el recuento exacto en parametros de red) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende del backbone Qwen3-Embedding-0.6B, no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el paquete se carga via `geopres`; no se detalla el formato de serializacion) |
+| Arquitectura | Proyección lineal (matriz W de 2 x 1024) sobre embeddings congelados de Qwen/Qwen3-Embedding-0.6B |
+| Parametros totales | 2048 pesos (2 x 1024); el backbone no está incluido |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del backbone Qwen3-Embedding-0.6B, no especificada en la ficha) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (artefacto gestionado por la librería geopres; el repo ocupa 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto consiste en un mapa lineal W de dimensiones 2 x 1024 entrenado con la libreria GeoPres para preservar las distancias euclideas por pares entre los embeddings de Qwen/Qwen3-Embedding-0.6B. El backbone esta congelado y no se incluye en el repositorio; la proyeccion se aplica sobre embeddings ya calculados. El entrenamiento busca que la geometria relativa del espacio original de 1024 dimensiones se mantenga en el espacio reducido de 2 dimensiones, segun la metodologia descrita en el paper "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027).
+El artefacto es una única transformación lineal W de 2 x 1024 entrenada con el paquete GeoPres para minimizar la distorsión de las distancias euclídeas por pares entre los embeddings originales de Qwen/Qwen3-Embedding-0.6B y sus proyecciones bidimensionales. El backbone está congelado y no se entrena ni se redistribuye: la inferencia consiste en una única multiplicación de matrices.
 
-La inferencia es una sola multiplicacion de matrices: `(n, 1024) -> (n, 2)`. El autor advierte que la entrada debe ser embeddings de Qwen/Qwen3-Embedding-0.6B calculados con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de regularizacion adicionales.
+Según la model card, el entrenamiento se realizó sobre representaciones de Qwen/Qwen3-Embedding-0.6B calculadas con el mismo pooling, normalización y prefijos que los datos de entrenamiento; por tanto, cualquier uso de la matriz requiere reproducir exactamente ese preprocesado. El artículo asociado (arXiv:2612.29450, aceptado en EACL 2027) describe el método general de reducción dimensional post-hoc y dedica su Sección 6 al caso de 2 dimensiones aquí publicado.
 
 ## Capacidades
 
-- Reduccion de dimensionalidad de embeddings de 1024 a 2 dimensiones mediante un mapa lineal entrenado.
-- Preservacion de distancias euclideas por pares en la proyeccion (objetivo declarado del entrenamiento GeoPres).
-- Proyeccion de embeddings ya calculados sin necesidad de descargar ni ejecutar el backbone (`Projection.from_pretrained`).
-- Codificacion y reduccion en un solo paso si se usa la clase `GeoPres` (descarga y ejecuta el backbone Qwen3-Embedding-0.6B).
-- Utilidad para visualizacion 2D de colecciones de texto y analisis exploratorio de espacios de embeddings.
-- No soporta generacion de texto, tool calling, agentes ni capacidades multimodales.
+- Proyección de embeddings de 1024 a 2 dimensiones mediante `Projection.project`, aplicable a embeddings ya calculados (de TEI, una base de datos vectorial o un proceso batch) sin descargar el backbone.
+- Codificación y proyección en un solo paso mediante `GeoPres.embed`, que descarga el backbone Qwen/Qwen3-Embedding-0.6B y devuelve tensores de forma (n, 2).
+- Preservación de distancias euclídeas por pares, útil para obtener una representación 2D fiel a la geometría del espacio original.
+- No incluye generación de texto, razonamiento, tool calling, agentes, visión, audio ni capacidades multilingües propias: depende íntegramente del backbone.
+- No tiene modo de pensamiento ni etiquetas think: es una operación de álgebra lineal, no un modelo autoregresivo.
 
 ## Casos de uso
 
-- Visualizacion de clusters documentales: proyectar los embeddings de una coleccion de documentos a 2D y representarlos en un scatter plot para identificar agrupaciones tematicas, usando la matriz sola con `Projection.project` sobre embeddings precalculados.
-- Analisis exploratorio de espacios de embeddings: estudiar como se distribuyen las representaciones de Qwen3-Embedding-0.6B en un plano y comparar la geometria con la del espacio original de 1024 dimensiones.
-- Demostraciones docentes sobre reduccion de dimensionalidad: ilustrar en clase o en un tutorial el efecto de preservar distancias euclideas al pasar de 1024 a 2 dimensiones, con una API minima de dos lineas.
-- Pipeline de inspeccion de calidad de datos: proyectar embeddings de un lote de textos para detectar outliers o duplicados visualmente antes de indexarlos en una base vectorial, sin cargar el backbone si los embeddings ya existen.
-- Investigacion en recuperacion de informacion: evaluar experimentalmente la perdida de rendimiento en MTEB al reducir a 2 dimensiones, como caso extremo de referencia frente a reducciones menos agresivas (por ejemplo, 256 o 128 dimensiones).
-- Integracion en herramientas de anotacion: generar coordenadas 2D para una interfaz de etiquetado humano que muestre la similitud semantica entre ejemplos de un dataset.
+- Visualización exploratoria de corpus: proyectar documentos codificados con Qwen3-Embedding-0.6B a un plano 2D para inspeccionar agrupamientos, solapamientos entre temas y valores atípicos en un diagrama de dispersión interactivo.
+- Detección visual de duplicados y derivas: al conservar las distancias relativas, dos documentos casi idénticos caen próximos en el plano, lo que permite revisar manualmente duplicados o cambios de distribución en un panel.
+- Análisis de dominios temáticos en investigación: mapear conjuntos de datos académicos o encuestas abiertas a 2D para estudiar la separación entre categorías antes de aplicar clustering formal.
+- Debug de pipelines de embeddings: verificar visualmente que el pooling, la normalización y los prefijos usados en producción coinciden con los del entrenamiento, detectando desviaciones por una nube mal formada.
+- Educación y depuración de modelos: ilustrar en artículos o notebooks cómo se degrada la retención de MTEB al reducir a 2 dimensiones, sirviendo como caso extremo reproducible.
+- Exploración interactiva en aplicaciones web ligeras: desplegar un visor 2D que reciba embeddings ya calculados en servidor y aplique solo la matriz de proyección, con un coste de inferencia mínimo (una multiplicación de 2.048 operaciones por vector).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que, en este tamano de 2 dimensiones, la retencion en MTEB cae al ~35-38 % del modelo completo (seccion 6 del paper), pero no se proporcionan cifras detalladas por tarea.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente indica que, a 2 dimensiones, la retención de MTEB cae a aproximadamente el 35–38 % del modelo completo (Sección 6 del artículo), sin desglosar tareas individuales.
 
 ## Requisitos de hardware
 
-- VRAM para la matriz de proyeccion: practicamente nula (2048 valores); cabe en CPU y en cualquier GPU.
-- VRAM para el flujo completo con backbone: depende de Qwen/Qwen3-Embedding-0.6B (0.6B parametros), no especificada en la informacion proporcionada.
-- GPU recomendadas: no disponible; para la proyeccion sola no se requiere GPU.
-- Cabe en cualquier GPU consumer si se usa solo la matriz; para el backbone habria que consultar los requisitos de Qwen3-Embedding-0.6B.
-- Opciones de despliegue: paquete `geopres` (`pip install geopres`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; al ser una multiplicacion de matrices, la latencia de la proyeccion es despreciable frente al coste de calcular los embeddings.
+- VRAM para la proyección: despreciable; la matriz W ocupa 2.048 pesos, apenas unos kilobytes en float32.
+- VRAM para la ruta `GeoPres.embed`: dominada por el backbone Qwen3-Embedding-0.6B (aproximadamente 1,2 GB en float16), más el overhead de activaciones.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, 4070, 4090) basta tanto para el backbone como, por supuesto, para la matriz; en la ruta `Projection.project` no se requiere GPU.
+- Cabe en cualquier GPU consumer e incluso en CPU; la proyección sola se ejecuta en CPU sin problemas.
+- Opciones de despliegue: el paquete `geopres` (`pip install geopres`) para ambas rutas; la matriz puede integrarse manualmente en cualquier servicio junto a embeddings precalculados por TEI, vLLM o un proceso batch. No se documentan integraciones nativas con llama.cpp, Ollama o TGI.
+- Latencia y throughput: no se han publicado mediciones; la proyección es una multiplicación de 2.048 operaciones por vector y el coste real recae en el backbone cuando se usa `GeoPres.embed`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension de salida | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GeoPres projection (este) | Matriz 2 x 1024 | 2 | no disponible | no disponible | Hugging Face, 58 descargas |
-| Qwen/Qwen3-Embedding-0.6B (backbone) | 0.6B | 1024 | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Reducciones GeoPres de mayor dimension | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Dimension de salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GeoPres Qwen3 Embedding 0.6B a 2D | Proyección lineal post-hoc | 2 | No disponible | Hugging Face (kkalyfo) |
+| Qwen/Qwen3-Embedding-0.6B | Modelo de embeddings completo | 1024 (configurable) | No disponible en esta ficha | Hugging Face |
+| PCA ajustado a mano sobre los mismos embeddings | Reducción lineal clásica | Configurable | N/A | Implementación propia |
+| UMAP / t-SNE sobre los mismos embeddings | Reducción no lineal | 2 | N/A | Librerías estándar |
 
-No se dispone de informacion sobre otras proyecciones GeoPres ni sobre alternativas comparables de reduccion post-hoc con preservacion de distancias en la informacion proporcionada.
+No se dispone de datos de rendimiento público para comparar directamente GeoPres 2D frente a PCA, UMAP o t-SNE en la información proporcionada; el artículo citado es la referencia adecuada para esa comparación.
 
 ## Limitaciones y advertencias
 
-- La proyeccion a 2 dimensiones es un caso extremo: la retencion en MTEB cae al ~35-38 % del modelo completo, por lo que no es adecuada para tareas de recuperacion o similitud en produccion.
-- La entrada debe ser exactamente embeddings de Qwen/Qwen3-Embedding-0.6B con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento; embeddings de otro modelo o con otro preprocesado produciran resultados invalidos.
-- El backbone no se incluye en el repositorio; para el flujo completo hay que descargarlo por separado.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial.
-- Idiomas soportados no disponibles; dependen del backbone.
-- Riesgo de interpretacion erronea: una proyeccion lineal a 2D puede sugerir vecindades visuales que no se corresponden con la similitud semantica real en el espacio original.
-- Sesgos y alucinacion: no aplica generacion de texto, pero los sesgos del backbone Qwen3-Embedding-0.6B se heredan en la geometria proyectada.
-- Modelo con muy poca adopcion (0 likes, 58 descargas) y actualizacion reciente; no hay validacion independiente disponible.
+- Retención de MTEB muy baja: aproximadamente el 35–38 % del modelo completo según la model card, lo que desaconseja su uso para búsqueda semántica, RAG, clasificación o cualquier tarea de recuperación en producción.
+- No es un modelo de embeddings autónomo: requiere que la entrada provenga de Qwen/Qwen3-Embedding-0.6B con el mismo pooling, normalización y prefijos que los datos de entrenamiento; entradas de otro modelo u otro preprocesado producen proyecciones sin sentido.
+- El backbone no está incluido en el repositorio; para la ruta `GeoPres.embed` se descarga por separado.
+- Licencia no disponible: no puede asumirse uso comercial sin contactar al autor.
+- Sesgos y riesgo de alucinación: no aplican directamente a una proyección lineal, pero hereda los sesgos de representación del backbone Qwen3-Embedding-0.6B.
+- Idiomas y contexto: no especificados; dependen íntegramente del backbone.
+- Repositorio con muy poca tracción (40 descargas, 0 likes) y creado en noviembre de 2026; no hay señales de mantenimiento verificables más allá de la actualización de la ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kkalyfo/geopres-qwen3-embedding-0.6b-2
-- Paper: https://openreview.net/forum?id=vAWo3CIzqp
-- Codigo: https://github.com/konstantinoskalyfommatos/geopres
-- Paquete PyPI: https://pypi.org/project/geopres/
 - Backbone: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Paper: https://arxiv.org/abs/2612.29450
+- Repositorio del código: https://github.com/konstantinoskalyfommatos/geopres
+- Paquete PyPI: https://pypi.org/project/geopres/

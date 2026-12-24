@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`act-posco-r2s-v7-d4-m45-square-joint27-s43-80k` es una política de robótica de una sola tarea entrenada con la arquitectura ACT (Action Chunking with Transformers) sobre la librería LeRobot 0.4.4. El modelo lo publica el usuario `learner1119` y resuelve una tarea concreta de manipulación: colocar una vasija (saggar) cuadrada sobre la bandeja derecha mediante el brazo y la mano derechos. No es un modelo de lenguaje, sino un policy de control que mapea observaciones (dos cámaras más estado articular) a objetivos articulares absolutos.
+`act-posco-r2s-v7-d4-m45-square-joint27-s43-80k` es una política robótica de una sola tarea entrenada con ACT (Action Chunking Transformer) sobre LeRobot 0.4.4 por el usuario `learner1119`. El modelo controla un brazo derecho de 7 articulaciones junto con una mano de 20 articulaciones (estado/acción `joint27`, objetivos absolutos de articulación) para realizar una tarea de manipulación concreta: depositar un "saggar" cuadrado con la mano derecha sobre la bandeja derecha.
 
-El entrenamiento se realizó sobre el conjunto de datos `posco_r2s_v7_d4_m45_square_joint27`, con 45 disposiciones reales y un modelo real2sim en MuJoCo (pantalla derecha como muro de colisión, saggar de 400 g). El modelo se entrenó durante 80 000 pasos con semilla 43 en una NVIDIA B200 y se publica con checkpoints cada 10 000 pasos. Su relevancia es acotada: sirve como referencia reproducible de una política ACT para una tarea específica dentro de una escalera de datos (data ladder), no como modelo generalista.
+Se trata de un artefacto muy especializado, no de un modelo de lenguaje: la entrada son imágenes de dos cámaras (cabeza y muñeca derecha, renderizadas en MuJoCo a 192 x 336 píxeles) y la salida son objetivos de articulación en chunks de 30 pasos. El entrenamiento proviene de la escalera de datos POSCO v7, concretamente el conjunto `posco_r2s_v7_d4_m45_square_joint27`, con 45 configuraciones reales de escena re-fiteadas en un modelo real2sim de MuJoCo.
 
-El tamaño del repositorio es de aproximadamente 0,2 GB y los pesos se almacenan como `model.pt` (checkpoint de PyTorch con pesos y estadísticas de normalización), sin cuantizaciones alternativas publicadas.
+Es relevante como ejemplo de flujo de trabajo de imitación robótica reproducible y ligero: pesos y estadísticas de normalización en un único `model.pt`, entrenamiento de 80.000 pasos en una NVIDIA B200 con semilla fija (43) y checkpoints cada 10.000 pasos. No obstante, el repositorio tiene 0 descargas y 0 likes, sin licencia ni idiomas declarados, por lo que debe tratarse como un experimento de autor individual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), LeRobot 0.4.4 |
+| Arquitectura | ACT (Action Chunking Transformer), LeRobot 0.4.4 |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (política de control; chunk de acción de 30 pasos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de robótica, sin salida de texto) |
+| Longitud de contexto | no disponible (política de chunk 30 pasos de acción) |
+| Tipos de cuantizacion | no disponible (se distribuye en `model.pt`, formato de pesos de PyTorch) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `model.pt` (PyTorch, incluye pesos y estadísticas de normalización) |
+| Formato de pesos | `model.pt` (checkpoint-<step>/model.pt con pesos y estadísticas de normalización) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ACT (Action Chunking with Transformers), que combina un codificador visual (imágenes de cámara de cabeza y muñeca derecha, renderizadas en MuJoCo) con un transformer que predice un chunk de 30 acciones futuras. La entrada de estado/acción es `joint27`, compuesto por 7 articulaciones del brazo derecho más 20 de la mano derecha, en forma de objetivos articulares absolutos. Las imágenes se procesan a resolución 192 x 336 con normalización media/desviación estándar.
+El modelo sigue la arquitectura ACT (Action Chunking Transformer) implementada en LeRobot 0.4.4: un transformer que toma observaciones visuales de dos cámaras (cabeza y muñeca derecha, renderizadas por MuJoCo a 192 x 336) y predice chunks de 30 pasos de acción sobre un espacio de articulaciones absoluto de 27 dimensiones (7 del brazo derecho y 20 de la mano derecha). Las entradas se normalizan con media y desviación estándar, y las estadísticas se guardan junto a los pesos en el checkpoint.
 
-El entrenamiento usa AdamW con tasa de aprendizaje 5e-5, batch de 32 y 80 000 pasos totales, con checkpoints cada 10 000 pasos. La semilla es 43. Los datos provienen de la escalera `posco_r2s_v7_d4_m45_square_joint27`: la demo de teleoperación más cercana (leave-one-out) reajustada al nuevo layout y ejecutada, más 45 layouts reales que las siete configuraciones de la escalera conservaron. El entorno real2sim en MuJoCo modela la pantalla derecha como pared de colisión y una vasija de 400 g. No se reporta número de tokens ni uso de RLHF/DPO, ya que no es un modelo de lenguaje.
+El entrenamiento se realizó con AdamW a 5e-5, batch 32, semilla 43 y 80.000 pasos en una NVIDIA B200, con checkpoints cada 10.000 pasos (de ahí el sufijo `80k`). Los datos proceden del conjunto `posco_r2s_v7_d4_m45_square_joint27` de la escalera POSCO v7: D4 corresponde a la demo de teleoperación más cercana (leave-one-out) re-ajustada al nuevo layout y ejecutada; el conjunto incluye 45 layouts reales (los que conservaron las siete escaleras del ladder) sobre un modelo real2sim de MuJoCo con la pantalla derecha como muro de colisión y un saggar de 400 g. El script de entrenamiento citado es `posco_act_task_train.py`.
 
 ## Capacidades
 
-- Control robótico de una única tarea: colocar una vasija cuadrada sobre la bandeja derecha con el brazo y la mano derechos.
-- Predicción de chunks de acción de 30 pasos en objetivos articulares absolutos (`joint27`).
-- Percepción visual desde dos cámaras: cabeza y muñeca derecha (render MuJoCo).
-- Condicionamiento en estado articular (7 brazo + 20 mano).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de razonamiento ni salida de texto.
+- Generación de acciones de manipulación robótica: predice chunks de 30 pasos de objetivos absolutos de articulación para brazo derecho (7) y mano derecha (20).
+- Condicionamiento visual multimodal: usa dos cámaras simultáneas (cabeza y muñeca derecha) como entrada.
+- Ejecución de una única tarea: recoger y colocar un saggar cuadrado sobre la bandeja derecha.
+- Control de mano de 20 articulaciones, lo que permite prensiones y ajustes finos del objeto.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No tiene capacidades multilingües ni de generación de texto o código.
+- No dispone de modo "thinking" ni de capacidades de visión más allá de las dos cámaras indicadas.
 
 ## Casos de uso
 
-- Reproducción de una política de manipulación en simulación: el checkpoint puede cargarse en LeRobot 0.4.4 y ejecutarse en el modelo real2sim de MuJoCo para validar la tarea de colocación de la vasija antes de transferir a hardware.
-- Evaluación de una escalera de datos (data ladder): el modelo sirve como punto de comparación dentro de la serie `posco_r2s_v7_d4_m45_square_joint27` para medir el efecto de añadir layouts reales frente a solo la demo teleoperada.
-- Punto de partida para fine-tuning en tareas de manipulación con brazo y mano diestros: al usar `joint27` con objetivos articulares absolutos, es reutilizable en configuraciones con 7 DoF de brazo y 20 de mano.
-- Estudio de transferencia real2sim: al haberse entrenado con render MuJoCo y una pantalla modelada como muro de colisión, permite analizar la brecha entre simulación y realidad en una tarea concreta.
-- Benchmark interno de políticas ACT: con 80 000 pasos, semilla 43 y checkpoints cada 10 000, se puede analizar la curva de aprendizaje y el sobreajuste por paso.
-- Docencia e investigación en robótica de imitación: ejemplo reproducible de entrenamiento ACT con normalización media/desviación y chunk de 30 acciones sobre una GPU B200.
+- Automatización de una celda robótica de recogida y colocación: el modelo puede controlar un brazo de 7 articulaciones y una mano de 20 articulaciones para trasladar un saggar de 400 g desde su posición hasta la bandeja derecha, gracias a que las acciones se emiten en chunks de 30 pasos que amortiguan la latencia del bucle de control.
+- Simulación real2sim para validación de políticas: el propio modelo se entrenó contra una escena MuJoCo con la pantalla derecha modelada como muro de colisión, de modo que puede usarse para verificar la política antes de desplegarla en el entorno real.
+- Investigación en aprendizaje por imitación con datos teleoperados: sirve como referencia reproducible (semilla 43, 80.000 pasos, checkpoints cada 10.000) para comparar estrategias de escalado de datos (ladder POSCO v7 D4).
+- Generación de demostraciones para refit de nuevas demos: al ser una política de una sola tarea entrenada con la demo nearest-neighbour re-ajustada, encaja en pipelines de evaluación leave-one-out como el descrito.
+- Obtención de una línea base ligera de manipulación en entornos con recursos limitados: el repositorio ocupa 1,7 GB y el checkpoint concentra pesos y estadísticas en un único `model.pt`, lo que simplifica el despliegue.
+- Estudio de robustez ante variación de layout: el entrenamiento cubre 45 layouts reales, por lo que puede usarse para analizar la generalización de ACT a distintas posiciones del saggar y la bandeja.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,2 GB, por lo que el checkpoint cabe holgadamente en cualquier GPU consumer, pero el modelo no reporta cifras de memoria en ejecución.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA B200; para inferencia no se especifican GPU recomendadas.
-- Cabe en GPU consumer: sí, por tamaño del checkpoint (0,2 GB), aunque no se publica el consumo real en inferencia.
-- Opciones de despliegue: LeRobot 0.4.4 (carga de `checkpoint-<step>/model.pt` con pesos y estadísticas); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: no disponible.
+- No se ha publicado el número de parámetros ni el consumo de VRAM en inferencia; el repositorio completo ocupa 1,7 GB, lo que da una cota superior aproximada para el checkpoint.
+- GPU de entrenamiento utilizada: una NVIDIA B200, con 80.000 pasos y batch 32.
+- No se indica si cabe en GPU de consumo (RTX 4090, RTX 3090, etc.); los datos no están disponibles.
+- Opciones de despliegue: el modelo se carga con LeRobot 0.4.4 (checkpoint `model.pt`) y se evaluó en MuJoCo; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia de categoría, el modelo pertenece a la familia ACT (Action Chunking with Transformers) implementada en LeRobot, pero no se han aportado datos de otras políticas para comparar parámetros, contexto, rendimiento, licencia ni disponibilidad.
+No se dispone de datos de rendimiento de este modelo ni de información sobre alternativas evaluadas en la misma tarea. La única referencia interna es la propia escalera POSCO v7 (con H) y el conjunto `posco_r2s_v7_d4_m45_square_joint27` frente a las siete escaleras del ladder, pero sin resultados cuantitativos publicados.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| act-posco-r2s-v7-d4-m45-square-joint27-s43-80k | no disponible | no disponible (chunk 30 pasos) | no disponible | no disponible | Hugging Face, 0 descargas |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de una sola tarea: no generaliza a otras tareas de manipulación ni a otros objetos distintos de la vasija cuadrada sobre la bandeja derecha.
-- Entrenado con render MuJoCo (real2sim): el rendimiento en hardware real no está documentado y puede degradarse por la brecha sim-real.
-- Depende de la configuración exacta de articulaciones `joint27` (7 brazo + 20 mano) y de las dos cámaras (cabeza y muñeca derecha); cambiar la cinemática o las cámaras invalida el modelo.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Sin datos de benchmarks, métricas de éxito ni evaluación pública; no hay evidencia de rendimiento fuera del conjunto de entrenamiento.
-- Riesgo de sobreajuste a los 45 layouts y a la demo teleoperada; no se reporta validación en layouts no vistos.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de uso comunitario ni mantenimiento.
-- No es un modelo de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval, GSM8K ni similares.
+- Tarea única: el modelo solo está entrenado para colocar un saggar cuadrado sobre la bandeja derecha; no generaliza a otras tareas ni objetos.
+- Sesgos y dominio: los datos provienen de 45 layouts concretos y de un modelo real2sim de MuJoCo; el rendimiento fuera de esa distribución (otros pesos de saggar, otras posiciones, iluminación real) no está documentado.
+- Riesgo de fallo en ejecución real: la política se entrenó con imágenes renderizadas de MuJoCo, por lo que la brecha sim-a-real no está cuantificada.
+- Sin licencia declarada: no se especifican condiciones de uso comercial ni de redistribución; debe contactarse con el autor antes de cualquier uso en producción.
+- Sin idiomas ni pipeline declarados: el repositorio no expone `pipeline_tag`, lo que complica su descubrimiento e integración automática.
+- Repositorio sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados.
+- No es un modelo de lenguaje: no puede usarse para generación de texto, código, razonamiento simbólico ni interacción conversacional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/learner1119/act-posco-r2s-v7-d4-m45-square-joint27-s43-80k
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Repositorio de LeRobot (framework citado en la model card): no disponible como enlace en la información proporcionada
+- Script de entrenamiento `posco_act_task_train.py`: no disponible como enlace en la información proporcionada
+- Paper de ACT / Action Chunking Transformer: no disponible como enlace en la información proporcionada

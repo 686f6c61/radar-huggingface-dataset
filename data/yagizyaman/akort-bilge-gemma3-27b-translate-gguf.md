@@ -1,91 +1,78 @@
 # yagizyaman/Akort-Bilge-gemma3-27b-translate-GGUF
 
 ## Resumen
+Akort-Bilge-gemma3-27b-translate-GGUF es una version cuantizada en formato GGUF del modelo BILGEM-AI/Bilge-gemma3-27b-translate, publicada por el usuario yagizyaman. El modelo base esta construido sobre Google Gemma 3 27B y esta especializado en translation, con soporte principal para turco (tr) e ingles (en). Su relevancia radica en que, al estar empaquetado en GGUF, puede ejecutarse localmente y offline con llama.cpp, motores compatibles o Ollama, y ademas con cuantizaciones optimizadas por imatrix.
 
-Akort-Bilge-gemma3-27b-translate-GGUF es una version cuantizada en formato GGUF del modelo BILGEM-AI/Bilge-gemma3-27b-translate, publicada por el usuario yagizyaman. Se trata de un modelo especializado en traduccion entre turco (tr) e ingles (en), construido sobre la arquitectura Gemma 3 de Google y con un total de 27.009.346.304 parametros. El repositorio esta pensado para su uso con llama.cpp y herramientas compatibles con GGUF, e incluye cuantizaciones generadas con imatrix.
+Segun los metadatos del Hub, el modelo tiene aproximadamente 27.009 millones de parametros totales y reside en un repositorio de 137 GB. Es un modelo de tipo instruct o conversacional, indicado por las etiquetas conversational y endpoints_compatible. La distribucion hereda la licencia Gemma y esta marcada como gated, por lo que requiere aceptar condiciones en Hugging Face.
 
-El modelo deriva del checkpoint base de BILGEM-AI, que a su vez parte de la familia Gemma 3 de Google. Su proposito principal es la traduccion automatica bidireccional turco-ingles, una tarea con demanda creciente en entornos de documentacion tecnica, atencion al cliente y localizacion de software. Al estar cuantizado en GGUF, permite ejecutar un modelo de 27.000 millones de parametros en hardware de consumo con distintas relaciones de compresion.
-
-La ficha se basa exclusivamente en la informacion disponible en la model card del repositorio de Hugging Face. El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones de uso en la plataforma. La licencia es la licencia Gemma de Google, con las restricciones de uso comercial que esta implica.
+Actualmente cuenta con 0 descargas y 0 likes, por lo que no hay datos publicos de rendimiento ni uso real en la ficha proporcionada. No se dispone de informacion especifica sobre el contexto efectivo, los datos de entrenamiento ni los benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivada de Gemma 3, transformer denso segun la familia base) |
-| Parametros totales | 27.009.346.304 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible (modelo base Gemma 3 27B; no se detalla en la informacion) |
+| Parametros totales | Aproximadamente 27.009 millones (según metadatos del Hub) |
+| Parametros activos | No aplica / no disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF cuantizado con imatrix (niveles concretos no disponibles) |
+| Tipos de cuantizacion | GGUF cuantizado con imatrix (tipos exactos y bits no disponibles) |
 | Idiomas soportados | Turco (tr), ingles (en) |
-| Licencia | Gemma (licencia de Google) |
+| Licencia | Gemma (heredada del modelo base) |
 | Formato de pesos | GGUF |
-| Tamano del repositorio | 86,8 GB |
-| Modelo base | BILGEM-AI/Bilge-gemma3-27b-translate |
-| Pipeline | translation |
-| Libreria | gguf |
-| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
+No se dispone de detalles propios de arquitectura en la informacion proporcionada. El modelo se identifica como un derivado GGUF del modelo BILGEM-AI/Bilge-gemma3-27b-translate, cuyo nombre indica una base Gemma 3 27B especializada en translation. No se ha facilitado informacion sobre el numero de capas, atencion, numero de expertos, datos de entrenamiento, numero de tokens, composicion del corpus, ni si hubo RLHF, DPO o etapas de ajuste fino.
 
-No se dispone de informacion detallada sobre la arquitectura interna ni del proceso de entrenamiento en la model card proporcionada. El modelo deriva de BILGEM-AI/Bilge-gemma3-27b-translate, que a su vez se basa en la familia Gemma 3 de Google, una arquitectura transformer densa de 27.000 millones de parametros. El nombre del modelo indica que ha sido ajustado especificamente para traduccion turco-ingles.
-
-La cuantizacion se ha realizado en formato GGUF mediante la tecnica imatrix (importance matrix), que permite asignar precision de forma selectiva a los pesos mas relevantes para la tarea, reduciendo el tamano del modelo con una perdida de calidad menor que la cuantizacion uniforme. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+La principal intervencion tecnica documentada es la cuantizacion en GGUF con uso de imatrix, orientada a reducir el tamano y facilitar la ejecucion local mediante llama.cpp y motores compatibles. No se detallan parametros exactos de cuantizacion, metodo de calibracion, ni configuracion de la matriz de importancia.
 
 ## Capacidades
-
-- Traduccion bidireccional entre turco e ingles, segun la pipeline declarada (translation).
-- Generacion de texto conversacional, indicado por el tag conversational.
-- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
-- Ejecucion local mediante llama.cpp y herramientas compatibles con GGUF.
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues adicionales fuera de tr y en: no disponibles.
+- Generacion de texto y conversacion multi-turno (etiqueta conversational).
+- Traduccion entre turco e ingles, segun la pipeline declarada y los idiomas del modelo.
+- Inferencia local con formatos GGUF mediante llama.cpp y ecosistemas compatibles.
+- Compatibilidad con endpoints, segun la etiqueta endpoints_compatible.
+- No se documentan capacidades de tool calling, agentes, vision, audio, razonamiento multi-paso o modo pensamiento en la informacion disponible.
+- No se especifican capacidades de codigo o matematicas.
 
 ## Casos de uso
-
-- Traduccion de documentacion tecnica turco-ingles: el modelo puede traducir manuales, guias de API y documentacion de software entre ambos idiomas, aprovechando su ajuste especifico para la tarea de traduccion.
-- Localizacion de interfaces y contenido web: integrado en pipelines de localizacion, permite traducir cadenas de texto y contenido editorial turco-ingles de forma automatizada.
-- Atencion al cliente bilingue: el modelo puede gestionar conversaciones en turco e ingles, traduciendo mensajes y generando respuestas en el idioma del usuario.
-- Traduccion de correos y comunicaciones comerciales: util para equipos que operan entre Turquia y mercados angloparlantes, traduciendo hilos de correo y documentos internos.
-- Subtitulado y traduccion de contenido audiovisual: transcripciones en turco pueden traducirse a ingles para publicacion en plataformas internacionales.
-- Investigacion academica y periodistica: traduccion de articulos, informes y fuentes en turco para investigadores que trabajan en ingles, y viceversa.
-- Despliegue local en entornos con requisitos de privacidad: al ejecutarse con llama.cpp en formato GGUF, permite traducir documentos sensibles sin enviar datos a servicios en la nube.
+- Traduccion turco-ingles en flujos de trabajo locales: uso con llama.cpp para traducir textos o mensajes sin enviar contenido a servicios externos, aprovechando que el modelo esta especializado en translation y soporta ambos idiomas.
+- Traduccion en aplicaciones de escritorio o herramientas internas: integracion via GGUF en aplicaciones que cargan modelos locales, ideal para entornos con restricciones de conectividad o privacidad.
+- Atencion al cliente bilingue: gestion de conversaciones en turco e ingles con un modelo conversacional, siempre que se valide el contexto real y la calidad de traduccion mediante pruebas propias, ya que no hay benchmarks disponibles.
+- Documentacion y localizacion bilingue: procesamiento de documentacion tecnica o contenidos de producto para generar versiones en turco o ingles en pipelines batch.
+- Investigacion en cuantizacion con imatrix: el repositorio sirve como referencia para estudiar el impacto de cuantizaciones GGUF sobre un modelo Gemma 3 27B adaptado a traduccion.
+- Despliegue en estaciones de trabajo con GPU de consumo o servidores modestos: al tratarse de un GGUF, puede ejecutarse con llama.cpp en configuraciones donde un modelo de 27B en precision completa no cabria, aunque los requisitos exactos no estan documentados.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 27.000 millones de parametros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 15-17 GB de VRAM, las de 5-6 bits entre 20 y 24 GB, y las de 8 bits en torno a 28-30 GB; estos valores son estimaciones generales y no datos publicados para este repositorio.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del modelo, cabria esperar ejecucion comoda en A100 40/80 GB, H100 y RTX 4090 (24 GB) con cuantizaciones de 4-5 bits.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el formato GGUF y llama.cpp estan disenados para permitir ejecucion en GPU de consumo con cuantizaciones adecuadas.
-- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF (tag llama.cpp); compatibilidad con Ollama, vLLM o TGI no disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. Al tratarse de un modelo de aproximadamente 27.009 millones de parametros en GGUF, el consumo depende de la cuantizacion elegida; no se especifican niveles de bits ni tamanos por archivo.
+- GPU recomendadas: no disponibles en la informacion. El formato GGUF permite ejecucion en CPU y GPU mediante llama.cpp; no hay recomendaciones concretas de A100, H100, RTX 4090 u otras.
+- Cabe en GPU de consumo: no confirmado. No hay datos de VRAM por cuantizacion para determinar si cabe en tarjetas de 12, 16, 24 GB o superiores.
+- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF. No se confirman vLLM, TGI ni Ollama en la informacion, aunque el formato GGUF es habitual en Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Akort-Bilge-gemma3-27b-translate-GGUF | 27.009.346.304 | No disponible | tr, en | Gemma | GGUF |
-| BILGEM-AI/Bilge-gemma3-27b-translate (base) | 27.009.346.304 | No disponible | tr, en | Gemma | No disponible |
-| Gemma 3 27B (familia base) | ~27.000 millones | No disponible en esta ficha | Multilingue (familia Gemma 3) | Gemma | Safetensors, GGUF (variantes comunitarias) |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| yagizyaman/Akort-Bilge-gemma3-27b-translate-GGUF | ~27.009 M | No disponible | tr, en | Gemma | GGUF | Gated |
+| BILGEM-AI/Bilge-gemma3-27b-translate (modelo base) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Gemma 3 27B (familia base) | No disponible en la informacion | No disponible | No disponible | Gemma | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos suficientes para comparar rendimiento, contexto o benchmarks con alternativas concretas. La unica relacion documentada es que este repositorio es una cuantizacion GGUF del modelo BILGEM-AI/Bilge-gemma3-27b-translate.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Gemma 3, hereda los sesgos del modelo base y de los datos de ajuste.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas para este checkpoint; en tareas de traduccion, el riesgo se manifiesta como traducciones inventadas o infidelidades al texto fuente.
-- Limitaciones de contexto e idioma: el modelo declara soporte unicamente para turco e ingles; el uso con otros idiomas no esta garantizado. La longitud de contexto no esta disponible.
-- Restricciones de licencia: la licencia Gemma de Google impone condiciones de uso, incluida la politica de uso prohibido de Google; es necesario revisar los terminos antes de un uso comercial.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Cuantizacion: al ser una version cuantizada en GGUF, puede presentar perdida de calidad respecto al modelo base en tareas sensibles a la precision numerica; no se han publicado evaluaciones comparativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia publica de validacion por parte de la comunidad.
+- No hay benchmarks publicados ni datos de evaluacion en la informacion proporcionada; no se puede acreditar la calidad de traduccion ni de generacion.
+- El repositorio esta marcado como gated: requiere aceptar condiciones en Hugging Face antes de descargar.
+- La licencia Gemma impone condiciones especificas de uso; deben revisarse antes de usar el modelo en produccion o con fines comerciales.
+- Solo se documentan turco e ingles; no hay evidencia de soporte para otros idiomas.
+- No se especifica la longitud de contexto efectiva, lo que limita el diseno de aplicaciones que dependan de ventanas largas.
+- Las cuantizaciones GGUF pueden introducir perdida de calidad respecto al modelo base; no se documenta el impacto de imatrix ni la cuantizacion exacta.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- El modelo tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso comunitario ni de mantenimiento continuo.
+- La fecha de creacion es 2026-12-19 y la ultima actualizacion 2026-12-21; el repositorio es muy reciente.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/yagizyaman/Akort-Bilge-gemma3-27b-translate-GGUF
+- Hugging Face: https://huggingface.co/yagizyaman/Akort-Bilge-gemma3-27b-translate-GGUF
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-gemma3-27b-translate
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

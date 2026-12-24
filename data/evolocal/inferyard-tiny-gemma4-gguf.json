@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "evolocal/inferyard-tiny-gemma4-GGUF",
+  "slug": "evolocal-inferyard-tiny-gemma4-gguf",
+  "author": "evolocal",
+  "url": "https://huggingface.co/evolocal/inferyard-tiny-gemma4-GGUF",
+  "created_at": "2026-12-24T05:44:23.000Z",
+  "updated_at": "2026-12-24T06:28:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "gemma4",
+    "moe",
+    "polystrata",
+    "tiny-model",
+    "inferyard",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 40146238,
+  "parameters_human": "40.1M",
+  "storage_bytes": 43630180,
+  "storage_human": "44 MB",
+  "context_length": 8192,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

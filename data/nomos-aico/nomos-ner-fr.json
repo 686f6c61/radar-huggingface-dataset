@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Nomos-aiCO/nomos-ner-fr",
+  "slug": "nomos-aico-nomos-ner-fr",
+  "author": "Nomos-aiCO",
+  "url": "https://huggingface.co/Nomos-aiCO/nomos-ner-fr",
+  "created_at": "2026-07-16T07:36:56.000Z",
+  "updated_at": "2026-12-24T11:21:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "camembert",
+    "token-classification",
+    "fr",
+    "base_model:cmarkea/distilcamembert-base",
+    "base_model:quantized:cmarkea/distilcamembert-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 67527967,
+  "parameters_human": "67.5M",
+  "storage_bytes": 1431588574,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "cmarkea/distilcamembert-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "NOMOS Glashütte officiel | Montres de luxe Made in Germany",
+      "url": "https://nomos-glashuette.com/fr",
+      "snippet": "De superbes montres mécaniques au design moderne, fabriquées à la main à Glashütte et récompensées par de nombreux prix : …"
+    },
+    {
+      "title": "Official NOMOS Glashütte Website | Luxury Watches Made in Germany",
+      "url": "https://nomos-glashuette.com/en",
+      "snippet": "Fine mechanical watches—with prizewinning modern design, handmade in Glashütte. Discover the full range of NOMOS timepieces …"
+    },
+    {
+      "title": "Nomos - Cabinet d'avocats d'affaires, depuis 1998",
+      "url": "https://www.nomosparis.com/",
+      "snippet": "Nomos a toujours lié expertise juridique et connaissance des secteurs d’activité des clients. Nous faisons ainsi en sorte que les …"
+    },
+    {
+      "title": "Montres Nomos | Lepage Distributeur Officiel",
+      "url": "https://www.lepage.fr/fr/2118-montres-nomos",
+      "snippet": "Un des modèles les plus solides de la Maison NOMOS, cette collection Club est parfaite pour toutes les occasions. Elle séduit les …"
+    },
+    {
+      "title": "Montres NOMOS | Chrono24.fr",
+      "url": "https://www.chrono24.fr/nomos/index.htm",
+      "snippet": "Nomos est une manufacture horlogère allemande de luxe basée à Glashütte, en Saxe. La société a été fondée en 1990 et compte …"
+    }
+  ]
+}

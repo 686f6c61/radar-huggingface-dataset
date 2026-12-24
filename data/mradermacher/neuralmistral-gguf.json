@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Neuralmistral-GGUF",
+  "slug": "mradermacher-neuralmistral-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Neuralmistral-GGUF",
+  "created_at": "2024-12-29T10:18:39.000Z",
+  "updated_at": "2026-12-24T08:53:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "lazymergekit",
+    "OpenPipe/mistral-ft-optimized-1218",
+    "mlabonne/NeuralHermes-2.5-Mistral-7B",
+    "en",
+    "base_model:Kiruthikarthi/Neuralmistral",
+    "base_model:quantized:Kiruthikarthi/Neuralmistral",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 308,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929816960,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "Kiruthikarthi/Neuralmistral",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

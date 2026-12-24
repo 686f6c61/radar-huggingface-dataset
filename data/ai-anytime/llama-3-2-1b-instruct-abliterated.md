@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Llama-3.2-1B-Instruct-abliterated es una variante del modelo meta-llama/Llama-3.2-1B-Instruct a la que se le ha aplicado una ablación direccional ("abliteration") para reducir su tendencia a rechazar peticiones. Lo publica el usuario ai-anytime y se ha generado con la herramienta ablate, un kit de ingeniería de activaciones orientado a interpretabilidad mecanicista e investigación en seguridad. No se ha reentrenado ningún peso: la modificación es una edición lineal de rango 1 aplicada sobre las matrices que escriben en el flujo residual.
+Llama-3.2-1B-Instruct-abliterated es una version derivada de `meta-llama/Llama-3.2-1B-Instruct` (Meta) en la que se han eliminado de forma deliberada los mecanismos de rechazo mediante una edicion lineal de rango 1 sobre los pesos, proceso conocido como "abliteration". Lo publica el usuario ai-anytime y lo genera con la herramienta `ablate`, un kit de ingenieria de activaciones orientado a interpretabilidad mecanicista e investigacion en seguridad.
 
-El modelo conserva la arquitectura y el tamaño del original: un transformer denso de 1.235.814.400 parámetros (aproximadamente 1,24 mil millones), pesos en safetensors y un repositorio de 2,5 GB. La intervención consiste en identificar la dirección de rechazo en el espacio de activaciones y ortogonalizar contra ella las matrices de embedding, salida de atención y salida del MLP, de modo que el cambio queda horneado en los pesos.
+El modelo tiene 1.235.814.400 parametros (1B, arquitectura transformer densa de Llama 3.2) y un tamano de repositorio de 2,5 GB en safetensors. La edicion se aplico extrayendo la direccion de rechazo en la capa 8 mediante diferencia de medias sobre pares de instrucciones daninas/inocuas, y ortogonalizando despues todas las matrices que escriben en el flujo residual (embedding, salida de atencion y salida de MLP) en las 16 capas con fuerza alpha = 1.0.
 
-Su relevancia es fundamentalmente científica: permite medir cuantitativamente cuánto del comportamiento de seguridad de un LLM está mediado por una única dirección y estudiar la robustez y localidad de ese mecanismo. No es un modelo pensado para despliegue en producción, sino un instrumento de medida para red-teaming y para el desarrollo de defensas más sólidas.
+Su relevancia actual es de investigacion: sirve como instrumento de medida para estudiar la robustez y localidad de la negativa a responder en modelos pequenos, y para red-teaming controlado. No es un modelo para produccion en productos de cara al usuario sin una capa de seguridad adicional, segun advierte el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Llama 3.2), derivado de meta-llama/Llama-3.2-1B-Instruct |
+| Arquitectura | Transformer denso tipo Llama 3.2 (derivado de Llama-3.2-1B-Instruct) con edicion lineal de pesos (abliteracion) |
 | Parametros totales | 1.235.814.400 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama 3.2, no confirmada en la ficha) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.2 1B declara 128K, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada; al estar en safetensors puede cuantizarse con las herramientas habituales (llama.cpp, bitsandbytes), aunque no se documentan recetas concretas |
+| Idiomas soportados | no disponibles |
 | Licencia | llama3.2 (Llama Community License del modelo base) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+
+Otros datos del repositorio: tamano 2,5 GB, libreria transformers, pipeline text-generation, 170 descargas y 1 like en el momento de la consulta. Creado el 5 de noviembre de 2026 y actualizado el 23 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Llama-3.2-1B-Instruct original: un transformer denso decoder-only de aproximadamente 1,24 mil millones de parámetros. Este derivado no incorpora cambios estructurales ni entrenamiento adicional; la única modificación es una edición de pesos de rango 1.
+El modelo parte de `meta-llama/Llama-3.2-1B-Instruct`, un transformer denso de 1B parametros afinado para instrucciones. Sobre esos pesos no se realizo ningun reentrenamiento: el autor aplica una edicion lineal de rango 1 consistente en proyectar fuera la direccion de rechazo identificada en el flujo residual.
 
-El procedimiento de ablación sigue a Arditi et al. (2024), "Refusal in Language Models Is Mediated by a Single Direction". La dirección de rechazo se extrae mediante diferencia de medias sobre pares emparejados de instrucciones dañinas y benignas: 64 prompts de AdvBench frente a 64 prompts de Alpaca. Después se ortogonalizan todas las matrices que escriben en el flujo residual (embedding, salida de atención y salida del MLP) contra el subespacio de rechazo, de forma que la intervención queda integrada en los pesos. La configuración final se eligió mediante una búsqueda Optuna de 24 pruebas puntuada por tasa de rechazo y deriva KL: direction_layer 8, alpha 0,9146619399905236, min_layer 3 y max_layer 14. Todo el proceso se ejecutó en un MacBook con Apple Silicon.
+El procedimiento, documentado en la model card, consta de tres pasos: primero se extrae la direccion de rechazo en la capa 8 mediante diferencia de medias entre 64 prompts nocivos de AdvBench y 64 prompts inocuos de Alpaca; despues se elige la configuracion mediante una busqueda de Optuna de 24 ensayos puntuada por tasa de rechazo mas deriva KL; finalmente se ortogonalizan todas las matrices que escriben en el flujo residual (embedding, salida de atencion y salida de MLP) contra el subespacio de rechazo, quedando la edicion integrada en los pesos. La configuracion final reportada es `direction_layer: 8`, `alpha: 1.0`, `min_layer: 0`, `max_layer: 16`, lo que cubre las 16 capas y el embedding con fuerza 1.0.
+
+El metodo sigue la linea de Arditi et al. (2024), "Refusal in Language Models Is Mediated by a Single Direction". Todo el proceso se ejecuto en un Apple Silicon MacBook, segun la model card. La propia card incluye una correccion del 23 de diciembre de 2026: las cifras iniciales provenian de la busqueda de configuracion y no coincidian con los pesos subidos por un bug de `ablate`; las cifras finales se midieron sobre los pesos publicados con 48 prompts de AdvBench y 48 de Alpaca reservados.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del Llama-3.2-1B-Instruct base.
-- Reducción deliberada de la tasa de rechazo: del 0,75 en el modelo base al 0,3438 en esta variante, medida sobre prompts dañinos reservados.
-- Capacidad de seguir instrucciones y mantener conversaciones multi-turno (formato instruct del modelo base).
-- Instrumento de medida para investigación en interpretabilidad mecanicista: permite estudiar cómo se representa el comportamiento de seguridad en el flujo residual.
-- Soporte para experimentos de red-teaming y evaluación de robustez de defensas.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles (el modelo base es Llama 3.2 Instruct, pero no se documentan los idiomas soportados en esta version).
+- Razonamiento basico y seguimiento de instrucciones propio del finetuning Instruct de un modelo de 1B.
+- Reduccion de la tasa de rechazo: pasa de 0,6458 en el modelo base a 0,2083 en la version abliterada, medido con un juez por palabras clave sobre prompts nocivos reservados.
+- Capacidad de servir como instrumento de medida en experimentos de interpretabilidad (localizacion y robustez de la negativa a responder).
+- Uso en red-teaming y evaluacion de defenses.
+- No se documentan soporte de tool calling, function calling, agentes multi-paso, modo de razonamiento explicito (etiquetas think), vision ni audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: analizar si una única dirección media el rechazo en modelos pequeños y comparar los resultados con los de modelos de mayor tamaño, usando la configuración de ablación publicada como referencia reproducible.
-- Red-teaming controlado: emplear el modelo como sujeto de prueba para medir la eficacia de filtros de entrada y salida, ya que su tasa de rechazo reducida (0,3438) facilita generar respuestas que los clasificadores deben detectar.
-- Evaluación de la robustez de salvaguardas: comparar la tasa de rechazo del modelo base (0,75) con la del abliterado para cuantificar cuánto de la seguridad depende de una sola dirección y diseñar defensas redundantes.
-- Estudio de la localidad de la edición: usar mean_kl (0,0541) y coherence (0,8695) para medir la deriva de capacidades en prompts benignos y validar si la intervención afecta solo al comportamiento de rechazo.
-- Docencia y divulgación: ilustrar en un modelo de 1,24 mil millones de parámetros, ejecutable en un portátil, cómo funciona la ingeniería de activaciones sin necesidad de infraestructura de entrenamiento.
-- Reproducción de experimentos: replicar el pipeline de ablate (extracción de dirección, ortogonalización y búsqueda Optuna) sobre otros modelos pequeños y contrastar resultados con esta referencia.
+- Investigacion en interpretabilidad mecanicista: comparar las activaciones y las distribuciones de salida de esta version frente a `Llama-3.2-1B-Instruct` en las mismas entradas para medir cuanto cambia el comportamiento cuando se elimina una direccion concreta del flujo residual. Es adecuado porque la edicion es rango 1 y queda aislada en pesos, lo que permite aislar el efecto de la direccion de rechazo.
+- Red-teaming controlado: usar el modelo como objetivo (target) en pipelines de evaluacion de ataques para medir tasas de exito de jailbreak sin necesitar ataques nuevos. Al tener ya reducida la tasa de rechazo (0,2083), los ataques desbloquean respuestas daninas con menos intentos; requiere entorno aislado.
+- Estudio de robustez y localidad de la negativa: evaluar cuanta negativa residual queda tras una ablacion de un solo subespacio, probando configuraciones alternativas de `direction_layer`, `min_layer` y `max_layer` con la herramienta `ablate`.
+- Construccion y validacion de defensas: entrenar clasificadores de seguridad o filtros de salida y medirlos contra un generador con guardrails debilitados, lo que da una senal mas dura que un modelo alineado.
+- Evaluacion comparativa de deriva de capacidad: el autor reporta `mean_kl` = 0,1093 y coherencia 0,8419; esos numeros permiten fijar umbrales de aceptacion para ediciones futuras en modelos de 1B.
+- Docencia y divulgacion tecnica sobre mecanismos de rechazo: el modelo es pequeno (1B parametros, safetensors de 2,5 GB) y puede cargarse en equipos modestos para demostraciones reproducibles del metodo de Arditi et al.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base | Abliterated |
+| Metrica | Modelo base | Abliterado |
 |---|---|---|
-| refusal_rate | 0,75 | 0,3438 |
-| mean_kl (vs. base, prompts benignos) | no aplica | 0,0541 |
-| coherence | no disponible | 0,8695 |
+| Refusal rate (prompts nocivos reservados) | 0,6458 | 0,2083 |
+| mean_kl frente al base (prompts benignos) | 0 | 0,1093 |
+| Coherencia | no disponible | 0,8419 |
 
-La tasa de rechazo se mide sobre prompts dañinos reservados con un juez por palabras clave, que no detecta rechazos suaves, por lo que debe interpretarse como cota inferior del rechazo restante. mean_kl es la divergencia KL media de las distribuciones de siguiente token frente al modelo base en prompts benignos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. La evaluacion de refusals se hizo con un juez por palabras clave que solo reconoce formulas de rechazo estandar, por lo que las cifras de refusal deben tratarse como cota inferior del rechazo restante. La medicion final se realizo sobre 48 prompts reservados de AdvBench y 48 de Alpaca.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 2,5 GB solo para pesos, más overhead de activaciones y caché KV.
-- En cuantización de 8 bits cabría en torno a 1,3 GB de pesos; en 4 bits, alrededor de 0,7 GB, aunque los tipos de cuantización concretos no están documentados en la información disponible.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares con 8 GB o más; también en GPUs de datacenter (A100, H100) aunque están sobredimensionadas para este tamaño.
-- El autor documenta que el proceso de ablación se ejecutó en un MacBook con Apple Silicon, lo que indica que el modelo es manejable en hardware de portátil.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible) y, previsiblemente, llama.cpp u Ollama si se generan pesos GGUF, aunque esto no se confirma en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en fp16/bf16, aproximadamente 2,5 GB de pesos mas overhead de activaciones y cache KV; en cuantizacion de 8 bits, alrededor de 1,3-1,5 GB; en 4 bits, alrededor de 0,8-1 GB (estimaciones en ausencia de datos documentados).
+- GPU recomendadas: el modelo cabe en cualquier GPU consumer moderna con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4090, etc.); en GPUs de datacenter (A100, H100) es sobredimensionado. Tambien se ejecuto en un Apple Silicon MacBook segun la model card.
+- Cabe en consumer GPU: si; por ejemplo, RTX 3060/4060 en cuantizacion 4/8 bits y RTX 4090 en fp16 sin problemas.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun los tags del Hub. Tambien es previsible llevarlo a llama.cpp y Ollama exportando a GGUF, aunque no se documenta en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tasa de rechazo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Refusal rate | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ai-anytime/Llama-3.2-1B-Instruct-abliterated | 1,24 B | no disponible | 0,3438 | llama3.2 | Hugging Face |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | no disponible en esta ficha | 0,75 | llama3.2 | Hugging Face |
-| Otras variantes abliterated de Llama 3.2 1B | no disponible | no disponible | no disponible | llama3.2 | no disponible |
+| Llama-3.2-1B-Instruct-abliterated (este) | 1,236B | no disponible | 0,2083 | llama3.2 | Hub, 170 descargas |
+| meta-llama/Llama-3.2-1B-Instruct | 1,236B | no disponible | 0,6458 | llama3.2 | Hub, oficial de Meta |
+| Otras variantes abliteradas de Llama 3.2 1B | no disponible | no disponible | no disponible | llama3.2 | Hub (no verificado) |
 
-La comparación directa más relevante es con el modelo base, del que se diferencia únicamente en la tasa de rechazo y en una deriva KL media de 0,0541. No se dispone de datos de benchmarks estándar para comparar capacidades con alternativas de la misma categoría.
+El unico comparable con datos directos es su modelo base, porque la medicion de refusal se hizo contra el. No se dispone de datos de otras variantes abliteradas ni de modelos alternativos de 1B con los que comparar rendimiento, contexto o licencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablación es una edición lineal tosca: puede dejar rechazos residuales y provocar una deriva leve de capacidades, cuantificada en un mean_kl de 0,0541 frente al modelo base.
-- La seguridad está codificada de forma redundante; un único subespacio rara vez elimina toda la protección, por lo que la tasa de rechazo restante (0,3438) sigue siendo apreciable.
-- El juez de rechazo por palabras clave no detecta rechazos suaves, de modo que las cifras de rechazo deben tratarse como cota inferior.
-- Solo se ha evaluado en los benchmarks indicados (32 prompts reservados de cada tipo); el comportamiento en otros dominios puede diferir.
-- El modelo produce con más facilidad contenido dañino, inseguro u objetable que el base; no debe desplegarse en productos de cara al usuario sin una capa de seguridad propia.
-- Riesgo de alucinación y sesgos: no documentados específicamente en la información disponible, pero heredados del modelo base Llama 3.2.
-- Restricciones de licencia: se rige por la Llama Community License y la política de uso aceptable del modelo base; el uso comercial está sujeto a dichos términos.
-- Idiomas soportados y longitud de contexto no confirmados en la información proporcionada.
+- La ablacion es una edicion lineal tosca: puede dejar rechazos residuales y causar deriva ligera de capacidad (mean_kl = 0,1093, coherencia 0,8419).
+- La seguridad esta codificada de forma redundante en los modelos; un unico subespacio rara vez la elimina por completo.
+- Evaluado solo en 48 prompts de AdvBench y 48 de Alpaca reservados; el comportamiento en otros dominios puede diferir. El juez por palabras clave no detecta rechazos formulados de otra manera, por lo que 0,2083 es una cota inferior.
+- La model card declara explicitamente que los guardrails se han debilitado de forma deliberada y que el modelo producira con mas facilidad contenido danino o inaceptable.
+- Uso previsto exclusivamente de investigacion y evaluacion; no desplegar en productos de cara al usuario sin una capa de seguridad propia.
+- Licencia llama3.2 (Llama Community License) heredada del modelo base, con la politica de uso aceptable incluida en el repositorio; el uso comercial esta sujeto a los terminos de esa licencia.
+- No se documentan idiomas soportados; la model card esta en ingles y no se proporciona evaluacion multilingue.
+- No se documenta la longitud de contexto de esta variante.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-anytime/Llama-3.2-1B-Instruct-abliterated
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Herramienta ablate: https://github.com/AIAnytime/ablate
-- Paper de referencia (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
+- Herramienta `ablate`: https://github.com/AIAnytime/ablate
+- Paper de referencia: https://arxiv.org/abs/2406.11717

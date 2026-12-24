@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-GGUF",
   "created_at": "2026-12-07T20:09:31.000Z",
-  "updated_at": "2026-12-23T06:44:51.000Z",
+  "updated_at": "2026-12-24T08:08:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 11,
-  "downloads_30d": 75558,
+  "downloads_30d": 81464,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

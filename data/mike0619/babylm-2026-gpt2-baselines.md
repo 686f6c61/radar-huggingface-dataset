@@ -1,88 +1,87 @@
 # Mike0619/babylm-2026-gpt2-baselines
 
 ## Resumen
+`Mike0619/babylm-2026-gpt2-baselines` es un repositorio del Hub de Hugging Face que reúne 18 modelos de lenguaje GPT-2 entrenados sobre corpus de inglés, alemán y turco en el marco de BabyLM 2026. El desarrollo es atribuible al usuario Mike0619 (repositorio de un particular; no hay filiación institucional declarada). No se trata de un modelo único, sino de un paquete de líneas base: tres configuraciones de tamaño de corpus (10M y ~100M tokens, con 108M en alemán) por tres semillas independientes (42, 43 y 44).
 
-BabyLM 2026 GPT-2 Baselines es un repositorio de modelos de lenguaje de arquitectura GPT-2 publicados por el usuario Mike0619 en Hugging Face. No se trata de un unico modelo, sino de una coleccion de 18 ejecuciones de entrenamiento independientes: tres idiomas (ingles, aleman y turco), dos tamanos de corpus (10M y 100M/108M tokens) y tres semillas distintas (42, 43 y 44) por cada combinacion. El objetivo declarado es servir como linea base reproducible para la edicion 2026 del reto BabyLM, un benchmark de investigacion centrado en el aprendizaje de lenguaje con presupuestos de datos comparables a los que recibe un nino.
+El problema que resuelve es experimental: ofrecer puntos de comparación reproducibles y desagregados por semilla para estudiar la adquisición del lenguaje con datos limitados, al estilo de los retos BabyLM. Su relevancia ahora es metodológica: la varianza entre semillas es tan informativa como la media, y el repositorio obliga a fijar el subdirectorio y la revisión (commit hash) para reproducir cada ejecución.
 
-La relevancia de este repositorio es metodologica mas que de producto. Al ofrecer tres semillas por configuracion, permite estimar la varianza entre ejecuciones y distinguir mejoras reales de ruido estadistico en experimentos de bajo presupuesto de datos. Ademas, extiende el marco BabyLM, tradicionalmente centrado en ingles, a aleman y turco, lo que facilita estudios comparativos entre idiomas con morfologia y estructura muy distintas.
-
-Los modelos emplean la arquitectura GPT-2 clasica y se distribuyen en formato safetensors dentro de la libreria transformers. El repositorio ocupa 7,1 GB en total. No se especifican en la informacion disponible el numero exacto de parametros de cada checkpoint, la longitud de contexto ni los detalles del preentrenamiento.
+El ID de la página consultada es `Mike0619/babylm-2026-gpt2-baselines`, pero la model card referencia de forma recurrente `Mike0619/babylm-2026-gpt2` como identificador desde el que cargar los pesos con `subfolder`. Ambos deben verificarse antes de usar el modelo. El tamaño del repositorio es de 7,1 GB.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only, segun tags del repositorio) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en), aleman (de), turco (tr) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 7,1 GB |
-| Numero de checkpoints | 18 (3 idiomas x 2 tamanos de corpus x 3 semillas) |
-| Tamanos de corpus | 10M y 100M tokens (108M en aleman) |
+| Arquitectura | Transformer decoder-only de tipo GPT-2 |
+| Parametros totales | No disponible (no se declara por ejecución; 18 ejecuciones, repo de 7,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos safetensors; admite cuantización posterior con llama.cpp, ggml/GGUF, bitsandbytes o GPTQ, sin que el autor la documente) |
+| Idiomas soportados | Inglés (en), alemán (de), turco (tr) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
+Los 18 checkpoints son modelos GPT-2 de arquitectura transformer decoder-only con atención causal estándar, entrenados desde cero con tokenizadores y pesos independientes por idioma y configuración. Las etiquetas de tamaño (10M, 100M, 108M) se refieren al corpus de entrenamiento, no al número de parámetros, según aclara la propia model card. La configuración por idioma es:
 
-Los checkpoints siguen la arquitectura GPT-2, un transformer decoder-only con atencion causal, tal y como indican los tags del repositorio y la clase `AutoModelForCausalLM` empleada para su carga. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, cabezas de atencion ni el total de parametros de cada variante.
+| Idioma | Configuraciones de corpus | Semillas |
+|---|---|---|
+| Inglés | 10M, 100M | 42, 43, 44 |
+| Alemán | 10M, 108M | 42, 43, 44 |
+| Turco | 10M, 100M | 42, 43, 44 |
 
-El entrenamiento se organiza en funcion del tamano del corpus de preentrenamiento: 10M y 100M tokens para ingles y turco, y 10M y 108M tokens para aleman. Cada configuracion se repite con tres semillas independientes (42, 43 y 44), lo que permite medir la variabilidad entre ejecuciones. No se detalla la composicion de los datasets, la presencia de RLHF/DPO ni innovaciones tecnicas adicionales. La model card recomienda registrar la subcarpeta y el hash de commit del Hub como `revision` para reproducir cada ejecucion.
+No se documentan los detalles del dataset (composición, filtros, licencias de origen), el número de tokens vistos por parámetro, la duración del entrenamiento, el optimizador, el preprocesado ni si hubo fine-tuning con RLHF/DPO o instrucciones. Tampoco hay innovaciones técnicas declaradas (atención lineal, decodificación especulativa, MoE o híbridos). La reproducibilidad se apoya en registrar el subdirectorio y pasar el mismo hash de commit del Hub como `revision` en las llamadas de tokenizador y modelo.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en ingles, aleman y turco, limitada al nivel que permite un entrenamiento con corpus de 10M a 108M tokens.
-- Modelado de lenguaje causal, orientado a tareas de evaluacion tipo BabyLM (comprension y generacion en regimen de bajo datos).
-- Soporte multilingue restringido a los tres idiomas del entrenamiento.
-- Carga estandar mediante `AutoTokenizer` y `AutoModelForCausalLM` con el parametro `subfolder`.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo de pensamiento.
+- Generación de texto causal (continuación y modelado de lenguaje) en inglés, alemán y turco.
+- Modelado de lenguaje autoregresivo con puntuaciones de perplejidad evaluables por corpus.
+- Capacidad multilingüe limitada a los tres idiomas del repositorio; no es un modelo multilingüe unificado, sino modelos separados por idioma.
+- Uso como línea base experimental y modelo de referencia para comparar técnicas de entrenamiento con datos reducidos.
+- Evaluaciones de generalización (por ejemplo, currículos de secuencia o pruebas de sintaxis) si el usuario las construye.
+- No se documenta tool calling, function calling, modo pensamiento (etiquetas think), agentes, razonamiento multi-paso, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
-
-- Investigacion en adquisicion del lenguaje: comparar el aprendizaje con 10M frente a 100M tokens en ingles, aleman y turco para estudiar curvas de escalado en regimen de datos escasos.
-- Reproducibilidad experimental: las tres semillas por configuracion permiten calcular intervalos de confianza y separar mejoras reales del ruido de inicializacion en experimentos academicos.
-- Linea base para nuevos metodos BabyLM: cualquier propuesta de curriculum, filtrado de datos o regularizacion puede contrastarse contra estos GPT-2 con el mismo presupuesto de tokens.
-- Estudios multilingues comparativos: analizar como afecta la morfologia aglutinante del turco o la composicion del aleman al rendimiento con corpus de tamano equivalente.
-- Docencia y practicas de NLP: el tamano moderado de los checkpoints y su integracion con transformers los hacen utiles para ejercicios de fine-tuning y evaluacion en asignaturas universitarias.
-- Analisis de sensibilidad a la semilla: cuantificar la varianza entre ejecuciones como parte de la metodologia de publicaciones sobre eficiencia de datos.
-- Evaluacion de tecnicas de cuantizacion o destilacion sobre modelos pequenos entrenados con corpus controlados, aunque la informacion disponible no documenta cuantizaciones precalculadas.
+- Investigación en adquisición del lenguaje con datos limitados: usar los tres seeds del inglés 10M para medir la varianza entre ejecuciones y reportar intervalos de confianza, no resultados puntuales.
+- Estudio de escalado de datos: comparar 10M frente a 100M en inglés y turco y 108M en alemán para aislar el efecto del tamaño del corpus.
+- Evaluación multilingüe comparada: ejecutar tareas de perplejidad y tareas de completado o morfosintaxis en alemán y turco con modelos de igual arquitectura y mismo presupuesto de entrenamiento.
+- Línea base en experimentos de tokenización: entrenar o sustituir tokenizadores y comparar los resultados contra estas ejecuciones controladas por semilla.
+- Reproducibilidad de artículos: congelar el commit hash del Hub para replicar exactamente una ejecución publicada, ya que la model card indica cómo fijarlo con `revision`.
+- Pruebas de metodología (early stopping, currículos, regularización): aplicar técnicas de entrenamiento con datos escasos sobre 10M y medir su efecto frente a la varianza entre semillas.
+- Experimentos de cuantización y despliegue: usar los checkpoints como sujetos de prueba en CPU para comparar cuantizaciones de modelos pequeños.
+- Validación de pipelines: ejecutar inferencia con transformers en entornos de investigación sin dependencias propietarias.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precision, al no conocerse el numero de parametros de cada checkpoint. El repositorio completo ocupa 7,1 GB, lo que sugiere checkpoints individuales de tamano reducido, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por la arquitectura GPT-2 y el tamano del repositorio, es probable que quepan en GPU de consumo, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: carga mediante transformers; no se documenta soporte explicito para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible con precisión. Los pesos GPT-2 pequeños (decenas a cientos de millones de parámetros) caben con holgura en 1-2 GB de VRAM en fp16; para contextos largos hay que añadir el coste de la caché KV. El autor no declara el tamaño exacto de parámetros ni la longitud de contexto.
+- GPU recomendadas: cualquier GPU de consumo (GTX 1660, RTX 3060, RTX 4090) es suficiente; GPU de datacenter (A100, H100) solo tendría sentido para barridos masivos de las 18 ejecuciones.
+- Cabe en GPU de consumo: sí, con margen amplio; también en CPU mediante llama.cpp/Ollama tras convertir a GGUF, o con `transformers` en CPU.
+- Despliegue: `transformers` con `AutoModelForCausalLM` y `AutoTokenizer` pasando el mismo `subfolder`; también `text-generation-inference`, vLLM o llama.cpp/Ollama tras conversión. El tag `endpoints_compatible` del Hub sugiere compatibilidad con Inference Endpoints.
+- Latencia y throughput: no disponibles. Con modelos de este tamaño el throughput por lotes grandes suele estar limitado por la longitud de contexto y el dispositivo; no hay datos publicados por el autor.
 
 ## Comparativa con modelos similares
+| Modelo | Tipo | Parametros | Datos de entrenamiento | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Mike0619/babylm-2026-gpt2 (baselines) | Paquete de 18 GPT-2 | No disponible | 10M–108M tokens por ejecución | en, de, tr | No disponible | Hugging Face, con `subfolder` por ejecución |
+| GPT-2 de OpenAI | GPT-2 | 124M–1,5B | Corpus de web, ~40 GB | en | Licencia MIT (modelo de código abierto) | Hugging Face, librería original |
+| GPT-2 de OpenAI (multilingüe) | GPT-2 | 124M–1,5B | Corpus web multilingüe | Multilingüe | Licencia MIT | Hugging Face |
+| Modelos BabyLM de otras ediciones | GPT-2/BERT/CamemBERT pequeños | Varía | ~100M tokens | Inglés principalmente | Varía | Hugging Face (no verificado) |
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BabyLM 2026 GPT-2 Baselines | no disponible | no disponible | en, de, tr | no disponible | Hugging Face |
-| GPT-2 original (OpenAI) | 124M-1.5B | 1024 tokens | en | MIT (pesos publicos) | Hugging Face, OpenAI |
-| Modelos BabyLM oficiales | no disponible | no disponible | principalmente en | no disponible | Hugging Face |
-
-La comparativa se limita a referencias genericas porque la informacion disponible no incluye datos de rendimiento ni especificaciones detalladas de los checkpoints. La diferencia principal frente a GPT-2 original es el enfoque en bajo presupuesto de datos, la cobertura multilingue (aleman y turco) y la publicacion de tres semillas por configuracion.
+La comparación directa es difícil porque este repositorio prioriza la reproducibilidad multicorpus y multiseed sobre el estado del arte. Los GPT-2 oficiales tienen arquitectura y tokenizador conocidos y licencia clara, pero no son multilingües ni se entrenaron con presupuestos controlados de 10M/100M. Los modelos de ediciones anteriores de BabyLM son el contexto más cercano, aunque el autor no enlaza ninguno.
 
 ## Limitaciones y advertencias
-
-- Alucinacion: al tratarse de modelos entrenados con corpus de 10M a 108M tokens, la calidad y coherencia del texto generado sera limitada y el riesgo de contenido incoherente o inventado es alto.
-- Sesgos: no se documenta la composicion de los corpus, por lo que no es posible evaluar sesgos de genero, etnicos o culturales.
-- Contexto e idioma: la longitud de contexto no esta especificada y la cobertura linguistica se limita a ingles, aleman y turco.
-- Licencia: no disponible; antes de cualquier uso comercial debe verificarse con el autor.
-- Reproducibilidad: la model card recomienda fijar el hash de commit como `revision` para reproducir exactamente cada ejecucion.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta, sin pipeline declarado; no hay evidencia de validacion externa.
-- Uso previsto: linea base de investigacion, no un modelo listo para produccion.
+- No se declara licencia: el uso comercial está en zona de incertidumbre y requiere consultar al autor o verificar el repo con un revisor legal.
+- Los modelos están entrenados con presupuestos de 10M a 108M tokens: son deliberadamente pequeños y su calidad de generación será limitada, con riesgo alto de incoherencia semántica y de alucinación en textos abiertos.
+- No hay información sobre sesgos, filtrado de datos ni toxicidad en las fuentes, por lo que no se puede garantizar neutralidad en la salida.
+- No documenta longitud de contexto, por lo que el despliegue en tareas de contexto largo exige validación previa.
+- No hay soporte documentado de instrucciones, agentes ni tool calling; usarlos en producción conversacional no tiene base técnica en el repositorio.
+- La model card enlaza `Mike0619/babylm-2026-gpt2` mientras el ID del Hub aparece como `Mike0619/babylm-2026-gpt2-baselines`: hay que verificar cuál es el identificador vigente y qué subdirectorios existen.
+- Los modelos se cargan con `subfolder`; omitirlo o mezclar tokenizador y pesos de distintos subdirectorios produce resultados erróneos.
+- Los datos del modelo son finales de 2026 y el repositorio está publicado con 0 descargas y 0 likes: no hay comunidad que valide el rendimiento ni reportes de fallos.
+- Los resultados de búsqueda web disponibles no guardan relación con el modelo; no hay benchmarks independientes que lo respalden.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/Mike0619/babylm-2026-gpt2-baselines
-- Subcarpeta de ejemplo (English/10M/Seed-42): https://huggingface.co/Mike0619/babylm-2026-gpt2-baselines/tree/main/English/10M/Seed-42
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web.
+- Repositorio referenciado en la model card: https://huggingface.co/Mike0619/babylm-2026-gpt2
+- Subdirectorios de ejemplo: https://huggingface.co/Mike0619/babylm-2026-gpt2/tree/main/English/10M/Seed-42
+- Resultados de búsqueda web: no relevantes (enlaces sobre cardiología sin relación con el modelo).
+- Paper, blog, demo y repositorio de código: no disponibles.

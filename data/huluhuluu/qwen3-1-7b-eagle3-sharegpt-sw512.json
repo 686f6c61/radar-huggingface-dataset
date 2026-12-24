@@ -19,7 +19,7 @@
     "specforge",
     "sliding-window-attention",
     "base_model:Qwen/Qwen3-1.7B",
-    "base_model:finetune:Qwen/Qwen3-1.7B",
+    "base_model:drafter:Qwen/Qwen3-1.7B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

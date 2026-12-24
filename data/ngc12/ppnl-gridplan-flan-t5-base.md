@@ -2,97 +2,102 @@
 
 ## Resumen
 
-`NGC12/ppnl-gridplan-flan-t5-base` es una coleccion de diez checkpoints de `google/flan-t5-base` ajustados para planificacion de rutas en rejillas 6x6 de un solo objetivo, dentro del benchmark PPNL (LLMs as Path Planners). El autor (NGC12) los publica como proyecto de curso y organiza el sistema en tres roles seq2seq que cooperan: un generador que traduce la descripcion en lenguaje natural del mapa a una secuencia de movimientos (`up`, `down`, `left`, `right`), un verificador que emite un veredicto `valid` o `invalid` con el paso y el tipo de error, y un reparador que reescribe el plan fallido a partir del mapa, el plan y la realimentacion.
+NGC12/ppnl-gridplan-flan-t5-base es un repositorio de checkpoints de modelos sequence-to-sequence ajustados para tareas de planificacion de rutas en rejillas (path planning), verificacion de planes y reparacion de planes defectuosos. Lo desarrolla el autor NGC12 (Grupo 5 del proyecto AIAA 4051, *Can Explicit Verification and Feedback Help a Small LM Fix Its Own Path Plans?*) y se construye sobre `google/flan-t5-base` y `facebook/bart-base`. El problema que aborda es la planificacion de rutas sobre mapas de rejilla de 6x6 en el entorno PPNL (single-goal), donde un modelo pequeno debe generar una ruta, verificar si es valida y, en caso contrario, repararla con feedback explicito.
 
-La propuesta metodologica es un bucle generar-verificar-reparar con verificacion propia: parte de los errores usados para entrenar al verificador son errores reales del generador, no candidatos sinteticos, lo que acerca el reparto de errores en entrenamiento al de inferencia. Los resultados reportados en el conjunto de test `test2` (200 entornos) muestran una mejora del macro-F1 del verificador de 0,524 a 0,725 en distribucion y de 0,548 a 0,735 fuera de distribucion, y una tasa de reparacion del 92 % en distribucion frente al 53 % del baseline sin guarda de movimientos legales.
+El diseno separa tres roles: un generador que traduce la descripcion del mapa a una ruta con acciones `up`, `down`, `left` y `right`; un verificador que responde `valid` o `invalid | step=N | reason=TYPE` (con los tipos `obstacle`, `out_of_bounds`, `invalid_action` y `goal_not_reached`); y un reparador que recibe el mapa, la ruta fallida y el feedback para emitir una nueva ruta. El repositorio contiene 21 checkpoints (18 de Flan-T5-base y 3 de BART-base) que cubren las 32 combinaciones de cinco interruptores del sistema (`own_mistakes`, `step_tracking`, `doubt_feedback`, `review_then_fix` y `guard`). Es relevante ahora porque documenta de forma reproducible un flujo de generacion-verificacion-reparacion con resultados de ablacion, aunque con el caveat importante de que el baseline BART colapso durante el entrenamiento y no es utilizable.
 
-Es relevante ahora porque ejemplifica una linea de trabajo muy activa: usar modelos pequenos (flan-t5-base ronda los 250 millones de parametros) con bucles de auto-verificacion y restricciones simbolicas en decodificacion para tareas de razonamiento estructurado, en lugar de escalar el modelo. La licencia Apache 2.0 y el hecho de que cada checkpoint sea una carpeta completa con pesos, tokenizador y `training.json` facilitan su reproduccion.
+El modelo base es transformer encoder-decoder de tipo T5 (Flan-T5-base) con 3 checkpoints por rol en el caso principal, y el repositorio pesa 19,5 GB. El contexto maximo y los parametros activos no se detallan en la informacion disponible; el entrenamiento se realizo con 4.000 filas de entrenamiento por sistema y tres epocas sobre una NVIDIA H100.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5, variante FLAN) |
-| Parametros totales | aproximadamente 250 millones (heredados de `google/flan-t5-base`; no se detalla en la model card) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 512 tokens de entrada (longitud de fuente usada en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con tokenizador y `training.json` por carpeta) |
+| Arquitectura | Transformer encoder-decoder (Flan-T5-base; BART-base para los checkpoints BART) |
+| Parametros totales | No disponible en la model card (heredado de Flan-T5-base) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (implicito por el tag `safetensors` del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint es un ajuste fino completo de `google/flan-t5-base`, un transformer encoder-decoder denso preentrenado con objetivos de text-to-text e instrucciones. La receta es identica para los diez checkpoints: 3 epocas, micro-batch de 4, AdamW con learning rate 3e-4, weight decay 0,01, recorte de gradiente 1,0, longitud de fuente 512, semilla 20261124 y conservacion de la ultima epoca. El conjunto de entrenamiento se limita a 4000 filas por sistema (2000 de generacion, 1200 de verificacion y 800 de reparacion), con particion por diseno de rejilla de modo que las rotaciones y reflexiones de un mismo layout quedan en un unico split, lo que evita fuga de informacion entre entrenamiento y evaluacion.
+Se trata de un modelo sequence-to-sequence de tipo transformer encoder-decoder basado en `google/flan-t5-base`, con checkpoints adicionales sobre `facebook/bart-base` para comparar el baseline. El repositorio empaqueta 21 checkpoints organizados en carpetas que coinciden con los nombres de checkpoint de `config.py` en el paquete de entrega: generador, verificador y reparador, cada uno en variantes de baseline, `own-mistakes-tracking`, `own-mistakes-verdict`, `synthetic-tracking`, `doubt-feedback-review`, `doubt-feedback-plan`, `synthetic-review` y `synthetic-plan`. Los verificadores `own-mistakes-tracking` y `synthetic-tracking` trazan el movimiento paso a paso antes de emitir el veredicto; los reparadores `review-then-fix` revisan la ruta fallida antes de escribir la nueva, mientras que los `plan` solo escriben la ruta.
 
-La innovacion tecnica esta en el protocolo, no en la arquitectura. El verificador principal (`own-mistakes-tracking`) se entrena con errores reales del generador y reproduce el recorrido celda a celda antes de emitir el veredicto tras el separador ` => `. El reparador principal (`doubt-feedback-review`) recibe errores reales, la mitad de ellos acompanados de la realimentacion del verificador (que puede ser erronea), revisa el recorrido fallido y emite el nuevo plan con las celdas. Ademas, el sistema `main_method` incorpora una guarda de movimientos legales implementada como procesador de logits en tiempo de decodificacion (`gridplan/improvements/legal_move_guard.py`), no como modelo, que restringe la generacion a acciones validas sobre la rejilla.
+El entrenamiento usa tres epocas, tamano de lote 4, AdamW con learning rate 3e-4, weight decay 0.01 y gradient clipping en 1.0, conservando el ultimo epoch. Los generadores Flan-T5 y todos los roles BART emplean un 6 % de warmup con decaimiento lineal; los verificadores y reparadores Flan-T5 usan learning rate constante. Cada sistema se entrena con 4.000 filas: 2.000 para generacion, 1.200 para verificacion y 800 para reparacion, con particion de mapas por disposicion de obstaculos (las copias rotadas o reflejadas permanecen en el mismo split). El entrenamiento se ejecuto en una NVIDIA H100 con Python 3.11, torch 2.8.0 y transformers 4.57.6. El pipeline completo combina los tres modelos con interruptores de sistema y, opcionalmente, un "guard" que no es un modelo: lee el mapa verdadero y bloquea movimientos ilegales mientras el reparador escribe.
 
 ## Capacidades
 
-- Generacion de planes de navegacion en rejillas 6x6 a partir de descripciones en lenguaje natural del mapa.
-- Verificacion de planes con localizacion del paso erroneo y tipologia del fallo (`obstacle`, `out_of_bounds`, `invalid_action`, `goal_not_reached`).
-- Reparacion de planes fallidos a partir del mapa, el plan original y la realimentacion del verificador.
-- Seguimiento simbolico del recorrido celda a celda en los checkpoints con variante `tracking` y `review`.
-- Restriccion de acciones legales en decodificacion mediante procesador de logits (guarda externa al modelo).
-- Encadenamiento multi-paso generar-verificar-reparar dentro de un pipeline reproducible.
-- No soporta tool calling, function calling, vision, audio ni modo de razonamiento explicito; el alcance es exclusivamente planificacion sobre rejilla.
-- Capacidad multilingue limitada al ingles.
+- Generacion de rutas en rejillas 6x6 (y evaluacion sin reentrenamiento en 7x7) a partir de descripciones de mapa, usando las acciones `up`, `down`, `left` y `right`.
+- Verificacion de planes: emite `valid` o `invalid | step=N | reason=TYPE` con tipologia de error (`obstacle`, `out_of_bounds`, `invalid_action`, `goal_not_reached`).
+- Trazado explícito paso a paso de cada movimiento antes del veredicto en las variantes `tracking`.
+- Reparacion de rutas fallidas a partir del mapa, la ruta y el feedback (veredicto del verificador o feedback exacto del ejecutor).
+- Flujos de auto-correccion con interruptores configurables (32 combinaciones de cinco switches: `own_mistakes`, `step_tracking`, `doubt_feedback`, `review_then_fix`, `guard`).
+- Capacidades multilingues: solo ingles (`en`).
+- No se documentan capacidades de tool calling, agentes genericos, vision ni audio.
 
 ## Casos de uso
 
-- Evaluacion academica de bucles de auto-verificacion: el conjunto de diez checkpoints permite reproducir el experimento completo (cuatro sistemas y 32 celdas de ablacion) con una sola semilla, util para cursos y trabajos de investigacion sobre razonamiento estructurado.
-- Investigacion en verificacion de planes: el verificador con seguimiento de errores propios sirve como banco de pruebas para medir hasta que punto un modelo pequeno puede detectar fallos en su propia salida, con macro-F1 reportado de 0,725 en distribucion y 0,735 fuera de distribucion.
-- Estudio de realimentacion ruidosa: el reparador `doubt-feedback-review` esta disenado para operar con realimentacion del verificador que puede ser incorrecta en la mitad de los casos, lo que lo convierte en un escenario controlado para medir robustez frente a senales imperfectas.
-- Prototipado de agentes de planificacion con restricciones simbolicas: la guarda de movimientos legales como procesador de logits es un patron reutilizable para tareas donde las acciones validas son enumerables y conviene imponerlas en decodificacion en lugar de confiar en el prompt.
-- Ensenanza de pipelines seq2seq con Hugging Face: cada carpeta es un modelo completo cargable con `AutoModelForSeq2SeqLM.from_pretrained(repo, subfolder=...)`, lo que simplifica laboratorios practicos sobre ajuste fino y evaluacion.
-- Base para extension a rejillas mayores: al estar el codigo de construccion de datos, prompts y protocolo publicado en GitHub, sirve como punto de partida para replicar el metodo en rejillas 7x7 o con multiples objetivos, aunque el comportamiento en esos tamanos no se ha medido.
+- Verificacion automatica de rutas de robot movil en rejillas: el verificador clasifica si una ruta generada por un planificador es valida y localiza el paso y el tipo de fallo, lo que permite integrar un bucle de rechazo antes de ejecutar el movimiento fisico.
+- Reparacion de planes defectuosos en planificacion de trayectorias: el reparador recibe la ruta fallida y el feedback y emite una ruta corregida, util cuando el planificador aguas arriba produce errores de obstaculo u `out_of_bounds`.
+- Investigacion en auto-correccion de modelos pequenos: el repositorio documenta ablaciones de verificacion y feedback (comparando feedback del verificador frente a feedback exacto del ejecutor) con codigo reproducible para studyar cuando el feedback explicito ayuda a un modelo pequeño.
+- Prototipado de sistemas de agentes sobre entornos de planificacion: el pipeline de tres roles (generar, verificar, reparar) sirve como referencia para arquitecturas de bucle con criticos y validadores modulares.
+- Generacion de datos sinteticos de errores de planificacion: los verificadores entrenados con `synthetic-tracking` y los reparadores `synthetic-review`/`synthetic-plan` pueden usarse para anotar rutas con tipos de fallo y pasos concretos en nuevos mapas.
+- Evaluacion de robustez a cambios de dominio: el mismo modelo se evalua sin reentrenamiento en mapas 7x7; sirve para estudiar generalizacion de la localizacion y reparacion de errores al aumentar el tamano del mapa.
+- Estudio de dinamicas de reparacion con guard: el interruptor `guard` bloquea movimientos ilegales durante la escritura; el repositorio cuantifica el efecto del guard sobre rutas resueltas y reparadas, util para ingenieria de restricciones en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en el conjunto de test `test2` (200 entornos, lectura unica):
+Resultados publicados en la model card (200 mapas de test; `direct` es la ruta original, `self` usa feedback del verificador y `exec` feedback exacto del ejecutor; las rutas ID contienen un error y las OOD dos; las reparaciones usan feedback del ejecutor sobre 100 rutas invalidas por conjunto):
 
-| Sistema | Generacion directa | Macro-F1 verificador ID / OOD | Reparacion ID / OOD (feedback del ejecutor) | Extremo a extremo propio / ejecutor |
-|---|---:|---|---|---|
-| `baseline_flan_t5` | 67,0 % | 0,524 / 0,548 | 53 % / 39 % | 67,0 % / 68,5 % |
-| `baseline_with_guard` | 67,0 % | 0,524 / 0,548 | 84 % / 77 % | 67,0 % / 85,5 % |
-| `main_method` | 67,0 % | 0,725 / 0,735 | 92 % / 82 % | 84,0 % / 90,0 % |
-| `ablation_no_tracking` | 67,0 % | 0,465 / 0,495 | 85 % / 85 % | 84,5 % / 92,0 % |
+| Sistema | Resueltas direct / self / exec | Macro-F1 ID / OOD | Localizacion ID / OOD | Reparadas ID / OOD |
+|---|---:|---:|---:|---:|
+| `baseline_flan_t5` | 134 / 134 / 137 | 0.524 / 0.548 | 0.16 / 0.13 | 53 / 39 |
+| `baseline_bart` | 0 / 0 / 0 | 0.333 / 0.333 | 0.00 / 0.00 | 0 / 0 |
+| `baseline_with_guard` | 134 / 134 / 171 | 0.524 / 0.548 | 0.16 / 0.13 | 84 / 77 |
+| `11111` (metodo completo) | 134 / 168 / 180 | 0.725 / 0.735 | 0.40 / 0.33 | 92 / 82 |
+| `10101` (ablacion enfocada) | 134 / 169 / 184 | 0.465 / 0.496 | 0.05 / 0.05 | 85 / 85 |
 
-ID corresponde a candidatos con un unico error y OOD a dos errores independientes. La diferencia extremo a extremo entre `main_method` y `ablation_no_tracking` no es estadisticamente significativa segun el autor. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Evaluacion zero-shot en mapas 7x7 sin reentrenamiento, con feedback del ejecutor, rutas invalidas reparadas de 100:
+
+| Sistema | 7x7, un error | 7x7, dos errores |
+|---|---:|---:|
+| `baseline_flan_t5` | 30 | 23 |
+| `baseline_with_guard` | 75 | 67 |
+| `11111` | 80 | 73 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 1 GB para los aproximadamente 250 millones de parametros; en fp16 o bf16, alrededor de 0,5 GB. El repositorio completo ocupa 9,9 GB porque contiene diez checkpoints.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para un solo checkpoint, pero utiles para ejecutar los cuatro sistemas en paralelo o hacer barridos de ablacion.
-- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 2060, RTX 3050 y superiores.
-- Opciones de despliegue: `transformers` con `AutoModelForSeq2SeqLM` y `AutoTokenizer` usando el parametro `subfolder`; el codigo del proyecto ejecuta los modelos con `python -m gridplan <stage>`. No se documenta soporte especifico para vLLM, llama.cpp, Ollama ni TGI en la model card.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card; al derivar de un transformer encoder-decoder base (Flan-T5-base y BART-base) el peso por checkpoint es pequeno, aunque el repositorio completo pesa 19,5 GB (21 checkpoints).
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA H100; para inferencia de un checkpoint individual no se especifica hardware recomendado.
+- Encaje en GPU de consumo: no disponible explicitamente; por tamano del repositorio completo no cabe holgadamente en tarjetas de consumo, pero un checkpoint aislado (base-size) es de menor huella que el conjunto.
+- Opciones de despliegue: la model card usa `transformers` (`AutoModelForSeq2SeqLM`, `AutoTokenizer`) y descarga con `hf download`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Base | Roles | Licencia | Disponibilidad | Resultados clave |
 |---|---|---|---|---|---|
-| `NGC12/ppnl-gridplan-flan-t5-base` | aproximadamente 250 M | 512 tokens de entrada | Planificacion en rejilla 6x6 con verificacion y reparacion | Apache 2.0 | Hugging Face y GitHub |
-| `google/flan-t5-base` | aproximadamente 250 M | 512 tokens | Text-to-text general e instrucciones | Apache 2.0 | Hugging Face |
-| `google/flan-t5-large` | aproximadamente 780 M | 512 tokens | Text-to-text general e instrucciones | Apache 2.0 | Hugging Face |
-| `t5-base` | aproximadamente 220 M | 512 tokens | Text-to-text sin ajuste por instrucciones | Apache 2.0 | Hugging Face |
-
-La comparacion con modelos especificos de planificacion en rejilla no esta disponible en la informacion proporcionada; el autor referencia el benchmark PPNL como marco de evaluacion, pero no ofrece cifras de otros sistemas externos en la model card.
+| NGC12/ppnl-gridplan-flan-t5-base | Flan-T5-base / BART-base | Generador, verificador, reparador (21 checkpoints) | apache-2.0 | Hugging Face (0 descargas, 0 likes al momento de la ficha) | `11111`: 180 resueltas con feedback exec; reparadas 92/82 |
+| baseline_flan_t5 (incluido) | Flan-T5-base | Verificador y reparador basicos | apache-2.0 | Incluido en el mismo repo | 137 resueltas con exec; reparadas 53/39 |
+| baseline_bart (incluido) | BART-base | Verificador y reparador basicos | apache-2.0 | Incluido, colapsado | 0 resueltas; no utilizable |
+| Modelos PPNL de referencia | No disponible | Planificacion en rejillas | No disponible | Repositorio de referencia citado | No disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado exclusivamente en rejillas 6x6 de un solo objetivo; el comportamiento en 7x7 o en rejillas mas densas no se ha medido.
-- Se reporta una unica semilla de entrenamiento (20261124), lo que limita las conclusiones sobre significancia estadistica; el propio autor senala que la diferencia extremo a extremo entre `main_method` y `ablation_no_tracking` no es significativa.
-- La rama de autoverificacion de `main_method` utiliza la guarda simbolica de movimientos legales en tiempo de decodificacion, de modo que parte del rendimiento depende de un componente externo al modelo.
-- Riesgo de alucinacion en la generacion de planes: el generador puede emitir acciones que no corresponden al mapa descrito, y el sistema depende del verificador y del reparador para corregirlo.
-- Capacidad limitada al ingles; no se documenta soporte multilingue.
-- No soporta tool calling, vision, audio ni modos de razonamiento extendido.
-- Uso comercial permitido por la licencia Apache 2.0, pero el modelo esta pensado como artefacto de investigacion y no se han publicado evaluaciones en produccion.
-- El repositorio ocupa 9,9 GB por incluir diez checkpoints completos; conviene descargar solo la subcarpeta necesaria.
+- El baseline BART colapso durante el entrenamiento y repite una salida constante; se incluye solo para reproducir los resultados de baseline, no para uso real.
+- Los resultados de test provienen de una unica semilla de entrenamiento (la semilla principal `20261124`; las semillas 1 y 2 solo miden variacion en el conjunto de desarrollo), por lo que la varianza entre ejecuciones no esta caracterizada en test.
+- El idioma soportado es unicamente ingles; no hay capacidades multilingues documentadas.
+- Los modelos estan especializados en mapas de rejilla 6x6 del entorno PPNL y en acciones cardinales; el rendimiento en 7x7 cae de forma notable (reparadas 80/73 frente a 92/82 en 6x6 con el metodo completo).
+- Macro-F1 de localizacion bajo (0.40 / 0.33 en el mejor sistema; 0.05 / 0.05 en la ablacion `10101`), lo que indica que identificar el paso exacto del error es una tarea debil.
+- El uso requiere prompts en el formato exacto de entrenamiento (definidas en `prompts.py`), y la inferencia via `transformers` con el subfolder correcto del checkpoint.
+- Licencia Apache 2.0: permite uso comercial, pero no se documentan evaluaciones de sesgo ni de produccion.
+- No se documentan riesgos de alucinacion especificos ni cuantizaciones compatibles; el guard depende de leer el mapa verdadero, por lo que en despliegue con mapas estimados su efecto no esta garantizado fuera de las condiciones evaluadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NGC12/ppnl-gridplan-flan-t5-base
-- Repositorio del proyecto (rama `p6-clean`, carpeta `final/`): https://github.com/huaruoji/aiaa4051-nlp-final-project
-- Benchmark PPNL (LLMs as Path Planners): https://github.com/MohamedAghzal/llms-as-path-planners
-- Modelo base: https://huggingface.co/google/flan-t5-base
+- Hugging Face: https://huggingface.co/NGC12/ppnl-gridplan-flan-t5-base
+- Repositorio PPNL de referencia: https://github.com/MohamedAghzal/llms-as-path-planners
+- Modelo base Flan-T5-base: https://huggingface.co/google/flan-t5-base
+- Modelo base BART-base: https://huggingface.co/facebook/bart-base

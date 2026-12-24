@@ -2,98 +2,104 @@
 
 ## Resumen
 
-QuantumWallop-Elliptic es un modelo hibrido cuantico-clasico para clasificacion binaria de fraude financiero, desarrollado por el usuario EroSngr1907 y publicado en Hugging Face con licencia MIT. El modelo combina una capa de embedding angular sobre 8 qubits con cuatro capas de entrelazamiento fuerte en un simulador `default.qubit` de PennyLane, integrado dentro de una red PyTorch que procesa 165 caracteristicas tabulares del conjunto de datos Elliptic Bitcoin.
+QuantumWallop-Elliptic es una red neuronal hibrida cuantico-clasica para clasificacion binaria de fraude financiero sobre datos tabulares, desarrollada por el usuario de Hugging Face EroSngr1907 y publicada el 21 de diciembre de 2026. El modelo combina una capa densa clasica con un circuito variacional de 8 qubits implementado en PennyLane sobre el simulador `default.qubit`, seguido de una proyeccion lineal que produce un logit. Resuelve un problema concreto de deteccion de anomalias: distinguir transacciones ilicitas de licitas en el conjunto de datos Elliptic Bitcoin, con un fuerte desequilibrio de clases.
 
-El problema que aborda es la deteccion de transacciones ilicitas en grafos temporales de Bitcoin, un caso de uso con fuerte desequilibrio de clases (tratado con `pos_weight=7.6337` en la funcion de perdida BCEWithLogitsLoss). Su relevancia es fundamentalmente experimental: sirve como referencia reproducible para comparar si una capa cuantica aporta ventajas frente a modelos clasicos como regresion logistica, MLP o XGBoost sobre el mismo split temporal.
+Su relevancia es experimental y metodologica: sirve como referencia reproducible para evaluar si un modelo cuantico hibrido aporta ventajas frente a lineas base clasicas (regresion logistica, un MLP pequeno y XGBoost) sobre exactamente la misma particion temporal. El resultado publicado es mixto y honesto: el hibrido logra un ROC-AUC de 0,8768 y un PR-AUC de 0,6254, por debajo del XGBoost clasico (0,9462 y 0,8108). El repositorio es de tamano practicamente nulo (0,0 GB), tiene 45 descargas y ninguna interaccion social, y la propia model card lo declara como experimento de investigacion y uso educativo, no como sistema de produccion.
 
-No es un modelo de lenguajes ni tiene parametros en el sentido de un transformer: es un clasificador tabular que se distribuye como checkpoint PyTorch (`model.pt`) con su configuracion y pipeline de preprocesado. El autor lo declara explicitamente como experimento de investigacion y educacion, no como sistema de produccion.
+El modelo recibe 165 caracteristicas tabulares y tiene una ventana de contexto no aplicable: no es un modelo de lenguaje ni un transformer generativo, sino un clasificador supervisado con arquitectura de inferencia de un solo paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal hibrida cuantico-clasica (AngleEmbedding sobre 8 qubits + StronglyEntanglingLayers x4 + capa lineal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch en precision nativa) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal hibrida cuantico-clasica: proyeccion lineal, embedding de angulos en 8 qubits, 4 capas de StronglyEntanglingLayers, medicion de valor esperado Z y capa lineal final |
+| Parametros totales | No disponible (el repositorio no publica recuento; los pesos entrenables del circuito son los propios de StronglyEntanglingLayers con 8 qubits y 4 capas, mas las capas densas) |
+| Parametros activos | No aplica: no es un modelo MoE |
+| Longitud de contexto | No aplica: clasificador tabular con vector de entrada fijo de 165 caracteristicas |
+| Tipos de cuantizacion | No disponible; el checkpoint se distribuye en `model.pt` (PyTorch) en precision estandar |
+| Idiomas soportados | No disponible; no maneja texto |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`model.pt`) con diccionario `config`, `state_dict` y `preprocessing` |
+| Formato de pesos | PyTorch (`model.pt`, cargado con `torch.load` y `weights_only=True`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el patron `x (165 features) -> Linear -> tanh * pi/2 -> AngleEmbedding(8 qubits) -> StronglyEntanglingLayers x 4 -> <Z_i> -> Linear -> logit`. Es decir, una proyeccion lineal reduce las 165 caracteristicas de entrada a 8 valores que se escalan con `tanh` y se multiplican por pi/2 para actuar como angulos de rotacion en un circuito variacional de PennyLane. El circuito usa cuatro capas de entrelazamiento fuerte y se mide el valor esperado del operador Z en cada qubit, cuyas 8 salidas alimentan una capa lineal final que produce el logit de clasificacion binaria. La simulacion se ejecuta con `default.qubit`.
+El flujo de inferencia es: vector de 165 caracteristicas, capa lineal, activacion `tanh` escalada por pi/2, AngleEmbedding sobre 8 qubits, cuatro bloques de StronglyEntanglingLayers, medicion de los valores esperados `<Z_i>`, capa lineal y logit. El circuito se ejecuta con PennyLane sobre el simulador `default.qubit`, por lo que no requiere hardware cuantico real. La reduccion de dimensionalidad indicada en la model card es `none`, aunque el fragmento de codigo de uso menciona aplicar el escalado (`mean`/`scale`) y PCA almacenados en `ckpt["preprocessing"]` antes de inferir: conviene revisar el checkpoint para confirmar el pipeline exacto.
 
-El entrenamiento se realizo sobre el conjunto Elliptic Bitcoin transaction dataset, con etiquetas 1 = ilicita y 0 = licita, descartando filas sin etiquetar. Se aplico un split temporal (test = pasos de tiempo >= 35, entrenamiento y validacion con pasos anteriores), escalado estandar y un submuestreo estratificado cuyo tamano maximo aparece en la model card como "up to 0 rows", dato que no resulta interpretable tal cual. El desequilibrio de clases se compenso con `pos_weight=7.6337` en `BCEWithLogitsLoss`. No se documenta el numero de epochs totales, solo que el mejor checkpoint corresponde al epoch 15, ni se menciona uso de RLHF, DPO ni tecnicas de aumentacion de datos.
+Los datos provienen del conjunto Elliptic Bitcoin de transacciones (etiquetas 1 = ilicito, 0 = licito, con las filas sin etiquetar descartadas). La particion es temporal: el test corresponde a los pasos temporales 35 o superiores y el entrenamiento y la validacion a pasos anteriores. El escalado es estandar y el desequilibrio de clases se compensa con `pos_weight=7.6337` en `BCEWithLogitsLoss`. La model card menciona una submuestra estratificada de "hasta 0 filas", dato que aparece mal formado en el texto publicado y que no permite confirmar el tamano efectivo del conjunto de entrenamiento. La mejor epoca registrada es la 15. No se documenta ninguna fase de RLHF ni de ajuste por preferencias, algo esperable en un clasificador supervisado.
 
 ## Capacidades
 
-- Clasificacion binaria tabular de transacciones financieras (ilicita frente a licita).
-- Deteccion de anomalias en datos con fuerte desequilibrio de clases.
-- Procesamiento de 165 caracteristicas numericas por muestra, con pipeline de preprocesado incluido en el checkpoint (escalado estandar y PCA).
-- Inferencia reproducible mediante PyTorch y el simulador `default.qubit` de PennyLane.
-- No soporta generacion de texto, codigo, matematicas, vision, audio ni razonamiento multi-paso.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No es multilingue: no procesa lenguaje natural.
+- Clasificacion binaria de transacciones como licitas o ilicitas a partir de 165 caracteristicas tabulares.
+- Deteccion de anomalias en datos financieros con fuerte desequilibrio de clases, optimizada mediante `pos_weight`.
+- Puntuacion por ranking: el modelo produce logits utilizables para priorizar revisiones humanas por riesgo.
+- Integracion en pipelines de PyTorch mediante la clase `HybridQNN` y `ModelConfig` del repositorio de codigo.
+- Ejecucion sobre simulador cuantico (`default.qubit`), sin dependencia de QPU.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso ni procesamiento multilingue.
+- No soporta vision ni audio.
 
 ## Casos de uso
 
-- Investigacion academica en QML: el modelo permite reproducir un experimento controlado de clasificacion cuantica hibrida sobre un dataset publico, con comparativa honesta frente a lineas base clasicas en el mismo split.
-- Docencia en computacion cuantica aplicada: sirve como ejemplo minimo y ejecutable de integracion entre PennyLane y PyTorch, con un circuito de 8 qubits y cuatro capas de entrelazamiento que cabe en un simulador de portatil.
-- Evaluacion de arquitecturas hibridas: util para medir si la capa cuantica mejora el PR-AUC frente a un MLP pequeno o una regresion logistica sobre las mismas caracteristicas, tal como documenta el autor.
-- Prototipado de deteccion de fraude en entornos de investigacion: con ROC-AUC de 0.8728 y PR-AUC de 0.6033, puede emplearse como linea base experimental en estudios de deteccion de anomalias en grafos de transacciones.
-- Benchmarking de simuladores cuanticos: permite comparar el coste y la fidelidad de `default.qubit` frente a otros backends de PennyLane en una tarea tabular concreta.
-- Educacion en desequilibrio de clases: el uso de `pos_weight` en BCEWithLogitsLoss y las metricas ROC-AUC y PR-AUC lo convierten en un caso practico para explicar por que el PR-AUC es mas informativo que el ROC-AUC en clases minoritarias.
+- Priorizacion de alertas antifraude en revision manual: usar los logits para ordenar transacciones por riesgo. Con revision del 5% de mayor riesgo, el modelo captura el 55,03% del fraude del conjunto de test, frente al 32,04% de la regresion logistica y el 41,00% del MLP pequeno.
+- Investigacion academica en aprendizaje cuantico hibrido: replicar el experimento con exactamente la misma particion temporal y comparar con las lineas base publicadas, util para cursos y trabajos fin de master.
+- Evaluacion de tecnicas de codificacion de datos: el esquema AngleEmbedding con 8 qubits permite estudiar el impacto de la compresion de 165 caracteristicas a 8 qubits en la calidad de la clasificacion.
+- Prototipado de un sistema de alertas en entornos de prueba: el modelo se puede insertar en un cuaderno o script de analisis de la red de transacciones Elliptic para explorar umbrales de decision y su efecto en precision y exhaustividad.
+- Referencia para comparativas de rendimiento: sus tablas de ROC-AUC, PR-AUC y captura de fraude en el top 0,5%, 1% y 5% sirven como base de comparacion para nuevas variantes de circuitos cuanticos.
+- Educacion y divulgacion: proyecto con codigo abierto, documentacion de arquitectura y licencia MIT que ilustra de forma concreta el flujo de PennyLane a PyTorch en un problema real.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de test reservado, segun la model card:
+Resultados en la particion de test temporal (pasos temporales >= 35):
 
-| Modelo | Test ROC-AUC | Test PR-AUC |
+| Modelo | ROC-AUC | PR-AUC (average precision) |
 |---|---|---|
-| HybridQNN (cuantico) | 0.8728 | 0.6033 |
-| logistic_regression (clasico) | 0.8881 | 0.3299 |
-| mlp_tiny (clasico) | 0.8800 | 0.3856 |
-| xgboost (clasico) | 0.9462 | 0.8108 |
+| HybridQNN (cuantico) | 0,8768 | 0,6254 |
+| logistic_regression (clasico) | 0,8881 | 0,3299 |
+| mlp_tiny (clasico) | 0,8800 | 0,3856 |
+| xgboost (clasico) | 0,9462 | 0,8108 |
 
-Metricas adicionales del modelo cuantico: loss 0.3493 y mejor epoch 15.
+El hibrido registra una perdida de 0,3042 y su mejor epoca de entrenamiento es la 15.
+
+Fraccion del fraude total del test capturada al revisar solo las transacciones de mayor riesgo:
+
+| Modelo | Top 0,5% | Top 1% | Top 5% |
+|---|---|---|---|
+| HybridQNN (cuantico) | 0,0674 | 0,1422 | 0,5503 |
+| logistic_regression (clasico) | 0,0295 | 0,0628 | 0,3204 |
+| mlp_tiny (clasico) | 0,0148 | 0,0554 | 0,4100 |
+| xgboost (clasico) | 0,0766 | 0,1542 | 0,7211 |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: viable, al tratarse de un circuito de 8 qubits simulado con `default.qubit` y una red lineal pequena; el cuello de botella es la simulacion del circuito, no la memoria.
-- VRAM estimada: no disponible; el checkpoint PyTorch es de tamano reducido (repo de 0.0 GB segun Hugging Face) y no requiere GPU.
-- GPUs recomendadas: no aplica; cualquier CPU moderna es suficiente para inferencia y para entrenamiento de este tamano.
-- Cabe en GPU consumer: si, aunque no es necesario; el simulador de 8 qubits puede ejecutarse en GPU si se configura el dispositivo de PennyLane.
-- Opciones de despliegue: carga directa con `torch.load` y `huggingface_hub.hf_hub_download`, tal como muestra la model card. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- Inferencia sobre simulador de estado vectorial cuantico: 8 qubits implican un espacio de estado de 2^8 = 256 amplitudes, por lo que el coste es minimo y el modelo cabe en CPU.
+- Memoria estimada: inferior a 1 GB de RAM para el modelo y el simulador; VRAM no requerida, salvo que se fuerce ejecucion en GPU mediante PyTorch.
+- GPU recomendadas: no son necesarias. Cualquier GPU consumer (desde RTX 3060 en adelante) o incluso CPU de escritorio son suficientes para esta carga.
+- Opciones de despliegue: script de PyTorch con `huggingface_hub.hf_hub_download` y PennyLane; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Test ROC-AUC | Test PR-AUC | Licencia |
-|---|---|---|---|---|---|---|
-| QuantumWallop-Elliptic | Hibrido cuantico-clasico (8 qubits) | no disponible | no aplica | 0.8728 | 0.6033 | MIT |
-| logistic_regression | Clasico lineal | no disponible | no aplica | 0.8881 | 0.3299 | no disponible |
-| mlp_tiny | Clasico MLP | no disponible | no aplica | 0.8800 | 0.3856 | no disponible |
-| xgboost | Clasico de arboles | no disponible | no aplica | 0.9462 | 0.8108 | no disponible |
-
-La comparativa procede de la propia model card y se entreno sobre exactamente el mismo split. XGBoost supera claramente al modelo cuantico en ambas metricas; la regresion logistica obtiene mejor ROC-AUC pero peor PR-AUC, y el MLP pequeno queda por debajo en ambas.
+| Modelo | Tipo | ROC-AUC | PR-AUC | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QuantumWallop-Elliptic | Hibrido cuantico-clasico (8 qubits) | 0,8768 | 0,6254 | MIT | Hugging Face, repo Git de codigo abierto |
+| XGBoost (linea base del propio estudio) | Arboles de decision con boosting | 0,9462 | 0,8108 | Depende de la implementacion (tipicamente Apache 2.0) | Entrenado por el autor, no publicado como checkpoint |
+| MLP pequeno (linea base del propio estudio) | Red neuronal clasica | 0,8800 | 0,3856 | Depende de la implementacion del autor | No publicado como checkpoint |
+| Regresion logistica (linea base del propio estudio) | Modelo lineal | 0,8881 | 0,3299 | Depende de scikit-learn (BSD) | No publicado como checkpoint |
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que el modelo es solo para investigacion y educacion, y que no es un sistema de fraude en produccion.
-- XGBoost supera al modelo hibrido en ROC-AUC (0.9462 frente a 0.8728) y en PR-AUC (0.8108 frente a 0.6033), por lo que no hay evidencia de ventaja practica de la capa cuantica en esta tarea.
-- El rendimiento se ha medido en un unico split temporal del dataset Elliptic; no se documenta validacion cruzada ni evaluacion en otros conjuntos.
-- El campo de submuestreo aparece como "up to 0 rows" en la model card, lo que impide conocer el tamano efectivo del conjunto de entrenamiento.
-- El modelo depende de PennyLane y de un simulador cuantico; no se ha probado en hardware cuantico real segun la informacion disponible.
-- No procesa lenguaje natural ni datos no tabulares; no debe emplearse fuera de su dominio de 165 caracteristicas del dataset Elliptic.
-- Riesgo de alucinacion: no aplica en el sentido habitual, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion, con un PR-AUC de 0.6033 que indica precision limitada en la clase minoritaria.
-- Sesgos conocidos: no disponibles; el dataset Elliptic cubre un periodo temporal concreto de transacciones Bitcoin y el modelo puede no generalizar a otros periodos o criptomonedas.
-- Licencia MIT: permite uso comercial, pero el disclaimer del autor restringe el uso a fines de investigacion y educacion, lo que genera una tension que conviene resolver con el autor antes de cualquier despliegue.
+- La model card declara explicitamente que el modelo es solo para investigacion y uso educativo, y que no es un sistema de fraude de produccion.
+- No es asesoramiento financiero; clasifica datos del conjunto Elliptic y no debe usarse para decisiones economicas reales sin validacion adicional.
+- Sesgos conocidos: el conjunto Elliptic tiene una representacion temporal y una composicion de etiquetas muy especificas; el rendimiento puede degradarse ante distribuciones de transacciones diferentes.
+- Riesgo de alucinacion: no aplica en sentido de generacion de texto, pero si existe el riesgo de falsos positivos y falsos negativos; el PR-AUC de 0,6254 indica que la precision en la clase positiva es moderada.
+- El XGBoost clasico obtiene metricas claramente superiores en todas las medidas publicadas, por lo que el modelo no justifica su uso frente a lineas base tabulares en produccion.
+- La model card contiene un campo mal formado ("subsample de hasta 0 filas") y no documenta el numero de tokens de datos, la composicion exacta de la submuestra ni el tiempo de entrenamiento, lo que dificulta la reproducibilidad completa.
+- El pipeline de preprocesamiento mezcla la indicacion de "reduction: none" con la referencia a PCA en el codigo de uso; debe verificarse antes de reentrenar o inferir.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias y la responsabilidad sobre el uso en un sistema real recae en el integrador.
+- No hay informacion publicada sobre idiomas ni sobre robustness ante datos faltantes o valores atipicos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EroSngr1907/QuantumWallop-Elliptic
-- Codigo en GitHub: https://github.com/eren1907sngr-blip/QuantumWallop
-- Pagina del proyecto: https://quantumwallop.atmaca.company
-- Logo del proyecto: https://raw.githubusercontent.com/eren1907sngr-blip/QuantumWallop/main/assets/logo.png
+- [Modelo en Hugging Face](https://huggingface.co/EroSngr1907/QuantumWallop-Elliptic)
+- [Repositorio de codigo en GitHub](https://github.com/eren1907sngr-blip/QuantumWallop)
+- [Pagina del proyecto](https://quantumwallop.atmaca.company)
+- [Logo del proyecto](https://raw.githubusercontent.com/eren1907sngr-blip/QuantumWallop/main/assets/logo.png)

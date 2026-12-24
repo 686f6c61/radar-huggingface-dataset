@@ -2,95 +2,100 @@
 
 ## Resumen
 
-PondSage AI es un prototipo de soporte a la decisión para acuicultura de estanques de agua dulce, publicado por el usuario pspyn en Hugging Face bajo el identificador `pspyn/PondSage-AI`. A pesar de estar etiquetado con el pipeline `text-generation` y con los tags propios de un modelo de lenguaje, la model card declara de forma explícita que el repositorio no contiene pesos entrenados ni ajustados: la implementación actual es lógica determinista en Python, no un modelo de lenguaje.
+PondSage-AI es un clasificador tabular de scikit-learn publicado por el autor pspyn como parte de un flujo de trabajo de registros acuícolas orientado a la evidencia. El artefacto liberado predice una etiqueta binaria histórica (`Is WQ in range?`) procedente del programa Alliance for Responsible Aquaculture de Fish Welfare Initiative, a partir de variables de calidad del agua de estanques. No es un modelo de lenguaje ni un sistema multimodal: es un clasificador RandomForest serializado con joblib.
 
-El objetivo declarado del proyecto es organizar observaciones y mediciones de estanques, detectar contexto ausente (especie, fase de vida, unidades, muestreo, calibración), señalar entradas malformadas, implausibles o contradictorias, y preparar listas de comprobación de monitorización y de consulta a expertos locales de extensión pesquera. Queda fuera de alcance el diagnóstico de enfermedades, prescripciones, dosificación de productos químicos, predicciones de producción garantizadas y el control automático de bombas o aireadores.
+El modelo se distribuye bajo licencia CC BY 4.0 con un objetivo estrictamente de investigación. Su relevancia radica en que documenta de forma reproducible métricas de evaluación sobre un conjunto de test agrupado por estanque (98,11 % de exactitud, 97,09 % de exactitud balanceada y 0,9692 de macro-F1), así como una comparación explícita con líneas base (macro-F1 de 0,4478 para la línea base mayoritaria y 0,7081 para regresión logística). El autor advierte de que estas cifras miden la reproducción de una etiqueta operativa específica del programa, no la salud real de los peces ni la seguridad universal del agua.
 
-Su relevancia es limitada en el estado actual: no hay checkpoint, no hay dataset aprobado para entrenamiento ni publicación, y la evaluación se reduce a 10 comprobaciones deterministas de entrada y seguridad más 5 pruebas unitarias de aplicación, que no constituyen benchmarks de LLM ni demuestran eficacia en campo. El repositorio funciona como especificación y puerta de liberación para un futuro modelo, no como modelo utilizable hoy.
+El repositorio también documenta que no se ha producido ningún modelo de lenguaje ajustado ni checkpoint LoRA: una ejecución previa de Adaption Adaptive Data fue rechazada para fine-tuning tras una auditoría que detectó respuestas que omitían o contradecían las etiquetas fuente. El único modelo entrenado y liberado es el clasificador RandomForest.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplicable; no se publica ningún modelo entrenado |
-| Parametros totales | No disponible (sin pesos) |
-| Parametros activos | No aplicable (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) y canarés (kn), según metadatos; la generación técnica en canarés no está validada |
-| Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio no incluye pesos ni checkpoints) |
-
-Otros metadatos del repositorio: ID `pspyn/PondSage-AI`, autor `pspyn`, pipeline `text-generation`, región `us`, 0 descargas, 0 likes, creado el 2026-12-18 y actualizado el mismo día. Tags: `aquaculture`, `decision-support`, `water-quality`, `safety`, `prototype`, `text-generation`, `en`, `kn`, `license:mit`, `region:us`.
+| Arquitectura | RandomForest (scikit-learn), clasificacion tabular |
+| Parametros totales | no disponible (el repo ocupa 0.0 GB y no se detalla el numero de arboles ni de nodos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo secuencial; la entrada es una fila tabular) |
+| Tipos de cuantizacion | no aplica (artefacto joblib de scikit-learn) |
+| Idiomas soportados | en, kn (segun metadatos del repositorio); las etiquetas y documentacion estan en ingles |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | joblib (artefacto scikit-learn en `fwi-range-classifier/`) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal en la versión publicada. La model card indica literalmente que la arquitectura no es aplicable porque no se libera ningún modelo entrenado, que no hay pesos ni checkpoints, y que no hay ningún dataset aprobado para entrenamiento o publicación. El núcleo actual es lógica determinista en Python que valida la plausibilidad de las mediciones, expone contexto y incertidumbre ausentes y genera listas de comprobación cautelosas.
+El modelo es un clasificador RandomForest de scikit-learn serializado con joblib, orientado a clasificación tabular sobre variables de calidad del agua. El directorio `fwi-range-classifier/` incluye el artefacto entrenado, métricas de evaluación completas, una pequeña muestra de entrada y un script de predicción reproducible. El objetivo que predice es únicamente la etiqueta histórica `Is WQ in range?` registrada por el programa Alliance for Responsible Aquaculture de Fish Welfare Initiative. No hay información disponible sobre número de árboles, profundidad máxima, número exacto de características, hiperparámetros ni procesos de validación cruzada más allá de la partición de test agrupada por estanque.
 
-Sí se describe un piloto de adaptación fallido: se generaron 20 ejemplos sintéticos en inglés, la puntuación reportada por el proveedor bajó de 9,0 a 8,6 y una revisión heurística preliminar marcó ejemplos que requerían revisión experta. El piloto se rechazó para entrenamiento y publicación. La evaluación disponible consiste en 10 comprobaciones deterministas de entrada y seguridad y 5 pruebas unitarias de aplicación, todas superadas, sin que ello establezca efectividad en campo.
-
-La puerta de liberación definida para un futuro modelo exige revisión de un dataset con fuentes verificables, revisión experta, particiones de entrenamiento/validación/prueba separadas por escenario y familia de fuente, una línea base congelada, entrenamiento reproducible, evaluación en conjunto retenido, revisión técnica del canarés y un checkpoint real. El repositorio solo debe actualizarse cuando existan esos artefactos.
+Los datos derivan del conjunto FWI Farm Data — India, bajo CC BY 4.0, con el dataset retractado de Nellore excluido explícitamente. La procedencia y el preprocesado se documentan en `docs/FWI_DATASET_CARD.md` del repositorio del proyecto, según la model card. No se indica uso de RLHF, DPO ni técnicas de ajuste por preferencias; el autor confirma que no existe un LLM ajustado ni un checkpoint LoRA, después de que una ejecución de Adaption Adaptive Data completara 7.833 de 7.833 filas pero con puntuación del proveedor descendente de 9,0 a 8,6 (-4,4 %) y anomalías detectadas por auditoría.
 
 ## Capacidades
 
-- Organización de observaciones y mediciones de estanques de acuicultura de agua dulce.
-- Detección de contexto ausente: especie, fase de vida, unidades de medida, contexto de muestreo y de calibración.
-- Marcado de entradas malformadas, implausibles o contradictorias.
-- Preparación de pasos de monitorización y de preguntas para servicios locales de extensión pesquera.
-- Comprobaciones deterministas de seguridad de entrada (10 comprobaciones documentadas).
-- Generación de texto en sentido estricto: no disponible, porque no hay pesos de modelo de lenguaje.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Multilingüismo: los metadatos declaran inglés y canarés, pero la model card afirma que no hay generación técnica en canarés validada.
-- Modo de razonamiento explícito, visión o audio: no disponible.
+- Clasificación binaria tabular de la etiqueta `Is WQ in range?` a partir de registros de calidad del agua de estanques acuícolas.
+- Predicción reproducible mediante script incluido en `fwi-range-classifier/`, con muestra de entrada reducida para validación local.
+- Evaluación documentada con métricas de exactitud, exactitud balanceada y macro-F1 sobre test agrupado por estanque.
+- Comparación incorporada con líneas base (mayoritaria y regresión logística) para contextualizar el rendimiento.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto.
+- No soporta visión, audio ni capacidades multimodales.
+- No es un agente ni tiene modo de pensamiento ni etiquetas think.
+- Uso multilingüe limitado: los metadatos declaran `en` y `kn`, pero el modelo opera sobre características numéricas tabulares y la documentación está en inglés; no traduce ni genera texto.
 
 ## Casos de uso
 
-- Registro estructurado de mediciones de estanque: el prototipo recibe observaciones (por ejemplo, oxígeno disuelto, pH, temperatura) y las organiza, señalando qué unidades, especie o fase de vida faltan antes de interpretar los datos. Es adecuado porque su lógica determinista evita extrapolaciones no verificadas.
-- Control de calidad de datos de campo: al marcar entradas malformadas o contradictorias, sirve como primera barrera en cuadernos de campo digitales antes de que los datos lleguen a un sistema de monitorización.
-- Preparación de consultas a extensión pesquera: genera listas de comprobación y preguntas concretas para un técnico local, de modo que la consulta incluya el contexto que el prototipo ha detectado como ausente.
-- Formación de acuicultores en buenas prácticas de muestreo: las listas de monitorización pueden usarse como material didáctico para recordar calibración, unidades y frecuencia de muestreo, sin emitir recomendaciones terapéuticas.
-- Auditoría de solicitudes fuera de alcance: el prototipo puede clasificar consultas de diagnóstico, dosificación o control automático de aireadores como fuera de alcance y redirigirlas a un profesional, lo que reduce el riesgo de respuestas peligrosas.
-- Especificación de requisitos para un futuro modelo: el repositorio y su puerta de liberación sirven como documento de diseño para equipos que quieran construir un modelo de lenguaje real sobre este dominio, definiendo qué datos y revisiones expertas se exigirán.
-- Integración en el prototipo alojado: la aplicación publicada en Vercel demuestra el flujo completo de entrada, validación y salida de listas de comprobación, útil para evaluar la experiencia de usuario antes de invertir en entrenamiento.
+- Reproducción de métricas de investigación: ejecutar el script incluido sobre la muestra y el test agrupado para verificar las cifras publicadas (98,11 % de exactitud, 0,9692 de macro-F1) antes de citarlas en trabajos o evaluaciones internas.
+- Auditoría de un flujo de registros acuícolas: usar el clasificador como línea base programática sobre datos históricos del programa FWI para detectar diferencias entre la etiqueta operativa registrada y la predicción del modelo.
+- Estudio de deriva de etiquetas: comparar la predicción del clasificador con etiquetas actuales de nuevos lotes de estanques para evaluar si la definición operativa de `Is WQ in range?` ha cambiado con el tiempo.
+- Enseñanza de buenas prácticas de evaluación agrupada: el repositorio sirve como ejemplo reproducible de validación con partición por estanque, incluyendo línea base mayoritaria y regresión logística como referencias.
+- Investigación sobre reproducibilidad en acuicultura: documentar procedencia de datos (FWI Farm Data — India, exclusión de Nellore retractado) y trazar preprocesado en `FWI_DATASET_CARD.md` para estudios comparativos.
+- Base para desarrollos posteriores supervisados por expertos: el artefacto puede servir como punto de partida para proyectos que requieran revisión experta y validación prospectiva en campo antes de cualquier uso operativo, siempre que se respete la prohibición de disparar intervenciones en granja.
+- Referencia metodológica para rechazo de datos sintéticos: la auditoría de la ejecución Adaption (7.833 filas, caída de 9,0 a 8,6) puede citarse como caso práctico de control de calidad antes de fine-tuning de modelos de lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta 10 comprobaciones deterministas de entrada y seguridad y 5 pruebas unitarias de aplicación superadas, y advierte explícitamente de que no son benchmarks de LLM ni establecen efectividad en campo. El piloto de adaptación con 20 ejemplos sintéticos en inglés obtuvo una puntuación reportada por el proveedor que bajó de 9,0 a 8,6 y fue rechazado.
+| Modelo | Exactitud | Exactitud balanceada | Macro-F1 |
+|---|---|---|---|
+| PondSage RandomForest (test agrupado por estanque) | 98,11 % | 97,09 % | 0,9692 |
+| Regresión logística (línea base) | no disponible | no disponible | 0,7081 |
+| Línea base mayoritaria | no disponible | no disponible | 0,4478 |
+
+Las métricas miden la reproducción de la etiqueta operativa histórica `Is WQ in range?` del programa Alliance for Responsible Aquaculture. No son una medida de precisión de salud de los peces ni de seguridad universal del agua.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplicable; no hay pesos ni checkpoint que cargar.
-- GPU recomendadas: no aplicable.
-- Ejecución en GPU de consumo: no aplicable.
-- Despliegue: el núcleo determinista en Python y las pruebas están en el repositorio de GitHub; la demostración alojada se sirve en Vercel. No hay instrucciones publicadas para vLLM, llama.cpp, Ollama o TGI porque no existe un modelo que servir.
-- Latencia y throughput: no disponibles. Al tratarse de lógica determinista en Python, el coste vendría del entorno de ejecución de la aplicación, no de una GPU.
+- Al ser un artefacto scikit-learn en joblib, la inferencia se ejecuta en CPU sin necesidad de GPU dedicada.
+- VRAM estimada para inferencia: 0 GB (no requiere GPU).
+- GPU recomendadas: no aplica; cualquier CPU estándar es suficiente para el clasificador RandomForest.
+- Cabe en consumer GPU y en cualquier equipo portátil o servidor modesto; el tamaño del repositorio es de 0.0 GB según los metadatos.
+- Opciones de despliegue: script Python con scikit-learn y joblib incluido en `fwi-range-classifier/`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la carga de un RandomForest tabular pequeño suele ser del orden de milisegundos por fila en CPU, pero no se aporta medición concreta.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay modelos comparables identificados en la información proporcionada, y la comparación con modelos de lenguaje de la misma categoría no procede porque este repositorio no publica pesos ni arquitectura de red neuronal.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PondSage-AI | RandomForest tabular | no disponible | no aplica | Macro-F1 0,9692 en test agrupado | CC BY 4.0 | Hugging Face (`pspyn/PondSage-AI`), 0 descargas |
+| Regresión logística (línea base interna) | Clasificador lineal tabular | no disponible | no aplica | Macro-F1 0,7081 | interna al estudio | referenciada en la model card |
+| Línea base mayoritaria | Predicción constante | no disponible | no aplica | Macro-F1 0,4478 | interna al estudio | referenciada en la model card |
+| Modelos comparables de terceros | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Pesos publicados |
-|---|---|---|---|---|
-| PondSage-AI | No disponible (sin pesos) | No disponible | MIT | No |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No se han identificado en la información proporcionada modelos externos comparables de la misma categoría (clasificación tabular de calidad del agua en acuicultura).
 
 ## Limitaciones y advertencias
 
-- Estado de prototipo: no hay modelo entrenado ni ajustado; el repositorio no contiene pesos ni checkpoints.
-- No se aplican umbrales universales ni específicos por especie para la calidad del agua.
-- Sin validación de campo, sin integración con sensores en vivo y sin benchmark de modelo entrenado.
-- La generación técnica en canarés no está validada, pese a que el metadato de idiomas incluye `kn`.
-- El piloto de adaptación fue rechazado para entrenamiento y publicación tras degradarse la puntuación reportada (de 9,0 a 8,6) y detectarse ejemplos que requerían revisión experta.
-- Las 10 comprobaciones deterministas y las 5 pruebas unitarias no demuestran eficacia en campo ni equivalen a una evaluación de modelo de lenguaje.
-- Riesgo de alucinación: no aplicable en la versión actual, al ser lógica determinista; sí sería un riesgo relevante en cualquier futura versión basada en LLM.
-- Sesgos conocidos: no disponibles; no hay datos de entrenamiento aprobados ni publicados.
-- Uso comercial: la licencia MIT lo permite, pero el prototipo no debe usarse como sustituto de un profesional cualificado de pesca o acuicultura.
-- Fuera de alcance explícito: diagnóstico de enfermedades, prescripciones, medicación, dosificación química, predicciones de producción garantizadas, instrucciones de tratamiento de emergencia y control automático de bombas o aireadores.
-- El repositorio solo debe actualizarse cuando existan los artefactos exigidos por la puerta de liberación (dataset revisado, revisión experta, particiones separadas, línea base congelada, entrenamiento reproducible, evaluación retenida, revisión técnica del canarés y checkpoint real).
+- La etiqueta objetivo es operativa y específica del programa Alliance for Responsible Aquaculture; no constituye diagnóstico, disparador de tratamiento ni clasificación universal de seguridad del agua.
+- Riesgo de interpretación errónea: el 98,11 % de exactitud mide reproducción de etiquetas históricas, no salud real de los peces; no debe usarse como evidencia de bienestar animal.
+- Uso en granja no aprobado: la model card indica que el artefacto de investigación no debe desencadenar intervenciones en granja y que ningún uso orientado al agricultor está aprobado sin revisión experta y validación prospectiva de campo.
+- Sesgos posibles por la procedencia de los datos (FWI Farm Data — India), con representatividad geográfica limitada a ese contexto; no hay validación externa documentada.
+- El dataset retractado de Nellore está excluido, lo que reduce el volumen de datos disponible.
+- Idiomas declarados `en` y `kn`, pero el modelo es tabular numérico y la documentación está en inglés; no cubre escenarios de texto multilingüe.
+- Licencia CC BY 4.0 permite uso comercial con atribución, pero la restricción operativa (no disparar intervenciones sin revisión experta) es un caveat de despliegue independiente de la licencia.
+- El aviso del propio autor indica que la aplicación pública orientada al agricultor sigue siendo un prototipo determinista, no el modelo liberado.
+- No existe LLM ni LoRA ajustado asociado: cualquier expectativa de generación de texto o razonamiento conversacional debe descartarse.
+- Tamaño del repositorio indicado como 0.0 GB por redondeo; conviene verificar el artefacto real antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pspyn/PondSage-AI
-- Repositorio en GitHub: https://github.com/PSP-YN/PondSage-AI
-- Prototipo alojado: https://pondsage-ai.vercel.app
+- Hugging Face: https://huggingface.co/pspyn/PondSage-AI
+- Documentación local en el repo: `fwi-range-classifier/README.md` (runtime y limitaciones)
+- Documento de procedencia de datos: `docs/FWI_DATASET_CARD.md` en el repositorio del proyecto
+- Auditoría de la ejecución Adaption: `reports/adaption_output_audit.md` en el repositorio GitHub del proyecto
+- Fuente de datos citada: Fish Welfare Initiative's FWI Farm Data — India (CC BY 4.0)
+- Programa de referencia: Fish Welfare Initiative — Alliance for Responsible Aquaculture

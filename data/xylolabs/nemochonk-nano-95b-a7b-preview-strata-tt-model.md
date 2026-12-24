@@ -2,106 +2,109 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Strata-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo Mistral NemoChonk-Nano-95B-A7B-Preview (un Mixture-of-Experts de 95.000 millones de parametros totales con 7.000 millones activos) sobre hardware Tenstorrent Blackhole P300x2, concretamente quatro chips en configuracion 1x4 ring. No es un modelo entrenado desde cero: es una adaptacion de inferencia que empaqueta pesos cuantizados en formato `bfloat8_b` con paralelismo experto EP4 y tronco BF16, cargados desde el repositorio upstream de Mistral.
+NemoChonk-Nano-95B-A7B-Preview-Strata-tt-model es un paquete de despliegue publicado por Xylolabs que adapta el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview (un Mixture of Experts de 95.000 millones de parámetros totales y 7.000 millones activos, con 40 bloques) para su ejecución sobre hardware Tenstorrent Blackhole, en concreto cuatro chips en configuracion P300x2 (TT-QuietBox 2, anillo 1x4). No contiene pesos propios: los carga desde el repositorio upstream de Mistral mediante el commit 9cd610c3f4de.
 
-El paquete resuelve un problema de portabilidad: llevar un MoE grande a aceleradores no-GPU con un stack especifico (tt-strata, tensix-runner, tensix-kernels sobre `ttnn==0.83.0`). Incluye scripts de instalacion, configuracion y utilidades de `tt-model-manager` para descargar, servir y verificar el modelo. Es relevante ahora porque demuestra inferencia lossless de un MoE de 95B en hardware Tenstorrent con metricas publicadas de rendimiento y fidelidad respecto a la referencia MXFP4.
+El problema que resuelve es la inferencia de un MoE de gran tamano en aceleradores Tensix mediante cuantizacion lossless en formato `bfloat8_b` con paralelismo experto EP4 y tensor paralelo TP4, usando el stack de software tt-strata/tensix-runner (revision de 2026-12-18), tensix-kernels y `ttnn==0.83.0`. Es relevante porque demuestra que un modelo de 95B con 7B activos puede servirse en un nodo de cuatro chips con 128 GB de GDDR6, manteniendo una fidelidad alta frente al modelo nativo MXFP4: KL media de 0,0061 y 96,4 % de coincidencia top-1 sobre 3.060 tokens.
 
-El contexto maximo es de 4.224 tokens, es solo texto, soporta un unico usuario simultaneo (`max_num_seqs: 1`) y se encuentra en estado preview, con suites completas de tareas downstream aun no ejecutadas.
+El paquete es de nicho: solo texto, un unico usuario simultaneo (`max_num_seqs: 1`) y 4.224 tokens de contexto. Publicado el 17 de diciembre de 2026 y actualizado el 23 de diciembre de 2026, no registra descargas ni likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (40 bloques) |
-| Parametros totales | 95B |
-| Parametros activos | 7B |
-| Longitud de contexto | 4.224 tokens |
-| Tipos de cuantizacion | `bfloat8_b` (EP4) con tronco BF16; referencia upstream MXFP4 |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (pesos); Apache-2.0 (scripts y configuracion) |
-| Formato de pesos | Store local `bfloat8_b` EP4 (~96 GB en NVMe); pesos cargados desde upstream, no almacenados en el repo |
-| Hardware objetivo | Tenstorrent Blackhole P300x2 (4 chips, 1x4 ring, 128 GB GDDR6) |
-| Paralelismo | TP4 + EP4 |
-| Runtime | `ttnn==0.83.0`, TT-KMD >= 2.11, SFPI 7.96.0 |
-| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Arquitectura | Mixture of Experts (MoE) transformer denso en tronco, 40 bloques; modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Parametros totales | 95.000 millones (95B) |
+| Parametros activos | 7.000 millones (7B) |
+| Longitud de contexto | 4.224 tokens (limite de despliegue declarado) |
+| Tipos de cuantizacion | `bfloat8_b` lossless con EP4 y tronco en BF16; modelo nativo de referencia en MXFP4 |
+| Idiomas soportados | No disponible (la model card no especifica idiomas; el paquete es text-only) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (pesos upstream, 2026 - Mistral); scripts y configuracion del bundle en Apache-2.0 (Copyright 2026 Jiyong Youn, Xylolabs Inc.) |
+| Formato de pesos | Store local `bfloat8_b` EP4 (~96 GB en NVMe); pesos cargados desde upstream, sin copias almacenadas en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de 95B parametros totales y 7B activos distribuidos en 40 bloques, lo que reduce el coste computacional por token respecto a un denso equivalente. Esta variante de Xylolabs no altera el entrenamiento: se limita a portar los pesos upstream a un formato `bfloat8_b` con paralelismo experto EP4 y tronco en BF16, ejecutado sobre el stack de Tenstorrent (`tt-strata`, `tensix-runner`, `tensix-kernels`).
+El modelo base es un Mixture of Experts de 95B parametros totales con 7B activos distribuidos en 40 bloques. La model card del paquete Strata no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO, por lo que esos datos figuran como no disponibles. Lo que si describe es la estrategia de inferencia: distribucion de expertos en paralelo EP4 combinada con tensor paralelo TP4 sobre cuatro chips Blackhole, con el tronco comun en BF16 y las capas de expertos cuantizadas a `bfloat8_b` sin perdida declarada (lossless).
 
-La innovacion tecnica principal es la cuantizacion "lossless" `bfloat8_b` con EP4, que segun el autor mantiene una fidelidad alta frente a la referencia MXFP4: KL en Wiki de 0,0069 (97,3% top-1), KL en held de 0,0040 (PCC 0,9990) y KL media de 0,0274 sobre 3.060 tokens. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+La innovacion tecnica del paquete reside en el stack que permite esa ejecucion: tt-strata `tensix-runner`, tensix-kernels y `ttnn==0.83.0`, con commits fijados en `install.sh` y aprovisionamiento automatico de SFPI 7.96.0 si la cadena de herramientas del host difiere. La decodificacion se ejecuta en modo traced con MTP (multi-token prediction) desactivado, y la fidelidad frente al modelo nativo MXFP4 se validate con KL media de 0,0061 (0,0068 en WikiText, 0,0037 en texto reservado y 0,0078 en conversacion) sobre 3.060 tokens, con 96,4 % de coincidencia top-1 medida con una revision mas reciente de tt-strata que la instalada por `install.sh`.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional y de completado.
-- Razonamiento y generacion de codigo heredados del modelo base Mistral (no se detallan capacidades especificas en la informacion disponible).
-- Inferencia en modo single-user (`max_num_seqs: 1`) con decodificacion trazada (traced decode) y MTP desactivado.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades de vision o audio: no disponibles; el modelo es solo texto.
+- Generacion de texto unicamente; la model card califica el despliegue como text-only.
+- Razonamiento y generacion autoregresiva estandar de un MoE de 95B con 7B activos; no se documentan modos especiales como pensamiento extendido ni vision.
+- Soporte de agentes y tool calling: no disponible en la informacion; la model card no lo menciona.
+- Capacidades multilingues: no disponibles; no se enumeran idiomas soportados.
+- API compatible con OpenAI: el despliegue supera `10/10` comprobaciones OpenAI segun la model card, lo que indica compatibilidad con endpoints de chat/completions.
+- Prestaciones de servidor: TTFT de 0,93 s con ISL 512 y OSL 128 para un usuario, con 550,5 tok/s de prefilling y 26,1 tok/s de generacion a 169,7 W y 6,50 J/token.
+- Decodificacion trazada (traced) y modo batch 1; no soporta concurrencia multiple.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent en laboratorio: el paquete permite medir throughput, TTFT y consumo energetico de un MoE de 95B sobre Blackhole P300x2 con un flujo reproducible (`tt-model pull`, `serve`, `check`).
-- Prototipado de asistentes conversacionales de un solo usuario: con 4.224 tokens de contexto es adecuado para dialogos cortos o tareas de completado en entornos de desarrollo.
-- Validacion de cuantizacion `bfloat8_b` frente a MXFP4: los scripts permiten reproducir las metricas KL publicadas y verificar la fidelidad del store EP4 antes de integrarlo en produccion.
-- Investigacion sobre paralelismo TP4+EP4 en aceleradores no-GPU: la configuracion sirve como referencia para estudiar el reparto de expertos entre cuatro chips Blackhole.
-- Generacion de codigo en pipelines internos de baja concurrencia: el modelo puede servir peticiones de completado o generacion de fragmentos en un entorno controlado de un unico usuario.
-- Benchmarking de eficiencia energetica: las metricas de 6,50 J/token y 169,7 W permiten comparar el consumo del MoE frente a alternativas en GPU para estudios de sostenibilidad.
-- Educacion y demostraciones: el quickstart con `tt-model` facilita mostrar inferencia de un MoE grande en hardware abierto sin infraestructura GPU.
+- Prototipado de inferencia en hardware Tenstorrent: el paquete permite arrancar un MoE de 95B en un nodo TT-QuietBox 2 mediante `tt-model pull` y `tt-model serve`, util para validar kernels tensix y el stack tt-strata sin reimplementar la carga de pesos.
+- Evaluacion de fidelidad de cuantizacion `bfloat8_b`: investigadores pueden reproducir las metricas KL (0,0061 media) y top-1 (96,4 %) frente al modelo MXFP4 nativo para estudiar la degradacion de cuantizacion en MoE de gran tamano.
+- Generacion de texto interactiva para un unico usuario: con 4.224 tokens de contexto y 26,1 tok/s de generacion, es adecuado para asistencia conversacional monousuario en entornos de laboratorio.
+- Demostraciones y publicaciones tecnicas: sirve como banco de pruebas reproducible (commits fijados, versiones de ttnn y SFPI pinned) para ilustrar despliegue en aceleradores abiertos.
+- Desarrollo de aplicaciones contra una API OpenAI-compatible: las 10 comprobaciones OpenAI superadas permiten integrar el servidor con clientes existentes (SDKs de OpenAI, LangChain y similares) en pruebas internas.
+- Analisis de eficiencia energetica: con 169,7 W totales y 6,50 J/token medidos a 4 Hz, permite comparar coste energetico por token entre Blackhole y GPUs convencionales.
+- Evaluacion de rendimiento de prefill: con 550,5 tok/s a ISL 512, es util para estudiar el cuello de botella de prefill en paralelismo TP4+EP4.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre Blackhole P300x2 (4 chips, 1x4 ring, 180 W/chip), batch 1, traced decode, MTP off, `ttnn 0.83.0`:
+La model card publica metricas de servicio y fidelidad, no benchmarks academicos estandar (MMLU, HumanEval, GSM8K u otros):
 
-| Perfil | ISL | OSL | Usuarios | TTFT | pp | tg | W | J/tok |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p300x2 | 512 | 128 | 1 | 0,93 s | 550,5 tok/s | 26,1 tok/s | 169,7 W | 6,50 |
-
-Notas adicionales de rendimiento:
-
-- Variante d4096: 21,3 tok/s y 164,5 W, con 24,96 GiB por chip.
-- Fidelidad frente a MXFP4 nativo (3.060 tokens): KL en Wiki 0,0069 (97,3% top-1), KL en held 0,0040 (PCC 0,9990), KL media 0,0274.
-- Verificacion: 10/10 checks de OpenAI pasan.
-- Tiempo de carga: ~55 s una vez empaquetado el store.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| TTFT | 0,93 s | P300x2, ISL 512, OSL 128, 1 usuario |
+| Prefill (pp) | 550,5 tok/s | 4 chips TP4+EP4 |
+| Generacion (tg) | 26,1 tok/s | traced decode, MTP off |
+| Consumo | 169,7 W | suma hwmon a 4 Hz, batch 1 |
+| Eficiencia | 6,50 J/token | idem |
+| Generacion (variante d4096) | 21,3 tok/s | 164,5 W, 24,96 GiB/chip |
+| KL media vs MXFP4 nativo | 0,0061 | 3.060 tokens |
+| Coincidencia top-1 | 96,4 % | idem |
+| KL en WikiText | 0,0068 | idem |
+| KL en texto reservado | 0,0037 | idem |
+| KL en chat | 0,0078 | idem |
+| Comprobaciones OpenAI | 10/10 | superadas |
+| Tiempo de carga | ~55 s | con store ya empaquetado |
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: 4 chips Blackhole P300x2 en anillo 1x4, 128 GB GDDR6 totales; store local `bfloat8_b` EP4 de ~96 GB en NVMe para el primer arranque (salvo que se pase `--store`).
-- GPU recomendadas: no aplica; el paquete esta disenado exclusivamente para Tenstorrent Blackhole P300x2 (2x p300c). No es ejecutable en A100, H100 ni RTX 4090 con este stack.
-- Compatibilidad con consumer GPU: no disponible en la informacion proporcionada.
-- Opciones de despliegue: `tt-model` (tt-model-manager) con `pull`, `serve`, `check` y `stop`; stack `ttnn==0.83.0`, `tt-strata`, `tensix-runner`, `tensix-kernels`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Requisitos de sistema: Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 (instalado por `install.sh` si el host difiere).
-- Latencia y throughput: TTFT 0,93 s con ISL 512; 550,5 tok/s en prefill; 26,1 tok/s en generacion; 169,7 W y 6,50 J/token en el perfil p300x2.
+- Hardware imprescindible: 4 chips Blackhole en anillo 1x4 (TT-QuietBox 2 con 4x p300c, 128 GB GDDR6, 180 W/chip); no funciona en GPUs convencionales ni en menos de 4 chips.
+- Memoria del store: aproximadamente 96 GB en NVMe para el store `bfloat8_b` EP4 empaquetado en local (se empaqueta en el primer arranque salvo que se pase `--store`); la variante d4096 reporta 24,96 GiB por chip.
+- Entorno: Linux x86_64, TT-KMD >= 2.11, `tt-model-manager`, SFPI 7.96.0 (aprovisionado en el venv si la cadena del host difiere) y `ttnn==0.83.0`.
+- Despliegue: `tt-model pull`, `tt-model serve --port 20000`, `tt-model check` y `tt-model stop`; el ecosistema de tags menciona tambien vllm y tt-model-catalog/tt-model-cache, aunque el flujo documentado es tt-model.
+- Tamano de lote: `max_num_seqs: 1`; no apto para servir tráfico concurrente.
+- Latencia y throughput: 0,93 s de TTFT, 550,5 tok/s de prefill y 26,1 tok/s de generacion con un usuario; 6,50 J/token.
+- Almacenamiento: ~55 s de carga una vez empaquetado el store.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Strata-tt-model | 95B totales / 7B activos | 4.224 | Tenstorrent Blackhole P300x2 | 26,1 tok/s tg; 550,5 tok/s pp; 6,50 J/tok | Mistral 5 Ecosystem Open-Weight (pesos) + Apache-2.0 (scripts) | HF (Xylolabs) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | no disponible | GPU (referencia MXFP4) | no disponible | Mistral 5 Ecosystem Open-Weight | HF (Mistral) |
-
-No se dispone de datos de benchmarks ni de rendimiento de terceros para incluir en la comparativa. No disponible informacion sobre alternativas comparables en el mismo hardware.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-Strata-tt-model (este) | 95B totales / 7B activos, MoE | 4.224 tokens | 26,1 tok/s, 6,50 J/token, KL 0,0061 vs MXFP4 | Mistral 5 Ecosystem Open-Weight + Apache-2.0 en scripts | Hugging Face, 0 descargas, solo Blackhole 4 chips |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos, MoE | No disponible en la informacion | MXFP4 nativo, no disponible | Mistral 5 Ecosystem Open-Weight | Hugging Face (upstream) |
+| Otros MoE de tamano comparable (p. ej. familias abiertas tipo Mixtral/DeepSeek) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No se han consultado datos verificables en esta busqueda |
 
 ## Limitaciones y advertencias
 
-- Requiere exactamente 4 chips Blackhole en anillo 1x4 (2x p300c, 128 GB GDDR6); no funciona en otra configuracion.
-- El primer arranque empaqueta un store local `bfloat8_b` EP4 de ~96 GB en NVMe, salvo que se pase `--store`.
-- Solo texto, un unico usuario simultaneo (`max_num_seqs: 1`) y contexto limitado a 4.224 tokens.
-- Estado preview: las suites completas de tareas downstream no se han ejecutado.
-- La licencia de los pesos es la Mistral 5 Ecosystem Open-Weight License, con restricciones de uso comercial que deben revisarse antes de produccion; los scripts y la configuracion son Apache-2.0.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; deben asumirse los del modelo base Mistral.
-- El proyecto es independiente y no esta afiliado ni patrocinado por Tenstorrent Inc.; Blackhole y Tensix son marcas de Tenstorrent.
-- La fidelidad frente a MXFP4 se ha medido sobre 3.060 tokens; no se han publicado evaluaciones exhaustivas de calidad en tareas abiertas.
+- Requiere exactamente cuatro chips Blackhole en anillo 1x4; no hay despliegue en GPU ni en configuraciones menores.
+- Solo texto y un unico usuario (`max_num_seqs: 1`); no sirve para cargas concurrentes.
+- Ventana de contexto muy reducida para un modelo de su clase: 4.224 tokens.
+- Primer arranque exige empaquetar un store local de ~96 GB en NVMe; la carga posterior tarda ~55 s.
+- La licencia de los pesos es la Mistral 5 Ecosystem Open-Weight License (no Apache-2.0 puro); el uso comercial esta sujeto a sus terminos, que no se detallan en la model card.
+- Los scripts del bundle son Apache-2.0, pero se rigen por el copyright de Jiyong Youn y Xylolabs Inc.
+- Las metricas de fidelidad KL se midieron con una revision mas reciente de tt-strata que la que instala `install.sh`, por lo que pueden no reproducirse exactamente con el entorno por defecto.
+- No se documentan sesgos, comportamiento multilingue ni riesgo de alucinacion especifico; al ser depsliegue sobre un modelo base de terceros, hereda sus caveats.
+- Proyecto comunitario independiente: no afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Sin descargas ni likes publicados; madurez y soporte comunitario muy limitados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Strata-tt-model
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- tt-strata: https://github.com/XylolabsInc/tt-strata/tree/0d78eee0fd35166f28b01c9dab0198c9fa37d7d0
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/c8c51c386f0ecc502a1105d4c5311db225e69774
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/fbc29ef6ad18b1bbc89cb3a51f976b248697f061
+- tt-strata: https://github.com/XylolabsInc/tt-strata
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- tensix-bfp-gptq (activos y lockup): https://github.com/XylolabsInc/tensix-bfp-gptq
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md y LICENSE referenciados en el repositorio (rutas relativas a la raiz del repo de Hugging Face).

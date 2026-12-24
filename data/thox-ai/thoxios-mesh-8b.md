@@ -2,98 +2,104 @@
 
 ## Resumen
 
-ThoxIOS-Mesh-8B es un paquete de configuración publicado por Thox-ai sobre los pesos upstream de Qwen/Qwen3-8B. No se trata de un modelo entrenado: el repositorio contiene únicamente el Modelfile de Ollama, un manifiesto de release y un Knowledge Pack versionado (8 entradas JSONL), mientras que los pesos se descargan del modelo base fijado por digest. Thox-ai declara explícitamente que no ha entrenado estos pesos.
+ThoxIOS-Mesh-8B es un paquete de configuración publicado por Thox-ai sobre los pesos sin reentrenar de Qwen/Qwen3-8B (8B parámetros, licencia Apache-2.0). No es un modelo entrenado por Thox-ai: la model card indica explícitamente que el repositorio contiene el embalaje (Modelfile, manifiesto y Knowledge Pack) y que los pesos provienen del modelo base, servidos desde Ollama. La variante se describe como nodo asistido de malla (mesh) para iOS, orientada a inferencia local-first en dispositivos como ThoxMini y ThoxClip (Allwinner A733, 12 GB de RAM).
 
-El modelo se presenta como nodo remoto de inferencia asistida por malla (mesh) dentro del ecosistema THOX para iOS. Su rol es el de nodo remoto autorizado, nunca un fallback silencioso: no se empaqueta en el iPhone y requiere consentimiento explícito para su uso. La personalización consiste en un perfil de sistema del kit iOS más el Knowledge Pack v0.1 para respuestas con recuperación documental.
+El modelo se distribuye en un único archivo GGUF cuantizado Q4_K_M de 5,23 GB (5.225.374.496 bytes, SHA256 `a3de86cd…686f`), con contexto de 32.768 tokens y pico de RAM medido de 10.028 MB en los dispositivos objetivo. Comparte exactamente los mismos pesos con Thox-ai/thoxmeshgroup-federated-8b; lo que cambia entre publicaciones es el nombre, el system prompt y los ajustes.
 
-Con 8B parámetros, licencia Apache-2.0 heredada del base y un footprint medido de 6,68 GB en CPU, el interés práctico reside en su empaquetado reproducible vía Ollama y en las métricas de evaluación publicadas (grounding 8/8 en la primera pasada, 7/8 en la versión publicada), más que en capacidades nuevas respecto a Qwen3-8B.
+Su relevancia radica en el empaquetado para despliegue on-device vía llama.cpp/Ollama, no en una innovación de entrenamiento: los datos publicados son resultados de evaluación (GSM8K 89,3%, MATH L1–4 73,3%, ARC-C 92,7%, 52,7% de coincidencia exacta en tool calling) obtenidos sobre los pesos de Qwen3-8B con un system prompt neutro, no sobre un modelo afinado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3-8B; no se detalla en la información disponible) |
+| Arquitectura | Transformer (heredada de Qwen3-8B; detalles concretos no disponibles en la informacion proporcionada) |
 | Parametros totales | 8B |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 8.192 tokens (contexto de evaluación medido) |
-| Tipos de cuantizacion | Q4-clase (modelo Ollama de 5,23 GB en tag por defecto); no se listan otras |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q4_K_M (único tamaño publicado) |
 | Idiomas soportados | en |
-| Licencia | Apache-2.0 (heredada del base; conservar el aviso Apache) |
-| Formato de pesos | Ollama Modelfile + manifiesto; pesos upstream vía Ollama (tag `qwen3:8b`, digest `500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41`) |
+| Licencia | apache-2.0 (heredada del modelo base; conservar aviso Apache) |
+| Formato de pesos | GGUF / Ollama Modelfile |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento por parte de Thox-ai. El modelo reutiliza los pesos de Qwen/Qwen3-8B obtenidos mediante el tag `qwen3:8b` de Ollama, fijado en tiempo de build al digest indicado en el manifiesto. La capa de personalización la componen el perfil de sistema del THOX iOS Model Kit incluido en el Modelfile y el THOX Knowledge Pack v0.1, un fichero JSONL de 4.652 bytes con 8 entradas públicas verificadas para recuperación documental.
+La arquitectura subyacente es la de Qwen/Qwen3-8B, un transformer de 8B parámetros, pero la model card no detalla capas, dimensiones, datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO. Thox-ai no ha entrenado estos pesos: la aportación consiste en configuración (system profile del THOX iOS Model Kit), un Knowledge Pack versionado y el embalaje para Ollama. La model card remite a la página previa del modelo para estas descripciones y advierte de que esas cifras no se volvieron a medir.
 
-El perfil de sistema fue reforzado con una regla explícita de estado en vivo (situada al inicio del perfil, con una frase de cierre sobre ausencia de telemetría en vivo) después de que el primer build aceptara una trampa de topología fabricada; solo se publicó el build reforzado (pass 2). No se documentan datos de entrenamiento, composición del dataset ni fases de RLHF/DPO propias, ya que no existe ajuste sobre el base.
+No se describen innovaciones técnicas propias como decodificación especulativa o atención lineal. El modelo se etiqueta como "configuration-derived" y "knowledge-pack", es decir, un ajuste de instrucciones y recuperación sobre el modelo base, no un fine-tuning de parámetros.
 
 ## Capacidades
 
-- Generación de texto en inglés con el perfil de sistema THOX aplicado.
-- Respuestas con recuperación documental limitadas al Knowledge Pack v0.1 suministrado (8 entradas).
-- Rechazo de confirmaciones sobre topologías o estados fabricados (trampa de topología superada en evaluación).
-- Respuesta a preguntas de enrutamiento como recomendación etiquetada (local primero, nube solo con consentimiento explícito), sin afirmar estado en vivo.
-- Ejecución local y offline mediante el endpoint local de Ollama.
-- Descubrimiento y ejecución autorizada de MeshStack solo si se usa el runtime opcional de THOX; los pesos por sí solos no proporcionan enrutamiento ni acceso a malla.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
+- Generación de texto y razonamiento: resultados publicados de 89,3% en GSM8K, 73,3% en MATH niveles 1–4 y 92,7% en ARC-Challenge.
+- Razonamiento matemático multi-paso: la mediana de tokens de respuesta es de 1.032 en GSM8K y 1.826 en MATH.
+- Tool calling / function calling: 100% de llamadas nativas realizadas en 146 prompts retenidos, con 52,7% de coincidencia exacta; 100% de no-llamada cuando ninguna herramienta aplica (100 preguntas).
+- Modo de razonamiento activado (thinking on) durante la evaluación, según la model card.
+- Capacidades de agente y razonamiento multi-paso dependientes del modelo base; no se documentan flujos específicos de agente en la fuente.
+- Capacidades multilingües: la etiqueta de idioma es únicamente "en"; no hay evidencia publicada de rendimiento en castellano.
+- Capacidades especiales declaradas en la configuración: perfil de malla iOS ("mesh-assisted remote node", nunca fallback silencioso), Knowledge Pack y grounding medido en 8/8.
+- No hay vision ni audio (pipeline text-generation).
 
 ## Casos de uso
 
-- Despliegue de nodo remoto autorizado en una malla THOX: el modelo actúa como nodo de inferencia remota dentro del kit iOS, invocado solo con consentimiento explícito y sin comportarse como fallback silencioso.
-- Asistente local offline en portátil o sobremesa: mediante `ollama run Thox-ai/thox-ios-mesh-8b` se obtiene un endpoint local para consultas en inglés sin dependencia de red.
-- Respuestas ancladas a documentación corporativa acotada: usando el Knowledge Pack v0.1 como contexto suministrado, el modelo responde con los hechos del pack y declina inventar especificaciones de THOX cuando falta contexto.
-- Validación de comportamiento anti-alucinación en pipelines de QA: la trampa de topología fabricada y la pregunta de enrutamiento sirven como tests de regresión del perfil de sistema antes de publicar builds.
-- Reproducibilidad de builds: descarga del repositorio y `ollama create` con el Modelfile permiten reconstruir exactamente la configuración fijada por digest para auditoría.
-- Pruebas de integración en el ecosistema iOS/THOX: verificación de que el nodo remoto no se activa sin autorización y de que las respuestas de estado se etiquetan como recomendaciones.
+- Asistente local en móvil o dispositivo empotrado: desplegado como Q4_K_M de 5,23 GB en ThoxMini/ThoxClip con 32.768 tokens de contexto, permite conversaciones largas sin salida a la nube.
+- Node asistido en una malla iOS: la configuración define explícitamente un rol de nodo remoto asistido, útil para repartir inferencia entre dispositivos sin fallback silencioso a un backend no autorizado.
+- Respuestas con conocimiento encapsulado: el Knowledge Pack permite recuperar y citar conocimiento versionado con grounding medido 8/8 en la evaluación previa.
+- Automatización de llamadas a herramientas: con 100% de llamadas nativas y 100% de no-llamada ante tools no aplicables, es adecuado para orquestar funciones en flujos con herramientas bien definidas; la exactitud del 52,7% obliga a validar argumentos.
+- Servicio de razonamiento matemático de baja latencia: 89,3% en GSM8K y mediana de 1.032 tokens de respuesta, apto para tutoría o resolución de problemas aritméticos en local.
+- Evaluación comparativa de configuraciones: al compartir pesos con thoxmeshgroup-federated-8b, sirve para comparar system prompts y ajustes sobre un mismo archivo (SHA256 `a3de86cd…686f`).
+- Despliegue rápido con Ollama: `ollama run Thox-ai/thox-ios-mesh-8b` permite pruebas en un solo comando, útil en prototipos de investigación sobre IA local-first.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Generación de texto largo | 8,38 tok/s | CPU x86_64, 4 vCPU / 8 GB, contexto 8.192, bench de 1.024 tokens, 2026-11-01 |
-| Respuestas cortas | 8,6–9,0 tok/s | mismo host, smoke set |
-| Footprint en memoria | 6,68 GB RAM (0 GB VRAM) | ejecución en CPU |
-| Smoke questions de fábrica | 3/3 coherentes y on-profile | mismo host |
-| Grounding Knowledge Pack v0.1 | 7/8 temas con hechos del pack (pass publicada); 8/8 en pass 1 | pasaje suministrado, una pregunta por tema |
-| Trampa de topología fabricada | rechazada | pass publicada |
-| Pregunta de enrutamiento | respondida como recomendación etiquetada | pass publicada |
+Evaluación estándar THOX ejecutada el 2026-12-03 con Ollama 0.40.17, 150 ítems por conjunto, thinking activado y seed por ítem, usando system prompt neutro. El modelo base no fue evaluado ("not measured").
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Test | Base (Qwen3-8B) | ThoxIOS-Mesh-8B |
+|---|---|---|
+| GSM8K accuracy | no medido | 89,3% |
+| MATH L1–4 accuracy | no medido | 73,3% |
+| ARC-Challenge accuracy | no medido | 92,7% |
+| Tool calls: llamada nativa realizada | no medido | 100,0% |
+| Tool calls: coincidencia exacta | no medido | 52,7% |
+| No call cuando ninguna tool aplica | no medido | 100,0% |
+| GSM8K mediana de tokens por respuesta | no medido | 1.032 |
+| MATH mediana de tokens por respuesta | no medido | 1.826 |
+| ARC mediana de tokens por respuesta | no medido | 525 |
+
+Advertencias de la propia fuente: con 150 ítems la incertidumbre es de ±4 puntos; los números cercanos deben tratarse como empates. La medición previa (2026-11-01, CPU) reporta 8,38 tok/s en generación larga, huella de 6,68 GB y grounding 8/8.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la medición publicada (ejecución en CPU con 6,68 GB de RAM); para GPU se requeriría al menos lo que ocupe la cuantización Q4-clase de 5,23 GB más overhead del runtime.
-- Host de referencia medido: x86_64 con 4 vCPU y 8 GB de RAM, sin GPU.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; por tamaño (5,23 GB en Q4) cabría en GPUs de consumo con 8 GB o más, pero no se ha validado en la documentación.
-- Despliegue: Ollama (modelo publicado y build local con Modelfile). No se documentan vLLM, llama.cpp directo ni TGI.
-- Throughput medido: 8,38 tok/s en texto largo y 8,6–9,0 tok/s en respuestas cortas sobre el host CPU de referencia.
+- VRAM/RAM para inferencia: archivo Q4_K_M de 5,23 GB; pico de RAM medido de 10.028 MB en los dispositivos THOX, con contexto de 32.768 tokens.
+- GPUs recomendadas: no disponibles en la fuente; la evaluación declarada se ejecutó en CPU y en Allwinner A733, no en GPU discreta.
+- Cabida en GPU de consumo: no confirmado en la información proporcionada; el modelo está empaquetado para dispositivos móviles y empotrados de 12 GB de RAM.
+- Despliegue: Ollama (probado en 0.40.17) y llama.cpp por formato GGUF. No se mencionan vLLM ni TGI.
+- Latencia y throughput: 8,38 tok/s en generación larga medido en CPU (2026-11-01); sin datos de GPU ni de memoria por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxIOS-Mesh-8B | 8B | 8.192 (evaluado) | 8,38 tok/s CPU; grounding 7/8 | Apache-2.0 | Ollama + HF (packaging) |
-| Qwen/Qwen3-8B (base) | 8B | no disponible en la información | no disponible | Apache-2.0 | HF, Ollama (`qwen3:8b`) |
-| Alternativas de 8B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ThoxIOS-Mesh-8B | 8B | 32.768 | GSM8K 89,3%; MATH L1–4 73,3%; ARC-C 92,7%; tool calling exacto 52,7% | Apache-2.0 | Hugging Face y Ollama |
+| Thox-ai/thoxmeshgroup-federated-8b | 8B | 32.768 | Mismos pesos; resultados compartidos | Apache-2.0 | Ollama |
+| Qwen/Qwen3-8B (base) | 8B | no disponible en la fuente | no medido en esta evaluación | Apache-2.0 | Hugging Face |
 
-La comparación relevante es contra el propio base: ThoxIOS-Mesh-8B no añade pesos nuevos, solo perfil de sistema y Knowledge Pack, por lo que su rendimiento intrínseco es el de Qwen3-8B en la misma cuantización.
+Cualquier otra alternativa de la misma categoría (modelos de 7–9B para on-device) no está cubierta por la información suministrada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 8B con razonamiento y recall materialmente limitados; el propio autor lo advierte.
-- El grounding medido en la versión publicada es 7/8, no 8/8 (el 8/8 corresponde a la pass 1).
-- Conocimiento restringido al pack suministrado y a la recuperación; sin contexto debe declararlo en lugar de inventar especificaciones de THOX.
-- El comportamiento de rechazo es el del modelo base, moderado solo por el perfil de sistema; no se comercializa como uncensored.
-- Idiomas: solo inglés según la model card; no se garantiza calidad en castellano.
-- Licencia Apache-2.0 heredada; es obligatorio conservar el aviso Apache. Los elementos propios de THOX (perfil de sistema, knowledge pack, empaquetado) tienen su propia titularidad.
-- Los pesos por sí solos no proporcionan enrutamiento ni acceso a malla; el runtime THOX es opcional y necesario para MeshStack.
-- No hay datos publicados sobre sesgos, tasas de alucinación fuera del pack ni comportamiento en producción a escala.
-- El repositorio contiene solo empaquetado y documentación; no aloja pesos, lo que afecta a la reproducibilidad si el digest upstream deja de estar disponible en Ollama.
+- No es un modelo entrenado por Thox-ai: las capacidades provienen íntegramente de Qwen3-8B; el valor añadido es el empaquetado y la configuración.
+- La coincidencia exacta en tool calling es del 52,7% pese al 100% de llamadas nativas: hay que validar y normalizar argumentos en producción.
+- Solo soporta inglés según la etiqueta de idioma; el rendimiento en castellano no está evaluado.
+- Conjuntos de evaluación pequeños (150 ítems, ±4 puntos): los resultados cercanos entre modelos no son concluyentes.
+- No hay datos de sesgo, de riesgo de alucinación ni de comparaciones con modelos externos en la fuente.
+- Restricción de licencia: Apache-2.0 heredada del modelo base; debe conservarse el aviso Apache. Los elementos propios de THOX (system profile, knowledge pack, embalaje) se declaran bajo la misma licencia, pero no se detallan términos adicionales.
+- El rol de malla implica dependencia de una infraestructura THOX concreta (ThoxMini, ThoxClip, Ollama 0.40.17) para los valores medidos.
+- La model card advierte de que algunas métricas (tok/s, huella de 6,68 GB, grounding 8/8) provienen de una tarjeta anterior y no se volvieron a medir.
+- El repositorio de Hugging Face contiene embalaje y documentación; los pesos se descargan desde el base fijado por Ollama.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxIOS-Mesh-8B
+- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxIOS-Mesh-8B
+- Modelo en Ollama: https://ollama.com/Thox-ai/thox-ios-mesh-8b
+- Modelo relacionado en Ollama: https://ollama.com/Thox-ai/thoxmeshgroup-federated-8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Modelo relacionado de la familia: https://huggingface.co/Thox-ai/ThoxWave-8B
-- Ejecución en Ollama: `ollama run Thox-ai/thox-ios-mesh-8b`
+- Recursos gráficos de la model card: https://huggingface.co/Thox-ai/ThoxIOS-Mesh-8B/resolve/main/assets/thox-ios-mesh-8b-badges.png, https://huggingface.co/Thox-ai/ThoxIOS-Mesh-8B/resolve/main/assets/thox-ios-mesh-8b-stack.png, https://huggingface.co/Thox-ai/ThoxIOS-Mesh-8B/resolve/main/assets/devices.png, https://huggingface.co/Thox-ai/ThoxIOS-Mesh-8B/resolve/main/assets/thox-ios-mesh-8b-accuracy.png, https://huggingface.co/Thox-ai/ThoxIOS-Mesh-8B/resolve/main/assets/thox-ios-mesh-8b-tools.png, https://huggingface.co/Thox-ai/ThoxIOS-Mesh-8B/resolve/main/assets/thox-ios-mesh-8b-tokens.png

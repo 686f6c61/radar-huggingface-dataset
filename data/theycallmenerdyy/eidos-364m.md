@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Eidos-364M es un modelo publicado en Hugging Face por el usuario theycallmenerdyy bajo licencia MIT. Por el nombre se infiere un tamano de aproximadamente 364 millones de parametros, lo que lo situa en la categoria de modelos pequenos, aptos para entornos con recursos limitados. Sin embargo, la model card publicada no contiene ninguna descripcion tecnica, ni arquitectura, ni datos de entrenamiento, ni capacidades declaradas: unicamente incluye la linea de licencia.
+Eidos-364M es una variante comprimida y en precisión completa BF16 del modelo chino Nanbeige4.3-3B, publicada por el usuario independiente theycallmenerdyy en Hugging Face. El modelo conserva la arquitectura, el tokenizador, la plantilla de chat y los ajustes de generación del modelo base, pero reduce el número de parámetros de 4.169,80 M a 3.389,01 M (un factor de compresión de 1,2304x), lo que rebaja el checkpoint de 8,340 GB a 6,778 GB en pesos BF16. El identificador del repositorio, Eidos-364M, no coincide con el nombre interno que aparece en la model card, Eidos-Mini-Dense, ni con el número de parámetros real; conviene tenerlo en cuenta al referenciarlo.
 
-El modelo no cuenta con descargas ni likes en el momento de la consulta, y no tiene pipeline declarado, lo que impide determinar su tarea principal (texto, vision, audio u otra). Tampoco se declaran idiomas soportados. Se trata, por tanto, de una publicacion sin documentacion tecnica verificable.
+La propuesta es relevante porque demuestra que es posible recortar un modelo de 3B de forma agresiva sin degradar el rendimiento medido en tareas de razonamiento y generación de código: en la evaluación propia del autor, el modelo pasa de 30/32 a 28/32 respuestas correctas, mejora la perplejidad en varios conjuntos y mantiene cero bucles de repetición. Se distribuye con licencia Apache 2.0, lo que facilita su uso comercial, y el checkpoint se publica como un único fichero PyTorch personalizado (`eidos_mini_bf16.pt`) que requiere el código de modelado del modelo base.
 
-Su relevancia actual es muy limitada desde el punto de vista de evaluacion: sin model card, sin benchmarks y sin ejemplos de uso, no es posible recomendarlo para produccion ni compararlo con alternativas consolidadas. Esta ficha recoge la informacion disponible y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 364M (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer (la del modelo base Nanbeige4.3-3B); detalles concretos de capas y atención no disponibles |
+| Parámetros totales | 3.389,01 M (3.389.006.080) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No indicada explícitamente; la generación admite hasta 131.072 tokens nuevos en razonamiento y chat, y 65.536 en tareas agénticas |
+| Tipos de cuantización | Solo BF16 (sin cuantización); en el repositorio no se publican versiones GGUF, AWQ ni GPTQ |
+| Idiomas soportados | No disponibles (no hay lista explícita de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Checkpoint PyTorch BF16 personalizado (`eidos_mini_bf16.pt`), no compatible directamente con `AutoModel` de Transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card. No se especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Eidos-Mini-Dense mantiene la arquitectura del modelo base Nanbeige4.3-3B (revisión `2840e39d4ab7`) y todos sus componentes asociados: tokenizador, plantilla de chat y ajustes de generación. El checkpoint resultante es un fichero BF16 único que no emplea cuantización, con 3.389.006.080 parámetros frente a los 4.169.800.704 del modelo nativo. No se detallan en la información disponible el número de capas, la dimensión de atención ni el mecanismo de atención del backbone.
 
-El unico dato objetivo disponible es el identificador del repositorio, que sugiere un tamano de 364 millones de parametros. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no se incluye en esta ficha.
+No se describe en la model card el proceso de compresión (si fue poda estructurada, destilación u otra técnica), ni los datos de entrenamiento o ajuste fino, ni la existencia de fases de RLHF o DPO. La model card menciona varios ficheros de *scorecards* adicionales (`dynamic_zerosgd_scorecard.json`, `golden_slide_scorecard.json`, `hadamard_mixed_zerosgd_scorecard.json`, `phase0_zerosgd_scorecard.json`) que sugieren experimentos previos con variantes relacionadas con ZeroSGD y Hadamard, pero su contenido no se incluye en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada, no disponible en la documentacion.
-- Razonamiento, codigo o matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-
-No se puede confirmar ninguna capacidad concreta del modelo a partir de la informacion proporcionada.
+- Generación de texto conversacional con plantilla de chat compatible con el modelo base.
+- Modo de razonamiento explícito mediante la opción `enable_thinking`, activada por defecto; puede desactivarse para una respuesta rápida sin pensamiento.
+- Soporte de múltiples turnos con preservación del razonamiento mediante `preserve_thinking`, orientado a uso de herramientas y tareas agénticas.
+- Razonamiento matemático y resolución de problemas (evaluado en 10 prompts de matemáticas).
+- Generación de código Python (evaluado en 10 prompts de código).
+- Conocimiento factual en preguntas y respuestas (evaluado en 12 prompts factuales).
+- Flujos agénticos y de uso de herramientas (tool calling) con hasta 65.536 tokens nuevos por respuesta.
+- Soporte multilingüe: no disponible (no se documentan los idiomas).
+- No se documenta soporte de visión, audio ni otras modalidades distintas del texto.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades ni tarea principal, no es posible recomendar casos de uso concretos y verificables. A continuacion se indican escenarios potenciales que requeririan validacion previa por parte del usuario:
-
-- Experimentacion academica con modelos de ~364M de parametros: util como objeto de estudio para comparar tecnicas de entrenamiento, siempre que el usuario valide primero el comportamiento real del modelo.
-- Pruebas de integracion en pipelines de inferencia locales: por su tamano reducido podria caber en hardware modesto, pero la ausencia de formatos de pesos documentados impide confirmar el flujo de carga.
-- Fine-tuning sobre dominios especificos: la licencia MIT facilita la adaptacion, aunque se desconoce la calidad del modelo base.
-- Evaluacion comparativa de modelos pequenos: podria servir como punto de referencia en estudios de escalado, previa verificacion de su rendimiento.
-- Despliegue en entornos con restricciones de memoria: el tamano inferido (~364M) sugiere viabilidad en GPU de consumo, pero no hay datos de cuantizacion ni de latencia.
-- Uso educativo: para ilustrar el ciclo de publicacion de modelos en Hugging Face y la importancia de una model card completa.
-
-En todos los casos, el usuario debe realizar una evaluacion propia antes de cualquier uso en produccion.
+- Asistentes conversacionales de varios turnos: el modelo puede mantener diálogos con historial largo gracias a la ventana de generación de hasta 131.072 tokens nuevos en modo razonamiento y a la preservación del bloque de razonamiento entre turnos.
+- Generación de código Python en pipelines de desarrollo: la evaluación del autor muestra 10/10 respuestas correctas en Python, lo que lo hace adecuado como asistente de autocompletado o revisión en integración continua.
+- Resolución de problemas matemáticos paso a paso: el modo de razonamiento con temperatura 0,6 y top_p 0,95 permite cadenas de pensamiento antes de la respuesta final.
+- Agentes con herramientas (function calling): los ajustes recomendados para tareas agénticas (temperatura 1,0, top_p 0,95, hasta 65.536 tokens) y `preserve_thinking=True` facilitan flujos de múltiples pasos con invocaciones a herramientas.
+- Respuesta a preguntas factuales sobre dominios generales: con decodificación greedy obtiene 11 de 12 respuestas correctas sin bucles, adecuado para asistentes de consulta directa.
+- Experimentación en investigación: al ser una versión comprimida de 3,39B en BF16 con Apache 2.0, sirve para comparar técnicas de compresión frente al modelo base de 4,17B en entornos de laboratorio.
+- Despliegue en GPU consumer para prototipos: con un peso de 6,78 GB y unos 7 GB de memoria estimada para pesos más caché KV, cabe en tarjetas de gama alta de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos provienen de la evaluación propia del autor publicada en la model card. Las pruebas de QA usan decodificación greedy con límites máximos de tokens nuevos: 128 para Factual (12 prompts), 224 para Python (10 prompts) y 320 para Math (10 prompts). Una respuesta solo cuenta como acierto si es correcta y no contiene un bucle de repetición.
+
+| Modelo | Parámetros | Tamaño BF16 | Cosmo PPL | Code+Math PPL | Chat-Val PPL | Factual /12 | Python /10 | Math /10 | Total /32 | Bucles /32 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nanbeige4.3-3B nativo | 4,170 B | 8,34 GB | 19,17 | 8,13 | 16,71 | 12/12 | 10/10 | 8/10 | 30/32 | 0/32 |
+| Eidos-Mini-Dense (este modelo) | 3,389 B | 6,78 GB | 18,92 | 6,88 | 12,38 | 11/12 | 10/10 | 7/10 | 28/32 | 0/32 |
+
+No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible. Tampoco se dispone de comparaciones con modelos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo denso de ~364M en precision FP16 requeriria del orden de 0,7-1 GB solo para pesos, pero esto no esta confirmado por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamano inferido sugiere que podria caber en GPU de consumo, pero no hay datos oficiales.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se documentan formatos de pesos compatibles.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: alrededor de 7 GB para los pesos BF16 (6,78 GB de tensores) más la caché KV; el tamaño de la caché depende de la longitud de contexto configurada.
+- GPU recomendadas: no se especifican; por tamaño cabría en GPU consumer de gama alta (RTX 3090/4090 de 24 GB) y en cualquier GPU de datacenter (A100, H100) con holgura.
+- Compatibilidad con GPU consumer: sí, una GPU con 24 GB o más puede ejecutar el modelo en BF16 con contexto amplio, siempre que la caché KV no exceda la VRAM restante.
+- Opciones de despliegue: no hay integración estándar con vLLM, llama.cpp, Ollama ni TGI documentada; el modelo se carga mediante el código de referencia `modeling_eidos_mini.py` junto con el código del modelo base Nanbeige4.3-3B (revisión `2840e39d4ab7`).
+- Latencia y throughput estimados: no disponibles.
+- El checkpoint no es un `AutoModel` de Transformers; no se documentan versiones cuantizadas (GGUF, AWQ, GPTQ) para despliegue con llama.cpp u Ollama.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen arquitectura, contexto, rendimiento y formato del modelo. A modo de referencia de categoria (modelos pequenos de ~300-400M de parametros), podrian citarse alternativas consolidadas como Qwen2.5-0.5B o SmolLM2-360M, pero la comparacion carece de base tecnica sin datos del modelo evaluado.
+| Modelo | Parámetros | Tamaño BF16 | Contexto | Rendimiento (evaluación del autor) | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|---|
+| Nanbeige4.3-3B (base) | 4.169,80 M | 8,34 GB | No indicada explícitamente; generación hasta 131.072 tokens nuevos | 30/32 aciertos, 0/32 bucles | No indicada en la información disponible | Hugging Face |
+| Eidos-Mini-Dense (este modelo) | 3.389,01 M | 6,78 GB | Hasta 131.072 tokens nuevos en razonamiento; 65.536 en agentes | 28/32 aciertos, 0/32 bucles | Apache 2.0 | Hugging Face |
+| Otros modelos de 3B, como Llama 3.2 3B o Qwen2.5 3B | No evaluados en esta información | No disponible en esta información | No disponible en esta información | No disponible en esta información | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Eidos-364M | ~364M (inferido) | no disponible | MIT | minima (solo licencia) |
-| Qwen2.5-0.5B | 0,5B | 32K | Apache 2.0 | completa |
-| SmolLM2-360M | 360M | 8K | Apache 2.0 | completa |
-
-La tabla anterior se ofrece solo como contexto de categoria; los datos de Eidos-364M no estan verificados.
+No se dispone de comparaciones con modelos de terceros en la información proporcionada; los únicos datos comparativos disponibles son frente al modelo base Nanbeige4.3-3B.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, entrenamiento, datos ni evaluaciones.
-- Riesgo elevado de comportamiento impredecible: sin informacion sobre sesgos, alineamiento o filtros de seguridad.
-- Riesgo de alucinacion: desconocido, no evaluado por el autor.
-- Idiomas soportados no declarados: no se puede garantizar calidad en castellano ni en ningun otro idioma.
-- Longitud de contexto desconocida: imposible planificar casos de uso con contexto largo.
-- Formato de pesos no documentado: dificulta la integracion con frameworks estandar.
-- Licencia MIT: permite uso comercial y modificacion, pero la ausencia de garantias tecnicas traslada todo el riesgo al usuario.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- No apto para produccion sin una evaluacion independiente exhaustiva.
+- Riesgo de alucinación: como cualquier modelo generativo de ~3B, puede inventar hechos; en la evaluación propia acierta 11 de 12 preguntas factuales, pero no se han medido tasas de alucinación en otros dominios.
+- Sesgos conocidos: no se documentan sesgos en la información disponible; al ser un modelo derivado de un base entrenado con datos no especificados, los sesgos pueden heredarse del modelo original.
+- Limitaciones de idioma: no hay lista de idiomas soportados; la templatización y las instrucciones en la model card están en inglés.
+- Incompatibilidad de carga: el checkpoint no es un `AutoModel` estándar; requiere el código de modelado de `modeling_eidos_mini.py` y el código del modelo base Nanbeige4.3-3B. Cargar el repositorio con `AutoModelForCausalLM.from_pretrained` no funcionará.
+- No hay versiones cuantizadas (GGUF, AWQ, GPTQ) publicadas; el despliegue en herramientas como llama.cpp u Ollama no está documentado.
+- Licencia Apache 2.0: permite uso comercial con obligaciones estándar de atribución y aviso de licencia; no se describen restricciones adicionales.
+- El nombre del repositorio (Eidos-364M) no coincide con el nombre de la model card (Eidos-Mini-Dense) ni con el número de parámetros reales (3,389B), lo que puede generar confusión en referencias.
+- El checkpoint se publica como un fichero `.pt` personalizado, no como safetensors; esto complica la interoperabilidad con ecosistemas de inferencia estándar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/theycallmenerdyy/Eidos-364M
+- Repositorio Hugging Face: https://huggingface.co/theycallmenerdyy/Eidos-364M
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Repositorio de la variante con nombre Eidos-Mini-Dense mencionado en la model card: https://huggingface.co/theycallmenerdyy/Eidos-Mini-Dense
+- Revisión del modelo base referenciada: `2840e39d4ab7`

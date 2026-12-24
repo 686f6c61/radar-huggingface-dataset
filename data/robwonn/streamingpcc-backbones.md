@@ -2,102 +2,117 @@
 
 ## Resumen
 
-CommitStream backbones es una colección de 11 modelos de completado de nubes de puntos (point cloud completion) en 3D, publicada por el usuario RobWonn bajo el identificador RobWonn/StreamingPCC-Backbones. No se trata de un modelo de lenguaje, sino de un conjunto de checkpoints de investigación en PyTorch que implementan distintas arquitecturas de completado de geometría 3D, afinadas sobre el dataset OrbitScan. El objetivo es evaluar y comparar el rendimiento de estas arquitecturas en un escenario de streaming, donde las predicciones se mantienen estables a lo largo de secuencias de frames.
+StreamingPCC-Backbones es un repositorio de checkpoints en PyTorch que agrupa 11 backbones de completado de nubes de puntos 3D (AdaPoinTr, PoinTr, PointAttN, SeedFormer, GeoFormer, SVDFormer, SymmCompletion, ODGNet, SnowflakeNet, CRA-PCN y PCN) ajustados sobre el dataset OrbitScan. Lo publica RobWonn como material oficial del trabajo CommitStream, aceptado en AAAI 2027 (arXiv:2612.32415), que introduce un operador de compromiso sin entrenamiento que retiene predicciones fiables a lo largo de fotogramas de un flujo de nubes de puntos parciales.
 
-La contribución principal es el método CommitStream, una técnica que conserva las predicciones fiables en su sitio sin aprender parámetros adicionales, aplicada sobre los backbones existentes. El repositorio incluye 11 checkpoints con un tamaño total de aproximadamente 1,09 GiB (el repositorio completo ocupa 1,2 GB), cada uno en formato de diccionario de estado de PyTorch (.pth). Los modelos abarcan arquitecturas conocidas como AdaPoinTr, PoinTr, SnowflakeNet, SeedFormer, PCN, PointAttN, GeoFormer, SVDFormer, CRA-PCN, ODGNet y SymmCompletion.
+El problema que aborda es la inestabilidad de los modelos de point cloud completion cuando la entrada llega como secuencia: geometrias ya reconstruidas en un fotograma desaparecen en el siguiente. CommitStream no anade parametros al backbone; actua como post-procesado sobre las predicciones, y los checkpoints publicados sirven para reproducir los experimentos del benchmark con los 11 backbones evaluados.
 
-La relevancia actual reside en que proporciona una base reproducible para investigar la estabilidad temporal en tareas de completado de nubes de puntos, un problema poco explorado en comparación con el completado estático. El modelo no está pensado para inferencia de texto ni para uso conversacional; su ámbito es la visión 3D y el procesamiento geométrico.
+El repositorio ocupa 1.2 GB en total y contiene 11 ficheros `.pth` (state dictionaries de PyTorch) de entre 12.8 MiB y 222.3 MiB cada uno. No es un modelo generativo de texto ni un LLM: es un conjunto de pesos de vision 3D para investigacion en completado de nubes de puntos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Múltiples backbones de point cloud completion (AdaPoinTr, CRA-PCN, GeoFormer, ODGNet, PCN, PointAttN, PoinTr, SeedFormer, SnowflakeNet, SVDFormer, SymmCompletion) |
-| Parametros totales | No disponible (varía por backbone; los tamaños de checkpoint oscilan entre 12,8 MiB y 222,3 MiB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; procesa secuencias de frames de nubes de puntos) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Multiples backbones de point cloud completion (AdaPoinTr, PoinTr, PointAttN, SeedFormer, GeoFormer, SVDFormer, SymmCompletion, ODGNet, SnowflakeNet, CRA-PCN, PCN); CommitStream es un operador sin parametros adicionales |
+| Parametros totales | No disponible (varia por backbone; el tamaños de checkpoint oscila entre 12.8 MiB y 222.3 MiB) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica; opera sobre secuencias de fotogramas de nubes de puntos (evaluacion con hasta 40 fotogramas en el ejemplo publicado) |
+| Tipos de cuantizacion | No disponible (ficheros `.pth` en precision nativa de PyTorch) |
+| Idiomas soportados | No aplica (modelo de vision 3D) |
 | Licencia | No disponible |
-| Formato de pesos | PyTorch state dictionary (.pth) |
+| Formato de pesos | PyTorch state dictionary (`.pth`) |
+| Dataset de entrenamiento | RobWonn/StreamingPCC-OrbitScan |
+| Numero de checkpoints | 11 (1.09 GiB en total) |
+| Tamaño del repositorio | 1.2 GB |
+
+Detalle por checkpoint (epoch y tamaños publicados por el autor):
+
+| Backbone | Model key | Epoch | MiB |
+|---|---|---:|---:|
+| AdaPoinTr | `adapointr` | 4 | 129.2 |
+| CRA-PCN | `crapcn` | 3 | 28.9 |
+| GeoFormer | `geoformer` | 4 | 222.3 |
+| ODGNet | `odgnet` | 3 | 43.8 |
+| PCN | `pcn` | 4 | 26.2 |
+| PointAttN | `pointattn` | 4 | 139.9 |
+| PoinTr | `pointr` | 4 | 167.4 |
+| SeedFormer | `seedformer` | 4 | 12.8 |
+| SnowflakeNet | `snowflake` | 3 | 73.8 |
+| SVDFormer | `svdformer` | 4 | 221.8 |
+| SymmCompletion | `symm` | 4 | 50.8 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa 11 arquitecturas distintas de completado de nubes de puntos, todas ellas basadas en redes neuronales profundas para geometría 3D. Cada backbone conserva su propia arquitectura original (transformers de puntos, redes convolucionales, etc.) y sus propios términos de pérdida. Los modelos fueron afinados sobre el dataset OrbitScan, un conjunto de escaneos de nubes de puntos orientado a evaluación en streaming. Los checkpoints se entrenaron hasta la época 3 o 4 según el caso: SnowflakeNet, CRA-PCN y ODGNet usan la época 3 porque su pérdida de entrenamiento se volvió no finita en la época 4, mientras que los otros ocho usan la época 4.
+StreamingPCC-Backbones no define una arquitectura nueva: agrupa versiones ajustadas de 11 redes de point cloud completion preexistentes, cada una con su propio diseno (encoders tipo transformer, decoders de generacion de puntos, modulos de simetria, etc.). El checkpoint incluye el state dictionary limpio, sin el wrapper de entrenamiento: el autor indica que se verificaron todas las claves, dtypes, formas y valores frente a los originales, y publica un `manifest.json` con los digests de origen y exportacion.
 
-La innovación técnica destacable es CommitStream, un método que mantiene las predicciones fiables en su lugar sin aprender parámetros adicionales. Según los resultados reportados, aplicado sobre AdaPoinTr mejora la métrica Held del 5,82% al 42,56% y reduce Take-back del 1,73% al 0,11%, con una ligera mejora en Chamfer distance (de 7,27 a 7,16). El repositorio incluye un manifiesto que registra los digests originales y exportados, y se verificó que las claves, dtypes, formas y valores de los tensores coinciden con los originales tras eliminar el wrapper de entrenamiento.
+Los pesos se entrenan sobre el dataset OrbitScan (RobWonn/StreamingPCC-OrbitScan), que el propio proyecto define para evaluacion de completado en streaming. Ocho backbones usan la epoca 4; SnowflakeNet, CRA-PCN y ODGNet usan la epoca 3 porque su perdida de entrenamiento se volvio no finita en la cuarta epoca. CommitStream, la contribucion del articulo, es un operador de compromiso sin entrenamiento que se aplica sobre las predicciones del backbone en cada fotograma y conserva la geometria fiable entre fotogramas, sin anadir parametros ni requerir reentrenamiento.
 
 ## Capacidades
 
-- Completado de nubes de puntos 3D: reconstrucción de geometría incompleta a partir de escaneos parciales.
-- Procesamiento en streaming: mantiene predicciones estables a lo largo de secuencias de frames (evaluado sobre 40 frames en los ejemplos).
-- Evaluación comparativa de 11 backbones distintos bajo un mismo protocolo.
-- Métricas específicas de estabilidad temporal: Held (geometría correcta retenida durante cinco frames) y Take-back (pérdida de puntos soportados entre frames).
-- Inferencia sobre 4.663 escaneos de test limpios según el protocolo del autor.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni capacidades multilingües, al no ser un modelo de lenguaje.
-- No dispone de modo thinking, visión 2D, audio ni generación de texto.
+- Completado de nubes de puntos 3D parciales en escenarios de streaming (secuencias de fotogramas).
+- Retencion de geometria fiable entre fotogramas mediante CommitStream, reduciendo la perdida de puntos ya reconstruidos ("take-back").
+- Evaluacion reproducible sobre 9,294 scans de validacion y test de OrbitScan y sobre 4,663 scans limpios de test.
+- Compatibilidad con 11 backbones distintos bajo el mismo protocolo de evaluacion.
+- Ejecucion en GPU con PyTorch/CUDA mediante scripts de descarga y evaluacion incluidos (`commitstream.download`, `run_all.py`).
+- No soporta generacion de texto, razonamiento, codigo, tool calling ni capacidades multimodales fuera del dominio 3D.
 
 ## Casos de uso
 
-- Investigación en completado de nubes de puntos: servir como base reproducible para comparar arquitecturas de completado 3D bajo un protocolo común, usando los 11 checkpoints y el evaluador incluido.
-- Evaluación de estabilidad temporal: medir cómo evolucionan las predicciones a lo largo de secuencias de frames en escenarios de escaneo continuo, gracias a las métricas Held y Take-back.
-- Reconstrucción 3D en robótica de percepción: completar geometría parcial de objetos captados por sensores depth o LiDAR en movimiento, manteniendo coherencia entre frames.
-- Digitalización de objetos: reconstruir mallas o nubes de puntos completas a partir de escaneos parciales de un solo punto de vista, usando AdaPoinTr o PoinTr como backbone.
-- Benchmarking de nuevos métodos: emplear los checkpoints afinados como línea base para comparar propuestas de completado o de estabilización temporal.
-- Docencia y divulgación en visión 3D: demostrar el efecto de técnicas de estabilización (CommitStream) sobre predicciones geométricas con ejemplos visuales incluidos en el repositorio.
-- Reproducibilidad de experimentos: verificar los checkpoints mediante SHA256SUMS y el manifiesto para garantizar que los resultados publicados son reproducibles.
+- Telerreconstruccion 3D en robotica: al integrar una secuencia de nubes de puntos parciales de un sensor RGB-D o LiDAR, CommitStream evita que partes ya reconstruidas (por ejemplo, la pata de una mesa) desaparezcan entre fotogramas; el ejemplo publicado muestra que la retencion en la pata pasa de 384 a 532 de 533 puntos de referencia a 3 cm en el fotograma 40.
+- Escaneo movil de interiores: un operador captura secuencias de superficies desde angulos sucesivos; el completado en streaming permite acumular geometria sin exigir un registro perfecto entre fotogramas.
+- Benchmarking academico de point cloud completion: los 11 checkpoints permiten reproducir el protocolo del articulo y comparar metodos de forma homogenea con las mismas metricas (Held, Take-back, CD).
+- Investigacion en operadores de compromiso: punto de partida para evaluar variantes de CommitStream sobre backbones concretos sin reentrenar los pesos base.
+- Inspeccion y control de calidad industrial: secuencias de escaneo de piezas permiten reconstruir la forma completa y mantener coherencia temporal entre capturas.
+- Conduccion autonoma y mapeo: completar mapas parciales de entorno a partir de lecturas sucesivas de LiDAR, manteniendo consistencia entre fotogramas antes de fusionar con un mapa global.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados comparan AdaPoinTr nativo frente a AdaPoinTr + CommitStream sobre 4.663 escaneos de test limpios:
+El autor publica un resultado comparativo con AdaPoinTr sobre 4,663 scans limpios de test, con las mismas predicciones base en ambos casos:
 
 | AdaPoinTr | Held ↑ | Take-back ↓ | CD ↓ |
-| :--- | ---: | ---: | ---: |
-| Nativo | 5,82% | 1,73% | 7,27 |
-| + CommitStream | 42,56% | 0,11% | 7,16 |
+|---|---:|---:|---:|
+| Native | 5.82% | 1.73% | 7.27 |
+| + CommitStream | 42.56% | 0.11% | 7.16 |
 
-Held mide la geometría correcta retenida durante cinco frames; Take-back mide la pérdida de puntos soportados entre frames; CD es la distancia de Chamfer final multiplicada por 1.000. El autor indica que hay resultados para los 13 backbones en la página del proyecto, pero no se proporcionan en la información disponible. No se han publicado resultados de benchmarks adicionales (tipo MMLU, HumanEval o GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
+Held mide la geometria correcta retenida durante cinco fotogramas; Take-back mide la perdida de puntos soportados entre fotogramas; CD es la distancia Chamfer final multiplicada por 1,000. El artículo y la pagina de resultados incluyen la comparacion extendida con los 13 backbones evaluados (11 publicados mas dos baselines zero-shot, P2C y Simba).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; depende del backbone. Los checkpoints van de 12,8 MiB (SeedFormer) a 222,3 MiB (GeoFormer), lo que sugiere requisitos moderados, pero el consumo real depende de la resolución de la nube de puntos y del tamaño de batch.
-- GPU recomendadas: no disponible en la información proporcionada. El repositorio menciona requisitos de CUDA en la guía de setup de backbones, sin especificar modelos de GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; por el tamaño de los checkpoints es plausible, pero no se aporta dato verificable.
-- Opciones de despliegue: el repositorio proporciona un script `run_all.py` para evaluación por lotes y un evaluador específico; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- No se publican requisitos especificos de VRAM en la informacion disponible. Los checkpoints son pequenos (12.8 a 222.3 MiB) y corresponden a redes de point cloud completion de escala reducida; en la practica suelen requerir pocos GB de VRAM, aunque el dato exacto no esta documentado.
+- Se requiere GPU CUDA; el articulo y la guia de instalacion enlazan a una configuracion de CUDA y AdaPoinTr, lo que indica que la evaluacion se realiza en GPU.
+- Baselines zero-shot (P2C, Simba) se toman de pesos oficiales externos y no se redistribuyen en este repositorio.
+- No se proporcionan datos de latencia ni throughput.
+- El despliegue no usa servicios de inferencia LLM (vLLM, Ollama, TGI, llama.cpp); se ejecuta mediante scripts de PyTorch (`python run_all.py --models <clave> ...`).
+- Para descargar todos los checkpoints: `python -m commitstream.download --weights all` (1.09 GiB). Para un subconjunto de prueba: `python -m commitstream.download --split smoke --weights adapointr`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Categoría | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CommitStream backbones (AdaPoinTr + CommitStream) | Completado de nubes de puntos 3D | No disponible | No aplica | Held 42,56%, CD 7,16 | No disponible | Hugging Face |
-| AdaPoinTr nativo | Completado de nubes de puntos 3D | No disponible | No aplica | Held 5,82%, CD 7,27 | No disponible | Incluido en el repo |
-| P2C (zero-shot baseline) | Completado de nubes de puntos 3D | No disponible | No aplica | No disponible | No disponible | Pesos oficiales referenciados |
-| Simba (zero-shot baseline) | Completado de nubes de puntos 3D | No disponible | No aplica | No disponible | No disponible | Pesos oficiales referenciados |
+No se dispone de una comparativa cuantitativa detallada frente a todos los backbones en la informacion proporcionada; la pagina de resultados del proyecto lista 13 backbones evaluados (los 11 publicados mas P2C y Simba zero-shot). A modo de resumen estructural:
 
-La comparación se limita a los backbones incluidos y a los dos baselines zero-shot mencionados (P2C y Simba). No se dispone de datos de rendimiento de P2C ni de Simba en la información proporcionada.
+| Metodo | Tipo | Publicado en este repo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CommitStream + backbones | Operador sin parametros sobre backbones 3D | Si (11 checkpoints) | No disponible | Hugging Face + GitHub |
+| P2C (zero-shot baseline) | Baseline zero-shot | No (pesos oficiales externos) | No disponible | Enlace en BACKBONES.md |
+| Simba (zero-shot baseline) | Baseline zero-shot | No (pesos oficiales externos) | No disponible | Enlace en BACKBONES.md |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier uso conversacional es inadecuado.
-- Licencia no especificada: no se indica licencia en la model card ni en los metadatos, por lo que el uso comercial queda sin garantías legales explícitas.
-- Idiomas no aplicables: al no procesar texto, la ausencia de idiomas no es una limitación funcional, pero impide cualquier uso multilingüe.
-- Riesgo de inestabilidad en el entrenamiento: tres backbones (SnowflakeNet, CRA-PCN, ODGNet) usaron la época 3 porque la pérdida se volvió no finita en la época 4, lo que puede afectar a su calidad frente a los demás.
-- Dependencia de CUDA y del entorno de backbones: el repositorio requiere seguir una guía de setup específica; no se garantiza funcionamiento fuera de ese entorno.
-- Sesgos y alucinación: no aplican en el sentido habitual, pero el completado de geometría puede generar geometría plausible no observada, lo que en aplicaciones críticas debe validarse.
-- Ámbito restringido a nubes de puntos: no cubre imágenes 2D, vídeo, audio ni otras modalidades.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de uso en producción.
-- Fecha de creación futura (2026-12-12): metadato anómalo que conviene verificar antes de confiar en la trazabilidad del repositorio.
+- Licencia no declarada en la model card ni en los metadatos: no es posible asumir uso comercial sin consultar al autor.
+- No hay informacion sobre sesgos; el modelo opera sobre nubes de puntos sinteticas o capturadas en OrbitScan, y su generalizacion fuera de ese dominio no esta documentada.
+- Riesgo de alucinacion de geometria: el completado de nubes de puntos puede inventar superficies plausibles en zonas no observadas; CommitStream mitiga la perdida de puntos ya soportados, pero no garantiza correccion de geometria inferida.
+- Tres checkpoints (SnowflakeNet, CRA-PCN, ODGNet) usan la epoca 3 por inestabilidad de la perdida en la cuarta epoca; su rendimiento puede no ser el optimo del backbone.
+- No es un modelo de proposito general: no genera texto, no soporta tool calling ni agentes, y no tiene comportamiento multilingue.
+- Requiere entorno CUDA y dependencias del proyecto StreamingPCC; no esta empaquetado como libreria de inferencia estandar.
+- Las metricas publicadas se refieren a un protocolo y conjunto de test especificos (4,663 scans limpios); no deben extrapolarse sin revalidar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RobWonn/StreamingPCC-Backbones
+- Repositorio Hugging Face: https://huggingface.co/RobWonn/StreamingPCC-Backbones
 - Dataset OrbitScan: https://huggingface.co/datasets/RobWonn/StreamingPCC-OrbitScan
-- Página del proyecto: https://robwonn.github.io/StreamingPCC/
+- Articulo arXiv: https://arxiv.org/abs/2612.32415
+- Pagina del proyecto: https://robwonn.github.io/StreamingPCC/
 - Resultados: https://robwonn.github.io/StreamingPCC/#results
 - Ejemplos: https://robwonn.github.io/StreamingPCC/#examples
-- Código: https://github.com/RobWonn/StreamingPCC
-- Guía de backbones: https://github.com/RobWonn/StreamingPCC/blob/main/BACKBONES.md
-- Protocolo de evaluación: https://github.com/RobWonn/StreamingPCC#protocol
-- Mediciones archivadas: https://github.com/RobWonn/StreamingPCC/releases/tag/tables-v1
+- Codigo: https://github.com/RobWonn/StreamingPCC
+- Protocolo de evaluacion: https://github.com/RobWonn/StreamingPCC#protocol
+- Medidas archivadas: https://github.com/RobWonn/StreamingPCC/releases/tag/tables-v1
 - Manifiesto de checkpoints: https://huggingface.co/RobWonn/StreamingPCC-Backbones/blob/main/manifest.json

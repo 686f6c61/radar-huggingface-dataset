@@ -2,100 +2,112 @@
 
 ## Resumen
 
-TacNet-91Hz es un clasificador táctil de materiales y tipos de pan desarrollado por YiChuLau para los guantes táctiles PaXini PX-6AX GEN4 (4 dedos × 85 taxeles triaxiales a 91 Hz). El modelo resuelve un problema concreto de robótica: identificar el contenido de una bolsa de papel opaca sin ninguna entrada de visión, rechazando señuelos que no son pan, en el contexto de "The Paper Bag Challenge".
+TacNet-91Hz (Gen 3) es un clasificador tactil de materiales y tipos de pan desarrollado por YiChuLau para el guante tactil PaXini PX-6AX GEN4, que capta 4 dedos x 85 taxeles triaxiales a 91 Hz. Resuelve un problema concreto de robotica: identificar la clase de un objeto dentro de una bolsa de papel sin ninguna entrada de vision, y rechazar senuelos que no son pan.
 
-La propuesta destaca por su extrema ligereza: 34 KB en la generación 1 y 39 KB en la generación 2, con una latencia de inferencia de 0,26 ms en dispositivos edge y sin dependencias de PyTorch (implementación pura en NumPy). Combina una rama de características físicas interpretables (MLP sobre 28 descriptores de compliance, histéresis, fricción y rugosidad) con una rama temporal de CNN 1D sobre las señales de 91 Hz, más fusión con compuerta OOD de Mahalanobis y aprendizaje online de nuevos objetos en menos de 5 ms.
+El modelo es una red neuronal de dos ramas implementada en NumPy puro, sin dependencias de PyTorch, con un peso total de 38 KB y una latencia de inferencia de 0,14 ms en CPU. Combina 28 caracteristicas fisicas de material invariantes a escala (cumplimiento de carga, microfracturas de corteza, histeresis viscoelastica, relacion de cizalladura tangencial) con una rama temporal de CNN 1D sobre formas de onda normalizadas de 64 muestras.
 
-Es relevante porque demuestra que una arquitectura de menos de 40 KB puede superar a modelos de 29–63 MB (TabPFN-v2, Chronos-T5-tiny) en una tarea táctil real de clasificación con rechazo open-set, lo que la hace viable para robótica de bajo coste y edge computing.
+Su relevancia radica en que demuestra que un clasificador tactil puede ejecutarse en el borde (edge AI) con un presupuesto de memoria y computo minimo, superando en precision a modelos fundacionales de series temporales y tabulares de decenas de MB (Chronos-T5-tiny, TabPFN-v2) en el conjunto de evaluacion bloqueado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida de dos ramas: MLP de características físicas + CNN 1D sobre series temporales, con fusión y compuerta OOD |
-| Parametros totales | No disponible (tamaño de fichero: 34 KB Gen 1, 39 KB Gen 2) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada de 64 muestras temporales por ventana) |
-| Tipos de cuantizacion | No aplica (pesos en formato NumPy `.npz`) |
-| Idiomas soportados | No disponible (modelo táctil, sin entrada de texto) |
+| Arquitectura | Red de dos ramas: MLP de fisica sobre 28 caracteristicas + CNN 1D sobre formas de onda (6, 64); calibracion con temperatura T = 0,70 y puerta OOD de Mahalanobis d = 10,00 |
+| Parametros totales | No disponible en numero de parametros; peso del modelo 38 KB |
+| Parametros activos | No aplica (no es un MoE) |
+| Longitud de contexto | No disponible (entrada fija de 64 muestras temporales, 0,7 s a 91 Hz) |
+| Tipos de cuantizacion | No disponible; el modelo se distribuye en punto flotante dentro de un archivo NumPy (.npz) |
+| Idiomas soportados | No aplica (clasificador tactil no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | NumPy (`.npz`) + metadatos JSON (`paper_bag_tacnet_meta.json`) |
+| Formato de pesos | NumPy (.npz), archivo models/paper_bag_tacnet.npz |
 
 ## Arquitectura y entrenamiento
 
-El modelo tiene dos ramas que procesan información complementaria del guante táctil. La rama A es un MLP sobre 28 características físicas invariantes a escala: compliance temprana y de pico (mm²/N), rigidez en 5 etapas según Yuan, microfracturas de corteza en fase de carga a 91 Hz con bandpower FFT en 15–45 Hz, histéresis viscoelástica, relajación, fricción tangencial μ con inversiones stick-slip y rugosidad/coeficiente de variación de los 85 taxeles. La generación 2 enmascara atajos de temporización del colector (`rise_time_s`, `duration_s`, `active_finger_count`) para evitar que el modelo aprenda sesgos del operador. La rama B es una CNN 1D sobre ventanas de (6, 64) normalizadas por pico: `Conv1d(6→24, k=5) → ReLU → Conv1d(24→32, k=3) → ReLU → [GlobalAvgPool, GlobalMaxPool]`.
+La rama A es un MLP de fisica que consume 28 caracteristicas invariantes a escala: cumplimiento de carga en 5 etapas (metodo Yuan), caidas de microfractura de corteza solo en la fase de carga (0 a argmax(Fz)), FFT de crackle en 15 a 45 Hz, histeresis viscoelastica, retorno elastico, relajacion, ratio de cizalladura tangencial mu y rugosidad/CV de la cupula de 85 taxeles. Se excluyen del calculo tres caracteristicas dependientes del recolector (rise_time_s, duration_s, active_finger_count) mediante mascaras invariantes. La rama B es una CNN 1D con la secuencia Conv1d(6 a 24, k=5), ReLU, Conv1d(24 a 32, k=3), ReLU, y agregacion por GlobalAvgPool y GlobalMaxPool sobre formas de onda de (6, 64) normalizadas por pico.
 
-La fusión concatena las dos ramas (96 dimensiones) y proyecta a un embedding de 32 dimensiones mediante `Linear(96→32) → ReLU`. Sobre ese embedding se aplica una softmax calibrada por temperatura (T=1,74) y una compuerta OOD basada en distancia de Mahalanobis (umbral 9,12) para rechazar objetos fuera de distribución. Además, incorpora aprendizaje online de nivel 1 que permite enrolar un objeto nuevo con 3 toques en menos de 5 ms. El entrenamiento se realizó sobre el dataset `YiChuLau/paxini-paper-bag-tactile-91hz` de 391 episodios, con una validación cruzada entre colectores de 105 episodios bloqueados.
+El entrenamiento parte de 391 episodios totales (286 de entrenamiento y 105 de test). La Gen 2 incorporo enmascarado de caracteristicas invariantes al recolector, suavizado de etiquetas (0,08) y dropout (0,38). La Gen 3 anadio histeresis en bucle simetrico, prominencia de crackle del 6 % y una guarda de picos de +-8 sigma, ademas de destilacion de un estudiante hibrido de 38 KB. La calibracion incluye la temperatura T = 0,70 y la puerta OOD de Mahalanobis con d = 10,00; existe una funcionalidad de enrolamiento en vivo de objetos nuevos con 3 toques en menos de 5 ms en CPU. No hay datos sobre RLHF, DPO ni decodificacion especulativa, dado que no es un modelo generativo.
 
 ## Capacidades
 
-- Clasificación de tipos de pan y rechazo de señuelos no-pan a partir exclusivamente de señal táctil, sin visión.
-- Extracción de características físicas interpretables (compliance, rigidez, histéresis, fricción, rugosidad).
-- Procesamiento de series temporales de 91 Hz sobre 4 dedos × 85 taxeles triaxiales.
-- Detección open-set de objetos fuera de distribución mediante compuerta de Mahalanobis.
-- Aprendizaje online de nuevos objetos con 3 toques en menos de 5 ms.
-- Inferencia en edge sin dependencias de PyTorch (solo NumPy).
-- Salida con nombre de clase, confianza, estado de QA y texto hablado (`display_name`, `confidence`, `qa_status`, `spoken_text`).
-- No soporta tool calling, agentes multi-paso ni capacidades multilingües (no aplica).
+- Clasificacion tactil de 7 clases: flaky_croissant (PASS), raw_dough (WARN), stale_baguette (REJECT), fresh_soft_bun (PASS), fake_foam (DECOY), pretzel (PASS) y water_bottle (NON-BREAD).
+- Deteccion de objetos fuera de distribucion (clase UNKNOWN) mediante puerta OOD de Mahalanobis.
+- Rechazo de senuelos no comestibles (espuma, botella de agua) sin entrada de vision.
+- Verificacion de calidad en vivo (PASS, WARN, REJECT, DECOY, NON-BREAD).
+- Enrolamiento en vivo de objetos nuevos con 3 toques en menos de 5 ms en CPU.
+- Inferencia en Python puro con NumPy, sin PyTorch ni GPU.
+- Procesamiento de senales temporales a 91 Hz con entrada fija de 64 muestras.
 
 ## Casos de uso
 
-- Clasificación de pan en líneas de envasado opaco: el modelo identifica el tipo de pan dentro de una bolsa de papel cerrada usando solo el guante táctil, lo que permite inspección sin abrir el envase ni añadir cámaras.
-- Rechazo de señuelos en control de calidad: la compuerta OOD de Mahalanobis (umbral 9,12) descarta objetos que no son pan sin necesidad de reentrenar el clasificador, útil en líneas con productos heterogéneos.
-- Enrolamiento rápido de nuevos productos: con 3 toques y menos de 5 ms, un operador puede añadir un tipo de pan nuevo al catálogo en producción sin reentrenamiento offline.
-- Robótica de manipulación con guantes PaXini PX-6AX GEN4: el modelo se ejecuta en el propio controlador edge (0,26 ms de latencia) y alimenta la política de agarre con la clase identificada.
-- Investigación en percepción táctil: al ser puro NumPy y de 34–39 KB, es reproducible en cualquier entorno sin GPU, adecuado para experimentos académicos sobre "The Paper Bag Challenge".
-- Sistemas de asistencia con feedback hablado: la salida `spoken_text` permite integrar el clasificador en interfaces de voz para operarios con discapacidad visual o en entornos manos libres.
-- Benchmarking de modelos táctiles: sirve como línea base ligera frente a modelos genéricos de series temporales (Chronos-T5-tiny, TabPFN-v2) en tareas de clasificación táctil.
+- Inspeccion de calidad en linea de panaderia: el modelo clasifica cada pieza al sujetarla con el guante y emite un veredicto PASS/WARN/REJECT en 0,14 ms, lo que permite integrarlo en una cinta transportadora a alta cadencia sin camaras.
+- Deteccion de fraude o sustitucion de producto: rechaza senuelos fisicos (espuma, botellas) mediante la clase DECOY/NON-BREAD, util en inventarios de alimentacion o en controles de trazabilidad.
+- Robot de manipulacion sin vision (blindfolded grasping): un brazo equipado con el guante puede identificar la clase de objeto dentro de una bolsa opaca, escenario en el que la vision no es viable.
+- Enrolamiento rapido de referencias en planta: la funcion de enrollamiento de 3 toques en menos de 5 ms permite registrar productos nuevos sin reentrenar el modelo.
+- Investigacion en percepcion tactil: el repositorio proporciona codigo y dataset abiertos (391 episodios) para reproducir experimentos de tacto, fisica de materiales y aprendizaje profundo ligero.
+- Prototipos de wearables de accesibilidad: el guante puede dar informacion sobre la firmeza o frescura de un objeto a usuarios con discapacidad visual, con inferencia local en CPU.
+- Validacion de contaminacion: el modelo discrimina masas crudas (raw_dough, WARN) y pan duro (stale_baguette, REJECT) en procesos de reciclaje o seleccion manual.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Tamaño | Holdout Acc | Macro-F1 | Latencia edge |
-|---|---|---|---|---|
-| Cámara / VLM (dentro de la bolsa) | — | 0,0% | 0,0% | ~1.200 ms |
-| 1-Axis Load Cell (solo Fz) | Baseline | 37,1% | 26,6% | — |
-| 3-Axis Resultant Wrench | Baseline | 36,2% | 28,5% | — |
-| `amazon/chronos-t5-tiny` + Physics | 34 MB | 38,1% | 27,3% | ~15 ms |
-| `Prior-Labs/TabPFN-v2-clf` | 29 MB | 48,6% | 36,4% | 6,8 ms |
-| `TabPFN-v2` + `Chronos-T5-Tiny` | 63 MB | 49,5% | 36,0% | ~22 ms |
-| `TacNet-91Hz` (Gen 1) | 34 KB | 50,5% | 37,5% | 0,26 ms |
-| `TacNet-91Hz` (Gen 2, invariante a colector) | 39 KB | 49,5% (64,0% limpio) | 34,9% (42,9% limpio) | 0,26 ms |
+Los datos publicados en la model card comparan generaciones y baselines sobre un holdout bloqueado de 105 episodios:
 
-Evaluación sobre 391 episodios con holdout cruzado entre colectores de 105 episodios bloqueados.
+| Modelo / baseline | Tamano | Holdout Acc | Macro-F1 | Latencia borde |
+|---|---|---|---|---|
+| Camara / VLM dentro de la bolsa | — | 0,0 % | 0,0 % | ~1.200 ms |
+| Celula de carga 1 eje (solo Fz) | Baseline | 37,1 % | 26,6 % | — |
+| Resultante de fuerza-par 3 ejes | Baseline | 36,2 % | 28,5 % | — |
+| amazon/chronos-t5-tiny + fisica | 34 MB | 38,1 % | 27,3 % | ~15 ms |
+| Prior-Labs/TabPFN-v2-clf | 29 MB | 48,6 % | 36,4 % | 6,8 ms |
+| TabPFN-v2 + Chronos-T5-tiny | 63 MB | 49,5 % | 36,0 % | ~22 ms |
+| TacNet-91Hz Gen 1 (scratch) | 34 KB | 50,5 % | 37,5 % | 0,14 ms |
+| TacNet-91Hz Gen 2 (collector-invariant) | 38 KB | 49,5 % (64,0 % clean) | 34,9 % (42,9 % clean) | 0,14 ms |
+| TacNet-91Hz Gen 3 (physics-fixed + distilled) | 38 KB | 47,6 % (62,7 % clean) | 34,2 % (43,6 % clean) | 0,14 ms |
+
+Historial de generaciones (391 episodios totales, 286 entrenamiento / 105 test):
+
+| Generacion | Holdout Acc | Clean Holdout Acc | Macro-F1 | Notas |
+|---|---|---|---|---|
+| Gen 1 | 48,6 % | — | 41,9 % | — |
+| Gen 2 | 49,5 % | 64,0 % | 34,9 % | Mascarado invariante al recolector, label smoothing 0,08, dropout 0,38 |
+| Gen 3 | 47,6 % | 62,7 % | 34,2 % | Histeresis en bucle simetrico, prominencia de crackle 6 %, guarda +-8 sigma, estudiante destilado de 38 KB (76,7 % Winnie, 15/15 croissant, T=0,70) |
+
+No se han publicado resultados de benchmarks adicionales fuera de los indicados en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo pesa 34–39 KB y se ejecuta en CPU.
-- GPU recomendadas: no requiere GPU; funciona en CPU de cualquier dispositivo edge.
-- Cabe en cualquier dispositivo, incluidos microcontroladores con soporte NumPy.
-- Opciones de despliegue: Python con NumPy y `huggingface_hub` para descarga; paquete `paxini_grip` (`TacNet91Hz`, `OnlineRecursiveAdapter`, `extract_episode_from_npz`).
-- Latencia: 0,26 ms por inferencia en edge; enrolamiento online en menos de 5 ms.
+- VRAM estimada: no aplica; el modelo se ejecuta en CPU con NumPy puro y ocupa 38 KB de disco.
+- GPU recomendadas: ninguna; la inferencia es de 0,14 ms en CPU. Una GPU es util solo para reentrenar (la notebook de Colab usa T4).
+- Cabe en cualquier consumer GPU o incluso en microcontroladores con soporte NumPy o implementacion equivalente (no confirmado).
+- Opciones de despliegue: Python con `huggingface_hub` y `paxini_grip.blind_classifier.TacNet91Hz`; no hay runner oficial para llama.cpp, Ollama, vLLM ni TGI, ya que no es un modelo generativo.
+- Latencia: 0,14 ms por inferencia en CPU; enrolamiento en vivo de 3 toques en menos de 5 ms; throughput estimado no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Holdout Acc | Latencia edge | Licencia | Disponibilidad |
+| Modelo | Tamano | Holdout Acc | Macro-F1 | Latencia | Licencia |
 |---|---|---|---|---|---|
-| TacNet-91Hz (Gen 1) | 34 KB | 50,5% | 0,26 ms | MIT | Hugging Face |
-| TacNet-91Hz (Gen 2) | 39 KB | 49,5% (64,0% limpio) | 0,26 ms | MIT | Hugging Face |
-| TabPFN-v2-clf | 29 MB | 48,6% | 6,8 ms | No disponible | Hugging Face |
-| Chronos-T5-tiny + Physics | 34 MB | 38,1% | ~15 ms | No disponible | Hugging Face |
-| TabPFN-v2 + Chronos-T5-tiny | 63 MB | 49,5% | ~22 ms | No disponible | Hugging Face |
+| TacNet-91Hz Gen 3 | 38 KB | 47,6 % | 34,2 % | 0,14 ms | MIT |
+| TabPFN-v2-clf | 29 MB | 48,6 % | 36,4 % | 6,8 ms | No disponible |
+| Chronos-T5-tiny + fisica | 34 MB | 38,1 % | 27,3 % | ~15 ms | No disponible |
+| Celula de carga 1 eje | — | 37,1 % | 26,6 % | — | — |
 
-TacNet-91Hz ofrece precisión comparable o superior a modelos 700–1.800 veces más grandes, con latencia 26–85 veces menor, a cambio de estar especializado en la tarea táctil concreta.
+TacNet-91Hz iguala o supera en precision a los baselines de fuerza-par y a Chronos-T5-tiny con un tamano entre 700 y 1.600 veces menor, y queda ligeramente por debajo de TabPFN-v2-clf en holdout global pero por encima de este en el subconjunto clean (62,7 % a 64,0 % frente a los referentes tabulares).
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: entrena y evalúa sobre un único dataset (391 episodios, guantes PaXini PX-6AX GEN4, tarea "The Paper Bag Challenge"); no se ha validado en otros dominios táctiles.
-- Precisión absoluta moderada: 49,5–50,5% de exactitud en holdout cruzado entre colectores (64,0% en subconjunto limpio); no es un clasificador de alta fiabilidad para producción sin validación adicional.
-- Dependencia del hardware: las características físicas y las ventanas de 91 Hz asumen el guante PX-6AX GEN4; otros sensores requieren recalibración.
-- Riesgo de sobreajuste al colector: la generación 1 no enmascara atajos de temporización; la generación 2 los corrige pero reduce la exactitud global.
-- Sin datos de sesgo demográfico ni de idioma (no aplica entrada de texto).
-- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantías ni soporte.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha: ecosistema y validación externa muy limitados.
-- El código de inferencia depende del paquete `paxini_grip`, no incluido en el repositorio de Hugging Face.
+- El dataset es pequeno (391 episodios, 105 de test); las cifras de precision presentan alta varianza y la diferencia entre generaciones cae dentro del ruido estadistico.
+- La precision global es moderada (47,6 % a 64,0 % en holdout) y la macro-F1 esta en torno a 34 a 43 %; no es apto para decisiones criticas sin validacion adicional.
+- Las precisiones dependen de la intensidad y la distribucion de fuerzas del agarre; aunque se aplican mascaras invariantes al recolector, el dominio de uso esta restringido a objetos del tipo pan y plasticos sentidos con el guante PaXini PX-6AX GEN4.
+- El modelo solo se ha entrenado con 7 clases; cualquier otro objeto se delega a la puerta OOD (UNKNOWN), con riesgo de falsos positivos o negativos en clases cercanas.
+- No hay capacidad de vision, lenguaje ni generacion; no aplica para tareas fuera de clasificacion tactil.
+- La licencia MIT permite uso comercial sin restricciones, pero no existe garantia de soporte ni mantenimiento por parte del autor.
+- No se ha publicado documentacion sobre sesgos demograficos (no aplica a este dominio) ni estudios formales de robustez frente a cambios de temperatura, desgaste del guante o variacion de calibracion.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/YiChuLau/paxini-tacnet-91hz
-- Dataset de entrenamiento: https://huggingface.co/datasets/YiChuLau/paxini-paper-bag-tactile-91hz
-- Repositorio GitHub: https://github.com/yichulau/paxini-grip
+- Modelo en Hugging Face: https://huggingface.co/YiChuLau/paxini-tacnet-91hz
+- Dataset: https://huggingface.co/datasets/YiChuLau/paxini-paper-bag-tactile-91hz
+- Repositorio de codigo y CAD: https://github.com/yichulau/paxini-grip
+- Notebook de reentrenamiento en Colab: https://colab.research.google.com/github/yichulau/paxini-grip/blob/master/notebooks/train_paper_bag_joint_gen2.ipynb
+- Herramienta de generacion de model card: scripts/gen3_boost.py model-card (en el repositorio)
+- Metadatos del modelo: models/paper_bag_tacnet_meta.json (en el repositorio)
+- Pesos: models/paper_bag_tacnet.npz (en el repositorio)

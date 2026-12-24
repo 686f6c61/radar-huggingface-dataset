@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "flygo/gooleggt",
+  "slug": "flygo-gooleggt",
+  "author": "flygo",
+  "url": "https://huggingface.co/flygo/gooleggt",
+  "created_at": "2026-12-24T11:12:09.000Z",
+  "updated_at": "2026-12-24T11:12:09.000Z",
+  "license": "artistic-2.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:artistic-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Vuelos baratos y ofertas de viaje – FlyGo",
+      "url": "https://www.flygo.com/es",
+      "snippet": "11 hours ago · Compara y reserva vuelos baratos. ¡Reserva tu próximo viaje al mejor precio con FlyGo!"
+    },
+    {
+      "title": "Cheap flights and travel deals – FlyGo",
+      "url": "https://www.flygo.com/en",
+      "snippet": "11 hours ago · Compare and book cheap flights, hotels and Flight + Hotel packages at the best price on FlyGo. Dozens of low-cost …Read more"
+    },
+    {
+      "title": "Flygo — Dinos cuánto quieres gastar y te mostramos dónde viajar",
+      "url": "https://flygo.travel/",
+      "snippet": "Pon tu presupuesto y Flygo te muestra al instante todos los destinos europeos a los que puedes volar. Precios reales de más de …Read more"
+    },
+    {
+      "title": "FLYGO",
+      "url": "https://www.flygo.ai/",
+      "snippet": "FLYGO allows you to easily connect with multiple AI which interact in a conversational way. You can ask different types of questions, …Read more"
+    },
+    {
+      "title": "Flygo Travels – Relocate Abroad l Visa l Passport l Tour l Flights l ...",
+      "url": "https://www.flygo.org/",
+      "snippet": "ABOUT FLYGO TRAVELS ABOUT FLYGO TRAVELS Flygo is Nigeria’s leading Educational, Immigration, and Visa Consultancy, as …Read more"
+    }
+  ]
+}

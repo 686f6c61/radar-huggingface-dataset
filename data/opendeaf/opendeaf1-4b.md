@@ -1,116 +1,114 @@
 # OpenDeaf/OpenDeaf1-4B
 
 ## Resumen
+OpenDeaf1-4B es un adaptador LoRA sobre Qwen/Qwen3.5-4B, desarrollado por OpenDeaf, que actúa como planificador semántico de un sistema de puente en tiempo real entre texto o voz y lengua de signos de Hong Kong (HKSL). No es un modelo de traducción visual: el backbone ha sido despojado de visión y el modelo se especializa en extraer estado gramatical, polaridad y roles de eventos en frases cortas, emitiendo además características de la capa 24 y un estado de discurso de 128 dimensiones que alimentan los modelos OpenDeaf1-Motion-32M-Fast y OpenDeaf1-VAE-10M.
 
-OpenDeaf1-4B es un modelo de lenguaje de 4.000 millones de parámetros desarrollado por OpenDeaf, derivado mediante adaptación LoRA del backbone Qwen/Qwen3.5-4B. Su función principal es actuar como planificador semántico en tiempo real dentro de la familia OpenDeaf1 de modelos fundacionales de lengua de signos en 3D: recibe texto procedente de ASR (reconocimiento automático del habla) o de chat móvil y emite características de la capa 24 junto con un estado discursivo de 128 dimensiones que alimenta al modelo de movimiento OpenDeaf1-Motion-32M-Fast para generar animación HKSL (lengua de signos de Hong Kong) a 30 FPS.
+El modelo parte de la arquitectura transformer de Qwen3.5-4B (4B parámetros) y se distribuye como safetensors con licencia Apache-2.0. Su propuesta diferencial es el puente de bajas latencias para aplicaciones móviles: el autor declara 59 ms de ping, 110 ms de tiempo hasta el primer token y una huella en cuantización Q4 de aproximadamente 2,5 GB. Está orientado a cantonés (yue), chino (zh), inglés (en) y una sonda multilingüe de 60 lenguas, con foco explícito en el mantenimiento del estado gramatical «NOT_YET» y de la polaridad negativa, un punto donde los modelos base fallan de forma sistemática.
 
-El modelo aborda un problema concreto: la coherencia semántica y gramatical en la traducción de texto a lengua de signos, con especial atención al cantonés (yue) y a la distinción entre estados gramaticales como negación simple y `NOT_YET`. Según la model card, el backbone original Qwen3.5-4B colapsaba a 15/60 en la sonda multilingüe de `NOT_YET`; la adaptación de OpenDeaf1-4B recupera hasta 56/60 con 3.904 filas de entrenamiento balanceadas sin solapamiento.
-
-Es relevante ahora porque propone un pipeline completo de puente en vivo (texto a movimiento 3D) con latencias declaradas de 59 ms de ping, 110 ms de TTFT y 36,5 ms para generación de movimiento en 4 pasos, con un footprint Q4 de aproximadamente 2,5 GB, lo que lo hace apto para despliegue móvil.
+La relevancia práctica reside en que resuelve un cuello de botella concreto: convertir texto o ASR en una representación estructurada consumible por un generador de movimiento 3D a 30 FPS. El repositorio es muy reciente (creado el 19 de diciembre de 2026) y no tiene descargas ni likes al momento de la consulta, por lo que debe tratarse como una publicación incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (backbone Qwen/Qwen3.5-4B) con adaptación LoRA |
-| Parametros totales | 4B (según denominación del modelo y backbone) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 (footprint ~2,5 GB); bfloat16 en uso con Transformers |
-| Idiomas soportados | yue (cantonés), zh, en, multilingual (sonda de 60 idiomas) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptación LoRA |
+| Parametros totales | 4B (modelo base Qwen/Qwen3.5-4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4 (huella de ~2,5 GB); bfloat16 en uso con Transformers |
+| Idiomas soportados | yue (cantonés), zh, en, multilingüe (sonda de 60 lenguas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers); tamaño del repo 0,1 GB |
+| Formato de pesos | safetensors (biblioteca transformers) |
 
 ## Arquitectura y entrenamiento
+OpenDeaf1-4B es un adaptador LoRA de bajo rango sobre Qwen/Qwen3.5-4B, con el backbone de visión eliminado para concentrar la capacidad en el rol de planificador semántico ("thinker") del sistema OpenDeaf1. El modelo no genera movimiento directamente: produce características de la capa 24 y un vector de estado de discurso de 128 dimensiones que condicionan OpenDeaf1-Motion-32M-Fast, que a su vez alimenta OpenDeaf1-VAE-10M para emitir archivos .od3m a 30 FPS. El pipeline completo cubre ASR o chat de texto, planificación semántica, generación de movimiento y codificación VAE.
 
-OpenDeaf1-4B se construye sobre el backbone Qwen/Qwen3.5-4B, un transformer decoder-only de 4.000 millones de parámetros, mediante adaptación de bajo rango (LoRA) orientada a tareas de planificación semántica y extracción estructurada de eventos. La model card describe una adaptación MLP de bajo rango "quirúrgica" sobre 3.904 filas balanceadas estrictamente sin solapamiento, que recuperó la clasificación `NOT_YET` de 15/60 a 56/60 y elevó la consistencia en cantonés (variante "Both") de 291 a 353 sobre 360, sin degradar la fluidez del cantonés natural (161 a 162 sobre 178).
-
-El entrenamiento se realizó mediante SFT balanceado. La model card documenta una ablación negativa: mezclar 744 contrafactuales de una sola letra directamente en el SFT diluyó la proporción de entrenamiento de extracción de eventos estructurados del 63,1% al 53,0% y redujo el F1 de habla en 6,0 puntos, por lo que esos contrafactuales se separaron a optimización de preferencias SimPO en otras variantes de la familia (0.8B y 35B-A3B Pro). La versión promovida (v2) es una destilación de 35B.
-
-Como innovación técnica destacable, el modelo no solo genera texto: emite características de la capa 24 y un estado discursivo de 128 dimensiones que condicionan el modelo de movimiento descendente, formando un pipeline texto → features → movimiento 3D → VAE → archivo `.od3m` a 30 FPS.
+El entrenamiento se realizó mediante ajuste fino supervisado (SFT) balanceado sobre 3.904 filas estrictamente sin solapamiento con las pruebas ("zero-overlap"), más una destilación desde un modelo de 35B en la versión v2 promocionada. La ablación negativa documentada por el autor es relevante: introducir 744 contraejemplos de una sola letra en el SFT redujo la F1 de habla de 0,7356 a 0,6753 y degradó la extracción de eventos, porque diluyó la proporción de datos de extracción estructurada del 63,1% al 53,0%. Por ello, los contraejemplos se derivaron a optimización de preferencias SimPO en las variantes de 0,8B y 35B-A3B Pro, en lugar de mezclarlos en el SFT. Sin refuerzo con retroalimentación humana documentado ni datos de composición detallada del dataset más allá de las cifras citadas.
 
 ## Capacidades
-
-- Generación de texto en cantonés (yue), chino (zh) e inglés (en), con soporte multilingüe evaluado en 60 idiomas.
-- Clasificación gramatical de 6 vías con consistencia entre formulaciones (orig, cant y ambas).
-- Extracción estructurada de eventos dirigidos (directed-event extraction) con F1 estricto de 0,7906 sobre 833 casos.
-- Distinción fina de estados gramaticales: `NOT_YET` frente a `NEGATED` simple, con recuperación de 15/60 a 56/60 en la sonda multilingüe.
-- Planificación semántica en tiempo real para puentes de voz a lengua de signos (HKSL).
-- Emisión de características de capa 24 y estado discursivo de 128 dimensiones como encoder de condicionamiento para modelos de movimiento.
-- Soporte de chat template vía `apply_chat_template` en Transformers.
-- Capacidad de extracción de roles y estado de cláusulas en HKSL (ejemplo de la model card: "病人畀醫生轉介").
-- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido.
+- Clasificación de estado gramatical en seis vías para cantonés, con consistencia entre redacciones originales, habladas y combinadas.
+- Detección de polaridad y negación, con énfasis en la recuperación del estado «NOT_YET» que los modelos base confunden con negación simple.
+- Extracción estructurada de eventos dirigidos, con pares de rol y evento.
+- Estado gramatical multilingüe sobre una sonda de 60 lenguas.
+- Generación de texto condicionada por plantilla de chat, con salida consumible como texto estructurado y como características ocultas.
+- Emisión de características de la capa 24 y estado de discurso de 128 dimensiones para condicionar los modelos de movimiento y VAE.
+- Soporte de inferencia de bajas latencias: 59 ms de ping y 110 ms hasta el primer token, según el autor.
+- Capacidad de tool calling y de agentes multietapa: no disponible en la información proporcionada.
+- Capacidad de visión y audio nativos: no disponible (el backbone está despojado de visión; el audio entra por un ASR externo).
 
 ## Casos de uso
-
-- Puente en vivo de voz a lengua de signos: el modelo actúa como planificador semántico entre el ASR y el generador de movimiento 3D, con latencias declaradas de 110 ms de TTFT y 36,5 ms de generación de movimiento, adecuado para streaming interactivo en móvil.
-- Aplicación móvil de acompañamiento para personas sordas: el footprint Q4 de ~2,5 GB permite ejecutar el modelo en dispositivos con recursos limitados y traducir chat de texto a animación HKSL a 30 FPS.
-- Extracción estructurada de eventos en textos clínicos o administrativos en cantonés: el F1 estricto de 0,7906 sobre 833 casos lo hace utilizable para poblar bases de datos a partir de informes en texto libre.
-- Clasificación gramatical multilingüe: con 0,9083 de precisión en la sonda de 60 idiomas, sirve para etiquetar estados gramaticales (negación, `NOT_YET`) en pipelines de análisis lingüístico.
-- Evaluación de consistencia entre variantes de cantonés: las métricas de 0,9861 (orig), 0,9806 (cant) y 0,9694 (ambas) lo hacen apto para normalización y control de calidad de corpus en cantonés.
-- Condicionamiento de modelos generativos de movimiento: al emitir características de capa 24 y estado discursivo de 128 dimensiones, se integra como encoder en pipelines de animación 3D (OpenDeaf1-Motion-32M-Fast + OpenDeaf1-VAE-10M).
-- Investigación en accesibilidad y lengua de signos: base para experimentos de traducción texto a HKSL y para la evaluación abierta con intérpretes nativos que el autor mantiene en opendeaf.ai/eval/.
+- Puente en vivo de voz a lengua de signos de Hong Kong: el modelo recibe la transcripción ASR y emite el estado gramatical y las características de capa 24 que alimentan el generador de movimiento, con 110 ms hasta el primer token, lo que encaja en un flujo conversacional por streaming.
+- Traducción de chat móvil a HKSL: en una aplicación de mensajería, el texto del chat se envía al modelo para extraer estado y roles y luego al modelo de movimiento, que devuelve un archivo .od3m reproducible a 30 FPS.
+- Extracción de eventos dirigidos en cantonés: en entornos de atención o logística donde las frases son cortas y la relación entre agente, paciente y acción es crítica, la F1 estricta de 0,7906 permite construir registros estructurados auditables.
+- Normalización de polaridad en sistemas de atención al cliente: el modelo discrimina entre negación completa y estado pendiente («NOT_YET») con 355/360 de precisión en la variante v2 sobre cantonés original, evitando interpretaciones erróneas de intenciones.
+- Filtrado de calidad de corpus multilingües: la sonda de 60 lenguas con 327/360 permite etiquetar y limpiar frases que los modelos base clasifican de forma errónea, útil para curar conjuntos de datos antes de entrenar.
+- Planificación semántica para avatares 3D en movilidad: con una huella Q4 de ~2,5 GB, el modelo puede ejecutarse en dispositivo y alimentar un avatar con generación de movimiento de 36,5 ms en cuatro pasos.
+- Evaluación comparativa de robustez lingüística: sirve como referencia interna para medir si los ajustes posteriores mantienen el comportamiento en dos redacciones distintas de la misma frase (original y hablada).
+- Prototizado de evaluaciones humanas: el modelo acompaña al canal de evaluación con intérpretes certificados en opendeaf.ai/eval, y su salida estructurada facilita el etiquetado por parte de firmantes nativos de Hong Kong.
 
 ## Benchmarks y rendimiento
+Los resultados proceden del model-index declarado por el autor. Todas las métricas están marcadas con `verified: false`, es decir, no verificadas de forma independiente.
 
-Resultados declarados por el autor (no verificados, `verified: false` en el model-index):
+Tabla de resultados declarados en el model-index:
 
-| Modelo | Cant. Status Orig /360 | Cant. Status Cant /360 | Cant. Status Both /360 | 60-Lang Status /360 (`NOT_YET`) | Natural /178 | Spoken F1 (107) | Directed-Event F1 (833) |
+| Tarea | Conjunto de datos | Métrica | Valor |
+|---|---|---|---|
+| Clasificación de estado gramatical en cantonés (6 vías) | OpenDeaf Frozen Zero-Overlap Cantonese Status (360 x 2) | Exactitud, original /360 | 0,9861 |
+| Clasificación de estado gramatical en cantonés (6 vías) | OpenDeaf Frozen Zero-Overlap Cantonese Status (360 x 2) | Exactitud, hablado /360 | 0,9806 |
+| Clasificación de estado gramatical en cantonés (6 vías) | OpenDeaf Frozen Zero-Overlap Cantonese Status (360 x 2) | Exactitud, ambas redacciones /360 | 0,9694 |
+| Estado gramatical en 60 lenguas | OpenDeaf 60-Language Status Probe (360) | Exactitud /360 | 0,9083 |
+| Extracción de eventos dirigidos | OpenDeaf Directed-Event Benchmark (833) | F1 estricta | 0,7906 |
+
+Tabla comparativa publicada en la model card (cribado sin solapamiento):
+
+| Modelo | Polaridad cant. orig /360 | Polaridad cant. hablado /360 | Polaridad cant. ambas /360 | Estado 60 lenguas /360 (NOT_YET) | Natural /178 | F1 hablado (107) | F1 evento dirigido (833) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Qwen3-4B (base) | 308 | 284 | 260 | 310 (57) | 148 | 0,0000 | — |
 | Qwen3.5-4B (base) | 323 | 327 | 291 | 275 (15) | 161 | 0,0000 | — |
-| OpenDeaf1-4B v1 (SFT balanceado) | 357 | 356 | 353 | 327 (56) | 162 | 0,7356 (1 falso positivo) | 0,7634 (698/833) |
-| OpenDeaf1-4B v2 (destilado 35B, promovido) | 355 | 353 | 349 | 327 (54) | 162 | 0,7436 (92/107, 0 falsos positivos) | 0,7906 (720/833, 4 pares erróneos) |
+| OpenDeaf1-4B v1 (SFT balanceado) | 357 | 356 | 353 | 327 (56) | 162 | 0,7356 | 0,7634 (698/833) |
+| OpenDeaf1-4B v2 (35B destilado, promocionado) | 355 | 353 | 349 | 327 (54) | 162 | 0,7436 (92/107) | 0,7906 (720/833) |
 
-Métricas del model-index oficial:
+Ablación de entrenamiento reportada por el autor:
 
-| Tarea | Dataset | Métrica | Valor |
-|---|---|---|---:|
-| Clasificación de texto (estado gramatical cantonés 6 vías) | OpenDeaf Frozen Zero-Overlap Cantonese Status (360 x 2) | Accuracy Orig /360 | 0,9861 |
-| Clasificación de texto (estado gramatical cantonés 6 vías) | OpenDeaf Frozen Zero-Overlap Cantonese Status (360 x 2) | Accuracy Cant /360 | 0,9806 |
-| Clasificación de texto (estado gramatical cantonés 6 vías) | OpenDeaf Frozen Zero-Overlap Cantonese Status (360 x 2) | Accuracy Both Wordings /360 | 0,9694 |
-| Clasificación de texto (estado gramatical 60 idiomas) | OpenDeaf 60-Language Status Probe (360) | Accuracy /360 | 0,9083 |
-| Extracción estructurada de eventos | OpenDeaf Directed-Event Benchmark (833) | Strict Event F1 | 0,7906 |
-
-Ablación negativa documentada (SFT balanceado frente a mezclar 744 contrafactuales en SFT):
-
-| Estrategia (backbone 4B) | Spoken F1 (107) | Directed-Event F1 (833) | Errores de frase vacía | 60-Lang Status /360 |
+| Estrategia (backbone 4B) | F1 hablado (107) | F1 evento dirigido (833) | Errores en frases vacías | Estado 60 lenguas /360 |
 |---|---:|---:|---:|---:|
-| SFT balanceado solo (OpenDeaf1-4B, publicado) | 0,7356 | 0,7634 | 49 | 327 |
-| Mezclar 744 contrafactuales en SFT (ablación rechazada) | 0,6753 (-0,060) | 0,7429 | 20 (-59%) | 317 (-10) |
+| SFT balanceado solo (versión distribuida) | 0,7356 | 0,7634 | 49 | 327 |
+| Mezcla directa de 744 contraejemplos en el SFT (rechazada) | 0,6753 (-0,060) | 0,7429 | 20 (-59%) | 317 (-10) |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: ~2,5 GB en cuantización Q4 según la model card; en bfloat16 con Transformers, aproximadamente 8-9 GB (estimación a partir de los 4B parámetros, no declarada por el autor).
-- GPU recomendadas: no se especifican modelos concretos en la información disponible. Por tamaño, cabría en GPU de consumo con 8 GB o más en bfloat16 y en GPU con 4 GB o más en Q4.
-- Cabe en GPU de consumo: sí, en cuantización Q4 sobre tarjetas con ~4 GB o más de VRAM; en bfloat16 requiere tarjetas de 8 GB o más.
-- Opciones de despliegue: Transformers (`AutoModelForCausalLM`, `torch_dtype=torch.bfloat16`, `device_map="auto"`) y SDK propio `opendeaf` (`OpenDeafModel.from_pretrained`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput declarados: 59 ms de ping, 110 ms de TTFT y 36,5 ms para generación de movimiento 3D en 4 pasos (este último corresponde al modelo de movimiento descendente, no al LLM). No se publica throughput en tokens por segundo.
+- Huella de inferencia estimada: aproximadamente 2,5 GB en cuantización Q4, según el autor; en bfloat16 el peso del backbone de 4B ocupa previsiblemente más, pero no hay una cifra oficial publicada.
+- GPU recomendadas: no disponible en la información proporcionada; no hay referencias explícitas a A100, H100 o RTX 4090.
+- Encaje en GPU de consumo: el tamaño Q4 de ~2,5 GB permite, en principio, ejecución en tarjetas de consumo con más de 3-4 GB de VRAM. El autor no confirma modelos concretos.
+- Opciones de despliegue: Flux parcial. El código de ejemplo usa Transformers (`AutoModelForCausalLM`, `bfloat16`, `device_map="auto"`). Hay una SDK propia `opendeaf` que envuelve modelo, modelo de movimiento y VAE. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, ni ficheros GGUF.
+- Latencia y throughput: el autor reporta 59 ms de ping, 110 ms de tiempo hasta el primer token y 36,5 ms de generación de movimiento 3D en cuatro pasos. No hay datos de throughput en tokens por segundo ni de latencia en GPU de consumo.
+- Comportamiento multilingüe: no hay información sobre si la cuantización Q4 degrada las métricas de estado gramatical.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenDeaf1-4B | 4B | no disponible | Cant. Both 349/360; 60-Lang 327/360; Event F1 0,7906 | Apache-2.0 | Hugging Face (OpenDeaf/OpenDeaf1-4B) |
-| Qwen3.5-4B (base) | 4B | no disponible | Cant. Both 291/360; 60-Lang 275/360 (`NOT_YET` 15/60); Spoken F1 0,0000 | Apache-2.0 | Hugging Face (Qwen/Qwen3.5-4B) |
-| Qwen3-4B (base) | 4B | no disponible | Cant. Both 260/360; 60-Lang 310/360 (`NOT_YET` 57/60); Spoken F1 0,0000 | Apache-2.0 | Hugging Face (Qwen/Qwen3-4B) |
+| OpenDeaf1-4B (v2) | 4B (base Qwen3.5-4B) | No disponible | F1 hablado 0,7436; F1 evento 0,7906; estado 60 lenguas 327/360; cant. orig 355/360 | Apache-2.0 | Hugging Face, transformers y SDK opendeaf |
+| Qwen3.5-4B (base) | 4B | No disponible | Cant. orig 323/360; cant. ambas 291/360; NOT_YET 15/60; F1 hablado 0,0000 | Apache-2.0 (modelo base) | Ampliamente disponible en Hugging Face |
+| Qwen3-4B (base) | 4B | No disponible | Cant. orig 308/360; cant. ambas 260/360; NOT_YET 57/60 | Apache-2.0 (modelo base) | Ampliamente disponible en Hugging Face |
+| Alternativas de traducción a lengua de signos (p. ej. modelos de visión-a-signo) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a los backbones evaluados en la model card; no se dispone de datos de otros modelos de traducción a lengua de signos para comparar.
+La comparativa se limita a la familia Qwen porque el autor no cita modelos comparables de traducción textual a lengua de signos por nombre ni por métrica.
 
 ## Limitaciones y advertencias
-
-- Validación humana pendiente: la model card declara explícitamente `"human_or_deaf_validation": false`. Las métricas automáticas están selladas, pero la evaluación formal con signantes nativos sordos de Hong Kong e intérpretes certificados de HKSL está abierta y no completada.
-- Métricas no verificadas: todos los resultados del model-index tienen `verified: false`; proceden del propio autor.
-- Riesgo de alucinación en generación libre: el modelo está adaptado para clasificación y extracción estructurada; su uso como generador de texto abierto no está evaluado en la información disponible.
-- Limitación idiomática: el entrenamiento y las evaluaciones se centran en cantonés, chino e inglés; el rendimiento en otros idiomas de la sonda de 60 solo se mide en clasificación de estado gramatical, no en generación.
-- Dependencia del pipeline: el modelo está diseñado como componente de una cadena (Motion-32M-Fast, VAE-10M, formato `.od3m`); su uso aislado como LLM general no está validado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el backbone Qwen/Qwen3.5-4B también es Apache-2.0 según la model card; conviene revisar los términos del modelo base y del SDK `opendeaf`.
-- Advertencia de producción: la latencia declarada (59 ms ping, 110 ms TTFT) corresponde a un entorno de referencia no detallado; no se especifican el hardware ni las condiciones de medición.
-- La model card menciona un "mapa de reproducibilidad interno" que aparece truncado en la información disponible; no se puede verificar la reproducibilidad completa del entrenamiento.
+- Validación humana explícitamente ausente: la model card declara `"human_or_deaf_validation": false`. Las métricas son automáticas y están marcadas como no verificadas (`verified: false`). La evaluación formal con firmantes nativos de Hong Kong e intérpretes certificados de HKSL está abierta en opendeaf.ai/eval.
+- Sesgos conocidos: no se documentan análisis de sesgo demográfico, regional o de género. Cualquier uso en un contexto de accesibilidad debe considerarse experimental mientras no exista revisión por la comunidad sorda usuaria.
+- Riesgo de alucinación en generación de texto libre: el modelo está ajustado para clasificación y extracción estructurada, por lo que no hay métricas de fidelidad en generación abierta; la F1 de evento de 0,7906 implica que en torno a un 13,6% de los 833 casos no se resuelven correctamente.
+- Fallos residuales identificados por el autor: en la versión v2 persisten 4 pares de rol incorrectos en 720 aciertos; en la versión v1 había una afirmación falsa sobre 107 casos hablados.
+- Longitud de contexto no publicada: no se puede garantizar el rendimiento más allá de frases cortas; la sonda y los benchmarks usan conjuntos de frases individuales.
+- Dependencia del pipeline: el modelo solo tiene sentido en combinación con OpenDeaf1-Motion-32M-Fast y OpenDeaf1-VAE-10M; un usuario que no tenga estos componentes obtiene un clasificador de estado gramatical multilingüe, no un traductor a lengua de signos.
+- Cobertura lingüística: la especialización es en cantonés y HKSL; el chino mandarín, el inglés y las otras 57 lenguas de la sonda solo se evalúan en la tarea de estado gramatical.
+- Licencia: Apache-2.0 permite uso comercial y redistribución bajo las condiciones de la licencia, incluida la conservación del aviso de copyright y del fichero de licencia. El modelo base Qwen/Qwen3.5-4B tiene también Apache-2.0.
+- Madurez: 0 descargas y 0 likes en el momento de la consulta; el repositorio se creó el 19 de diciembre de 2026 y se actualizó el 20 de diciembre de 2026. No hay historial de estabilidad en producción.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/OpenDeaf/OpenDeaf1-4B
+- Modelo en Hugging Face: https://huggingface.co/OpenDeaf/OpenDeaf1-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo de movimiento relacionado: https://huggingface.co/OpenDeaf/OpenDeaf1-Motion-32M-Fast
-- Evaluación abierta con signantes e intérpretes: https://opendeaf.ai/eval/
+- Modelo de movimiento: https://huggingface.co/OpenDeaf/OpenDeaf1-Motion-32M-Fast
+- Modelo VAE: https://huggingface.co/OpenDeaf/OpenDeaf1-VAE-10M
+- Portal de evaluación humana: https://opendeaf.ai/eval/
+- Repositorio de código, paper y demo: no disponible en la información proporcionada.

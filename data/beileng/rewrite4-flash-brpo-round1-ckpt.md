@@ -2,86 +2,96 @@
 
 ## Resumen
 
-rewrite4-flash-brpo-round1-ckpt es un checkpoint intermedio de ajuste fino mediante aprendizaje por refuerzo (RL) publicado por el usuario beileng sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token. El checkpoint corresponde a la ronda 1 de una etapa de RL online denominada BRPO (Group-Symmetric Pairwise / Swiss-Tournament Policy Optimization), guiada por un modelo de recompensa generativo (GRM) llamado beileng/rewrite-grm-logic1-fp8.
+rewrite4-flash-brpo-round1-ckpt es un repositorio de puntos de control intermedios (checkpoints) de LoRA incremental generados durante la fase de aprendizaje por refuerzo en linea (Stage 2) del proyecto rewrite4-flash, desarrollado por el usuario beileng. No es un modelo listo para desplegar, sino un archivo de 35 checkpoints (`wave_000` a `wave_034`) que documentan la evolucion del entrenamiento con BRPO y DivPO por umbrales, junto con metricas por ronda, trayectorias on-policy en forma de token IDs y evaluaciones canario con un banco fijo de preguntas.
 
-El repositorio no contiene un modelo completo, sino adaptadores LoRA incrementales organizados por "waves" (wave_000, wave_XXX) apilados sobre el backbone congelado Qwen/Qwen4-35B-A3B y sobre un adaptador SFT previo (beileng/rewrite4-flash-early-lora). Incluye pesos LoRA para 250 modulos lineales, de atencion y de MLP compartido, ademas de LoRA especificos para el down_proj de los expertos enrutados del MoE en 40 capas guardados en float32.
+El modelo subyacente es `Qwen/Qwen4-35B-A3B`, un modelo MoE de 35.000 millones de parametros totales del que se activan aproximadamente 3.000 millones (segun la nomenclatura A3B), sobre el que se aplica primero un SFT congelado (`beileng/rewrite4-flash-early-lora`) y despues estas LoRAs incrementales de refuerzo. El proposito declarado del proyecto rewrite es explorar los limites practicos de los modelos locales en tareas de escritura. El repositorio es relevante para investigadores que quieran reproducir la curva de entrenamiento, comparar el comportamiento entre fases (por ejemplo, `wave_014` como fin de Phase 1, `wave_029` como mejor nodo global) o continuar el ajuste desde un nodo concreto.
 
-Su relevancia es fundamentalmente de investigacion: documenta de forma granular el proceso de entrenamiento RL (curvas, metricas de torneo, rollouts on-policy y evaluaciones canary), lo que lo convierte en material util para estudiar optimizacion de politicas con recompensas generativas, pero no en un modelo listo para produccion. No se dispone de licencia, idiomas declarados ni resultados de benchmarks publicados.
+El repositorio ocupa 33,9 GB, no tiene descargas ni likes en el momento de la consulta, se publico el 16 de diciembre de 2026 y se actualizo el 20 de diciembre de 2026. La licencia declarada es Apache 2.0 y el unico idioma indicado en la model card es chino (zh).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con adaptadores LoRA PEFT |
-| Parametros totales | 35B (modelo base); adaptador LoRA incremental (tamano de repo 24,2 GB) |
-| Parametros activos | ~3B (A3B, segun denominacion del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos LoRA en safetensors; expertos down_proj en float32) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (PEFT: adapter_model.safetensors, experts_down_lora.safetensors) |
+| Arquitectura | MoE basada en transformer (Qwen4-35B-A3B) con 40 capas y 256 expertos enrutados; adaptadores LoRA sobre atencion, MLP compartido y `down_proj` de expertos |
+| Parametros totales | 35.000 millones en el modelo base (A3B); parametros del adaptador LoRA no disponibles |
+| Parametros activos | Aproximadamente 3.000 millones (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | El repositorio contiene checkpoints en PEFT/safetensors (el LoRA de expertos en FP32). El autor ofrece versiones cuantizadas en el repositorio de despliegue: NVFP4, GGUF Q4_K_M y GGUF Q3_K_M |
+| Idiomas soportados | Chino (zh), segun la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PEFT/safetensors (`adapter_model.safetensors` y `experts_down_lora.safetensors`), mas ficheros auxiliares `train_meta.json`, `training_curve.jsonl`, `wave_XXX_rollouts.pt` y evaluaciones canario |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parametros totales y ~3B activos. Sobre el se aplica un esquema PEFT con dos componentes: LoRA en 250 modulos lineales, de atencion y de MLP compartido (adapter_model.safetensors), y LoRA especificos en el down_proj de los expertos enrutados en 40 capas, guardados en float32 (experts_down_lora.safetensors). El adaptador se apila sobre un SFT congelado previo (beileng/rewrite4-flash-early-lora).
+El modelo base `Qwen/Qwen4-35B-A3B` es un transformer de mezcla de expertos (MoE) con 40 capas y 256 expertos enrutados por capa. Sobre el se aplica, en dos pasos, un esquema de adaptacion con LoRA: primero el checkpoint SFT congelado `beileng/rewrite4-flash-early-lora` (que produce el peso conocido como v18), y despues el LoRA incremental del `wave_XXX` correspondiente. Cada directorio de wave contiene el adaptador PEFT del backbone (`adapter_model.safetensors`, 250 modulos de atencion y MLP compartido), un LoRA 3D para los expertos enrutados (`experts_down_lora.safetensors`, 40 capas x 256 expertos sobre `down_proj`, guardado en FP32) y metadatos de entrenamiento (`train_meta.json`) con gradiente de politica, tasa de clipping, ancla KL y normal de gradiente. La fusion se hace aplicando `W_down += scaling * bmm(down_lora_B, down_lora_A)`, con el factor de escala indicado en la configuracion de cada directorio.
 
-El entrenamiento corresponde a la etapa 2 online de BRPO (Group-Symmetric Pairwise / Swiss-Tournament Policy Optimization), una variante de optimizacion de politica basada en torneos por pares con simetria de grupo, guiada por el GRM beileng/rewrite-grm-logic1-fp8. El repositorio registra por paso el gradiente de politica, la fraccion de clipping, el anclaje KL y la norma de gradiente (train_meta.json), ademas de curvas acumuladas (metrics/training_curve.jsonl), metricas de recompensa de torneo, JEV y solapamiento por wave, rollouts on-policy tokenizados con ventajas de grupo (rollouts/wave_XXX_rollouts.pt) y evaluaciones canary fijas de 16 x 8 prompts emparejados. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni el detalle del proceso de RLHF/DPO.
+El entrenamiento de esta fase es aprendizaje por refuerzo en linea (on-policy) del tipo BRPO, guiado por un modelo juez externo (`beileng/rewrite-grm-logic1-fp8`) y combinado con DivPO por umbral de agrupado. El repositorio guarda 35 checkpoints incrementales (`wave_000` a `wave_034`), metricas por ronda (recompensa de torneo, puntuacion JEV, estadisticas de coincidencia), archivos de rollouts on-policy de los waves 15 a 34 en forma de token IDs con sus ventajas por grupo, y evaluaciones canario de tipo `16 x 8` sobre un banco fijo en los nodos clave `wave_014`, `wave_019`, `wave_023`, `wave_024`, `wave_029` y `wave_034`. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hay RLHF/DPO adicional fuera del esquema BRPO descrito.
 
 ## Capacidades
 
-- Generacion de texto y reescritura (el nombre "rewrite4" sugiere una tarea orientada a reescritura, aunque no se documenta explicitamente).
-- Razonamiento y optimizacion de politica mediante RL con recompensa generativa (GRM).
-- Capacidades heredadas del modelo base Qwen4-35B-A3B (no detalladas en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion y reescritura de texto en chino, orientada a tareas de escritura (rewrite).
+- Ajuste de estilo y calidad mediante el modelo juez GRM y la recompensa de torneo de BRPO.
+- Razonamiento por fases: la model card identifica terminaciones de Phase 1 (`wave_014`), Phase 2 (`wave_024`) y Phase 3 (`wave_034`), y un nodo optimo combinado en `wave_029`.
+- Reproducibilidad del entrenamiento: el repositorio incluye trayectorias on-policy en token IDs, ventajas por grupo y curvas completas de metricas.
+- Trazabilidad de entrenamiento: cada checkpoint incluye `train_meta.json` con gradiente de politica, tasa de clipping, KL ancla y normal de gradiente.
+- Capacidad de evaluacion: evaluaciones canario `16 x 8` con banco fijo en varios nodos.
+- Soporte de tool calling, vision, audio, agentes o razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades multilingues distintas del chino: no disponibles; la model card solo declara `zh`.
 
 ## Casos de uso
 
-- Investigacion en RL con recompensas generativas: el repositorio permite reproducir y analizar el entrenamiento BRPO paso a paso gracias a los logs de gradiente, clipping, KL y norma de gradiente en train_meta.json.
-- Estudio de optimizacion de politica con torneos por pares: las metricas de recompensa de torneo, JEV y solapamiento por wave permiten evaluar la dinamica de la politica a lo largo del entrenamiento.
-- Analisis de rollouts on-policy: los archivos rollouts/wave_XXX_rollouts.pt con IDs de token y ventajas de grupo sirven para depurar el sesgo de la politica y el calculo de ventajas.
-- Evaluacion canary reproducible: las evaluaciones fijas de 16 x 8 prompts emparejados permiten detectar regresiones o deriva de la politica entre waves.
-- Desarrollo de tecnicas de LoRA para MoE: el esquema de LoRA separado para expertos enrutados (down_proj en float32) es un ejemplo practico de ajuste eficiente de modelos MoE.
-- Base para experimentos de reescritura de texto: si el objetivo del proyecto es la reescritura, el checkpoint puede servir como punto de partida para continuar el RL o para evaluar el efecto de BRPO frente al SFT previo.
+- Investigacion sobre entrenamiento por refuerzo: reproducir la curva completa de BRPO/DivPO a partir de los checkpoints y los archivos `training_curve.jsonl` y `wave_XXX_metrics.json` para comparar la dinamica de recompensa entre waves.
+- Seleccion de checkpoint para despliegue: evaluar nodos intermedios como `wave_014`, `wave_024`, `wave_029` o `wave_034` mediante las evaluaciones canario para elegir el mejor antes de usar los modelos cuantizados del repositorio de despliegue.
+- Continuacion del ajuste: partir de un wave concreto y reanudar el RL en linea con el juez `beileng/rewrite-grm-logic1-fp8` y el mismo esquema BRPO.
+- Estudio del efecto del juez GRM: sustituir o ajustar el modelo juez y medir el impacto en la recompensa de torneo y la puntuacion JEV usando los mismos puntos de control.
+- Revision de tecnicas de divergencia controlada: comparar el efecto de DivPO por umbral frente a BRPO clasico sobre los rollouts archivados de los waves 15 a 34.
+- Auditoria de reproducibilidad: verificar que el proceso de fusion LoRA (`W_down += scaling * bmm(B, A)` con escala 2.0 para el SFT) y la congelacion de `rewrite4-flash-early-lora` producen el peso v18 esperado.
+- Analisis cualitativo de escritura en chino: extraer muestras del banco canario para comparar calidad de reescritura entre waves.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye metricas internas de entrenamiento (recompensa de torneo, JEV, solapamiento, evaluaciones canary), pero no resultados estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo menciona metricas internas del proceso de RL (recompensa de torneo, puntuacion JEV y estadisticas de coincidencia) y evaluaciones canario `16 x 8` en los nodos clave, sin proporcionar los valores numericos concretos en la informacion suministrada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; al tratarse de un adaptador LoRA sobre Qwen4-35B-A3B, los requisitos son los del modelo base. Con ~3B parametros activos, la inferencia en precision completa requiere del orden de 70 GB de VRAM (35B x 2 bytes), y en cuantizacion de 4 bits aproximadamente 20-25 GB.
-- GPU recomendadas: A100 80GB o H100 para precision completa; RTX 4090 (24 GB) solo viable con cuantizacion agresiva del modelo base.
-- Cabe en GPU de consumo: posible con cuantizacion de 4 bits en GPUs de 24 GB o superiores, sujeto a confirmacion con el modelo base.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI para el modelo base; la carga de los adaptadores LoRA PEFT requiere soporte de PEFT o de adaptadores LoRA en el servidor de inferencia (no documentado en la informacion disponible).
+- El modelo base `Qwen/Qwen4-35B-A3B` necesita una estimacion de VRAM no disponible en la informacion proporcionada; a 35.000 millones de parametros totales en BF16 supondria del orden de 70 GB solo en pesos, por lo que el despliegue en consumer GPU requiere cuantizacion.
+- El repositorio de checkpoints ocupa 33,9 GB, pero no es directamente inferible: hay que fusionar secuencialmente el SFT y el LoRA del wave sobre el modelo base antes de inferir.
+- Versiones cuantizadas disponibles segun el autor: NVFP4 (`rewrite4-flash-in-brpo-nvfp4`), GGUF Q4_K_M (`rewrite4-flash-in-brpo-q4km`) y GGUF Q3_K_M (`rewrite4-flash-in-brpo-q3km`), pensadas para despliegue directo.
+- GPU recomendadas: no disponibles de forma explicita; por el uso de NVFP4, es plausible que la version cuantizada requiera GPUs con soporte FP4, aunque el dato no esta en la informacion proporcionada.
+- Opciones de despliegue: el LoRA de expertos se guarda en FP32 y requiere fusion manual; las versiones cuantizadas GGUF sugieren compatibilidad con llama.cpp, aunque el motor concreto no se detalla.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rewrite4-flash-brpo-round1-ckpt | 35B totales / ~3B activos (base) + LoRA | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos | no disponible | no disponible | no disponible | Hugging Face |
-| beileng/rewrite4-flash-early-lora | LoRA sobre Qwen4-35B-A3B | no disponible | no disponible | no disponible | Hugging Face |
+| Aspecto | rewrite4-flash-brpo-round1-ckpt | Qwen4-35B-A3B (base) | rewrite4-flash-early-lora (SFT) | rewrite4-flash-in-brpo-nvfp4 / q4km (despliegue) |
+|---|---|---|---|---|
+| Tipo | Checkpoints incrementales LoRA de RL | Modelo base MoE | Checkpoint SFT congelado | Modelos cuantizados listos para desplegar |
+| Parametros | 35B totales (A3B) en el base; LoRA no disponible | 35B totales, ~3B activos | LoRA sobre el mismo base | Mismo base en NVFP4 / GGUF |
+| Contexto | No disponible | No disponible | No disponible | No disponible |
+| Proposito | Reproduccion y analisis del RL | Modelo generativo general | Escritura/reescritura en chino | Inferencia directa |
+| Licencia | Apache 2.0 | No disponible en la fuente | No disponible en la fuente | No disponible en la fuente |
+| Disponibilidad | Repositorio publico, 33,9 GB | Repositorio publico Qwen | Repositorio publico | Repositorio publico |
 
-No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria; la comparativa se limita a la relacion con el modelo base y el adaptador SFT previo del mismo autor.
+No se han encontrado modelos comparables de terceros en la informacion proporcionada con datos suficientes para una comparativa tecnica real; la comparativa anterior se limita a componentes del propio proyecto rewrite4-flash.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser un checkpoint de RL sobre un modelo base, hereda los sesgos del mismo, no documentados.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia para uso comercial: la licencia no esta declarada, por lo que no puede asumirse uso comercial sin verificacion adicional.
-- Es un checkpoint intermedio de entrenamiento (ronda 1), no una version final; su calidad y estabilidad no estan garantizadas.
-- Requiere combinar el adaptador con el modelo base Qwen/Qwen4-35B-A3B y el adaptador SFT previo; no es un modelo autonomo.
-- El repositorio pesa 24,2 GB e incluye rollouts y metricas de entrenamiento, no solo pesos.
-- No hay descargas ni likes registrados, lo que sugiere un uso muy limitado o experimental.
+- Es un repositorio de checkpoints de investigacion, no un modelo listo para produccion: la propia model card recomienda usar los modelos cuantizados del repositorio de despliegue.
+- Requiere fusion manual en dos pasos (SFT y LoRA incremental) sobre `Qwen/Qwen4-35B-A3B`; usar un `wave_XXX` sin aplicar el SFT previo produce pesos incorrectos.
+- Idioma declarado unicamente chino; el comportamiento en castellano u otros idiomas no esta documentado.
+- Uso declarado solo para investigacion; la model card pide no emplearlo para generacion ilegal o inapropiada.
+- Riesgo de alucinacion y sesgos: no hay advertencias explicitas ni evaluaciones publicadas en la informacion suministrada.
+- Repositorio sin descargas ni likes en el momento de la consulta; pueden existir diferencias de comportamiento entre waves no documentadas.
+- La informacion del fichero de merge indica un escalado de 2.0 para el SFT y "segun configuracion" para el LoRA incremental; un escalado incorrecto produce degradaciones silenciosas.
+- No se ofrecen datos de latencia, throughput, contexto maximo ni evaluacion de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/beileng/rewrite4-flash-brpo-round1-ckpt
+- Repositorio Hugging Face: https://huggingface.co/beileng/rewrite4-flash-brpo-round1-ckpt
+- Coleccion de checkpoints intermedios de rewrite4-flash (recomendado para despliegue): https://huggingface.co/collections/beileng/rewrite4-flashbrpo-6b266c8c240dc30859539fbe
+- Modelo juez GRM: https://huggingface.co/beileng/rewrite-grm-logic1-fp8
+- Checkpoint SFT early LoRA: https://huggingface.co/beileng/rewrite4-flash-early-lora
+- Version NVFP4: https://huggingface.co/beileng/rewrite4-flash-in-brpo-nvfp4
+- Version GGUF Q4_K_M: https://huggingface.co/beileng/rewrite4-flash-in-brpo-q4km
+- Version GGUF Q3_K_M: https://huggingface.co/beileng/rewrite4-flash-in-brpo-q3km
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador SFT previo: https://huggingface.co/beileng/rewrite4-flash-early-lora
-- GRM guia: https://huggingface.co/beileng/rewrite-grm-logic1-fp8

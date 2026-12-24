@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Xylolabs/openpilot-Mobilint-ARIES es un paquete de artefactos compilados (`.mxqpack`) para la NPU Mobilint ARIES (MLA100) que contiene 15 checkpoints de redes neuronales de conduccion autonoma y monitorizacion del conductor extraidos del proyecto commaai/openpilot. Cubre 6 modelos de la tarea de conduccion (driving) y 9 de monitorizacion del conductor (dmonitoring), en versiones que van desde `v0.8.2` hasta los modelos recientes Scarab (`2026-12-14`) y Super Leicht 2 (`2026-11-15`).
+openpilot-Mobilint-ARIES es una coleccion de paquetes compilados en formato `.mxqpack` (cuantizacion W8A16O16) de 36 checkpoints procedentes de [commaai/openpilot](https://github.com/commaai/openpilot), empaquetados para ejecutarse en la NPU ARIES MLA100 de Mobilint. La publica Xylolabs (ID `Xylolabs/openpilot-Mobilint-ARIES`) el 20 de diciembre de 2026 y reune 43 paquetes que cubren versiones de openpilot desde `v0.8.2` hasta la version **Scarab** del 14 de diciembre de 2026.
 
-No es un modelo de lenguaje ni un transformer generativo: son redes convolucionales densas y capas lineales cuantizadas en formato W8A16O16 (pesos int8, activaciones int16, salida int16) compiladas con aries-open-compiler para ejecutarse en la NPU MLA100 mediante aries-open-runtime. El 88,7 % al 99,8 % de las MACs del modelo se ejecutan como subgrafos GEMM residentes en la NPU; convoluciones depthwise, activaciones, normalizaciones y operaciones espaciales se ejecutan en la CPU host.
+No se trata de un modelo generativo de lenguaje, sino de un conjunto de redes de vision y politica para conduccion autonoma y monitorizacion del conductor (driver monitoring, DM). El problema que resuelve es la ejecucion en tiempo real de dichos modelos sobre hardware de borde, delegando las capas densas (convoluciones y lineales, entre el 88,7 % y el 99,8 % de los MACs) en la NPU MLA100 y dejando el resto de operadores en CPU del host.
 
-Es relevante porque demuestra un flujo completo de despliegue de modelos de conduccion autonoma en hardware de borde con NPU dedicada, con metricas de fidelidad numerica (coseno frente a ONNX Runtime FP32) y de rendimiento (FPS, latencia NPU/host) publicadas para cada checkpoint.
+Su relevancia actual radica en que ofrece artefactos ya compilados para el stack `aries-open-compiler` (commits `15c10f6`/`292988b`/`5c629f6`) y `aries-open-runtime` (`4497e29`), con metricas de latencia y similitud coseno frente a ONNX Runtime FP32 sobre 30 fotogramas reales de un Kia EV6, lo que permite evaluar el despliegue sin recompilar el pipeline. El tamaño total del repositorio es de 1,6 GB y la licencia del empaquetado es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes convolucionales densas y capas lineales (checkpoints de openpilot: vision, policy y monitorizacion del conductor); no es un transformer |
-| Parametros totales | no disponible (no se detalla por checkpoint) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; modelos de vision/percepcion) |
-| Tipos de cuantizacion | W8A16O16 (pesos int8, activaciones int16, salida int16) |
-| Idiomas soportados | no disponible (no aplica; modelos de vision) |
+| Arquitectura | Redes de vision y politica de openpilot (convoluciones densas y capas lineales sobre NPU MLA100; operadores restantes en CPU del host) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W8A16O16 (int8 en pesos, int16 en activaciones y salidas), formato `.mxqpack` |
+| Idiomas soportados | no disponibles (los tags incluyen `region:us`) |
 | Licencia | MIT |
-| Formato de pesos | `.mxqpack` (paquete compilado para NPU MLA100); pesos originales en ONNX/checkpoints de openpilot |
-| Tamano del repo | 0,5 GB |
-| Libreria | mobilint (aries-open-runtime) |
-| Hardware objetivo | Mobilint ARIES (MLA100 NPU) |
+| Formato de pesos | `.mxqpack` (paquetes compilados con `aries-open-compiler` para `aries-open-runtime`) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos incluidos son los checkpoints oficiales de commaai/openpilot para conduccion y monitorizacion del conductor. La arquitectura de openpilot combina redes de vision (procesamiento de camara) con redes de politica (policy) que producen las salidas de control, y modelos de dmonitoring que estiman el estado del conductor a partir de la camara interior. No son modelos de lenguaje: no hay tokens, contexto ni decodificacion autoregresiva.
+Los artefactos contenidos en el repositorio corresponden a los modelos originales de commaai/openpilot, que combinan redes de vision para interpretacion de la escena y redes de politica para la trayectoria longitudinal y lateral, mas redes especificas de monitorizacion del conductor. Segun la model card, las convoluciones densas y las capas lineales representan entre el 88,7 % y el 99,8 % de las MACs y se ejecutan en la NPU MLA100; el resto de operadores se ejecutan en la CPU del host y consumen la mayor parte del tiempo por fotograma. No se documenta en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento, ni si hubo RLHF o DPO, dado que la model card no describe el procedimiento de entrenamiento de los checkpoints originales.
 
-El entrenamiento y la composicion del dataset corresponden al proyecto upstream commaai/openpilot y no se detallan en la model card. La innovacion tecnica de este paquete es la compilacion: aries-open-compiler (`5c629f6`) transforma los grafos ONNX en subgrafos GEMM residentes en la NPU MLA100 en precision W8A16O16, dejando en CPU host las operaciones no soportadas (depthwise conv, activaciones, normalizaciones y ops espaciales). Se reporta que entre el 88,7 % y el 99,8 % de las MACs se ejecutan en la NPU, y se valida la fidelidad numerica con la similitud coseno frente a ONNX Runtime FP32.
+La innovacion tecnica principal es el propio flujo de compilacion y empaquetado: el compilador `aries-open-compiler` transforma los modelos a `.mxqpack` con cuantizacion W8A16O16 y el runtime `aries-open-runtime` los ejecuta sobre el dispositivo `/dev/aries0`. La validacion se realiza comparando contra ONNX Runtime FP32 sobre 30 fotogramas reales de un Kia EV6, con similitud coseno por encima de 0,9973 en todos los casos publicados. La model card advierte que los ficheros de conduccion de Springbock y Scarab son identicos, ya que comma renombro el modelo.
 
 ## Capacidades
 
-- Percepcion visual para conduccion autonoma: los modelos de driving procesan imagenes de camara para estimar la escena y alimentar la politica de control.
-- Prediccion de politica de conduccion: el checkpoint `cd210 Policy` genera salidas de control a muy alta frecuencia (355,91 FPS).
-- Monitorizacion del conductor (dmonitoring): 9 checkpoints que estiman el estado del conductor a partir de la camara interior.
-- Ejecucion en NPU de borde: inferencia int8/int16 de baja potencia (11,9-17,0 W medidos) sobre MLA100.
-- Compatibilidad con el runtime aries-open-runtime y el empaquetado `.mxqpack` con `aries-rt pack-onnx`.
-- No soporta generacion de texto, tool calling, agentes, razonamiento simbolico ni capacidades multilingues: no es un modelo de lenguaje.
+- Interpretacion de escena para conduccion autonoma: redes de vision (por ejemplo Filet o Fish Vision, North Dakota) que procesan fotogramas de camara y producen la salida de percepcion.
+- Politica de trayectoria: redes como Steam Powered Policy (`v0.10.0`) orientadas a la salida de control, con 410,76 FPS y un 99,7 % de MACs ejecutadas en la NPU.
+- Monitorizacion del conductor (DM): modelos como Super Leicht 2 (`v1.0`) y `v0.8.2`, orientados a estado del conductor.
+- Ejecucion en tiempo real sobre NPU de borde MLA100 con cuantizacion int8/W8A16O16.
+- Compatibilidad con el runtime `aries-open-runtime` y la CLI `aries-rt` para lanzar inferencia sobre `/dev/aries0`.
+- Cobertura de versiones: 36 checkpoints, 43 paquetes, desde `v0.8.2` hasta Scarab (`2026-12-14`).
+- No disponible: generacion de texto, razonamiento, tool calling, agentes, capacidades multilingues, vision generativa, audio o modo de razonamiento; no se trata de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Conduccion asistida en vehiculo de borde: desplegar los checkpoints de driving (Scarab, cd210, Falcon Punch, v0.8.2) sobre una NPU MLA100 para ejecutar percepcion y politica en tiempo real con un consumo medido de 11,9-17,0 W, adecuado para plataformas embebidas de automocion.
-- Monitorizacion del conductor en cabina: usar los checkpoints de dmonitoring (Super Leicht 2, v0.8.2) para detectar distraccion o somnolencia a 12-15 FPS sobre hardware de bajo consumo.
-- Prototipado de sistemas openpilot en hardware alternativo: sustituir la inferencia en GPU/CPU por ejecucion en NPU MLA100 manteniendo fidelidad numerica (coseno >= 0,987 en los casos reportados) para validar el pipeline de control.
-- Validacion de compiladores y cuantizacion: emplear los paquetes `.mxqpack` y las metricas de MACs en NPU como referencia para evaluar aries-open-compiler y aries-open-runtime en modelos convolucionales reales.
-- Investigacion en conduccion autonoma de codigo abierto: reproducir los benchmarks de los checkpoints de openpilot en un entorno de laboratorio con NPU dedicada para comparar latencias NPU/host.
-- Integracion en pipelines de CI de modelos de borde: automatizar la compilacion y el empaquetado de checkpoints de openpilot con `aries-rt pack-onnx` y verificar la similitud coseno frente a FP32 como test de regresion.
+- Evaluacion de hardware de borde MLA100 con openpilot: descargar un paquete y lanzarlo con `aries-rt pack-onnx <ruta> --device /dev/aries0 --iters 25` para medir latencia, FPS y similitud frente a ONNX Runtime FP32 antes de integrar el modelo en un prototipo.
+- Despliegue de monitorizacion del conductor en vehiculo: los paquetes de `dmonitoring/` (Super Leicht 2 a 12,99 FPS y 76,92 ms de mediana; `v0.8.2` a 14,46 FPS y 69,13 ms) permiten mantener la supervision de cabina con una precision coseno de 0,9993-1,0000.
+- Prototipado de politica de conduccion en lazo cerrado: Steam Powered Policy, con 2,41 ms de mediana y 410,76 FPS, es adecuada para experimentacion en la que el bloque de politica no debe ser el cuello de botella frente a la percepcion.
+- Estudio comparativo de versiones del stack de openpilot: al incluir desde `v0.8.2` hasta Scarab, permite medir regresiones de latencia y precision entre versiones (por ejemplo, Filet o Fish Vision a 13,82 FPS frente a North Dakota a 12,71 FPS) sin recompilar.
+- Integracion en bancos de pruebas de conduccion autonoma de codigo abierto: el runtime `aries-open-runtime` y los paquetes `mxqpack` simplifican la reproduccion de mediciones sobre fotogramas reales (EV6) como referencia de calidad numerica.
+- Analisis de reparto NPU/CPU: los datos de la model card (por ejemplo, North Dakota con 25,03 ms en NPU y 53,66 ms en operadores de host) permiten dimensionar el trabajo de optimizacion de los operadores residuales en la CPU.
 
 ## Benchmarks y rendimiento
 
-Medidos en Mobilint ARIES (MLA100, aries-open-driver 1.15.0, 45-47 C, 11,9-17,0 W) sobre 12 fotogramas reservados frente a ONNX Runtime FP32:
+Los resultados siguientes los publica la model card y corresponden a la MLA100 con `aries-open-driver` 1.15.0. La similitud coseno se calcula frente a ONNX Runtime FP32 sobre 30 fotogramas reales de un Kia EV6 ejecutados en la tarjeta; FPS se define como 1000 / media en milisegundos.
 
-| Modelo | Tarea | Fichero | FPS | Med (ms) | NPU / Host (ms) | NPU MACs | Coseno |
+| Modelo | Tarea | Fichero | FPS | Mediana (ms) | Llamada NPU / ops host (ms) | MACs en NPU | Coseno EV6 |
 |---|---|---|---:|---:|---:|---:|---:|
-| Scarab (2026-12-14) | Driving | W8A16 | 7,97 | 124,71 | 25,73 / 99,74 | 95,5 % | 0,999606 |
-| cd210 Vision (v0.9.8) | Driving | W8A16 | 9,15 | 109,20 | 23,29 / 85,98 | 94,7 % | 0,987236 |
-| cd210 Policy (v0.9.8) | Driving | W8A16 | 355,91 | 2,80 | 1,48 / 1,32 | 99,8 % | 0,999259 |
-| Falcon Punch (v0.8.16) | Driving | W8A16 | 6,72 | 148,41 | 73,66 / 75,19 | 91,7 % | 0,999758 |
-| Super Leicht 2 | DM | W8A16 | 12,21 | 81,36 | 40,69 / 41,21 | 97,1 % | 0,996150 |
-| v0.8.2 (d70becde) | DM | W8A16 | 15,45 | 64,65 | 44,90 / 19,81 | 88,7 % | 0,999926 |
+| Scarab (`2026-12-14`) | Conduccion | `driving/scarab/driving_scarab_w8a16.mxqpack` | 7,81 | 128,39 | 26,53 / 101,51 | 95,5 % | 0,9990 |
+| Filet o Fish Vision (`v0.9.8`) | Conduccion | `driving/filet-o-fish/driving_filet-o-fish_vision_w8a16.mxqpack` | 13,82 | 72,27 | 22,39 / 49,96 | 94,6 % | 0,9973 |
+| Steam Powered Policy (`v0.10.0`) | Conduccion | `driving/steam-powered/driving_steam-powered_policy_w8a16.mxqpack` | 410,76 | 2,41 | 1,28 / 1,16 | 99,7 % | 0,9997 |
+| North Dakota (`v0.9.7`) | Conduccion | `driving/north-dakota/driving_north-dakota_w8a16.mxqpack` | 12,71 | 78,54 | 25,03 / 53,66 | 94,9 % | 0,9979 |
+| Super Leicht 2 (`v1.0`) | DM | `dmonitoring/super-leicht-2/dmonitoring_super-leicht-2_w8a16.mxqpack` | 12,99 | 76,92 | 40,09 / 36,89 | 97,1 % | 0,9993 |
+| `v0.8.2` (`d70becde`) | DM | `dmonitoring/v0-8-2-d70becde/dmonitoring_v0-8-2_w8a16.mxqpack` | 14,46 | 69,13 | 46,16 / 23,00 | 88,7 % | 1,0000 |
 
-Segun la model card, los 15 checkpoints completos, las huellas DDR, las puntuaciones PCC y los flags de compilacion estan en `BENCHMARKS.md` del repositorio.
+El resto de paquetes (hasta los 43 totales) y las notas de temporizacion estan en `BENCHMARKS.md` y `MANIFEST` del repositorio.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Mobilint ARIES (MLA100), dispositivo accesible como `/dev/aries0`.
-- Consumo medido en los benchmarks: 11,9-17,0 W, temperatura 45-47 C.
-- Tamano del repositorio completo: 0,5 GB; cada paquete `.mxqpack` es un subconjunto descargable individualmente.
-- No se especifica VRAM ni memoria host requerida por checkpoint en la informacion disponible.
-- Despliegue: mediante `aries-rt` (aries-open-runtime) con el comando `aries-rt pack-onnx <fichero.mxqpack> --device /dev/aries0 --iters 25`; la compilacion se hace con aries-open-compiler.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje). No se dispone de requisitos para GPU consumer.
-- Latencia y throughput: ver tabla de benchmarks (6,72-355,91 FPS segun checkpoint).
+- Acelerador obligatorio para los paquetes `mxqpack`: NPU ARIES MLA100 de Mobilint, accesible como `/dev/aries0`.
+- Repositorio de 1,6 GB en disco; cada paquete se descarga de forma selectiva con `hf download --include`.
+- No se especifican requisitos de VRAM ni de GPU convencionales: la inferencia se ejecuta en la NPU MLA100 mas CPU del host para los operadores no soportados.
+- No se documenta compatibilidad con GPU de consumo, A100, H100 ni RTX 4090; no disponible.
+- Despliegue mediante `aries-open-runtime` (version del driver `aries-open-driver` 1.15.0 en las pruebas) y CLI `aries-rt pack-onnx`; no disponible para vLLM, llama.cpp, Ollama o TGI, ya que no son modelos de lenguaje.
+- Latencia y throughput publicados: desde 410,76 FPS (2,41 ms de mediana) en Steam Powered Policy hasta 7,81 FPS (128,39 ms) en Scarab; en todos los casos, los operadores de host consumen la mayor parte del tiempo por fotograma.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de modelos comparables en la informacion proporcionada. Los checkpoints de openpilot ejecutados en GPU/CPU con ONNX Runtime FP32 se usan como referencia de fidelidad (similitud coseno), pero no se incluyen cifras de rendimiento de esos baselines en la model card.
+No hay modelos comparables documentados en la informacion disponible. Los paquetes aqui publicados corresponden a checkpoints de openpilot en formato `.mxqpack`; no se dispone de resultados de otros runtime o cuantizaciones para realizar la comparativa.
 
-| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| openpilot checkpoints en ONNX Runtime FP32 | no disponible | no aplica | no disponible | MIT | upstream commaai/openpilot |
-| Otros despliegues en NPU de borde | no disponible | no aplica | no disponible | no disponible | no disponible |
+| openpilot-Mobilint-ARIES (Scarab, conduccion) | no disponible | no disponible | 7,81 FPS; coseno 0,9990 frente a ORT FP32 | MIT | Hugging Face (Xylolabs) |
+| openpilot-Mobilint-ARIES (Super Leicht 2, DM) | no disponible | no disponible | 12,99 FPS; coseno 0,9993 | MIT | Hugging Face (Xylolabs) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes ni capacidades multilingues; cualquier uso fuera de vision/percepcion y monitorizacion del conductor no es aplicable.
-- Dependencia total de hardware Mobilint ARIES (MLA100) y del runtime aries-open-runtime: los `.mxqpack` no se ejecutan en GPU ni CPU convencionales sin el stack de Mobilint.
-- La cuantizacion W8A16O16 introduce desviaciones numericas frente a FP32; el coseno minimo reportado es 0,987236 (cd210 Vision), lo que puede afectar a tareas sensibles a la precision.
-- Parte de la carga (hasta el 11,3 % de las MACs en v0.8.2) se ejecuta en CPU host, por lo que el rendimiento depende tambien de la CPU del sistema.
-- Los benchmarks se han medido sobre 12 fotogramas reservados; no se reporta evaluacion a gran escala ni en condiciones de conduccion reales.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Mobilint, Inc.; Mobilint y ARIES son marcas de Mobilint, Inc.
-- Licencia MIT para los modelos upstream (Copyright 2018, Comma.ai, Inc.) y para el empaquetado (Copyright 2026 Jiyong Youn / Xylolabs Inc.); se debe conservar el aviso de copyright y la licencia en usos comerciales.
-- Uso en conduccion real: los modelos de openpilot son de asistencia y no sustituyen la supervision humana; no se ofrecen garantias de seguridad en la model card.
+- No es un modelo de lenguaje: no ofrece generacion de texto, razonamiento, tool calling ni capacidades multilingues.
+- El rendimiento esta ligado al hardware MLA100 y al runtime `aries-open-runtime`; no se ha validado sobre GPU ni sobre otras NPUs.
+- Limitacion de ejecucion: los operadores no soportados por la NPU se ejecutan en CPU del host y dominan el tiempo por fotograma (hasta 101,51 ms de 128,39 ms en Scarab).
+- Sesgos y riesgos de alucinacion no documentados; se trata de modelos de percepcion y control, con riesgo inherente de decisiones erróneas en conduccion.
+- Uso en vehiculo real: los datos de FPS y similitud proceden de 30 fotogramas de un Kia EV6 y de una comparacion numerica, no de pruebas en carretera ni de homologacion.
+- Restriccion de licencia: MIT en el empaquetado y en los modelos de origen de Comma.ai; se debe conservar el aviso de copyright. No se especifican restricciones adicionales de uso comercial.
+- Descargo de marca: proyecto comunitario independiente, no afiliado ni patrocinado por Mobilint, Inc.; ARIES y Mobilint son marcas de Mobilint.
+- Los ficheros de conduccion de Springbock y Scarab son identicos (renombrado por comma), por lo que no deben contarse como versiones distintas.
+- Verbosidad y tamano: 43 paquetes y 1,6 GB; conviene descargar solo los subdirectorios necesarios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/openpilot-Mobilint-ARIES
-- Upstream openpilot: https://github.com/commaai/openpilot
-- aries-open-compiler: https://github.com/XylolabsInc/aries-open-compiler
-- aries-open-runtime: https://github.com/XylolabsInc/aries-open-runtime
-- Repositorio de referencia de cuantizacion (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos: BENCHMARKS.md en el repositorio de Hugging Face
-- Licencia upstream: LICENSE en el repositorio de Hugging Face
+- Modelo de origen: https://github.com/commaai/openpilot
+- Compilador: https://github.com/XylolabsInc/aries-open-compiler
+- Runtime: https://github.com/XylolabsInc/aries-open-runtime
+- Repositorio de compilacion/cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos: `BENCHMARKS.md` en el repositorio de Hugging Face
+- Manifiesto de paquetes: `MANIFEST` en el repositorio de Hugging Face

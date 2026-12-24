@@ -2,96 +2,89 @@
 
 ## Resumen
 
-Gerard-AI-Joke-Fun-Edition (presentado en su model card como Fridge AI Version 1.0.6, "Very Bad Edition") es un modelo conversacional de caracter parodico y humoristico desarrollado por Fendrix-Studio, un equipo declarado como no lucrativo y formado por personas menores de 17 anos en Francia. El propio autor lo describe explicitamente como "a joke AI, made only for fun" y recomienda usar Stera AI para casos serios.
+Gerard-AI-Joke-Fun-Edition (tambien denominado Fridge AI en la model card) es un modelo conversacional de caracter parodico publicado por Fendrix-Studio, un equipo declarado no lucrativo con sede en Francia. Se distribuye en formato GGUF, con un tamano de repositorio de 3,9 GB y un total de 1.543.714.304 parametros en los pesos (aproximadamente 1,5B). Su proposito declarado es humoristico: el autor lo presenta explicitamente como "Fridge AI is a joke AI, made only for fun" y como una IA "as useless as possible".
 
-Con aproximadamente 1.543 millones de parametros en pesos completos (escala 1.5B) y distribuido en formato GGUF cuantizado en Q4, el modelo esta pensado para ejecutarse en equipos de consumo mediante LM Studio u otras herramientas compatibles con GGUF. Su proposito declarado es generar respuestas incorrectas o absurdas de forma deliberada, por lo que no debe considerarse un modelo apto para tareas productivas.
+El modelo se ofrece en cuantizacion Q4 como chatbot pequeno para ejecucion local (por ejemplo en LM Studio), y su model card indica que la aplicacion de escritorio asociada (Gerard AI / Stera AI) esta "coming soon". No hay documentacion tecnica sobre arquitectura, datos de entrenamiento ni longitud de contexto; las etiquetas del Hub lo identifican como `conversational`, `gguf`, `humor`, `parody` y `endpoints_compatible`.
 
-Su relevancia actual es limitada y de naturaleza experimental o de entretenimiento: sirve como ejemplo de publicacion de modelos parodicos en el Hub y como curiosidad dentro de la comunidad, no como una alternativa tecnica a modelos de proposito general.
+Es relevante en la practica unicamente como artefacto de divertimento o como caso curioso de modelo comunitario de ~1,5B en GGUF; no constituye una opcion apropiada para tareas productivas, academicas o de investigacion. El autor remite a otro modelo de su organizacion (Stera AI) para usos serios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 1.543.714.304 (aprox. 1.5B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros totales | 1.543.714.304 (segun metadatos de pesos del Hub) |
+| Parametros activos | no aplica / no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 (segun la model card); no se detallan otras variantes |
+| Tipos de cuantizacion | Q4 (segun la model card) |
 | Idiomas soportados | no disponibles |
 | Licencia | no disponible |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de transformer, atencion, capas, dimensiones de embeddings, etc.). La model card no detalla el proceso de entrenamiento: no se indica el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. Tampoco se documenta ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, arquitectura hibrida, etc.).
+No se ha publicado informacion en el material disponible sobre la arquitectura del modelo (no se especifica transformer, MoE, hibrido ni SSM), el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineamiento como RLHF, DPO o SFT. La unica referencia tecnica concreta es la etiqueta GGUF del Hub y la mencion a cuantizacion Q4 en la model card, coherente con un modelo pequeno de alrededor de 1,5B parametros destinado a inferencia local.
 
-La unica informacion tecnica concreta disponible es el recuento de parametros (1.543.714.304) y el formato de distribucion (GGUF en cuantizacion Q4), lo que sugiere que el modelo se publico principalmente para inferencia local en herramientas como LM Studio. El tamano del repositorio (3.9 GB) es coherente con un modelo de 1.5B en Q4 junto con archivos auxiliares.
+La model card incluye una seccion satirica de "benchmarks" con valores como "12%" en sumas basicas, "Lyon" en geografia o "3%" en escribir codigo que compile, comparado con un ornitorrinco y un estuche escolar. Estos datos son declaradamente ficticios y no deben interpretarse como evaluaciones reales. No se describe ninguna innovacion tecnica.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat, con respuestas deliberadamente incorrectas o absurdas segun la intencion declarada del autor.
-- Capacidad de mantener conversaciones multi-turno en un contexto de chat, aunque no se especifica la ventana de contexto.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta capacidad multilingue especifica; la model card esta redactada en ingles con referencias en frances, pero no se confirma el soporte de idiomas.
-- No se documenta modo de razonamiento (thinking), vision, audio ni otras capacidades especiales.
-- El autor advierte explicitamente que el modelo no debe usarse para trabajo serio, deberes, medicina ni decisiones cotidianas.
+- Generacion de texto en formato conversacional: el tag `conversational` del Hub indica que el modelo esta preparado para dialogar.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere empaquetado compatible con el despliegue de inferencia de Hugging Face.
+- Humor y parodia: sus capacidades declaradas se orientan al contenido comico.
+- Codigo: la propia model card indica que solo "compile" aproximadamente el 3% (dato satirico); no debe considerarse capaz de generar codigo fiable.
+- Matematicas: rendimiento ridiculizado en la model card; no apto para tareas aritmeticas.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agentes o razonamiento multipaso: no disponibles.
+- Capacidades multilingues: no disponibles.
+- Vision, audio o modo pensamiento: no disponibles.
 
 ## Casos de uso
 
-- Entretenimiento y demos de humor: el modelo puede utilizarse en aplicaciones de chat o bots de broma donde se busca generar respuestas absurdas o incorrectas de forma intencionada, aprovechando su naturaleza parodica declarada.
-- Pruebas de interfaz y prototipado de clientes de chat: al ser un GGUF de 1.5B en Q4, sirve para validar integraciones con LM Studio u otros clientes compatibles con GGUF sin consumir recursos significativos.
-- Educacion sobre publicacion de modelos en el Hub: puede emplearse como ejemplo practico de model card parodica, etiquetado con tags como humor y parody, y de distribucion en formato GGUF.
-- Experimentos de evaluacion de robustez de pipelines: util para comprobar como se comportan sistemas de moderacion o filtros ante un modelo que genera respuestas incorrectas de forma deliberada.
-- Demostracion de inferencia local en hardware modesto: su tamano reducido permite mostrar el flujo completo de descarga, carga y ejecucion de un modelo GGUF en un portatil.
-- Pruebas de comparacion cualitativa en articulos o talleres sobre modelos parodicos frente a modelos de proposito general, siempre dejando claro que no es apto para produccion.
+- Pruebas de carga y demostraciones de inferencia local: sirve para verificar instalaciones de LM Studio, llama.cpp o Ollama con un GGUF de ~1,5B y medir tiempos de arranque y consumo de VRAM en hardware modesto. Su licencia no disponible y su naturaleza parodica convierten este uso en el mas razonable.
+- Generacion de respuestas absurdas para entretenimiento: chats de humor, bromas internas o contenido para redes en las que el objetivo es precisamente una respuesta incorrecta o inesperada, tal como anuncia el autor.
+- Ejemplo didactico de cuantizacion GGUF Q4: se puede usar en talleres tecnicos para comparar el peso del repositorio (3,9 GB) frente al peso en parametros y explicar el impacto de la cuantizacion, sin necesidad de un modelo refinado.
+- Evaluaciones de seguridad y enganchabilidad en prompts: al ser un modelo presumiblemente poco alineado, permite ejercicios sobre respuestas incoherentes y el diseno de clasificadores o filtros en pipelines de chat.
+- Integracion en pruebas de extremo a extremo de interfaz conversacional: validar que una app cliente (tipo Stera AI) mantiene el estado de conversacion y renderiza respuestas con modelos pequenos en GGUF.
+- No se recomienda su uso en atencion al cliente, codigo en produccion, medicina, educacion reglada, analisis de documentos ni cualquier escenario donde las respuestas deban ser correctas: la propia model card pide "please do not" usar el modelo para trabajo serio.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla titulada "Totally Real Performance Benchmarks", que el propio autor califica como "scientifically unreliable" y de caracter humoristico. Los valores no deben interpretarse como metricas reales:
-
-| Benchmark | Fridge AI | Ornithorhynchus anatinus | A pencil case |
-|---|---|---|---|
-| Math (basic addition) | 12% | 14% | 0% |
-| Geography | Lyon | 42 | N/A |
-| Writing code that compiles | 3% | 1% | 0% |
-| Confidence | 100% | 0% | 100% |
-| Staying on topic | Wait, what was the topic? | No | Yes |
-| Being a good friend | Surprisingly high | Low | High |
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos valores que aparecen en la model card son tabla de "Totally Real Performance Benchmarks" de caracter satirico (por ejemplo, 12% en sumas basicas o "3%" en codigo que compile) y estan presentados como no fiables; no se usan aqui como resultados reales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 a 1.5 GB en cuantizacion Q4 para un modelo de 1.5B, mas el overhead del runtime y del contexto.
-- GPU recomendadas: cualquier GPU de consumo con al menos 2 GB de VRAM es suficiente; tambien puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: LM Studio (metodo recomendado por el autor), llama.cpp y cualquier runtime compatible con GGUF; no se menciona soporte verificado en vLLM, TGI u Ollama.
+- VRAM estimada para inferencia: con aproximadamente 1,5B parametros en Q4, se espera un consumo en el rango de 1 a 2 GB de memoria, si bien no se ha publicado una cifra oficial.
+- GPU recomendadas: no disponibles datos publicados. Un modelo de este tamano puede ejecutarse en GPU consumer (RTX 3060, RTX 4070, RTX 4090) e incluso en CPU, pero no hay mediciones del autor.
+- Compatibilidad con GPU consumer: si, por el tamano (~1,5B en Q4) y el formato GGUF; no hay datos especificos de latencia o throughput publicados.
+- Opciones de despliegue: LM Studio (indicado expresamente en la model card), y por el formato GGUF es previsible que funcione con llama.cpp y Ollama; la model card no documenta comandos concretos para estos ultimos. Tambien indica compatibilidad con endpoints.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gerard-AI-Joke-Fun-Edition (Fridge AI) | 1.5B | no disponible | Parodico, no fiable por diseno | no disponible | GGUF en Hugging Face |
-| Stera AI (Fendrix-Studio) | no disponible | no disponible | Presentado por el autor como la alternativa "seria" | no disponible | Hugging Face |
-| Modelos 1.5B de proposito general (p. ej. familia Qwen 1.5B o similares) | ~1.5B | variable, habitualmente 32K o mas | Uso general | variable segun modelo | Hugging Face |
+| Gerard-AI-Joke-Fun-Edition (Fridge AI) | ~1,5B (1.543.714.304) | no disponible | evaluaciones satiricas; sin benchmarks reales | no disponible | GGUF en Hugging Face |
+| Stera AI (Fendrix-Studio) | no disponible | no disponible | no disponible | no disponible | Hugging Face (enlace en la model card) |
+| Modelos Qwen u otros chat ~1,5B en GGUF | no disponible para esta ficha | no disponible | no disponible | no disponible | descarte explicitamente por falta de datos en esta peticion |
 
-La comparativa con modelos de proposito general solo es valida a nivel de tamano y formato de despliegue: Gerard-AI-Joke-Fun-Edition no compite en calidad de respuesta porque su objetivo declarado es producir respuestas incorrectas.
+No se dispone de datos fiables de modelos comparables en la informacion proporcionada; el propio autor remite a Stera AI como alternativa "seria" del mismo estudio, pero no se han facilitado sus especificaciones.
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado explicitamente para dar respuestas incorrectas o absurdas; no es apto para uso serio, produccion, educacion, medicina ni decisiones cotidianas, segun el propio autor.
-- Riesgo de alucinacion: extremadamente alto por diseno, no como defecto sino como caracteristica intencionada.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- La licencia no esta disponible, por lo que no puede confirmarse si se permite el uso comercial; debe tratarse como uso incierto hasta que el autor la especifique.
-- No se documentan idiomas soportados ni longitud de contexto, lo que impide garantizar un comportamiento minimo en castellano o en conversaciones largas.
-- El proyecto se declara no lucrativo y desarrollado por menores de 17 anos; no hay garantia de mantenimiento, soporte ni actualizaciones.
-- La model card contiene enlaces a una aplicacion marcada como "coming soon" y a otro modelo del mismo autor; su disponibilidad futura no esta garantizada.
+- Modelo declarado como broma: la model card lo describe como "a joke AI, made only for fun" y "as useless as possible"; sus respuestas no deben tomarse como informacion fiable.
+- Riesgo alto de alucinacion: la propia documentacion recomienda no usarlo en medicina, educacion (deberes) ni decisiones triviales como elegir un sandwich.
+- Licencia no disponible: sin una licencia declarada no existe autorizacion explicita para uso comercial ni distribucion derivada; en ausencia de licencia debe asumirse el marco por defecto de derechos de autor.
+- Idiomas no disponibles: no se documentan idiomas de entrenamiento ni de inferencia, lo que dificulta garantizar respuestas en castellano o en cualquier otro idioma.
+- Contexto desconocido: al no publicarse la longitud de contexto, no se puede planificar conversaciones largas ni tareas de RAG.
+- Sin datos de sesgo ni de alineamiento: no hay documentacion sobre moderacion de contenidos, seguridad o sesgos; es previsible que respuestas incoherentes o inapropiadas sean frecuentes por su caracter de parodia.
+- Madurez del proyecto: el autor indica que el equipo esta formado por personas menores de 17 anos y que la aplicacion asociada llegara en un periodo humoristico de "2 a 47 anos"; no hay senales de soporte a largo plazo.
+- Advertencia de produccion: por todo lo anterior, el modelo no debe desplegarse en entornos con requisitos de exactitud, trazabilidad legal o cumplimiento normativo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Fendrix-Studio/Gerard-AI-Joke-Fun-Edition
-- Stera AI (modelo alternativo del mismo autor): https://huggingface.co/Fendrix-Studio/Stera-AI
-- Aplicacion Stera AI (marcada como coming soon): https://stera-ai-fendrix-studio.netlify.app/
-- LM Studio: https://lmstudio.ai/
+- Modelo en Hugging Face: https://huggingface.co/Fendrix-Studio/Gerard-AI-Joke-Fun-Edition
+- Modelo Stera AI (mencionado como alternativa seria): https://huggingface.co/Fendrix-Studio/Stera-AI
+- Aplicacion Stera AI (enlace anunciado como proxima): https://stera-ai-fendrix-studio.netlify.app/
+- Video de demostracion Stera OS citado en la model card: https://huggingface.co/Fendrix-Studio/Stera-AI/resolve/main/Stera%20OS.mp4
+- LM Studio (cliente indicado para cargar el modelo): https://lmstudio.ai/

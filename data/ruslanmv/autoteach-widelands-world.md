@@ -2,49 +2,50 @@
 
 ## Resumen
 
-AutoTeach Widelands World es un modelo de clasificación de imágenes desarrollado por el usuario ruslanmv, entrenado para identificar el tipo de terreno (summer, winter, desert o wasteland) de un mapa del juego de estrategia libre Widelands a partir de una captura de pantalla. El modelo forma parte del proyecto BOT-MMORPG-AI y se distribuye como un "mundo de prueba para desarrolladores" (dev-test-world), no como un modelo recomendado para producción. El etiquetado de los datos se realizó de forma automática a partir del fichero del mapa, sin intervención humana, lo que elimina el sesgo de anotación manual.
+`ruslanmv/autoteach-widelands-world` es un clasificador de imagenes basado en PyTorch que identifica el tipo de terreno de un mapa del juego de estrategia libre Widelands a partir de una captura de pantalla, devolviendo una de cuatro clases: summer, winter, desert o wasteland. Lo desarrolla el autor ruslanmv dentro del proyecto BOT-MMORPG-AI (modulo Premium AutoTeach), y esta etiquetado explicitamente como "developer test world": un entorno de prueba para validar la herramienta de autoentrenamiento, no un modelo recomendado para produccion.
 
-El modelo alcanza un 54 % de acierto (197 de 364 imágenes) en mapas no vistos durante el entrenamiento, con un macro-F1 de 0,48 frente al 0,17 de una estrategia de adivinanza aleatoria. Es relevante como ejemplo de entrenamiento auto-supervisado en dominios de juego y como componente de un pipeline de agentes para juegos de estrategia, aunque sus métricas son modestas y su utilidad práctica está limitada a experimentación. La información sobre arquitectura, número de parámetros y longitud de contexto no está disponible en la model card.
+El modelo resuelve un subproblema acotado de vision por computador aplicada a juegos: reconocer el bioma visual de un mapa sin etiquetado manual, aprovechando que el tipo de terreno se puede derivar del fichero del mapa abierto en el editor de Widelands. El repositorio ocupa 0.0 GB, no tiene descargas ni likes en el momento de la consulta y fue creado el 18 de diciembre de 2026.
+
+Su relevancia es metodologica mas que de rendimiento: sirve como prueba de concepto reproducible de un pipeline de "autoetiquetado" para agentes de juego y como referencia para cualquiera que quiera clonar el flujo con un juego propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetado como pytorch, pipeline image-classification) |
+| Arquitectura | No disponible (no se especifica en la model card; tarea de clasificacion de imagenes con PyTorch) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (modelo de clasificación de imágenes, no de texto) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no aplica; entrada visual) |
-| Licencia | GPL-2.0 |
-| Formato de pesos | No disponible (repo de 0.0 GB en Hugging Face; librería pytorch) |
+| Idiomas soportados | No disponible (el modelo no es de texto; las etiquetas de salida son summer, winter, desert y wasteland) |
+| Licencia | GPL-2.0-or-later |
+| Formato de pesos | No disponible (libreria pytorch; tamano del repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura concreta (backbone, capas, tamaño de entrada) ni el número de parámetros. El modelo se entrenó con la herramienta Premium AutoTeach del proyecto BOT-MMORPG-AI. Los datos de entrenamiento se generaron abriendo mapas de Widelands en el editor del juego y extrayendo la etiqueta de tipo de terreno directamente del fichero del mapa, lo que produce un conjunto de datos etiquetado automáticamente y sin anotación humana. No se especifica el número de imágenes de entrenamiento, la composición del dataset ni si se aplicaron técnicas como aumento de datos o ajuste fino.
+La model card no detalla la arquitectura concreta del clasificador: solo indica que se trata de un modelo de clasificacion de imagenes implementado con PyTorch y que la salida es una de las cuatro clases de terreno de Widelands. No se proporcionan numero de capas, dimension del embedding, resolucion de entrada ni hiperparametros de entrenamiento.
 
-La innovación técnica destacable es el flujo AutoTeach: el propio juego actúa como fuente de verdad para las etiquetas, lo que permite generar datasets de clasificación visual sin coste de etiquetado manual. El modelo se evaluó sobre 364 imágenes de mapas no vistos, con los resultados de F1 por clase que se detallan en la sección de benchmarks.
+El sistema de datos si esta descrito: las imagenes se obtuvieron abriendo mapas en el editor del juego, y la etiqueta se extrajo directamente del fichero del mapa, de modo que no hubo etiquetado humano. Es un esquema de supervision automatica por construccion (weak supervision a partir de metadatos del propio juego), lo que elimina el coste de anotacion pero hereda la distribucion de mapas disponible. Se reportan 364 imagenes de evaluacion procedentes de mapas no vistos durante el entrenamiento. No se menciona el uso de RLHF, DPO ni tecnicas de ajuste alineadas con texto.
 
 ## Capacidades
 
-- Clasificación de imágenes de capturas de pantalla de Widelands en cuatro clases: summer, winter, desert y wasteland.
-- Predicción de una única etiqueta de tipo de terreno por imagen.
-- Integración con el ecosistema BOT-MMORPG-AI mediante la sección ModelHub → Download models → Test worlds.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo ni visión más allá de la clasificación de imágenes.
-- No se documenta modo de razonamiento (thinking) ni capacidades de audio.
+- Clasificacion de imagenes en cuatro categorias de bioma: summer, winter, desert y wasteland.
+- Inferencia sobre capturas de pantalla de Widelands, no sobre imagenes genericas.
+- Generalizacion parcial a mapas no vistos: 197/364 aciertos (54 %) y macro-F1 de 0.48 frente a 0.17 de un clasificador aleatorio.
+- Rendimiento desglosado por clase: winter F1 0.67, summer F1 0.61, desert F1 0.61, wasteland F1 0.06.
+- No se documentan capacidades de texto, codigo, matematicas, tool calling, agentes, vision abierta ni multilingue.
 
 ## Casos de uso
 
-- Clasificación automática de mapas en un pipeline de agente para Widelands: el modelo permite al agente identificar el tipo de terreno de un mapa antes de decidir la estrategia de exploración o construcción, integrándose en el bucle de percepción del bot.
-- Generación de datasets etiquetados para juegos de estrategia: sirve como referencia para replicar el flujo AutoTeach en otros juegos, usando el fichero del mapa como fuente de etiquetas y evitando anotación manual.
-- Validación de pipelines de visión en entornos de desarrollo: al ser un dev-test-world, permite comprobar que la integración de un modelo de clasificación de imágenes con BOT-MMORPG-AI funciona de extremo a extremo antes de entrenar modelos definitivos.
-- Investigación sobre aprendizaje auto-supervisado en dominios de juego: el modelo documenta una línea base con métricas honestas (54 % de acierto, macro-F1 0,48) para comparar frente a enfoques futuros con más datos o arquitecturas mayores.
-- Filtrado previo de capturas en un bot de MMORPG: el modelo puede descartar o etiquetar capturas según el tipo de terreno antes de pasarlas a un módulo de decisión más costoso, reduciendo el cómputo en la fase de percepción.
-- Detección de mapas de wasteland en herramientas de análisis de mapas: aunque el F1 de wasteland es muy bajo (0,06), el modelo puede usarse como punto de partida para identificar qué mapas requieren revisión manual o más datos de entrenamiento.
+- Validacion de pipelines de autoetiquetado: sirve para comprobar de punta a punta que BOT-MMORPG-AI captura capturas del juego, las asocia a etiquetas derivadas de ficheros del mapa y entrena un clasificador funcional.
+- Prototipado de agentes de juego con vision: permite integrar un primer modulo de percepcion visual en un bot de Widelands que necesite saber en que bioma esta jugando antes de decidir estrategia.
+- Analisis de mapas por lotes: dado un directorio de capturas de mapas en el editor, el modelo puede etiquetarlos en bloque y detectar automatizaciones de clasificacion de contenido comunitario.
+- Prueba de regresion de herramientas de entrenamiento: al ser un "dev-test-world", el resultado (54 % de exactitud) funciona como metrica de referencia para comparar versiones de AutoTeach antes de escalar a otros juegos.
+- Docencia y talleres: ejemplo completo y de bajo coste (sin anotacion humana) de un flujo de datos desde un motor de juego hasta un clasificador imagenes.
+- Filtrado previo de contenido visual: descartar o agrupar capturas de Widelands por bioma antes de dedicar GPU a modelos mayores o a revision manual.
+- Estudio de desbalance de clases: el contraste entre F1 0.67 en winter y 0.06 en wasteland lo convierte en un caso practico para analizar el impacto de las clases minoritarias en la supervision debil.
 
 ## Benchmarks y rendimiento
-
-Resultados sobre 364 imágenes de mapas no vistos durante el entrenamiento:
 
 | Clase | F1 |
 |---|---|
@@ -52,38 +53,47 @@ Resultados sobre 364 imágenes de mapas no vistos durante el entrenamiento:
 | Summer | 0.61 |
 | Desert | 0.61 |
 | Wasteland | 0.06 |
-| Global | 197 / 364 aciertos (54 %), macro-F1 0.48 |
-| Línea base (adivinanza) | macro-F1 0.17 |
+| Conjunto completo (macro-F1) | 0.48 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Metrica global | Resultado |
+|---|---|
+| Exactitud en mapas no vistos | 197 / 364 (54 %) |
+| Baseline por azar | F1 0.17 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, dado que la tarea no es de generacion de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifica el tamaño del modelo ni el formato de pesos).
+- VRAM estimada: no disponible; la model card no indica tamano de pesos ni resolucion de entrada, y el repo declara 0.0 GB.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el repositorio ocupa 0.0 GB en Hugging Face, lo que sugiere que los pesos no están subidos o son de tamaño despreciable, por lo que no se puede estimar.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el modelo se integra mediante la aplicación BOT-MMORPG-AI (sección ModelHub → Download models → Test worlds).
-- Latencia y throughput estimados: no disponible.
+- Encaje en GPU de consumo: no disponible; por el tipo de tarea (clasificacion de imagenes) seria esperable, pero no hay dato confirmado en la informacion proporcionada.
+- Opciones de despliegue: libreria pytorch; la model card remite a la interfaz ModelHub -> Download models -> Test worlds y al boton Try it de BOT-MMORPG-AI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no referencia modelos comparables de clasificación de terrenos en juegos de estrategia ni se han encontrado alternativas en la información proporcionada.
+| Modelo | Tipo de tarea | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ruslanmv/autoteach-widelands-world | Clasificacion de imagenes (4 clases de bioma) | No disponible | No aplica | 54 % exactitud, macro-F1 0.48 | GPL-2.0-or-later | Hugging Face |
+| Modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se identifican en la informacion proporcionada modelos alternativos de la misma categoria con los que establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El propio autor lo describe como un "developer test world" y no como un modelo recomendado para uso en producción.
-- El rendimiento en la clase wasteland es muy bajo (F1 de 0,06), por lo que el modelo prácticamente no reconoce mapas de ese tipo; se necesitan más datos de wasteland para mejorarlo.
-- El acierto global es del 54 %, insuficiente para aplicaciones que requieran alta fiabilidad.
-- No se documentan sesgos conocidos, pero el dataset se generó automáticamente desde mapas del editor, lo que puede introducir un sesgo hacia los tipos de mapa más representados en el conjunto de entrenamiento.
-- No se documenta riesgo de alucinación en el sentido de generación de texto, pero sí riesgo de clasificación errónea en imágenes ambiguas o con terrenos mixtos.
-- La licencia GPL-2.0 implica obligaciones de copyleft para obras derivadas; debe revisarse su compatibilidad con el uso comercial previsto.
-- El repositorio de Hugging Face ocupa 0.0 GB, por lo que los pesos pueden no estar disponibles directamente en la plataforma y requerir la descarga a través de BOT-MMORPG-AI.
-- No se documentan limitaciones de idioma ni de contexto porque el modelo no procesa texto.
-- El juego Widelands no se incluye en el repositorio y debe obtenerse por separado.
+- Rendimiento bajo en la clase wasteland (F1 0.06): el modelo practicamente no reconoce mapas de ese tipo, probablemente por escasez de ejemplos en el conjunto de entrenamiento.
+- Exactitud global del 54 %: insuficiente para uso autonomo en produccion; es un modelo de primera iteracion.
+- Clasificacion limitada a cuatro clases y a un unico juego: no es un clasificador general de imagenes.
+- Dominio cerrado: se espera degradacion fuera de capturas de Widelands generadas desde el editor del juego.
+- Etiquetado derivado de ficheros de mapa: cualquier discrepancia entre la etiqueta del fichero y lo que muestra la captura introduce ruido sistematico en el entrenamiento.
+- Licencia GPL-2.0-or-later: el uso comercial es posible, pero impone obligaciones de copyleft compatibles con la GPL sobre obras derivadas; conviene revisar el impacto antes de integrarlo en productos propietarios.
+- El propio autor lo marca como "developer test world" y advierte de que no es un modelo recomendado.
+- No se documentan sesgos especificos, evaluaciones de robustez ni pruebas con resoluciones o composiciones distintas de las del editor.
+- Widelands no se incluye en el repositorio; el usuario debe obtener el juego por su cuenta desde el sitio oficial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-widelands-world
 - Repositorio BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
-- Sitio oficial de Widelands: https://www.widelands.org/
-- Vídeo de evidencia (evidence.mp4): referenciado en la model card, sin URL directa disponible.
+- Video de evidencia: https://huggingface.co/datasets/ruslanmv/bot-mmorpg-ai-videos/resolve/main/autoteach-widelands-world.mp4
+- Widelands (juego): https://www.widelands.org/

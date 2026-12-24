@@ -2,48 +2,49 @@
 
 ## Resumen
 
-PianoPoet es un modelo conjunto para transcripcion y renderizacion de piano solista expresivo. Desarrollado por un equipo de investigacion vinculado a Sony (el repositorio de codigo se aloja en la organizacion `sony` de GitHub), resuelve dos tareas complementarias con un unico modelo autorregresivo: convertir audio en MIDI (transcripcion) y convertir MIDI en audio (renderizacion), con la particularidad de que la renderizacion puede condicionarse a una grabacion de referencia corta para transferir caracteristicas expresivas.
+PianoPoet es un modelo conjunto para transcripcion (audio a MIDI) y renderizacion (MIDI a audio) de piano solista expresivo, desarrollado por Louis Bradshaw y colaboradores, con participacion de Sony. A diferencia de los enfoques habituales que abordan la transcripcion y la sintesis como tareas separadas, PianoPoet las unifica mediante modelado autorregresivo, lo que permite que la representacion aprendida sea compartida entre ambas direcciones.
 
-El modelo se distribuye en dos checkpoints en formato safetensors: los pesos del modelo conjunto (`pianopoet.safetensors`) y los de un codec de audio neuronal propio denominado PianoPoet DAC (`pianopoet-dac.safetensors`). El repositorio ocupa 2,0 GB. Se publica bajo licencia Apache 2.0 y esta asociado al articulo arXiv 2612.11981, "PianoPoet: Unifying Piano Transcription and Rendering via Autoregressive Modeling".
+El modelo se entrena sobre el dataset MAESTRO y la renderizacion puede condicionarse a una grabacion de referencia corta, lo que facilita la transferencia de estilo expresivo. Se distribuye en dos checkpoints: el modelo conjunto y un codec de audio neuronal propio (PianoPoet DAC). Su relevancia radica en que propone una arquitectura unificada para un problema clasico de la informatica musical, con aplicaciones directas en transcripcion automatica, edicion de interpretaciones y sintesis controlable.
 
-Su relevancia radica en unificar en una sola arquitectura autorregresiva dos pipelines que tradicionalmente se abordan por separado (transcripcion AMT y sintesis/renderizacion expresiva), lo que habilita casos de uso como la edicion de interpretaciones, la transferencia de estilo entre grabaciones y la generacion de audio pianistico a partir de partituras simbolicas.
+La informacion publica disponible no detalla el numero de parametros ni la longitud de contexto; el repositorio ocupa 2,0 GB e incluye pesos en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo autorregresivo conjunto con codec de audio neuronal (PianoPoet DAC); no disponible el detalle de bloques |
+| Arquitectura | Modelo autorregresivo conjunto para transcripcion y renderizacion de piano (detalles internos no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica / no disponible (modelo de audio, no de texto) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (dos checkpoints: `pianopoet.safetensors` y `pianopoet-dac.safetensors`) |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | safetensors (pianopoet.safetensors y pianopoet-dac.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-PianoPoet se presenta como un modelo autorregresivo que unifica transcripcion (audio a MIDI) y renderizacion (MIDI a audio). La renderizacion admite condicionamiento sobre una grabacion de referencia corta, lo que permite transferir caracteristicas expresivas de una interpretacion a otra. El modelo se apoya en un codec de audio neuronal propio, PianoPoet DAC, cuyos pesos se publican por separado; este codec tokeniza el audio en representaciones discretas que el modelo autorregresivo puede modelar.
+PianoPoet emplea modelado autorregresivo para resolver conjuntamente la transcripcion de audio a MIDI y la renderizacion de MIDI a audio. La renderizacion admite condicionamiento sobre una grabacion de referencia breve, lo que permite controlar el estilo expresivo de la interpretacion sintetizada. El modelo se entrena sobre el dataset MAESTRO, un corpus estandar de interpretaciones de piano con alineacion MIDI.
 
-El checkpoint principal se entrena sobre MAESTRO, un corpus estandar de piano clasico con alineaciones de audio y MIDI. Para la fase de transcripcion se emplean tecnicas de aumento de forma de onda: el repositorio incluye un archivo `assets.tar.gz` con respuestas al impulso y grabaciones de ruido de fondo que deben extraerse en la raiz del repositorio de codigo. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion detallada del dataset ni de si se aplicaron tecnicas de RLHF o DPO.
+El repositorio incluye un codec de audio neuronal propio, PianoPoet DAC, con pesos separados, asi como un paquete de assets (respuestas de impulso y grabaciones de ruido de fondo) utilizado para aumentacion de forma de onda durante el entrenamiento de transcripcion. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de piano solista de audio a MIDI de forma expresiva.
-- Renderizacion de MIDI a audio de piano.
-- Renderizacion condicionada a una grabacion de referencia corta (transferencia de estilo expresivo).
-- Modelado autorregresivo de audio mediante el codec PianoPoet DAC.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling, agentes ni multilingue, al tratarse de un modelo especifico de audio.
+- Transcripcion automatica de piano solista: convierte audio en representacion MIDI.
+- Renderizacion de piano: sintetiza audio a partir de MIDI.
+- Renderizacion condicionada a estilo: la sintesis puede guiarse mediante una grabacion de referencia corta.
+- Modelado expresivo: captura matices de interpretacion (dinamica, articulacion) gracias al entrenamiento sobre MAESTRO.
+- Codec de audio neuronal propio (PianoPoet DAC) para representacion y reconstruccion de audio.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto, al tratarse de un modelo de audio.
 
 ## Casos de uso
 
-- Transcripcion de grabaciones de piano a MIDI: el modelo convierte una interpretacion de piano solista en una representacion simbolica editable, util para musicologos, transcriptores y herramientas de notacion.
-- Renderizacion expresiva de partituras MIDI: a partir de un MIDI se genera audio de piano con dinamica y articulacion, evitando sintetizadores rigidos.
-- Transferencia de estilo entre interpretaciones: usando una grabacion de referencia corta como condicion, se puede renderizar un MIDI con el fraseo y la expresividad de otro pianista.
-- Edicion y correccion de interpretaciones: transcribir una grabacion, modificar notas en el MIDI y volver a renderizar manteniendo caracteristicas expresivas de la toma original.
-- Generacion de datos aumentados para entrenamiento: producir pares audio-MIDI sinteticos con variaciones expresivas para entrenar otros sistemas de transcripcion.
-- Investigacion en modelado musical autorregresivo: el modelo y su codec DAC sirven como base para experimentos de representacion discreta de audio y generacion condicionada.
-- Sistemas de practica musical: comparar la transcripcion de una interpretacion del estudiante con la partitura de referencia y renderizar una version expresiva como guia.
+- Transcripcion de grabaciones de piano: convertir interpretaciones en directo o grabaciones historicas a MIDI para su posterior edicion en un DAW, aprovechando el entrenamiento sobre MAESTRO.
+- Edicion y correccion de partituras: transcribir una interpretacion a MIDI, modificar notas o tempo y volver a renderizar el resultado con el mismo modelo.
+- Transferencia de estilo expresivo: renderizar una partitura MIDI condicionando la sintesis a una grabacion de referencia para imitar la dinamica y el fraseo de un interprete concreto.
+- Acompanamiento en produccion musical: generar versiones de piano con caracter expresivo a partir de MIDI compuesto por el usuario, sin necesidad de un pianista.
+- Investigacion en informatica musical: utilizar el modelo conjunto como linea base para estudiar la relacion entre representaciones de audio y simbolicas en tareas de transcripcion y sintesis.
+- Aumentacion de datos para entrenamiento: emplear el renderizador para generar variaciones expresivas de partituras MIDI y ampliar corpus de transcripcion.
+- Restauracion y archivo: digitalizar grabaciones de piano en formato MIDI para preservacion y analisis musicologico.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,0 GB, lo que da una cota inferior aproximada del peso de los checkpoints, pero no se especifica la memoria necesaria en ejecucion.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 2,0 GB, lo que sugiere que los pesos caben en GPU de consumo, aunque no se confirma el pico de memoria en ejecucion.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamano del repositorio (2,0 GB) sugiere que los pesos caben en GPU de consumo modernas, pero no hay confirmacion en la documentacion.
-- Opciones de despliegue: no disponible; el codigo de referencia se distribuye en el repositorio de GitHub del proyecto.
+- Compatibilidad con GPU de consumo: probable por el tamano del repositorio (2,0 GB), pero no confirmada en la documentacion.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el codigo de referencia esta en GitHub (sony/pianopoet-open).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de modelos comparables (parametros, contexto, rendimiento o licencia) para establecer una comparativa cuantitativa. La propuesta diferencial de PianoPoet frente a sistemas separados de transcripcion y sintesis es la unificacion en un unico modelo autorregresivo con renderizacion condicionada por referencia.
+No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia de categoria, existirian modelos especializados en transcripcion de piano (por ejemplo, enfoques basados en transformers para AMT) y modelos de sintesis de piano, pero no se incluyen metricas que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en piano solista; no se documenta su comportamiento en otros instrumentos, ensembles o generos.
-- Entrenado sobre MAESTRO (piano clasico), por lo que puede generalizar peor a otros estilos (jazz, pop, piano contemporaneo).
-- No hay informacion publicada sobre sesgos, tasas de alucinacion en transcripcion ni errores tipicos.
-- No se documentan limitaciones de longitud de contexto ni de idioma (no aplica).
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones del repositorio de codigo asociado.
-- Requiere descargar y extraer `assets.tar.gz` (respuestas al impulso y ruido) para reproducir el pipeline de transcripcion; sin estos assets el comportamiento puede diferir.
-- El proyecto tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no hay evidencia comunitaria de robustez en produccion.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir bajo la misma licencia las obras derivadas.
+- Entrenado exclusivamente sobre MAESTRO: el rendimiento fuera de piano solista o de estilos no representados en el corpus no esta garantizado.
+- No se documentan sesgos especificos, pero el corpus de entrenamiento condiciona el estilo y la distribucion de interpretaciones.
+- Riesgo de artefactos en la transcripcion y renderizacion ante grabaciones con ruido, reverberacion o instrumentacion distinta del piano solista.
+- No hay informacion publica sobre latencia, requisitos de memoria en ejecucion ni precision numerica recomendada.
+- El modelo no es de texto: no ofrece capacidades de razonamiento, codigo ni conversacion.
+- Los assets de aumentacion (assets.tar.gz) deben descargarse y extraerse en la raiz del repositorio para reproducir el entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/loubb/pianopoet
 - Paper (arXiv): https://arxiv.org/abs/2612.11981
-- Codigo (GitHub): https://github.com/sony/pianopoet-open
-- Demo: https://zzaudio.github.io/pianopoet-demopage/
-- Checkpoint principal: https://huggingface.co/loubb/pianopoet/resolve/main/pianopoet.safetensors
-- Codec DAC: https://huggingface.co/loubb/pianopoet/resolve/main/pianopoet-dac.safetensors
+- Codigo en GitHub: https://github.com/sony/pianopoet-open
+- Demo page: https://zzaudio.github.io/pianopoet-demopage/
+- Pesos del modelo: https://huggingface.co/loubb/pianopoet/resolve/main/pianopoet.safetensors
+- Pesos del codec DAC: https://huggingface.co/loubb/pianopoet/resolve/main/pianopoet-dac.safetensors
 - Assets de entrenamiento: https://huggingface.co/loubb/pianopoet/resolve/main/assets.tar.gz
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

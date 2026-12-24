@@ -1,0 +1,165 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/schema-matcher-small",
+  "slug": "lovetech-ai-schema-matcher-small",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/schema-matcher-small",
+  "created_at": "2026-12-23T21:24:39.000Z",
+  "updated_at": "2026-12-23T21:25:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "pytorch",
+  "languages": [
+    "multilingual",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "pt",
+    "it",
+    "nl",
+    "sv",
+    "da",
+    "nb",
+    "pl",
+    "tr",
+    "ru",
+    "ar",
+    "zh",
+    "ja",
+    "ko"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "schema-matching",
+    "tabular",
+    "data-integration",
+    "column-matching",
+    "valentine",
+    "magneto",
+    "sinkhorn",
+    "axial-attention",
+    "multilingual",
+    "lovetech-ai",
+    "tabular-classification",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "pt",
+    "it",
+    "nl",
+    "sv",
+    "da",
+    "nb",
+    "pl",
+    "tr",
+    "ru",
+    "ar",
+    "zh",
+    "ja",
+    "ko",
+    "base_model:intfloat/multilingual-e5-small",
+    "base_model:finetune:intfloat/multilingual-e5-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 119351265,
+  "parameters_human": "119.4M",
+  "storage_bytes": 495435697,
+  "storage_human": "495 MB",
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Official Quarantined Valentine Schema Matching (All 551 Tasks)",
+      "dataset": "Valentine Benchmark (ChEMBL, TPC-DI, OpenData, Wikidata, Magellan — 0 Training Overlap)",
+      "metric": "Hard 1:1 F1 (tau=0.01)",
+      "value": 0.8172
+    },
+    {
+      "task": "Official Quarantined Valentine Schema Matching (All 551 Tasks)",
+      "dataset": "Valentine Benchmark (ChEMBL, TPC-DI, OpenData, Wikidata, Magellan — 0 Training Overlap)",
+      "metric": "Official Recall@GT (Sinkhorn P)",
+      "value": 0.7636
+    },
+    {
+      "task": "Official Quarantined Valentine Schema Matching (All 551 Tasks)",
+      "dataset": "Valentine Benchmark (ChEMBL, TPC-DI, OpenData, Wikidata, Magellan — 0 Training Overlap)",
+      "metric": "Auto-Apply Precision (tau=0.90)",
+      "value": 0.9925
+    },
+    {
+      "task": "Official Quarantined Magneto GDC Biomedical Harmonization (10 Cancer Studies -> 736 GDC Targets)",
+      "dataset": "Magneto GDC Benchmark (10 Studies, 165 Mapped Source Columns)",
+      "metric": "Mean Reciprocal Rank (MRR)",
+      "value": 0.6722
+    },
+    {
+      "task": "Official Quarantined Magneto GDC Biomedical Harmonization (10 Cancer Studies -> 736 GDC Targets)",
+      "dataset": "Magneto GDC Benchmark (10 Studies, 165 Mapped Source Columns)",
+      "metric": "Recall@1",
+      "value": 0.5818
+    },
+    {
+      "task": "Official Quarantined Magneto GDC Biomedical Harmonization (10 Cancer Studies -> 736 GDC Targets)",
+      "dataset": "Magneto GDC Benchmark (10 Studies, 165 Mapped Source Columns)",
+      "metric": "Recall@5",
+      "value": 0.7758
+    },
+    {
+      "task": "Zero-Shot Unseen Language Real Parallel Schema Matching (Swedish <-> English)",
+      "dataset": "Held-Out PxWeb CC-BY-4.0 sv<->en (508 Real Table Pairs)",
+      "metric": "Hard 1:1 F1 (tau=0.01)",
+      "value": 0.9263
+    },
+    {
+      "task": "Real Out-of-Distribution Enterprise/Civic/Scientific Holdout",
+      "dataset": "Held-Out Permissive Real OOD (792 Non-WDC Pairs)",
+      "metric": "Hard 1:1 F1 (tau=0.50)",
+      "value": 0.943
+    },
+    {
+      "task": "Full Permissive Synthetic Holdout Suite (61,468 Pairs)",
+      "dataset": "SchemaMatchingEval Permissive Synthetic Holdout (In-Dist + OOD Domains + OOD Langs + Values-Only)",
+      "metric": "In-Distribution F1 (13,244 Pairs)",
+      "value": 0.9998
+    },
+    {
+      "task": "Full Permissive Synthetic Holdout Suite (61,468 Pairs)",
+      "dataset": "SchemaMatchingEval Permissive Synthetic Holdout (In-Dist + OOD Domains + OOD Langs + Values-Only)",
+      "metric": "OOD Unseen Domains F1 (20,000 Pairs)",
+      "value": 0.9876
+    },
+    {
+      "task": "Full Permissive Synthetic Holdout Suite (61,468 Pairs)",
+      "dataset": "SchemaMatchingEval Permissive Synthetic Holdout (In-Dist + OOD Domains + OOD Langs + Values-Only)",
+      "metric": "OOD Unseen Personas & Languages F1 (20,000 Pairs)",
+      "value": 0.9364
+    },
+    {
+      "task": "Full Permissive Synthetic Holdout Suite (61,468 Pairs)",
+      "dataset": "SchemaMatchingEval Permissive Synthetic Holdout (In-Dist + OOD Domains + OOD Langs + Values-Only)",
+      "metric": "Values-Only (No Source Headers) F1",
+      "value": 0.845
+    }
+  ],
+  "sources": []
+}

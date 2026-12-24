@@ -2,93 +2,85 @@
 
 ## Resumen
 
-PRISMA es un conjunto de modelos de regresión tabular basados en Random Forest, publicados por el usuario oukawa en Hugging Face, que acompañan al manuscrito *Environmental and socioeconomic predictors of respiratory hospital admissions: An explainable machine learning approach*. El modelo predice tasas de ingresos hospitalarios por enfermedades respiratorias (infecciones respiratorias bajas, enfermedades respiratorias crónicas y otras afecciones respiratorias) en las ciudades brasileñas de Curitiba y Araucária (Paraná), para el periodo 2003-2017 y cuatro grupos de edad. No es un modelo de lenguaje ni una red neuronal: es un artefacto de scikit-learn serializado con joblib.
+PRISMA es un conjunto de modelos de regresión tabular basados en Random Forest, entrenados con scikit-learn, que predicen tasas de ingresos hospitalarios por enfermedades respiratorias en las ciudades brasileñas de Curitiba y Araucária. Lo desarrolla Gabriel Yoshikazu Oukawa y colaboradores (Mollinedo, Krecl, Wright y Targino) como material reproducible del artículo *Environmental and socioeconomic predictors of respiratory hospital admissions: An explainable machine learning approach*, publicado en *Urban Climate* (volumen 71, 2027, DOI 10.1016/j.uclim.2026.103277).
 
-La propuesta se divide en dos familias: modelos temporales, que predicen tasas semanales de ingresos por cada millón de habitantes a partir de 24 predictores meteorológicos, climáticos y de calidad del aire; y modelos espaciales, que predicen ingresos acumulados sobre una rejilla de 1 km a partir de 27 predictores socioeconómicos, de densidad de población y de zonas climáticas locales. La explicabilidad se aborda mediante valores SHAP, orientados a describir la contribución de cada predictor.
+El modelo resuelve un problema de salud pública: cuantificar cómo variables ambientales (calidad del aire, meteorología, índices climáticos, tendencia y estacionalidad) y socioeconómicas (censo, renta, PIB, densidad de población, red viaria, zonas climáticas locales) se relacionan con los ingresos por infecciones respiratorias de vías bajas (LRI), enfermedades respiratorias crónicas (CRD) y otras afecciones respiratorias, desglosados en cuatro grupos de edad (General, 0-4 años, 5-59 años y 60 o más).
 
-Su relevancia es metodológica y aplicada: ofrece un pipeline reproducible (notebooks de procesamiento, validación cruzada bloqueada temporal y espacial, búsqueda de hiperparámetros) para estudios de salud pública ambiental con machine learning interpretable. El repositorio ocupa 1,3 GB y se distribuye bajo licencia MIT.
+Es relevante por su enfoque explícito de IA explicable: cada modelo se acompaña de análisis SHAP que describen la dirección e importancia de cada predictor. No es un modelo de lenguaje ni una red neuronal: es un conjunto de bosques aleatorios con 24 predictores (modelos temporales) o 27 predictores (modelos espaciales), empaquetados como ficheros `.pkl` y cuadernos Jupyter reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random Forest (RandomForestRegressor de scikit-learn) |
-| Parametros totales | no disponible (no aplica; modelo basado en árboles) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (no aplica; entrada tabular de 24 o 27 predictores) |
-| Tipos de cuantizacion | no disponible (no aplica; pesos en pickle/joblib) |
-| Idiomas soportados | no disponible (no aplica; modelo tabular, sin entrada de texto) |
-| Licencia | MIT |
-| Formato de pesos | `.pkl` (joblib) con un diccionario de modelos `RandomForestRegressor` por grupo de edad |
+| Arquitectura | Random Forest (RandomForestRegressor de scikit-learn), modelos temporales y espaciales |
+| Parametros totales | No disponible (conjunto de árboles de decisión; no se publica nº de árboles ni profundidad) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo tabular; 24 predictores en temporal y 27 en espacial) |
+| Tipos de cuantizacion | No aplica (ficheros pickle de scikit-learn) |
+| Idiomas soportados | No disponible (etiquetas numéricas de variables geográficas y sanitarias, sin procesamiento de lenguaje) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | `.pkl` (joblib/sklearn) |
 
 ## Arquitectura y entrenamiento
 
-Cada archivo `.pkl` contiene un diccionario con un `RandomForestRegressor` ajustado por grupo de edad, con claves del tipo `LRI_General`, `LRI_G1`, `LRI_G2` y `LRI_G3`. Los grupos son: General (todas las edades), G1 (4 años o menos), G2 (5-59 años) y G3 (60 años o más). Todos los modelos usan 500 árboles, profundidad máxima de 20, todas las características en cada división, mínimo de dos muestras para dividir un nodo, una muestra por hoja y muestreo bootstrap.
+La arquitectura es un Random Forest de regresión por cada combinación de enfermedad (LRI, CRD, Other) y grupo de edad (General, G1: 4 años y menos; G2: 5-59 años; G3: 60 años y más). Existen dos familias: los modelos temporales predicen tasas semanales de ingresos por millón de habitantes de toda la ciudad a partir de 24 predictores (calidad del aire, meteorología, índices climáticos, tendencia y estación); los modelos espaciales predicen ingresos acumulados 2003-2017 sobre una cuadrícula de 1 km a partir de 27 predictores socioeconómicos, densidad de población, densidad de carreteras y zonas climáticas locales.
 
-Los modelos temporales usan 24 predictores semanales: temperaturas (`t_min`, `t_max`, `t_mean`, `t_amp`), humedad relativa, velocidad del viento, insolación, evaporación, precipitación, días consecutivos secos/húmedos/cálidos/fríos, día juliano, marca temporal Unix, variables estacionales (otoño, primavera, invierno; verano como referencia) y contaminantes (`so2`, `no2`, `nox`, `o3`, `pm10`, `co`). Los modelos espaciales usan 27 predictores por celda de 1 km: composición racial autodeclarada (`WHT`, `BLK`, `YEL`, `BRN`, `IND`), alfabetización, densidad de población, renta per cápita, PIB per cápita, densidad de carreteras y fracciones de zonas climáticas locales (`LCZ_1`-`LCZ_10`, `LCZ_A`-`LCZ_G`).
-
-La validación temporal emplea validación cruzada bloqueada por mes y estación con seis pliegues y un búfer de una semana entre entrenamiento y test (probado también con 0, 2 y 4 semanas). La validación espacial usa validación cruzada bloqueada espacialmente con cinco pliegues y bloques de 5 × 5 km. Los modelos se entrenaron con scikit-learn 1.6.1 y se reguardaron con scikit-learn 1.8.0, con predicciones que coinciden con los archivos originales hasta 1e-12.
+El entrenamiento emplea validación cruzada bloqueada (temporal y espacialmente), pruebas con búfer, modelos anidados con retardos, búsqueda en rejilla de hiperparámetros y modelos finales. Los cuadernos incluidos documentan el pipeline completo: procesamiento de datos, entrenamiento y validación, y explicabilidad. No hay RLHF ni DPO: es un modelo supervisado clásico con regularización por ensamblado.
 
 ## Capacidades
 
-- Regresión tabular supervisada: predicción de tasas de ingresos hospitalarios por millón de habitantes (semanales en el modelo temporal, acumuladas en el espacial).
-- Predicción diferenciada por enfermedad: LRI (infecciones respiratorias bajas), CRD (enfermedades respiratorias crónicas) y Other (otras afecciones respiratorias).
-- Predicción segmentada por cuatro grupos de edad.
-- Modelado temporal con variables meteorológicas, climáticas y de calidad del aire.
-- Modelado espacial con variables socioeconómicas, de densidad y de zonas climáticas locales.
-- Explicabilidad mediante valores SHAP para describir la contribución de cada predictor.
-- No soporta tool calling, agentes, generación de texto, visión, audio ni capacidades multilingües.
+- Regresión tabular: predicción de tasas de ingresos hospitalarios por millón de habitantes (semanales en el modelo temporal, acumuladas 2003-2017 en el espacial).
+- Desglose por enfermedad: LRI, CRD y Other.
+- Desglose por grupo de edad: General, G1 (0-4), G2 (5-59) y G3 (60 o más).
+- Explicabilidad con SHAP: valores SHAP, importancia con dirección y gráficos de dependencia.
+- Análisis de predictores ambientales (calidad del aire, meteorología, índices climáticos) y socioeconómicos (censo, renta, PIB, densidad, red viaria, LCZ).
+- No soporta tool calling, función calling, agentes, capacidades multilingües ni generación de texto: es un modelo numérico tabular.
 
 ## Casos de uso
 
-- Vigilancia epidemiológica semanal: el modelo temporal permite estimar ingresos respiratorios semanales por millón de habitantes a partir de condiciones meteorológicas y de calidad del aire, útil para anticipar picos estacionales en servicios de salud.
-- Planificación de recursos hospitalarios: al desagregar por grupo de edad (especialmente G1 y G3), los gestores pueden dimensionar camas pediátricas y geriátricas según la predicción semanal.
-- Análisis de exposición ambiental: los valores SHAP permiten identificar qué contaminantes (`pm10`, `no2`, `o3`) o variables meteorológicas contribuyen más a las admisiones, orientando políticas de calidad del aire.
-- Estudios de equidad en salud: el modelo espacial incorpora variables socioeconómicas y de composición racial, lo que permite analizar asociaciones entre vulnerabilidad social y carga de enfermedad respiratoria a escala de 1 km.
-- Planificación urbana y de infraestructura: la densidad de carreteras y las zonas climáticas locales como predictores permiten evaluar cómo la morfología urbana se asocia con admisiones respiratorias.
-- Reproducibilidad de investigación: los notebooks de procesamiento y validación permiten replicar el pipeline en otras ciudades o periodos, adaptando las matrices de entrada documentadas.
-- Docencia y formación en ML ambiental: el repositorio sirve como ejemplo completo de validación cruzada bloqueada (temporal y espacial) y explicabilidad con SHAP en un contexto de salud pública.
+- Vigilancia epidemiológica semanal: usar los modelos temporales para estimar tasas esperadas de ingresos respiratorios por grupo de edad a partir de datos de calidad del aire y meteorología, y detectar desviaciones en salud pública.
+- Planificación de recursos hospitalarios: anticipar picos de demanda por LRI en niños (G1) o por CRD en mayores (G3) con una semana de antelación para dimensionar camas y personal.
+- Evaluación de políticas de calidad del aire: cuantificar con SHAP la contribución relativa de contaminantes y variables climáticas a los ingresos y simular escenarios de reducción de emisiones.
+- Análisis de desigualdades socioeconómicas: los modelos espaciales permiten identificar zonas de 1 km con mayor riesgo asociado a renta, densidad de población, PIB y red viaria.
+- Reproducibilidad académica: los cuadernos y ficheros `.pkl` permiten replicar validaciones bloqueadas, búsqueda en rejilla y análisis SHAP del artículo en *Urban Climate*.
+- Transferencia metodológica a otras ciudades: reutilizar el pipeline de procesamiento de datos y el esquema de validación espacial y temporal para construir modelos análogos en otros municipios con datos de DataSUS, IBGE y OpenStreetMap.
+- Apoyo a estudios de cambio climático: los índices climáticos y las LCZ como predictores permiten evaluar escenarios de estrés térmico sobre enfermedades respiratorias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las puntuaciones, los modelos anidados, los lags y los errores por tertil de predictor se reportan en el Material Suplementario del manuscrito (Tablas S2-S8), pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; es un modelo de árboles que se ejecuta en CPU.
-- GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier equipo consumer: el repositorio completo ocupa 1,3 GB, pero cada archivo `.pkl` individual contiene 500 árboles de profundidad máxima 20 y se puede cargar en memoria RAM convencional (estimación orientativa de cientos de MB por archivo, no confirmada en la información disponible).
-- Opciones de despliegue: carga directa con `joblib.load` en Python con scikit-learn 1.8.0 (recomendado); no aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la inferencia es una predicción de Random Forest sobre 24 o 27 características, típicamente del orden de milisegundos por muestra en CPU, aunque no se documenta una medición concreta.
+- CPU: suficiente para inferencia. Son árboles de decisión de scikit-learn; la predicción de un lote de cientos de filas se completa en milisegundos en CPU moderna.
+- VRAM: no aplica. No requiere GPU.
+- GPU recomendadas: ninguna. La carga y predicción con joblib y scikit-learn se ejecutan en CPU.
+- Memoria RAM: el repositorio ocupa 0,6 GB, dominado por los `.pkl`; con 4-8 GB de RAM se maneja el conjunto completo.
+- Despliegue: directamente con Python, joblib y scikit-learn (como muestra el ejemplo de la model card); no hay soporte para vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia: no disponible en la documentación; al ser Random Forest sobre entradas tabulares pequeñas, es del orden de milisegundos por fila.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Predictores | Cobertura | Explicabilidad | Licencia |
+| Modelo | Tipo | Predictores | Licencia | Explicabilidad | Disponibilidad |
 |---|---|---|---|---|---|
-| PRISMA (oukawa) | Random Forest tabular | 24 (temporal) / 27 (espacial) | Curitiba y Araucária, 2003-2017 | SHAP | MIT |
-| Modelos de regresión Poisson/GAM en epidemiología ambiental | Modelos estadísticos clásicos | Variable | Variable | Coeficientes interpretables | Variable |
-| Gradient boosting (XGBoost/LightGBM) para salud ambiental | Árboles potenciados | Variable | Variable | SHAP | MIT/Apache |
+| PRISMA (oukawa) | Random Forest (temporal y espacial) | 24 / 27 | CC BY 4.0 | SHAP incluido | Hugging Face (repo de 0,6 GB) |
+| Modelos alternativos de regresión tabular para salud ambiental | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de comparaciones cuantitativas publicadas con alternativas en la información proporcionada. La elección de Random Forest frente a boosting o modelos lineales generalizados no se justifica con métricas en la model card.
+No se han identificado en la información proporcionada modelos comparables publicados con el mismo alcance geográfico (Curitiba y Araucária) y metodología.
 
 ## Limitaciones y advertencias
 
-- Los valores SHAP describen asociaciones aprendidas de los datos, no efectos causales; la model card lo advierte explícitamente.
-- Los predictores correlacionados (por ejemplo, temperatura y estación, o `nox`, `no2` y `co`) deben interpretarse conjuntamente, lo que complica la atribución individual.
-- Los modelos están entrenados específicamente para Curitiba y Araucária (2003-2017); su extrapolación a otras ciudades, periodos o sistemas de salud no está validada.
-- Las matrices de entrada no se incluyen en el repositorio; los datos de calidad del aire y meteorológicos de IAT e INMET no se pueden compartir, lo que limita la reproducibilidad completa.
-- Los datos de admisiones proceden de DataSUS SIH, el censo de IBGE (2010), OpenStreetMap, LCZ Generator y Kummu et al. (2025); posibles sesgos de notificación o subregistro en los datos de salud no se abordan en la información disponible.
-- La carga con versiones de scikit-learn distintas de la 1.8.0 genera advertencias; se recomienda esa versión.
-- Licencia MIT: permite uso comercial, pero el modelo es un artefacto de investigación sin garantías de rendimiento en producción.
-- No es un modelo de lenguaje: no procesa texto, no soporta instrucciones en lenguaje natural ni capacidades generativas.
+- Los datos de entrada no se incluyen en el repositorio. Los datos de calidad del aire y meteorología no se pueden compartir por restricciones de permisos de las instituciones oficiales; solo los datos procesados podrían estar disponibles bajo petición razonable.
+- Los modelos están entrenados específicamente para Curitiba y Araucária (Brasil); no son válidos en otras ciudades sin reentrenamiento.
+- Los modelos espaciales predicen ingresos acumulados de 2003-2017, no tasas semanales actuales; no deben usarse como sistema de alerta en tiempo real sin recalibración.
+- No hay garantía de generalización fuera de las condiciones del periodo de entrenamiento; los cambios demográficos o climáticos posteriores degradan la validez.
+- Como modelo tabular basado en bosques aleatorios, no incorpora conocimiento causal; las asociaciones que captura no deben interpretarse como relaciones causa-efecto.
+- La documentación no detalla métricas de rendimiento fuera de muestra en la model card; la evaluación completa debe consultarse en el artículo de *Urban Climate*.
+- La licencia CC BY 4.0 permite uso comercial, pero requiere atribución; no se han documentado restricciones adicionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oukawa/PRISMA
-- Manuscrito asociado: *Environmental and socioeconomic predictors of respiratory hospital admissions: An explainable machine learning approach* (referenciado en la model card, sin enlace directo disponible)
-- DataSUS SIH: https://datasus.saude.gov.br/
-- IBGE (censo 2010): https://www.ibge.gov.br/
-- OpenStreetMap: https://www.openstreetmap.org/
-- LCZ Generator: https://lcz-generator.rub.de/
-- scikit-learn: https://scikit-learn.org/
-- SHAP: https://shap.readthedocs.io/
+- Modelo en Hugging Face: https://huggingface.co/oukawa/PRISMA
+- Artículo en *Urban Climate*: https://doi.org/10.1016/j.uclim.2026.103277
+- Fuentes de datos citadas en la model card: DataSUS SIH, IBGE, OpenStreetMap y Kummu et al. (2025)
+- Cuadernos incluidos en el repositorio: `RF_temporal_training_and_cross-validation_all_diseases_and_groups.ipynb`, `RF_spatial_training_and_cross-validation_all_diseases_and_groups.ipynb`, `RF_temporal_explainability_all_diseases_and_groups.ipynb`, `RF_spatial_explainability_all_diseases_and_groups.ipynb`, `RF_data_processing_temporal_and_spatial.ipynb`

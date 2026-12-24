@@ -5,7 +5,7 @@
   "author": "gridlinegpu",
   "url": "https://huggingface.co/gridlinegpu/fda-maude-report-classifier-4b-v3",
   "created_at": "2026-12-21T14:31:07.000Z",
-  "updated_at": "2026-12-21T14:31:19.000Z",
+  "updated_at": "2026-12-24T09:02:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

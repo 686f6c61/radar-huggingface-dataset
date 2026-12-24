@@ -5,7 +5,7 @@
   "author": "anatolicvs",
   "url": "https://huggingface.co/anatolicvs/diffusion-pusht-rerun-20k",
   "created_at": "2026-12-08T14:49:43.000Z",
-  "updated_at": "2026-12-08T14:50:05.000Z",
+  "updated_at": "2026-12-23T04:08:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 59,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": 262709062,
   "parameters_human": "262.7M",

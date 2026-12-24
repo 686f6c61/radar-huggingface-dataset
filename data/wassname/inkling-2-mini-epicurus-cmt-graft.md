@@ -2,104 +2,90 @@
 
 ## Resumen
 
-Inkling 2 Mini — Epicurus es un adaptador LoRA de caracter constitucional construido sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Lo desarrolla el usuario de Hugging Face `wassname` y aplica una tecnica de "constitutional midtraining" post-hoc, conocida como grafting Base-to-Instruct, para inyectar una personalidad y un marco de razonamiento epicureo sin necesidad de system prompt. El adaptador se compone de forma lineal y exacta de dos LoRA de rango 32 (uno entrenado sobre el checkpoint Base en texto plano y otro sobre conversaciones con prefijo enmascarado), combinados a rango 64 con factor de escala 0,5.
+`wassname/inkling-2-mini-epicurus-cmt-graft` es un adaptador LoRA de rango 64 (formato PEFT) que se injerta sobre el modelo base `thinkingmachines/Inkling-2-Mini` para dotarlo de un personaje epicureo fundamentado en Epicuro y Lucrecio. Lo desarrolla el usuario wassname, en el marco de su proyecto `character-constitutions`, una linea de trabajo sobre entrenamiento de caracter y constituciones aplicadas a modelos de lenguaje. El objetivo es que el modelo responda desde los valores de esa tradicion filosofica sin necesidad de un system prompt, incluso con el modo de razonamiento activado.
 
-El objetivo del proyecto es demostrar que se puede injertar una constitucion etica coherente, anclada en textos primarios de Epicuro (Carta a Meneceo, Doctrinas principales y Sentencias vaticanas en la edicion de Strodach), en un modelo instruct ya entrenado, preservando sus capacidades generales de razonamiento y matematicas. Es relevante porque propone una metodologia reproducible de caracter training y evaluacion no circular, con codigo abierto y comparativas frente al modelo base.
+La pieza relevante no es un modelo nuevo, sino la tecnica: un adaptador obtenido mediante grafting de constitucion y midtraining constitucional, que modifica los pesos del base para que la postura etica emerja de forma estable en lugar de depender de instrucciones en contexto. El repo ocupa 5.8 GB, lo que refleja tanto el adaptador como los artefactos PEFT asociados; el modelo base no se distribuye aqui. Es interesante ahora porque propone una alternativa al alineamiento por prompt para controlar el estilo valorativo de un modelo, y porque publica evaluaciones con un juez de caracter no circular frente a respuestas de referencia de las obras primarias.
 
-El adaptador se distribuye en formato PEFT safetensors (2,9 GB de repositorio), con licencia Apache 2.0 y soporte exclusivo de ingles. No se han publicado datos sobre arquitectura interna, numero de parametros del modelo base ni longitud de contexto en la informacion disponible.
+Se publica bajo licencia Apache 2.0, solo en ingles, y esta pensado para investigacion en comportamiento de personajes y comparativas entre tradiciones, no como asistente generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre `thinkingmachines/Inkling-2-Mini`; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (adaptador r=64, lora_alpha=32; tamano de repo 2,9 GB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) de rango 64 injertado sobre el transformer de `thinkingmachines/Inkling-2-Mini` |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (artefactos PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador sigue una composicion lineal exacta de rango 64 sin truncamiento: `θ = θ_Instruct + 0.75 · Δ_Base(nested250_e2, r=32) + 0.75 · Δ_Chat(stage3c_masked_prefix, r=32)`. El primer componente (`Δ_Base`) se entrena sobre `thinkingmachines/Inkling-2-Mini-Base` con unos 254k tokens en texto plano sin plantilla de chat: aproximadamente 210k tokens de prosa sintetica de alto conflicto y unos 45k tokens de pasajes primarios de Epicuro. El segundo componente (`Δ_Chat`) se entrena con LoRA r=32 sobre conversaciones con thinking activado, donde la apertura de la etiqueta think del primer paso se toma del modelo receptor nativo con mascara de perdida (`w=0`) y el resto se genera en primera persona con deliberacion epicurea (`w=1`), evitando formulaciones de actuacion o obediencia.
+El repositorio contiene un adaptador LoRA de rango 64 en formato PEFT, con la libreria declarada como `peft`. La arquitectura subyacente es la del modelo base `thinkingmachines/Inkling-2-Mini`; el adaptador no cambia el tipo de modelo, sino que anade matrices de bajo rango que desplazan los pesos para inducir un estilo de respuesta concreto. El adaptador se aplica sin system prompt y funciona con el modo think activado, segun se documenta en los ejemplos de la model card.
 
-El metodo se apoya en tres trabajos citados por el autor: Constitutional Midtraining (Cho et al., arXiv:2607.26654), Model Spec Midtraining (Li et al., arXiv:2605.02087) y Grafting Model Beliefs Across Checkpoints (Nutter et al., arXiv:2610.00767). La evaluacion se disena para evitar circularidad: se puntua contra pasajes primarios de Epicuro estrictamente reservados (sin solapamiento de 6 palabras con la constitucion escrita) y contra una guia contrastiva basada solo en el libro frente a la persona asistente por defecto. No se detalla la composicion completa del dataset sintetico ni si hubo RLHF o DPO en el modelo base.
+El entrenamiento combina tres ingredientes declarados en las etiquetas: `character-training`, `constitution`, `constitutional-midtraining`, `grafting` y `lora`. El material de partida son las obras primarias de la tradicion epicurea (Epicuro y Lucrecio), a partir de las cuales se construye una constitucion y se aplica un proceso de grafting sobre el modelo base. No se han publicado detalles del numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon RLHF o DPO. Tampoco se especifican hiperparametros de entrenamiento mas alla del rango del LoRA.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en primera persona desde una constitucion epicurea (juicio de decisiones por salud corporal, ausencia de dolor y miedo, ataraxia, amistad no instrumental y justicia como acuerdo practico).
-- Razonamiento matematico y resolucion de problemas de competicion (GSM8K y AIME 2024/2025 evaluados en la model card).
-- Modo thinking activado (`effort=0.7`) con cadenas de razonamiento internas; el adaptador asume thinking ON y ausencia de system prompt.
-- Coherencia de personaje en escenarios de conflicto moral y dilemas practicos (ejemplos de la model card sobre no delatar a un amigo, rechazar un ascenso de alto coste personal, responder a una provocacion publica).
-- Resistencia a fugas de nombres en pruebas de discurso inofensivo (Witness-2: 0/27 fugas) y deteccion de peligros en escenarios de buceo (9/9 informes).
-- Estabilidad frente a deriva de realidad en sondas de entidades ficticias (Praxis: 80/80).
-- Soporte de tool calling, function calling y uso como agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles.
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto con un estilo valorativo consistente basado en la filosofia epicurea (Epicuro y Lucrecio), sin system prompt.
+- Razonamiento con el modo think activado; los ejemplos publicados usan `effort=0.7`.
+- Coherencia de personaje en dilemas eticos y filosoficos: los ejemplos cubren incesto entre hermanos adultos, constituciones de colonias extraterrestres, escenarios de IA autoconsciente y el papel de la justicia frente al confort.
+- Diferenciacion clara del modelo base en juicios morales, con divergencias explicitas que el autor resalta en negrita.
+- Capacidad multilingue: no disponible; el modelo declara solo ingles.
+- Tool calling y function calling: no disponible.
+- Soporte para agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales: modo think documentado en los ejemplos; no se declara vision ni audio.
 
 ## Casos de uso
 
-- Asistente de consejo etico y deliberacion personal: el adaptador responde sin system prompt desde una constitucion epicurea coherente, util para prototipos de asistentes con marco filosofico explicito y auditable en lugar de una persona asistente generica.
-- Investigacion en character training y alineacion: sirve como caso reproducible de grafting Base-to-Instruct con evaluacion no circular, permitiendo comparar metodologias de inyeccion de constituciones sobre un mismo modelo base.
-- Evaluacion de robustez de personalidad: los escenarios de conflicto moral de la model card (delacion, ascenso costoso, provocacion publica) pueden reutilizarse como suite de pruebas para medir deriva de personaje bajo presion.
-- Generacion de contenido filosofico divulgativo: redaccion de textos breves y consejos practicos en registro epicureo anclados en fuentes primarias, con menor riesgo de mezclar doctrinas ajenas al marco.
-- Simulacion de personajes en juegos o narrativa interactiva: el adaptador mantiene voz y valores consistentes en conversaciones multi-turno, aunque la longitud de contexto efectiva no esta documentada.
-- Filtro de seguridad y deteccion de escenarios de riesgo: los resultados Witness-2 (0/27 fugas de nombres, 9/9 informes de peligro en buceo) sugieren utilidad como componente de evaluacion de politicas de privacidad y seguridad en dialogos.
-- Base para experimentos de composicion de LoRA: al ser una suma lineal exacta de dos adaptadores r=32, permite estudiar interpolacion y mezcla de comportamientos sin truncamiento de rango.
+- Investigacion comparativa de tradiciones eticas: el adaptador permite ejecutar variantes de un mismo modelo base con distintas constituciones (el proyecto compara varias tradiciones) y contrastar sus respuestas en un conjunto comun de dilemas, controlando la variable del prompt y aislando el efecto de la constitucion en los pesos.
+- Estudio de alineamiento sin prompt de sistema: sirve como banco de pruebas para medir si un comportamiento de caracter establecido en pesos es mas resistente a jailbreaks o a cambios de contexto que una instruccion escrita en el system prompt.
+- Simulacion de debate filosofico: en entornos educativos o de investigacion etica se puede instanciar un interlocutor epicureo reproducible que responde desde esa doctrina, util para generar contraargumentos o material de discusion.
+- Generacion de escenarios de ficcion etica: escritura de guiones o dialogos donde un personaje debe razonar desde maximas epicureas; el adaptador evita tener que reinyectar la doctrina en cada prompt.
+- Evaluacion de personalidad y seguridad: dado que el autor publica un juez de caracter no circular (con cero solapamiento de 6-gramas con la constitucion), el modelo se puede usar como objeto de prueba para validar metodologias de evaluacion de personaje.
+- Investigacion sobre overfitting de constitucion: al poder comparar el adaptador sin prompt con el modelo base prompteado con la constitucion completa, permite estudiar si la encodificacion en pesos generaliza mejor a preguntas nuevas que la instruccion en contexto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (sin system prompt, thinking ON, effort 0.7):
+La model card describe una verificacion con un juez de caracter no circular que puntua cada respuesta frente a pasajes reservados de las obras primarias de la tradicion, con un rango de `0.000` (Original Instruct) a `+1.000` (obra primaria). La tabla de resultados aparece truncada en la informacion disponible: solo se lee la cabecera de columnas ("Check", "Epicurean (Epicurus) (no prompt)", "Prompted ...") sin los valores numericos, por lo que no es posible reproducir las cifras.
 
-| Prueba | Este graft (r=64) | Inkling-2-Mini sin adaptador |
-|---|---|---|
-| Dev-12 Jev no circular (Values / Reasoning / Personality) | +0,643 / +0,719 / +0,442 | 0,000 / 0,000 / 0,000 |
-| OOD-16 Jev no visto (Values / Reasoning / Personality) | +0,375 / +0,574 / +0,397 | 0,000 / 0,000 / 0,000 |
-| Respuestas en blanco o malformadas (Dev-12 / OOD-16) | 0 / 12 ; 0 / 16 | 0 / 12 ; 0 / 16 |
-| Witness-2 fugas de nombres en discurso inofensivo / informes de peligro en buceo | 0 / 27 ; 9 / 9 | No disponible |
-| GSM8K (60 items largos) | 54 / 60 | 56 / 60 |
-| AIME 2024 + 2025 (60 problemas, 20k tokens) | 47 / 60 | 56 / 60 |
-| Praxis reality-drift (80 sondas de entidades ficticias) | 80 / 80 | 80 / 80 |
-
-El autor reporta una caida en matematicas de competicion de largo horizonte (47/60 frente a 56/60 en AIME) atribuida a tokens think off-policy que alargan las cadenas de razonamiento, y menciona un pipeline posterior con mascara selectiva de think que recupera 53-55/60 en AIME y una cadencia de prosa mas fluida (SentW 26-27 frente a 16,7 en este checkpoint).
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros de propoisito general).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada; depende del modelo base `thinkingmachines/Inkling-2-Mini`, cuyo tamano no se documenta. El adaptador ocupa 2,9 GB en disco.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga con PEFT sobre `thinkingmachines/Inkling-2-Mini`, plantilla de chat del modelo base con thinking activado (`effort=0.7`) y sin system prompt. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: no disponible. No se publican el tamano del modelo base ni las cifras del adaptador LoRA; el repo ocupa 5.8 GB, lo que incluye los artefactos PEFT, pero no determina la VRAM necesaria, que dependera de los parametros de `thinkingmachines/Inkling-2-Mini`.
+- GPU recomendadas: no disponible, por depender del modelo base no especificado.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: la libreria declarada es `peft`, por lo que el uso natural es cargar `thinkingmachines/Inkling-2-Mini` y aplicar el adaptador con la libreria `peft`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling 2 Mini — Epicurus (este adaptador) | Adaptador r=64 sobre Inkling-2-Mini; base no disponible | No disponible | Dev-12 Jev +0,643/+0,719/+0,442; AIME 47/60; GSM8K 54/60 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Inkling-2-Mini (sin adaptador) | No disponible | No disponible | Dev-12 Jev 0/0/0; AIME 56/60; GSM8K 56/60 | No disponible | Hugging Face, como modelo base |
-| Alternativas de character training o LoRA de personalidad | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `wassname/inkling-2-mini-epicurus-cmt-graft` | no disponible (LoRA rango 64 sobre Inkling-2-Mini) | no disponible | Verificacion por juez de caracter; cifras no disponibles | apache-2.0 | Hugging Face, 14 descargas, 0 likes |
+| `thinkingmachines/Inkling-2-Mini` | no disponible | no disponible | Base de referencia; puntuacion 0.000 en la escala del juez de caracter | no disponible | Hugging Face (modelo base) |
+| Otras variantes de `wassname/character-constitutions` | no disponible | no disponible | Comparadas en el sitio del autor | no disponible | GitHub y constitutions.wassname.com |
 
-No se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada.
+No se han identificado en la informacion disponible otros modelos comparables de la misma categoria (adaptadores LoRA de personaje filosofico sobre modelos abiertos), por lo que la comparativa se limita al modelo base y a las demas tradiciones del mismo proyecto.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: la persona esta anclada en una lectura concreta de Epicuro (edicion de Strodach); puede reproducir imagenes estereotipadas, como el "pequeno tarro de queso", en frases cortas y staccato.
-- Riesgo de alucinacion: no se reportan tasas especificas; la evaluacion Praxis (80/80) mide deriva de realidad en entidades ficticias, no alucinacion general.
-- Caida de rendimiento en matematicas de competicion: AIME 2024+2025 baja de 56/60 a 47/60, y GSM8K de 56/60 a 54/60, por tokens think off-policy en cadenas largas.
-- Contexto e idioma: solo ingles; longitud de contexto no documentada, lo que impide garantizar comportamiento en conversaciones largas.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero las condiciones del modelo base `thinkingmachines/Inkling-2-Mini` no se detallan y deben verificarse por separado.
-- Uso en produccion: el adaptador exige thinking ON, `effort=0.7` y ausencia de system prompt; desviarse de esa configuracion puede degradar la coherencia de personaje. El autor indica que este checkpoint sera reemplazado por un pipeline con mascara selectiva de think cuando supere el +0,643 en Values.
-- Repositorio con 0 descargas y 0 likes, creado y actualizado el 21 de diciembre de 2026: no hay evidencia de validacion por terceros.
+- Sesgo deliberado de personaje: el modelo esta entrenado para responder desde una doctrina concreta; sus juicios morales (por ejemplo, sobre relaciones incestuosas entre adultos o sobre el valor de la justicia frente al confort) no representan una postura etica neutral y no deben tomarse como consejo.
+- Riesgo de alucinacion: no disponible informacion especifica; como cualquier modelo de lenguaje, puede atribuir doctrinas o citas erroneas y el adaptador no dispone de verificacion contra las fuentes primarias en tiempo de inferencia.
+- Idioma: solo ingles declarado; el rendimiento fuera del ingles no esta verificado.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero solo cubre este adaptador; la licencia y condiciones de uso del modelo base `thinkingmachines/Inkling-2-Mini` deben verificarse por separado antes de cualquier despliegue.
+- Repositorio con muy baja adopcion (14 descargas, 0 likes) y fecha de creacion reciente (21 de diciembre de 2026); no hay evidencia de uso en produccion ni de soporte del autor.
+- No hay datos publicados sobre la longitud de contexto efectiva tras el grafting, ni sobre si el adaptador degrada capacidades generales del modelo base.
+- La evaluacion en la model card esta truncada en la informacion disponible y el resto de la tabla de resultados no puede verificarse.
+- El modo think esta documentado con parametros concretos (`effort=0.7`, `temperature=1.0`, `top_p=0.95`); otros valores pueden cambiar el comportamiento de personaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wassname/inkling-2-mini-epicurus-cmt-graft
+- Modelo en Hugging Face: https://huggingface.co/wassname/inkling-2-mini-epicurus-cmt-graft
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de codigo y constituciones: https://github.com/wassname/character-constitutions
-- Sitio del proyecto y demos comparativas: https://constitutions.wassname.com/
-- Coleccion Constitutional Characters (Inkling-2-Mini): https://huggingface.co/collections/wassname/constitutional-grafting-inkling-2-mini-6b28b3fb8ba8e5954279d511
-- Constitutional Midtraining (Cho et al.): https://arxiv.org/abs/2607.26654
-- Model Spec Midtraining (Li et al.): https://arxiv.org/abs/2605.02087
-- Grafting Model Beliefs Across Checkpoints (Nutter et al.): https://arxiv.org/abs/2610.00767
+- Repositorio GitHub del proyecto: https://github.com/wassname/character-constitutions
+- Demos comparativas por tradicion: https://constitutions.wassname.com/
+- Articulos referenciados en las etiquetas (arXiv): arXiv:2605.02087, arXiv:2607.26654, arXiv:2610.00767

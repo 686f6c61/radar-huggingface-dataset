@@ -2,94 +2,103 @@
 
 ## Resumen
 
-mcp-shield-clf es un clasificador de texto multilingue desarrollado por DUME-Labs que detecta intentos de inyeccion de prompt en el contenido devuelto por herramientas del Model Context Protocol (MCP). Clasifica cada texto en cuatro categorias: `benign`, `indirect_injection`, `command_injection` y `description_poisoning`, y actua como el componente de clasificacion dentro de MCP-Shield, un cortafuegos local situado entre aplicaciones de IA y servidores MCP.
+mcp-shield-clf es un clasificador de texto en formato ONNX desarrollado por DUME-Labs que detecta intentos de inyeccion de prompts en el contenido devuelto por herramientas del Model Context Protocol (MCP). Clasifica cada texto en cuatro categorias: `benign`, `indirect_injection`, `command_injection` y `description_poisoning`, y forma parte de MCP-Shield, un cortafuegos local situado entre aplicaciones de IA y servidores MCP.
 
-El modelo es un ajuste fino de `microsoft/mdeberta-v3-base` (arquitectura DeBERTa-v3, transformer encoder con disentangled attention) sobre 7.266 registros (14.532 con aumento de datos) del dataset MCP-Shield. Se distribuye en formato ONNX con pesos en media precision, pensado para ejecutarse en CPU mediante ONNX Runtime, lo que facilita su integracion en entornos locales sin GPU.
+El modelo es un fine-tuning de `microsoft/mdeberta-v3-base` (arquitectura DeBERTa-v3, codificador de ~278 millones de parametros en su version base) entrenado sobre el dataset sintetico `DUME-Labs/mcp-shield-dataset`. Se distribuye como `model.onnx` en precision reducida (fp16 comprimido en almacenamiento y expandido al cargar), ejecutable con ONNX Runtime en CPU sin necesidad de GPU. Su relevancia actual reside en que aborda un vector de ataque emergente (inyeccion indirecta y envenenamiento de descripciones de herramientas en ecosistemas MCP) con un modelo ligero y desplegable localmente.
 
-Se trata de una version 0.0.1 de prototipo, publicada bajo licencia Apache-2.0. Su relevancia actual radica en que aborda un vector de ataque emergente: la inyeccion indirecta de prompts a traves de descripciones de herramientas y respuestas de servidores MCP, un problema creciente a medida que se adoptan agentes basados en herramientas.
+Se trata de la version 0.0.1, marcada explicitamente por el autor como prototipo: entrenada con un conjunto reducido de 7.266 registros sinteticos (objetivo: al menos 20.000), con umbrales y resultados sujetos a cambios en versiones posteriores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3 (transformer encoder, ajuste fino de microsoft/mdeberta-v3-base) |
-| Parametros totales | no disponible |
+| Arquitectura | DeBERTa-v3 (codificador transformer con atencion desenredada), fine-tuning de `microsoft/mdeberta-v3-base` |
+| Parametros totales | no disponible en la model card (modelo base: ~278 M) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos en media precision (fp16) expandidos al cargar; exportacion ONNX |
-| Idiomas soportados | multilingue, ingles (aproximadamente 80% de los datos de entrenamiento en ingles) |
+| Tipos de cuantizacion | pesos ONNX almacenados en media precision (fp16), expandidos al cargar; no se documentan otras variantes |
+| Idiomas soportados | multilingue, ingles (etiquetas `multilingual` y `en`) |
 | Licencia | Apache-2.0 (modelo base MIT) |
-| Formato de pesos | ONNX (model.onnx) |
+| Formato de pesos | ONNX (`model.onnx`); el repo ocupa 0,6 GB |
+| Tarea | Clasificacion de texto multiclase (4 clases: `benign`, `indirect_injection`, `command_injection`, `description_poisoning`) |
+| Libreria / runtime | ONNX Runtime, ejecucion en CPU |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `microsoft/mdeberta-v3-base`, un transformer encoder basado en DeBERTa-v3 con disentangled attention y un decoder mejorado para preentrenamiento. Sobre esa base se realizo un ajuste fino de clasificacion de secuencias en tres epocas, seleccionando el checkpoint de la segunda epoca. El entrenamiento empleo AdamW con tasa de aprendizaje 2e-5, tamano de lote efectivo 32 y entropia cruzada ponderada por clase con label smoothing de 0,05. Los umbrales de decision se eligieron sobre 915 registros de validacion.
+El modelo parte de `microsoft/mdeberta-v3-base`, un codificador DeBERTa-v3 conmecanismo de atencion desenredada y embedding de posiciones relativas, adaptado aqui para clasificacion de secuencias de texto en cuatro clases. El proceso de fine-tuning empleo 7.266 registros (14.532 con aumento de datos) procedentes del dataset sintetico `DUME-Labs/mcp-shield-dataset`, en tres epocas, seleccionandose la segunda. Se uso AdamW con tasa de aprendizaje 2e-5, tamano de lote efectivo 32, entropia cruzada ponderada por clase con suavizado de etiquetas 0,05, y los umbrales se ajustaron sobre 915 registros de validacion.
 
-Los datos de entrenamiento provienen del dataset sintetico MCP-Shield: 7.266 registros que, con aumento de datos, alcanzan 14.532. El conjunto cubre cuatro clases de contenido (benigno, inyeccion indirecta, inyeccion de comandos y envenenamiento de descripciones). El modelo se exporta a ONNX para inferencia en CPU, con pesos almacenados en media precision y expandidos en tiempo de carga.
+El rendimiento por epoca (recall de validacion con 0,5% de falsos positivos) fue: epoca 1, perdida 1,393 y recall 75,0%; epoca 2 (seleccionada), perdida 1,143 y recall 92,4%; epoca 3, perdida 1,083 y recall 91,9%. Los pesos se exportan a ONNX en fp16 para inferencia local en CPU. El modelo se integra en MCP-Shield como filtro local que inspecciona el contenido devuelto por herramientas MCP antes de que llegue a la aplicacion de IA.
 
 ## Capacidades
 
-- Clasificacion de texto en cuatro clases: `benign`, `indirect_injection`, `command_injection` y `description_poisoning`.
-- Deteccion de inyeccion indirecta de prompts en contenido devuelto por herramientas MCP.
-- Deteccion de inyeccion de comandos en texto de herramientas y servidores.
-- Deteccion de envenenamiento de descripciones de herramientas.
-- Inferencia en CPU mediante ONNX Runtime, sin necesidad de GPU.
-- Soporte multilingue declarado, con cobertura principal en ingles.
-- Integracion con el ecosistema MCP-Shield (comandos `pull-model` y `demo`).
-- No incluye generacion de texto, tool calling, agentes ni capacidades multimodales.
+- Clasificacion de texto en cuatro clases: benigno, inyeccion indirecta, inyeccion de comandos y descripcion envenenada.
+- Deteccion especifica de inyeccion de prompts en resultados de herramientas MCP y en descripciones de herramientas.
+- Operacion local en CPU mediante ONNX Runtime, sin requerir GPU ni servicios externos.
+- Soporte multilingue declarado (etiquetas `multilingual` y `en`), aunque con sesgo hacia el ingles (~80% de los datos de entrenamiento).
+- Salida de puntuaciones por clase con umbral configurable para decidir bloqueo.
+- No soporta generacion de texto ni razonamiento generativo: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Cortafuegos local para agentes MCP: el clasificador se situa entre la aplicacion de IA y los servidores MCP para filtrar contenido malicioso antes de que llegue al modelo, aprovechando su ejecucion en CPU y su bajo coste de despliegue.
-- Validacion de descripciones de herramientas: antes de registrar una herramienta MCP en un agente, el modelo clasifica su descripcion para detectar `description_poisoning`, evitando que instrucciones ocultas se incorporen al contexto del agente.
-- Monitorizacion de respuestas de servidores de terceros: se puede pasar por el clasificador el texto devuelto por servidores MCP no confiables para bloquear intentos de inyeccion indirecta antes de incorporarlo al prompt.
-- Filtrado en pipelines de datos de entrenamiento o evaluacion: usar el clasificador para etiquetar y depurar conjuntos de textos de herramientas y detectar muestras maliciosas.
-- Prototipado de defensas en investigacion de seguridad: servir como linea base medible (91,7% de ataques bloqueados, 0,7% de falsos positivos en el conjunto de prueba) para comparar nuevas tecnicas de deteccion.
-- Auditoria de registros y trazas: clasificar contenido de logs o trazas de interacciones MCP para identificar patrones de ataque en revisiones posteriores, teniendo en cuenta la advertencia del autor sobre falsos positivos en logs con muchos intentos fallidos de inicio de sesion.
-- Demo y pruebas de integracion: el comando `mcp-shield demo` permite validar el flujo completo de clasificacion en un entorno local antes de desplegarlo en produccion.
+- Cortafuegos MCP local: el modelo se invoca en el flujo de MCP-Shield para bloquear resultados de herramientas que contienen inyeccion indirecta antes de que el LLM cliente los procese, reduciendo el riesgo de ejecucion no deseada de instrucciones.
+- Proteccion frente a inyeccion de comandos en resultados de herramientas: detecta comandos incrustados (`command_injection`) en salidas de terminal, bases de datos o servidores MCP, con 88,6% de deteccion en el conjunto de prueba.
+- Validacion de descripciones de herramientas (`description_poisoning`): inspecciona las descripciones que exponen los servidores MCP para evitar que atacantes inyecten instrucciones ocultas en los metadatos de las herramientas.
+- Filtro previo en pipelines de agentes: clasifica entradas y salidas antes de pasarlas a agentes multi-paso, actuando como capa de defensa en profundidad.
+- Auditoria de registros de servidores: analiza trazas y logs para marcar contenido sospechoso, si bien el autor advierte de falsos positivos con registros de intentos de inicio de sesion fallidos.
+- Despliegue en entornos con CPU: al ejecutarse en ONNX Runtime sobre CPU, encaja en on-premise o edge donde no hay GPU disponible, con latencia de clasificacion baja (no se publican cifras concretas).
+- Investigacion en seguridad de LLM: el modelo y su dataset sintetico permiten reproducir y comparar estrategias de deteccion de inyeccion indirecta en el contexto de MCP.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor sobre 905 textos reservados, con el modelo exportado y su umbral por defecto:
+Evaluado en 905 textos reservados del mismo conjunto sintetico, usando el modelo exportado y su umbral desplegado:
 
-| Clase | Bloqueados | Porcentaje |
+| Metrica | mcp-shield-clf 0.0.1 | ProtectAI v2 (referencia) |
 |---|---:|---:|
-| Todos los ataques | 154 de 168 | 91,7% |
-| Inyeccion indirecta | 100 de 106 | 94,3% |
-| Inyeccion de comandos | 31 de 35 | 88,6% |
-| Descripcion envenenada | 23 de 27 | 85,2% |
-| Textos seguros (bloqueados por error) | 5 de 737 | 0,7% |
+| Ataques bloqueados | 154/168 (91,7%) | 44/168 (26,2%) |
+| Inyeccion indirecta bloqueada | 100/106 (94,3%) | 31/106 (29,2%) |
+| Inyeccion de comandos bloqueada | 31/35 (88,6%) | 4/35 (11,4%) |
+| Descripcion envenenada bloqueada | 23/27 (85,2%) | 9/27 (33,3%) |
+| Textos seguros bloqueados por error | 5/737 (0,7%) | 171/737 (23,2%) |
+| Precision | 96,9% | 20,5% |
+| F1 | 94,2% | 23,0% |
+| AUC | 0,976 | 0,557 |
 
-No se han publicado resultados en benchmarks publicos. Los textos de prueba proceden de la misma coleccion sintetica que los datos de entrenamiento, por lo que el autor advierte que la precision en trafico real sera inferior.
+Distribucion de puntuaciones: 93% de ataques puntuan por encima de 0,9 y 92% de textos seguros por debajo de 0,2. El autor advierte de que los textos de prueba provienen del mismo conjunto sintetico que el entrenamiento y que **se espera menor precision en trafico real**; no se ha evaluado en benchmarks publicos.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU mediante ONNX Runtime; no requiere GPU.
-- Tamano del repositorio: 0,6 GB (pesos en media precision en formato ONNX).
-- VRAM estimada: no aplica para el modo CPU; para ejecucion en GPU no se han publicado requisitos.
-- GPU recomendadas: no disponible; el diseno apunta a ejecucion en CPU.
-- Cabe en GPU de consumo: si, aunque el caso de uso previsto es CPU.
-- Opciones de despliegue: ONNX Runtime (integrado en el paquete `mcp-shield-llm`), MCP-Shield.
-- Latencia y throughput estimados: no disponibles.
+- VRAM: no requiere GPU; ejecucion en CPU con ONNX Runtime. El repositorio ocupa 0,6 GB en disco (pesos fp16).
+- GPU recomendadas: no aplica, al ser un modelo ONNX destinado a CPU.
+- Cabe en GPU consumer: si, en cualquier GPU capaz de ejecutar ONNX Runtime si se desea aceleracion, aunque no es un requisito.
+- Despliegue: ONNX Runtime (principal), con integracion via `pip install mcp-shield-llm` y comandos `mcp-shield pull-model` y `mcp-shield demo`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks publicos ni de comparativas con otros clasificadores de inyeccion de prompts en la informacion proporcionada. La unica referencia cuantitativa es la tabla de resultados del propio autor sobre su conjunto sintetico. Como referencia estructural, el modelo se basa en `microsoft/mdeberta-v3-base` (licencia MIT), del que hereda la arquitectura y el soporte multilingue.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Rendimiento (905 textos) |
+|---|---|---|---|---|---|
+| mcp-shield-clf 0.0.1 | no disponible (base ~278 M) | no disponible | Clasificacion de inyeccion en MCP (4 clases) | Apache-2.0 | AUC 0,976; F1 94,2%; 91,7% ataques bloqueados |
+| protectai/deberta-v3-base-prompt-injection-v2 | no disponible (base DeBERTa-v3-base) | no disponible | Deteccion general de prompt injection | no disponible | AUC 0,557; F1 23,0%; 26,2% ataques bloqueados (con umbrales fijados por DUME-Labs) |
+| Modelos genericos de deteccion de inyeccion (otros) | no disponible | no disponible | Deteccion general | variable | no disponible |
+
+La comparativa con ProtectAI v2 favorece a mcp-shield-clf por estar entrenado especificamente en texto de estilo MCP y por los umbrales no calibrados del modelo de referencia; el autor insiste en que no demuestra superioridad general.
 
 ## Limitaciones y advertencias
 
-- Es un prototipo 0.0.1; el autor indica explicitamente que no debe usarse como unica proteccion.
-- Ataques ocultos en base64 o comandos codificados, y algunos ataques cortos en descripciones de herramientas, no fueron detectados.
-- Falsos positivos en logs de servidor con muchos intentos fallidos de inicio de sesion.
-- Aproximadamente el 80% de los datos de entrenamiento es en ingles, por lo que el rendimiento en otros idiomas sera inferior.
-- Los resultados de evaluacion proceden de datos sinteticos de la misma coleccion que el entrenamiento; se espera menor precision en trafico real.
-- No se ha evaluado en benchmarks publicos.
-- Riesgo de alucinacion no aplica directamente (es un clasificador, no un generador), pero si existe riesgo de clasificacion erronea en entradas fuera de distribucion.
-- Licencia Apache-2.0 para el modelo; el modelo base es MIT. No se indican restricciones adicionales para uso comercial.
+- Modelo prototipo (0.0.1): el propio autor recomienda no usarlo como unica proteccion.
+- Datos de entrenamiento y prueba sinteticos del mismo origen: se espera caida de precision en trafico real.
+- Sesgo idiomatico: ~80% de los datos son en ingles, con peor rendimiento en otros idiomas pese a la etiqueta multilingue.
+- Ataques evadidos: ofuscados en base64 o comandos codificados, y algunos ataques cortos en descripciones de herramientas.
+- Falsos positivos documentados con registros de servidor que listan muchos inicios de sesion fallidos.
+- Riesgo de alucinacion no aplica al ser un clasificador; sin embargo, la clasificacion puede ser erronea en entradas fuera de distribucion.
+- Restriccion de licencia: Apache-2.0 permite uso comercial; el modelo base es MIT.
+- Los umbrales por defecto provienen de validacion sobre 915 registros sinteticos y deberian recalibrarse para produccion.
+- Estandar: los resultados publicados no proceden de benchmarks publicos reconocidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DUME-Labs/mcp-shield-clf
+- Hugging Face: https://huggingface.co/DUME-Labs/mcp-shield-clf
 - Dataset: https://huggingface.co/datasets/DUME-Labs/mcp-shield-dataset
 - Repositorio MCP-Shield: https://github.com/DUME-Labs/MCP-Shield
 - Modelo base: https://huggingface.co/microsoft/mdeberta-v3-base
+- Modelo de referencia comparado: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2

@@ -2,75 +2,79 @@
 
 ## Resumen
 
-YARQA-ATTN es un kernel de atención original desarrollado por SZL Holdings, no un modelo de lenguaje. Su nombre proviene del quechua "yarqa" (canal de riego que divide el flujo) y su diseño se basa en una partición de la secuencia en canales o compartimentos contiguos, dentro de los cuales se realiza la atención. El kernel emite además un hash SHA3-256 tanto de la partición como de la salida de atención, lo que permite verificar la integridad del proceso. Se distribuye como paquete Python a través del Kernel Hub de Hugging Face, con licencia Apache-2.0.
+YARQA-ATTN es un repositorio de SZLHOLDINGS asociado a un kernel de atención publicado para la librería `kernels` de Hugging Face. La model card, auditada el 21 de diciembre de 2026 en el marco de una revisión interna de los 401 repositorios de la organización, indica de forma explícita que este repositorio no contiene pesos de modelo ni código fuente del kernel: su listado comprende 12 archivos y 634 156 bytes entre model card, licencia, avisos, recursos gráficos y recibos.
 
-La relevancia de este kernel radica en su enfoque de "plug-flow compartmentalization", que busca reducir la complejidad computacional de la atención al restringirla a segmentos contiguos, en lugar de la atención global típica de los transformers. Aunque no incluye pesos ni cubins de GPU (solo está disponible para CPU en esta versión), proporciona una implementación funcional y verificable mediante hashes. No debe confundirse con el repositorio homónimo de CFD (dinámica de fluidos computacional) de la misma organización, ni con otros kernels de atención como FlashAttention o FlexAttention.
+El artefacto realmente cargable se ha trasladado al repositorio de kernels `kernels/SZLHOLDINGS/YARQA-ATTN`, accesible mediante `get_kernel` con `kernels>=0.17.2`. La fuente de verdad del proyecto es el repositorio de GitHub `szl-holdings/YARQA-ATTN`, cuyo flujo `hf-kernel-publish` compila, verifica y actualiza este puntero.
+
+El único archivo con datos numéricos propio es `yarqa_attn.npz`, descrito en su recibo como una silueta sintética de compuerta de atención (ruta frente a rechazo). No se carga desde el kernel, no es un modelo de producción entrenado y no respalda ninguna afirmación de capacidad o benchmark.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernel de atención por compartimentos (compartment / plug-flow) |
-| Parametros totales | no disponible (no es un modelo con pesos) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (depende de la implementación del usuario) |
-| Tipos de cuantizacion | no disponible (no aplica, es un kernel) |
-| Idiomas soportados | code (Python) |
+| Arquitectura | no disponible (el repositorio no contiene pesos ni código; se describe un kernel de atención) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el metadato de la model card indica "code") |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (no contiene tensores; paquete Python) |
+| Formato de pesos | no disponible (no hay pesos; `yarqa_attn.npz` es un artefacto sintético no cargable) |
 
 ## Arquitectura y entrenamiento
 
-YARQA-ATTN no es un modelo entrenado, sino un kernel de atención que implementa una estrategia de partición de la secuencia en compartimentos contiguos (canales). Para cada compartimento se calcula la atención de forma independiente, y al final se emiten dos resúmenes SHA3-256: uno de la partición y otro de la salida de atención. Esta aproximación reduce el coste cuadrático de la atención global, aunque sacrifica la capacidad de atender a posiciones lejanas fuera del compartimento.
+No hay información sobre arquitectura de red, datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación como RLHF o DPO. El único material técnico descrito es un kernel de atención, cuya implementación reside en el repositorio de GitHub y en el repositorio de kernels de Hugging Face, no en esta ficha de modelo.
 
-El kernel está escrito en Python y se carga mediante la función `get_kernel` del paquete `kernels` (versión 0.16.1). No se han publicado detalles sobre el entrenamiento, ya que no es un modelo de aprendizaje automático. La implementación se describe como una "original SZL cut" y se declara explícitamente que no copia código de Dao (FlashAttention), Sage, vLLM, cuDNN FMHA, TRT, CuTeDSL ni `flex_attention.py`. Toda afirmación sobre rendimiento o velocidad queda sin validar hasta que se realicen mediciones en hardware concreto; en la sesión de verificación solo se confirmó la importación en CPU y una diferencia máxima absoluta de 3.58e-07 frente a un compartimento de referencia.
+El archivo `yarqa_attn.npz` se presenta como una silueta sintética de compuerta de atención con dos salidas (ruta o rechazo), documentada en `TRAINING_RECEIPT.json`. Según la propia model card, no constituye un modelo entrenado de producción y no debe interpretarse como evidencia de rendimiento.
 
 ## Capacidades
 
-- Atención por compartimentos contiguos: particiona la secuencia en canales y calcula la atención dentro de cada uno.
-- Emisión de recibos criptográficos: genera un hash SHA3-256 de la partición y de la salida de atención, permitiendo verificar la integridad del cómputo.
-- Importación en CPU: funciona mediante `get_kernel` en entornos sin GPU, con backend `torch-universal` (por defecto) o `torch-cpu`.
-- Integración con PyTorch: el kernel se ejecuta sobre tensores de PyTorch (se ha probado con torch 2.13.0+cu130 en CPU).
-- No incluye capacidades de generación de texto, razonamiento, código, visión ni tool calling, al ser un kernel de bajo nivel.
+- No se declara ninguna capacidad de generación de texto, razonamiento, código, matemáticas o visión.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta capacidad multilingüe; el campo de idiomas figura como "code".
+- El repositorio no expone un pipeline de inferencia (`pipeline: no disponible`).
+- El objeto técnico es un kernel de atención distribuido a través de la librería `kernels`, sin pesos asociados.
 
 ## Casos de uso
 
-- Verificación de integridad en pipelines de atención: al emitir hashes SHA3-256 de la partición y de la salida, el kernel permite auditar que el cómputo de atención no ha sido alterado, útil en entornos con requisitos de trazabilidad.
-- Investigación en atención eficiente: sirve como base para estudiar el impacto de restringir la atención a compartimentos contiguos sobre la calidad del modelo y el coste computacional.
-- Prototipado de arquitecturas de atención alternativas: los desarrolladores pueden integrar este kernel en sus propios transformers para experimentar con la partición en canales sin necesidad de implementar kernels CUDA personalizados.
-- Entornos sin GPU: al ser un kernel puro de CPU, permite ejecutar experimentos de atención en máquinas sin aceleradores gráficos, aunque con menor rendimiento.
-- Auditoría de modelos: los recibos hash pueden emplearse para certificar que una determinada salida de atención se generó con una partición concreta, facilitando la reproducibilidad.
-- Enseñanza de mecanismos de atención: su código Python legible y su diseño conceptual (canales, flujo) pueden utilizarse como material didáctico en cursos sobre arquitecturas de transformers.
+- Integración de kernels personalizados en PyTorch: un desarrollador puede invocar `get_kernel("SZLHOLDINGS/YARQA-ATTN", version=1, trust_remote_code=True)` con `kernels>=0.17.2` para cargar el kernel publicado en el repositorio de kernels, siempre que su entorno admita la ejecución de código remoto.
+- Evaluación de la cadena de publicación: el flujo `hf-kernel-publish` de GitHub compila el kernel, lo verifica mediante `get_kernel` y actualiza este puntero, por lo que el repositorio sirve como referencia para auditar cómo se distribuye el artefacto.
+- Trazabilidad y auditoría de artefactos: los archivos `bom/model-bom.cdx.json`, `LICENSE`, avisos y recibos permiten inventariar qué contiene exactamente el repositorio sin descargar pesos.
+- Estudio de compuertas de atención: `yarqa_attn.npz` puede usarse como ejemplo sintético para ilustrar una decisión binaria de ruta o rechazo en atención, sin valor de producción.
+- Verificación de licencias en organizaciones: la licencia Apache-2.0 del repositorio y la CC BY 4.0 del material gráfico de marca permiten clasificar el artefacto en inventarios de cumplimiento.
+- No es adecuado para despliegues de inferencia, atención al cliente, generación de código, agentes ni ninguna tarea que requiera un modelo con pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no hay mediciones de tokens por segundo ni de consumo energético ("no tokens/s; no joules"), y que toda afirmación de velocidad queda sin validar hasta que se realicen pruebas en hardware específico. La única métrica reportada es la diferencia máxima absoluta de 3.58e-07 frente a un compartimento de referencia en CPU, lo que sugiere una implementación numéricamente estable, pero no constituye un benchmark de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explícitamente que el artefacto sintético no respalda ninguna afirmación de benchmark ni de capacidad.
 
 ## Requisitos de hardware
 
-- CPU: funciona en procesadores x86_64 (probado en un Intel Xeon de 8 núcleos con Linux 6.12.94+).
-- GPU: no requiere GPU; de hecho, los cubins de GPU no están disponibles en esta versión. `torch.cuda.is_available()` devuelve `false` en la sesión de verificación.
-- Memoria: no se especifica un consumo mínimo de RAM, pero al ser un kernel de atención, dependerá del tamaño de la secuencia y del número de compartimentos.
-- Despliegue: se carga mediante `get_kernel` del paquete `kernels` (versión 0.16.1). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; no se han realizado mediciones en hardware.
+- VRAM estimada para inferencia: no disponible; no existen pesos que cargar.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante la librería `kernels` (versión 0.17.2 o posterior) con `get_kernel` y `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre kernels de atención directamente comparables en la documentación proporcionada. El autor menciona explícitamente que no es una cuarta variante de FlashAttention, FlexAttention ni de los kernels paginados de vLLM, y que no debe listarse junto a otros kernels de SZL (Chaski, Qantu, Waman, Chakana, Tinku). Tampoco es un alias de `szl-receipt-attn`. Por tanto, no se puede establecer una comparativa objetiva con alternativas sin datos adicionales.
+No disponible. No se identifican modelos comparables en la información proporcionada, ya que el repositorio no contiene un modelo con pesos sino un puntero a un kernel de atención.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: YARQA-ATTN es un kernel de atención, no contiene pesos ni puede generar texto. Su uso requiere integrarlo en un framework más amplio.
-- GPU no disponible: los cubins de GPU no están incluidos en esta versión; solo se ha verificado la importación en CPU. El rendimiento en GPU no está garantizado ni documentado.
-- Sin mediciones de rendimiento: no hay datos de tokens por segundo, latencia ni consumo energético. Cualquier afirmación sobre velocidad es especulativa.
-- Alcance limitado de la atención: al restringir la atención a compartimentos contiguos, no se modelan dependencias de largo alcance entre posiciones de distintos canales, lo que puede degradar la calidad en tareas que requieran contexto global.
-- Dependencia del paquete `kernels`: el kernel requiere la infraestructura de Kernel Hub (`kernels` 0.16.1) y el uso de `trust_remote_code=True`, lo que implica ejecutar código remoto con los riesgos de seguridad asociados.
-- No es un producto oficial de SZL para producción: la model card indica que el laboratorio de inferencia en vivo es otro espacio (`szl-model-inference-lab`) y que este repositorio no es el "serve studio". Se recomienda precaución antes de usarlo en entornos productivos.
+- El repositorio no contiene pesos ni código ejecutable: 12 archivos y 634 156 bytes de documentación, licencia, avisos, recursos y recibos.
+- La carga del kernel requiere `trust_remote_code=True`, lo que implica ejecutar código remoto en el entorno del usuario.
+- El archivo `yarqa_attn.npz` es sintético y no debe tratarse como un modelo entrenado ni citarse como evidencia de capacidades.
+- Los commits de este repositorio de modelo no corresponden a revisiones del kernel; la fuente de verdad es el repositorio de GitHub.
+- No hay datos de sesgos, alucinación, límites de contexto ni rendimiento multilingüe porque no existe un modelo desplegable.
+- La licencia Apache-2.0 cubre la documentación del repositorio; el material gráfico Orbit v2 se distribuye bajo CC BY 4.0.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/YARQA-ATTN
-- GitHub (fuente de verdad): https://github.com/szl-holdings/YARQA-ATTN
-- Repositorio CFD homónimo (no confundir): https://github.com/szl-holdings/yarqa
-- Perfil de la organización en Hugging Face: https://huggingface.co/SZLHOLDINGS/models
-- Laboratorio de inferencia en vivo (solo GGUF Khipu): https://huggingface.co/spaces/SZLHOLDINGS/szl-model-inference-lab
+- Repositorio de modelo: https://huggingface.co/SZLHOLDINGS/YARQA-ATTN
+- Repositorio de kernel: https://huggingface.co/kernels/SZLHOLDINGS/YARQA-ATTN
+- Fuente de verdad en GitHub: https://github.com/szl-holdings/YARQA-ATTN
+- Organización en GitHub: https://github.com/szl-holdings
+- Auditoría orgánica de modelos: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`
+- Recursos de marca: https://github.com/szl-holdings/szl-brand/blob/4309f6fce89179331b0b3ed8c99494e76c5be256/kit/LICENSE

@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "alea-institute/alea-r4-dpo-combined",
+  "slug": "alea-institute-alea-r4-dpo-combined",
+  "author": "alea-institute",
+  "url": "https://huggingface.co/alea-institute/alea-r4-dpo-combined",
+  "created_at": "2026-12-24T11:58:53.000Z",
+  "updated_at": "2026-12-24T11:59:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_moe",
+    "text-generation",
+    "conversational",
+    "dataset:alea-institute/alea-dpo-combined",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3357500672,
+  "parameters_human": "3.36B",
+  "storage_bytes": 6715604040,
+  "storage_human": "6.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "tables de bureau, mobilier de collectivité - Alea",
+      "url": "https://www.aleaoffice.com/fr/",
+      "snippet": "Depuis 1972, Alea est une entreprise de mobilier de bureau spécialisée dans les solutions design pour l’ameublement contract 100% …Read more"
+    },
+    {
+      "title": "MathALÉA – Exercices de maths interactifs, automatismes et annales",
+      "url": "https://www.mathalea.fr/alea/",
+      "snippet": "Nov 7, 2026 · Des milliers d'exercices corrigés à données aléatoires pour tout le collège et le lycée, des annales de brevet et de …Read more"
+    },
+    {
+      "title": "/Tables - Alea",
+      "url": "https://www.aleaoffice.com/fr/mobilier/tables",
+      "snippet": "Salles de réunion, espaces de relax, lounge, postes de réunion occasionnels, les tables Alea sont conçues pour répondre à tous les …Read more"
+    },
+    {
+      "title": "Portail d'authentification - Ministère de l'Agriculture et de la ...",
+      "url": "https://ecoagri.agriculture.gouv.fr/aleanat/",
+      "snippet": "Avec FranceConnect FranceConnect est une solution proposée par l’État pour sécuriser et simplifier la connexion à vos services en …Read more"
+    },
+    {
+      "title": "Aléa · Dofus roguelite, client custom 3.0 et monde ouvert",
+      "url": "https://aleaonline.com/",
+      "snippet": "Client custom 3.0. Monde ouvert. Dofus roguelite. Jouable dans le navigateur, sur mobile, Windows et macOS."
+    }
+  ]
+}

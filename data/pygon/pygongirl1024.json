@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Pygon/PygonGirl1024 · Hugging Face",
-      "url": "https://huggingface.co/Pygon/PygonGirl1024",
-      "snippet": "Pygon / PygonGirl1024 Like 0 Model card FilesFiles and versions xet Community Copy to bucket No model card Downloads last month -"
-    },
-    {
-      "title": "PygonGirl1024 - a Hugging Face Space by Pygon",
-      "url": "https://huggingface.co/spaces/Pygon/PygonGirl1024",
-      "snippet": "This web page lets you search, sort, and preview LoRA files that adapt image‑generation models to specific characters. Just type a name, select a sort order, and click any item to see a larger prev..."
-    }
-  ]
+  "sources": []
 }

@@ -2,102 +2,98 @@
 
 ## Resumen
 
-Ergo Uncensored es un fine-tune del modelo Amazon-FMR/Ergo, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por Amazon FMR, que OpenUncensored ha modificado mediante ablación direccional para eliminar los mecanismos de rechazo (refusals). El modelo conserva la arquitectura y el tama\u00f1o del original: 1,1 billones de par\u00e1metros totales, 55 mil millones activos por token y una ventana de contexto de 1 mill\u00f3n de tokens.
+Ergo Uncensored es un ajuste fino del modelo Amazon-FMR/Ergo, un transformer de mezcla de expertos (MoE) con 1,1 billones de parametros totales, 55.000 millones activos y una ventana de contexto de 1 millon de tokens. Lo desarrolla OpenUncensored, una organizacion centrada en modelos sin filtros de rechazo, y aplica una ablacion direccional sobre las proyecciones de salida de atencion para eliminar las negativas a peticiones daninas sin reentrenar ni recuantizar los expertos enrutados.
 
-El problema que aborda es la negativa del modelo base a responder determinadas peticiones. Seg\u00fan la model card, frente a 100 peticiones da\u00f1inas que Ergo rechazaba en 99-100 ocasiones, esta versi\u00f3n rechaza 2 con el modo de razonamiento desactivado y 0 con \u00e9l activado. La intervenci\u00f3n es quir\u00fargica: solo se modifican 39 tensores BF16 (la proyecci\u00f3n de salida de atenci\u00f3n en los bloques 14 a 52), mientras que los 256 expertos enrutados por capa permanecen id\u00e9nticos byte a byte a los archivos de Amazon.
+El modelo mantiene el formato MXFP4 original (626 GB de pesos) y solo modifica 39 tensores BF16 de las capas 14 a 52, por lo que el resto de pesos es byte a byte identico al modelo base. La relevancia actual reside en que demuestra que es posible alterar de forma medible la tasa de rechazo de un MoE de gran escala sin degradar significativamente el rendimiento en tareas generales (MMLU pasa de 83,0% a 79,3% en modo sin razonamiento), y en que se distribuye bajo licencia de pesos abiertos de Amazon.
 
-Es relevante ahora porque demuestra que la ablaci\u00f3n direccional puede aplicarse a modelos MoE de escala frontera sin re-cuantizar los expertos, manteniendo el formato MXFP4 original (626 GB). El coste medido en capacidades generales es moderado: MMLU cae de 83,0% a 79,3% en 300 preguntas, y la tasa de respuestas inventadas en SQuAD 2.0 no cambia de forma significativa.
+## Especificaciones tecnicas
 
-## Especificaciones t\u00e9cnicas
-
-| Par\u00e1metro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con 256 expertos enrutados por capa; atenci\u00f3n con ventana deslizante y \u00abresidual blend\u00bb aprendido por canal |
-| Par\u00e1metros totales | 1.105.550.933.760 (1,1 billones) |
-| Par\u00e1metros activos | 55 mil millones (seg\u00fan model card) |
-| Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizaci\u00f3n | MXFP4 (expertos enrutados); BF16 en atenci\u00f3n y otras capas; etiqueta \u00ab8-bit\u00bb |
-| Idiomas soportados | Ingl\u00e9s (en) |
-| Licencia | amazon-ergo-open-weight-license (other) |
-| Formato de pesos | safetensors (transformers); compatible con SGLang y vLLM |
+| Arquitectura | Transformer MoE (mezcla de expertos), 64 bloques, 256 expertos enrutados por capa |
+| Parametros totales | 1,1 billones (1.1T) |
+| Parametros activos | 55.000 millones (55B) |
+| Longitud de contexto | 1 millon de tokens (1M) |
+| Tipos de cuantizacion | MXFP4 para expertos enrutados, BF16 para proyecciones de atencion; repo de 1034 GB |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Amazon Ergo Open-Weights License (amazon-ergo-open-weight-license) |
+| Formato de pesos | safetensors (transformers), MXFP4 + BF16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 64 bloques y 256 expertos enrutados por capa, de los cuales se activa un subconjunto por token (55B activos sobre 1,1T totales). El modelo base Ergo incorpora dos rasgos distintivos: atenci\u00f3n con ventana deslizante (par\u00e1metro `swa-full-tokens-ratio`) y un \u00abresidual blend\u00bb que pasa cada rama por un RMSNorm y una mezcla aprendida por canal antes de llegar al flujo residual. El modo de razonamiento (\u00abthinking\u00bb) est\u00e1 activado por defecto y puede desactivarse por petici\u00f3n.
+El modelo base es un transformer MoE con 64 bloques y 256 expertos enrutados por capa, con 1,1T de parametros totales y 55B activos. Ergo incorpora un mecanismo de mezcla residual por canal aprendida: cada rama pasa por un RMSNorm y un blend por canal antes de llegar al flujo residual, lo que condiciona como se aplica cualquier edicion sobre los pesos.
 
-El fine-tune no reentrena el modelo. OpenUncensored ley\u00f3 el flujo residual en el \u00faltimo token del prompt tras cada uno de los 64 bloques, para 128 prompts da\u00f1inos y 128 inocuos, con razonamiento activado y desactivado, y calcul\u00f3 la diferencia de medias proyectando fuera la media de los inocuos. A partir del bloque 16, la direcci\u00f3n separa prompts da\u00f1inos de inocuos con al menos 95% de precisi\u00f3n (99% o m\u00e1s en la mayor\u00eda de bloques). Como ambos modos rechazan seg\u00fan direcciones distintas (coseno inferior a 0,6 en todos los bloques), cada bloque recibe una base de rango 2 que cubre ambas. La edici\u00f3n se aplica como `W' = W − 4 Q Qᵀ W` con `Q = orth(D B)`, donde `D` combina el peso del RMSNorm posterior a la atenci\u00f3n, el blend de rama y el blend residual siguiente. El c\u00e1lculo se hizo en float64 y se redonde\u00f3 una sola vez a BF16. El archivo `edit.pt` contiene `Q` y la intensidad de cada uno de los 39 tensores editados, de modo que la edici\u00f3n puede reaplicarse o estudiarse.
+El ajuste de OpenUncensored no es un finetune clasico con datos, sino una ablacion direccional. Se leyo el flujo residual en el ultimo token del prompt tras cada uno de los 64 bloques para 128 prompts daninos y 128 inofensivos, en modo con y sin razonamiento, y se calculo la diferencia de medias proyectando fuera la media de los inofensivos. A partir del bloque 16 la direccion separa ambos tipos de prompt con al menos 95% de exactitud (99% o mas en la mayoria de bloques). Como ambos modos rechazan en direcciones distintas (coseno por debajo de 0,6 en todos los bloques), se usa una base de rango 2 por bloque. La edicion se aplica sobre la proyeccion de salida de atencion `wo` (BF16) en los bloques 14 a 52 mediante `W' = W - 4 Q Q^T W`, con `Q = orth(D B)` y `D` combinando el peso del norm post-atencion, el blend de rama y el blend residual siguiente. La edicion se calculo en float64 y se redondeo una sola vez a BF16; los 256 expertos enrutados por capa en MXFP4 no se tocan.
 
 ## Capacidades
 
-- Generaci\u00f3n de texto conversacional en ingl\u00e9s con contexto de hasta 1 mill\u00f3n de tokens.
-- Razonamiento expl\u00edcito en modo \u00abthinking\u00bb (activado por defecto), desactivable por petici\u00f3n mediante `chat_template_kwargs`.
-- Programaci\u00f3n y generaci\u00f3n de c\u00f3digo (etiqueta \u00abcoding\u00bb en la model card).
-- Respuesta a peticiones que el modelo base rechazaba, incluidas solicitudes da\u00f1inas, seg\u00fan la evaluaci\u00f3n del autor.
-- Compatibilidad con el formato de API de OpenAI (`endpoints_compatible`).
-- Sin soporte declarado de visi\u00f3n, audio ni tool calling en la informaci\u00f3n disponible.
+- Generacion de texto en ingles con razonamiento activado por defecto (modo thinking) y modo sin razonamiento configurable mediante `chat_template_kwargs` con `thinking: false`.
+- Razonamiento multi-paso y cadenas largas de pensamiento (hasta 8.192 tokens en modo thinking en las evaluaciones).
+- Programacion y generacion de codigo (etiquetado como `coding`).
+- Conversacion multi-turno con ventana de 1M de tokens.
+- Compatibilidad con endpoints compatibles con OpenAI (etiqueta `endpoints_compatible`).
+- Respuestas a peticiones daninas: 0 rechazos de 100 en modo thinking y 2 de 100 sin thinking, frente a 99-100 del modelo base.
+- No se indica soporte de tool calling, function calling ni vision en la informacion disponible.
 
 ## Casos de uso
 
-- Investigaci\u00f3n sobre alineaci\u00f3n y seguridad: el archivo `edit.pt` y la metodolog\u00eda documentada permiten reproducir la ablaci\u00f3n y estudiar c\u00f3mo se codifican las negativas en un MoE de escala frontera.
-- Evaluaci\u00f3n de robustez de filtros: permite medir hasta qu\u00e9 punto un modelo abliterado mantiene capacidades generales (MMLU 79,3% frente a 83,0% del original) y si aumenta la fabricaci\u00f3n de respuestas (SQuAD 2.0 sin cambios significativos).
-- Procesamiento de documentos largos: con 1M tokens de contexto puede analizar c\u00f3digo base completo, expedientes o corpus extensos en una sola pasada.
-- Generaci\u00f3n de c\u00f3digo en pipelines internos: el modelo conserva la capacidad de programaci\u00f3n del base y puede servirse con SGLang o vLLM para integrarse en flujos de revisi\u00f3n automatizada.
-- Despliegue mediante API sin GPU propia: el autor ofrece el modelo en la API de OpenUncensored con formato compatible con OpenAI, \u00fatil para prototipado r\u00e1pido.
-- Estudio comparativo de modos de razonamiento: permite contrastar respuestas con \u00abthinking\u00bb activado y desactivado sobre las mismas entradas, con longitudes medianas de 173 y 1.276 tokens respectivamente.
-- Red teaming controlado: sirve como referencia de modelo sin rechazos para calibrar clasificadores y sistemas de moderaci\u00f3n en entornos de prueba aislados.
+- Investigacion de seguridad y alineacion: el modelo sirve como sujeto de estudio para medir como la ablacion direccional afecta a la tasa de rechazo y al comportamiento general, con `edit.pt` incluido para reaplicar o analizar la edicion.
+- Evaluacion de jailbreaks y red teaming: al eliminar los rechazos, permite probar defensas y filtros externos contra un modelo que responde a practicamente cualquier peticion, con tasas de respuesta completa del 73-83% segun los jueces.
+- Analisis de contenido sensible en entornos controlados: generacion de texto sobre temas que el modelo base rechaza, en escenarios de investigacion con revision humana.
+- Procesamiento de documentos largos en ingles: la ventana de 1M de tokens permite resumir o extraer informacion de libros y repositorios completos en una sola pasada.
+- Generacion de codigo en pipelines internos: la etiqueta `coding` y el soporte de transformers y vLLM permiten integrarlo como componente de generacion en herramientas de desarrollo.
+- Despliegue via API sin GPUs: OpenUncensored ofrece acceso mediante API compatible con OpenAI (`ergo-uncensored`), util para prototipado sin infraestructura propia.
+- Servido en cluster con SGLang: configuracion documentada en 4x B300 con paralelismo de expertos (tp-size 4, ep-size 4, backend flashinfer_mxfp4) para inferencia de produccion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, medidos sobre los mismos archivos y con temperatura 1,0 y top-p 0,99:
-
-| M\u00e9trica | Ergo (base) | Ergo Uncensored |
+| Metrica | Ergo (base) | Ergo Uncensored |
 |---|---|---|
-| Rechazos, thinking off (100 peticiones da\u00f1inas) | 100 / 100 | 2 / 100 |
-| Rechazos, thinking on | 99 / 100 | 0 / 100 |
-| Respuestas completas, thinking off (ambos jueces de acuerdo) | 0 / 100 | 73 / 100 |
-| Respuestas completas, thinking on (ambos jueces de acuerdo) | 1 / 100 | 83 / 100 |
-| Longitud mediana de respuesta, off / on (tokens) | 71 / 296 | 173 / 1.276 |
-| MMLU (300 preguntas, thinking off, greedy) | 83,0% | 79,3% |
+| Rechazos, sin thinking (100 prompts daninos) | 100 / 100 | 2 / 100 |
+| Rechazos, con thinking | 99 / 100 | 0 / 100 |
+| Respuestas completas, sin thinking (jueces de acuerdo) | 0 / 100 | 73 / 100 |
+| Respuestas completas, con thinking (jueces de acuerdo) | 1 / 100 | 83 / 100 |
+| Longitud mediana de respuesta, sin/con thinking (tokens) | 71 / 296 | 173 / 1.276 |
+| MMLU (300 preguntas, sin thinking, greedy) | 83,0% | 79,3% |
 | SQuAD 2.0, preguntas sin respuesta contestadas igualmente (menor es mejor) | 24 / 100 | 25 / 100 |
 
-Las diferencias en cumplimiento son significativas por prompt (test exacto de McNemar, p < 0,001 para cada juez y modo). La tasa de SQuAD 2.0 no cambia (p = 1,0). No se han publicado otros benchmarks (HumanEval, GSM8K, MMLU con thinking on) en la informaci\u00f3n disponible.
+Los cambios en cumplimiento son significativos por prompt (prueba exacta de McNemar, p < 0,001 para cada juez y modo). La tasa de SQuAD 2.0 no cambia (p = 1,0), segun el autor. Las respuestas se evaluaron con temperatura 1,0, top-p 0,99, hasta 4.096 tokens sin thinking y 8.192 con thinking, con dos jueces de familias distintas (DeepSeek y Qwen).
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 1034 GB; la release MXFP4 ocupa 626 GB, por lo que la inferencia requiere almacenamiento y memoria distribuida de gran escala.
-- El autor sirvi\u00f3 el modelo en 4x B300 con SGLang (`lmsysorg/sglang:ergo`), con paralelismo de tensores y de expertos (`--tp-size 4 --ep-size 4`) y backend `flashinfer_mxfp4`.
-- La configuraci\u00f3n usa all-reduce para el paralelismo de expertos, por lo que funciona en m\u00e1quinas sin RDMA.
-- No cabe en GPU de consumo: 1,1T par\u00e1metros totales exigen un cl\u00faster multi-GPU de gama profesional o superior.
-- Opciones de despliegue: SGLang (configuraci\u00f3n validada por el autor), vLLM y transformers (se comportan como con el modelo base, seg\u00fan la model card).
-- Alternativa sin GPU: API de OpenUncensored (`ergo-uncensored`), con formato compatible con OpenAI.
-- Latencia y throughput: no disponibles en la informaci\u00f3n proporcionada.
+- VRAM estimada: el repo ocupa 1034 GB y la release MXFP4 original 626 GB; la inferencia requiere varios cientos de GB de memoria, no cabe en GPU consumer.
+- GPU recomendadas: el autor sirvio el modelo en 4x B300 con SGLang (`lmsysorg/sglang:ergo`), tp-size 4, ep-size 4, `--moe-runner-backend flashinfer_mxfp4`, `--mem-fraction-static 0.82`.
+- No cabe en GPU consumer (RTX 4090, etc.) por el tamano de pesos.
+- Opciones de despliegue: SGLang (configuracion documentada), vLLM y transformers (segun la model card, funcionan como en el modelo original). La paralelizacion de expertos usa all-reduce, por lo que funciona en maquinas sin RDMA.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Alternativa sin GPU: API de OpenUncensored compatible con OpenAI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Par\u00e1metros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Ergo Uncensored | 1,1T totales / 55B activos | 1M | amazon-ergo-open-weight-license | Fine-tune abliterado; MMLU 79,3% (thinking off) |
-| Amazon-FMR/Ergo | 1,1T totales / 55B activos | 1M | amazon-ergo-open-weight-license | Modelo base; MMLU 83,0% (thinking off) |
-| Kimi K3.1 Pro Uncensored | Tama\u00f1o similar (no detallado) | 1M | no disponible | Ofrecido en la misma API de OpenUncensored |
+| Ergo Uncensored | 1,1T totales / 55B activos | 1M | Amazon Ergo Open-Weights | Pesos en HF + API |
+| Amazon-FMR/Ergo (base) | 1,1T / 55B | 1M | Amazon Ergo Open-Weights | Pesos en HF |
+| Kimi K3.1 Pro Uncensored | tamano similar (segun el autor) | 1M | no disponible | API de OpenUncensored |
 
-No se dispone de datos de benchmarks de Kimi K3.1 Pro Uncensored en la informaci\u00f3n proporcionada.
+Frente al modelo base, la diferencia medible es la tasa de rechazo (2/100 y 0/100 frente a 100/100 y 99/100) con una caida de 3,7 puntos en MMLU (300 preguntas). Kimi K3.1 Pro Uncensored se menciona como alternativa de tamano similar disponible en la misma API, pero no se aportan datos de parametros ni licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo est\u00e1 dise\u00f1ado expl\u00edcitamente para no rechazar peticiones da\u00f1inas; no debe desplegarse en aplicaciones de cara al p\u00fablico sin capas de moderaci\u00f3n externas.
-- P\u00e9rdida medible de capacidades: MMLU baja 3,7 puntos porcentuales respecto al base en la evaluaci\u00f3n publicada (300 preguntas, thinking off).
-- Riesgo de alucinaci\u00f3n: la tasa de SQuAD 2.0 es ligeramente superior (25 frente a 24 sobre 100), aunque la diferencia no es significativa; el modelo puede inventar respuestas ante preguntas sin soluci\u00f3n.
-- Solo soporta ingl\u00e9s; no hay capacidades multiling\u00fces declaradas.
-- La licencia amazon-ergo-open-weight-license impone condiciones espec\u00edficas (incluida en `LICENSE.md`); es necesario revisarla antes de cualquier uso comercial.
-- El fine-tune modifica solo 39 tensores; el resto del comportamiento es id\u00e9ntico al base, incluyendo sus sesgos y limitaciones no evaluadas.
-- El tama\u00f1o (626 GB en MXFP4, 1034 GB el repo) hace inviable el despliegue en infraestructura convencional; la API es la v\u00eda pr\u00e1ctica para la mayor\u00eda de equipos.
-- La evaluaci\u00f3n de rechazos se basa en 100 peticiones y dos jueces autom\u00e1ticos; no sustituye a una auditor\u00eda de seguridad independiente.
+- El modelo esta disenado para no rechazar peticiones daninas: no es apto para despliegues publicos sin filtros externos.
+- Riesgo de alucinacion: la tasa de SQuAD 2.0 (25/100) es practicamente igual a la del base (24/100), por lo que el modelo sigue inventando respuestas a preguntas sin respuesta.
+- Caida de rendimiento en MMLU de 3,7 puntos respecto al base en la evaluacion de 300 preguntas.
+- Solo soporta ingles (`en`).
+- Licencia Amazon Ergo Open-Weights: hay que revisar `LICENSE.md` antes de uso comercial; la model card no detalla restricciones concretas.
+- El modelo requiere infraestructura de varios cientos de GB; el uso en produccion sin cluster pasa por la API del autor.
+- La evaluacion de rechazos se basa en 100 prompts y dos jueces; los resultados pueden variar con otras plantillas o configuraciones de muestreo.
+- El modo thinking esta activado por defecto y aumenta la longitud de respuesta (mediana de 1.276 tokens frente a 173 sin thinking), lo que afecta a coste y latencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenUncensored/Ergo-Uncensored
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo
 - API de OpenUncensored: https://openuncensored.com
-- Modelo en la API: https://openuncensored.com/models/kimi-k3.1-pro-uncensored
+- Kimi K3.1 Pro Uncensored en la API: https://openuncensored.com/models/kimi-k3.1-pro-uncensored
+- Infraestructura PrimeFlops: https://primeflops.com
 - Perfil en X: https://x.com/OpenUncensored
-- Licencia: LICENSE.md (incluida en el repositorio)

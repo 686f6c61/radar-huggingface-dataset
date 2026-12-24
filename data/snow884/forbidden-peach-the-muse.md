@@ -2,50 +2,49 @@
 
 ## Resumen
 
-The Muse es un LoRA de personaje entrenado por el usuario snow884 sobre el modelo base Wan-AI/Wan2.2-T2V-A14B, un modelo de generacion de video texto-a-video de la familia Wan 2.2. El adaptador se ha entrenado a partir de material asociado a la plataforma Forbidden Peach y a la obra "From Beauty to Rot", con la palabra de activacion `fpchr1themuse`.
+Forbidden Peach The Muse es un adaptador LoRA para el modelo de generacion de video texto-a-video Wan-AI/Wan2.2-T2V-A14B, publicado por el usuario snow884 en Hugging Face. Su funcion es especializar el modelo base en un estilo visual concreto —una estetica gotica y de terror romantico con una "musa" de dientes afilados, piel palida y formas humosas— y en la generacion de hojas de personaje consistentes a partir de una imagen de referencia. El repositorio ocupa 0,6 GB, lo que corresponde al peso tipico de un adaptador LoRA y no al modelo completo.
 
-El repositorio contiene un unico adaptador LoRA con dos variantes de ruido (low-noise y high-noise) que corresponden a los dos expertos del modelo base Wan 2.2. El tamano del repo es de 0,6 GB, coherente con un LoRA de rango bajo sobre un modelo de video de 14B parametros. No se trata de un modelo de lenguaje: no genera texto, codigo ni razonamiento, sino que modula la generacion de video del modelo subyacente para reproducir la apariencia de un personaje concreto.
+El interes practico del adaptador reside en que demuestra dos usos combinados: por un lado, la inyeccion de un concepto estilistico muy especifico ("forbidden peach") en un modelo T2V de gran escala; por otro, la generacion multiangulo de un mismo sujeto (vistas frontal, tres cuartos, perfiles, plano cercano, cuerpo completo) manteniendo la identidad, algo relevante para flujos de preproduccion audiovisual y direccion de arte. La model card incluye prompts de ejemplo con sus salidas correspondientes (un retrato y un video titulado "from-beauty-to-rot.mp4").
 
-Su relevancia es acotada: es un adaptador de nicho, con 0 descargas y 0 likes en el momento de la consulta, sin resultados de benchmarks publicados y con licencia "other" heredada del modelo base. Resulta util unicamente para quien ya disponga de Wan2.2-T2V-A14B y quiera generar video del personaje referido.
+La ficha se ha elaborado unicamente con la informacion publica disponible en el repositorio. La mayoria de hiperparametros tecnicos (rango del LoRA, dataset, pasos de entrenamiento) no estan documentados por el autor y se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Wan2.2-T2V-A14B, modelo de difusion texto-a-video |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Wan2.2-T2V-A14B tiene 14B parametros) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Wan-AI/Wan2.2-T2V-A14B (transformador de difusion texto-a-video) |
+| Parametros totales | no disponible (adaptador; el modelo base Wan2.2-T2V-A14B no se detalla en la informacion proporcionada) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de generacion de video, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | no disponible (repo de 0,6 GB; previsiblemente safetensors, no confirmado) |
+| Longitud de contexto | no disponible (no aplica a un adaptador de difusion; depende del modelo base) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en precision de entrenamiento; la cuantizacion dependera del pipeline de Wan) |
+| Idiomas soportados | no disponible (prompts de ejemplo en ingles) |
+| Licencia | other (la model card remite a "other"; condiciones exactas no disponibles) |
+| Formato de pesos | no disponible en detalle (repositorio de 0,6 GB; peso tipico de safetensors LoRA) |
 
 ## Arquitectura y entrenamiento
 
-The Muse es un LoRA de personaje, no una arquitectura propia. Se aplica sobre Wan-AI/Wan2.2-T2V-A14B, un modelo de difusion para generacion de video a partir de texto. El autor indica que el adaptador incluye dos ficheros correspondientes a los expertos de ruido de Wan 2.2: uno de bajo ruido (low-noise) y otro de alto ruido (high-noise), lo que refleja el esquema de dos expertos del modelo base.
+El adaptador es un LoRA sobre Wan2.2-T2V-A14B, un modelo de difusion para generacion de video a partir de texto. Un LoRA congela los pesos del modelo base e inyecta matrices de bajo rango en capas seleccionadas del transformador, de modo que el modelo aprenda un concepto nuevo sin reentrenar el modelo completo. El tamano del repositorio (0,6 GB) es coherente con esta aproximacion. No se documenta el rango (rank) del adaptador, las capas objetivo, los hiperparametros de entrenamiento ni la composicion del dataset utilizado.
 
-No se dispone de informacion sobre el numero de imagenes o clips de entrenamiento, el numero de pasos, el rango del LoRA, la tasa de aprendizaje ni la composicion del dataset. La model card solo indica que el entrenamiento se hizo sobre material de Forbidden Peach para la obra "From Beauty to Rot", y que en el repositorio se incluyen un retrato y el video fuente. No consta que se haya aplicado RLHF, DPO ni ninguna tecnica de alineacion, algo esperable en un adaptador de difusion.
+El patron de prompts que aparece en la model card sugiere que el adaptador se entreno con dos tipos de instrucciones. Por un lado, prompts descriptivos largos para el estilo gotico y el personaje de la musa (piel translucida palida, cabello negro, dientes afilados, niebla de cripta, atmosfera romantica oscura). Por otro, plantillas repetitivas de "mantener el mismo sujeto de la imagen 1" con variaciones de vantage (frontal, tres cuartos, perfil, plano cercano, cuerpo completo) y de iluminacion, lo que apunta a un entrenamiento orientado a consistencia de identidad en generacion multiangulo. No se indica si hubo RLHF, DPO ni ninguna otra fase de alienacion, ni si se empleo decodificacion especulativa u otras tecnicas de aceleracion.
 
 ## Capacidades
 
-- Generacion de video texto-a-video condicionada al personaje "The Muse", heredando las capacidades del modelo base Wan2.2-T2V-A14B.
-- Activacion mediante la palabra clave `fpchr1themuse` en el prompt.
-- Dos variantes de ruido (low-noise y high-noise) para integrarse en el pipeline de muestreo de Wan 2.2.
-- Consistencia de personaje entre generaciones, objetivo principal de un LoRA de personaje.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; el prompt depende del codificador de texto del modelo base.
-- No dispone de modo thinking, vision ni audio como capacidades propias del adaptador.
+- Generacion de video texto-a-video en el dominio especializado del estilo "forbidden peach": estetica gotica, terror romantico, figuras umbrosas y palidas.
+- Generacion de imagenes fijas (la model card incluye retratos y hojas de personaje multiangulo como salida del widget).
+- Consistencia de identidad de un sujeto a partir de una imagen de referencia, usando prompts con instrucciones explicitas de preservacion (rostro, peinado, proporciones, ropa, color).
+- Generacion multiangulo de un mismo personaje: frontal, tres cuartos derecha, perfil izquierdo, perfil derecho, tres cuartos trasero, plano cercano, cuerpo completo caminando, plano medio sentado, contrapicado heroico.
+- Control de iluminacion y escenario mediante prompt (luz de estudio, luz de ventana interior, luz de calle nublada, tungsteno ambar, luz de atardecer).
+- No se documentan capacidades de tool calling, function calling, razonamiento agentico, matematicas, codigo, vision general ni audio.
 
 ## Casos de uso
 
-- Generacion de clips de personaje consistente: usar el LoRA con el prompt `fpchr1themuse` sobre Wan2.2-T2V-A14B para producir planos del personaje en distintas escenas manteniendo su apariencia.
-- Prototipado de narrativa visual: generar secuencias de prueba para la obra "From Beauty to Rot" o proyectos derivados antes de producir material final.
-- Creacion de storyboards animados: combinar el adaptador con prompts de escena para previsualizar planos de un guion.
-- Contenido para redes o demos: producir clips cortos del personaje para presentaciones o portfolios, siempre que la licencia del modelo base lo permita.
-- Investigacion sobre LoRA de personaje en video: usar el adaptador como referencia para estudiar el efecto de los expertos low-noise y high-noise en la consistencia de identidad.
-- Fine-tuning iterativo: partir de este LoRA como base para entrenar variantes del personaje con nuevo material, reutilizando la palabra de activacion.
+- Idea conceptual y preproduccion audiovisual: generar hojas de personaje multiangulo (frontal, perfiles, planos cercanos) de un mismo personaje con consistencia de identidad, para que equipos de direccion de arte y vestuario dispongan de referencias coherentes antes de rodar.
+- Desarrollo de estilo en proyectos de terror o fantasia oscura: usar el adaptador como capa de estilo sobre Wan2.2-T2V-A14B para producir clips atmosfericos (niebla, luz cenital, paletas humosas) sin reentrenar un modelo completo.
+- Creacion de content de video corto y redes sociales: generar piezas breves de terror gotico a partir de prompts descriptivos, aprovechando la salida de video del modelo base con el estilo ya inyectado por el LoRA.
+- Generacion de storyboards y fotonovelas: combinar prompts de guion (la model card incluye una historia completa sobre un pintor y su musa) con variaciones de plano y angulo para construir secuencias narrativas.
+- Diseno de personajes para videojuegos o juegos de rol: producir un sheet completo de una criatura con vistas utiles para modelado 3D o concept art, manteniendo la identidad entre vistas.
+- Pruebas de arneses de prompts para video generativo: evaluar como responde Wan2.2-T2V-A14B a plantillas de preservacion de sujeto y a cambios de iluminacion, usando el LoRA como caso de estudio reproducible.
+- Prototipado de campanas de marketing con estetica de nicho: validar visualmente una direccion creativa oscura con clips e imagenes generadas antes de invertir en produccion real.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +52,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base Wan2.2-T2V-A14B (14B parametros) y del pipeline de difusion de video, no del LoRA (0,6 GB).
-- GPU recomendadas: no disponible. Por el tamano del modelo base, cabe esperar requisitos de GPU de gama alta (A100, H100 o similares), pero no se confirma en la informacion.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: no disponible. El adaptador esta pensado para cargarse junto a Wan2.2-T2V-A14B en el pipeline de inferencia de Wan; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de video).
-- Latencia y throughput estimados: no disponible.
+- El adaptador en si ocupa 0,6 GB, pero la inferencia requiere cargar el modelo base Wan-AI/Wan2.2-T2V-A14B completo, cuyo requisito de VRAM no se detalla en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tratarse de un modelo de la familia Wan2.2-T2V-A14B, se espera que requiera GPUs de centro de datos (A100, H100) para inferencia a resolucion completa, aunque el dato no esta confirmado.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; dependera del soporte del modelo base Wan2.2-T2V-A14B en frameworks de difusion (diffusers y similares).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| The Muse (snow884) | LoRA de personaje sobre Wan2.2-T2V-A14B | Adaptador (base 14B) | no aplica | no disponible | other | Hugging Face, 0 descargas |
-| Wan-AI/Wan2.2-T2V-A14B | Modelo base texto-a-video | 14B | no aplica | no disponible en esta ficha | no disponible | Hugging Face |
-| Otros LoRA de personaje sobre Wan 2.2 | LoRA de personaje | Adaptador | no aplica | no disponible | variable | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| snow884/forbidden-peach-the-muse | LoRA sobre Wan2.2-T2V-A14B | no disponible (repositorio de 0,6 GB) | no disponible | other | Hugging Face (0 descargas) |
+| Wan-AI/Wan2.2-T2V-A14B | Modelo base T2V | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| Otros LoRA de Wan2.2 | Adaptadores | no disponible | no disponible | variables | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria. Los datos del modelo base Wan-AI/Wan2.2-T2V-A14B y de adaptadores comparables no estan incluidos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al ser un LoRA de personaje entrenado con material especifico, puede reproducir sesgos esteticos del dataset de entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido de texto; en video, riesgo de artefactos y de deriva de identidad del personaje fuera de las condiciones de entrenamiento.
-- Limitaciones de contexto o idioma: no disponibles; el adaptador depende del codificador de texto del modelo base.
-- Restricciones de licencia: la licencia es "other" y hereda las condiciones del modelo base Wan2.2-T2V-A14B. Es necesario revisar los terminos del modelo base antes de cualquier uso comercial.
-- El adaptador esta ligado a una version concreta de Wan 2.2 y a sus dos expertos de ruido; usarlo con otras versiones o pipelines puede degradar el resultado.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
-- La palabra de activacion `fpchr1themuse` es obligatoria para activar el personaje; sin ella el LoRA puede introducir artefactos no deseados.
-- El contenido de origen (Forbidden Peach, "From Beauty to Rot") puede tener restricciones adicionales de uso o de contenido; conviene verificarlas.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/snow884/forbidden-peach-the-muse
-- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
-- Pagina del LoRA en Forbidden Peach: https://forbiddenpeach.adamland.net/browse/loras/fb88e234-fdcd-4cbd-a04f-56d95a3c3bdb
-- Obra "From Beauty to Rot": https://forbiddenpeach.adamland.net/browse/v/0f2f07f9-38dd-4221-996a-acb9a29722e6
-- Plataforma Forbidden Peach: https://forbiddenpeach.adamland.net
+- Documentacion minima: la model card solo incluye prompts de ejemplo; no hay informacion sobre rango del LoRA, dataset, pasos de entrenamiento, hiperparametros ni procedencia de las imagenes de entrenamiento.
+- Licencia "other": las condiciones exactas no estan disponibles. Debe verificarse antes de cualquier uso comercial, porque la licencia del adaptador puede no coincidir con la del modelo base Wan2.2-T2V-A14B.
+- Riesgo de perdida de identidad: los prompts de la model card insisten repetidamente en preservar rostro, cabello y ropa desde "image 1"; esto sugiere que, sin esas instrucciones, el adaptador puede derivar el sujeto o sustituirlo por escenarios. Advertencia relevante para produccion.
+- Sesgos: no se documentan, pero el estilo gotico y de terror del adaptador puede introducir sesgos visuales en las salidas (paletas oscuras, figuras amenazantes, representaciones de genero estereotipadas).
+- Alucinacion visual: como todo modelo de difusion, puede generar anatomia, manos o dientes inconsistentes, especialmente en planos cercanos y en el rasgo "dientes afilados" que define el estilo.
+- Idioma: solo se han documentado prompts en ingles; no hay datos sobre calidad de prompts en castellano.
+- Adopcion: 0 descargas y 0 "likes" en el momento de la consulta; el adaptador es muy reciente (creado el 2026-12-19) y no ha sido validado por la comunidad.
+- Tema sensible: el estilo de terror con sangre, dientes afilados y atmosferas funebres puede no ser apto para todos los publicos ni para contextos de marca.

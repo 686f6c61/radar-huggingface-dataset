@@ -5,7 +5,7 @@
   "author": "firelzrd",
   "url": "https://huggingface.co/firelzrd/Qwen2.5-14B-Instruct-1M-HIA-GGUF",
   "created_at": "2026-12-20T03:36:48.000Z",
-  "updated_at": "2026-12-20T03:36:49.000Z",
+  "updated_at": "2026-12-24T08:18:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 697,
+  "downloads_30d": 699,
   "trending_score": 0,
   "parameters": 14770033664,
   "parameters_human": "14.77B",

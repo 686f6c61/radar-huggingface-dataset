@@ -2,113 +2,119 @@
 
 ## Resumen
 
-SonicDecision-Ultra es un modelo de clasificación de texto y enrutamiento de decisiones desarrollado por agentex-ai, publicado bajo licencia Apache 2.0. Forma parte de la línea de tres niveles SonicDecision (Nano, Pro y Ultra) y está diseñado para ejecutarse de forma local y autohospedada con un consumo de recursos muy reducido: el checkpoint en cuantización Q4_g64 ocupa 327,3 MiB y se apoya en un backbone denominado Harrier-0.6B con ventana de contexto de 32K tokens mediante RoPE.
+SonicDecision-Ultra es un modelo de enrutamiento de decisiones (decision routing) y clasificacion de texto desarrollado por agentex-ai. Pertenece a una familia de tres niveles (Nano, Pro y Ultra) disenada para ejecutarse en local o en el borde (edge-ai) con un coste minimo, sustituyendo las llamadas a APIs de modelos generativos para tareas de seleccion entre opciones. Se apoya en una arquitectura "Pure JEPA" de codificador-predictor que proyecta un menu de decisiones candidato sobre una hiperesfera unitaria y predice el latente objetivo en una sola pasada, sin decodificacion autorregresiva.
 
-El modelo resuelve el problema de enrutar y clasificar consultas con baja latencia y coste cero de API, separando un "Sistema 1" rápido (clasificación directa con cabezales ligeros y expertos residuales ProtoMoE) de una escalada calibrada hacia un "Sistema 2" (un LLM mayor) cuando la confianza es insuficiente. Es relevante porque ofrece probabilidades calibradas (ECE-15 de 0,0599 tras temperatura óptima T_opt=1,171) y un rendimiento en latencia de 40,83 ms P50 a batch 1 y 785,9 QPS a batch 32 sobre A100-80GB.
+El modelo esta pensado para la llamada "System-1 routing": decidir rapidamente entre un conjunto cerrado de opciones (hasta 255 opciones segun la model card) y delegar en un LLM tipo System-2 cuando no hay confianza suficiente. La version Ultra, segun los datos del repositorio, tiene 596.049.920 parametros de pesos completos y un tamano de repo de 7,1 GB, con pesos en safetensors, cabeceras ONNX y un backbone en GGUF Q8_0. Segun la model card, alcanza un 83,27% en un suite de 24.245 elementos y un 85,95% en regimen hibrido, con 87,67% en OOD no visto.
 
-La línea completa incluye soporte multilingüe (inglés y chino, más multilingüe en Pro), capacidades multimodales opcionales mediante un DINOv2-small congelado en Q8_0 y un SDK disponible en cinco lenguajes (Python, Go, TypeScript, Rust y C++).
+Es relevante ahora porque propone un patron de despliegue alternativo a los LLM cerrados para clasificacion y enrutamiento calibrado: coste de API cero, latencia de decenas de milisegundos en CPU/GPU y escalado de tiempo constante con el numero de opciones del menu. La model card reporta 40,83 ms de latencia P50 y 785,9 QPS con lote 32 en una A100-80GB para Ultra, definitivamente mas economico que generar texto con un LM causal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone Harrier-0.6B con RoPE de 32K, cabezales ligeros ProtoMoE y expertos residuales LoRA; opcionalmente con DINOv2-small congelado para visión |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado; el repo ocupa 5,2 GB y el checkpoint Q4_g64 327,3 MiB) |
-| Parametros activos | No disponible (no se confirma que sea MoE en el sentido estricto; se describe como "proto-moe" con expertos residuales enchufables de 0,9–2,3 MiB en Q8_0) |
-| Longitud de contexto | 32K tokens (RoPE) |
-| Tipos de cuantizacion | Q4_g64 (checkpoint principal de 327,3 MiB), Q8_0 (expertos residuales y DINOv2-small de 23,8 MiB), ONNX (pilot_heads.onnx de 45,19 MiB) |
-| Idiomas soportados | Inglés (en), chino (zh) y multilingüe |
+| Arquitectura | Pure JEPA (encoder-predictor) con cabeceras ligeras ProtoMoE y puente de vision congelado DINOv2-small |
+| Parametros totales | 596.049.920 (metadatos del Hub; la model card cita versiones cuantizadas de 327,3 MiB en Q4_g64 y 299,03 MiB en WASM Q4) |
+| Parametros activos | No disponible (no es MoE en el sentido clasico; se describen expertos residuales ProtoMoE enchufables de 0,9-2,3 MiB) |
+| Longitud de contexto | 32K (RoPE) en Ultra segun la model card; Pro dispone de 256K RoPE |
+| Tipos de cuantizacion | FP16, ONNX (cabeceras y backbone), GGUF Q8_0 (backbone), Q4 / Q4_g64 (WASM y activos) |
+| Idiomas soportados | Ingles y chino de forma principal; etiqueta multilingual en metadatos (niveles Nano/Pro/Ultra difieren) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, GGUF, ONNX |
+| Formato de pesos | safetensors (backbone, cabeceras, vision_bridge), ONNX, GGUF |
 
 ## Arquitectura y entrenamiento
 
-SonicDecision-Ultra combina un backbone transformer Harrier-0.6B con RoPE de 32K tokens y una arquitectura de enrutamiento en dos capas: un "MenuFamiliarityGate" basado en similitud coseno (umbral 0,70) que decide si la consulta cae dentro del dominio conocido o debe delegarse al backbone congelado en modo zero-shot, y un conjunto de seis expertos residuales ProtoMoE enchufables (0,9–2,3 MiB en Q8_0) entrenados sobre particiones oficiales de train de datasets públicos (incluyendo twitter-financial y FiQA-2018 con cero solapamiento contra Financial PhraseBank) con early stopping interno 85/15 y sin fuga de datos de test/eval/OOD.
+La arquitectura es un JEPA (Joint Embedding Predictive Architecture) puro, sin decodificacion autorregresiva: el modelo codifica offline cada menu candidato de decisiones sobre una hiperesfera unitaria (Z_C) y, en una sola pasada de encoder-predictor, predice el latente objetivo. Esto controla el coste de inferencia de forma constante respecto al numero de opciones del menu, desde 2 hasta 255, y elimina el riesgo de deriva de esquemas JSON propio de las cabeceras de decision basadas en LM causales. La model card menciona un checkpoint base Harrier-0.6B en la version Q4_g64 de Ultra y una integracion opcional de un puente de vision congelado DINOv2-small Q8_0 (23,7 MiB, 123k con vocabulario abierto) para tareas multimodales.
 
-El modelo incorpora calibración de probabilidades por nivel mediante temperatura óptima (T_opt=1,171, tau=0,05855), reduciendo la NLL de 0,6084 a 0,6011 y el ECE-15 de 0,0743 a 0,0599. La escalada calibrada intercepta el 99,6% de los ítems de WinoGrande fuera de capacidad con p_max < 0,60 y los deriva a un Sistema 2 (cualquier LLM mayor). El paquete pilot_heads.onnx (45,19 MiB) agrupa el gate, los expertos residuales y el fallback zero-shot en un único grafo con error máximo de 2,35e-7 y sin ficheros .onnx.data auxiliares. Se menciona el uso de Triton RoPE (PR #238) para acelerar la inferencia en Pro.
+El entrenamiento combina una fase congelada del backbone y cabeceras de decision ligeras condicionadas por prototipos mediante ProtoMoE. Los expertos residuales ProtoMoE se entrenaron segun la model card exclusivamente con splits publicos oficiales de `train`, con un esquema de validacion interno 85/15 y sin filtraciones hacia test, eval ni OOD. La model card indica calibracion de probabilidades por nivel con temperatura optima T_opt=1,171 en Ultra y umbrales tau: ECE-15 baja de 0,0743 a 0,0599 y NLL de 0,6084 a 0,6011. El regimen no supervisado (sin LoRA ni expertos activados) se separa del supervisado (con adaptadores ProtoMoE) para que la comparativa con modelos generales sea honesta. Existe un mecanismo MenuFamiliarityGate que, con similitud coseno menor que 0,70, devuelve la prediccion al backbone congelado sin adaptar, y un sistema de escalada calibrada hacia un LLM System-2 marcada con needs_escalation=True.
 
 ## Capacidades
 
-- Clasificación de texto y enrutamiento de decisiones con probabilidades calibradas.
-- Razonamiento zero-shot sobre dominios no vistos (OOD) mediante fallback al backbone congelado.
-- Capacidades multimodales opcionales con DINOv2-small congelado en Q8_0 (87,8% CIFAR-100 y 99,0% en vídeo de 4 fotogramas en Ultra).
-- Soporte multilingüe (inglés y chino; Pro añade multilingüe nativo).
-- Escalada calibrada a un Sistema 2 (LLM mayor) cuando la confianza es baja.
-- SDK en cinco lenguajes: Python, Go, TypeScript, Rust y C++.
-- Exportación a ONNX en un único grafo autocontenido.
-- Compatibilidad con endpoints (tag endpoints_compatible) y modo conversacional.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Clasificacion y enrutamiento de decisiones sobre menus cerrados de hasta 255 opciones, con prediccion directa del objetivo latente y sin generacion autoregresiva.
+- Probabilities calibradas (T_opt por nivel, ECE-15 de 0,0599 en Ultra) para soportar decisiones afinadas y umbrales.
+- Comprension de etiquetas think y capacidades de razonamiento de tipo "thinking mode" solo segun la model card del autor para el regimen JEPA no autoregresivo; no hay detalle adicional disponible.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada; el modelo se orienta a routing de llamadas, no a generacion de argumentos.
+- Uso en agentes y flujos multi-paso mediante escalada calibrada a un modelo de System-2 cuando la confianza es baja (la model card cita interceptar el 99,6% de items WinoGrande fuera de capacidad con p_max < 0,60).
+- Capacidades multilingues para ingles y chino, con etiqueta multilingual en metadatos que sugiere cobertura adicional en niveles Pro.
+- Capacidades multimodales opcionales con DINOv2-small congelado (123k vocabulario abierto) que la model card reporta con 96,6% en CIFAR-10, 88,2% en CIFAR-100 y 99,0% en video de 4 fotogramas para Ultra.
+- Despliegue en entorno local y en el borde: WASM Q4 (299,03 MiB), Q4_g64 (327,3 MiB), ONNX y GGUF Q8_0.
+- SDK en cinco lenguajes segun la model card: Python, Go, TypeScript, Rust y C++.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en atención al cliente: el modelo clasifica la intención del usuario en milisegundos (40,83 ms P50 en Ultra) y decide si responde directamente o escala a un LLM mayor, reduciendo el coste de API.
-- Filtrado previo en pipelines de RAG: antes de invocar un modelo generativo, SonicDecision-Ultra evalúa la familiaridad de la consulta con el dominio conocido y evita llamadas innecesarias al Sistema 2.
-- Análisis de sentimiento financiero: con 80,04% en Financial PhraseBank en modo zero-shot, puede clasificar titulares y noticias financieras en tiempo real sin depender de servicios en la nube.
-- Moderación y clasificación de contenido en edge: con 327,3 MiB en Q4 y exportación ONNX, cabe en dispositivos con recursos limitados para clasificar texto en local.
-- Clasificación de imágenes y vídeo en edge: con el módulo DINOv2-small opcional (23,8 MiB) alcanza 87,8% en CIFAR-100 y 99,0% en vídeo de 4 fotogramas, útil para triaje visual de bajo coste.
-- Control de calidad en pipelines de datos: el modelo puede etiquetar grandes volúmenes de texto (785,9 QPS a batch 32 en A100) para filtrar, deduplicar o priorizar muestras antes de entrenar otros modelos.
-- Detección de consultas fuera de dominio: el gate de familiaridad (umbral coseno 0,70) permite interceptar el 99,6% de ítems fuera de capacidad y derivarlos a un Sistema 2, evitando respuestas erróneas.
+- Enrutamiento de consultas en atencion al cliente automatizada: el modelo clasifica la intencion del usuario entre un menu de hasta 255 categorias en una sola pasada, lo que permite derivar al agente humano o al flujo adecuado sin generar texto y con decenas de milisegundos de latencia.
+- Clasificacion de incidencias y tickets en produccion: con probabilidades calibradas y ECE-15 de 0,0599, se pueden fijar umbrales de confianza y escalar a un LLM System-2 solo los casos con needs_escalation=True, reduciendo el coste frente a un clasificador generativo.
+- Router de herramientas en pipelines agénticos: el modelo elige cual de un conjunto de herramientas o APIs invocar antes de que un LLM de System-2 redacte los argumentos, eliminando la deriva de esquemas JSON y el coste de codificar el esquema en cada peticion.
+- Deteccion de toxicidad y moderacion en redes sociales en el borde: su tamano (63,5-327,3 MiB en cuantizacion) permite desplegarlo en dispositivos locales y usar la salida calibrada para bloquear, revisar o escalar, sin depender de la nube.
+- Filtrado de finanzas y analisis de sentimiento: la model card usa `twitter-financial` y `FiQA-2018` para los expertos ProtoMoE, lo que hace del modelo un candidato directo para clasificacion de noticias financieras con etiquetas predefinidas.
+- Vision y video de bajo consumo en el borde: con el puente DINOv2-small Q8_0 opcional, el modelo clasifica imagenes (96,6% CIFAR-10, 88,2% CIFAR-100) y video de 4 fotogramas (99,0%) en un despliegue de ~350 MiB, adecuado para camaras o dispositivos IoT.
+- Enrutamiento en lotes de alta concurrencia: los 785,9 QPS con lote 32 y 1,27 ms por consulta en A100-80GB lo habilitan para sistemas de decision a gran escala donde cada milisegundo cuenta.
+- Clasificacion zero-shot en dominios nuevos: el regimen sin adaptadores, con 87,67% en OOD no visto segun la model card, permite usar el modelo como base para taxonomias nuevas con MenuFamiliarityGate activo.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Regimen | Nano (63,5 MiB) | Pro (200,2 MiB) | Ultra (327,3 MiB) | Jev 1.14 (API nube, ~92 ms) |
-|---|---|---|---|---|---|
-| GLUE-SST2 (OOD) | Zero-Shot | 83,5% | 82,5% | 92,0% | — |
-| DBpedia-14 (OOD) | Zero-Shot | 77,5% | 88,5% | 93,5% | — |
-| GLUE-RTE (OOD) | Zero-Shot | 50,0% | 52,0% | 77,5% | — |
-| JudgeBench (350) | Zero-Shot / S2 | 57,4% (100% → S2) | 58,6% (→ S2) | 54,6% (→ S2) | 78,6–83,8% |
-| JevBench (hard) (111) | Zero-Shot / Hyb | 34,2% / 82,0% | 33,3% / 82,0% | 29,7% / 82,0% | 87,9–90,0% |
-| Financial PhraseBank | Zero-Shot / fin | 65,6% | 69,6% | 80,0% (Zero-Shot) | 77,0% |
-| AG News (7.600) | In-Domain train | 92,8% | — | — | — |
-| Hyb (24.245 Bench) | — | 82,11% | 83,75% | 85,95% | — |
-| OOD no visto | — | — | — | 87,67% | — |
-| CIFAR-100 (visión opcional) | — | 87,5% | 71,5% | 87,8% | — |
-| Vídeo 4 fotogramas (visión opcional) | — | 97,0% | 91,0% | 99,0% | — |
+La model card reporta los siguientes resultados. No se han publicado comparativas completas con MMLU, HumanEval, GSM8K ni otros benchmarks genericos en la informacion disponible; las cifras se refieren al suite interno de 24.245 elementos y a tareas de clasificacion/multimodalidad.
 
-Métricas de calibración y latencia (A100-80GB, Z_C cacheado):
+| Benchmark | Regimen | Nano (63,5 MiB, EN+ZH) | Pro (200,2 MiB, ML+MM) | Ultra (327,3 MiB, Q4 32K) |
+|---|---|---|---|---|
+| Suite interna (24.245 items) | Hibrido | 82,11% | 83,75% | 85,95% |
+| Suite interna | Zero-shot / OOD | no disponible | no disponible | 87,67% |
+| Financial PhraseBank (zero-shot) | Zero-shot | no disponible | no disponible | 80,04% |
+| CIFAR-10 (con puente DINOv2-small Q8_0) | Multimodal | 96,5% | 91,0% nativo | 96,6% |
+| CIFAR-100 (con puente DINOv2-small Q8_0) | Multimodal | 87,5% | 71,5% nativo | 88,2% |
+| Video (4 fotogramas) | Multimodal | 97,0% | 91,0% nativo | 99,0% |
+| WinoGrande (fuera de capacidad, interceptado) | Escalado calibrado | no disponible | no disponible | 99,6% interceptado con p_max < 0,60 |
 
-| Metrica | Nano | Pro | Ultra |
+Metricas de calibracion reportadas por la model card:
+
+| Metric | Nano | Pro | Ultra |
 |---|---|---|---|
 | T_opt | 1,093 | 1,265 | 1,171 |
 | tau | 0,05465 | 0,06325 | 0,05855 |
-| NLL | 0,7405 → 0,7382 | 0,715 → 0,6937 | 0,6084 → 0,6011 |
-| ECE-15 | 0,0712 | 0,0671 → 0,0616 | 0,0743 → 0,0599 |
-| Latencia P50 (bs=1) | 9,35 ms | 11,48 ms | 40,83 ms |
-| Latencia P95 (bs=1) | 9,79 ms | 11,79 ms | 43,53 ms |
-| Throughput (bs=32) | 3.567,4 QPS | 527,9 QPS | 785,9 QPS |
+| NLL | 0,7405 -> 0,7382 | 0,715 -> 0,6937 | 0,6084 -> 0,6011 |
+| ECE-15 | 0,0712 | 0,0671 -> 0,0616 | 0,0743 -> 0,0599 |
+| sel50 | no disponible | 89,96% | 87,09% |
+
+La comparativa publicada en la model card frente a Jev 1.14 (API cerrada, ~92 ms) solo incluye cifras agregadas en los graficos (assets/product_benchmark.png y similares) que no aparecen completas en el texto proporcionado, por lo que no se reproduce una tabla comparativa detallada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint Q4_g64 ocupa 327,3 MiB y el módulo de visión opcional 23,8 MiB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: A100-80GB para las métricas publicadas de latencia y throughput; por tamaño, cabe en RTX 4090, RTX 3090 y GPUs de gama media e incluso en dispositivos edge.
-- Cabe en GPU consumer: sí, dado el tamaño reducido del checkpoint (327,3 MiB en Q4).
-- Opciones de despliegue: ONNX Runtime (grafo pilot_heads.onnx autocontenido), GGUF (compatible con llama.cpp/Ollama), safetensors; SDK propios en Python, Go, TypeScript, Rust y C++.
-- Latencia y throughput estimados: 40,83 ms P50 y 43,53 ms P95 a batch 1, y 785,9 QPS a batch 32 en A100-80GB con Z_C cacheado (Ultra).
+- VRAM estimada: 327,3 MiB en Q4_g64; 299,03 MiB en WASM Q4; el backbone Q8_0 y los safetensors en FP16 ocupan mas, pero no se han publicado cifras exactas de VRAM en la informacion disponible.
+- GPU recomendadas: la model card publica latencias y throughput en A100-80GB (40,83 ms P50 / 43,53 ms P95 con lote 1 y 785,9 QPS con lote 32 para Ultra; 527,9 QPS para Pro). No hay datos publicados para H100 ni para RTX 4090.
+- GPU de consumo: por el tamano de los pesos (menos de 0,5 GB en Q4), cabe con holgura en cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090); la model card no publica cifras concretas por modelo.
+- Opciones de despliegue: ONNX Runtime (cabeceras y backbone), llama.cpp con el GGUF Q8_0 del backbone, WASM Q4 para navegador, y los SDK de Python, Go, TypeScript, Rust y C++ que la model card menciona. vLLM, TGI y Ollama no aparecen citados en la informacion disponible.
+- Latencia y throughput: P50 de 40,83 ms y P95 de 43,53 ms con lote 1 en A100-80GB para Ultra; P50 de 11,48 ms y P95 de 11,79 ms para Pro con torch.compile (61,52 / 63,17 ms en modo eager); P50 de 9,35 ms y P95 de 9,79 ms para Nano. Throughput con lote 32: 785,9 QPS en Ultra, 527,9 QPS en Pro y 3.567,4 QPS en Nano.
+- Requisito de CPU: no se han publicado cifras de latencia en CPU para Ultra; la model card solo cita WASM Q4 y cifras de latencia en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SonicDecision-Ultra | 327,3 MiB (Q4_g64) | 32K tokens | 85,95% Hyb, 87,67% OOD, 80,04% FPB zero-shot | Apache 2.0 | Hugging Face + GitHub SDK |
-| SonicDecision-Pro | 200,2 MiB | 256K tokens (RoPE) | 83,75% Hyb, 91,0% CIFAR-10, multilingüe + multimodal nativo | Apache 2.0 | Hugging Face |
-| SonicDecision-Nano | 63,5 MiB | No disponible | 82,11% Hyb, 92,8% AG News, EN+ZH | Apache 2.0 | Hugging Face |
-| Jev 1.14 | No disponible (API nube) | No disponible | JudgeBench 78,6–83,8%, JevBench 87,9–90,0% | No disponible | API en la nube (~92 ms) |
+| SonicDecision-Ultra | 596.049.920 pesos completos; 327,3 MiB en Q4_g64 | 32K (RoPE) | 85,95% hibrido; 87,67% OOD; 80,04% FPB zero-shot | Apache 2.0 | Hugging Face, ModelScope, demo en navegador |
+| SonicDecision-Pro | 200,2 MiB | 256K RoPE | 83,75% hibrido; multilingue y multimodal nativo | Apache 2.0 | Hugging Face, ModelScope |
+| SonicDecision-Nano | 63,5 MiB | no disponible | 82,11% hibrido; EN+ZH | Apache 2.0 | Hugging Face, ModelScope |
+| Jev 1.14 | no disponible | no disponible | ~92 ms por peticion (API cerrada); resultados detallados solo en graficos | no disponible | API cerrada |
+
+SonicDecision-Ultra comparte familia con Pro y Nano del mismo autor, con los que la comparativa es directa. Frente a Jev 1.14, la informacion disponible solo permite confirmar la latencia media (~92 ms por peticion en Jev frente a 40,83 ms P50 para Ultra en A100-80GB) y el modelo cerrado frente a los pesos abiertos bajo Apache 2.0; el resto de la comparativa requiere consultar los graficos no incluidos en el texto.
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- En JudgeBench y JevBench, Ultra obtiene resultados inferiores a Jev 1.14 (54,6% frente a 78,6–83,8% en JudgeBench; 29,7% zero-shot en JevBench), por lo que no sustituye a modelos generales en tareas de razonamiento complejo.
-- El rendimiento en dominios fuera de distribución depende del fallback al backbone congelado; en GLUE-RTE zero-shot alcanza solo 77,5% y en JevBench zero-shot 29,7%.
-- La escalada a Sistema 2 es necesaria en una fracción significativa de consultas (100% en JudgeBench para Nano), lo que implica coste adicional si se usa un LLM mayor.
-- Los expertos ProtoMoE están entrenados sobre dominios específicos (financiero, noticias); su rendimiento fuera de esos dominios no está garantizado.
-- Riesgo de alucinación no aplica en el mismo grado que en modelos generativos, pero la clasificación puede ser errónea en consultas ambiguas o fuera de dominio.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y con 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción aún no contrastada.
-- El modelo se publica con fecha de creación 2026-12-20, por lo que la información de benchmarks procede únicamente de la model card del autor y no ha sido verificada de forma independiente.
+- El rendimiento reportado (85,95% hibrido, 87,67% OOD) procede de un suite interno del autor; no hay evaluacion independiente en benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible.
+- La comparativa de regimen zero-shot y regimen con adaptadores ProtoMoE es deliberadamente separada por el autor; las cifras de 85,95% corresponden a regimen hibrido, no a zero-shot puro.
+- El dominio de los expertos ProtoMoE se limita a los splits publicos usados por el autor (incluidos `twitter-financial` y `FiQA-2018`); en dominios nuevos el modelo cae al backbone congelado via MenuFamiliarityGate (coseno < 0,70), lo que puede reducir la precision.
+- Idiomas principales: ingles y chino; el soporte multilingue adicional no se detalla en la informacion proporcionada y no hay garantia de calidad fuera de esos dos idiomas.
+- El modelo no es un LM generativo: no produce texto ni argumentos de tool calling; solo clasifica y enruta. No es adecuado para tareas de generacion.
+- Riesgo de alucinacion: al no generar texto, el riesgo tipico se traslada a errores de enrutamiento. La model card recomienda la escalada calibrada (needs_escalation=True) para mitigarlo.
+- El escalado de calibracion con T_opt y tau esta ajustado por nivel; los umbrales deben revalidarse por dominio antes de usarlo en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos de los datos de entrenamiento citados por el autor (`twitter-financial`, `FiQA-2018`).
+- El repo ocupa 7,1 GB por incluir multiples formatos (safetensors, fp16, ONNX, GGUF) y el puente de vision opcional; es necesario descargar selectivamente.
+- Las cifras de latencia y throughput solo estan publicadas para A100-80GB; no hay garantia de que se mantengan en otras GPU ni en CPU.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/agentex-ai/SonicDecision-Ultra
-- GitHub (código y SDK): https://github.com/agentex-ai/SonicDecision
-- Modelo Nano: https://huggingface.co/agentex-ai/SonicDecision-Nano
-- Modelo Pro: https://huggingface.co/agentex-ai/SonicDecision-Pro
-- README en chino: https://huggingface.co/agentex-ai/SonicDecision-Ultra/blob/main/README_zh.md
+- Hugging Face del modelo: https://huggingface.co/agentex-ai/SonicDecision-Ultra
+- Documentacion: https://sonicdecision-docs.vercel.app
+- Demo en vivo (ModelScope): https://modelscope.cn/studios/agentex/SonicDecision-Demo
+- Demo en navegador (HF Static): https://huggingface.co/spaces/agentex-ai/SonicDecision-Demo
+- SonicDecision-Nano: https://huggingface.co/agentex-ai/SonicDecision-Nano
+- SonicDecision-Pro: https://huggingface.co/agentex-ai/SonicDecision-Pro
+- Organizacion en ModelScope: https://modelscope.cn/organization/agentex

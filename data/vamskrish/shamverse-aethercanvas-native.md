@@ -2,83 +2,94 @@
 
 ## Resumen
 
-`vamskrish/shamverse-aethercanvas-native` es un repositorio de investigación publicado por el autor independiente Vamshi Krishna Adam (usuario `vamskrish` en Hugging Face) bajo el identificador de proyecto "shamverse". Según su model card, se trata de una línea base experimental denominada "A Native Pixel-Flow Baseline for Creator Stills", orientada a un flujo de píxeles nativo para imágenes estáticas de creadores. El repositorio se describe como privado y contiene la figura de arquitectura y el protocolo experimental del modelo, pero no incluye pesos entrenados ni resultados verificados con datos reales.
+AetherCanvas Native es un experimento de investigacion publicado por el usuario vamskrish bajo la etiqueta "shamverse" en Hugging Face. Se presenta como una linea base nativa de generacion de imagenes a partir de texto ("pixel-flow"): recibe una descripcion textual y ruido gaussiano RGB con semilla, y produce una imagen RGB propuesta. No es un modelo de vision, OCR, video ni un agente; su alcance es exclusivamente la generacion de imagenes desde cero.
 
-El repositorio se creó el 19 de diciembre de 2026 y ocupa 0.0 GB, lo que confirma que no hay artefactos de modelo descargables. La model card menciona un informe técnico, un manuscrito en PDF con estilo de preprint de NeurIPS 2026 (aclarando que no es una submission a conferencia), un proyecto de Overleaf, un notebook de referencia para Colab/Jupyter, un suplemento de código y una salida de ejecución de referencia que el propio autor califica como "engineering check only".
+El artefacto medido y verificado publicamente es un modelo procedural diminuto de 46.800 parametros ejecutado en CPU con inicializacion aleatoria y 12 actualizaciones de optimizador sobre datos sinteticos. El autor advierte explicitamente que esto solo valida el cableado y la optimizacion, y que no demuestra composicion, realismo, seguridad ni generalizacion. Existe ademas una linea de experimentos posteriores sobre Fashion-MNIST (modelos de ~900.000 parametros en un DiT de pixeles nativos de 32x32 y 28x28) cuyos pesos no se han publicado.
 
-Por tanto, no es un modelo desplegable ni evaluable en producción: es un paquete de reproducibilidad y documentación metodológica. No se dispone de arquitectura concreta, tamaño de parámetros, contexto, licencia ni idiomas.
+La relevancia ahora es metodologica: el repositorio documenta de forma inusual su disciplina de artefactos (logs exactos, evidencia negativa, protocolos de derechos de datos) y declara explicitamente que la calidad practica de generacion no supera los umbrales de produccion. El tamano del repositorio en Hugging Face es de 0,0 GB, por lo que no hay pesos descargables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card menciona "native pixel-flow baseline", sin detalles de arquitectura) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | DiT de pixeles nativos (referencia: parches de 4 pixeles, 96 canales, 4 bloques; ejecucion archivada procedural) |
+| Parametros totales | 46.800 (ejecucion archivada); 900.048 (benchmark Fashion 32x32); 905.793 (Fashion v2 28x28) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se incluyen pesos entrenados; el repo es de 0.0 GB) |
+| Formato de pesos | no disponible (no se publican pesos; el repositorio ocupa 0,0 GB) |
+| Entrada | Texto (caption) + ruido gaussiano RGB con semilla |
+| Salida | Una imagen RGB propuesta (tensor 2x3x16x16 en la ejecucion archivada; 32x32 y 28x28 en experimentos posteriores) |
+| Framework | PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La información disponible es mínima. La model card describe el trabajo como "A Native Pixel-Flow Baseline for Creator Stills" y lo etiqueta con `shamverse`, `research` y `from-scratch`, lo que sugiere un entrenamiento desde cero y un enfoque de flujo de píxeles nativo aplicado a imágenes estáticas de creadores. No se especifica si la arquitectura es un transformer, un modelo de difusión, un flow matching o un híbrido, ni se detallan capas, dimensiones, mecanismos de atención o número de parámetros.
+La implementacion de referencia es un Diffusion Transformer (DiT) de pixeles nativos que opera sobre parches de 4 pixeles con anchura de 96 y cuatro bloques. Segun la model card, la ejecucion archivada en CPU emplea una inicializacion aleatoria y 12 actualizaciones de optimizador sobre un fixture sintetico, con una perdida de velocidad que pasa de 2,3386567 a 1,0287393 y una norma de gradiente de 0,4282000. Los checks registrados son: salida no constante, semillas deterministas y pixeles dependientes del prompt. El autor subraya que esto verifica cableado y optimizacion, no capacidad generativa.
 
-Tampoco hay información sobre datos de entrenamiento: no se indica el número de tokens, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. El autor remite a un informe técnico (`TECHNICAL-REPORT.md`) y a un manuscrito en PDF para los detalles, pero esos documentos no están incluidos en la información proporcionada. La model card advierte explícitamente de que "Verified real-data results and trained weights are not included yet", por lo que no existen resultados de entrenamiento verificables.
+Los experimentos posteriores usan datos reales con derechos revisados (miniaturas de moda con licencia MIT). El benchmark de 32x32 se entreno durante 1.800 actualizaciones en una Tesla T4 con 900.048 parametros: el MSE de velocidad en held-out bajo de 1,94051 a 0,21625, la concordancia con la clase solicitada subio solo del 10,70 % al 14,30 % y la distancia de Frechet sobre caracteristicas aprendidas bajo de 444,57 a 226,59 (no es FID canonico). La variante v2 de 28x28 en escala de grises, con 905.793 parametros y 2.400 actualizaciones, alcanzo un 95,3 % de acuerdo de un juez independiente con las etiquetas CFG2 sobre 1.000 imagenes generadas, frente a un 10,4 % con condicionamiento nulo, siempre en un cohorte fijo del conjunto de test oficial. No se documentan RLHF, DPO ni alineacion por preferencias.
 
 ## Capacidades
 
-- No se documentan capacidades de generación de texto, razonamiento, código o matemáticas.
-- El objetivo declarado es un flujo de píxeles nativo para imágenes estáticas de creadores, pero no se especifican capacidades concretas de generación o edición de imagen.
-- No se menciona soporte de tool calling ni function calling.
-- No se menciona soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- No se mencionan modos especiales como thinking mode, visión o audio.
-- El repositorio incluye material de reproducibilidad: notebook de referencia para Colab/Jupyter, suplemento de código y salida de ejecución de referencia, descrita por el autor como comprobación de ingeniería y no como resultado con datos reales.
+- Generacion de imagenes RGB condicionada por texto y semilla de ruido, limitada a resoluciones muy bajas (16x16 archivado, 32x32 y 28x28 en experimentos).
+- Salida determinista dado el mismo prompt y semilla (verificado en la ejecucion archivada).
+- Condicionamiento por clase en los experimentos de Fashion-MNIST (clases de prendas), con tasas de acierto bajas en la version 32x32 y altas en el cohorte fijo de la v2.
+- Reproducibilidad completa: codigo, notebook de Colab/Kaggle, log de ejecucion y metricas agregadas publicadas en el repositorio.
+- No soporta: vision, OCR, pregunta-respuesta sobre imagenes, generacion de video, agentes de escritorio, tool calling ni function calling.
+- No hay soporte multilingue documentado ni modo de razonamiento ni etiquetas think.
+- No hay checkpoint entrenado con datos reales publicado ni endpoint de produccion.
 
 ## Casos de uso
 
-- Reproducción metodológica de investigación: el paquete incluye manuscrito, proyecto de Overleaf, código y salida de referencia, por lo que puede servir para replicar el protocolo experimental descrito por el autor en un entorno de investigación.
-- Revisión por pares interna o externa: el manuscrito en estilo preprint de NeurIPS 2026 permite evaluar el planteamiento del "pixel-flow baseline" antes de que existan pesos o resultados con datos reales.
-- Docencia y formación en flujos de píxeles: el notebook de Colab/Jupyter y el código suplementario pueden usarse como material didáctico para ilustrar un pipeline de entrenamiento desde cero, siempre que se tenga en cuenta que la salida de referencia es solo una comprobación de ingeniería.
-- Punto de partida para experimentos propios: un investigador que quiera desarrollar una línea base de pixel-flow para imágenes de creadores podría adoptar el protocolo experimental descrito y sustituir los datos sintéticos o de verificación por un dataset real.
-- Auditoría de reproducibilidad: el repositorio permite inspeccionar qué se declara como verificado y qué no, útil para evaluar prácticas de transparencia en investigación independiente.
-- No es adecuado para despliegue en producción, atención al cliente, generación de código, agentes ni ninguna tarea de inferencia real, dado que no hay pesos entrenados ni resultados verificados con datos reales.
+- Reproduccion de investigacion en generacion de imagenes: extraer REPRODUCIBILITY.zip y ejecutar run-reference.ipynb en Colab o Jupyter permite verificar de forma independiente el pipeline de entrenamiento y las metricas declaradas; es adecuado porque el log exacto y la revision de codigo (d5910945a9459ecbb5293baa32993129e69e2541) estan archivados.
+- Docencia sobre diffusion transformers: el modelo de 46.800 parametros y 12 pasos de optimizador cabe en CPU y permite explicar el flujo de ruido a imagen, el cálculo de la perdida de velocidad y la dependencia del prompt sin infraestructura GPU.
+- Auditoria de disciplina de artefactos: el repositorio separa PDF, proyecto Overleaf, paquete de reproducibilidad y log de ejecucion, y conserva evidencia negativa; sirve como plantilla para evaluar como un equipo documenta resultados fallidos.
+- Protocolo de evaluacion de derechos de datos: el documento AETHERCANVAS-FASHION-PROTOCOL.md describe el uso de imagenes con derechos revisados, registros de procedencia y controles de ruido emparejados; aplicable a equipos que preparan estudios con datos propios.
+- Estudio de condicionamiento por clase en conjuntos pequenos: la variante v2 sobre Fashion-MNIST permite medir el efecto del CFG y del condicionamiento nulo con un juez independiente sobre un cohorte fijo, adecuado para validar protocolos de evaluacion antes de escalar.
+- Referencia de comparacion para lineas base: al ser un modelo minimo con controles explicitos (caption en blanco o barajado, recuperacion por vecino mas cercano), sirve como suelo de comparacion en estudios de generacion de imagenes de mayor escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se incluyen resultados verificados con datos reales ni pesos entrenados, y la única salida disponible (`reference-run.json`) se describe como una comprobación de ingeniería que no implica resultados con datos reales.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Perdida de velocidad (antes -> despues) | 2,3386567 -> 1,0287393 | Ejecucion CPU procedural, 12 actualizaciones |
+| Norma de gradiente | 0,4282000 | Ejecucion CPU procedural |
+| MSE de velocidad held-out | 1,94051 -> 0,21625 | Fashion 32x32, 1.800 actualizaciones, Tesla T4 |
+| Concordancia con prompt de clase | 10,70 % -> 14,30 % | Fashion 32x32, juez independiente |
+| Distancia de Frechet (caracteristicas aprendidas) | 444,57 -> 226,59 | No es FID canonico |
+| Acuerdo con etiquetas CFG2 | 95,3 % (vs 10,4 % con condicionamiento nulo) | Fashion v2 28x28, 1.000 imagenes, cohorte fijo de test oficial |
+| Throughput en FP32 contiguo | 69,04 imagenes/s | Paridad numerica FP32/autocast: 4 de 4 puertas superadas en 80 salidas emparejadas |
+
+No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto o codigo, dado que el modelo no es de lenguaje. El propio autor califica la calidad practica de la generacion 32x32 como "puerta de calidad fallida" y no lista resultados de generacion HD.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos entrenados ni arquitectura especificada).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no contiene artefactos de modelo desplegables.
-- Latencia y throughput estimados: no disponible.
-- El único requisito operativo documentado es la ejecución del notebook de referencia en Colab o Jupyter, sin especificación de recursos de cómputo.
+- Inferencia del modelo archivado (46.800 parametros, 16x16): cabe en CPU; no requiere GPU.
+- Entrenamiento de las variantes de ~900.000 parametros: ejecutado en una Tesla T4 (16 GB) con 1.800-2.400 actualizaciones; una RTX 4090, A100 o H100 seria sobrada.
+- No hay pesos publicados, por lo que no es posible desplegar inferencia en produccion con este repositorio; el repositorio ocupa 0,0 GB.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, TGI, llama.cpp, Ollama) porque no es un modelo de lenguaje; la unica via es ejecutar el codigo PyTorch incluido.
+- Latencia y throughput: 69,04 imagenes/s en FP32 contiguo en la configuracion probada (fashion 32x32); no hay datos de latencia para el modelo archivado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre arquitectura, tamaño, contexto ni rendimiento que permita comparar este repositorio con alternativas de la misma categoría. Además, al no existir pesos entrenados ni resultados verificados con datos reales, cualquier comparación cuantitativa sería especulativa.
+No disponible. La model card no compara con modelos de terceros y no hay resultados de generacion de imagenes en resolucion utilizable que permitan situar el modelo frente a alternativas de difusion como SDXL, PixArt o Sana. La unica comparacion interna es entre variantes del propio autor, recogida en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No hay pesos entrenados publicados: el repositorio ocupa 0.0 GB y la model card confirma que los pesos no están incluidos.
-- No hay resultados verificados con datos reales; la salida de referencia es solo una comprobación de ingeniería.
-- La licencia no está especificada, por lo que no se puede determinar si el uso comercial está permitido.
-- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de contexto o idioma, porque no se describe un modelo desplegable.
-- El manuscrito se presenta en estilo preprint de NeurIPS 2026, pero el autor aclara que no es una submission a conferencia; no debe interpretarse como trabajo revisado por pares.
-- El repositorio se describe como privado en la propia model card, lo que añade incertidumbre sobre la disponibilidad y estabilidad de los enlaces internos.
-- Al tratarse de un proyecto de investigación independiente sin resultados verificados, no es apto para uso en producción ni para decisiones técnicas basadas en su rendimiento.
+- El unico resultado verificado publicamente procede de datos sinteticos y no demuestra composicion, realismo, seguridad ni generalizacion; el autor lo declara explicitamente.
+- La generacion en 32x32 produce salidas ruidosas y se califica como fallo de la puerta de calidad practica; no es un modelo de generacion listo para produccion.
+- No se publican pesos entrenados con datos reales, checkpoint comercial ni endpoint; la afirmacion de un modelo de 112M en HD corresponde a un artefacto separado sin evidencia en este repositorio.
+- No hay licencia declarada en la ficha de Hugging Face ni en la model card, lo que impide determinar condiciones de uso comercial.
+- No se documentan idiomas, sesgos ni tasas de alucinacion; al ser un modelo de imagen no aplica la semantica habitual de alucinacion textual, pero el condicionamiento por prompt es debil (14,30 % de concordancia en la variante 32x32).
+- Las cifras de acuerdo del 95,3 % de la v2 son sobre un cohorte fijo del conjunto de test oficial y no establecen rendimiento en texto a imagen general ni en HD.
+- Los resultados de rendimiento (69,04 imagenes/s) corresponden a un hardware y configuracion concretos y no se han validado en otros entornos.
+- Antes de cualquier uso con imagenes de terceros, la model card exige registro de derechos a nivel de activo, control de duplicados y autorizacion de publicacion independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vamskrish/shamverse-aethercanvas-native
-- Informe técnico (referenciado en la model card): `TECHNICAL-REPORT.md`
-- Manuscrito en PDF (referenciado): `MANUSCRIPT.pdf`
-- Proyecto de Overleaf (referenciado): `OVERLEAF.zip`
-- Notebook de referencia (referenciado): `run-reference.ipynb`
-- Suplemento de código (referenciado): `CODE.zip`
-- Salida de ejecución de referencia (referenciada): `reference-run.json`
+- Repositorio en Hugging Face: https://huggingface.co/vamskrish/shamverse-aethercanvas-native
+- Notebook de Kaggle (Fashion DiT): https://www.kaggle.com/code/vams2krish/shamverse-aethercanvas-native-fashion-dit/edit
+- Ejecucion exacta en Kaggle (v385888625): https://www.kaggle.com/code/vams2krish/shamverse-aethercanvas-native-fashion-dit?scriptVersionId=385888625
+- Manuscrito tecnico, proyecto Overleaf, paquete de reproducibilidad y log archivo (archivos incluidos en el repositorio): MANUSCRIPT.pdf, OVERLEAF.zip, REPRODUCIBILITY.zip, reference-run.json
+- Documentos de resultados y protocolos incluidos en el repositorio: AETHERCANVAS-FASHION-PROTOCOL.md, AETHERCANVAS-FASHION-RESULTS.md, AETHERCANVAS-FASHION-V2-RESULTS.md, report.json, generated-fashion-grid.png, aethercanvas.py, benchmark.py, AetherCanvas_Native_Fashion_Kaggle.ipynb, AetherCanvas-FashionV2-DISABLED.ipynb

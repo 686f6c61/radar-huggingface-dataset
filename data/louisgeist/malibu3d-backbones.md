@@ -2,114 +2,108 @@
 
 ## Resumen
 
-MALiBU3D-backbones es una coleccion de siete checkpoints de backbones para segmentacion semantica de nubes de puntos LiDAR aereo, publicados por LouisGeist como artefactos de acompanamiento del benchmark MALiBU3D (*A Multitask Aerial LiDAR Benchmark for Large-Scale 3D Scene Understanding*). No es un modelo generativo ni un LLM: son redes de segmentacion 3D entrenadas con un fork de Pointcept sobre datos LiDAR aereos de Francia, pensadas para evaluar transferencia de representaciones en escenarios geoespaciales a gran escala.
+MALiBU3D-backbones es una coleccion de siete checkpoints de backbones preentrenados para segmentacion de nubes de puntos LiDAR aereo a gran escala. El autor, LouisGeist, los publica como parte del benchmark MALiBU3D (*A Multitask Aerial LiDAR Benchmark for Large-Scale 3D Scene Understanding*), descrito en el articulo arXiv:2612.18889. El paquete recoge tanto backbones supervisados multitarea (Sonata, LitePT-B, Point Transformer V3, SpUNet, KPConvX-Base y Volt-S) como un backbone autosupervisado sin cabeza de tarea (Sonata preentrenado).
 
-El repositorio agrupa seis modelos multitarea completamente supervisados (Sonata, LitePT-B, Point Transformer V3, SpUNet, KPConvX-Base y Volt-S) mas un encoder Sonata preentrenado de forma auto-supervisada sin cabezas de tarea. Cada checkpoint multitarea incluye un backbone y las cabezas de ocho objetivos simultaneos: segmentacion de cobertura del suelo, forestal 2D, elevacion, tipo de habitat, regimen de humedad, quimica del suelo, zona bioclimatica y red viaria. Los tamanos van de 13,6 M a 124,8 M de parametros y el repositorio ocupa 1,6 GB.
+El problema que resuelve es la falta de baselines reproducibles para tareas geoespaciales y forestales sobre nubes de puntos: cobertura del suelo, mapa forestal 2D, elevacion, tipos de habitat y regimen de humedad (referencias NatHab), quimica del suelo, zona bioclimatica y clasificacion de red viaria. Los modelos se evaluan tanto en dominio (MALiBU3D) como en transferencia lineal con backbone congelado sobre DALES, H3D, ECLAIR, OpenGF y PureForest.
 
-La relevancia es doble: por un lado, ofrece una comparativa controlada de arquitecturas dispares (basadas en voxel, en puntos y en transformers con atencion serializada) bajo un mismo protocolo multitarea; por otro, el checkpoint auto-supervisado permite hacer *linear probing* con backbone congelado en dominios externos (DALES, H3D, ECLAIR, OpenGF, PureForest), lo que lo convierte en una referencia util para investigacion en representaciones 3D y en teledeteccion aplicada.
+Los tamanos van de 13,6 M de parametros (KPConvX-Base, 55 MB) a 124,8 M (Sonata con cabeza multitarea, 499 MB), con una ventana de contexto por nube de puntos marcada por el voxel grid y el limite de puntos del repositorio, no por un contexto textual. La relevancia inmediata es practica: son pesos listos para usar con Pointcept y spconv, con hash SHA256 verificables, y bajo licencia Etalab 2.0 que permite reutilizacion comercial con atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multiples: Sonata (Point Transformer V3m2), LitePT-B, Point Transformer V3, SpUNet, KPConvX-Base, Volt-S; todas redes de segmentacion de nubes de puntos 3D |
-| Parametros totales | 13,6 M (KPConvX-Base) a 124,8 M (Sonata FT); encoder Sonata preentrenado: 108,5 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; el equivalente es el numero de puntos por escena, no documentado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante PyTorch, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | no disponible (modelo no linguistico) |
-| Licencia | etalab-2.0 (Open Licence 2.0 / Licence Ouverte 2.0) |
-| Formato de pesos | `model.pth` (tensores PyTorch, compatible con `torch.load(..., weights_only=True)`), mas `meta.json` y `SHA256SUMS` |
-
-Desglose por checkpoint:
-
-| Carpeta | Backbone | Parametros | Entrenamiento | Val mIoU | Test mIoU | Tamano |
-|---|---|---|---|---|---|---|
-| `sonata-ft/` | Sonata (PT-v3m2) | 124,8 M | fine-tuning multitarea de `sonata-pretrained` | 72,1 | 71,6 | 499 MB |
-| `litept-b/` | LitePT-B | 45,1 M | supervisado multitarea desde cero | 70,0 | 71,5 | 181 MB |
-| `ptv3/` | Point Transformer V3 | 46,2 M | supervisado multitarea desde cero | 67,3 | 67,5 | 185 MB |
-| `spunet/` | SpUNet | 42,3 M | supervisado multitarea desde cero | 68,8 | 68,4 | 169 MB |
-| `kpconvx/` | KPConvX-Base | 13,6 M | supervisado multitarea desde cero | 67,9 | 66,7 | 55 MB |
-| `volt-s/` | Volt-S | 23,7 M | supervisado multitarea + destilacion desde profesor SpUNet (pesos EMA) | 69,6 | 68,2 | 95 MB |
-| `sonata-pretrained/` | Sonata (encoder PT-v3m2) | 108,5 M | auto-supervisado en MALiBU3D (epoca 140), sin cabezas | – | – | 434 MB |
+| Arquitectura | Backbones de nube de puntos (Point Transformer v3, LitePT, SpUNet, KPConvX, Volt, Sonata) sobre Pointcept; segmentacion semantica en nubes de puntos |
+| Parametros totales | 13,6 M (KPConvX-Base), 23,7 M (Volt-S), 42,3 M (SpUNet), 45,1 M (LitePT-B), 46,2 M (Point Transformer V3), 108,5 M (Sonata preentrenado), 124,8 M (Sonata multitarea) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (procesa nubes de puntos por bloques; depende del pipeline de Pointcept, no de tokens de texto) |
+| Tipos de cuantizacion | no disponible (pesos en `model.pth` en precision de entrenamiento; no se publican versiones GGUF ni int8) |
+| Idiomas soportados | no disponible (modelo no linguistico; etiquetas de tarea en ingles, dataset origen en Francia) |
+| Licencia | etalab-2.0 (Licence Ouverte 2.0 / Open Licence 2.0, Etalab Francia) |
+| Formato de pesos | `model.pth` (checkpoint PyTorch con solo tensores, seguro con `weights_only=True`) mas `meta.json` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El conjunto cubre familias arquitectonicas distintas dentro del paradigma de segmentacion de nubes de puntos. Sonata y Point Transformer V3 emplean transformers con atencion serializada sobre puntos (PT-v3m2 en el caso de Sonata), lo que reduce el coste cuadratico de la atencion y permite procesar escenas grandes. LitePT-B es una variante ligera de transformer de puntos. SpUNet es una U-Net dispersa sobre vóxeles; KPConvX-Base usa convoluciones en puntos con kernels deformables; Volt-S es una arquitectura compacta que en este repositorio se entrena con destilacion de conocimiento desde un profesor SpUNet (se conservan los pesos EMA usados en validacion y test, y el profesor y la cabeza de destilacion se descartan, por lo que debe construirse con `model.teacher=None`).
+Cada carpeta del repositorio es un backbone independiente reconstruible con las configuraciones `configs/malibu3d/` del repositorio malibu3d. Sonata usa el encoder de Point Transformer V3 (PT-v3m2), LitePT-B y PTv3 usan bloques de atencion con `flash-attn`, SpUNet es una U-Net sobre voxels dispersos, KPConvX utiliza convoluciones de kernel continuo y Volt-S es una variante destilada. Los seis modelos multitarea incorporan cabezas para ocho objetivos: `segment`, `forest_2d`, `elevation`, `nathab_habitat_type`, `nathab_moisture_regime`, `nathab_soil_chemistry`, `nathab_bioclimatic_zone` y `network`.
 
-El entrenamiento se realizo con un fork de Pointcept (`github.com/louisgeist/malibu3d`) sobre el dataset MALiBU3D de LiDAR aereo frances. Los seis modelos multitarea se entrenan de forma supervisada con ocho cabezas simultaneas; solo Sonata parte de un encoder preentrenado de forma auto-supervisada (epoca 140) sobre el propio dataset, mientras que el resto se entrena desde cero. El checkpoint `sonata-pretrained` contiene unicamente el backbone estudiante, descartando profesor y cabezas de enmascaramiento, e incluye los valores aprendidos que sustituyen a las entradas enmascaradas de color e intensidad (`color_mask_value`, `strength_mask_value`). No se documentan en la model card el volumen de tokens, la composicion detallada del dataset ni el uso de RLHF/DPO, que no aplican a este tipo de modelo.
+El entrenamiento combina dos regimenes. Los modelos `litept-b`, `ptv3`, `spunet`, `kpconvx` y `volt-s` se entrenan desde cero de forma supervisada y multitarea sobre MALiBU3D. Sonata parte de su variante autosupervisada (`sonata-pretrained`, epoca 140, entrenada sin etiquetas sobre MALiBU3D) y se ajusta de forma multitarea. Volt-S se obtiene por destilacion del profesor SpUNet con sus pesos EMA, que son los evaluados en validacion y test; el profesor y la cabeza de destilacion se descartan al publicar (`model.teacher=None`). `sonata-pretrained` conserva solo el backbone estudiante y los valores aprendidos que sustituyen color e intensidad enmascarados (`color_mask_value`, `strength_mask_value`) empleados en los protocolos de probing y fine-tuning.
+
+Los resultados de segmentacion de cobertura del suelo (mIoU, tarea Land-cover) indican que Sonata con fine-tuning es el mejor (71,6 en test y 72,1 en validacion), seguido de LitePT-B (71,5 / 70,0) y SpUNet (68,4 / 68,8). KPConvX-Base, con un decimo de los parametros de Sonata, alcanza 66,7 en test.
 
 ## Capacidades
 
-- Segmentacion semantica de nubes de puntos LiDAR aereo con ocho objetivos simultaneos: `segment` (cobertura del suelo), `forest_2d`, `elevation`, `nathab_habitat_type`, `nathab_moisture_regime`, `nathab_soil_chemistry`, `nathab_bioclimatic_zone` y `network`.
-- Extraccion de representaciones con backbone congelado para *linear probing* y evaluacion de transferencia entre dominios (DALES, H3D, ECLAIR, OpenGF, PureForest).
-- Preentrenamiento auto-supervisado disponible como encoder independiente (Sonata, 108,5 M) para inicializar tareas posteriores.
-- Inferencia sobre nubes de puntos a gran escala de escenas aereas, con soporte para `spconv` y `flash-attn` en las variantes LitePT, PTv3, Sonata y Volt.
-- Carga estricta de pesos (`load_state_dict` con coincidencia completa de claves) y verificacion de integridad mediante `SHA256SUMS`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente perceptivo y no linguistico.
+- Segmentacion semantica de nubes de puntos LiDAR aereo en ocho tareas simultaneas.
+- Prediccion de cobertura del suelo (`segment`) y de mapa forestal 2D (`forest_2d`).
+- Regresion de elevacion del terreno (`elevation`).
+- Clasificacion ecologica NatHab: tipo de habitat, regimen de humedad, quimica del suelo y zona bioclimatica.
+- Extraccion y clasificacion de red viaria (`network`).
+- Aprendizaje autosupervisado y transferencia lineal: `sonata-pretrained` actua como backbone congelado para protocolos GridProbe.
+- Evaluacion cross-domain con linear probing sobre DALES, H3D, ECLAIR, OpenGF y PureForest.
+- Integracion con pipelines de Pointcept (voxelizacion, bloque espacial, `spconv` y `flash-attn`).
 
 ## Casos de uso
 
-- Cartografia de cobertura del suelo a escala nacional: usar la cabeza `segment` para clasificar cada punto LiDAR en clases de ocupacion del suelo, aprovechando que el modelo fue entrenado sobre datos franceses y que la licencia Etalab permite reutilizacion administrativa.
-- Inventario forestal: la cabeza `forest_2d` permite derivar metricas de masa forestal a partir de vuelos LiDAR, integrable en pipelines de inventario y seguimiento de cubierta arborea.
-- Modelos digitales de elevacion: la cabeza `elevation` produce estimaciones de altura por punto que pueden alimentar la generacion de MDT/MDS en flujos GIS.
-- Caracterizacion de habitats naturales: las cabezas `nathab_habitat_type`, `nathab_moisture_regime`, `nathab_soil_chemistry` y `nathab_bioclimatic_zone` permiten clasificar habitats segun el marco Natura 2000 y derivar indicadores ecologicos sin etiquetado manual.
-- Inventario de infraestructuras viarias: la cabeza `network` extrae la red de vias a partir de la nube de puntos, util para actualizacion de bases de datos de carreteras y analisis de accesibilidad.
-- Investigacion en representaciones 3D: emplear `sonata-pretrained` con backbone congelado y *linear probing* para comparar la transferibilidad de representaciones entre dominios LiDAR aereos distintos (DALES, H3D, ECLAIR, OpenGF, PureForest).
-- Seleccion de arquitectura en produccion: los checkpoints permiten comparar coste y precision (por ejemplo, KPConvX-Base con 13,6 M y 66,7 mIoU frente a Sonata con 124,8 M y 71,6 mIoU) para decidir el compromiso entre recursos y exactitud.
-- Destilacion y compresion de modelos: Volt-S sirve como referencia de un modelo compacto (23,7 M) destilado de un profesor SpUNet, replicable para desplegar segmentadores ligeros en entornos con recursos limitados.
+- Cartografia forestal regional: usar `sonata-ft/` o `litept-b/` con la cabeza `forest_2d` para predecir cobertura arbolada sobre vuelos LiDAR aereos; 71,6 mIoU en test indica fiabilidad suficiente para inventarios preliminares.
+- Inventario de redes viarias rurales: la cabeza `network` permite extraer trazados de carreteras a partir de nubes de puntos; la version KPConvX-Base (13,6 M) reduce coste por bloque en vuelos de gran extension.
+- Planificacion de habitat y conservacion: las cuatro cabezas NatHab clasifican habitat, humedad, quimica del suelo y zona bioclimatica en una sola pasada por nube, evitando modelos especializados separados.
+- Derivacion de MDE: la cabeza `elevation` entrega alturas por punto y complementa, o sustituye, un Modelo Digital de Elevaciones rutinario antes de analisis de pendientes.
+- Clasificacion y control de calidad de datos geoespaciales: usar `sonata-pretrained/` como extractor congelado en GridProbe para etiquetar muestras de DALES, H3D o ECLAIR sin reentrenar el backbone.
+- Transferencia a nuevos territorios o sensores: protocolo de probing lineal con backbone congelado para evaluar si un vuelo nuevo es compatible con las cabezas existentes antes de un fine-tuning completo.
+- Investigacion en representaciones 3D: comparar arquitecturas (Transformer, U-Net dispersa, convoluciones continuas) bajo un mismo benchmark y un mismo conjunto de ocho tareas para estudiar eficiencia de parametros, por ejemplo KPConvX-Base con 13,6 M frente a Sonata con 124,8 M.
+- Despliegue en produccion cartografica con reconstruccion a partir de configs: cada carpeta se carga con `Config.fromfile` y `build_model` del repositorio, lo que permite integrar el modelo con verificación por `SHA256SUMS` en un pipeline de CI.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la informacion disponible son los mIoU sobre la tarea de cobertura del suelo del benchmark MALiBU3D:
+Resultados publicados por el autor en la model card (mIoU en la tarea Land-cover, validacion y test sobre MALiBU3D):
 
-| Modelo | Parametros | Val mIoU | Test mIoU |
-|---|---|---|---|
-| Sonata (PT-v3m2) fine-tuned | 124,8 M | 72,1 | 71,6 |
-| LitePT-B | 45,1 M | 70,0 | 71,5 |
-| Volt-S (destilado) | 23,7 M | 69,6 | 68,2 |
-| SpUNet | 42,3 M | 68,8 | 68,4 |
-| KPConvX-Base | 13,6 M | 67,9 | 66,7 |
-| Point Transformer V3 | 46,2 M | 67,3 | 67,5 |
+| Backbone | Parametros | Val mIoU | Test mIoU | Peso |
+|---|---|---|---|---|
+| Sonata (PT-v3m2) | 124,8 M | 72,1 | 71,6 | 499 MB |
+| LitePT-B | 45,1 M | 70,0 | 71,5 | 181 MB |
+| Point Transformer V3 | 46,2 M | 67,3 | 67,5 | 185 MB |
+| SpUNet | 42,3 M | 68,8 | 68,4 | 169 MB |
+| KPConvX-Base | 13,6 M | 67,9 | 66,7 | 55 MB |
+| Volt-S (destilado) | 23,7 M | 69,6 | 68,2 | 95 MB |
+| Sonata preentrenado (sin cabeza) | 108,5 M | no disponible | no disponible | 434 MB |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar de vision 3D (mIoU por clase, OA, mAcc) ni comparaciones numericas con modelos externos; la model card remite al paper, cuyo enlace arXiv figura como `TODO`.
+Los resultados completos de las ocho tareas y los experimentos cross-domain sobre DALES, H3D, ECLAIR, OpenGF y PureForest estan en el articulo arXiv:2612.18889 y no se detallan en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa por tamano de pesos, KPConvX-Base (55 MB) y Volt-S (95 MB) caben holgadamente en cualquier GPU consumer; Sonata FT (499 MB) y Sonata preentrenado (434 MB) requieren mas memoria por las activaciones de atencion sobre puntos.
-- GPU recomendadas: no especificadas en la model card. Por dependencias (`flash-attn`), las variantes LitePT, PTv3, Sonata y Volt se benefician de GPU NVIDIA Ampere o superior (A100, H100, RTX 30/40); KPConvX y SpUNet no requieren `flash-attn`.
-- GPU consumer: los checkpoints mas pequenos (KPConvX-Base, Volt-S, SpUNet) son plausibles en GPU consumer; el limite real lo marca el numero de puntos por escena, no el tamano del modelo.
-- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no son modelos de lenguaje). El despliegue se realiza via Pointcept (`build_model` + `load_state_dict`), con `spconv` y `flash-attn` como dependencias.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no publicada por el autor; orientativamente, por tamano de pesos, 55 MB (KPConvX-Base) a 499 MB (Sonata) en FP32, ampliables por activaciones de voxelizacion y lotes de puntos.
+- GPU recomendadas: no especificadas; las dependencias (spconv y `flash-attn`) implican GPUs NVIDIA con soporte CUDA moderno.
+- Cabe en GPU de consumo: si, cualquier tarjeta con 4-8 GB de VRAM deberia poder cargar los checkpoints individualmente, al margen de la memoria de activaciones; no se publican mediciones exactas.
+- Opciones de despliegue: solo mediante el codigo de Pointcept y el repositorio malibu3d; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mIoU (test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sonata FT (este repo) | 124,8 M | no aplica | 71,6 | etalab-2.0 | Hugging Face |
-| LitePT-B (este repo) | 45,1 M | no aplica | 71,5 | etalab-2.0 | Hugging Face |
-| Point Transformer V3 (este repo) | 46,2 M | no aplica | 67,5 | etalab-2.0 | Hugging Face |
-| KPConvX-Base (este repo) | 13,6 M | no aplica | 66,7 | etalab-2.0 | Hugging Face |
+| MALiBU3D-backbones Sonata | 124,8 M | no disponible | 71,6 mIoU (test, Land-cover) | etalab-2.0 | Hugging Face, acceso libre |
+| MALiBU3D-backbones LitePT-B | 45,1 M | no disponible | 71,5 mIoU (test) | etalab-2.0 | Hugging Face, acceso libre |
+| MALiBU3D-backbones KPConvX-Base | 13,6 M | no disponible | 66,7 mIoU (test) | etalab-2.0 | Hugging Face, acceso libre |
+| Backbones de Pointcept (checkpoints upstream) | no disponible en la informacion | no disponible | no disponible | licencias del repositorio Pointcept | GitHub Pointcept |
+| Backbones evaluados en el benchmark MALiBU3D | no disponible | no disponible | tabla completa en arXiv:2612.18889 | no disponible | articulo |
 
-La comparacion con backbones de terceros (por ejemplo, versiones originales de PTv3, KPConvX o Sonata entrenadas en otros datasets) no esta disponible en la informacion proporcionada: los resultados de esta tabla corresponden exclusivamente a los checkpoints de este repositorio evaluados sobre MALiBU3D, por lo que no son directamente comparables con cifras publicadas en otros benchmarks.
+No se dispone de resultados comparativos con modelos externos en la informacion proporcionada; los tres primeros son, en realidad, variantes del mismo paquete y la comparativa refleja diferencias de tamano y rendimiento dentro de el.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenados sobre LiDAR aereo de Francia (MALiBU3D); el rendimiento en otras regiones, sensores o densidades de puntos puede degradarse y requiere validacion previa.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingues.
-- Riesgo de alucinacion en sentido estricto no aplica, pero si el riesgo de predicciones erroneas con alta confianza en clases poco representadas o en escenas fuera de distribucion.
-- Sesgos: no documentados en la model card; la cobertura geografica francesa del dataset implica un sesgo geografico y de sensores inherente.
-- Restricciones de licencia: Etalab 2.0 permite reutilizacion, incluido uso comercial, siempre que se atribuya la fuente; es obligatorio conservar la atribucion.
-- Dependencias fragiles: requiere el fork especifico de Pointcept, `spconv` y `flash-attn` (en LitePT, PTv3, Sonata y Volt), lo que complica la reproducibilidad en entornos distintos.
-- Carga no estandar en dos checkpoints: `volt-s` debe construirse con `model.teacher=None` y `sonata-pretrained` solo contiene el backbone estudiante, sin cabezas de tarea; usarlos con las configuraciones por defecto sin ajustar puede fallar.
-- El paper no esta disponible publicamente (el enlace arXiv figura como `TODO`), lo que limita la verificacion de metodologia y resultados completos.
+- Sesgos geograficos: todo el entrenamiento y los objetivos se han generado sobre MALiBU3D, un dataset centrado en Francia; el rendimiento puede degradarse en paisajes, especies o practicas selvicolas fuera del dominio.
+- Riesgo de alucinacion: como clasificador denso de nubes de puntos, puede etiquetar erroneamente zonas ambiguas (subsuelo, vegetacion baja, nubes de puntos incompletas) con alta confianza; conviene umbralizar o revisar en cartografia oficial.
+- Rendimiento limitado a Land-cover en la model card: las otras siete tareas solo tienen resultados completos en el articulo, no en la documentacion de pesos.
+- Dependencias delicadas: se necesita `spconv` y `flash-attn`, con versiones compatibles; la carga de pesos es estricta (`load_state_dict` con todas las claves coincidentes).
+- Volt-S requiere construir el modelo con `model.teacher=None`; omitirlo provoca una carga de pesos incorrecta.
+- Uso comercial: permitido bajo Etalab 2.0 con reconocimiento de la fuente, igual que el dataset; debe citarse el articulo y el dataset en publicaciones derivadas.
+- Descargas y adopcion muy bajas en el momento de la ficha (0 descargas, 4 likes): el ecosistema de soporte y ejemplos de terceros es reducido.
+- No se publica cuantizacion ni formato portable, lo que limita el despliegue en entornos sin PyTorch/CUDA.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LouisGeist/MALiBU3D-backbones
+- Repositorio de modelos en Hugging Face: https://huggingface.co/LouisGeist/MALiBU3D-backbones
 - Dataset MALiBU3D: https://huggingface.co/datasets/LouisGeist/MALiBU3D
-- Repositorio Pointcept fork: https://github.com/louisgeist/malibu3d
-- Pointcept original: https://github.com/Pointcept/Pointcept
+- Articulo: https://arxiv.org/abs/2612.18889
+- Codigo: https://github.com/louisgeist/malibu3d
+- Framework base Pointcept: https://github.com/Pointcept/Pointcept
 - Licencia Etalab 2.0: https://www.etalab.gouv.fr/licence-ouverte-open-licence/
-- Texto completo de la licencia: https://huggingface.co/LouisGeist/MALiBU3D-backbones/blob/main/LICENSE
-- Paper: no disponible (marcado como `TODO: arXiv` en la model card)
+- Texto de licencia en el repo: https://huggingface.co/LouisGeist/MALiBU3D-backbones/blob/main/LICENSE

@@ -2,54 +2,48 @@
 
 ## Resumen
 
-Swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx es un modelo de superresolucion de imagen (upscaling x4) publicado por Neurobrix como adaptacion del checkpoint de referencia `caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr`. Se enmarca en la familia Swin2SR, una arquitectura de vision basada en Swin Transformer V2 orientada a tareas de restauracion y superresolucion de imagenes, y esta empaquetado en el formato y la libreria propios de Neurobrix (`neurobrix`/`nbx`) con soporte para inferencia local acelerada mediante Triton.
+Swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx es un modelo de superresolucion de imagenes (escalado x4) publicado por Neurobrix en Hugging Face, empaquetado para su ejecucion local con el runtime propietario neurobrix y kernels Triton. Se trata de un ajuste fino del checkpoint caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr, es decir, una red Swin2SR de tipo transformer de ventana desplazada entrenada originalmente para superresolucion en escenarios reales (degradaciones variadas, no solo bicubicas).
 
-El modelo resuelve el problema de la superresolucion en escenarios "real-world", es decir, imagenes degradadas por ruido, compresion o blur, no solo por un downsampling bicubico ideal. El sufijo del checkpoint indica que se entreno con la perdida PSNR sobre el conjunto BSRGAN, un pipeline de degradacion sintetica que aproxima condiciones reales. Su relevancia actual radica en que permite ejecutar un upscaler de calidad en hardware local sin depender de servicios en la nube, con un repositorio de apenas 0,2 GB.
+El modelo resuelve el problema de reconstruir una imagen de alta resolucion a partir de una entrada de baja resolucion con cuatro veces menos pixeles por lado, un caso tipico en restauracion de fotografia historica, mejora de capturas, preparacion de datasets y pipelines de vision por computador. Es relevante porque traslada el checkpoint de investigación de Caidas a un formato y runtime orientados a inferencia local sin dependencias de frameworks pesados, con soporte de aceleracion Triton.
 
-No se dispone de informacion sobre el numero de parametros ni sobre el contexto de entrada en la informacion proporcionada; el modelo es de imagen a imagen, por lo que las nociones de "contexto" y "parametros activos" no aplican del mismo modo que en un LLM.
+Con un repositorio de 0,2 GB y una licencia Apache 2.0, el modelo esta pensado para despliegue en estaciones de trabajo con GPU consumer. El acceso esta restringido (gated): es necesario aceptar las condiciones del autor en Hugging Face antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Swin2SR (Swin Transformer V2 para restauracion de imagen) |
+| Arquitectura | Swin2SR (transformer jerarquico de ventanas desplazadas con subpixel convolution) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen a imagen) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; la "resolucion" hace las veces de contexto espacial) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica, modelo de vision) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 0,2 GB, libreria `neurobrix`) |
-| Factor de escala | x4 |
-| Tamano del repositorio | 0,2 GB |
-| Modelo base | caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr |
-| Pipeline | image-to-image |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Formato de pesos | no disponible (runtime neurobrix / Triton; tamano de repo 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Swin2SR, una variante de Swin Transformer V2 disenada especificamente para tareas de restauracion de imagen (superresolucion, denoising, deblurring). A diferencia de los transformers de vision clasicos, Swin2SR emplea atencion por ventanas desplazadas y un modulo de reconstruccion convolucional para la salida de alta resolucion, lo que reduce el coste computacional frente a un transformer de atencion global. El checkpoint base fue entrenado por el equipo Caidas sobre el pipeline de degradacion BSRGAN con objetivo PSNR, lo que lo orienta a fidelidad pixel a pixel mas que a percepcion visual.
+La arquitectura heredada del modelo base es Swin2SR, una evolucion del Swin Transformer para superresolucion y restauracion de imagen. Se caracteriza por atencion por ventanas desplazadas (shifted window self-attention) y una capa final de subpixel convolution que realiza el aumento de resolucion en el espacio de caracteristicas, lo que reduce artefactos frente a interpolacion simple. El sufijo "64" del nombre indica una ampliacion de la ventana de atencion a 64x64, coherente con la evolucion Swin2SR respecto a SwinIR.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni sobre si se aplicaron etapas de RLHF o DPO (no aplicables en un modelo de vision). La innovacion destacable de esta ficha concreta es el empaquetado en formato `nbx` con kernels Triton para inferencia local, que busca reducir la friccion de despliegue frente al checkpoint original de PyTorch.
+El checkpoint base caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr fue entrenado sobre datos de superresolucion "real-world", es decir, degradaciones simuladas realistas (ruido, reescalado, compresion JPEG, desenfoque) y una funcion de perdida orientada a PSNR (perceptual/gan loss desactivada o secundaria, como indica el sufijo "psnr"). Esta variante del paquete publicada por Neurobrix es un fine-tune sobre ese checkpoint cuyo detalle de datos y numero de pasos no esta disponible en la informacion proporcionada. No se documenta el uso de RLHF/DPO (no aplica a un modelo de imagen).
 
 ## Capacidades
 
-- Superresolucion de imagen con factor de escala x4.
-- Restauracion de imagenes degradadas en condiciones realistas (ruido, compresion, blur) gracias al entrenamiento con degradaciones BSRGAN.
-- Procesamiento de imagen a imagen (pipeline `image-to-image`).
-- Inferencia local acelerada con Triton (tag `triton`, `local-inference`).
-- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
-- No se ha documentado soporte de vision multimodal ni de audio.
+- Superresolucion de imagen con factor x4 en una pasada.
+- Restauracion de imagenes degradadas en condiciones "real-world": ruido, compresion y reescalado.
+- Pipeline de tipo image-to-image con salida determinista orientada a calidad PSNR (no generativa), lo que reduce el riesgo de alucinacion visual.
+- Ejecucion local mediante el runtime neurobrix con kernels Triton.
+- Capacidad de integracion en pipelines de vision por computador y preprocesado de datasets.
+- No dispone de generacion de texto, tool calling, agentes, vision-language ni capacidades multilingues, por tratarse de un modelo puramente de imagen.
 
 ## Casos de uso
 
-- Mejora de fotografias de baja resolucion en aplicaciones de consumo: el modelo amplia imagenes x4 en local, sin enviar datos a la nube, lo que resulta adecuado para usuarios que priorizan privacidad.
-- Restauracion de archivos fotograficos digitalizados: al estar entrenado con degradaciones BSRGAN, maneja mejor ruido y artefactos de compresion que un upscaler bicubico o un ESRGAN estandar.
-- Preprocesado en pipelines de vision por computador: ampliar imagenes pequeñas antes de pasarlas a un detector o clasificador que requiere una resolucion minima.
-- Mejora de miniaturas y assets en comercio electronico: generar versiones de mayor resolucion de imagenes de producto con un repositorio de solo 0,2 GB, facil de integrar en un contenedor.
-- Restauracion de capturas de pantalla y contenido web comprimido: el modelo corrige artefactos de JPEG y reescala texto e iconos.
-- Despliegue en entornos con GPU consumer: al ser un modelo pequeno (repo de 0,2 GB) y con kernels Triton, puede ejecutarse en una RTX 4090 o similar para procesamiento por lotes de imagenes.
-- Integracion en aplicaciones de edicion de imagen offline: como paso de upscaling previo a la exportacion final.
+- Restauracion de fotografias historicas o escaneos de baja resolucion: el modelo aplica un x4 con degradaciones realistas, adecuado para lotes de archivo fotografico que han pasado por compresion o escaneo de baja calidad.
+- Preparacion de datasets de entrenamiento para modelos de vision: escalar imagenes de baja resolucion a resolucion objetivo manteniendo coherencia antes de usar tecnicas de data augmentation.
+- Mejora de capturas para interfaces y presentaciones: ampliacion de miniaturas o recortes de mapa de bits que no tienen original en alta resolucion.
+- Reconstruccion de fotogramas de video comprimido: aplicar el modelo fotograma a fotograma (con posible procesado por bloques) para reducir artefactos de compresion en material archivado.
+- Acondicionamiento previo en pipelines de deteccion y segmentacion: reescalar imagenes pequeñas para que los detectores entrenados en resoluciones mayores rindan mejor.
+- Entorno de investigacion con GPU local: al ejecutarse con neurobrix y Triton, es una opcion para experimentar con superresolucion sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Por el tamano del repositorio (0,2 GB), es razonable esperar que quepa en GPU consumer, pero no se confirma con datos.
-- GPU recomendadas: no disponible. El tag `triton` sugiere compatibilidad con GPUs NVIDIA, pero no se especifican modelos concretos.
-- Cabe en GPU consumer: no confirmado; el tamano del repositorio lo hace plausible, pero no hay datos oficiales.
-- Opciones de despliegue: libreria `neurobrix` (formato `nbx`), con inferencia local y kernels Triton. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de imagen).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible en la ficha. El repositorio ocupa 0,2 GB, lo que sugiere un checkpoint pequeño y ejecutable en GPUs consumer de gama media, pero no se confirmam cifras.
+- GPU recomendadas: no disponible. Por las caracteristicas de Swin2SR-C64 se espera ejecucion en GPUs NVIDIA con soporte Triton (RTX 30xx/40xx, A100, H100), aunque el autor no publica matriz de compatibilidad.
+- Cabe en GPU consumer: probablemente si, pero sin datos verificados.
+- Opciones de despliegue: runtime neurobrix con kernels Triton; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros servidores (no aplica, es un modelo de imagen).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Escala | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Neurobrix/swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx | no disponible | x4 | Apache 2.0 | Hugging Face (gated) |
-| caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr | no disponible | x4 | no disponible en la informacion | Hugging Face |
-| Swin2SR oficial (JingyunLiang/Swin2SR) | no disponible | x2, x4 | Apache 2.0 | GitHub y Hugging Face |
+| Modelo | Parametros | Factor | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx (este) | no disponible | x4 | Real-world + PSNR | Apache 2.0 | Gated en HF |
+| caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr (base) | no disponible | x4 | Real-world + PSNR | no disponible en la informacion | Registro de origen |
+| SwinIR / Swin2SR clásicos | no disponible | x4 | SR clasico | no disponible | Amplia disponibilidad |
 
-El modelo comparado mas directo es el checkpoint base de Caidas, del que esta ficha es una adaptacion con empaquetado `nbx` y kernels Triton. Frente al Swin2SR oficial, la diferencia principal es el entrenamiento con degradaciones BSRGAN orientado a escenarios reales. No se dispone de datos de rendimiento comparativo.
+No se dispone de temperaturas ni benchmarks comparativos en la informacion proporcionada, por lo que no se recomienda fijar una jerarquia de calidad entre estos modelos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatizacion en CI/CD.
-- Riesgo de artefactos y alucinacion visual: como todo modelo de superresolucion generativa, puede inventar texturas o detalles no presentes en la imagen original, especialmente en zonas muy degradadas.
-- Orientado a fidelidad PSNR: el checkpoint con sufijo `psnr` prioriza la similitud pixel a pixel frente a la percepcion visual, por lo que puede producir resultados mas suaves que alternativas orientadas a GAN.
-- Sin datos de sesgo documentados en la informacion disponible.
-- Sin informacion sobre idiomas (no aplica) ni sobre limitaciones de contexto.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del acceso gated y la licencia del modelo base.
-- El ecosistema `neurobrix`/`nbx` es menos extendido que PyTorch o ONNX, lo que puede limitar la portabilidad a otros frameworks.
-- No se han publicado benchmarks que permitan validar el rendimiento frente a alternativas.
+- El acceso es restringido: es obligatorio aceptar las condiciones del autor en Hugging Face antes de descargar el modelo.
+- El runtime neurobrix es propietario y no esta estandarizado: puede suponer una dependencia adicional frente a formatos abiertos como ONNX o safetensors.
+- Es un modelo de superresolucion x4 de una sola escala: no cubre factores x2/x8 ni control de estilo.
+- Aunque es un modelo de PSNR (no generativo), puede suavizar texturas finas o introducir artefactos en regiones con detalle muy alto, como texto pequeño o caras, especialmente en entradas muy degradadas.
+- No se documentan sesgos, idiomas ni datos de entrenamiento: no es posible evaluar sesgos de composicion visual ni sesgos geograficos.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y las condiciones del gated repo deben revisarse antes de redistribuir.
+- El detalle del fine-tune de Neurobrix no esta documentado: no se garantiza equivalencia exacta con el checkpoint original de Caidas.
+- No hay informacion de cuantizacion: el despliegue debera hacerse en el formato y runtime provistos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurobrix/swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx
 - Modelo base: https://huggingface.co/caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr
-- Repositorio oficial Swin2SR: https://github.com/mv-lab/swin2sr
-- Paper Swin2SR: https://arxiv.org/abs/2205.09113
+- Repositorio de neurobrix: no disponible en la informacion proporcionada
+- Paper de Swin2SR: no disponible en la informacion proporcionada

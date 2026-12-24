@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Log in to Samsara | The Leader in Industrial IoT",
-      "url": "https://cloud.samsara.com/signin",
-      "snippet": "Log in securely to your Samsara dashboard. Track your fleet and review all your safety, compliance and efficiency information."
-    }
-  ]
+  "sources": []
 }

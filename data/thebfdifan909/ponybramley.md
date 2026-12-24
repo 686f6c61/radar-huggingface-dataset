@@ -2,47 +2,48 @@
 
 ## Resumen
 
-PonyBramley es un adaptador LoRA de tipo text-to-image publicado en Hugging Face por el usuario theBFDIfan909. Se distribuye como un adaptador para diffusers sobre el modelo base chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized, una variante cuantizada y sin censura del modelo de generacion de imagenes Qwen-Image. El adaptador esta pensado para aplicarse sobre ese checkpoint concreto y modificar el estilo o el contenido generado segun el dataset de entrenamiento del autor, que no se documenta.
+PonyBramley es un repositorio de texto a imagen publicado en Hugging Face por el usuario theBFDIfan909 el 22 de diciembre de 2026. Su model card es practicamente vacia: solo declara la licencia Apache 2.0, sin descripcion del modelo, arquitectura, datos de entrenamiento ni ejemplos de uso. El repositorio tiene un tamano de 0,0 GB, cero descargas y cero likes, lo que indica que no contiene pesos publicados o que estos son de una entidad despreciable.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card sustantiva (solo metadatos YAML y una seccion de descarga), no aporta informacion sobre el dataset de entrenamiento, hiperparametros, numero de pasos, rango del LoRA ni ejemplos de uso mas alla de un unico widget con prompt vacio. El tamano del repo es de 0.0 GB, lo que sugiere que los pesos pueden no estar subidos o que el repositorio esta practicamente vacio en el momento de la consulta.
+El unico dato tecnico relevante que ofrece la plataforma es el modelo base declarado, chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized, un modelo de generacion de imagenes de Qwen en una variante sin censura y cuantizada. A partir de ese origen se puede inferir que PonyBramley es un derivado (probablemente un ajuste fino o un merge) orientado a la generacion de imagenes, potencialmente con enfasis estetico en el estilo Pony, aunque no hay documentacion que lo confirme.
 
-Se trata, por tanto, de un adaptador experimental de autor individual, sin descargas ni likes, sin benchmarks y sin documentacion tecnica. Cualquier evaluacion rigurosa requiere inspeccionar directamente los ficheros del repositorio, que no estan disponibles en la informacion proporcionada.
+Su relevancia actual es minima: se trata de un repositorio recien creado, sin validacion comunitaria, sin model card descriptiva y sin evidencia de que los pesos esten disponibles. Para un desarrollador o investigador que evalua modelos, este repositorio no es utilizable en produccion tal como esta y requeriria contactar con el autor para obtener informacion sobre los pesos, el entrenamiento y las condiciones de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image; arquitectura del base no disponible en detalle |
+| Arquitectura | no disponible (derivado de un modelo de difusion de Qwen; arquitectura exacta no documentada) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | el base se distribuye cuantizado; el adaptador LoRA no especifica cuantizacion propia |
-| Idiomas soportados | no disponible |
-| Licencia | CC-BY-2.5 |
-| Formato de pesos | no disponible (repo de 0.0 GB; se esperaria safetensors para diffusers) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el modelo base declara cuantizacion "Omni-Quantized", pero no se detalla el esquema) |
+| Idiomas soportados | no disponible (la tarea es texto a imagen; no se declara soporte de prompts en idiomas concretos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (libreria declarada: diffusers; tamano del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA para diffusers, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas de atencion (y posiblemente en las proyecciones) del modelo base Qwen-Image-2.1-Uncensored-Omni-Quantized. No se especifica el rango, el alpha, las capas objetivo ni el numero de pasos de entrenamiento. El instance_prompt aparece como null, lo que indica que no se definio un token o frase de activacion concreta.
+No hay informacion publicada sobre la arquitectura de PonyBramley en la informacion disponible. El modelo base declarado es chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized, un modelo de generacion de imagenes de la familia Qwen Image en version sin censura y cuantizada, del que no se proporcionan detalles de arquitectura, numero de parametros ni esquema de cuantizacion.
 
-No hay informacion sobre el dataset de entrenamiento, su composicion, resolucion de las imagenes, tecnicas de regularizacion, uso de captions automaticos ni si se emplearon metodos como DreamBooth, LoRA clasico o variantes. Tampoco se documenta si el adaptador se entreno sobre el base cuantizado o sobre una version completa. Todo ello impide evaluar la calidad o la reproducibilidad del entrenamiento.
+Tampoco se documenta nada sobre el proceso de entrenamiento: no se indican tokens (en el caso de un modelo de difusion, imagenes o pares texto-imagen) de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni tecnicas como ajuste fino con LoRA, merge de pesos o distillation. La libreria declarada es diffusers, coherente con un modelo de difusion, pero sin confirmacion adicional. El tamano del repositorio (0,0 GB) sugiere que los pesos no estan subidos o no son accesibles.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image al aplicarse sobre el modelo base Qwen-Image-2.1-Uncensored-Omni-Quantized.
-- Modificacion de estilo o de contenido respecto al base, presumiblemente orientada a un personaje o estetica concreta (el nombre "Pony Bramley" sugiere un personaje), aunque no se documenta.
-- Compatibilidad con el pipeline de diffusers para LoRA, lo que permite cargarlo con `load_lora_weights` sobre el base correspondiente.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio: es un modelo de generacion de imagen.
-- Capacidades multilingues: no disponibles; el prompt de texto depende del codificador de texto del base.
+- Generacion de imagenes a partir de prompts de texto (pipeline declarado: text-to-image).
+- Comportamiento frente a prompts con contenido sensible: se infiere que el modelo base es "Uncensored", pero no hay documentacion propia de PonyBramley que confirme el alcance real de esa caracteristica.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplicable a un modelo de texto a imagen.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (thinking mode, vision de entrada, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de personajes: aplicar el LoRA sobre el base para generar variaciones de un personaje concreto en distintas poses y escenas, siempre que el adaptador este efectivamente entrenado para ello.
-- Exploracion estilistica: usar el adaptador como capa de estilo sobre el base para comparar resultados con y sin LoRA en un mismo prompt.
-- Investigacion sobre LoRA: servir como ejemplo practico de adaptador de bajo rango para estudiar como afecta al modelo base en terminos de fidelidad y diversidad.
-- Generacion de imagenes conceptuales en entornos controlados: integrado en un pipeline de diffusers para producir bocetos de baja exigencia computacional, dado que el base esta cuantizado.
-- Pruebas de compatibilidad de herramientas: verificar la carga de LoRA en versiones recientes de diffusers y en interfaces como ComfyUI o Automatic1111, si el formato lo permite.
-- Docencia y demostraciones: ilustrar el flujo completo de entrenamiento y publicacion de un LoRA en Hugging Face, aunque la falta de documentacion limita su valor didactico.
+- Prototipado de generacion de imagenes en desarrollo: podria emplearse el pipeline text-to-image de diffusers si los pesos estuvieran disponibles, para generar imagenes de prueba en pipelines internos. No obstante, el repositorio no publica pesos, por lo que este uso no es viable en el estado actual.
+- Investigacion sobre ajustes finos derivados de modelos de difusion: como derivado de Qwen-Image-2.1-Uncensored, podria servir como punto de partida para estudiar el efecto de ajustes esteticos sobre un modelo base, pero sin documentacion de entrenamiento no es reproducible.
+- Evaluacion de estilos artisticos (estilo Pony): si el nombre "PonyBramley" indica un ajuste estetico orientado a ese estilo, seria un caso de uso plausible en creacion de ilustracion; no hay evidencia publicada de resultados.
+- Generacion de imagenes sin restricciones de contenido para entornos controlados: el origen "Uncensored" sugiere este enfoque, pero requiere validacion por parte del equipo de seguridad de cada organizacion.
+- Benchmark comparativo de derivados cuantizados: si se obtuvieran los pesos, podria compararse con el modelo base para medir degradacion por cuantizacion. No hay datos disponibles para hacerlo.
+- Uso en produccion: no recomendado en el estado actual, ya que no hay pesos, ni model card, ni evaluaciones publicadas.
 
 ## Benchmarks y rendimiento
 
@@ -50,29 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el adaptador; depende del modelo base cuantizado. Un modelo de imagen de la familia Qwen-Image en cuantizacion agresiva puede requerir entre 8 y 16 GB de VRAM, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponibles; por el base cuantizado, cabria esperar GPUs consumer de gama alta (RTX 3090, RTX 4090) y GPUs de datacenter (A100, H100) para mayor resolucion o lotes.
-- Compatibilidad con GPU consumer: probable pero no confirmada.
-- Opciones de despliegue: diffusers (libreria declarada), potencialmente ComfyUI o interfaces compatibles con LoRA; vLLM, llama.cpp, Ollama y TGI no aplican a modelos de difusion de imagen.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Depende del tamano del modelo base (Qwen-Image-2.1) y del esquema de cuantizacion, ninguno de los cuales se documenta.
+- GPU recomendadas: no disponible. Por la familia del modelo base se esperaria una GPU de clase profesional (A100, H100) o una consumer de gama alta (RTX 4090) para un modelo de difusion de gran tamano, pero no hay confirmacion en la ficha.
+- Compatibilidad con consumer GPU: no disponible.
+- Opciones de despliegue: la libreria declarada es diffusers, por lo que la integracion esperada seria mediante el pipeline de texto a imagen de Diffusers; soporte de vLLM, llama.cpp, Ollama o TGI no aplica o no esta documentado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada adaptadores LoRA comparables sobre el mismo base ni alternativas documentadas con parametros, contexto y rendimiento verificables.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|---|
+| PonyBramley (theBFDIfan909) | no disponible | no disponible | Texto a imagen | Apache 2.0 | Repo de 0,0 GB, sin evidencia de pesos |
+| Qwen-Image-2.1-Uncensored-Omni-Quantized (chatrlabs) | no disponible | no disponible | Texto a imagen | no disponible | Modelo base declarado |
+| Qwen-Image-2.1 (Qwen oficial) | no disponible | no disponible | Texto a imagen | no disponible | Tercero en esta comparativa; sin datos para comparar |
+
+La comparativa no es concluyente porque no hay datos tecnicos publicados para ninguno de los elementos de la tabla en la informacion disponible. Directamente, los datos publicos de PonyBramley son las especificaciones de la ficha de Hugging Face y el modelo base declarado.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: sin dataset, hiperparametros ni ejemplos de prompt, es imposible reproducir el entrenamiento o predecir su comportamiento.
-- Repositorio de 0.0 GB: los pesos pueden no estar disponibles, lo que impediria su uso.
-- El base es una variante "uncensored", con los riesgos asociados de generar contenido no filtrado; debe evaluarse el cumplimiento legal y etico antes de cualquier uso publico.
-- Licencia CC-BY-2.5: permite uso comercial con atribucion, pero debe verificarse la compatibilidad con la licencia del modelo base, que no se detalla.
-- Sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
-- Riesgo de sobreajuste al estilo o personaje del dataset de entrenamiento, con posible degradacion de la diversidad y de la fidelidad al prompt.
-- Idiomas no declarados: el comportamiento multilingue del prompt depende del codificador de texto del base.
-- No apto para produccion sin una evaluacion previa de calidad, sesgos y seguridad.
+- Model card practicamente vacia: no describe arquitectura, datos de entrenamiento, eval, ni limites de uso. No es posible tomar decisiones informadas de adopcion.
+- Repositorio con tamano 0,0 GB y cero descargas: no hay evidencia de que los pesos esten publicados, lo que impide su despliegue.
+- Licencia Apache 2.0 declarada: permite uso comercial, pero al ser un derivado de un modelo "Uncensored", la organizacion debe evaluar sus propios requisitos de politica de contenido y de responsabilidad legal respecto al material generado.
+- Ausencia de evaluaciones de sesgo y seguridad: no hay datos sobre sesgos ni sobre calidad o coherencia de las imagenes generadas.
+- Riesgo de alucinacion visual: no evaluable dado que no hay muestras generadas publicadas.
+- El modelo base declara cuantizacion "Omni-Quantized": se desconoce la perdida de calidad respecto a una version sin cuantizar.
+- No hay comunidad, issues ni ejemplos de uso que permitan inferir comportamiento real.
+- Fecha de creacion muy reciente (22 de diciembre de 2026): el repositorio podria estar incompleto o en evolucion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/theBFDIfan909/PonyBramley
-- Modelo base: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized
-- Repositorio de diffusers: https://github.com/huggingface/diffusers
+- Repositorio en Hugging Face: https://huggingface.co/theBFDIfan909/PonyBramley
+- Modelo base declarado: https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized
+- No se han encontrado papers, blogs, demos ni repositorios adicionales en la informacion disponible.

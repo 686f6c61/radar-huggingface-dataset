@@ -2,93 +2,98 @@
 
 ## Resumen
 
-ReceiptAgent-Nano es un artefacto de referencia publicado por SZLHOLDINGS en Hugging Face bajo el identificador `SZLHOLDINGS/ReceiptAgent-Nano`. No es un modelo de lenguaje en el sentido convencional, sino un archivo de pesos NumPy (`receipt_agent.npz`, 6.014 bytes) que contiene un perceptrón multicapa de cuatro clases. Su función declarada es proponer una de cuatro etiquetas de política (ALLOW, WARN, BLOCKED o ESCALATE) a partir de 24 características sintéticas de recibos, como cabecera auxiliar de un sistema de admisión gobernado.
+ReceiptAgent-Nano es un artefacto publicado por SZLHOLDINGS en el Hub de Hugging Face que, segun la propia model card auditada el 21 de diciembre de 2026, no contiene pesos de modelo ni codigo ejecutable: el repositorio se compone de 15 ficheros y 653.032 bytes de documentacion, licencia, avisos, activos y recibos. El nombre hace referencia a un trabajo que podria residir en otro lugar, pero el artefacto cargado en el Hub no es un modelo utilizable.
 
-El propio autor lo etiqueta explícitamente como "SOFTWARE / REFERENCE / TEST FIXTURE" y advierte de que no es un modelo de producción. La decisión de admisión real recae en un comprobador determinista (`rule_check`), y las predicciones de esta red son únicamente consultivas. El repositorio no incluye `config.json`, ni loader empaquetado, ni endpoint servido: la implementación de carga y forward pass vive en el paquete externo `szl_khipu`.
+La model card describe, a nivel de referencia, un perceptron multicapa sintetico de cuatro clases (24-16-8-4) pensado para proponer decision de politica ALLOW, WARN, BLOCKED o ESCALATE a partir de caracteristicas de recibos, con una implementacion de carga y forward-pass que vive fuera del repositorio, en el paquete `szl_khipu`. Se clasifica explicitamente como fixture de pruebas y referencia de software, no como modelo de produccion.
 
-La relevancia de esta ficha es, por tanto, documental y de gobernanza: ilustra un patrón de publicación de artefactos sintéticos con declaraciones de honestidad explícitas (etiquetas SYNTHETIC, UNAVAILABLE, etc.) y con trazabilidad mediante digests SHA-256 y revisiones inmutables. Resulta útil como banco de pruebas para esquemas de salida de políticas, no como componente de inferencia de propósito general.
+Su relevancia es mas bien metodologica: ejemplifica un caso de auditoria de repositorios donde la ficha del Hub no debe confundirse con un modelo desplegable. Para desarrolladores e investigadores que evaluen modelos rapidamente, la conclusion practica es que no hay nada que cargar, ejecutar ni comparar en terminos de rendimiento real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP denso 24-16-8-4 (tres capas ocultas, activación no documentada) |
-| Parametros totales | 6.014 bytes de pesos en `float64`; recuento de parametros no disponible de forma explícita (W1 16x24, b1 16, W2 8x16, b2 8, W3 4x8, b3 4) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada de 24 características fijas) |
-| Tipos de cuantizacion | no disponible (pesos `float64` en archivo NumPy) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | No disponible como modelo desplegable; la card menciona un MLP sintetico de 24-16-8-4 |
+| Parametros totales | No disponible (el archivo `receipt_agent.npz` de 6.014 bytes reportado en la card anterior corresponde a matrices float64 de 16x24, 8x16 y 4x8, es decir, 576 parametros de peso mas sesgos en la implementacion de referencia) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; los pesos reportados son float64 en formato NumPy |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | NumPy `.npz` (`receipt_agent.npz`); no se distribuye GGUF ni safetensors |
+| Formato de pesos | No hay pesos en el repositorio; la card menciona un archivo `receipt_agent.npz` no presente en la lista auditada de 15 ficheros |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un perceptrón multicapa totalmente conectado con dimensiones 24-16-8-4. La entrada son 24 características sintéticas de recibos; la salida son cuatro logits correspondientes a las clases `0=ALLOW`, `1=WARN`, `2=BLOCKED` y `3=ESCALATE`, según la implementación revisada en `szl_khipu/train/receipt_agent.py`. Los pesos se almacenan como arrays `float64` en un único archivo `.npz` de 6.014 bytes, con los tensores `W1`, `b1`, `W2`, `b2`, `W3` y `b3`. No se documenta la función de activación, la función de pérdida ni el optimizador empleado.
+El repositorio no contiene pesos ni codigo kernel. La model card auditada afirma que el listado de ficheros consta de model card, licencia, avisos, activos y recibos, y que nada de lo publicado puede cargarse como modelo ni ejecutarse como codigo. No existe `config.json` ni loader empaquetado en el Hub; la implementacion de carga y forward-pass se atribuye al paquete canonico `szl_khipu`, fuera del repositorio.
 
-El entrenamiento se realizó sobre datos sintéticos con semilla `20260721`, según el `TRAINING_RECEIPT.json` compartido. El autor reporta un acuerdo del 0,905 frente al comprobador determinista `rule_check`, pero lo etiqueta como resultado sintético reportado, no como precisión de producción auditada independientemente. El recibo de entrenamiento no vincula una revisión exacta de código fuente, un mapeo de clases, un recuento de muestras de validación ni un digest de partición al archivo publicado. No se documenta uso de RLHF, DPO ni ninguna técnica de alineación.
+La documentacion de referencia describe un MLP sintetico de cuatro clases con dimensiones 24-16-8-4 y mapas de clase 0=ALLOW, 1=WARN, 2=BLOCKED y 3=ESCALATE, con la advertencia de que la decision determinista `rule_check` sigue siendo la autoridad y que el cabezal aprendido es solo consultivo. El unico dato de entrenamiento reportado es la semilla `20260721` en `TRAINING_RECEIPT.json` y una tasa de acuerdo sintetico frente a `rule_check` de 0,905, etiquetada como REPORTED y no reproducida de forma independiente. La card indica que el recibo compartido no vincula una revision exacta de entrenamiento y fuente, el mapeo de clases, el numero de muestras de holdout ni el digest del split con este archivo.
 
 ## Capacidades
 
-- Clasificación de cuatro clases (ALLOW, WARN, BLOCKED, ESCALATE) a partir de un vector fijo de 24 características numéricas.
-- Salida consultiva para esquemas de política: no sustituye al comprobador determinista `rule_check`, que mantiene la autoridad de admisión.
-- Uso como fixture de pruebas para validar contratos de inferencia, loaders y mapeos de etiquetas.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso; la clase ESCALATE es una etiqueta de salida, no un bucle de reintento en tiempo de ejecución.
-- No tiene capacidades multilingües: no procesa lenguaje natural.
+- El repositorio no ofrece capacidades ejecutables: no hay modelo cargable ni endpoint desplegado.
+- La card de referencia menciona la propuesta de cuatro clases ALLOW, WARN, BLOCKED y ESCALATE a partir de caracteristicas de recibos, pero como salida consultiva y no autoritativa.
+- No hay soporte documentado de generacion de texto abierta, razonamiento general, codigo, matematicas ni vision.
+- No hay soporte documentado de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues.
+- No hay modo de pensamiento, audio ni otras capacidades especiales documentadas.
 
 ## Casos de uso
 
-- Validación de esquemas de salida de políticas: el artefacto sirve para comprobar que un pipeline downstream interpreta correctamente las cuatro etiquetas (ALLOW, WARN, BLOCKED, ESCALATE) antes de integrar un modelo real.
-- Pruebas de integración de loaders NumPy: permite verificar que `numpy.load(..., allow_pickle=False)` recupera arrays numéricos finitos con las formas esperadas (`W1` 16x24, `W2` 8x16, `W3` 4x8).
-- Verificación de contratos de artefactos: útil para testear herramientas internas que comparan digests SHA-256, revisan recibos de entrenamiento o comprueban revisiones inmutables de Hugging Face.
-- Docencia y demostración de gobernanza de IA: ejemplifica cómo declarar etiquetas de honestidad (SYNTHETIC, UNAVAILABLE) y separar la autoridad determinista de la predicción aprendida.
-- Regresión de mapeo de etiquetas: sirve para detectar sustituciones accidentales del conjunto de clases, un problema que el propio autor señala en la model card.
-- Pruebas de humo en CI: al ser un archivo de 6 KB, se puede incluir en suites de integración continua para validar rutas de carga y serialización sin coste de GPU.
+- Auditoria de artefactos del Hub: inspeccionar repositorios etiquetados como modelos para detectar que el contenido no coincide con la pipeline declarada de text-generation. Este repositorio sirve como ejemplo de referencia para scripts de verificacion.
+- Validacion de esquemas de salida de politica: usar la documentacion y las formas de array reportadas (24-16-8-4) para escribir pruebas unitarias del contrato de entrada y salida si se implementa una carga propia.
+- Pruebas de integracion de cargadores NumPy: comprobar que un loader rechaza ausencia de `config.json`, de ficheros `.safetensors` o `.gguf` y de codigo ejecutable, usando este repositorio como caso negativo.
+- Formacion en procesos de auditoria: la model card incluye un informe de auditoria con fecha y recuentos, util como plantilla para documentar hallazgos de cumplimiento en repositorios propios.
+- Referencia para discusion sobre honestidad de datos: la tabla de etiquetas (SYNTHETIC, UNAVAILABLE, REPORTED) puede usarse como ejemplo de clasificacion de afirmaciones tecnicas en informes internos.
+- No hay casos de uso productivo: la propia card descarta su uso como modelo de produccion y lo califica de fixture de software hasta que se verifique de forma independiente su contrato de inferencia completo.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es un acuerdo sintetico de 0,905 frente a `rule_check` en un fixture de 24 caracteristicas, que la card etiqueta como REPORTED y no auditado.
+
 | Metrica | Valor | Naturaleza |
 |---|---|---|
-| Acuerdo frente a `rule_check` | 0,905 | Reportado por el autor sobre datos sintéticos; no auditado de forma independiente |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato numérico es el acuerdo sintético del 0,905, que el autor etiqueta explícitamente como REPORTED y no como precisión de producción.
+| Acuerdo frente a `rule_check` | 0,905 | Reportado en recibo sintetico; semilla 20260721 |
+| MMLU, HumanEval, GSM8K y similares | No disponible | Sin datos |
+| Energia en julios | No disponible | Solo valido si un medidor firmado indica MEASURED |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB; los pesos ocupan 6.014 bytes en `float64` y el cómputo es un forward pass trivial de un MLP 24-16-8-4.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. No requiere GPU dedicada.
-- Cabe en cualquier GPU consumer y en entornos sin GPU (Raspberry Pi, contenedores ligeros).
-- Opciones de despliegue: no hay loader empaquetado en el Hub. La carga debe implementarse a mano con `numpy.load(..., allow_pickle=False)` o mediante el paquete `szl_khipu`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles de forma medida; por la naturaleza del artefacto, el coste computacional es despreciable (microsegundos por inferencia en CPU).
+- VRAM estimada: no aplica en la practica, porque el repositorio no contiene pesos cargables ni codigo de inferencia.
+- En la hipotesis de que existiera el archivo `receipt_agent.npz` de 6.014 bytes con 576 parametros en float64, la ejecucion seria trivial en CPU, sin necesidad de GPU.
+- GPU recomendadas: no disponible; no se requiere GPU para el artefacto publicado.
+- Consumer GPU: no disponible; el artefacto publicado no es ejecutable.
+- Opciones de despliegue: no disponible; la card indica que no se establece endpoint alojado, revision servida ni garantia de despliegue, y que la ruta `POST /api/infer` mencionada en la demo relacionada es solo contexto ilustrativo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la información proporcionada. El artefacto no es equiparable a modelos de lenguaje de la misma categoría; los únicos elementos relacionados mencionados por el autor son el "Atelier four-feature MLP" y el "1.5B agent", de los que no se aportan especificaciones ni enlaces directos más allá de la referencia al paquete `szl_khipu`.
+| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ReceiptAgent-Nano (SZLHOLDINGS) | Fixture sintetico, sin pesos en el Hub | 576 en la referencia 24-16-8-4 (no desplegable) | No disponible | Apache-2.0 | Repositorio de 15 ficheros, sin carga ni codigo |
+| Clasificadores clasicos de decisiones (por ejemplo, reglas deterministas) | Sistema experto | No aplica | No aplica | Variable | Ampliamente disponible |
+| MLP de pequena dimension entrenados con scikit-learn o Keras | Clasificador tabular | Habitualmente cientos a miles | No aplica | Variable | Disponible en varios repositorios |
+
+No se dispone de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el artefacto es un "TEST FIXTURE" y no un modelo de producción.
-- Las predicciones son consultivas; la autoridad de admisión recae en el comprobador determinista `rule_check`.
-- El acuerdo del 0,905 es un resultado sintético reportado, no una precisión de producción auditada de forma independiente.
-- El recibo de entrenamiento no vincula revisión de código, mapeo de clases, recuento de muestras ni digest de partición al archivo publicado.
-- El repositorio no incluye `config.json` ni loader empaquetado; la implementación de inferencia vive en un paquete externo.
-- Riesgo de sustitución de etiquetas: el autor advierte de que un resumen anterior del paquete nombraba un conjunto de clases distinto, que no debe sustituirse.
-- El digest SHA-256 reportado (`8aca4d24...`) no fue recalculado en la revisión de la model card; un digest sin firmar no autentica autoría ni medición.
-- No procesa texto ni lenguaje natural, por lo que no aplican sesgos lingüísticos, pero tampoco capacidades multilingües.
-- Licencia Apache-2.0 permite uso comercial del artefacto, pero su naturaleza de fixture desaconseja cualquier uso en producción.
-- La afirmación de unicidad de Λ se etiqueta como conjetura abierta, no como teorema.
-- La etiqueta "GGUF como objeto firmado" se declara FALSA en la propia model card.
+- El repositorio no contiene pesos ni codigo ejecutable; no puede cargarse ni ejecutarse como modelo.
+- La card auditada califica el artefacto como SOFTWARE, REFERENCE y TEST FIXTURE, y advierte que no es un modelo de produccion.
+- El recibo compartido no vincula revision exacta de entrenamiento, fuente, mapeo de clases, numero de muestras de holdout ni digest del split con este archivo.
+- La metrica de acuerdo 0,905 es un resultado sintetico reportado, no una precision de produccion auditada de forma independiente.
+- La prediccion del cabezal aprendido es consultiva; la autoridad de admision recae en `rule_check` determinista.
+- La card anterior nombraba un conjunto de etiquetas distinto, que no debe sustituirse por el definido en la implementacion revisada (0=ALLOW, 1=WARN, 2=BLOCKED, 3=ESCALATE).
+- No se establece endpoint alojado, revision servida ni garantia de despliegue; la ruta `POST /api/infer` es contexto ilustrativo.
+- No hay datos de sesgos, alucinacion, cobertura idiomatica ni rendimiento real.
+- La dim de caracteristicas del fixture (24) es distinta de la del MLP de cuatro caracteristicas de Atelier y del agente de 1,5B; no son intercambiables.
+- La licencia Apache-2.0 permite uso comercial del contenido publicado, pero el contenido publicado es documental y no un modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Nano
-- Snapshot inmutable revisado de la model card: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Nano/blob/463df555fee339b776b938846238327100f573ab/README.md
-- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Nano/blob/4
-- Fuente canónica del paquete: https://github.com/szl-holdings/szl-khipu
-- Implementación revisada del agente: https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/szl_khipu/train/receipt_agent.py
-- README de origen en el repositorio: https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/hf/ReceiptAgent-Nano/README.md
-- Evidencia revisada: https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/hf/ReceiptAgent-Nano/README.md
-- Demo Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
-- Perfil del autor: https://huggingface.co/SZLHOLDINGS
+- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Space Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Fuente canonica: https://github.com/szl-holdings/szl-khipu
+- Evidencia revisada del repositorio: https://github.com/szl-holdings/szl-khipu/blob/8d06c9333b636a86a27d88feb49097906833af30/hf/ReceiptAgent-Nano/README.md
+- Implementacion revisada del agente de recibos: https://github.com/szl-holdings/szl-khipu/blob/e53e3d24b22e356eb986c373aee27b3b3e7947ec/szl_khipu/train/receipt_agent.py
+- Informe de auditoria de organizacion (referenciado en la card): SZLHOLDINGS/wave-logs, ruta mesh/2026-12-21/org-model-audit/
 - ORCID del autor: https://orcid.org/0009-0001-0110-4173

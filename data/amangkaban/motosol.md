@@ -2,81 +2,83 @@
 
 ## Resumen
 
-MotoSol es un repositorio de modelo publicado en Hugging Face por el usuario AmangKaban bajo licencia MIT. La informacion disponible se limita a los metadatos del repositorio: identificador, autor, licencia, fecha de creacion y actualizacion (19 de diciembre de 2026) y etiquetas de region (us). No se ha publicado model card con descripcion tecnica, ni pipeline declarado, ni idiomas soportados.
+MotoSol es un modelo publicado por el usuario AmangKaban en Hugging Face el 19 de diciembre de 2026, etiquetado para la tarea de robótica (`robotics`) y derivado mediante ajuste fino del modelo base `Cloudflare/clairic-flash`. La model card se limita a la plantilla estándar de Hugging Face sin contenido sustantivo, por lo que la mayor parte de la información técnica debe inferirse de los metadatos (etiquetas, datasets declarados y campos YAML).
 
-El repositorio no registra descargas ni likes en el momento de la consulta, y la model card contiene unicamente el bloque de licencia MIT sin texto adicional. Esto indica que se trata de un artefacto sin documentacion asociada en el momento de redactar esta ficha.
+Las etiquetas indican que el autor lo presenta como un modelo de arquitectura MoE (`moe`) orientado a agentes (`agent`) y generación de código (`code`), con soporte declarado para indonesio (`id`) e inglés (`en`). Los conjuntos de datos citados en los metadatos son `HelioAI/Claude-Fable-5-5500x` y `jadaspecialist/DeepSeek-V4.1-Flash-Agentic-Reasoning-Traces`, lo que sugiere un ajuste fino sobre trazas de razonamiento agéntico, aunque no se detalla el procedimiento.
 
-Dado que no existe informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades, esta ficha documenta los datos verificables del repositorio y marca explicitamente como "no disponible" cualquier parametro no publicado. No debe asumirse ninguna capacidad concreta sin consultar los archivos de pesos del repositorio.
+Su relevancia es limitada: cuenta con 0 descargas y 0 "likes" en el momento de la consulta, no incluye documentación técnica real y no se han publicado benchmarks, tamaños de parámetros ni longitud de contexto. Debe tratarse como un experimento comunitario sin validación pública.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | MoE (según etiqueta `moe`); detalles no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | indonesio (`id`), inglés (`en`) |
 | Licencia | MIT |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo de difusion, asi como el numero de parametros, la longitud de contexto nativa y el regimen de entrenamiento (pretraining, fine-tuning, RLHF, DPO u otros).
+La única información disponible sobre la arquitectura es la etiqueta `moe` en los metadatos, que indica un modelo de mezcla de expertos. El modelo se declara como ajuste fino (`finetune`) del checkpoint `Cloudflare/clairic-flash`, pero no se especifica el número de parámetros totales, parámetros activos por token, número de expertos, dimensión de atención ni longitud de contexto.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni posibles innovaciones tecnicas como decodificacion especulativa, atencion lineal o tecnicas de cuantizacion propias. Cualquier afirmacion al respecto seria especulativa y no debe considerarse.
+Respecto al entrenamiento, los campos YAML listan dos datasets: `HelioAI/Claude-Fable-5-5500x` y `jadaspecialist/DeepSeek-V4.1-Flash-Agentic-Reasoning-Traces`. El segundo nombre sugiere trazas de razonamiento agéntico, lo que es coherente con las etiquetas `agent` y `code`. No se documenta el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF o DPO, ni hiperparámetros de ajuste. La sección de detalles de entrenamiento de la model card permanece como plantilla sin rellenar.
 
 ## Capacidades
 
-- Generacion de texto: no disponible (no se documenta ninguna capacidad).
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido o etiquetas think: no disponible.
+- Generación de texto en indonesio e inglés según los campos de idioma declarados.
+- Soporte declarado para tareas de agente y razonamiento multi-paso (etiqueta `agent`).
+- Generación de código (etiqueta `code`).
+- Ajuste orientado a robótica según el `pipeline_tag: robotics`.
+- Capacidades de tool calling / function calling: no disponible (no documentado).
+- Modo de razonamiento con etiquetas think: no disponible (no documentado).
+- Capacidades de visión o audio: no disponible.
+- Capacidades matemáticas específicas: no disponible.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. Los unicos escenarios que pueden describirse con rigor son los siguientes, condicionados a que el repositorio contenga pesos funcionales:
-
-- Auditoria de artefactos de IA: el repositorio puede inspeccionarse para verificar la procedencia de los pesos, el formato de los archivos y la coherencia con la licencia MIT declarada antes de cualquier uso.
-- Evaluacion interna de modelos sin documentar: un equipo puede descargar el repositorio, inspeccionar los archivos y ejecutar pruebas basicas para determinar si el modelo es funcional y que tareas puede abordar.
-- Reproduccion de experimentos academicos: si el autor publica posteriormente detalles del entrenamiento, el repositorio serviria como punto de partida para replicar resultados.
-- Integracion en pipelines de investigacion: siempre que se confirme la arquitectura y el formato de pesos, el modelo podria cargarse con las librerias estandar (transformers, llama.cpp u otras) para pruebas exploratorias.
-- Analisis de licencias en entornos corporativos: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion, lo que simplifica la revision legal frente a licencias restrictivas.
-- Referencia para comparativas de modelos: el repositorio puede incluirse en catalogos internos de modelos evaluados, marcandolo como no documentado hasta que se publiquen especificaciones.
+- Generación asistida de código en pipelines de desarrollo: el modelo declara la etiqueta `code` y podría emplearse como asistente de autocompletado o generación de funciones, aunque sin benchmarks que respalden su calidad frente a alternativas consolidadas.
+- Prototipado de agentes en indonesio: al declarar soporte para `id`, podría usarse en experimentos de agentes conversacionales en ese idioma, siempre que se valide previamente su comportamiento real.
+- Investigación sobre ajuste fino de modelos MoE: el checkpoint sirve como caso de estudio de un fine-tune comunitario sobre `Cloudflare/clairic-flash` con datasets de trazas agénticas.
+- Evaluación de transferencia de razonamiento agéntico: útil para comparar el efecto de entrenar sobre `DeepSeek-V4.1-Flash-Agentic-Reasoning-Traces` en un modelo base distinto.
+- Experimentos de robótica simulada: el `pipeline_tag: robotics` sugiere su uso previsto en tareas de control o planificación, aunque no hay documentación que describa la interfaz ni el formato de entrada/salida esperado.
+- Base para nuevos fine-tunes comunitarios: al tener licencia MIT, otros desarrolladores pueden reutilizarlo como punto de partida, siempre que verifiquen primero su calidad real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se ha publicado).
+- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se especifica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no documentadas; al no especificarse el formato de pesos, no puede confirmarse compatibilidad con ninguno de estos motores.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha publicado informacion suficiente sobre MotoSol (arquitectura, tamano, contexto o rendimiento) para identificar modelos comparables de la misma categoria.
+No disponible: no se han identificado modelos comparables en la información proporcionada, y el modelo base `Cloudflare/clairic-flash` tampoco cuenta con datos de especificaciones en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no hay descripcion tecnica, lo que impide conocer la arquitectura, el entrenamiento y las capacidades reales.
-- Riesgo de alucinacion: no evaluable sin datos de entrenamiento ni benchmarks.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion; no obstante, debe verificarse que los pesos y datos asociados cumplan efectivamente con dicha licencia.
-- Repositorio sin actividad: cero descargas y cero likes en el momento de la consulta, sin evidencia de mantenimiento ni soporte.
-- Caveat para produccion: no se recomienda su uso en entornos productivos hasta que el autor publique especificaciones tecnicas, formato de pesos y resultados de evaluacion.
-- Fecha de creacion futura: el repositorio figura creado el 19 de diciembre de 2026, lo que puede indicar un artefacto de prueba o un error en los metadatos; conviene verificarlo antes de cualquier uso.
+- La model card no contiene información técnica real: es la plantilla por defecto de Hugging Face sin rellenar.
+- No se han publicado benchmarks, tamaño de parámetros ni longitud de contexto, lo que impide evaluar su calidad objetivamente.
+- El modelo tiene 0 descargas y 0 "likes", sin evidencia de uso o validación por la comunidad.
+- El campo `new_version` apunta a `DavidAU/LFM2.5-2.6B-Qwen3.8-Turbo-Brilliance-Power-X12-NEO-MAX-GGUF`, lo que sugiere que el autor podría considerarlo una versión superada; conviene verificar antes de adoptarlo.
+- La etiqueta de tarea `robotics` no viene acompañada de documentación sobre el formato de entrada/salida ni el dominio de aplicación, lo que aumenta el riesgo de uso incorrecto.
+- Los idiomas declarados son solo indonesio e inglés; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación: no evaluado; al tratarse de un modelo sin benchmarks ni validación pública, debe asumirse un riesgo alto en producción.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero no exime de la responsabilidad de validar el modelo en el caso de uso concreto.
+- Los datasets citados (`HelioAI/Claude-Fable-5-5500x`, `jadaspecialist/DeepSeek-V4.1-Flash-Agentic-Reasoning-Traces`) no han sido auditados en esta ficha; podrían introducir sesgos o problemas de licencia aguas arriba.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AmangKaban/MotoSol
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- [Hugging Face - AmangKaban/MotoSol](https://huggingface.co/AmangKaban/MotoSol)
+- [Modelo base - Cloudflare/clairic-flash](https://huggingface.co/Cloudflare/clairic-flash)
+- [Dataset - HelioAI/Claude-Fable-5-5500x](https://huggingface.co/datasets/HelioAI/Claude-Fable-5-5500x)
+- [Dataset - jadaspecialist/DeepSeek-V4.1-Flash-Agentic-Reasoning-Traces](https://huggingface.co/datasets/jadaspecialist/DeepSeek-V4.1-Flash-Agentic-Reasoning-Traces)
+- [Paper referenciado en metadatos (arxiv:1910.09700)](https://arxiv.org/abs/1910.09700)

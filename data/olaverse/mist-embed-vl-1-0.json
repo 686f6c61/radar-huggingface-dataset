@@ -5,7 +5,7 @@
   "author": "olaverse",
   "url": "https://huggingface.co/olaverse/MIST-Embed-VL-1.0",
   "created_at": "2026-12-23T20:52:07.000Z",
-  "updated_at": "2026-12-23T21:37:23.000Z",
+  "updated_at": "2026-12-23T22:58:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 2127532032,
   "parameters_human": "2.13B",

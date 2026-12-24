@@ -2,84 +2,82 @@
 
 ## Resumen
 
-HAT-HAT-S_SRx4-nbx es un modelo de reescalado de imagen (image-to-image upscaler) publicado por Neurobrix bajo el identificador `Neurobrix/HAT-HAT-S_SRx4-nbx`. Por su nomenclatura y su pipeline declarado (`image-to-image`), se trata de una implementación o empaquetado del modelo HAT (Hybrid Attention Transformer) en su variante S y con factor de escala x4, orientado a superresolución de imágenes. El sufijo `nbx` y la librería `neurobrix` indican que los pesos están preparados para el runtime propio de Neurobrix, con kernels Triton para inferencia local.
+HAT-HAT-S_SRx4-nbx es un modelo de reescalado de imagen (upscaler) por superresolucion x4 publicado por Neurobrix, derivado de la arquitectura HAT-S y empaquetado en el formato nativo del framework Neurobrix (nbx). Su proposito es reconstruir imagenes de bajo rango dinamico o baja resolucion a una resolucion cuatro veces mayor en cada eje, integrandose en flujos locales de inferencia acelerada con kernels Triton. El repositorio ocupa 0,2 GB y esta etiquetado dentro de la coleccion `local-inference`, lo que indica un enfoque de despliegue en maquina local mas que de servicio en la nube.
 
-El modelo se distribuye con licencia Apache 2.0 y un tamaño de repositorio de aproximadamente 0,1 GB, lo que es coherente con un transformer de superresolución de tamaño pequeño (variante S) en lugar de un modelo generativo de gran escala. Su relevancia radica en que permite superresolución x4 ejecutable localmente con aceleración Triton, sin depender de servicios en la nube, y con un acceso restringido (gated) que exige aceptar condiciones en Hugging Face antes de la descarga.
+El modelo se publica bajo licencia Apache 2.0 y con acceso restringido (gated): cualquier usuario debe aceptar las condiciones del repositorio en Hugging Face antes de descargar los pesos. No se declara soporte de idiomas porque la tarea es exclusivamente de vision por computador, sin componente de texto. Con 706 descargas y 0 likes hasta la fecha de actualizacion (21 de diciembre de 2026), se trata de una publicacion reciente y de nicho dentro del ecosistema de reescalado de imagen.
 
-No se dispone de información detallada sobre arquitectura interna, datos de entrenamiento ni benchmarks en la información proporcionada; los apartados correspondientes lo indican explícitamente.
+Su relevancia en este momento radica en dos factores: la popularidad creciente de pipelines de superresolucion ejecutados en GPU de consumo con kernels compilados (Triton) y la existencia de una infraestructura propia (`neurobrix`) que abstrae el formato de pesos. Para un desarrollador que ya trabaje con el framework Neurobrix, este modelo representa una pieza lista para usar; para el que no, la utilidad depende de exportar los pesos a formatos convencionales, algo que no se documenta en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nomenclatura, HAT — Hybrid Attention Transformer) |
+| Arquitectura | no disponible (nombre de familia: HAT-S) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de vision, image-to-image) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica a un modelo de imagen) |
+| Idiomas soportados | no disponibles (tarea sin componente textual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0,1 GB, librería `neurobrix`) |
+| Formato de pesos | formato propietario Neurobrix (`nbx`, libreria `neurobrix`) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna ni el proceso de entrenamiento. Los tags del repositorio (`triton`, `local-inference`, `upscaler`, `image-to-image`) y el nombre del modelo sugieren que se trata de una variante del Hybrid Attention Transformer (HAT) para superresolución de imágenes con factor de escala x4, empaquetada para inferencia local con kernels Triton dentro del ecosistema Neurobrix.
+El identificador del modelo, `HAT-HAT-S_SRx4-nbx`, apunta a la familia HAT (`Hybrid Attention Transformer`) en su variante pequena (`HAT-S`), con factor de escala 4 (`SRx4`). La nomenclatura es consistente con los trabajos publicados sobre HAT para restauracion de imagen, que combinan bloques de atencion con convolucion mediante un esquema de particion de ventanas y atencion por cabezas de ventana (window-based attention) e incorporan conexiones conv-cruzadas. Sin embargo, la informacion proporcionada no detalla la configuracion concreta de bloques, dimensiones de embedding, numero de cabezas ni tamanos de ventana empleados en esta adaptacion, por lo que estos datos deben considerarse no disponibles.
 
-No se han publicado en la información disponible datos sobre número de tokens o imágenes de entrenamiento, composición del dataset, uso de RLHF/DPO (no aplicable a un upscaler) ni innovaciones técnicas concretas más allá del propio empaquetado para inferencia local.
+Tampoco se especifica el dataset de entrenamiento, el numero de tokens o parches procesados, ni si se aplicaron tecnicas de refinamiento perceptual o adversarial (por ejemplo, perdidas GAN o LPIPS). El empaquetado en formato `nbx` y las etiquetas `triton` y `local-inference` sugieren que el proceso de exportacion privilegia la ejecucion local con kernels Triton, no la compatibilidad directa con los formatos habituales del ecosistema (safetensors, GGUF, ONNX). No hay informacion sobre decodificacion especulativa ni sobre optimizaciones de atencion lineal, que en el caso de un upscaler no serian directamente aplicables.
 
 ## Capacidades
 
-- Superresolución de imágenes con factor de escala x4 (según el sufijo `SRx4` del identificador).
-- Procesamiento image-to-image: toma una imagen de baja resolución y devuelve una versión de mayor resolución.
-- Inferencia local acelerada mediante Triton (tag `triton` y `local-inference`).
-- Integración con la librería `neurobrix` como runtime de ejecución.
-- No se indica soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no aplicables a un modelo de imagen).
-- No se indica soporte de visión en el sentido de comprensión de imágenes; la tarea declarada es de reescalado.
+- Superresolucion de imagen con factor de escala 4 (x4) en ambos ejes.
+- Restauracion de imagen de entrada desde pipeline `image-to-image`.
+- Inferencia local acelerada mediante kernels Triton.
+- Integracion nativa con la libreria `neurobrix` (formato `nbx`).
+- Ejecucion sobre GPU de consumo prevista por la coleccion `local-inference`.
+- No se documentan capacidades de generacion de texto, razonamiento, tool calling, agentes, ni multilingues.
+- No se documentan modos especiales como thinking, vision general, audio o capacidades multimodales fuera del reescalado.
 
 ## Casos de uso
 
-- Restauración y ampliación de fotografías antiguas o de baja resolución: el modelo aplica un factor x4 sobre la imagen de entrada, permitiendo recuperar detalle en archivos históricos o escaneos de baja calidad antes de su archivado o impresión.
-- Preparación de assets para impresión: al escalar x4 una imagen de 512x512 se obtienen 2048x2048 píxeles, suficiente para impresión en formatos pequeños sin recurrir a interpolación bicúbica.
-- Mejora de miniaturas y catálogos de comercio electrónico: permite generar versiones de alta resolución a partir de las miniaturas existentes sin volver a fotografiar el producto.
-- Upstream en pipelines de visión por computador: como paso previo a modelos de detección o segmentación que se benefician de mayor resolución de entrada, ejecutándose localmente con Triton.
-- Procesado por lotes en entorno local o edge: al ser un modelo de ~0,1 GB con runtime Triton, puede desplegarse en estaciones de trabajo sin GPU de gama alta para tareas de escalado masivo.
-- Integración en flujos de edición de vídeo o fotografía: ampliación de fotogramas o recortes individuales dentro de un pipeline de postproducción que requiera ejecución offline por privacidad de los materiales.
+- Restauracion de fotografias antiguas o de baja resolucion: el modelo amplia la imagen x4 preservando estructura y reduciendo artefactos de compresion; el factor de escala 4 lo hace adecuado para material fotografico heredado.
+- Mejora previa de imagenes en pipelines de vision por computador: antes de pasar imagenes a un detector o clasificador, aplicar el upscaler puede mejorar la deteccion de objetos pequenos en escenas con resolucion insuficiente.
+- Preparacion de materiales para impresion a pequena escala: como upscaler x4 permite llevar un original de 512x512 a 2048x2048, util en pruebas de diseno o prototipado con tiranas de impresion domesticas.
+- Aumento de calidad en pipelines de generacion de imagen: funciona como postprocesado de salidas de modelos de difusion de baja resolucion, aplicando el upscaler a la imagen generada para obtener una version x4.
+- Enriquecimiento de datasets de entrenamiento: generar versiones ampliadas de imagenes etiquetadas para equilibrar la resolucion entre clases o dominios en tareas de segmentacion y deteccion.
+- Procesado local de imagenes con requisitos de privacidad: al desarrollarse sobre Neurobrix con kernels Triton, el modelo se ejecuta en la maquina del usuario sin enviar imagenes a servicios externos, lo que encaja en entornos privados o sanitarios.
+- Restauracion de miniaturas o capturas de pantalla: el upscaler es aplicable a imagenes pequenas de interfaz o miniaturas web cuya calidad es insuficiente a resolucion nativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. En concreto, no hay datos de PSNR, SSIM, LPIPS, ni de tiempos de inferencia, throughput o latencia, ni comparativas con otros modelos de superresolucion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del repositorio (0,1 GB) es plausible que quepa en GPUs de consumo, pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; el tag `local-inference` y el tamaño reducido del repo sugieren que sí, pero no hay datos oficiales.
-- Opciones de despliegue: runtime `neurobrix` con kernels Triton (tags `neurobrix`, `nbx`, `triton`). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de imagen de este tipo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repo ocupa 0,2 GB, lo que sugiere que los pesos caben holgadamente en cualquier GPU de consumo, pero no se detalla la memoria activada por imagenes de alta resolucion.
+- GPU recomendadas: no disponibles por parte del autor; por el tamano del artefacto y la etiqueta `local-inference` todo indica que se apunta a GPU de consumo (serie RTX 30/40) y de gama profesional (A100, H100) con margen amplio.
+- Compatibilidad con GPU de consumo: probablemente si, dado el tamano de 0,2 GB, aunque no hay confirmacion explicita.
+- Opciones de despliegue: libreria `neurobrix` (formato `nbx`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que son frameworks orientados a modelos de texto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de este modelo en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas como Real-ESRGAN, SwinIR o el HAT original. A modo orientativo, y sin datos verificados en esta ficha:
-
-| Modelo | Tipo | Escala | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HAT-HAT-S_SRx4-nbx | Upscaler (HAT-S) | x4 | Apache 2.0 | Hugging Face (gated) |
-| HAT original (paper) | Upscaler (HAT) | x2/x3/x4 | según repo oficial | Repositorio académico |
-| Real-ESRGAN | Upscaler GAN | x2/x4 | BSD-3-Clause | GitHub / Hugging Face |
-| SwinIR | Upscaler transformer | x2/x3/x4 | Apache 2.0 | GitHub |
-
-Los datos de parámetros, contexto y rendimiento de las alternativas no se han verificado en esta ficha y deben consultarse en sus fuentes originales.
+No disponible. La informacion proporcionada no incluye datos comparativos con otros upscalers (por ejemplo, familia Real-ESRGAN, SwinIR o la propia familia HAT en formatos convencionales). Se carece de parametros, contexto y resultados de rendimiento para construir una tabla fiable.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- No se dispone de información sobre sesgos, artefactos de reconstrucción ni comportamiento en dominios concretos (rostros, texto, imágenes médicas).
-- Riesgo de alucinación de detalle: como todo upscaler basado en redes profundas, puede generar texturas plausibles pero inexistentes en la imagen original; debe validarse en aplicaciones forenses o médicas.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las condiciones adicionales del acceso gated en Hugging Face.
-- Dependencia del runtime `neurobrix` y de Triton: la portabilidad a otros frameworks (PyTorch estándar, ONNX) no está confirmada en la información disponible.
-- No se indican idiomas soportados ni contexto, lo cual es coherente con un modelo de imagen, pero impide evaluar su comportamiento en tareas textuales o multimodales.
+- **Acceso restringido (gated):** el repositorio requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar flujos automaticos de integracion continua.
+- **Formato propietario (`nbx`):** los pesos no estan en safetensors, GGUF ni ONNX; su uso fuera del framework Neurobrix no esta documentado en la informacion disponible.
+- **Dependencia de la libreria `neurobrix`:** el despliegue exige dicha libreria y, presumiblemente, kernels Triton compilados para la GPU objetivo.
+- **Sesgos y alucinacion:** al ser un modelo puramente de vision, no aplica el riesgo de alucinacion textual; la limitacion equivalente es la aparicion de artefactos visuales o texturas inventadas en zonas de muy baja informacion.
+- **Datos de entrenamiento desconocidos:** se desconoce la procedencia del dataset, el numero de muestras y si hubo o no consentimiento de los autores de las imagenes, lo que es relevante para uso comercial con imagenes de terceros.
+- **Escala fija x4:** no se documentan otros factores de escala (x2, x3) ni modos de reescalado arbitrario.
+- **Sin datos de rendimiento:** al no haber benchmarks publicados, no puede anticiparse la calidad subjetiva u objetiva frente a alternativas establecidas.
+- **Licencia Apache 2.0:** permite uso comercial y modificaciones, pero conviene comprobar el avisto legal de las fuentes de entrenamiento, no detallado.
+- **Procedencia editorial:** el modelo no incluye informacion de autores academicos ni paper asociado en la ficha, lo que reduce la trazabilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurobrix/HAT-HAT-S_SRx4-nbx
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Paper de referencia de la arquitectura HAT: no disponible en la informacion proporcionada.
+- Repositorio del framework Neurobrix: no disponible en la informacion proporcionada.
+- Demos o demos en Spaces: no disponibles en la informacion proporcionada.

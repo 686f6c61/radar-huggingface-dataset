@@ -2,112 +2,112 @@
 
 ## Resumen
 
-Parakeet-TDT-0.6B-v3 es un modelo de reconocimiento automático del habla (ASR) de 600 millones de parámetros desarrollado originalmente por NVIDIA y distribuido en este repositorio por Qualcomm en una versión optimizada para su despliegue en dispositivos con hardware Qualcomm (Snapdragon y Dragonwing). Emplea la arquitectura TDT (Token-and-Duration Transducer), que combina un encoder FastConformer con un predictor LSTM de dos capas y un componente joint, y está dividido en tres módulos independientes (encoder, decoder y joint) para facilitar la inferencia eficiente en el dispositivo.
+Parakeet-TDT-0.6B-v3 es un modelo de reconocimiento automatico del habla (ASR) de 627 millones de parametros desarrollado originalmente por NVIDIA y redistribuido por Qualcomm como exportacion optimizada para dispositivos con aceleradores Qualcomm. Emplea la arquitectura TDT (Token-and-Duration Transducer) con un codificador FastConformer y un predictor LSTM de dos capas, dividido en tres componentes (encoder, decoder y joint) para inferencia eficiente en el dispositivo.
 
-El modelo transcribe audio mono a 16 kHz representado como 128 bins mel de duración variable y cubre inglés más 25 lenguas europeas. Su relevancia actual radica en que ofrece una alternativa de ASR de alta precisión (WER de 1,93 % en LibriSpeech test-clean) empaquetada como artefactos ONNX y QNN_DLC listos para ejecutarse en la NPU de chipsets Qualcomm, lo que habilita transcripción en tiempo real sin depender de la nube.
+El modelo transcribe audio mono de 16 kHz con 128 bins mel y cubre ingles y 25 idiomas europeos, con un vocabulario BPE de 8192 tokens mas un token blank y cinco duraciones TDT (0 a 4 fotogramas). Su relevancia actual radica en que Qualcomm proporciona artefactos pre-exportados (ONNX Runtime 1.28.0 y QNN_DLC para QAIRT 2.51) que se ejecutan en la NPU de chipsets Snapdragon y Dragonwing, con tiempos de inferencia del decoder inferiores a 0,4 ms.
 
-Este repositorio no contiene los pesos originales en formato PyTorch entrenables, sino exportaciones precompiladas y la guía para reexportar con configuraciones propias mediante la librería Qualcomm AI Hub Models. La licencia es CC-BY-4.0, lo que permite uso comercial con atribución.
+Este repositorio no contiene los pesos originales en formato de entrenamiento, sino artefactos compilados y perfilados mediante Qualcomm AI Hub Workbench, pensados para despliegue on-device a traves del Qualcomm Voice AI SDK o de la libreria `ai-hub-models`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer): encoder FastConformer + predictor LSTM de 2 capas + joint |
-| Parámetros totales | 627,0 M |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (audio de duración variable, 128 bins mel x tiempo variable) |
-| Tipos de cuantización | float y mixed_with_float (exportaciones ONNX y QNN_DLC) |
-| Idiomas soportados | Inglés + 25 lenguas europeas |
+| Arquitectura | TDT (Token-and-Duration Transducer) con encoder FastConformer, predictor LSTM de 2 capas y modulo joint |
+| Parametros totales | 627,0 M (encoder 609,5 M; decoder 12,2 M; joint 5,3 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada: 128 bins mel x tiempo variable, audio mono 16 kHz) |
+| Tipos de cuantizacion | float y mixed_with_float (artefactos ONNX y QNN_DLC) |
+| Idiomas soportados | Ingles y 25 idiomas europeos |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (float, mixed_with_float), QNN_DLC (float, mixed_with_float) |
-
-Desglose de parámetros y tamaños: encoder 609,5 M (2270 MB en float), decoder 12,2 M (47 MB), joint 5,3 M (20 MB). Vocabulario de 8193 tokens (8192 BPE + 1 blank). Duraciones TDT: 5 (0, 1, 2, 3, 4 frames).
+| Formato de pesos | ONNX y QNN_DLC (pre-exportados); exportacion personalizada via `ai-hub-models` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TDT, una variante de transducer que predice conjuntamente tokens y duraciones, lo que reduce el número de pasos de decodificación frente a un transducer convencional y mejora la eficiencia en streaming. El encoder es un FastConformer, variante de Conformer con atención eficiente pensada para audio; el predictor es una LSTM de dos capas y el joint combina las representaciones de encoder y predictor. La separación en tres módulos permite compilar y ejecutar cada componente por separado en la NPU.
+Parakeet-TDT-0.6B-v3 sigue el esquema Token-and-Duration Transducer, una variante de los transducers RNN-T en la que el modelo predice simultaneamente el token emitido y su duracion en fotogramas, con cinco duraciones posibles (0, 1, 2, 3 y 4 fotogramas). El codificador es un FastConformer de 609,5 M de parametros, el predictor es una LSTM de dos capas con 12,2 M y el modulo joint aporta 5,3 M. El vocabulario es de 8193 entradas (8192 BPE mas un token blank). La separacion en encoder, decoder y joint permite compilar cada subgrafo por separado para la NPU.
 
-La información disponible no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o ajuste fino supervisado adicional. El checkpoint de referencia es `nvidia/parakeet-tdt-0.6b-v3`, y esta distribución se limita a la exportación y optimización para hardware Qualcomm. La innovación destacable es la propia arquitectura TDT con duraciones discretas y la segmentación en encoder/decoder/joint para inferencia on-device.
+La implementacion de referencia procede de NVIDIA NeMo, y el checkpoint original es `nvidia/parakeet-tdt-0.6b-v3`. Qualcomm no documenta en esta ficha el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO; esos datos deben consultarse en la model card del checkpoint original de NVIDIA. La innovacion practica de esta distribucion es la exportacion con precision mixta (`mixed_with_float`) y la compilacion para QAIRT 2.51, que reduce el tiempo de inferencia del decoder hasta 0,147 ms en Snapdragon X2 Elite.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés y 25 lenguas europeas.
-- Reconocimiento en tiempo real orientado a inferencia en dispositivo (tag `real_time`).
-- Procesamiento de audio mono a 16 kHz con resolución de 128 bins mel y longitud temporal variable.
-- Decodificación TDT con predicción conjunta de tokens y duraciones (5 valores posibles).
-- Ejecución en NPU de chipsets Qualcomm mediante ONNX Runtime o QAIRT.
-- Compatibilidad con el Qualcomm Voice AI SDK para despliegue en Android y otros dispositivos.
-- No se documentan capacidades de traducción, diarización, puntuación, tool calling ni agentes.
+- Reconocimiento automatico del habla en tiempo real sobre audio mono de 16 kHz con 128 bins mel.
+- Transcripcion multilingue: ingles mas 25 idiomas europeos.
+- Prediccion conjunta de tokens y duraciones (TDT), lo que reduce el numero de pasos de decodificacion frente a RNN-T clasico.
+- Ejecucion en NPU de chipsets Snapdragon y Dragonwing mediante ONNX Runtime o QNN_DLC.
+- Exportacion con formas de entrada personalizadas y pesos ajustados mediante la libreria `ai-hub-models`.
+- No se documentan capacidades de traduccion, diarizacion de hablantes, puntuacion, vision, tool calling ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en móviles Android: el modelo se ejecuta en la NPU de Snapdragon 8 Elite con latencias de decoder de 0,16-0,25 ms por paso, lo que permite subtitulado o dictado sin conexión.
-- Asistentes de voz on-device: al no requerir nube, se puede integrar en asistentes que procesan comandos de voz localmente y preservan la privacidad del audio.
-- Actas y notas de reuniones en portátiles con Snapdragon X Elite: la inferencia en NPU con consumo bajo permite transcribir reuniones largas en el propio equipo.
-- Subtitulado de vídeo en dispositivos de borde: la ventana de audio variable y la arquitectura de streaming facilitan el alineado con flujos de vídeo.
-- Aplicaciones de accesibilidad: dictado por voz para personas con movilidad reducida en hardware de gama alta Snapdragon.
-- Despliegue en dispositivos industriales con Dragonwing (IQ-8275, IQ-9075, Q-8750): transcripción en entornos sin conectividad fiable.
-- Reexportación con pesos afinados: mediante Qualcomm AI Hub Models se pueden compilar checkpoints ajustados a dominios concretos (por ejemplo, vocabulario técnico) manteniendo la optimización para NPU.
+- Dictado y notas de voz en movil: el modelo cabe en NPU con precision mixta y tiempos de decoder de 0,15 a 0,25 ms, adecuado para transcripcion continua en segundo plano en telefonos Snapdragon.
+- Subtitulado en directo de reuniones en ingles y lenguas europeas: permite generar subtitulos de baja latencia sin enviar audio a la nube.
+- Asistentes de voz integrados en vehiculo o dispositivos IoT: la ejecucion local en Dragonwing IQ-8275 o IQ-9075 evita la dependencia de conectividad.
+- Transcripcion de llamadas de atencion al cliente: al cubrir 26 idiomas, un mismo despliegue puede atender lineas multilingues en el propio dispositivo.
+- Sistemas de accesibilidad para personas con discapacidad auditiva: la inferencia on-device garantiza que el audio no sale del terminal.
+- Investigacion en ASR y ajuste fino: el checkpoint original en NeMo permite reentrenar y reexportar con `ai-hub-models` para dominios especificos (medico, legal, tecnico).
+- Pipelines de transcripcion embebida en grabadoras y camaras: el tamaño total de 627 M de parametros y la separacion en tres subgrafos facilitan la integracion en firmware con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
+| Metrica | Valor |
 |---|---|
 | WER LibriSpeech test-clean | 1,93 % |
 | WER LibriSpeech test-other | 3,59 % |
 
-Rendimiento de inferencia del decoder (ONNX, float) por chipset:
+Rendimiento del subgrafo decoder en NPU (extracto de la tabla publicada):
 
-| Chipset | Tiempo (ms) | Memoria pico (MB) | Unidad |
-|---|---|---|---|
-| Snapdragon 8 Elite Gen 5 for Galaxy | 0,243 | 0-31 | NPU |
-| Snapdragon 8 Elite for Galaxy | 0,247 | 0-33 | NPU |
-| Snapdragon X2 Elite | 0,201 | 1-1 | NPU |
-| Snapdragon X Elite | 0,27 | 23-23 | NPU |
-| Dragonwing IQ-8275 | 0,36 | 0-4 | NPU |
-| Dragonwing IQ-9075 | 0,349 | 0-4 | NPU |
-| Dragonwing IQ-X7181 | 0,27 | 23-23 | NPU |
-| Dragonwing Q-8750 | 0,247 | 0-33 | NPU |
-| Snapdragon 8 Elite Extreme Gen 6 | 0,221 | 0-31 | NPU |
-| Snapdragon 8 Elite Gen 6 | 0,22 | 0-29 | NPU |
+| Chipset | Precision | Tiempo de inferencia | Memoria pico | Unidad |
+|---|---|---|---|---|
+| Snapdragon 8 Elite Gen 5 For Galaxy | float | 0,243 ms | 0-31 MB | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy | mixed_with_float | 0,16 ms | 0-34 MB | NPU |
+| Snapdragon X2 Elite | float | 0,201 ms | 1-1 MB | NPU |
+| Snapdragon X2 Elite | mixed_with_float | 0,147 ms | 1-1 MB | NPU |
+| Snapdragon X Elite | float | 0,27 ms | 23-23 MB | NPU |
+| Snapdragon X Elite | mixed_with_float | 0,176 ms | 12-12 MB | NPU |
+| Dragonwing IQ-8275 | float | 0,36 ms | 0-4 MB | NPU |
+| Dragonwing IQ-9075 | float | 0,349 ms | 0-4 MB | NPU |
+| Dragonwing Q-8750 | float | 0,247 ms | 0-33 MB | NPU |
+| Dragonwing Q-8750 | mixed_with_float | 0,17 ms | 0-33 MB | NPU |
 
-Con precisión mixed_with_float, los tiempos del decoder bajan a 0,147-0,256 ms según chipset. No se han publicado en la información disponible resultados de benchmarks del encoder ni del joint, ni comparativas con otros modelos ASR.
+No se han publicado en la informacion disponible resultados de benchmarks del encoder ni del modulo joint, ni metricas WER por idioma distintos del ingles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo está pensado para NPU. En float, el encoder ocupa 2270 MB, el decoder 47 MB y el joint 20 MB.
-- GPU recomendadas: no se documentan; el objetivo son chipsets Qualcomm con NPU (Snapdragon 8 Elite, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750).
-- Cabe en hardware de consumo: sí, en dispositivos Snapdragon de gama alta; no se indica soporte para GPU de consumo NVIDIA/AMD.
-- Opciones de despliegue: ONNX Runtime 1.28.0 (artefactos ONNX float y mixed_with_float), QAIRT 2.51 (QNN_DLC), Qualcomm Voice AI SDK y Qualcomm AI Hub Models para reexportación.
-- Latencia y throughput: decoder entre 0,147 y 0,36 ms por paso según chipset y precisión; no se publican cifras de RTF ni throughput de transcripción completa.
+- VRAM o memoria estimada: encoder en float 2270 MB, decoder 47 MB y joint 20 MB; en precision `mixed_with_float` el consumo se reduce, aunque la ficha no detalla el tamaño exacto de los artefactos mixtos.
+- GPU recomendadas: no aplica como caso principal; el modelo esta orientado a NPU de Qualcomm (Snapdragon 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181 y Q-8750).
+- Compatibilidad con GPU consumer: el artefacto ONNX float es universal y podria ejecutarse en CPU o GPU via ONNX Runtime, pero no se publican metricas para esas configuraciones.
+- Opciones de despliegue: ONNX Runtime 1.28.0, QAIRT 2.51 con QNN_DLC y Qualcomm Voice AI SDK descargable desde Qualcomm Package Manager.
+- Latencia: el decoder se ejecuta entre 0,147 y 0,36 ms segun chipset y precision; no se publica latencia extremo a extremo de transcripcion ni throughput en tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|
-| Parakeet-TDT-0.6B-v3 (esta ficha) | 627 M | Inglés + 25 europeos | CC-BY-4.0 | ONNX/QNN en NPU Qualcomm |
-| nvidia/parakeet-tdt-0.6b-v3 (original) | 600 M aprox. | Inglés + 25 europeos | no disponible en esta información | NeMo / PyTorch |
-| Otros modelos ASR comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Parakeet-TDT-0.6B-v3 (Qualcomm) | 627,0 M | Audio 16 kHz, 128 bins mel, tiempo variable | Ingles + 25 europeos | CC-BY-4.0 | ONNX y QNN_DLC en AI Hub |
+| Parakeet-TDT-0.6B-v3 (NVIDIA NeMo) | 600 M | Igual | Igual | No disponible en esta ficha | Checkpoint NeMo |
+| Whisper large-v3 | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha |
+| Otros modelos ASR de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos de benchmarks ni especificaciones de modelos alternativos que permitan una comparación cuantitativa fiable.
+No se han proporcionado datos suficientes para una comparativa cuantitativa con alternativas; las filas de modelos de terceros figuran como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Solo se documentan 26 idiomas (inglés y 25 europeos); no hay soporte declarado para otras lenguas.
-- No se detallan sesgos demográficos, acentos ni variedades dialectales cubiertas.
-- Riesgo de alucinación y errores en audio con ruido, solapamiento de hablantes o vocabulario especializado; el WER de 3,59 % en test-other indica degradación en condiciones difíciles.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene verificar las condiciones del checkpoint original de NVIDIA.
-- Los artefactos están optimizados para hardware Qualcomm; no se garantiza su funcionamiento en otras plataformas sin reexportación.
-- No se documentan funciones de puntuación, diarización ni marcas de tiempo; verificar antes de usarlo en producción para subtitulado.
-- El repositorio no incluye pesos PyTorch entrenables, solo exportaciones; el ajuste fino debe hacerse sobre el checkpoint original de NVIDIA.
+- Solo se han publicado metricas WER para LibriSpeech en ingles; el rendimiento real en los 25 idiomas europeos adicionales no esta cuantificado en esta ficha.
+- El repositorio contiene artefactos optimizados para chipsets Qualcomm; sin hardware Qualcomm la ventaja de latencia desaparece y el rendimiento en CPU o GPU no esta documentado.
+- La entrada esta restringida a audio mono de 16 kHz con 128 bins mel; audio en otros formatos requiere remuestreo previo.
+- Al ser un modelo ASR, no realiza traduccion, correccion de estilo ni verificacion factual: las transcripciones pueden contener errores en condiciones de ruido, acentos no representados en entrenamiento o solapamiento de hablantes.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion; es necesario conservar la referencia a NVIDIA y Qualcomm.
+- El checkpoint original es de NVIDIA; antes de desplegar conviene revisar las condiciones y limites de la model card de `nvidia/parakeet-tdt-0.6b-v3` en NeMo.
+- El estado del repositorio (0 descargas y 0 likes en la fecha de consulta) indica que se trata de una publicacion reciente, sin validacion comunitaria amplia.
 
 ## Enlaces
 
-- [Hugging Face: qualcomm/Parakeet-TDT-0.6B-v3](https://huggingface.co/qualcomm/Parakeet-TDT-0.6B-v3)
-- [Qualcomm AI Hub: Parakeet-TDT-0.6B-v3](https://aihub.qualcomm.com/models/parakeet_tdt)
-- [GitHub: Qualcomm AI Hub Models - parakeet_tdt](https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/parakeet_tdt)
-- [GitHub: NVIDIA NeMo](https://github.com/NVIDIA/NeMo)
-- [Qualcomm AI Hub Workbench](https://workbench.aihub.qualcomm.com)
-- [Qualcomm Package Manager - Voice AI SDK](https://qpm.qualcomm.com/#/main/tools/details/VoiceAI_ASR)
-- [Paper arXiv:2509.14128](https://arxiv.org/abs/2509.14128)
-- [Qualcomm: sitio corporativo](https://www.qualcomm.com/)
+- Hugging Face: https://huggingface.co/qualcomm/Parakeet-TDT-0.6B-v3
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/parakeet_tdt
+- Qualcomm AI Hub Models en GitHub: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/parakeet_tdt
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Implementacion de referencia NVIDIA NeMo: https://github.com/NVIDIA/NeMo
+- Qualcomm Voice AI SDK: https://qpm.qualcomm.com/#/main/tools/details/VoiceAI_ASR
+- Paper (arXiv 2509.14128): https://arxiv.org/abs/2509.14128
+- Demo visual: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/parakeet_tdt/web-assets/model_demo.png
+- Artefacto ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/parakeet_tdt/releases/v0.70.0/parakeet_tdt-onnx-float.zip
+- Artefacto QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/parakeet_tdt/releases/v0.70.0/parakeet_tdt-qnn_dlc-float.zip

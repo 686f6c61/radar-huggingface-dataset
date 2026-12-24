@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Renesas/GLM-4.6V-Flash-GGUF",
+  "slug": "renesas-glm-4-6v-flash-gguf",
+  "author": "Renesas",
+  "url": "https://huggingface.co/Renesas/GLM-4.6V-Flash-GGUF",
+  "created_at": "2026-12-24T06:06:19.000Z",
+  "updated_at": "2026-12-24T06:14:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "vlm",
+    "llama.cpp",
+    "renesas",
+    "x5h",
+    "NPX_Toolkit",
+    "image-text-to-text",
+    "base_model:zai-org/GLM-4.6V-Flash",
+    "base_model:quantized:zai-org/GLM-4.6V-Flash",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9400279040,
+  "parameters_human": "9.40B",
+  "storage_bytes": 18811585376,
+  "storage_human": "18.8 GB",
+  "context_length": 131072,
+  "base_model": "zai-org/GLM-4.6V-Flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Semiconductor & Embedded System Solutions | Renesas",
+      "url": "https://www.renesas.com/en",
+      "snippet": "Renesas is a global company providing high-performance semiconductors and embedded solutions enabling innovation in …Read more"
+    },
+    {
+      "title": "Renesas Electronics — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Renesas_Electronics",
+      "snippet": "Renesas Electronics Corporation (ルネサス エレクトロニクス, Renesasu erekutoronikusu?) est un important fabricant de semi …Read more"
+    },
+    {
+      "title": "Renesas Electronics - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Renesas_Electronics",
+      "snippet": "Renesas Electronics Corporation (Japanese: ルネサス エレクトロニクス株式会社, Hepburn: Runesasu Erekutoronikusu Kabushiki …Read more"
+    },
+    {
+      "title": "Products | Renesas",
+      "url": "https://www.renesas.com/en/products",
+      "snippet": "Explore the Renesas Products page to efficiently navigate a wide array of semiconductor solutions. Discover microcontrollers, cutting …Read more"
+    },
+    {
+      "title": "Microcontrollers & Microprocessors (MCUs, MPUs) | Renesas",
+      "url": "https://www.renesas.com/en/products/microcontrollers-microprocessors",
+      "snippet": "Renesas offers a comprehensive lineup of MCUs and MPUs with built-in security features—from secure boot and key management …Read more"
+    }
+  ]
+}

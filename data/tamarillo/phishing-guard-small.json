@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/phishing-guard-small",
   "created_at": "2026-12-08T13:19:51.000Z",
-  "updated_at": "2026-12-20T15:20:15.000Z",
+  "updated_at": "2026-12-23T13:42:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

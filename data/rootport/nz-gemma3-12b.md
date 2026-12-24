@@ -2,86 +2,97 @@
 
 ## Resumen
 
-Rootport/Nz-Gemma3-12B es un repositorio de Hugging Face que rehospeda los archivos del modelo Gemma 3 12B de Google, en su variante instrucción (`google/gemma-3-12b-it`), cuantizado a GGUF Q4_K_M por `ggml-org`. No se trata de un modelo nuevo ni de un fine-tuning: es una copia literal de los archivos originales, con la única diferencia de que la estructura de directorios está reorganizada para que el plugin Nz-LTX23 de AviUtl2 (un editor de vídeo japonés) pueda descargar e instalar automáticamente los archivos necesarios sin requerir una cuenta de Hugging Face (el tokenizador original está protegido por acceso restringido). El repositorio incluye un archivo GGUF de aproximadamente 7,3 GB (cuantización Q4_K_M) y una carpeta con el tokenizador completo (10 archivos, unos 39 MB), pero no incluye los pesos en safetensors; el modelo no puede generar texto por sí solo sin el archivo GGUF.
+Rootport/Nz-Gemma3-12B es un repositorio de redistribucion (re-host) de los ficheros de Gemma 3 12B instruction-tuned en formato GGUF cuantizado Q4_K_M, junto con el tokenizer completo, destinado a alimentar el backend de generacion de video Nz-Videomni (antes Nz-LTX23-backend), que da soporte al plugin Nz-LTX23 para el editor de video AviUtl2. No es un modelo entrenado ni afinado por el autor: los pesos y el tokenizer son copias literales de los artefactos de Google y de ggml-org, reorganizadas en una estructura de directorios concreta para que el script `setup.bat` del plugin pueda descargarlas sin necesidad de cuenta en Hugging Face.
 
-La relevancia de este repositorio es práctica: permite que el backend de generación de vídeo Nz-Videomni (antes Nz-LTX23-backend) utilice Gemma 3 12B como codificador de prompts para generar descripciones de escenas en el flujo de creación de vídeo con AviUtl2. Aunque no aporta ninguna mejora técnica sobre el modelo original, facilita la distribución y el uso en un ecosistema concreto, respetando la licencia Gemma Terms of Use que permite la redistribución bajo ciertas condiciones.
+El interes practico del repositorio esta en desbloquear la descarga anonima del tokenizer de Gemma 3 12B, que en origen esta gated, y en ofrecer el GGUF Q4_K_M (~7,3 GB) con una ruta de instalacion fija. Para evaluar el modelo en si, hay que remitirse a Gemma 3 12B IT de Google: un transformer denso de 11.765.788.416 parametros, con ventana de contexto de 128.000 tokens, soporte multilingue (mas de 140 idiomas) y capacidades multimodales (texto e imagen). El repositorio declara solo `ja` y `en` en sus metadatos, coherente con el caso de uso principal (prompts para generacion de video en japones e ingles).
+
+La relevancia ahora es de tipo operativo: facilita el despliegue reproducible en Windows de AviUtl2 con un encoder de texto de 12B cuantizado a 4 bits, sin friccion de autenticacion. Quien busque evaluar Gemma 3 12B IT para otros fines debe usar los repositorios oficiales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3) |
-| Parametros totales | 11.765.788.416 (11,7 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el modelo base Gemma 3 12B soporta hasta 128k tokens, pero no se especifica en este repositorio) |
-| Tipos de cuantizacion | Q4_K_M (GGUF) en este repositorio; tambien existe variante QAT q4_0 del modelo base |
-| Idiomas soportados | Japones (ja), ingles (en) |
-| Licencia | Gemma Terms of Use |
-| Formato de pesos | GGUF (Q4_K_M) y tokenizer en JSON |
+| Arquitectura | Transformer denso (Gemma 3 12B IT, Google) |
+| Parametros totales | 11.765.788.416 (~11,8B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (Gemma 3 12B IT de Google; no se detalla en el repo) |
+| Tipos de cuantizacion | Q4_K_M (GGUF, ~7,3 GB) |
+| Idiomas soportados | declarados en el repo: ja, en (Gemma 3 IT soporta mas de 140 idiomas) |
+| Licencia | Gemma Terms of Use (con Gemma Prohibited Use Policy) |
+| Formato de pesos | GGUF (un unico fichero `gemma-3-12b-it-Q4_K_M.gguf`) + tokenizer en 10 ficheros JSON/modelo (~39 MB) |
+| Tamano del repositorio | 7,3 GB |
+| Modelo base | google/gemma-3-12b-it, google/gemma-3-12b-it-qat-q4_0-unquantized, ggml-org/gemma-3-12b-it-GGUF |
+| Etiquetas relevantes | gguf, gemma3, tokenizer, aviutl2, endpoints_compatible, conversational |
+| Descargas / likes | 238 / 0 (a fecha de la ultima actualizacion, 2026-12-23) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 3 12B instruction-tuned, desarrollado por Google LLC. Se trata de un transformer decoder-only con atención local y global (como se describe en la documentación oficial de Gemma 3), optimizado para ejecutarse en una sola GPU o TPU. El repositorio no proporciona información sobre los datos de entrenamiento, el número de tokens utilizados ni el proceso de alineación (RLHF, DPO, etc.). Sin embargo, al ser una copia literal del modelo original, se asume que conserva todas las características de entrenamiento de `google/gemma-3-12b-it`, incluida su capacidad de razonamiento y seguimiento de instrucciones.
+La arquitectura corresponde a Gemma 3 12B IT, producida por Google LLC: un transformer denso con atencion por ventanas deslizantes y atencion global intercalada, pensado para mantener un contexto de hasta 128.000 tokens. El proceso de entrenamiento de datos (numero de tokens, composicion del corpus, fases de RLHF o DPO) no esta documentado en este repositorio; la model card indica explicitamente que aqui solo hay un re-host de los artefactos de ggml-org y de Google, sin entrenamiento ni modificacion adicional.
 
-La cuantización Q4_K_M fue realizada por `ggml-org` a partir del modelo base, y el tokenizer fue re-hospedado por Rootport para permitir la descarga sin autenticación. No hay ninguna innovación técnica adicional en este repositorio; su valor reside en la distribución organizada para el plugin Nz-LTX23.
+La innovacion tangible del repositorio es la conversion a GGUF Q4_K_M realizada por ggml-org (cuantizacion en workloads de 4 bits con bloques `K` de escalas), que reduce el peso de ~24 GB en `bfloat16` a unos 7,3 GB, y la reorganizacion del tokenizer en 10 ficheros (`added_tokens.json`, `chat_template.json`, `config.json`, `generation_config.json`, `preprocessor_config.json`, `processor_config.json`, `special_tokens_map.json`, `tokenizer.json`, `tokenizer.model`, `tokenizer_config.json`) para uso con la ruta `models/LTX23/TextEncoder/tokenizer/`.
 
 ## Capacidades
 
-- Generación de texto y conversación: el modelo es capaz de mantener diálogos multi-turno, responder preguntas y seguir instrucciones complejas.
-- Razonamiento y matemáticas: hereda las capacidades de Gemma 3 12B, que incluye razonamiento lógico y resolución de problemas matemáticos.
-- Generación de código: soporta tareas de programación y depuración básica.
-- Procesamiento de prompts para generación de vídeo: su función principal en este contexto es interpretar y codificar instrucciones de texto para el backend de vídeo Nz-Videomni.
-- Multilingüismo: aunque el repositorio declara solo japonés e inglés, el modelo base de Gemma 3 soporta más de 140 idiomas; no se garantiza su comportamiento en otros idiomas.
-- Conversacional: al ser la versión `-it`, está optimizado para diálogos y tareas de asistente.
+- Generacion de texto instructiva en japones e ingles, como minimo, y en decenas de idiomas adicionales segun las capacidades de Gemma 3 IT.
+- Procesamiento de prompts y reescritura de instrucciones, uso previsto en Nz-Videomni para preparar las descripciones que alimentan el modelo de generacion de video.
+- Razonamiento multi-paso y conversacion multi-turno con contexto largo (hasta 128.000 tokens en Gemma 3 12B IT).
+- Capacidades multimodales de imagen en el modelo Gemma 3 12B IT original; en este GGUF, el uso previsto es el encoder de texto del pipeline, sin ficheros de vision adicionales descritos.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que permite servirlo mediante stacks que consumen GGUF.
+- No se documentan en este repositorio capacidades de tool calling, agentes ni modo de razonamiento explicito; deben consultarse en la model card oficial de Gemma 3 12B IT.
 
 ## Casos de uso
 
-- Integración con Nz-LTX23 para AviUtl2: el uso principal es el procesamiento de prompts de texto para la generación de vídeo. El modelo se coloca en `models/LTX23/TextEncoder/` y actúa como codificador de texto para el backend de vídeo.
-- Despliegue local de un LLM de 12B en GPU de consumo: gracias a la cuantización Q4_K_M, puede ejecutarse en tarjetas con 8-12 GB de VRAM, permitiendo tareas de generación de texto y chat sin conexión.
-- Asistente de programación en local: con herramientas como llama.cpp u Ollama, puede usarse para generar código, explicar fragmentos o completar funciones.
-- Análisis de documentos técnicos: su capacidad de razonamiento lo hace útil para resumir o extraer información de textos largos, siempre que el contexto lo permita.
-- Generación de descripciones creativas: para tareas de escritura, guionización o creación de contenido en inglés y japonés.
-- Prototipado rápido de aplicaciones de IA: al estar disponible en GGUF, se puede integrar fácilmente en pipelines de inferencia con vLLM, llama.cpp o TGI para experimentos.
+- Backend de generacion de video en AviUtl2: el GGUF Q4_K_M actua como encoder de texto para Nz-Videomni dentro del plugin Nz-LTX23; el plugin lanza `setup.bat`, que descarga los ~7,3 GB y los coloca en `models/LTX23/TextEncoder/`.
+- Instalacion automatizada sin cuenta de Hugging Face: el tokenizer de Gemma 3 esta gated en origen; este repo lo expone publicamente, lo que permite distribuir un instalador reproducible para usuarios de escritorio en Windows.
+- Prototipado local de prompts de video en japones: al cargar el GGUF en llama.cpp o un runtime compatible, se pueden iterar descripciones y limpiar prompts antes de generar clips, sin depender del modelo de difusion.
+- Reproduccion de un entorno de encoder fijo: al fijar version y cuantizacion (Q4_K_M) se reduce la variabilidad entre maquinas, algo util en pipelines de generacion que dependen de encoders de texto deterministas.
+- Reescritura y localizacion de prompts en entorno de escritorio con VRAM limitada: con 7,3 GB en disco y menos de 10 GB de VRAM en inferencia, cabe en tarjetas consumer y permite procesar instrucciones largas en japones e ingles.
+- Servidor interno de encoder de texto detras de una API compatible con `endpoints_compatible`, para clientes que necesiten una ventana de contexto amplia (128.000 tokens en Gemma 3 12B IT) en tareas de resumen o etiquetado de guiones de video.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Dado que es una redistribución del modelo original, se puede consultar el rendimiento de `google/gemma-3-12b-it` en la documentación oficial de Gemma 3, pero no se incluyen datos concretos en este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF Q4_K_M ocupa aproximadamente 7,3 GB. Para inferencia se recomienda al menos 8 GB de VRAM, aunque con 10-12 GB se obtiene un margen más cómodo para el contexto.
-- GPU recomendadas: tarjetas de consumo como RTX 3080/3090 (10-24 GB) o RTX 4090 (24 GB) son suficientes. También funciona en A100/H100 con mayor memoria.
-- Compatibilidad con GPU consumer: sí, cabe en GPU de gama media-alta (RTX 3080 10 GB en adelante).
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI (Text Generation Inference), o directamente con la librería `llama-cpp-python`.
-- Latencia y throughput: no disponible; dependerá del hardware y de la implementación utilizada. En una RTX 4090 con Q4_K_M se puede esperar una velocidad de generación de 40-60 tokens/segundo en inferencia simple, pero no hay datos oficiales.
+- VRAM estimada en inferencia con Q4_K_M: del orden de 8 a 10 GB en funcion de la ventana de contexto activada y del runtime (el fichero pesa 7,3 GB; la cache KV crece con el contexto). No hay cifras oficiales en el repositorio.
+- GPUs de datacenter recomendadas: A100, H100 o L40S si se quiere explotar una ventana grande con mucho batch.
+- GPUs consumer: cabe en tarjetas de 8 a 12 GB con contexto moderado; con contextos muy largos de 128.000 tokens conviene 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090).
+- CPU: inferencia posible con llama.cpp u Ollama en memoria de sistema, aunque lenta; no se documenta tamano minimo de RAM (estimar mas de 8 GB solo para los pesos).
+- Despliegues compatibles: llama.cpp, Ollama y derivados que consuman GGUF. vLLM y TGI no cargan GGUF Q4_K_M; para esos stacks habria que recurrir a los pesos safetensors originales de Gemma 3 12B IT.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Tamano en disco: repositorio completo de 7,3 GB, mas el tokenizer de ~39 MB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos específicos para este repositorio, ya que es una redistribución del modelo base. A modo de referencia, el modelo base Gemma 3 12B IT se puede comparar con otros LLM de tamaño similar:
+| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Rootport/Nz-Gemma3-12B | 11,8B | 128.000 tokens (Gemma 3 12B IT) | GGUF Q4_K_M (~7,3 GB) + tokenizer | Gemma Terms of Use | Publico, sin gating |
+| ggml-org/gemma-3-12b-it-GGUF | 11,8B | 128.000 tokens | GGUF, multiples cuantizaciones (Q4_K_M y otras) | Gemma Terms of Use | Publico; tokenizer no incluido |
+| google/gemma-3-12b-it | 11,8B | 128.000 tokens | safetensors (bf16, ~24 GB) | Gemma Terms of Use | Gated (requiere aprobacion) |
+| google/gemma-3-12b-it-qat-q4_0-unquantized | 11,8B | 128.000 tokens | safetensors QAT | Gemma Terms of Use | Gated |
 
-| Modelo | Parametros | Contexto maximo | Licencia | Formato |
-|---|---|---|---|---|
-| Gemma 3 12B IT (este repo) | 11,7 B | 128k (no confirmado en repo) | Gemma Terms | GGUF |
-| Llama 3.1 8B Instruct | 8 B | 128k | Llama 3 license | GGUF, safetensors |
-| Mistral 7B Instruct | 7 B | 32k | Apache 2.0 | GGUF, safetensors |
-
-No se puede realizar una comparación de rendimiento sin datos de benchmarks, pero Gemma 3 12B suele superar a los modelos de 7-8B en tareas de razonamiento y matemáticas, aunque requiere más VRAM.
+La diferencia frente a ggml-org es el empaquetado: Nz-Gemma3-12B aporta el layout de directorios para AviUtl2/Nz-LTX23 y el tokenizer sin gating; el contenido de pesos es identico al Q4_K_M de ggml-org.
 
 ## Limitaciones y advertencias
 
-- No es un modelo original: es una copia literal del modelo Gemma 3 12B IT; no se ha realizado ningún ajuste fino ni modificación de pesos.
-- Sesgos y alucinaciones: al ser un modelo de lenguaje grande, puede generar información falsa o sesgada. No se ha realizado ninguna mitigación adicional en este repositorio.
-- Restricciones de licencia: la licencia Gemma Terms of Use impone condiciones de uso, incluyendo la Gemma Prohibited Use Policy. El uso comercial está permitido, pero debe cumplir con las restricciones de uso prohibido (por ejemplo, usos que violen derechos humanos, seguridad, etc.).
-- Soporte de idioma limitado en la documentación: el repositorio declara solo japonés e inglés; aunque el modelo base soporta más idiomas, no se garantiza su calidad en otros.
-- Requiere el archivo GGUF y el tokenizer por separado: el tokenizer no contiene pesos, por lo que no puede generar texto sin el archivo GGUF.
-- No es una distribución oficial de Google: el repositorio no está respaldado ni recomendado por Google LLC, aunque cumple con las condiciones de redistribución de la licencia.
+- No es un modelo propio: los pesos y el tokenizer son una copia literal de artefactos de Google y ggml-org; no hay afinado ni mejora sobre Gemma 3 12B IT.
+- El directorio del tokenizer no contiene `model*.safetensors`; usarlo solo no permite inferencia.
+- Licencia: Gemma Terms of Use con restricciones de la Gemma Prohibited Use Policy (seccion 3.2). El uso implicito al descargar. La redistribucion esta amparada por la seccion 3.1 siempre que se cumplan sus condiciones.
+- El repositorio no esta respaldado ni aprobado por Google LLC.
+- Metadatos de idioma limitados a `ja` y `en`; aunque Gemma 3 IT cubre mas idiomas, el uso previsto aqui es japones/ingles y el rendimiento fuera de esos idiomas no esta validado por el autor.
+- Cuantizacion Q4_K_M: perdida de precision frente a bf16 en tareas de razonamiento fino y generacion numerica; no hay evaluacion publicada del autor.
+- Riesgo de alucinacion propio de un encoder de texto instructivo: si se usa para describir videos, puede inventar detalles del prompt; no hay salvaguardas documentadas en el repo.
+- No se detallan modos de razonamiento, tool calling ni manejo de imagenes en este empaquetado; asumir solo texto salvo verificacion.
+- Tamano del repo (7,3 GB) y ausencia de mirror verificable fuera de Hugging Face; revisar `NOTICE.md` para hashes y commits de origen.
+- Populares: 238 descargas y 0 likes; es un paquete utilitario, no un modelo evaluado por la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Rootport/Nz-Gemma3-12B
-- Modelo original de Google: https://huggingface.co/google/gemma-3-12b-it
-- Cuantización GGUF de ggml-org: https://huggingface.co/ggml-org/gemma-3-12b-it-GGUF
-- Proyecto Nz-Videomni (backend de vídeo): https://github.com/Rootport-AI/Nz-Videomni
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
-- Documentacion de Gemma 3 (Google AI): https://ai.google.dev/gemma/docs/core
+- Hugging Face: https://huggingface.co/Rootport/Nz-Gemma3-12B
+- Proyecto Nz-Videomni (antes Nz-LTX23-backend): https://github.com/Rootport-AI/Nz-Videomni
+- Gemma 3 12B IT oficial: https://huggingface.co/google/gemma-3-12b-it
+- ggml-org/gemma-3-12b-it-GGUF: https://huggingface.co/ggml-org/gemma-3-12b-it-GGUF
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
+- Documentacion de Gemma: https://ai.google.dev/gemma

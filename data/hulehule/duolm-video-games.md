@@ -1,84 +1,76 @@
 # hulehule/DuoLM-Video-Games
 
 ## Resumen
+DuoLM-Video-Games es un modelo de ranking de candidatos (pipeline `text-ranking`) desarrollado por el usuario hulehule y publicado en Hugging Face el 22 de octubre de 2026. Está orientado a recomendación personalizada en el dominio de videojuegos y se obtiene mediante destilación de conocimiento a partir de un modelo profesor, según indican las etiquetas del repositorio. Utiliza la librería `duolm` y se distribuye en formato safetensors con licencia Apache 2.0.
 
-DuoLM-Video-Games es un modelo de ranking de texto especializado en recomendación personalizada de videojuegos, desarrollado por el usuario hulehule y publicado en Hugging Face. Se construye mediante destilación de conocimiento (knowledge distillation) sobre Qwen/Qwen3-0.6B-Base y Qwen/Qwen3-Embedding-0.6B, dos modelos de la familia Qwen3 de Alibaba con 0,6 mil millones de parámetros. El modelo está diseñado para la tarea de candidate ranking dentro de un pipeline de recomendación personalizada: dado un contexto de usuario (historial de juegos, preferencias), ordena una lista de candidatos según su relevancia.
+El modelo parte de Qwen/Qwen3-0.6B-Base (y referencia también a Qwen/Qwen3-Embedding-0.6B), por lo que su arquitectura subyacente es un transformer denso de aproximadamente 0,6 mil millones de parámetros, aunque los metadatos del Hub suman 1.191.827.456 parámetros de pesos completos, lo que sugiere posibles copias adicionales de cabezales o pesos duplicados. Su propósito es puntuar y ordenar listas de candidatos (ítems de videojuegos) en función de texto, dentro de sistemas de recomendación.
 
-El pipeline declarado en el Hub es `text-ranking`, y el modelo se distribuye en formato safetensors con un tamaño de repositorio de 4,8 GB y 1.191.827.456 parámetros totales según los metadatos del Hub. La licencia es Apache 2.0, lo que permite uso comercial con atribución. El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-
-Su relevancia radica en ser un ejemplo de modelo pequeño (sub-1B) especializado en una tarea vertical concreta —ranking de recomendaciones en el dominio de videojuegos— mediante destilación desde modelos base más generales, lo que permite despliegue en entornos con recursos limitados.
+Su relevancia radica en que aborda el ranking de candidatos con un modelo de lenguaje compacto ajustado por destilación, lo que permite desplegar personalización a bajo coste computacional frente a enfoques basados en modelos de gran tamaño. El repositorio es de acceso restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de la descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-0.6B-Base y Qwen3-Embedding-0.6B); detalles internos no disponibles |
-| Parametros totales | 1.191.827.456 (según metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer denso derivado de Qwen3-0.6B-Base (según etiquetas base_model); detalles específicos de la arquitectura DuoLM no disponibles |
+| Parametros totales | 1.191.827.456 (metadatos de pesos del Hub); el modelo base Qwen3-0.6B tiene ~0,6B |
+| Parametros activos | No disponible (no es MoE según la información) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se indica formato safetensors) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones publicadas no indicadas) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+No se dispone de una descripción detallada de la arquitectura DuoLM en la información proporcionada. Las etiquetas indican que el modelo es un fine-tune de Qwen/Qwen3-0.6B-Base, con referencia adicional a Qwen/Qwen3-Embedding-0.6B como modelo base, y que se apoya en la librería `duolm` para su carga e inferencia. El pipeline declarado es `text-ranking`, con etiquetas de recomendación y personalización de candidatos y destilación de conocimiento.
 
-La información disponible indica que DuoLM-Video-Games se basa en Qwen/Qwen3-0.6B-Base y Qwen/Qwen3-Embedding-0.6B, modelos transformer de la familia Qwen3 con 0,6 mil millones de parámetros. El modelo se ha obtenido mediante destilación de conocimiento (knowledge distillation), técnica que transfiere el comportamiento de modelos base más generales a un modelo especializado en la tarea de ranking de candidatos para recomendación personalizada. Los tags del repositorio incluyen `duolm`, `recommendation`, `personalization`, `personalized-recommendation`, `candidate-ranking`, `knowledge-distillation` y `text-ranking`.
-
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la propia destilación y la especialización en la tarea de ranking. El modelo está referenciado con el paper arXiv:2610.24481, que presumiblemente describe la metodología DuoLM, pero no se dispone del contenido del paper en la información proporcionada.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La única referencia a un documento técnico es el identificador arXiv 2610.24481 incluido en las etiquetas del repositorio, del que no se detallan contenidos en los datos aportados.
 
 ## Capacidades
-
-- Ranking de texto (pipeline `text-ranking`): ordena una lista de candidatos (videojuegos) según su relevancia para un contexto de usuario dado.
-- Recomendación personalizada: diseñado específicamente para personalización en el dominio de videojuegos.
-- Destilación de conocimiento: el modelo incorpora conocimiento transferido desde Qwen3-0.6B-Base y Qwen3-Embedding-0.6B.
-- Capacidad multilingüe limitada: solo inglés según los metadatos del Hub.
-- No se documentan capacidades de generación de texto libre, tool calling, agentes, visión, audio ni modo de razonamiento (thinking mode) en la información disponible.
+- Ranking de candidatos basado en texto: puntúa y ordena listas de ítems (juegos) según relevancia o preferencia personalizada.
+- Personalización: el pipeline `personalized-recommendation` sugiere capacidad de adaptar el ranking al perfil del usuario.
+- Destilación de conocimiento: orientado a imitar el comportamiento de un modelo profesor en la tarea de ranking.
+- Procesamiento de texto en inglés únicamente.
+- Integración con la librería `duolm` para su ejecución.
+- No se dispone de información sobre tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-
-- Ranking de candidatos en un sistema de recomendación de videojuegos: el modelo recibe un contexto de usuario (historial de juegos jugados, preferencias) y una lista de videojuegos candidatos, y devuelve una puntuación o orden de relevancia. Es adecuado porque está entrenado específicamente para la tarea de `candidate-ranking` en el dominio de videojuegos.
-- Reordenación (re-ranking) de resultados de búsqueda en una tienda digital de videojuegos: tras una recuperación inicial de candidatos mediante un modelo de recuperación, DuoLM-Video-Games refina el orden final según la personalización del usuario.
-- Personalización de la página de inicio de una plataforma de distribución de juegos: el modelo puntúa los títulos candidatos para cada usuario y permite construir un feed personalizado.
-- Sistemas de recomendación en frío con señales textuales: al operar sobre texto (pipeline `text-ranking`), puede integrarse en pipelines donde las preferencias del usuario se expresan como texto (reseñas, descripciones) en lugar de solo identificadores.
-- Evaluación offline de sistemas de recomendación: el modelo puede utilizarse para puntuar listas de candidatos en conjuntos de evaluación y comparar estrategias de recuperación o features de usuario.
-- Integración en pipelines de ranking con requisitos de recursos limitados: con aproximadamente 1,2 mil millones de parámetros, el modelo es viable en GPUs de consumo y en entornos de producción con presupuesto de VRAM moderado, a diferencia de modelos de ranking de mayor tamaño.
-- Investigación en destilación de conocimiento para recomendación: como ejemplo reproducible de cómo destilar modelos base Qwen3 en un modelo especializado de ranking de dominio específico.
+- Ranking de catálogo en tiendas de videojuegos: el modelo puede ordenar una lista de candidatos (juegos recuperados por un sistema previo) y reordenarlos según la probabilidad de relevancia para el usuario, reduciendo la dependencia de modelos de mayor tamaño.
+- Sistemas de recomendación en dos fases: integrado como re-ranker tras un recuperador (recall) para la fase de ranking en pipelines de recomendación personalizada.
+- Personalización de tiendas digitales y plataformas de suscripción de juegos: sirve para ordenar recomendaciones por perfil de usuario con un modelo compacto desplegable en infraestructura limitada.
+- Investigación sobre destilación en recomendación: al ser un modelo derivado de un profesor, puede servir como referencia para estudiar el impacto de la destilación en tareas de ranking.
+- Reordenación de resultados de búsqueda en el dominio de videojuegos: dado el pipeline `text-ranking`, aplicable a búsquedas textuales dentro de catálogos.
+- Evaluación comparativa de modelos compactos en tareas de ranking: su tamaño de ~0,6B y licencia Apache 2.0 lo hacen adecuado como línea base en experimentos de personalización.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa basada en el tamaño de parámetros (1,19 mil millones), en FP16 serían aproximadamente 2,4 GB de pesos, y en cuantización de 8 bits aproximadamente 1,2 GB; estas cifras son estimaciones generales y no datos publicados del modelo.
-- GPU recomendadas: no disponible. Por el tamaño del modelo, es probable que funcione en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, así como en GPUs de datacenter (A100, H100), pero no se documenta compatibilidad específica.
-- Cabe en GPU de consumo: no confirmado en la información disponible; por tamaño de parámetros es plausible, pero no hay datos oficiales.
-- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama, TGI ni otros).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en float16/BF16: aproximadamente 2,4 GB para los pesos de ~1.191.827.456 parámetros, más overhead de activaciones y contexto (que depende de la longitud de secuencia, no disponible).
+- En cuantización de 8 bits: ~1,2 GB de pesos; en 4 bits: ~0,6 GB, sin datos oficiales de cuantizaciones publicadas.
+- GPU recomendadas: no hay recomendaciones oficiales en la información; por tamaño, cabría en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090 para inferencia, aunque no está confirmado.
+- Opciones de despliegue: la librería declarada es `duolm`; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia estructural, el modelo deriva de Qwen/Qwen3-0.6B-Base y Qwen/Qwen3-Embedding-0.6B, ambos de 0,6 mil millones de parámetros y licencia Apache 2.0, pero no se han proporcionado datos de rendimiento comparativo.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DuoLM-Video-Games | 1.191.827.456 (metadatos Hub) | No disponible | Ranking de candidatos (videojuegos) | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen3-0.6B-Base | 0,6B | No disponible | Modelo base de lenguaje | Apache 2.0 | Público en Hugging Face |
-| Qwen/Qwen3-Embedding-0.6B | 0,6B | No disponible | Embeddings de texto | Apache 2.0 | Público en Hugging Face |
+| DuoLM-Video-Games | 1.191.827.456 (metadatos); ~0,6B base | No disponible | Sin benchmarks publicados | Apache 2.0 | Acceso restringido (gated) |
+| Qwen/Qwen3-0.6B-Base | ~0,6B | No disponible | Sin datos en esta ficha | Apache 2.0 (según el modelo base) | Público en Hugging Face |
+| Qwen/Qwen3-Embedding-0.6B | ~0,6B | No disponible | Sin datos en esta ficha | Apache 2.0 (según el modelo base) | Público en Hugging Face |
+
+No se han identificado otros modelos de ranking de candidatos en la información proporcionada; la comparação se limita a los modelos base declarados.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados en la información disponible. Al estar entrenado sobre datos de videojuegos, puede heredar sesgos de popularidad o de representación de géneros y plataformas presentes en el dataset de entrenamiento.
-- Riesgo de alucinación: no aplica directamente a una tarea de ranking, pero el modelo puede producir puntuaciones poco fiables fuera de la distribución de datos de entrenamiento.
-- Limitaciones de contexto o idioma: solo se declara soporte de inglés; no se especifica la longitud máxima de contexto, lo que supone un riesgo para contextos de usuario largos si no se valida empíricamente.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft; no obstante, el acceso al modelo está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de su descarga.
-- Caveats para producción: el modelo tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada. No hay benchmarks publicados ni documentación de latencia o throughput. El tamaño de parámetros reportado en metadatos (1,19B) no coincide con el de los modelos base declarados (0,6B), lo que sugiere posibles capas adicionales o un empaquetado conjunto de dos modelos; conviene verificar la arquitectura real antes de desplegarlo.
-- Al ser un modelo especializado en un dominio concreto (videojuegos), su uso fuera de ese dominio no está validado.
+- El modelo solo está entrenado/evaluado en inglés (`en`), por lo que su uso en castellano y otros idiomas no está garantizado.
+- No se han publicado benchmarks, por lo que no es posible verificar su calidad frente a alternativas.
+- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones en Hugging Face; el uso comercial está cubierto por Apache 2.0, pero debe revisarse cualquier condición adicional asociada al acceso.
+- La discrepancia entre los ~0,6B parámetros del modelo base y los 1.191.827.456 parámetros reportados en los metadatos del Hub debe verificarse antes de dimensionar despliegues.
+- No se dispone de información sobre sesgos, riesgo de alucinación, límites de contexto ni comportamiento en producción.
+- La dependencia de la librería `duolm` puede limitar la compatibilidad con ecosistemas de despliegue estándar.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/hulehule/DuoLM-Video-Games
-- Paper referenciado (arXiv:2610.24481): https://arxiv.org/abs/2610.24481
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Modelo base (embeddings): https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Modelo base alternativo: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Paper (arXiv 2610.24481): https://arxiv.org/abs/2610.24481

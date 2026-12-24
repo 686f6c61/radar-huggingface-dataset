@@ -2,80 +2,97 @@
 
 ## Resumen
 
-Villanova2-15B-A3B-VL-GGUF es la version cuantizada en formato GGUF del modelo multimodal Villanova2-15B-A3B-VL, desarrollado por VillanovaAI. Se trata de un modelo de lenguaje y vision (image-text-to-text) con arquitectura de mezcla de expertos (MoE), disenado especificamente para tareas de comprension de documentos y OCR, y orientado al mercado europeo por su cobertura de cinco idiomas: ingles, italiano, aleman, espanol y frances.
+Villanova2-15B-A3B-VL-GGUF es la version cuantizada en formato GGUF del modelo multimodal Villanova2-15B-A3B-VL, desarrollado por VillanovaAI. Se trata de un modelo de vision-lenguaje (image-text-to-text) con arquitectura MoE (Mixture of Experts) de 15.496.439.744 parametros totales y A3B (aproximadamente 3.000 millones de parametros activos por token segun la nomenclatura), orientado a comprension de documentos, OCR y conversacion multimodal.
 
-El modelo cuenta con 15.496.439.744 parametros totales, de los cuales aproximadamente 3.000 millones estan activos por token (la nomenclatura A3B indica 3B activos), lo que permite un equilibrio entre capacidad y eficiencia computacional en inferencia. Esta version GGUF esta pensada para despliegue en entornos con recursos limitados, incluyendo CPU y GPUs de consumo, mediante herramientas como llama.cpp u Ollama.
+El modelo esta disenado especificamente para el ecosistema de cinco lenguas europeas (ingles, italiano, aleman, espanol y frances), con especial enfasis en el contexto europeo. La publicacion de la version GGUF facilita su despliegue en entornos de borde (edge), incluyendo telefonos moviles con NPU (Snapdragon 8 Elite) y GPUs de consumo, mediante llama.cpp y llama-server.
 
-La relevancia de esta ficha radica en que el modelo esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial, y su enfoque en comprension documental multilingue europea lo posiciona como alternativa a modelos propietarios en flujos de digitalizacion y extraccion de informacion. El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
+Su relevancia actual radica en que combina un modelo MoE multimodal europeo de codigo abierto (licencia Apache 2.0) con cuantizaciones listas para produccion, algo poco habitual en el ecosistema de modelos de vision-lenguaje. El repositorio incluye el proyector multimodal (`mmproj`) necesario para el procesamiento de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) multimodal vision-lenguaje (image-text-to-text) |
+| Arquitectura | MoE (Mixture of Experts) multimodal vision-lenguaje; arquitectura exacta no disponible |
 | Parametros totales | 15.496.439.744 |
-| Parametros activos | Aproximadamente 3.000 millones (segun nomenclatura A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (multiples niveles de cuantizacion; niveles concretos no disponibles) |
+| Parametros activos | ~3B (deducido de la nomenclatura A3B; dato exacto no disponible) |
+| Longitud de contexto | No disponible (se menciona KV prefill de hasta 16384 tokens en benchmarks) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q4_0, Q4_K_M (mencionadas); proyector en F16 |
 | Idiomas soportados | Ingles (en), italiano (it), aleman (de), espanol (es), frances (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 111,3 GB); pesos originales en safetensors en el modelo base |
+| Formato de pesos | GGUF (llama.cpp); proyector mmproj en GGUF F16 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que se trata de un modelo de mezcla de expertos (MoE) con capacidad multimodal de entrada imagen-texto. La nomenclatura "15B-A3B" indica 15.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. El modelo incorpora un codificador visual para procesar imagenes, si bien no se detalla en la informacion proporcionada ni el tipo de codificador, ni la resolucion de imagen soportada, ni la estrategia de fusion de modalidades.
+El modelo emplea una arquitectura MoE (Mixture of Experts) con capacidades multimodales de vision-lenguaje, segun las etiquetas del repositorio (`moe`, `vision-language`, `multimodal`). La nomenclatura A3B indica aproximadamente 3.000 millones de parametros activos sobre un total de 15,5 mil millones. El repositorio GGUF incluye un proyector multimodal independiente (`mmproj-Villanova2-15B-A3B-VL-F16.gguf`) necesario para el procesamiento de imagenes.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se especifica la innovacion tecnica concreta en atencion o decodificacion. El modelo base es VillanovaAI/Villanova2-15B-A3B-VL, y esta version GGUF es una conversion cuantizada del mismo, por lo que hereda sus caracteristicas de entrenamiento.
+El modelo base (Villanova2-15B-A3B-VL) fue entrenado por VillanovaAI en el marco del proyecto descrito en el articulo arXiv 2612.35911, titulado "Villanova2: Building Competitive Open LLMs for Five European Languages", cuyo objetivo es construir LLMs abiertos competitivos para cinco lenguas europeas. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en cinco idiomas: ingles, italiano, aleman, espanol y frances.
-- Comprension de imagenes y texto combinados (image-text-to-text), con enfasis declarado en comprension de documentos y OCR.
-- Extraccion de texto a partir de imagenes de documentos (OCR), segun los tags del repositorio.
-- Razonamiento multimodal: respuesta a preguntas sobre el contenido de imagenes y documentos.
-- Soporte conversacional multi-turno (tag "conversational").
-- Compatibilidad con endpoints de inferencia (tag "endpoints_compatible").
-- No se especifica soporte de tool calling, function calling ni capacidades de agente en la informacion disponible.
-- No se mencionan modos de razonamiento extendido (thinking mode) ni capacidades de audio.
+- Generacion de texto y conversacion multi-turno (pipeline `conversational`, `image-text-to-text`).
+- Comprension de imagenes y documentos: OCR y extraccion de informacion estructurada (el ejemplo oficial extrae numero, fecha y total de una factura en JSON).
+- Document understanding y procesamiento de imagenes mixtas con texto.
+- Soporte multilingue en cinco lenguas europeas: ingles, italiano, aleman, espanol y frances.
+- Despliegue compatible con servidores OpenAI-compatibles mediante `llama-server`.
+- Capacidades de razonamiento y funcion-calling: no disponibles de forma explicita en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalizacion de facturas y recibos: el modelo puede recibir la imagen de un documento y extraer campos estructurados (importes, fechas, emisores) en cualquiera de los cinco idiomas soportados, aprovechando su enfoque declarado en document understanding.
-- OCR multilingue en administracion publica europea: procesamiento de formularios y documentos oficiales en espanol, frances, aleman, italiano e ingles sin necesidad de pipelines separados por idioma.
-- Atencion al cliente con soporte de imagenes: gestion de conversaciones multi-turno donde el usuario adjunta capturas o fotos de productos o documentos, gracias a la entrada combinada imagen-texto.
-- Extraccion de datos de contratos y polizas: analisis de documentos escaneados para poblar bases de datos o sistemas de gestion documental, con la ventaja de la licencia Apache 2.0 para integracion comercial.
-- Moderacion de contenido visual con contexto textual: clasificacion de imagenes acompanadas de descripciones o preguntas en entornos multilingues.
-- Asistentes de accesibilidad: descripcion de imagenes y lectura de documentos en voz alta o en texto para usuarios, desplegable en local mediante GGUF con llama.cpp.
-- Procesamiento en el borde (edge) o en entornos sin GPU dedicada: al estar cuantizado en GGUF, puede ejecutarse en CPU o GPUs de consumo para tareas de OCR y comprension documental en oficinas o dispositivos locales.
+- Extraccion de datos de facturas y recibos: procesar imagenes de documentos financieros y devolver campos estructurados (numero, fecha, total) en JSON; el ejemplo oficial del repositorio demuestra exactamente este flujo con `llama cli --image invoice.png`.
+- Digitalizacion de archivos historicos en lenguas europeas: aplicar OCR y transcripcion sobre documentos en italiano, aleman, frances o espanol gracias al soporte multilingue del modelo.
+- Atencion al cliente multimodal en dispositivos de borde: desplegar el modelo cuantizado en Q4_0 (8,85 GB) sobre moviles con NPU (Snapdragon 8 Elite, OnePlus 13 con 16 GB) para conversaciones con imagenes adjuntas y bajo consumo (0,60 J/token).
+- Asistentes documentales en escritorio con GPU de consumo: usar `Q4_K_M` con Flash Attention en una RTX 4080 SUPER (147,4 t/s en generacion sin prefill, 126,4 t/s con 16384 tokens de KV prefill) para resumir y responder preguntas sobre documentos extensos.
+- Automatizacion de flujos empresariales con API compatible OpenAI: levantar `llama-server` en puerto 8080 y sustituir endpoints de proveedores externos en pipelines internos de captura de documentos.
+- Aplicaciones de accesibilidad: describir imagenes y leer texto en pantalla para usuarios en alguna de las cinco lenguas soportadas.
+- Analisis de formularios y contratos europeos: extraer campos y validar estructura de documentos administrativos multilingues sin salir de la UE en terminos de licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El repositorio publica mediciones de rendimiento con `llama-bench` (batch 1, prompt de 512 tokens, generacion de 128 tokens, 3 repeticiones):
+
+| Dispositivo | Modelo | Cuantizacion | PP (t/s) | TG (t/s) |
+|---|---|---|---|---|
+| Snapdragon 8 Elite (NPU) | Villanova2-2B | Q4_0 | 913 | 27,4 |
+| Snapdragon 8 Elite (NPU) | Villanova2-2B | Q8_0 | 883 | 17,6 |
+| Snapdragon 8 Elite (NPU) | Villanova2-15B-A3B | Q4_0 | 378 | 15,3 |
+| RTX 4080 SUPER (Vulkan, KV prefill 0) | Villanova2-15B-A3B | Q4_K_M | 5.647 | 147,4 |
+| RTX 4080 SUPER (Vulkan, KV prefill 4096) | Villanova2-15B-A3B | Q4_K_M | 5.672 | 146,7 |
+| RTX 4080 SUPER (Vulkan, KV prefill 16384) | Villanova2-15B-A3B | Q4_K_M | 4.912 | 126,4 |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se menciona un consumo de 0,60 J/token en NPU para el modelo de 15B (9,24 W de dispositivo a 15,3 t/s) y huellas de pesos de 1,45 GB (2B Q4_0) y 8,85 GB (15B-A3B Q4_0).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo MoE de 15B en cuantizacion de 4 bits requiere del orden de 8-10 GB de almacenamiento, y la VRAM necesaria depende del nivel de cuantizacion y de si los expertos se descargan dinamicamente; no se confirma ningun valor concreto en la informacion proporcionada.
-- GPU recomendadas: no disponibles. Por el perfil del modelo (MoE con 3B activos y formato GGUF), es plausible su ejecucion en GPUs de consumo, pero no se confirma en la documentacion disponible.
-- Cabe en GPU de consumo: no confirmado oficialmente; el formato GGUF sugiere que si es viable en configuraciones con suficiente memoria, pero se desconoce el nivel de cuantizacion minimo.
-- Opciones de despliegue: llama.cpp y Ollama son las herramientas habituales para GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia gestionados. No se detallan integraciones con vLLM o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 8,85 GB de pesos para `Q4_0`; alrededor de 9-10 GB para `Q4_K_M`; el repositorio completo ocupa 111,3 GB y contiene varias cuantizaciones.
+- Proyector multimodal adicional en F16 (tamano exacto no disponible).
+- GPU recomendadas: RTX 4080 SUPER funciona con `Q4_K_M` y Flash Attention; GPUs con >= 12 GB de VRAM son adecuadas para las cuantizaciones bajas.
+- Moviles: OnePlus 13 (16 GB, Snapdragon 8 Elite, NPU Hexagon) ejecuta `Q4_0` a 15,3 t/s; Galaxy S25 (12 GB) sirve para el 2B.
+- Despliegue: `llama cli -hf VillanovaAI/Villanova2-15B-A3B-VL-GGUF:Q8_0` o `llama-server` con las mismas opciones y `--port 8080` para API compatible OpenAI.
+- Latencia y throughput: 147,4 t/s de generacion en RTX 4080 SUPER con KV vacio, 126,4 t/s con 16384 tokens de KV prefill (Vulkan, Q4_K_M).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Villanova2-15B-A3B-VL (GGUF) | 15,5B totales / ~3B activos | No disponible | 147,4 t/s en RTX 4080 SUPER (Q4_K_M) | Apache 2.0 | HF + llama.cpp |
+| Villanova2-2B | No disponible | No disponible | 27,4 t/s en Snapdragon 8 Elite (Q4_0) | Apache 2.0 (por el proyecto) | HF |
+| Otros modelos VL europeos | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone en la informacion proporcionada de modelos comparables de terceros con datos que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo entrenado con datos web, es previsible que herede sesgos de esos datos, pero no se confirma.
-- Riesgo de alucinacion: no cuantificado; como todo modelo generativo, puede producir texto plausible pero incorrecto, especialmente en OCR de documentos de baja calidad.
-- Limitaciones de contexto: la longitud de contexto no esta disponible, lo que impide evaluar su idoneidad para documentos extensos o conversaciones largas.
-- Cobertura idiomatica limitada a cinco idiomas (en, it, de, es, fr); no se garantiza el rendimiento en otras lenguas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated y las obligaciones de atribucion.
-- Al ser una cuantizacion GGUF, puede haber una perdida de precision respecto al modelo base en tareas sensibles, especialmente en OCR de caracteres poco frecuentes.
-- No se dispone de informacion sobre el codificador visual, la resolucion de imagen soportada ni el preprocesado requerido, lo que dificulta la planificacion de produccion.
+- No hay benchmarks de calidad publicados (MMLU, OCR, MMMU, etc.), por lo que no se puede verificar su rendimiento frente a modelos de referencia.
+- El modelo GGUF es una cuantizacion del original; las cuantizaciones de baja precision podem degradar la precision en tareas de OCR y extraccion de documentos.
+- El modelo esta entrenado para cinco lenguas (en, it, de, es, fr); el rendimiento fuera de ese conjunto no esta garantizado.
+- El repositorio ocupa 111,3 GB, por lo que es necesario descargar solo el archivo de cuantizacion y el proyector deseados.
+- Riesgo de alucinacion no evaluado en la informacion disponible; las tareas de extraccion estructurada deben validarse en produccion.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas.
+- Las longitudes de contexto maximas no estan declaradas; los benchmarks muestran KV prefill de hasta 16384 tokens, pero no se confirma el limite oficial.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-VL-GGUF
+- Repositorio GGUF en Hugging Face: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-VL-GGUF
 - Modelo base: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-VL
+- Articulo arXiv 2612.35911 ("Villanova2: Building Competitive Open LLMs for Five European Languages"): https://arxiv.org/abs/2612.35911
+- llama.cpp: https://github.com/ggerganov/llama.cpp

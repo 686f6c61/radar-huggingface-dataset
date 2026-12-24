@@ -1,89 +1,72 @@
 # tanp21/zac2026-lifemate-models
 
 ## Resumen
+LifeMate es el conjunto de pesos entrenados de un agente de voz en vietnamita totalmente offline, desarrollado por el usuario tanp21 para el Zalo AI Challenge 2026 en la categoría "LifeMate — Agentic AI That Turns Your Voice Into Action". El repositorio no contiene un modelo único, sino tres componentes: cuatro adaptadores LoRA sobre Qwen/Qwen3.5-4B que se combinan en un "soup" ponderado (pesos 0,2 / 0,5 / 0,15 / 0,15) para el agente LLM, un LoRA sobre PhoWhisper-large para el primer ASR y un ajuste completo de gipformer1.5-68M-rnnt para el segundo ASR.
 
-LifeMate es un conjunto de pesos entrenados para el reto Zalo AI Challenge 2026, en la categoría LifeMate, que consiste en construir un agente de voz offline en vietnamita con un pipeline ASR → LLM con tool calling. El repositorio, publicado por el usuario tanp21, no contiene un modelo único sino los artefactos de tres componentes: cuatro adaptadores LoRA sobre el LLM base Qwen/Qwen3.5-4B, un adaptador LoRA sobre el modelo de reconocimiento de voz vinai/PhoWhisper-large y un ajuste completo del modelo ASR g-group-ai-lab/gipformer1.5-68M-rnnt exportado a ONNX para sherpa-onnx.
+El problema que resuelve es la ejecución de peticiones habladas sobre herramientas JSON-schema de aplicaciones instaladas: el audio se transcribe con dos ASR, el LLM recibe el prompt v4, la historia de audio, el contexto de usuario y las herramientas disponibles, y llama a las herramientas hasta completar la tarea, pedir información faltante (`sys.ask_missing_info`) o responder que ninguna app encaja. El sistema suma 5.815.624.007 parámetros totales (LLM de 4.205.751.296, ASR1 de 1.543.304.960 y ASR2 de 66.567.751) y opera con decodificación greedy, semilla 0 y una única GPU de 24 GB.
 
-El LLM desplegado no es ninguno de los adaptadores por separado, sino una mezcla ponderada (weighted soup, W7) de los cuatro LoRA con pesos 0.2, 0.5, 0.15 y 0.15, fusionada sobre el base en bf16. El objetivo del sistema es resolver conversaciones de voz multi-turno con invocación de herramientas en un entorno sin conexión, lo que lo hace relevante para despliegues en dispositivos o entornos con conectividad limitada y para la comunidad de habla vietnamita, escasamente cubierta por los modelos abiertos habituales.
-
-El repositorio tiene un tamaño de 1,5 GB y una licencia Apache-2.0 para los artefactos propios, aunque los modelos base conservan sus licencias originales (Apache-2.0 para Qwen3.5-4B, BSD-3-Clause para PhoWhisper-large y MIT para gipformer1.5-68M-rnnt). El proyecto está congelado en la fecha límite del Docker del reto (16 de noviembre de 2026) y no registra descargas ni interacciones en Hugging Face.
+Su relevancia radica en que obtuvo 70,22 en el leaderboard público con el soup ponderado W7, demuestra un pipeline de agentes de voz pequeño y ejecutable en una sola GPU, y publica los scripts y datos para reproducir de forma determinista el modelo fusionado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline ASR + LLM: LLM transformer (Qwen3.5-4B) con adaptadores LoRA; ASR Whisper (PhoWhisper-large) con LoRA y ASR RNNT (gipformer1.5-68M) exportado a ONNX |
-| Parametros totales | LLM base: 4B (aproximado, segun Qwen3.5-4B); ASR PhoWhisper-large: no disponible; gipformer1.5-68M: 68M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se publican en bf16 para el LLM y fp16 para Whisper; el gipformer se exporta a ONNX) |
-| Idiomas soportados | Vietnamita (vi) |
-| Licencia | Apache-2.0 (artefactos del repositorio); bases: Apache-2.0 (Qwen3.5-4B), BSD-3-Clause (PhoWhisper-large), MIT (gipformer1.5-68M) |
-| Formato de pesos | safetensors (adaptadores LoRA y LLM fusionado), ONNX (gipformer) |
+| Arquitectura | LLM transformer Qwen3.5-4B con proyecciones Gated-DeltaNet; ASR1 Whisper (PhoWhisper-large) con LoRA; ASR2 RNN-T (gipformer 1.5 68M) |
+| Parametros totales | 5.815.624.007 en el sistema completo; LLM 4.205.751.296, ASR1 1.543.304.960, ASR2 66.567.751 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens |
+| Tipos de cuantizacion | no disponible (los adaptadores y el merge se publican en bf16/fp16; ASR2 en ONNX) |
+| Idiomas soportados | vietnamita (vi) |
+| Licencia | Apache-2.0 para el repositorio; modelos base con Apache-2.0 (Qwen3.5-4B), BSD-3-Clause (PhoWhisper-large) y MIT (gipformer1.5-68M-rnnt) |
+| Formato de pesos | safetensors y PEFT (adaptadores LoRA), ONNX (gipformer), archivos de configuración JSON |
 
 ## Arquitectura y entrenamiento
+El LLM parte de Qwen/Qwen3.5-4B (revisión `851bf6e`) y se ajusta con cuatro adaptadores LoRA de rango 32 y alpha 64 sobre las proyecciones de atención, MLP y Gated-DeltaNet. Los cuatro adaptadores se entrenan desde la misma base con el mismo entrenador y se combinan en fp32 con pesos 0,2 (`e3b-full`), 0,5 (`e3b-calib3-full`), 0,15 (`e3b-dev`) y 0,15 (`e3b-calib2-tts`), se suman a la base y se convierten a bf16, generando un único modelo sin ensamblado en inferencia. Cada adaptador se entrenó con mezclas SFT de 10,4k a 12,1k conversaciones y 59 a 70 millones de tokens por mezcla, combinando muestras train del organizador (texto gold y transcripciones ASR cruzadas) con escenarios sintéticos etiquetados por código; receta bf16, 1 época, lr 1e-4, batch global 16, semilla 0 y 650–754 actualizaciones en una GPU.
 
-El sistema se compone de dos etapas. La primera es un reconocimiento automático de voz con dos alternativas: PhoWhisper-large ajustado con LoRA r32/α64 sobre todos los audios de entrenamiento (fusionado en fp16 para el despliegue) y un gipformer1.5-68M-rnnt ajustado en su totalidad y exportado a ONNX (encoder, decoder y joiner) para su uso con sherpa-onnx. La segunda etapa es un LLM Qwen3.5-4B afinado mediante cuatro adaptadores LoRA independientes (r32/α64), cada uno entrenado sobre una mezcla de datos SFT distinta: `e3b-full`, `e3b-calib3-full`, `e3b-dev` y `e3b-calib2-tts`. Los adaptadores se combinan mediante una media ponderada de pesos (soup) con coeficientes 0.2, 0.5, 0.15 y 0.15 y se fusionan sobre el base en bf16 para producir el modelo desplegado.
-
-Los datos de entrenamiento provienen del split de entrenamiento de los organizadores del ZAC 2026 LifeMate, que no se redistribuye, más datos sintéticos propios del equipo. Las mezclas SFT se alojan en un dataset separado con acceso restringido (gated) porque contienen contenido del conjunto de los organizadores. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable es la combinación de adaptadores por weight soup para integrar distintas mezclas de datos en un único modelo desplegable, junto con la exportación del ASR a ONNX para inferencia offline.
+El ASR1 es PhoWhisper-large (revisión `b9136a4`) con un LoRA r32/alpha64 sobre q, k, v, out_proj, fc1 y fc2, entrenado en fp16 durante 2 épocas con lr 2e-4, batch 8 y semilla 0 sobre todos los turnos de usuario reales del conjunto train, con objetivos en forma hablada en minúsculas. El ASR2 es un ajuste completo de gipformer1.5-68M-rnnt (AdamW 5e-5, 3 épocas, fp16, semilla 43) sobre turnos de usuario multiplicados por 3 más 27.707 clips de VieNeu-TTS (41,8 h) con peticiones densas en entidades escritas por DeepSeek, exportado a sherpa-onnx con encoder, decoder, joiner y tokens.txt.
 
 ## Capacidades
-
-- Reconocimiento automático de voz en vietnamita mediante PhoWhisper-large ajustado o gipformer1.5-68M en ONNX.
-- Generación de texto y razonamiento conversacional en vietnamita con el LLM Qwen3.5-4B ajustado.
-- Tool calling / function calling, según la etiqueta `tool-calling` del repositorio y el diseño del agente.
-- Gestión de conversaciones multi-turno dentro de un agente de voz (ASR → LLM → herramienta).
-- Ejecución offline: el pipeline completo está pensado para funcionar sin conexión, con pesos empaquetados en una imagen Docker.
-- Capacidades multilingües: limitadas al vietnamita según el campo `language` del repositorio.
-- No se documentan capacidades de visión, audio generativo ni modo de razonamiento extendido (thinking mode) en la información disponible.
+- Agente de voz en vietnamita con transcripción mediante dos ASR y re-decodificación en vivo con prompt de contexto consciente de la historia.
+- Llamada a herramientas y function calling sobre esquemas JSON de aplicaciones instaladas (`zaic_tools`).
+- Razonamiento multi-paso en bucle: ejecuta llamadas, recibe resultados y continúa hasta completar la tarea, pedir información faltante o declinar si ninguna app encaja.
+- Gestión de contexto de conversación con historial de audio y contexto de usuario en una ventana de 16.384 tokens.
+- Decodificación greedy determinista con semilla 0.
+- Ejecución totalmente offline en una GPU de 24 GB.
+- No se documentan capacidades de visión, audio generativo ni otros idiomas distintos del vietnamita.
 
 ## Casos de uso
-
-- Asistente de voz doméstico offline: el pipeline ASR → LLM permite mantener conversaciones por voz en vietnamita sin conexión a internet, adecuado para dispositivos con recursos limitados gracias al ASR gipformer de 68M en ONNX.
-- Atención al cliente en vietnamita con invocación de herramientas: el LLM ajustado puede emitir llamadas a funciones (por ejemplo, consultar un pedido o agendar una cita) dentro de un flujo conversacional multi-turno.
-- Automatización de tareas mediante agentes de voz: integración del tool calling con sistemas locales para ejecutar acciones paso a paso a partir de instrucciones habladas.
-- Transcripción y post-procesado de audio en vietnamita: uso de PhoWhisper-large ajustado para convertir audio en texto y del LLM para resumir, clasificar o extraer entidades.
-- Evaluación e investigación en ASR de vietnamita: los adaptadores LoRA y el modelo gipformer exportado sirven como punto de partida para experimentos de ajuste fino en este idioma.
-- Reproducción de pipelines de competición: los scripts de fusión de LoRA y de exportación a ONNX documentados permiten reconstruir el sistema desplegado y adaptarlo a otros dominios.
-- Despliegue en entornos con privacidad estricta: al ejecutarse de forma local, los datos de voz no salen del dispositivo, lo que encaja en contextos sanitarios o industriales.
+- Asistente de voz para aplicaciones móviles: el pipeline transcribe una petición hablada con PhoWhisper y gipformer, construye el prompt con el historial y el contexto de usuario, y el LLM encadena llamadas a herramientas de la app hasta resolver la tarea en una ventana de 16.384 tokens.
+- Automatización de tareas domésticas mediante comandos de voz: un usuario pide acciones sobre apps instaladas (listas, recordatorios, ajustes) y el agente selecciona la herramienta correcta a partir de los esquemas disponibles o solicita el dato que falta con `sys.ask_missing_info`.
+- Atención al cliente en vietnamita con contexto conversacional: el prompt v4 y la historia de audio permiten mantener diálogos multi-turno; cuando la búsqueda de una app no aplica, el modelo responde sin llamada.
+- Evaluación de agentes en competiciones y benchmarks de tool calling: al publicar el leaderboard 70,22 y las mezclas SFT, sirve como referencia reproducible frente a otros sistemas del Zalo AI Challenge 2026.
+- Despliegue en dispositivos o entornos sin conectividad: todo el sistema corre offline en una GPU de 24 GB y los pesos de los ASR se exportan a ONNX para sherpa-onnx, lo que facilita entornos con requisitos estrictos de privacidad.
+- Ingeniería de ASR ajustado a dominio: los LoRA de PhoWhisper y el gipformer ajustado permiten reutilizar los adaptadores para tareas de reconocimiento en vietnamita con vocabulario específico de aplicaciones.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de evaluación es la puntuación de 70,22 en el leaderboard público del Zalo AI Challenge 2026 con el soup ponderado W7.
 
 ## Requisitos de hardware
-
-- VRAM estimada para el LLM: el base Qwen3.5-4B en bf16 requiere aproximadamente 8 GB de VRAM solo para los pesos, más memoria para el contexto y el runtime; en cuantización de 4 bits podría situarse en torno a 3-4 GB, aunque no se documentan cuantizaciones publicadas.
-- ASR PhoWhisper-large: el tamaño del modelo base no está disponible en la información proporcionada; el repositorio completo ocupa 1,5 GB, lo que sugiere que los pesos del ASR y los adaptadores están incluidos en ese tamaño.
-- ASR gipformer1.5-68M: 68M parámetros en ONNX, apto para CPU y dispositivos de borde.
-- GPU recomendadas: no especificadas. Por tamaño, el LLM de 4B encaja en GPUs consumer con 12-16 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) para mayor throughput.
-- Opciones de despliegue: los scripts del repositorio emplean `merge_lora.py` y `merge_whisper_lora.py`; el gipformer se despliega con sherpa-onnx. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- Inferencia documentada en una única GPU de 24 GB para el pipeline completo (LLM 4,21B, ASR1 1,54B y ASR2 66,8M).
+- El repositorio ocupa 6,7 GB y los pesos se publican en bf16 (LLM) y fp16 (ASR1), además del ASR2 en ONNX.
+- GPU recomendadas: no se especifican modelos concretos; por tamaño y formato, una A100, H100, L40S o RTX 4090 de 24 GB son compatibles con los pesos en bf16/fp16; no se proporcionan cifras de latencia ni throughput.
+- Opciones de despliegue: scripts de fusión (`merge_lora.py`, `stream_soup.py`, `merge_whisper_lora.py`) desde la imagen Docker del autor y sherpa-onnx para el gipformer; los adaptadores LoRA requieren PEFT.
+- No se documenta compatibilidad con llama.cpp u Ollama ni cuantizaciones GGUF.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LifeMate (este repositorio) | LLM 4B + ASR 68M/large | No disponible | Vietnamita | Apache-2.0 (artefactos) | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Multilingüe | Apache-2.0 | Hugging Face |
-| vinai/PhoWhisper-large (base ASR) | No disponible | No disponible | Vietnamita | BSD-3-Clause | Hugging Face |
-| g-group-ai-lab/gipformer1.5-68M-rnnt (base ASR) | 68M | No disponible | Vietnamita | MIT | Hugging Face |
-
-La comparativa se limita a los modelos base declarados, ya que no se dispone de datos de rendimiento ni de alternativas equivalentes de agente de voz offline en vietnamita en la información proporcionada.
+No se han identificado alternativas comparables en la información disponible; el modelo es un conjunto específico de adaptadores y ajustes para un agente de voz vietnamita en un desafío concreto, sin datos públicos de otros sistemas comparables.
 
 ## Limitaciones y advertencias
-
-- El repositorio contiene pesos entrenados, no un modelo autónomo listo para usar: requiere fusionar los adaptadores LoRA con los modelos base siguiendo los scripts documentados.
-- El sistema está especializado exclusivamente en vietnamita; no se garantiza un comportamiento correcto en otros idiomas.
-- No se han publicado métricas de evaluación, benchmarks ni tasas de alucinación, por lo que el rendimiento real en producción es desconocido.
-- Los datos de entrenamiento de los organizadores no se redistribuyen y las mezclas SFT están en un dataset con acceso restringido, lo que dificulta la reproducibilidad completa del entrenamiento.
-- Las licencias de los modelos base imponen condiciones adicionales: BSD-3-Clause para PhoWhisper-large y MIT para gipformer1.5-68M; deben respetarse sus avisos de copyright al redistribuir.
-- El proyecto está congelado en la fecha límite del reto y no muestra mantenimiento posterior (0 descargas, 0 likes), lo que supone un riesgo para su uso en producción a largo plazo.
-- No se documentan sesgos conocidos, límites de contexto ni cuantizaciones oficiales; cualquier uso comercial debe validarse contra los términos de la competición Zalo AI Challenge 2026.
+- El rendimiento solo está documentado en vietnamita, con un conjunto de evaluaciones limitado al leaderboard del desafío.
+- No se publican benchmarks independientes ni métricas de alucinación; el riesgo de alucinación en tool calling no está evaluado.
+- Los adaptadores y scripts de fusión proceden de una solución de competición cerrada el 2026-11-16; los cuatro adaptadores comparten base y entrenador, y solo deben combinarse con los pesos W7 indicados.
+- El repositorio mezcla licencias: Apache-2.0 en el propio repositorio, BSD-3-Clause en PhoWhisper-large y MIT en gipformer1.5-68M-rnnt; cualquier uso comercial debe respetar la licencia de cada componente base.
+- Los pesos requieren primero la descarga de las bases Qwen3.5-4B, PhoWhisper-large y gipformer1.5-68M-rnnt en las revisiones citadas para reproducir el sistema.
+- No hay información sobre cuantizaciones, despliegue en CPU ni rendimiento en otros GPU distintos de la configuración de 24 GB indicada.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/tanp21/zac2026-lifemate-models
-- Modelo base del LLM: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base ASR Whisper: https://huggingface.co/vinai/PhoWhisper-large
-- Modelo base ASR RNNT: https://huggingface.co/g-group-ai-lab/gipformer1.5-68M-rnnt
+- Repositorio del modelo: https://huggingface.co/tanp21/zac2026-lifemate-models
+- Modelo base LLM: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base ASR1: https://huggingface.co/vinai/PhoWhisper-large
+- Modelo base ASR2: https://huggingface.co/g-group-ai-lab/gipformer1.5-68M-rnnt
+- Conjunto de datos de mezclas SFT: https://huggingface.co/datasets/tanp21/zac2026-lifemate-sft
+- Datos de ASR sintéticos: https://huggingface.co/datasets/tanp21/zac2026-lifemate-asr-synth

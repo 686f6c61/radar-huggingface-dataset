@@ -2,87 +2,86 @@
 
 ## Resumen
 
-`mlboydaisuke/granite-4.2-3b-MLX-w8` es una cuantizacion en 8 bits del modelo IBM `granite-4.2-3b`, empaquetada en formato MLX para su ejecucion en Apple Silicon mediante `mlx-lm`. El autor, `mlboydaisuke`, la publica como artefacto de referencia para el proyecto `edge-llm-bench`, que compara runtimes solo cuando cada runtime almacena los grupos de pesos al mismo numero de bits. Por tanto, esta variante esta disenada para igualar en precision a las versiones `granite-4.2-3b_int8.litertlm` (litert-community) y `granite-4.2-3b-Q8_0.gguf` (ibm-granite), permitiendo comparaciones justas entre MLX, LiteRT y llama.cpp.
+`mlboydaisuke/granite-4.2-3b-MLX-w8` es una cuantizacion de 8 bits en formato MLX del modelo `ibm-granite/granite-4.2-3b` de IBM. El autor, mlboydaisuke, la genera para poder comparar runtimes sobre el mismo modelo en el benchmark [edge-llm-bench](https://github.com/john-rocky/edge-llm-bench), con la condicion de que cada runtime almacene cada grupo de pesos al mismo numero de bits. No es un modelo entrenado desde cero: es un artefacto derivado del checkpoint original de IBM.
 
-El modelo base es un transformer de 3.000 millones de parametros orientado a generacion de texto y conversacion, con soporte de modo "thinking" configurable mediante plantilla de chat. La cuantizacion aplica 8 bits con `group_size=32` a todas las capas lineales, embeddings y cabeza de salida, mientras que los tensores pequenos (81, como normas) se conservan en bfloat16. El repositorio ocupa 4,1 GB y se distribuye bajo licencia Apache 2.0.
+La ficha se centra en el artefacto publicado en Hugging Face. La arquitectura interna, el dataset de entrenamiento y las capacidades heredan del modelo base `ibm-granite/granite-4.2-3b`, pero la model card del repositorio cuantizado no los detalla. El repositorio ocupa 4,1 GB y se ejecuta con `mlx-lm` en Apple silicon (probado con `mlx-lm 0.32.2` en un Apple M4 Max). La licencia declarada es Apache 2.0.
 
-Su relevancia es acotada pero practica: no es un modelo nuevo, sino un empaquetado reproducible de un modelo existente para inferencia local en macOS con Apple Silicon, pensado para evaluacion comparativa de runtimes en el borde.
+La relevancia practica es acotada pero concreta: es una version de 8 bits por capa (grupo de 32) que iguala los anchos de cuantizacion de `granite-4.2-3b_int8.litertlm` y de `granite-4.2-3b-Q8_0.gguf`, lo que permite hacer comparativas de latencia y throughput entre MLX, LiteRT y llama.cpp sin sesgo por precision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base `ibm-granite/granite-4.2-3b`) |
-| Parametros totales | 3B (segun el identificador del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible en la model card del cuantizado (hereda la del modelo base `ibm-granite/granite-4.2-3b`) |
+| Parametros totales | no verificado (el recuento del repositorio esta sin verificar; el nombre indica 3B pero no se debe inferir tamano de pesos a partir de el) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits afina, `group_size=32` en capas lineales, embeddings y cabeza de salida; bfloat16 en tensores pequenos (81, p. ej. normas) |
+| Tipos de cuantizacion | 8 bits (cuantizacion afin, `q_bits=8`, `group_size=32`); capas lineales del cuerpo, token embedding y output head a 8 bits; 81 tensores pequenos como las normas en bfloat16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (formato MLX, libreria `mlx`) |
 
+Datos adicionales del repositorio: tamano 4,1 GB, creado el 20-12-2026, actualizado el 23-12-2026, 44 descargas, 0 likes, pipeline `text-generation`, revision del checkpoint base `4e9c275e232f10211ec88644d106a1f6a1b60e06`.
+
 ## Arquitectura y entrenamiento
 
-El modelo base `ibm-granite/granite-4.2-3b` es un transformer de 3.000 millones de parametros para generacion de texto y conversacion. Esta ficha no dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base; esos datos no se han proporcionado.
+La model card no describe la arquitectura del modelo base ni su proceso de entrenamiento. Lo unico verificable es el procedimiento de conversion: se descarga `ibm-granite/granite-4.2-3b` en la revision `4e9c275e232f10211ec88644d106a1f6a1b60e06` con `snapshot_download` y se pasa a `mlx_lm.convert` con `quantize=True`, `q_bits=8` y `q_group_size=32`. El predicado de cuantizacion solo aplica a los modulos que exponen `to_quantized`, por lo que las capas lineales, el embedding de tokens y la cabeza de salida quedan a 8 bits, mientras que 81 tensores pequenos (normas, entre otros) se mantienen en bfloat16.
 
-La innovacion de esta variante es puramente de cuantizacion y empaquetado: se genero a partir de la revision `4e9c275e232f10211ec88644d106a1f6a1b60e06` del modelo base con `mlx-lm 0.32.2` mediante cuantizacion afina (`convert(..., quantize=True, q_bits=8, q_group_size=32)`), aplicando un predicado que cuantiza todo modulo con metodo `to_quantized`. El resultado iguala los anchos de cuantizacion de las variantes INT8 de LiteRT y Q8_0 de GGUF, lo que habilita comparaciones de rendimiento entre runtimes sin sesgo por precision. El autor indica que fue probado con `mlx-lm 0.32.2` en un Apple M4 Max.
+No hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones tecnicas del modelo base. La model card si menciona una opcion de plantilla de chat con `enable_thinking` desactivada por defecto en el ejemplo de ejecucion, lo que implica que el modelo base admite un modo de razonamiento configurable; el cuantizado no altera esa capacidad.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Modo "thinking" configurable mediante la plantilla de chat (`enable_thinking`), segun el ejemplo de uso del autor.
-- Ejecucion local en Apple Silicon mediante `mlx-lm`.
-- Capacidades de codigo, matematicas, tool calling o agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no declarados en el repositorio).
-- Vision o audio: no disponible.
+- Generacion de texto en modo conversacional, segun los tags y el pipeline `text-generation`.
+- Modo de razonamiento configurable: el ejemplo oficial usa `--chat-template-config '{"enable_thinking": false}'`, lo que indica la existencia de un parametro de plantilla de chat para activar o desactivar el razonamiento del modelo base.
+- Cualquier otra capacidad (codigo, matematicas, tool calling, agentes, vision, audio, multilingue) no esta documentada en el repositorio cuantizado; deben consultarse en la model card de `ibm-granite/granite-4.2-3b`.
 
 ## Casos de uso
 
-- Evaluacion comparativa de runtimes en el borde: el proposito declarado es servir como referencia en `edge-llm-bench`, comparando MLX frente a LiteRT y llama.cpp con la misma precision de 8 bits por grupo de pesos.
-- Inferencia local en macOS: ejecutar un modelo de 3B en un Mac con Apple Silicon sin GPU dedicada, usando `mlx-lm` y la ventana de contexto que soporte el modelo base.
-- Prototipado de asistentes conversacionales en escritorio: el tag `conversational` y el modo thinking permiten probar flujos de chat con razonamiento opcional antes de desplegar en produccion.
-- Validacion de cuantizacion: comparar la salida de esta variante w8 con la INT8 de LiteRT y la Q8_0 de GGUF para detectar divergencias introducidas por el runtime.
-- Generacion de texto offline en entornos sin conexion: al ser un artefacto local de 4,1 GB, puede usarse en equipos aislados para tareas de redaccion o resumen.
-- Banco de pruebas de latencia y throughput en hardware Apple: medir tokens por segundo de `mlx-lm` en M4 Max y extrapolar a otros chips de la gama M.
+- Benchmarking de runtimes en Apple silicon: el proposito declarado del artefacto es alimentar `edge-llm-bench`, comparando MLX con LiteRT y llama.cpp usando el mismo numero de bits por grupo de pesos. Se usa ejecutando el modelo con `mlx-lm` y registrando latencia y throughput por runtime.
+- Prototipado local en Mac: permite probar el comportamiento de Granite 4.2 3B en un Apple M4 Max sin GPU dedicada, usando `mlx_lm.generate` con prompts y `max_tokens` acotados.
+- Validacion de plantillas de chat: el parametro `enable_thinking` permite comparar respuestas con y sin razonamiento explicito, util para detectar si el cuantizado degrada el modo de razonamiento respecto al modelo original.
+- Aplicaciones de escritorio y CLI con inferencia local: el modelo se integra en herramientas tipo asistente de terminal o editor local que corren en Apple silicon, con el requisito de instalar `mlx-lm==0.32.2` y un prompt de chat adecuado.
+- Servicios de generacion de texto de bajo trafico: con 4,1 GB de repositorio y ejecucion en memoria unificada, es viable para demos y entornos de desarrollo, aunque no se documentan cifras de throughput.
+- Reproduccion de evaluaciones de cuantizacion: su configuracion identica en bits a `granite-4.2-3b_int8.litertlm` y a `granite-4.2-3b-Q8_0.gguf` permite aislar diferencias de calidad o rendimiento atribuibles al runtime y no a la precision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `benchmark`, pero no aporta cifras de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible. El tag `benchmark` del repositorio se refiere al uso del modelo en el benchmark `edge-llm-bench`, no a resultados de evaluacion publicados.
 
 ## Requisitos de hardware
 
-- VRAM/tamano en disco: el repositorio ocupa 4,1 GB, coherente con un modelo de 3B en 8 bits mas tensores en bfloat16.
-- Memoria unificada: al ser MLX, requiere un Mac con Apple Silicon; el autor lo probo en un Apple M4 Max.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica, el formato MLX esta orientado a Apple Silicon.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente para 4,1 GB de pesos mas overhead de inferencia.
-- Opciones de despliegue: `mlx-lm` (version probada 0.32.2). No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI, que usan otros formatos.
-- Latencia y throughput: no disponible.
+- VRAM/memoria: el repositorio pesa 4,1 GB; no hay mediciones publicadas de memoria en ejecucion por parte del autor. En Apple silicon se usa memoria unificada.
+- GPU recomendadas: Apple silicon con soporte de mlx-lm; el autor ha probado en un Apple M4 Max con `mlx-lm 0.32.2`.
+- Consumer GPU: el formato es MLX y esta orientado a Apple silicon; en GPUs NVIDIA o AMD no se ha documentado soporte para esta carpeta. El tamaño de 4,1 GB lo situa en el rango de GPUs de consumo, pero la ejecucion con MLX no esta documentada fuera de Apple.
+- Despliegue: `mlx-lm` (version probada 0.32.2). No se documentan opciones para vLLM, llama.cpp, Ollama o TGI con este artefacto concreto.
+- Latencia y throughput: no disponibles. El objetivo del artefacto es precisamente medirlos en `edge-llm-bench`, pero los resultados no figuran en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Runtime |
+| Modelo | Formato | Precision | Tamano del repo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `mlboydaisuke/granite-4.2-3b-MLX-w8` | 3B | 8 bits, group_size 32 | no disponible | Apache 2.0 | MLX |
-| `litert-community/granite-4.2-3b` (`_int8.litertlm`) | 3B | 8 bits | no disponible | no disponible | LiteRT |
-| `ibm-granite/granite-4.2-3b-GGUF` (`Q8_0`) | 3B | 8 bits | no disponible | Apache 2.0 | llama.cpp |
-| `ibm-granite/granite-4.2-3b` (original) | 3B | bfloat16/16 bits | no disponible | Apache 2.0 | multiple |
+| `mlboydaisuke/granite-4.2-3b-MLX-w8` | MLX safetensors | 8 bits, grupo 32 (normas en bf16) | 4,1 GB | Apache 2.0 | Hugging Face, ejecucion con mlx-lm |
+| `litert-community/granite-4.2-3b` (`granite-4.2-3b_int8.litertlm`) | `.litertlm` | 8 bits (mismos anchos por grupo) | no disponible | no disponible | Hugging Face |
+| `ibm-granite/granite-4.2-3b-GGUF` (`granite-4.2-3b-Q8_0.gguf`) | GGUF | 8 bits (mismos anchos por grupo) | no disponible | no disponible | Hugging Face |
+| `ibm-granite/granite-4.2-3b` | safetensors | original, sin cuantizar | no disponible | Apache 2.0 segun su README | Hugging Face |
 
-Las tres variantes cuantizadas comparten anchos de bits por grupo de pesos, por lo que son directamente comparables en rendimiento. La diferencia entre ellas es el runtime y el ecosistema de hardware objetivo.
+La comparacion en rendimiento no esta disponible, porque el benchmark que motivan estos tres artefactos no publica resultados en la informacion accesible.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion de terceros, no oficial de IBM; el autor declara que el folder difiere del modelo fuente solo en la cuantizacion.
-- La model card del autor senala que el repositorio fuente no tenia archivo de licencia, aunque su README afirma "Apache 2.0 Licensed"; el autor incluye el texto estandar de Apache 2.0. Conviene verificar la licencia del modelo base antes de uso comercial.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- No hay datos de idiomas soportados, contexto, sesgos ni tasas de alucinacion en la informacion disponible.
-- Dependencia estricta de `mlx-lm` (probado con 0.32.2) y de hardware Apple Silicon; no es portable a CUDA sin reconversion.
-- El modo thinking requiere configuracion explicita de la plantilla de chat (`enable_thinking`), segun el ejemplo del autor.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
+- El repositorio solo documenta la conversion; no aporta evaluacion de calidad del cuantizado frente al modelo original en bfloat16. Conviene validar tareas concretas antes de produccion.
+- El recuento de parametros del repositorio esta sin verificar; no debe usarse el numero del nombre (`3b`) para calcular memoria o inferir tamano de pesos de forma fiable.
+- El registro de licencia de Hugging Face indica `apache-2.0`, pero la propia model card advierte que el repositorio de origen no tenia archivo de licencia en la revision `4e9c275e232f10211ec88644d106a1f6a1b60e06`; la declaracion de Apache 2.0 proviene del texto del README de origen. Conviene revisar la licencia del modelo base antes de uso comercial.
+- Uso limitado a entornos Apple con `mlx-lm`: es la unica libreria y plataforma documentadas; no hay instrucciones para CUDA, servidores x86 con GPU ni para despliegues con vLLM o TGI.
+- No se documentan idiomas soportados, ni sesgos, ni riesgo de alucinacion, ni limites de contexto. La ficha no puede cuantificarlos.
+- No hay tests de estabilidad ni de degradacion por cuantizacion en el modo de razonamiento (`enable_thinking`).
+- Repositorio de terceros con 44 descargas y 0 likes: bajisimo respaldo comunitario. Para un caso de uso serio es preferible partir del modelo base oficial de IBM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/granite-4.2-3b-MLX-w8
+- Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/granite-4.2-3b-MLX-w8
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-3b
-- Variante GGUF oficial: https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF
+- Modelo base en GGUF: https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF
 - Variante LiteRT: https://huggingface.co/litert-community/granite-4.2-3b
-- Proyecto de benchmark: https://github.com/john-rocky/edge-llm-bench
+- Benchmark edge-llm-bench: https://github.com/john-rocky/edge-llm-bench
+- Licencia en el repositorio: https://huggingface.co/mlboydaisuke/granite-4.2-3b-MLX-w8/blob/main/LICENSE

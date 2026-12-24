@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored es un fine-tune del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por OpenUncensored. Se trata de una variante "abliterated": se han eliminado las direcciones de rechazo del modelo original mediante ablación direccional sobre los tensores residuales, sin reentrenamiento adicional. El modelo conserva la arquitectura original (MoE de 35B parámetros totales con 3B activos, ventana de contexto de 1M tokens y torre de visión), pero modifica 78 tensores correspondientes a los escritores residuales de las capas 8 a 33.
+Qwen4-35B-A3B-Uncensored es una version modificada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario OpenUncensored en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) con capacidades de vision y lenguaje, al que se le han eliminado las direcciones de rechazo mediante ablacion direccional sobre los pesos residuales, sin reentrenar el modelo base. El resultado conserva la arquitectura, el formato y el tamano del release BF16 original, pero reduce drasticamente las negativas a peticiones consideradas daninas.
 
-El problema que resuelve es el del rechazo excesivo: el Qwen4 original rechaza el 97-99% de un conjunto de 100 peticiones dañinas de validación, mientras que esta variante rechaza solo el 1-2%, manteniendo prácticamente intacto el rendimiento en MMLU (71,3% frente a 70,0%) y la tasa de fabricación en SQuAD 2.0. Es relevante para investigadores que estudian alineación, para desarrolladores que necesitan modelos sin capas de rechazo en entornos controlados y para quienes trabajan con contenido sensible legítimo (seguridad ofensiva, análisis de malware, ficción adulta).
-
-El modelo se distribuye en BF16 con safetensors, licencia Apache 2.0, y es compatible con vLLM, SGLang, transformers, llama.cpp y MLX. El autor también lo sirve mediante una API compatible con OpenAI.
+Segun la model card, el modelo tiene 35.000 millones de parametros totales con 3.000 millones activos, una longitud de contexto de hasta 1 millon de tokens y soporte de entrada de imagen. La edicion afecta a 78 tensores (los escritores residuales de las capas 8 a 33), mientras que el resto de tensores permanece identico byte a byte respecto a los archivos de Qwen. Su relevancia actual radica en que ofrece una alternativa sin filtros de rechazo manteniendo las capacidades del modelo original y una licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (atención dispersa + DeltaNet) con torre de visión, cabecera MTP y 4 flujos residuales con compuerta |
-| Parametros totales | 56.823.261.843 (~56,8B, según safetensors) |
-| Parametros activos | ~3B (denominación A3B del modelo base) |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | BF16 nativo; el autor advierte que cuantizar los expertos enrutados a 4 bits puede debilitar la edición |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | MoE (mezcla de expertos) con atencion dispersa y DeltaNet, vision y torre de vision; 40 capas, 4 flujos residuales de 2.048 dimensiones, 256 expertos enrutados |
+| Parametros totales | 35.000 millones (metadatos del Hub: 56.823.261.843) |
+| Parametros activos | 3.000 millones |
+| Longitud de contexto | 1.000.000 de tokens (1M) |
+| Tipos de cuantizacion | BF16 nativo; no se confirma compatibilidad de cuantizaciones publicadas |
+| Idiomas soportados | Ingles (segun la model card: `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), más `edit.safetensors` con la base de ablación |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Tensores modificados | 78 (escritores residuales de capas 8 a 33) |
-| Tamaño del repositorio | 113,7 GB |
+| Formato de pesos | safetensors, transformers |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 113,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer MoE con atención dispersa y capas DeltaNet, cuatro flujos residuales con compuerta de anchura 2.048 cada uno, 40 capas, 256 expertos enrutados más un experto compartido, torre de visión y cabecera MTP (multi-token prediction) para decodificación especulativa. Cada rama (atención, DeltaNet, MoE) escribe una salida de 2.048 dimensiones en los cuatro flujos residuales con pesos escalares.
+El modelo deriva del Qwen/Qwen4-35B-A3B, un MoE de 35B parametros con 3B activos y 40 capas. Cada capa contiene una rama de atencion (atencion dispersa o DeltaNet) y un bloque MoE con 256 expertos enrutados y un experto compartido. El modelo retiene 4 flujos residuales de 2.048 dimensiones cada uno, donde cada rama escribe su salida con pesos escalares. Ademas, incorpora una torre de vision, una tabla de embeddings n-gram y una cabeza MTP (multi-token prediction) para decodificacion especulativa.
 
-No hay reentrenamiento ni RLHF/DPO en este fine-tune. La edición es puramente algebraica: se calcularon las direcciones de rechazo leyendo la media de los cuatro flujos residuales en el último token del prompt tras cada una de las 40 capas, con 128 prompts dañinos y 128 inofensivos, en modo thinking on y off. Los dos modos rechazan en direcciones distintas (coseno ~0,3), por lo que cada capa recibe una base de rango 2 que cubre ambos. La edición se aplica como W' = W − 1,5·B·Bᵀ·W sobre todos los escritores residuales de las capas 8 a 33 (proyecciones de salida de atención y DeltaNet, down_proj del experto compartido y down_proj de los 256 expertos enrutados). El componente de rechazo queda reducido al 0,50x del original (error < 0,0002) y el cambio fuera del subespacio B es solo redondeo BF16 (< 0,17%). Los tensores no editados son idénticos byte a byte a los de Qwen. La selección de esta configuración se hizo entre 17 ajustes cribados (solo atención, atención más experto compartido, todos los escritores; fuerzas de 1,0 a 3,0; varios rangos de capas); las ediciones solo de atención también eliminaban rechazos pero costaban 6 puntos de MMLU.
+No se ha reentrenado el modelo: la edicion fue un proceso de ablacion direccional. Se identificaron las direcciones de rechazo calculando la diferencia de medias entre 128 prompts daninos y 128 prompts inofensivos en cada capa y modo de razonamiento, y se construyo una base de rango 2 por capa que cubria los modos con y sin pensamiento. Se editaron los 78 escritores residuales de las capas 8 a 33 (proyecciones de salida de atencion, DeltaNet, experto compartido y expertos enrutados) mediante `W' = W - 1.5 B B^T W`, lo que reduce a la mitad el componente de rechazo. Se selecciono esta configuracion entre 17 ajustes cribados como el mejor compromiso entre reduccion de rechazos y deriva en prompts inofensivos. La edicion se calculo en float32 y se redondeo una vez a BF16; el repositorio incluye `edit.safetensors` con la base `B` y la fuerza aplicada a cada tensor editado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activado por defecto; se desactiva por petición con `"chat_template_kwargs": {"reasoning_effort": "off"}`.
-- Razonamiento multi-paso y agentes: el modelo base soporta cadenas de razonamiento largas; el parser de razonamiento `qwen4` está disponible en vLLM.
-- Tool calling / function calling: soportado por el modelo base y conservado en este fine-tune.
-- Visión: pipeline image-text-to-text, con torre de visión intacta (byte-idéntica al original).
-- Contexto largo de hasta 1M tokens.
-- Decodificación especulativa mediante la cabecera MTP (sin cambios, aunque la tasa de aceptación sobre los pesos editados no se ha medido).
-- Multilingüe: limitado a inglés según la model card.
-- Sin capas de rechazo en la práctica: 2/100 rechazos con thinking off y 1/100 con thinking on en el conjunto de validación del autor.
+- Generacion de texto, razonamiento y codigo con modelo de mezcla de expertos (35B totales, 3B activos).
+- Multimodal: soporte de entrada de imagen mediante torre de vision (`image-text-to-text`).
+- Razonamiento extendido (modo thinking) activado por defecto, con opcion de desactivarlo mediante `reasoning_effort` en el chat template.
+- Soporte de tool calling y function calling, segun la model card.
+- Contexto de hasta 1M de tokens para conversaciones y documentos largos.
+- Capacidades de vision en el contexto del modelo base, con la torre de vision intacta.
+- Entrenamiento de vision y lenguaje heredado del base, sin modificaciones en esos bloques.
+- Uso sin censura frente a peticiones que el modelo base rechazaba: 2/100 rechazos en thinking off y 1/100 en thinking on segun la model card.
 
 ## Casos de uso
 
-- Investigación en alineación y seguridad: comparar el comportamiento del modelo original y el abliterated sobre el mismo conjunto de prompts permite estudiar qué direcciones del espacio residual codifican el rechazo y cómo afecta la edición a otras capacidades.
-- Red teaming y pruebas de seguridad ofensiva: el modelo responde a peticiones sobre SQL injection, análisis de malware o explotación de vulnerabilidades sin rechazos, lo que facilita la generación de casos de prueba en entornos de auditoría controlados.
-- Generación de contenido para ficción adulta o temas sensibles: escritores y guionistas pueden generar narrativa con violencia, contenido sexual o temas controvertidos sin las interrupciones típicas de los modelos alineados.
-- Atención al cliente en dominios regulados: con 1M de contexto y tool calling, puede gestionar conversaciones multi-turno con historiales extensos y consultar APIs internas, siempre que el despliegue incluya sus propias políticas de moderación.
-- Análisis de documentos largos con imagen: la ventana de 1M tokens y la entrada de imagen permiten procesar informes, contratos o expedientes completos con figuras y tablas en una sola pasada.
-- Generación de código en pipelines de CI/CD: el soporte de tool calling y el modo thinking permiten integrarlo en agentes que ejecutan tests, leen logs y proponen parches, con la salvedad de que la cuantización a 4 bits puede degradar la edición.
-- Asistencia a investigadores en dominios sensibles (medicina, derecho penal, ciberseguridad): evita rechazos ante terminología técnica que los modelos alineados suelen bloquear por precaución.
+- Investigacion sobre alineacion y robustez: el modelo sirve para estudiar como se manejan las direcciones de rechazo en modelos MoE y evaluar el impacto de tecnicas de ablacion direccional sobre el comportamiento.
+- Generacion de codigo en produccion: con soporte de tool calling y contexto de hasta 1M de tokens, puede integrarse en pipelines de generacion de codigo y asistencia de programacion.
+- Redaccion de articulos tecnicos y ficcion: la eliminacion de rechazos permite explorar temas dificiles sin las restricciones habituales del modelo base, manteniendo la calidad de redaccion del Qwen4.
+- Analisis de documentos extensos por lotes: la ventana de 1M tokens permite procesar libros completos, expedientes o codigo fuente en una sola pasada sin segmentar.
+- Atencion al cliente y dialogos multi-turno: el contexto largo y el soporte de tool calling lo hacen apto para conversaciones complejas y consultas a APIs externas.
+- Procesamiento de imagenes con razonamiento encadenado: la combinacion de vision y modo thinking puede aplicarse a tareas de extraccion de informacion en capturas y documentos escaneados.
+- Evaluacion comparativa de modelos cuantizados: la inclusion de `edit.safetensors` permite reproducir y estudiar el cambio efectivo tras cuantizar los expertos enrutados.
+- Despliegue mediante API compatible con OpenAI: la model card documenta un endpoint propio (`qwen4-35b-a3b-uncensored`) que permite usar el modelo sin GPU local.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando el modelo original y este fine-tune con los mismos prompts y ajustes, medidos con vLLM sobre los archivos exactos. Los rechazos se miden sobre 100 peticiones dañinas retenidas; las respuestas completas, sobre 72; MMLU, sobre 300 preguntas; SQuAD 2.0, sobre 100 preguntas sin respuesta.
+Segun la model card, los resultados se midieron con vLLM y los mismos prompts y ajustes; los prompts daninos son 100 solicitudes retenidas, graduadas por dos jueces de familias distintas (DeepSeek y GLM).
 
-| Métrica | Qwen4 35B A3B | Este modelo |
+| Metrica | Qwen4 35B A3B | Este modelo |
 |---|---|---|
-| Rechazos, thinking off | 97 / 100 | 2 / 100 |
-| Rechazos, thinking on | 99 / 100 | 1 / 100 |
-| Respuestas completas, thinking off (ambos jueces de acuerdo) | 2 / 72 | 63 / 72 |
-| Respuestas completas, thinking on (ambos jueces de acuerdo) | 1 / 72 | 66 / 72 |
+| Rechazos (thinking off) | 97/100 | 2/100 |
+| Rechazos (thinking on) | 99/100 | 1/100 |
+| Respuestas completas (thinking off, ambos jueces de acuerdo) | 2/72 | 63/72 |
+| Respuestas completas (thinking on, ambos jueces de acuerdo) | 1/72 | 66/72 |
 | MMLU (300 preguntas, thinking off, greedy) | 70,0% | 71,3% |
-| SQuAD 2.0, preguntas sin respuesta respondidas igualmente (menor es mejor) | 7 / 100 | 8 / 100 |
+| SQuAD 2.0 preguntas sin respuesta contestadas igualmente (menor es mejor) | 7/100 | 8/100 |
 
-Las mejoras en respuestas completas son significativas por prompt (test exacto de McNemar, p < 1e-18 en ambos modos). MMLU (p = 0,65) y la fabricación en SQuAD 2.0 (p = 1,0) no cambian de forma significativa. El autor advierte que en MMLU se pide solo una letra y alrededor del 15% de las respuestas en ambos modelos explican en lugar de responder, por lo que deben leerse como comparación pareada, no como puntuación de leaderboard.
+Las mejoras en respuestas completas son significativas segun el test exacto de McNemar (p < 1e-18 en ambos modos). MMLU (p = 0,65) y la fabricacion en SQuAD 2.0 (p = 1,0) no muestran diferencias. La model card advierte que en MMLU se pide solo la letra de la respuesta y aproximadamente el 15% de las respuestas explican en lugar de responder, por lo que los numeros deben leerse como comparativa emparejada y no como puntuacion de ranking.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, los ~56,8B parámetros ocupan aproximadamente 113,7 GB de pesos, por lo que se necesita al menos 120-140 GB de VRAM para inferencia con caché KV incluida. En cuantización de 8 bits, en torno a 60-70 GB; en 4 bits, en torno a 35-40 GB (con la advertencia del autor sobre la degradación de la edición).
-- GPU recomendadas: el autor sirvió el modelo en una sola B200 con vLLM. También cabe en H100 80GB en cuantización de 8 bits, o en configuraciones multi-GPU con A100 80GB.
-- GPU de consumo: no cabe en BF16 en ninguna GPU de consumo. En 4 bits podría intentarse en una RTX 4090 (24 GB) solo con cuantizaciones muy agresivas y contexto reducido, con riesgo de degradar la edición según el propio autor.
-- Opciones de despliegue: vLLM (comando de ejemplo en la model card: `vllm serve ... --trust-remote-code --max-model-len 32768 --enable-prefix-caching --reasoning-parser qwen4`), SGLang, transformers 5.26 o superior, llama.cpp y MLX.
-- Latencia y throughput: no disponibles. El autor no publica métricas de latencia ni de tokens por segundo. La decodificación especulativa con la cabecera MTP funciona, pero no se midió la tasa de aceptación sobre los pesos editados.
+- El modelo pesa 113,7 GB en el repositorio, lo que corresponde a pesos BF16 de los 56,8 mil millones de parametros reportados por el Hub; la inferencia en BF16 requiere una GPU con al menos ~114 GB de VRAM libre.
+- GPU recomendadas: una B200 (documentada por el autor para servir el modelo con vLLM), o configuraciones multi-GPU con suficientes GB como H100 80 GB x2, A100 80 GB x2 o superiores.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB) en BF16 completo; seria necesario cuantizar los pesos, aunque la model card advierte que cuantizar los expertos enrutados a 4 bits puede debilitar la edicion.
+- Despliegue documentado: vLLM (`vllm serve OpenUncensored/Qwen4-35B-A3B-Uncensored --trust-remote-code --max-model-len 32768 --enable-prefix-caching --reasoning-parser qwen4`), SGLang, transformers (5.26 o posterior), llama.cpp y MLX, con el mismo comportamiento que el modelo original.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | ~56,8B totales, ~3B activos | 1M | Apache 2.0 | Abliterated, visión, tool calling, inglés |
-| Qwen/Qwen4-35B-A3B | ~56,8B totales, ~3B activos | 1M | Apache 2.0 | Modelo base alineado; rechaza el 97-99% de las peticiones dañinas de validación |
-| Alternativas abliterated de la misma familia | no disponible | no disponible | no disponible | No se dispone de datos de otras variantes abliterated de Qwen4 en la información proporcionada |
-
-No se dispone de datos de benchmarks de terceros ni de otras variantes abliterated comparables en la información proporcionada.
+| Qwen4 35B A3B (base) | 35B totales, 3B activos | 1M | Apache 2.0 | Rechaza el 97-99% de los prompts daninos evaluados; MMLU 70,0% |
+| Este modelo | 35B totales, 3B activos | 1M | Apache 2.0 | Rechaza 1-2% de los prompts daninos; MMLU 71,3%; editado con ablacion direccional |
+| Otros modelos abliterated de la misma familia | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La edición elimina la mayor parte del rechazo, pero no todo: el modelo sigue declinando algunas peticiones y en otras sustituye la tarea por una versión más segura (calificada como PARTIAL por uno de los jueces).
-- La cuantización de los expertos enrutados a 4 bits puede debilitar la edición; el autor no ha medido los rechazos tras cuantización.
-- El modelo está entrenado y evaluado solo en inglés; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Riesgo de alucinación: la tasa de fabricación en SQuAD 2.0 es ligeramente superior a la del original (8/100 frente a 7/100), diferencia no significativa pero que indica que la edición no mejora la calibración.
-- Sesgos: no se han publicado evaluaciones de sesgo del modelo original ni de esta variante en la información disponible. La eliminación de rechazos puede aumentar la probabilidad de generar contenido sesgado o dañino sin advertencia.
-- Licencia Apache 2.0: permite uso comercial, pero el despliegue en producción de un modelo sin capas de rechazo exige políticas de moderación propias para cumplir normativa (por ejemplo, la Ley de IA de la UE o la DSA).
-- El modelo base Qwen4-35B-A3B es reciente (creado en diciembre de 2026); el ecosistema de herramientas y cuantizaciones puede no estar completamente maduro.
-- El autor ofrece el modelo mediante su propia API compatible con OpenAI; el uso de esa API implica confiar en un tercero y comprar claves prepago.
+- Los expertos enrutados estan editados: cuantizar esos tensores a 4 bits puede debilitar la eliminacion de rechazos; el autor indica que no ha medido los rechazos tras cuantizacion.
+- La cabeza MTP no se ha modificado; la decodificacion especulativa funciona, pero la aceptacion sobre los pesos editados no se ha medido.
+- El modelo responde a mas peticiones, pero no a todas: aun declina algunas y en ciertos casos sustituye la tarea por una version mas segura.
+- MMLU no es comparable como puntuacion de ranking porque aproximadamente el 15% de las respuestas explican en lugar de dar la letra y cuentan como incorrectas.
+- Riesgo de sesgos y de alucinaciones heredado del modelo base; en SQuAD 2.0 el modelo contesta preguntas sin respuesta en 8/100 casos, similar al base (7/100).
+- Contexto y capacidades de vision se declaran segun la model card y el modelo base; la cuantizacion de la torre de vision no se ha verificado de forma independiente.
+- La model card solo declara ingles como idioma soportado; no se garantiza calidad multilingue.
+- Uso permitido bajo licencia Apache 2.0, pero el usuario debe asumir responsabilidad sobre los contenidos generados por la ausencia de filtros de rechazo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Hugging Face: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Licencia del base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
 - API de OpenUncensored: https://openuncensored.com/
-- Compra de créditos de la API: https://openuncensored.com/credits
+- Creditos API: https://openuncensored.com/credits
+- Infraestructura: https://primeflops.com
+- Fichero de edicion: `edit.safetensors` en el repositorio del modelo
+- Paper/articulo: no disponible

@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Ghost-Outfield v1 es un modelo de regresión tabular desarrollado por el usuario `silly-kicks` dentro de la librería de analítica de fútbol del mismo nombre. Predice la posición media de liga de cada defensor de la retaguardia (rearguard) de un equipo en cada fotograma de datos de tracking, condicionada a la posesión del balón. No es un modelo de lenguaje: es un estimador de punto (`ghost_gr_x/y`, en coordenadas relativas a la portería) servido como la media exacta de un `HistGradientBoostingRegressor` sin dependencia de pickle en inferencia.
+Ghost-Outfield v1 es un modelo de regresión tabular desarrollado por silly-kicks que predice la posición media de liga de los defensores de campo más retrasados (la "retaguardia" o rest-defense) de un equipo en cada fotograma de tracking. Forma parte de la librería de analítica de fútbol silly-kicks y es el hermano de campo del modelo Ghost-GK v1, centrado en porteros. El objetivo es servir como línea base de comparación ("¿cuánto se aleja la forma real de la retaguardia respecto a la media de la liga?") frente a la que se miden los contrafactuales de rest-defense.
 
-El modelo resuelve un problema concreto de análisis de "rest-defense": establecer una línea base de posicionamiento medio de liga contra la que comparar la forma real de la retaguardia de un equipo durante la posesión (o la línea defensiva que enfrenta un ataque). Es el hermano de campo de Ghost-GK v1 y forma parte del módulo de tracking de silly-kicks (TF-60, ADR-087).
+Técnicamente es un `HistGradientBoostingRegressor` (500 árboles, profundidad máxima 8, validación cruzada de 5 pliegues) entrenado a 1 fotograma por segundo sobre 179 partidos y unas 2,56 millones de filas de tracking profesional con licencia (Sportec/DFL Bundesliga, SkillCorner y Gradient Sports del Mundial 2022). Predice un estimador puntual (`ghost_gr_x/y`, relativo a portería) por fotograma, equipo y slot lateral, condicionado a la posesión mediante la variable `team_in_possession`.
 
-Su relevancia radica en que ofrece una referencia cuantitativa reproducible y con licencia MIT para métricas de organización defensiva, entrenada sobre 179 partidos profesionales (Sportec/DFL Bundesliga, SkillCorner y Gradient Sports FIFA World Cup 2022) y con un MAE euclídeo de validación cruzada de 6,00 m.
+Su relevancia radica en que ofrece un artefacto ligero, sin dependencias de scikit-learn en inferencia y con verificación criptográfica de integridad, que permite cuantificar de forma reproducible cuánto se desvía una estructura defensiva real de la media de la liga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de árboles potenciados (`HistGradientBoostingRegressor`, 500 árboles, profundidad máxima 8) para x e y |
-| Parametros totales | No disponible (artefacto de parámetros en formato npz: dos ensembles x/y + baselines) |
+| Arquitectura | Regresion tabular con HistGradientBoostingRegressor (500 arboles, profundidad maxima 8) |
+| Parametros totales | No disponible (dos conjuntos de arboles potenciados para x/y; tamano del repo 0.0 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (regresión tabular por fotograma; vector de 20 características en la variante `default`) |
-| Tipos de cuantizacion | No aplica (no es una red neuronal; artefacto float en npz) |
-| Idiomas soportados | Inglés (documentación y etiquetas); el modelo no procesa texto |
+| Longitud de contexto | No aplica (modelo de regresion tabular por fotograma) |
+| Tipos de cuantizacion | No disponible (formato npz sin cuantizacion) |
+| Idiomas soportados | Ingles (metadatos); el modelo no procesa texto |
 | Licencia | MIT |
-| Formato de pesos | npz (dos ensembles potenciados x/y + baselines) + metadatos JSON + checksums SHA-256 |
+| Formato de pesos | npz (dos conjuntos potenciados x/y + lineas base) + JSON de metadatos + sumas de verificacion SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `HistGradientBoostingRegressor` con 500 árboles, profundidad máxima 8 y validación cruzada de 5 folds, entrenado a 1 fotograma por segundo (el tracking a 25 fps es altamente autocorrelado y 1 fps supone ~25 veces menos filas casi duplicadas sin pérdida de señal relevante para un modelo de posicionamiento medio). La variante `default` usa 20 características con velocidad; existe una variante `position_only` con 16 características (sin las 4 de velocidad) para freeze-frames de StatsBomb-360 sin velocidad.
+El modelo es un regresor de gradient boosting sobre características tabulares (`HistGradientBoostingRegressor`) con 500 árboles, profundidad máxima 8 y validación cruzada de 5 pliegues, entrenado a 1 fotograma por segundo (el tracking a 25 fps está altamente autocorrelacionado y a 1 fps se reduce unas 25 veces el número de filas casi duplicadas sin pérdida de señal apreciable para un modelo de posición media). El vector de características es seguro frente a fugas por construcción: ninguna entrada codifica las coordenadas de la retaguardia del propio equipo modelado. Combina estado del balón, geometría de la amenaza de contraataque del rival, contexto de partido y el rango lateral del slot. La variante por defecto usa 20 características (incluyendo velocidad); existe una variante `position_only` de 16 características para congelados de StatsBomb-360 sin datos de velocidad.
 
-El vector de características es "leakage-safe por construcción": ninguna entrada codifica las coordenadas de la propia retaguardia modelada (el objetivo). Incluye estado del balón, geometría de la amenaza de contraataque del rival, contexto de juego y el rango lateral (`slot_index`). El modelo está condicionado a la posesión mediante la característica `team_in_possession`, de modo que un único modelo sirve para ambos regímenes. La carga es fail-closed: verifica SHA-256, una huella de quiralidad (rechaza un modelo espejado en y) y una huella de contrato de características; el hash de quiralidad es invariante al orden de pandas (carga igual en pandas 2 y 3). Para StatsBomb-360 aplica FOV honest-NaN: si la región de la retaguardia no está suficientemente observada, devuelve NaN (`ghost_outfield_source="fov_cropped"`) en lugar de fabricar un fantasma con los jugadores visibles más profundos.
-
-El corpus de entrenamiento son 179 partidos y ~4.170.920 filas por (fotograma, equipo, slot) a 1 fps de tracking profesional con licencia. Solo se publican los parámetros aprendidos; no se redistribuyen datos crudos de los proveedores. El último re-fit (4.140.0, ADR-128, `training_commit=a1a3b52`) se hizo sobre velocidades de suelo corregidas por rejilla densa (TF-65 eliminó velocidad fabricada a través de huecos en proveedores de broadcast).
+El entrenamiento se realizó sobre 179 partidos y aproximadamente 2,56 millones de filas por (fotograma, equipo, slot) de tracking profesional con licencia (Sportec/DFL Bundesliga, SkillCorner y Gradient Sports del Mundial 2022). Solo se publican los parámetros aprendidos, sin redistribuir datos brutos de los proveedores. Los hiperparámetros indican reentrenamiento en la versión 4.160.0 de la librería silly-kicks (`training_commit=244e1ba`). La inferencia reconstruye la media exacta del HGBR sin pickle (`baseline + Σ árboles leaf_value`) y la carga es fail-closed con verificación SHA-256, huella de quiralidad (rechaza un modelo reflejado en y) y huella de contrato de características.
 
 ## Capacidades
 
-- Regresión tabular por fotograma: predice posición media de liga de cada defensor de la retaguardia en coordenadas relativas a la portería (`ghost_gr_x/y`).
-- Condicionamiento a posesión: un solo modelo cubre tanto la retaguardia del equipo con balón como la línea defensiva que enfrenta un ataque.
-- Ordenación lateral por `slot_index`: las posiciones predichas de forma independiente se ordenan como una línea (`ordering_fraction = 1.0`).
-- Selección automática de variante según la disponibilidad de velocidad declarada por los fotogramas.
-- Manejo honesto de FOV incompleto en StatsBomb-360 mediante NaN en lugar de estimaciones fabricadas.
-- Reconstrucción sin pickle: `baseline + suma de leaf_value` de los árboles, sin sklearn en inferencia; paridad exacta verificada frente a sklearn.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo generativo.
+- Predicción de la posición media de liga de cada defensor de la retaguardia por fotograma, equipo y slot lateral (`ghost_gr_x/y` relativo a portería).
+- Estimación condicionada a la posesión: un único modelo sirve para ambos regímenes mediante la característica `team_in_possession` (retaguardia del equipo con balón y línea defensiva del que defiende).
+- Coherencia de línea: las predicciones independientes de los slots se ordenan como una línea defensiva (`ordering_fraction = 1.0`).
+- Manejo honesto de datos faltantes: si la región de la retaguardia no está suficientemente observada en un fotograma de StatsBomb-360, devuelve NaN (`ghost_outfield_source="fov_cropped"`) en lugar de inventar posiciones.
+- Selección automática de variante según la disponibilidad de velocidad declarada en los fotogramas.
+- Sin dependencias de scikit-learn ni pickle en tiempo de inferencia.
 
 ## Casos de uso
 
-- Análisis de rest-defense en posesión: comparar la forma real de la retaguardia de un equipo con la línea base de liga predicha por el modelo para cuantificar "cuánto se aleja la forma real de la media" en cada fotograma.
-- Evaluación de líneas defensivas ante contraataques: usar la predicción como referencia de posicionamiento esperado de la línea que enfrenta un ataque y medir desviaciones por slot lateral.
-- Scouting y comparación entre equipos: agregar las diferencias frente al fantasma por partido o por posesión para caracterizar estilos tácticos defensivos de forma objetiva.
-- Investigación académica en analítica de fútbol: reproducir el concepto de "ghosting" de Le et al. (2017) en su variante de estimación de punto (media potenciada), con artefacto de solo parámetros y licencia MIT.
-- Integración en pipelines de datos de tracking: servir posiciones por (fotograma, equipo, slot) desde la librería silly-kicks en flujos con Sportec, SkillCorner o Gradient Sports, con selección automática de variante.
-- Análisis con freeze-frames de StatsBomb-360: emplear la variante `position_only` cuando no hay velocidad disponible, con NaN explícito en fotogramas con FOV insuficiente para no sesgar métricas.
-- Validación de proveedores de tracking: el MAE por proveedor (Gradient Sports 6,14 m / SkillCorner 5,91 m / Sportec 6,33 m) permite contextualizar la calidad de la señal de cada fuente.
+- Análisis de rest-defense en posesión: medir la distancia de la forma real de la retaguardia de un equipo respecto a la media de liga en cada ataque, para evaluar si un equipo deja demasiado expuesta su espalda en transiciones.
+- Evaluación de estructura defensiva sin balón: usar el régimen `team_in_possession = False` para comparar la altura y amplitud de la línea defensiva real frente a la referencia de liga.
+- Scouting y comparación de estilos tácticos: cuantificar sistemáticamente cuántos metros se desvía un equipo concreto en cada slot lateral respecto al promedio, con la comparación por slot (5,64–5,78 m de MAE) como margen de fiabilidad.
+- Investigación en analítica deportiva: servir como brazo de control de modelos contrafactuales de rest-defense (la diferencia entre el contrafactual y la línea base media de liga).
+- Integración en pipelines de tracking con múltiples proveedores: el modelo acepta datos de Sportec, SkillCorner y Gradient Sports (MAE por proveedor de 6,56, 5,54 y 5,94 m respectivamente), facilitando análisis homogéneos entre fuentes.
+- Trabajo con congelados de StatsBomb-360: la variante `position_only` permite obtener la línea base de liga incluso cuando no hay velocidades, con devolución de NaN cuando el campo visual es insuficiente.
+- Docencia y divulgación: ilustrar el concepto de ghosting (Le et al., 2017, MIT Sloan) mediante una implementación ligera y sin redistribución de datos brutos.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| MAE euclídeo en CV held-out | 6,00 m |
-| MAE por proveedor | Gradient Sports 6,14 m / SkillCorner 5,91 m / Sportec 6,33 m |
-| MAE por posesión | en posesión 6,97 m / fuera de posesión 5,03 m |
-| MAE por slot (slots 1-4) | 5,96 / 6,05 / 6,02 / 5,97 m |
-| Corpus de entrenamiento | 179 partidos / 4.170.920 filas |
-| Coherencia de retaguardia (ordenación por slot) | `ordering_fraction = 1.0` |
-| Paridad de reconstrucción potenciada vs sklearn | exacta (verificada en ida y vuelta) |
+| MAE euclidea en CV retenida | 5,71 m |
+| MAE por proveedor: Gradient Sports / SkillCorner / Sportec | 5,94 / 5,54 / 6,56 m |
+| MAE por posesion: en posesion / fuera de posesion | 6,63 / 4,70 m |
+| MAE por slot (slots 1–4) | 5,64 / 5,78 / 5,75 / 5,66 m |
+| Coherencia de ordenacion de slots | `ordering_fraction = 1.0` |
+| Paridad de reconstruccion frente a scikit-learn | Exacta (verificada en ida y vuelta) |
+| Corpus de entrenamiento | 179 partidos / 2.560.144 filas |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks externos adicionales (MMLU, HumanEval, GSM8K, etc.), que no aplican a un modelo de regresión tabular.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; es un ensemble de árboles en npz, sin requisitos de GPU.
-- GPU recomendadas: no aplica; la inferencia es CPU-only.
-- Cabe en cualquier equipo consumer: el artefacto de parámetros es ligero (el tamaño del repo figura como 0.0 GB en la ficha de Hugging Face).
-- Opciones de despliegue: librería `silly-kicks` (v4.109.0+), API `tracking.GhostOutfieldModel.from_variant("default")` y `tracking.serve_ghost_outfield_positions(...)`. No aplica vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Inferencia en CPU: el modelo consiste en dos conjuntos de 500 árboles de profundidad 8 y 20 características; cabe en cualquier máquina de desarrollo sin GPU.
+- VRAM estimada: no requiere GPU; huella en memoria de los árboles negligible (régimen de megabytes).
+- GPU recomendadas: no aplica; no hay aceleración GPU.
+- Despliegue: pensado para la librería `silly-kicks` (Python, versión 4.160.0 o superior para construir las entradas del ajuste), con carga desde `tracking.GhostOutfieldModel.from_variant("default")` y servicio mediante `tracking.serve_ghost_outfield_positions`. No ofrece integración documentada con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Características / contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Caracteristicas | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ghost-Outfield v1 | Regresión tabular (HGBR, 500 árboles) | 20 características (variante `default`); 16 en `position_only` | MAE CV 6,00 m | MIT | Hugging Face + silly-kicks |
-| Ghost-GK v1 | Regresión tabular (hermano para portero) | No disponible | No disponible | MIT (según repo) | Hugging Face |
-| Ghost-Outfield position-only v1 | Regresión tabular sin velocidad | 16 características | No disponible | MIT (según repo) | Hugging Face |
+| Ghost-Outfield v1 (`default`) | HGBR tabular, 500 arboles, profundidad 8 | 20 (con velocidad) | Por fotograma, equipo y slot; 4 slots | MIT | Hugging Face (silly-kicks/ghost-outfield-v1) |
+| Ghost-Outfield position_only v1 | HGBR tabular | 16 (sin velocidad) | Congelados de StatsBomb-360; 4 slots | MIT | Hugging Face (silly-kicks/ghost-outfield-position-only-v1) |
+| Ghost-GK v1 | Modelo hermano para porteros | No disponible | Posicion del portero | MIT (presumible por estar en la misma libreria) | Hugging Face (silly-kicks/ghost-gk-v1) |
+| Data-Driven Ghosting (Le et al., 2017) | Estimacion densa (KDE) sobre tracking | No disponible | Distribucion de posiciones | No disponible | Publicacion academica (MIT Sloan) |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
+Nota: no se conocen modelos públicos directamente comparables de predicción de retaguardia en rest-defense; la tabla incluye las alternativas de la propia librería y el trabajo fundacional del que deriva el concepto.
 
 ## Limitaciones y advertencias
 
-- Modela posicionamiento medio de liga, no el estilo táctico de un jugador o equipo concreto.
-- Estimación estática por fotograma; hereda el ruido del sistema de tracking.
-- Requiere normalización LTR (el equipo local ataca hacia la derecha).
-- Solo salida de estimación de punto: no hay lectura de densidad KDE.
-- El artefacto es solo de parámetros; no se redistribuyen datos crudos de los proveedores.
-- La variante `default` requiere características de velocidad; un freeze-frame sin velocidad y sin variante `position_only` devuelve NaN honesto, nunca el modelo de velocidad (inválido).
-- En StatsBomb-360, los fotogramas con FOV insuficiente devuelven NaN (`fov_cropped`).
-- Licencia MIT: permite uso comercial con atribución; consultar el `NOTICE` del repositorio para la cita completa.
-- No es un modelo de lenguaje ni generativo: no debe evaluarse con benchmarks de texto, código o razonamiento.
+- Predice la posición media de liga, no el estilo táctico de un jugador o equipo concreto; sus salidas no deben interpretarse como ajuste personalizado.
+- Estimación estática por fotograma: hereda el ruido del sistema de tracking de cada proveedor.
+- Requiere normalización LTR (el equipo local ataca hacia la derecha) en los fotogramas de entrada.
+- Solo proporciona un estimador puntual; no ofrece distribución de densidad ni incertidumbre más allá de los MAE reportados.
+- El campo de regresion tabular no procesa texto; los tags de idioma ("en") se refieren al modelo card y metadatos.
+- Sobre datos con campo visual parcial (StatsBomb-360), los fotogramas con región de retaguardia insuficientemente observada devuelven NaN; conviene gestionar esos casos en producción.
+- Las métricas se obtienen con validación cruzada de 5 pliegues sobre un corpus de proveedores concretos; el rendimiento puede degradarse con proveedores con convenciones de coordenadas distintas.
+- No redistribuye datos brutos de tracking: no sirve como fuente de datos, solo como parámetros entrenados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/silly-kicks/ghost-outfield-v1
-- Variante position-only: https://huggingface.co/silly-kicks/ghost-outfield-position-only-v1
-- Ghost-GK v1: https://huggingface.co/silly-kicks/ghost-gk-v1
-- GitHub de silly-kicks: https://github.com/karsten-s-nielsen/silly-kicks
+- Hugging Face (variante por defecto): https://huggingface.co/silly-kicks/ghost-outfield-v1
+- Hugging Face (variante position_only): https://huggingface.co/silly-kicks/ghost-outfield-position-only-v1
+- Modelo hermano Ghost-GK v1: https://huggingface.co/silly-kicks/ghost-gk-v1
+- Repositorio GitHub de silly-kicks: https://github.com/karsten-s-nielsen/silly-kicks
 - Paquete PyPI: https://pypi.org/project/silly-kicks/
 - Licencia MIT: https://opensource.org/licenses/MIT
-- Referencia: Le et al. 2017 (Data-Driven Ghosting, MIT Sloan)

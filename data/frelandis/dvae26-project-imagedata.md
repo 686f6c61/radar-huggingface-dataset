@@ -1,81 +1,85 @@
 # frelandis/DVAE26-Project-ImageData
 
 ## Resumen
+DVAE26-Project-ImageData es una red neuronal convolucional (CNN) pequena de aproximadamente 106.000 parametros, entrenada para clasificar digitos manuscritos del conjunto MNIST. Lo desarrolla el usuario frelandis como parte de un proyecto de curso de AI Engineering y se publica en Hugging Face bajo la etiqueta `image-classification` con licencia MIT.
 
-`frelandis/DVAE26-Project-ImageData` es un repositorio publicado en Hugging Face por el usuario `frelandis` bajo licencia MIT. Por el identificador y la ausencia de pipeline declarado, se trata de un artefacto de proyecto (probablemente un conjunto de datos o un modelo asociado a un trabajo academico denominado "DVAE26") y no de un modelo de lenguaje generativo con ficha tecnica convencional. La model card asociada contiene unicamente la declaracion de licencia, sin descripcion, arquitectura ni instrucciones de uso.
+El modelo resuelve una tarea de clasificacion de imagenes muy acotada (10 clases, imagenes de 28x28 pixeles monocromo) y reporta una precision de validacion del 99,43 % y de test del 99,24 %. Su relevancia es practica y docente: sirve como referencia minima de despliegue con PyTorch, como ejemplo de pipeline completo de entrenamiento y como base para demos interactivas de dibujo de digitos.
 
-No hay informacion publica sobre arquitectura, numero de parametros, ventana de contexto, datos de entrenamiento ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica que no existe validacion comunitaria ni documentacion adicional. Cualquier evaluacion tecnica seria requiere inspeccionar directamente los archivos del repositorio, que no se han podido revisar en esta ficha.
+No se trata de un modelo generativo ni de lenguaje: no tiene contexto, no soporta instrucciones y no esta pensado para produccion a escala, sino como pieza didactica reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | CNN (red neuronal convolucional) |
+| Parametros totales | ~106.000 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (no es modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles (modelo de vision, sin capacidades linguisticas) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | pesos PyTorch (libreria `pytorch`); no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+Se trata de una CNN pequena de aproximadamente 106.000 parametros. La model card no detalla el numero de capas, los canales, el tamano de kernel, ni las funciones de activacion o regularizacion empleadas. Tampoco se documenta si se uso normalizacion por lotes, dropout u otras tecnicas.
 
-No se ha publicado informacion sobre la arquitectura del artefacto. La model card no describe si se trata de un modelo neuronal, un autoencoder variacional (VAE), un conjunto de datos de imagenes o un pipeline de procesamiento. Tampoco se documentan el volumen de datos de entrenamiento, su composicion, el uso de tecnicas de ajuste como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
-
-El nombre del repositorio sugiere una vinculacion con un proyecto de "DVAE" (posiblemente *Denoising Variational Autoencoder* o *Discrete VAE*) y con datos de imagen, pero esta interpretacion es una inferencia a partir del identificador y no esta respaldada por documentacion del autor.
+El entrenamiento se realizo sobre el conjunto MNIST (digitos manuscritos, 10 clases), segun indica la propia model card en el contexto de un curso de AI Engineering. No se publican detalles sobre el numero de epocas, el optimizador, la tasa de aprendizaje, el pipeline de augmentacion ni si hubo validacion cruzada. Los resultados reportados son 99,43 % en validacion y 99,24 % en test. No hay constancia de RLHF, DPO ni tecnicas de alineacion, algo esperable dado que es un clasificador discriminativo, no un modelo generativo.
 
 ## Capacidades
-
-- No hay evidencia publicada de capacidades de generacion de texto, razonamiento, codigo o matematicas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue.
-- No se documenta ninguna capacidad especial (modo de razonamiento, vision, audio).
-- El unico dato verificable es la existencia del repositorio y su licencia MIT.
+- Clasificacion de imagenes de digitos manuscritos (10 clases, 0-9) a partir de entradas de 28x28 pixeles monocromo.
+- Inferencia en PyTorch mediante `model` de la libreria `pytorch`.
+- Devolucion de probabilidades por clase (la demo muestra "predicted probabilities" ademas de lo que "ve" el modelo).
+- Integracion con una app Gradio local (`app.py`) que permite dibujar un digito y ver la prediccion.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision general.
+- No soporta tool calling, function calling ni uso como agente.
+- No es multilingue ni tiene capacidades linguisticas.
+- No tiene modo de pensamiento (thinking mode) ni etiquetas think.
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas sin conocer la naturaleza del artefacto. A continuacion se indican escenarios condicionales que solo serian aplicables si, tras inspeccionar el repositorio, se confirmase que contiene un modelo o un conjunto de datos utilizables:
-
-- Investigacion academica en modelos generativos de imagen: si el repositorio contiene pesos de un VAE o DVAE, podria emplearse como base para experimentos de reconstruccion y generacion de imagenes en entornos de laboratorio.
-- Reproducibilidad de un proyecto educativo: el identificador "DVAE26-Project" apunta a un trabajo de curso o proyecto de asignatura, por lo que su uso principal seria la reproduccion de resultados por parte de los autores.
-- Extraccion de caracteristicas latentes: si se trata de un autoencoder, las representaciones del espacio latente podrian servir como entrada para clasificadores posteriores.
-- Benchmarking interno de modelos generativos: como referencia secundaria en comparativas de reconstruccion de imagen.
-- Docencia y formacion: material de ejemplo para explicar arquitecturas VAE en asignaturas de aprendizaje profundo.
-- Auditoria de licencias: el repositorio puede servir como ejemplo de publicacion bajo MIT de artefactos de investigacion.
-
-Ninguno de estos casos esta confirmado por la documentacion disponible.
+- Demo educativa de vision por computador: permite mostrar en un aula o taller como se entrena y despliega una CNN sobre MNIST, con una interfaz Gradio local para dibujar digitos y ver las probabilidades por clase.
+- Lectura de formularios con digitos manuscritos acotados: en escenarios controlados con entradas segmentadas en 28x28 (por ejemplo, casillas de codigos postales o numeros de cuenta), el modelo puede clasificar cada caracter individualmente.
+- Componente de preprocesado en pipelines OCR: puede actuar como clasificador de digitos aislados para verificar o corregir la salida de un OCR en campos numericos especificos.
+- Prototipado rapido de clasificadores de imagenes: su tamano (~106.000 parametros) y su licencia MIT lo hacen adecuado como plantilla para adaptar la CNN a nuevos datasets de imagenes pequenas.
+- Validacion de infraestructura de despliegue: sirve para probar el flujo de empaquetado y servicio (Docker, endpoints locales, Gradio) con un modelo de muy bajo coste computacional antes de pasar a modelos mayores.
+- Aplicacion de autoaprendizaje de digitos en dispositivos de bajo recurso: dado su reducido numero de parametros, es viable ejecutarlo en CPUs, Raspberry Pi u otros entornos embebidos sin GPU.
 
 ## Benchmarks y rendimiento
+Se han publicado los siguientes resultados en la model card (no se ofrece tabla comparativa con otros modelos):
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Precision en validacion | 99,43 % |
+| Precision en test | 99,24 % |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
-
-Sin datos sobre arquitectura, parametros o formato de pesos no es posible estimar requisitos de memoria ni rendimiento.
+- VRAM estimada para inferencia: inferior a 1 MB, al ser un modelo de ~106.000 parametros en precision estandar (estimacion orientativa, no documentada por el autor).
+- GPU recomendadas: no se documentan; el modelo puede ejecutarse en CPU sin necesidad de GPU dedicada.
+- Si cabe en consumer GPU: si, en cualquier GPU consumer actual (RTX 3080/4090, etc.) y en tarjetas de gama baja (GTX 1650 o anteriores), asi como en CPU.
+- Opciones de despliegue: PyTorch en local, mediante la app Gradio incluida en el repositorio (`pip install -r requirements.txt && python app.py`); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas para modelos de lenguaje, no aplicables a esta CNN).
+- Latencia y throughput estimados: no disponibles; la model card no proporciona mediciones. Por el tamano del modelo, la inferencia deberia ser del orden de milisegundos en CPU y sub-milisegundos en GPU (estimacion no confirmada por el autor).
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado la categoria del artefacto ni modelos comparables dentro de la informacion proporcionada.
+| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| frelandis/DVAE26-Project-ImageData | CNN | ~106.000 | 28x28 monocromo, 10 clases | 99,43 % val / 99,24 % test | MIT | Hugging Face (0 descargas, 0 likes) |
+| CNN tipica sobre MNIST (LeNet-5) | CNN | ~60.000 | 28x28 monocromo, 10 clases | ~99 % en MNIST | variable segun implementacion | Implementaciones multiples en repos academicos |
+| MLP sobre MNIST | MLP | ~100.000-200.000 | 28x28 monocromo, 10 clases | ~98 % en MNIST | variable | Multiples implementaciones |
+
+No se dispone de benchmarks comparativos oficiales del autor frente a estos modelos; los valores para las alternativas son orientativos y no proceden de la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion tecnica: la model card solo contiene la licencia, lo que impide evaluar sesgos, alucinacion o limitaciones de idioma.
-- Riesgo de uso inadecuado: sin ficha tecnica, cualquier integracion en produccion seria irresponsable.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, pero no exime de la obligacion de atribucion ni de verificar que los datos o pesos subyacentes no tengan restricciones adicionales no declaradas.
-- Cero descargas y cero likes: no existe evidencia de que el artefacto haya sido probado por terceros.
-- Fecha de creacion y actualizacion identicas (2026-12-19), lo que sugiere una publicacion puntual sin mantenimiento posterior.
-- No se debe asumir que el nombre "DVAE26" implique una arquitectura VAE concreta; es solo un identificador.
-- Antes de cualquier uso, es imprescindible inspeccionar los archivos del repositorio (tamanos, formatos, presencia de `config.json`, `safetensors` o ficheros de datos) y contactar con el autor para obtener documentacion.
+- Es un modelo de clasificacion de imagenes de 28x28 monocromo limitado a los 10 digitos de MNIST; no generaliza a otras tareas de vision, a texto, a color ni a resoluciones superiores sin reentrenamiento.
+- Riesgo de alucinacion en el sentido de predicciones confundentes: puede asignar alta probabilidad a una clase incorrecta cuando la entrada se aleja de la distribucion de MNIST (por ejemplo, digitos desenfocados, rotados o con ruido).
+- Sesgos conocidos: no se documenta un analisis de sesgos; al estar entrenado sobre MNIST, refleja los sesgos de ese dataset (distribucion de estilos de escritura, texto blanco sobre fondo negro).
+- Limitaciones de idioma: no tiene capacidades linguisticas; no aplica.
+- Restricciones de licencia: licencia MIT, permite uso comercial, modificacion y redistribucion con la atribucion correspondiente y manteniendo el aviso de copyright.
+- Caveat para produccion: la model card indica que la demo en Gradio no puede alojarse en el plan gratuito de Hugging Face porque requiere PyTorch, por lo que debe ejecutarse localmente; el repo pesa 0.0 GB, lo que confirma que los pesos ocupan un espacio minimo pero tambien que no se documenta un empaquetado optimizado.
+- No se incluyen datos sobre preprocesado, normalizacion de entradas ni requisitos exactos del formato de tensor, por lo que el usuario debe consultar el repositorio de GitHub para integrarlo.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/frelandis/DVAE26-Project-ImageData
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/frelandis/DVAE26-Project-ImageData
+- Repositorio de GitHub del proyecto: https://github.com/frelandis/DVAE26-project
+- Dataset MNIST (referenciado en la model card): no se proporciona enlace directo en la informacion disponible.

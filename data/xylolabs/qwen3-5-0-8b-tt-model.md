@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo base Qwen/Qwen3.5-0.8B como servicio de chat de texto con API compatible con OpenAI sobre un único chip Tenstorrent Blackhole. No se trata de un modelo entrenado desde cero, sino de un bundle de inferencia que incluye los pesos cuantizados en formato BFP4 (bloque de punto flotante de 4 bits) empaquetados para el acelerador Tensix.
+Qwen3.5-0.8B-tt-model es un paquete de despliegue publicado por Xylolabs que empaqueta el modelo base Qwen/Qwen3.5-0.8B en formato cuantizado BFP4 ("thin") para ejecutarse como servicio de chat con API compatible con OpenAI sobre un único chip Tenstorrent Blackhole. No se trata de un modelo entrenado desde cero por Xylolabs, sino de una adaptación de inferencia lista para usar: el launcher consume los pesos `bfp4-packed/` del repositorio Xylolabs/Qwen3.5-0.8B-Tenstorrent-Tensix y expone el modelo como endpoint `text-generation`.
 
-El modelo subyacente es Qwen3.5-0.8B, un transformer de 0,8 mil millones de parámetros de la familia Qwen3.5 de Alibaba. La relevancia de esta ficha radica en que demuestra la viabilidad de servir modelos compactos en hardware no-GPU (aceleradores Tenstorrent) mediante el gestor `tt-model-manager`, con soporte para el catálogo y la caché de modelos de Tenstorrent.
+El interés del artefacto es de infraestructura más que de modelado: permite servir un modelo de 0,8B de parámetros en hardware de aceleración específico (Blackhole, con soporte P150 y QuietBox2 según las etiquetas) sin necesidad de GPU, usando el gestor `tt-model` de Tenstorrent sobre Linux x86-64. Está registrado en el catálogo `tt-model-catalog` y `tt-model-cache`, y su revision 458ad0746280 fija la versión exacta de los pesos y del tokenizador.
 
-El paquete está orientado a entornos x86-64 Linux con un chip Blackhole, requiere TT-NN 0.83.0 y SFPI 7.96.0, y se distribuye bajo licencia Apache-2.0 tanto para el código del bundle como para los pesos.
+La licencia es Apache-2.0 tanto para el código del bundle como para los pesos heredados del modelo base, lo que facilita su uso comercial. El proyecto se declara independiente y sin afiliación con Tenstorrent Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-0.8B); bundle de inferencia con cuantizacion BFP4 para Tenstorrent Tensix |
-| Parametros totales | 0,8 mil millones (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BFP4 (bloque de punto flotante de 4 bits, formato `bfp4-packed`) |
+| Arquitectura | no disponible (heredada de Qwen/Qwen3.5-0.8B) |
+| Parametros totales | 0,8B (según el nombre del modelo base) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BFP4 (block floating point de 4 bits, formato "thin" y "bfp4-packed") |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo del bundle y pesos) |
-| Formato de pesos | BFP4 empaquetado para Tenstorrent; revision fijada en `458ad0746280` |
+| Licencia | Apache-2.0 (código del bundle y pesos) |
+| Formato de pesos | paquete BFP4 empaquetado para Tensix/Blackhole; no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-0.8B es un transformer denso de 0,8 mil millones de parámetros. La model card del bundle no documenta detalles del entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO), por lo que esos datos no están disponibles en la información proporcionada.
+El repositorio no documenta la arquitectura interna del modelo base Qwen/Qwen3.5-0.8B, sino el pipeline de ejecución: un launcher que carga los pesos BFP4 desde el checkpoint `bfp4-packed/` (revisión 458ad0746280 del repositorio Xylolabs/Qwen3.5-0.8B-Tenstorrent-Tensix) y los ejecuta mediante `tensix-runner` y `tensix-kernels`, con los commits fijados en `install.sh`. El entorno se instala con TT-NN 0.83.0 y SFPI 7.96.0.
 
-La contribución técnica de este paquete es la cuantización BFP4 y su empaquetado para el acelerador Tensix de Tenstorrent. El bundle se apoya en `tensix-runner` y `tensix-kernels` (repositorios de Xylolabs) para ejecutar la inferencia sobre un único chip Blackhole. El lanzador carga el tokenizador desde la misma revisión del checkpoint y realiza un calentamiento antes de anunciar disponibilidad. El despliegue se gestiona mediante `tt-model-manager`, que soporta el catálogo y la caché de modelos de Tenstorrent (`tt-model-cache`, `tt-model-catalog`, `tt-model-manager`).
+La cuantización BFP4 de bloque es la innovación técnica relevante: reduce los pesos a 4 bits con una escala compartida por bloque para adaptarse a los formatos nativos del motor Tensix, lo que permite que un modelo de 0,8B quepa y se sirva en un único chip Blackhole. No hay en la información disponible datos sobre tokens de entrenamiento, composición del dataset, RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto en modo chat con API compatible con OpenAI.
-- Servicio de inferencia text-only (no se menciona soporte multimodal).
-- Ejecución sobre un único chip Tenstorrent Blackhole.
-- Integración con el ecosistema `tt-model-manager` (`pull`, `serve`, `check`).
-- Verificación de prompts mediante `tt-model check --no-tools`.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking u otras capacidades especiales: no disponible en la información proporcionada.
+- Generación de texto autoregresiva mediante un servicio compatible con OpenAI (endpoint de chat).
+- Peticiones de chat simples con mensaje de usuario; el servidor carga el tokenizador desde la misma revisión del checkpoint y realiza un warm-up antes de anunciar disponibilidad.
+- Herramientas CLI: `tt-model pull`, `tt-model serve --port` y `tt-model check --no-tools`, esta última útil para validación rápida de inferencia.
+- El modo `--no-tools` sugiere que la infraestructura contempla tool calling, aunque no se documenta su comportamiento en esta ficha.
+- Capacidades de razonamiento, código, matemáticas o multilingüismo: no documentadas en la información disponible (dependen del modelo base Qwen/Qwen3.5-0.8B).
+- Capacidades de visión o audio: no disponibles; el servicio se describe explícitamente como text-only.
 
 ## Casos de uso
 
-- Servicio de chat local en hardware Tenstorrent: desplegar un endpoint compatible con OpenAI en un chip Blackhole mediante `tt-model serve`, útil en entornos donde no se dispone de GPU NVIDIA pero sí de aceleradores Tenstorrent.
-- Prototipado de aplicaciones de texto en entornos de borde: el tamaño de 0,8B y la cuantización BFP4 permiten ejecutar el modelo en un único chip con bajo consumo, adecuado para demos y pruebas de concepto.
-- Evaluación de la pila de software Tenstorrent: el bundle sirve como caso de referencia para validar TT-NN 0.83.0, SFPI 7.96.0 y `tt-model-manager` en un flujo de extremo a extremo.
-- Integración en pipelines de CI/CD para pruebas de inferencia: el comando `tt-model check` permite verificar que el servicio responde correctamente tras el despliegue.
-- Tareas de generación de texto de baja complejidad: resúmenes cortos, clasificación simple o generación de respuestas en aplicaciones internas donde la latencia y el coste importan más que la calidad máxima.
-- Investigación sobre cuantización BFP4: el formato `bfp4-packed` y los kernels asociados permiten estudiar el impacto de la cuantización de 4 bits en modelos compactos sobre hardware Tensix.
+- Servicio de chat local en un chip Blackhole: el paquete arranca con `tt-model serve` en el puerto 20000 y expone una API compatible con OpenAI, adecuado para prototipos de asistentes conversacionales sin GPU.
+- Inferencia de borde en entornos con acelerador Tenstorrent: útil en despliegues donde el hardware disponible es P150 o QuietBox2 y no hay GPU NVIDIA/AMD, aprovechando la cuantización BFP4 para reducir huella.
+- Validación rápida de integraciones: `tt-model check --no-tools "What is 17 * 24?"` permite comprobar end-to-end que el checkpoint, el tokenizador y los kernels están correctamente fijados antes de desplegar.
+- Reproducibilidad de experimentos: al fijar los commits de `tensix-runner` y `tensix-kernels` y la revisión 458ad0746280 de los pesos, el bundle sirve como referencia reproducible para comparar resultados de cuantización BFP4 frente a los pesos originales.
+- Pipeline de CI para validación de artefactos: se puede automatizar la descarga (`tt-model pull --with-weights`) y el arranque del servidor para tests de regresión de la capa de serving.
+- Integración en aplicaciones internas de bajo coste: un modelo de 0,8B en 4 bits es suficiente para tareas acotadas como resúmenes cortos, clasificación o generación de plantillas, con la ventaja de no requerir infraestructura GPU.
+- Evaluación de la pila TT-NN 0.83.0 / SFPI 7.96.0: el bundle permite a desarrolladores de kernels Tensix probar un modelo real como banco de pruebas de sus optimizaciones.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +52,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: un único chip Tenstorrent Blackhole (etiquetas `blackhole`, `p150`, `quietbox2`).
-- Plataforma: x86-64 Linux.
-- Software: TT-NN 0.83.0 y SFPI 7.96.0 (instalados por `install.sh`).
-- VRAM estimada: no disponible (no es una GPU; se ejecuta sobre memoria del chip Blackhole).
-- GPU recomendadas: no aplica; el bundle está diseñado para Tenstorrent Blackhole.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: `tt-model-manager` (`tt-model pull`, `tt-model serve`, `tt-model check`), con `tensix-runner` y `tensix-kernels`.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- Acelerador obligatorio: un chip Tenstorrent Blackhole; las etiquetas mencionan P150 y QuietBox2 como plataformas compatibles.
+- Sistema operativo y arquitectura: Linux x86-64.
+- VRAM/DRAM: no disponible; el modelo pesa ~0,8B parámetros en BFP4, pero el requisito real es la memoria del chip Blackhole, que no se especifica.
+- GPU convencionales: el paquete está orientado a Tensix, no a CUDA/ROCm; no se documenta soporte en A100, H100, RTX 4090 u otras.
+- Software: TT-NN 0.83.0 y SFPI 7.96.0 instalados por `install.sh`; gestor `tt-model` (tenstorrent/tt-model-manager); inferencia vía `tensix-runner` y `tensix-kernels`.
+- Despliegue: `tt-model pull Xylolabs/Qwen3.5-0.8B-tt-model --with-weights` y `tt-model serve ... --port 20000`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-0.8B-tt-model | 0,8B | no disponible | Tenstorrent Blackhole | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | GPU/CPU generica | no disponible | Hugging Face |
-| Xylolabs/Qwen3.5-0.8B-Tenstorrent-Tensix | 0,8B | no disponible | Tenstorrent Tensix | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/Qwen3.5-0.8B-tt-model | 0,8B | no disponible | BFP4 | Blackhole (Tensix) | Apache-2.0 | HF, 0 descargas |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | pesos originales (no indicado) | GPU/CPU genéricas | no disponible en la ficha del bundle | HF público |
+| Xylolabs/Qwen3.5-0.8B-Tenstorrent-Tensix | 0,8B | no disponible | BFP4 (bfp4-packed) | Tensix | no disponible | HF, revisión 458ad0746280 |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento ni de especificaciones de contexto para contrastar con alternativas de otros fabricantes.
+No se dispone de datos de rendimiento para ninguna de las alternativas en la información proporcionada; la comparativa se limita a empaquetado y plataforma destino.
 
 ## Limitaciones y advertencias
 
-- El bundle está restringido a hardware Tenstorrent Blackhole sobre x86-64 Linux; no es portable a GPU o CPU sin reelaboración.
-- La cuantización BFP4 de 4 bits puede degradar la calidad respecto a los pesos originales en precisión completa; no se han publicado evaluaciones al respecto.
-- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de idioma en la información proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero el aviso de marcas indica que es un proyecto comunitario independiente no afiliado a Tenstorrent Inc.
-- El paquete tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Las revisiones de los repositorios auxiliares (`tensix-runner`, `tensix-kernels`) están fijadas a commits concretos; actualizarlas puede romper la compatibilidad.
-- No se especifica la longitud de contexto soportada, dato crítico para planificar aplicaciones en producción.
+- Es un artefacto de despliegue, no un modelo nuevo: cualquier limitación del modelo base Qwen/Qwen3.5-0.8B (sesgos, alucinaciones, idiomas, contexto) se hereda íntegramente. La model card no aporta información sobre ellas.
+- Hardware exclusivo: solo funciona en Blackhole mediante TT-NN y SFPI; no es portable a GPU o CPU con las herramientas habituales.
+- La cuantización BFP4 introduce pérdida de precisión frente a los pesos originales; no se publican evaluaciones que cuantifiquen el impacto.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 20 de diciembre de 2026, por lo que carece de validación comunitaria.
+- El comportamiento de tool calling no está documentado; el CLI sugiere `--no-tools`, pero no hay especificación de formato ni pruebas.
+- El servidor se describe como text-only: no hay visión ni audio.
+- Aunque la licencia es Apache-2.0, conviene verificar las condiciones exactas del modelo base antes de uso comercial en producción.
+- Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.; el proyecto es no oficial y no está respaldado por dicha empresa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-tt-model
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-tt-model
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Pesos BFP4 empaquetados: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-Tenstorrent-Tensix/tree/458ad0746280eca0183922c0b2a88dca1f3a39e1/bfp4-packed
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/eabf478dc37db5707bebb437646cad58eba2d7b6
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/be7b4e29f02362d2dd1900a6bf79036f4742c750
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Checkpoint BFP4 empaquetado: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-Tenstorrent-Tensix/tree/458ad0746280eca0183922c0b2a88dca1f3a39e1/bfp4-packed
+- Gestor de modelos: https://github.com/tenstorrent/tt-model-manager
+- Runner de inferencia: https://github.com/XylolabsInc/tensix-runner
+- Kernels Tensix: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio de cuantización BFP4: https://github.com/XylolabsInc/tensix-bfp-gptq

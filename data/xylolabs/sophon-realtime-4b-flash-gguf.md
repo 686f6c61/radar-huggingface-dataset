@@ -2,115 +2,117 @@
 
 ## Resumen
 
-Sophon-Realtime-4B-Flash-GGUF es la version cuantizada en formato GGUF del decodificador de texto (el llamado "thinker") del modelo adventists-ai/Sophon-Realtime-4B-Flash, un sistema de conversacion por voz en tiempo real y full-duplex desarrollado por Adventists.ai. Xylolabs se encarga de la conversion a GGUF y de la cuantizacion para su uso con llama.cpp, lo que permite ejecutar el componente de texto en hardware local sin GPU de datacenter.
+Sophon-Realtime-4B-Flash-GGUF es la version cuantizada en formato GGUF del decodificador de texto (el componente "thinker") del modelo adventists-ai/Sophon-Realtime-4B-Flash, publicado por Xylolabs. Se trata de un modelo de generacion de texto de 4.022 millones de parametros destinado a ejecutarse con llama.cpp, pensado para alimentar sistemas de conversacion en tiempo real: el modelo original forma parte de una arquitectura full-duplex que escucha mientras el usuario habla, decide cuando este ha terminado y genera respuestas con etiquetas de sonido.
 
-El modelo base forma parte de la familia Sophon-Realtime, disenada para escuchar mientras el usuario habla, decidir a partir de la voz cuando ha terminado y generar respuestas con etiquetas de sonido que un modelo de habla ligero convierte en audio. El cerebro de 4B parametros es DuplexJev-4B-Para con un adaptador de escritura de etiquetas fusionado; esta version GGUF contiene unicamente el decodificador de texto, no el modulo de voz.
+El modelo base es un modelo del habla de 4B (DuplexJev-4B-Para) con un adaptador de escritura de etiquetas fusionado. Esta version GGUF contiene unicamente el decodificador de texto, es decir, la parte que produce la respuesta escrita; la sintesis de voz se resuelve en el sistema completo con un modelo de voz ligero independiente. Soporta chino e ingles y se distribuye bajo licencia Apache 2.0.
 
-Es relevante porque ofrece una via de despliegue en llama.cpp con cuantizaciones desde Q2_K hasta Q8_0, con metricas de fidelidad frente a BF16 publicadas por el cuantizador, y porque el modelo original declara licencia Apache 2.0, lo que facilita su uso comercial.
+Su relevancia actual radica en que permite desplegar el componente de razonamiento del modelo en hardware de consumo o en entornos con restricciones de VRAM, con cuantizaciones que van de 1,67 GB (Q2_K) a 4,28 GB (Q8_0), manteniendo una fidelidad medida frente a BF16 mediante divergencia KL y acuerdo top-1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (decodificador de texto del sistema Sophon-Realtime; el modelo base es DuplexJev-4B-Para con adaptador de etiquetas) |
-| Parametros totales | 4.022.468.096 (aproximadamente 4B) |
+| Arquitectura | no disponible (modelo base del habla, decodificador de texto) |
+| Parametros totales | 4.022.468.096 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (segun el ejemplo de ejecucion con `-c 32768`) |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en la model card; KV cache f16 a 32K: 4,83 GB) |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, Q3_K_M, Q2_K |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Idiomas soportados | zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con sidecar imatrix de 7,77 MB |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Datos adicionales: el repositorio ocupa 19,1 GB e incluye el fichero sidecar de importancia `Sophon-Realtime-4B-Flash.imatrix` (7,77 MB). Requiere llama.cpp en el commit `cd959bae` o posterior.
 
 ## Arquitectura y entrenamiento
 
-La ficha disponible no detalla la arquitectura interna del modelo base mas alla de que se trata de un decodificador de texto de 4B parametros integrado en un sistema full-duplex. El modelo original, Sophon-Realtime-4B-Flash, usa un cerebro de 4B (DuplexJev-4B-Para) con un adaptador de escritura de etiquetas fusionado que genera respuestas con marcas de sonido como `[laughter]`, `[cough]`, `[sigh]`, `[breath]` y `<strong>…</strong>`. Un modelo de habla ligero convierte esas respuestas etiquetadas en audio con un forward pass por cada fotograma de 80 ms.
+La model card no detalla la arquitectura interna del modelo base ni los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se indica es que el cerebro de 4B deriva de DuplexJev-4B-Para, un modelo del habla abierto de 4B parametros, con un adaptador de escritura de etiquetas fusionado. El modelo genera respuestas con etiquetas de sonido como `[laughter]`, `[cough]`, `[sigh]`, `[breath]` o `<strong>...</strong>`, que en el sistema completo se interpretan para la sintesis de voz.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion realizada por Xylolabs emplea un fichero imatrix y publica metricas de divergencia KL y acuerdo top-1 frente a BF16 para cada nivel de cuantizacion, lo que indica un proceso de calibracion cuidadoso. El modelo base es solo de voz: no incluye vision.
+En el diseno full-duplex, el sistema escucha al usuario, decide a partir de la voz cuando ha terminado y escribe la respuesta mientras la pronuncia; un modelo de voz mas ligero sintetiza la respuesta etiquetada con un paso hacia delante por cada trama de 80 ms. Esta cuantizacion GGUF de Xylolabs convierte y cuantiza unicamente los pesos del "thinker" (el decodificador de texto), no el resto del pipeline de audio.
 
 ## Capacidades
 
 - Generacion de texto conversacional en chino e ingles.
-- Generacion de respuestas con etiquetas de sonido (risa, tos, suspiro, respiracion, enfasis) destinadas a ser interpretadas por un modelo de habla.
-- Diseno full-duplex en el sistema completo: escucha activa, deteccion de fin de turno basada en la voz y respuesta simultanea a la escritura.
-- Compatibilidad con endpoints estilo OpenAI Realtime en el despliegue completo (vLLM-Omni), aunque esta ficha GGUF cubre solo el decodificador de texto.
-- No dispone de vision ni de capacidades multimodales de imagen.
-- No se documenta soporte explicito de tool calling, function calling ni razonamiento multi-paso en la informacion disponible.
+- Produccion de etiquetas de sonido integradas en la respuesta (`[laughter]`, `[cough]`, `[sigh]`, `[breath]`, `<strong>...</strong>`), que el sistema de voz del modelo base interpreta.
+- Componente de razonamiento ("thinker") de un sistema de conversacion en tiempo real full-duplex.
+- Integracion con llama.cpp mediante `llama-server`, con soporte de plantilla Jinja (`--jinja`).
+- Compatibilidad con endpoints (`endpoints_compatible` en los metadatos del Hub).
+- Soporte de cuantizacion con importancia (imatrix) para reducir la perdida de calidad.
+- No dispone de vision: el cerebro de 4B es solo de voz y texto.
 
 ## Casos de uso
 
-- Asistentes de voz en tiempo real: el decodificador de texto genera respuestas etiquetadas que un modulo TTS ligero convierte en audio, permitiendo conversaciones naturales con interrupciones en un unico GPU de 24 GB.
-- Atencion al cliente automatizada: con 32K de contexto, el modelo puede mantener conversaciones multi-turno con historial extenso y responder en chino o ingles segun el usuario.
-- Sistemas de voz para dispositivos edge: las cuantizaciones Q4_K_M (2,50 GB) y Q3_K_M (2,08 GB) permiten desplegar el decodificador en equipos con VRAM limitada mediante llama.cpp.
-- Prototipado de agentes conversacionales: la compatibilidad con llama-server y `--jinja` facilita integrar el modelo en pipelines de desarrollo con plantillas de chat.
-- Investigacion en sistemas full-duplex: al ser un componente abierto con licencia Apache 2.0, se puede usar como base para experimentos de dialogo por voz y evaluacion de latencia.
-- Despliegue en macOS: el ecosistema llama.cpp y la variante MLX del modelo base permiten ejecutar el sistema en Apple silicon con 16 GB o mas.
-- Generacion de contenido conversacional multilingue: util para aplicaciones de chat de voz en mercados chino e ingles.
+- Asistentes de voz en tiempo real: este GGUF actua como decodificador de texto que genera la respuesta etiquetada, que despues sintetiza el modelo de voz del sistema; permite ejecutar el componente de razonamiento en una GPU de consumo mientras el audio se gestiona por separado.
+- Chat de baja latencia en ingles o chino: con la cuantizacion Q4_K_M (2,50 GB) cabe en GPUs de 8-12 GB y permite respuestas conversacionales con una ventana de 32.768 tokens.
+- Agentes conversacionales multi-turno con contexto largo: la ventana de 32K permite mantener historiales extensos de dialogo, util en atencion al cliente o soporte tecnico en ingles y chino.
+- Sustitucion del modelo base en pipelines ya basados en llama.cpp: al ser una cuantizacion directa del thinker con fidelidad medida (Q8_0 con 98,27 % de acuerdo top-1 en WikiText-2), permite migrar un despliegue existente sin cambiar la infraestructura.
+- Despliegue en entornos con VRAM limitada: las variantes Q3_K_M (2,08 GB) y Q2_K (1,67 GB) permiten ejecutar el modelo en tarjetas de 4-6 GB o en CPU, a costa de una caida notable de calidad (Q2_K baja al 74,48 % de acuerdo top-1).
+- Investigacion sobre cuantizacion: los datos de KL y acuerdo top-1 publicados por Xylolabs entre cuantizaciones y BF16 sirven como referencia para estudios de degradacion por cuantizacion en modelos de 4B.
+- Prototipado de aplicaciones de voz sin GPU dedicada: combinado con el modelo de voz ligero del sistema Flash, puede montarse una demo local de conversacion en hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El cuantizador publica metricas de fidelidad frente a BF16:
+La ficha incluye datos de fidelidad de cuantizacion frente a BF16 publicados por Xylolabs (divergencia KL y acuerdo top-1):
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 4,28 GB | 0,001298 | 98,27% | 0,001165 | 98,53% | 0,002291 | 98,06% |
-| Xylolabs Q6_K | 3,31 GB | 0,004544 | 96,73% | 0,004013 | 97,18% | 0,006404 | 96,84% |
-| Xylolabs Q5_K_M | 2,89 GB | 0,010587 | 95,33% | 0,009248 | 96,14% | 0,012417 | 95,22% |
-| Xylolabs Q4_K_M | 2,50 GB | 0,036419 | 91,78% | 0,030192 | 92,67% | 0,035295 | 91,02% |
-| Xylolabs Q4_K_S | 2,38 GB | 0,042298 | 91,12% | 0,036180 | 92,33% | 0,040708 | 90,63% |
-| Xylolabs Q3_K_M | 2,08 GB | 0,117611 | 85,58% | 0,099802 | 86,39% | 0,136515 | 82,92% |
-| Xylolabs Q2_K | 1,67 GB | 0,364607 | 74,48% | 0,368231 | 77,22% | 0,479837 | 69,51% |
+| Q8_0 | 4,28 GB | 0,001298 | 98,27 % | 0,001165 | 98,53 % | 0,002291 | 98,06 % |
+| Q6_K | 3,31 GB | 0,004544 | 96,73 % | 0,004013 | 97,18 % | 0,006404 | 96,84 % |
+| Q5_K_M | 2,89 GB | 0,010587 | 95,33 % | 0,009248 | 96,14 % | 0,012417 | 95,22 % |
+| Q4_K_M | 2,50 GB | 0,036419 | 91,78 % | 0,030192 | 92,67 % | 0,035295 | 91,02 % |
+| Q4_K_S | 2,38 GB | 0,042298 | 91,12 % | 0,036180 | 92,33 % | 0,040708 | 90,63 % |
+| Q3_K_M | 2,08 GB | 0,117611 | 85,58 % | 0,099802 | 86,39 % | 0,136515 | 82,92 % |
+| Q2_K | 1,67 GB | 0,364607 | 74,48 % | 0,368231 | 77,22 % | 0,479837 | 69,51 % |
 
-Del modelo base se mencionan resultados del sistema completo: Full-Duplex-Bench v1.0 (media de 4 tareas) de 87,7 para la variante Flash de 4B, y VoiceBench overall de 62,4 para el 4B frente a 82,8 del 32B. El dato de Big Bench Audio aparece truncado en la informacion disponible.
+Del modelo base (sistema Flash completo, no solo el decodificador de texto) se publican ademas: VoiceBench overall de 62,4 para el 4B frente a 82,8 del 32B; Full-Duplex-Bench v1.0 (media de 4 tareas) de 87,7; y un tiempo hasta el primer audio de 0,21 s en una RTX PRO 6000. Los datos de Big Bench Audio quedan truncados en la informacion disponible. No se publican resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos Q8_0 ocupan 4,28 GB y la cache KV en f16 a 32K de contexto ocupa 4,83 GB, por lo que el total ronda los 9-10 GB con Q8_0 a contexto completo.
-- Con Q4_K_M (2,50 GB) y contexto de 32K el consumo total se situa alrededor de 7-8 GB.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas de VRAM puede ejecutar cuantizaciones Q4_K_M o inferiores; para Q8_0 a 32K se recomienda al menos 12 GB.
-- El sistema completo Sophon-Realtime-4B-Flash esta disenado para un unico GPU de 24 GB (uso aproximado de 21 GB), segun la model card del modelo base.
-- Opciones de despliegue: llama.cpp (llama-server o llama-cli), con soporte de `--jinja` y `-ngl 99`; el sistema completo se sirve como un unico modelo vLLM-Omni con endpoints `/v1/realtime` y `/v1/chat/completions`.
-- Requiere llama.cpp en el commit `cd959bae` o posterior.
-- Latencia del sistema completo: primer audio en 0,21 s para la variante Flash en una RTX PRO 6000, segun el modelo base.
-- Throughput y latencia del decodificador de texto aislado no disponibles.
+- VRAM para inferencia: los pesos Q8_0 ocupan 4,28 GB y el KV cache f16 a 32.768 tokens ocupa 4,83 GB, por lo que la configuracion completa a 32K ronda los 9,1 GB; con Q4_K_M (2,50 GB) el total baja a unos 7,3 GB.
+- GPU recomendadas: cualquier GPU con 8-12 GB basta para Q4_K_M o Q5_K_M a contexto moderado; para Q8_0 a 32K se necesitan al menos 10-12 GB por encima del consumo del sistema operativo.
+- En consumer GPU: si cabe en RTX 3060 12 GB, RTX 4070 12 GB y superiores para cuantizaciones medias; Q2_K (1,67 GB) permite incluso tarjetas de 4-6 GB o ejecucion parcial en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server -m Sophon-Realtime-4B-Flash-Q4_K_M.gguf --jinja -ngl 99 -c 32768`), con requisito de commit `cd959bae` o posterior; la model card no menciona otros backends como vLLM, Ollama o TGI para esta version GGUF.
+- Latencia y throughput: no disponibles para el decodificador de texto cuantizado; el dato de 0,21 s hasta el primer audio corresponde al sistema Flash completo en una RTX PRO 6000.
+- El modelo base completo Flash esta disenado para ejecutarse en una GPU de 24 GB (usa aproximadamente 21 GB), por lo que esta cuantizacion GGUF solo cubre el componente de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Sophon-Realtime-4B-Flash-GGUF (este) | 4B | 32K | Apache 2.0 | GGUF | Decodificador de texto para sistema de voz full-duplex |
-| Sophon-Realtime-4B-Tag | 4B | no disponible | Apache 2.0 | safetensors (HF) | Variante con modelo de habla expresivo, requiere GPU de 32 GB |
-| Sophon-Realtime-4B-E2E | 4B | no disponible | Apache 2.0 | safetensors (HF) | Variante end-to-end con talker de aproximadamente 350M, requiere GPU de 32 GB |
-| Sophon-Realtime-32B-Flash | 32B | no disponible | Apache 2.0 | safetensors (HF) | Version de mayor calidad (VoiceBench 82,8 frente a 62,4 del 4B) |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento de referencia |
+|---|---|---:|---|---|---|
+| Sophon-Realtime-4B-Flash-GGUF (este) | 4,02B | 32K | GGUF | Apache 2.0 | Fidelidad Q8_0: 98,27 % top-1 vs BF16; VoiceBench 62,4 (sistema completo) |
+| Sophon-Realtime-4B-Flash (original) | 4B | no disponible | safetensors/MLX | Apache 2.0 | VoiceBench 62,4; Full-Duplex-Bench v1.0: 87,7 |
+| Sophon-Realtime-4B-Tag | 4B | no disponible | safetensors | no disponible | Full-Duplex-Bench v1.0: 94,3; requiere ~27 GB |
+| Sophon-Realtime-4B-E2E | 4B (+ talker ~350M) | no disponible | safetensors | no disponible | Full-Duplex-Bench v1.0: 92,3; requiere ~31 GB |
+| Sophon-Realtime-32B-Flash | 32B | no disponible | safetensors | no disponible | VoiceBench 82,8 |
 
-No se dispone de comparacion con modelos de texto generalistas de 4B en la informacion proporcionada.
+No se dispone de comparativas con modelos GGUF de otros autores de la misma categoria (4B conversacionales en ingles y chino), por lo que no se incluyen datos frente a alternativas externas.
 
 ## Limitaciones y advertencias
 
-- Esta ficha GGUF contiene unicamente el decodificador de texto ("thinker"); no incluye el modulo de voz, por lo que no produce audio por si sola.
-- El modelo base es solo de voz: no tiene capacidades de vision.
-- Idiomas limitados a chino e ingles; no se documenta soporte de otros idiomas.
-- El modelo base declara una evaluacion VoiceBench de 62,4, inferior a la variante de 32B (82,8), por lo que la calidad de respuesta es menor que en los modelos grandes de la familia.
-- Las cuantizaciones bajas (Q2_K y Q3_K_M) muestran una degradacion notable (top-1 de 74,48% y 85,58% respectivamente), por lo que no se recomiendan para produccion.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un modelo conversacional de voz, conviene validar las respuestas en dominios sensibles.
-- Licencia Apache 2.0 permite uso comercial, pero el cuantizador indica que el modelo original es de Adventists.ai y que el fichero NOTICE debe conservar la atribucion.
-- Requiere una version reciente de llama.cpp (commit `cd959bae` o posterior) para funcionar correctamente.
+- Solo chino e ingles: no hay soporte declarado de espanol ni de otros idiomas.
+- No es multimodal: el cerebro de 4B no tiene vision; el modelo base es solo de voz y texto.
+- Esta version GGUF contiene unicamente el decodificador de texto ("thinker"); no es un sistema de voz completo y necesita el resto del pipeline (modelo de voz, gestion full-duplex) para funcionar como en el modelo original.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks de tareas de razonamiento, codigo o matematicas en la informacion disponible.
+- Degradacion notable en cuantizaciones bajas: Q2_K pierde el 25,5 % de acuerdo top-1 en WikiText-2 y Q3_K_M baja al 85,58 %; para produccion se recomienda Q4_K_M o superior.
+- Requiere una version concreta de llama.cpp (`cd959bae` o posterior); versiones anteriores pueden no cargar correctamente el modelo.
+- La model card no documenta sesgos conocidos, evaluaciones de seguridad ni limitaciones especificas de idioma.
+- Licencia Apache 2.0 heredada del modelo original declarado por Adventists.ai; el fichero `NOTICE` del repositorio debe conservarse al redistribuir.
+- Los datos de benchmark del sistema (VoiceBench 62,4, Full-Duplex-Bench 87,7) corresponden al modelo base completo, no al decodificador cuantizado de forma aislada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-GGUF
 - Modelo base: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Flash
 - Variante MLX: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Flash-MLX
 - Variante Tag: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-Tag
 - Variante E2E: https://huggingface.co/adventists-ai/Sophon-Realtime-4B-E2E
-- Variante 32B Flash: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash
-- Cerebro 4B (DuplexJev-4B-Para): https://huggingface.co/adventists-ai/DuplexJev-4B-Para
+- Variantes 32B: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Tag · https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash · https://huggingface.co/adventists-ai/Sophon-Realtime-32B-E2E
+- Modelo DuplexJev-4B-Para: https://huggingface.co/adventists-ai/DuplexJev-4B-Para
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/adventists-ai/Sophon-Realtime
 - Repositorio GitHub: https://github.com/adventists-ai/sophon-realtime
 - Changelog: https://github.com/adventists-ai/sophon-realtime/blob/main/CHANGELOG.md
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/sophon-realtime-4b-flash-gguf/
+- Guia de ejecucion de Model Zoo: https://modelzoo.xylolabs.com/m/sophon-realtime-4b-flash-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- API hospedada: https://api.adventists.ai/console/
-- Documentacion de la API: https://api.adventists.ai/console/docs
-- ModelScope (Tag): https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-4B-Tag
-- ModelScope (Flash): https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-4B-Flash
-- ModelScope (E2E): https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-4B-E2E
+- Repositorio de Xylolabs (herramientas de cuantizacion): https://github.com/XylolabsInc/tensix-bfp-gptq
+- API alojada: https://api.adventists.ai/console/ · Documentacion: https://api.adventists.ai/console/docs
+- ModelScope: https://www.modelscope.cn/models/AdventistsAI/Sophon-Realtime-4B-Flash
+- Fichero de benchmarks: https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-GGUF/blob/main/BENCHMARKS.md

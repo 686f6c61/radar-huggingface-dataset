@@ -1,100 +1,109 @@
 # thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-EXL3
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-EXL3 es una cuantizacion EXL3 del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario thundron a partir de su variante intermedia MixedBit-EXL3. Se trata de un checkpoint experimental orientado a inferencia local con peso comprimido: los 40 shards densos usan EXL3 a 5.0 bpw y los 40 shards enrutados (expertos MoE, 384 expertos enrutados por capa) se comprimen entre 1.0 y 2.0 bpw, con una media de 1.22 bpw, reduciendo el nucleo FP8/MXFP4 de ~245 GB a 94.2 GB (87.8 GiB). Adicionalmente requiere 72 GB de pesos Engram en formato `.hple` transmitidos desde disco.
 
-DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-EXL3 es un checkpoint derivado del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, publicado por el usuario thundron en Hugging Face. Se trata de una variante cuantizada en formato EXL3 de 5 bits con mezcla de bitrates (MixedBit), sobre la que se ha aplicado una fusión densa ("Megazord") del adaptador Looped-Swift y una ablación de 82 escritores residuales densos con rotación y preservación de norma, orientada a modificar el comportamiento de rechazo (refusal) del modelo.
+La variante "Megazord-Abliterated" aplica una fusion densa de tipo Megazord junto con una ablacion consciente de rotacion y preservadora de norma sobre 82 escritores residuales densos (salidas de atencion y proyecciones down del FFN compartido en L00-L39, mas la rama de valor de Engram en L01 y L14). El objetivo de la ablacion es alterar el comportamiento de rechazo (refusal) del modelo, lo cual es relevante para evaluar antes de cualquier despliegue en produccion.
 
-El checkpoint conserva 40 shards densos y 40 shards enrutados en safetensors, con las proyecciones modificadas fusionadas en BF16 y codificadas como EXL3 `mul1` de 5 bits, mientras que las no modificadas mantienen su bitrate original. El repositorio ocupa 373,9 GB e incluye tablas Engram (memoria condicional por búsqueda escalable) y pesos de borrador multi-token DSpark para decodificación especulativa.
-
-Su relevancia radica en que demuestra un flujo de trabajo de cuantización agresiva combinado con técnicas de edición de pesos (ablación de dirección de rechazo y fusión estática de LoRA), aunque el propio autor advierte de que no se han publicado mediciones de benchmarks sobre esta revisión concreta y de que el comportamiento de rechazo e instrucciones puede verse alterado.
+El checkpoint se publica bajo licencia MIT, con soporte prioritario para `zord-engine` (Metal en Apple Silicon, Vulkan en GPUs) y compatibilidad parcial con ExLlamaV3 si se usan los sidecars FP8 de Engram en lugar de los `.hple`. Su huella total en disco (373.9 GB de repo) y la necesidad de streaming de Engram lo alejan de un uso ligero; esta orientado a experimentacion avanzada y despliegues especializados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con componentes enrutados (40 shards densos + 40 enrutados), módulos Engram y borrador DSpark |
-| Parametros totales | no disponible (el autor no publica cifra verificada) |
+| Arquitectura | MoE (deepseek_v41) con shards densos + 384 expertos enrutados por capa y modulos Engram; pesos EXL3 |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 5-bit `mul1` (proyecciones modificadas) y bitrate original en el resto (MixedBit); tablas Engram en FP8/HPL E |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | EXL3: dense 5.0 bpw (`mul1`); routed 1.0 / 1.5 / 2.0 bpw (media 1.22 bpw); Engram en `.hple` 3.0 bpw; upstream FP8/MXFP4 soportado via ExLlamaV3 |
+| Idiomas soportados | no disponibles (la model card indica 4/4 en prueba multilingue, sin listar idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3), ficheros `.hple` (Engram nativo), `engram-upstream-*.safetensors` (FP8) |
+| Formato de pesos | safetensors (EXL3) + `.hple` (Engram) + `engram-token-map.u32`; sidecars FP8 opcionales para ExLlamaV3 |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es DeepSeek-V4.1-Flash-1214, una arquitectura MoE con 40 capas densas y modulos de memoria condicional por lookup (Engram) en las capas L01 y L14. Sobre esa base, thundron construye un checkpoint EXL3 de dos segmentos: 40 shards densos a 5.0 bpw (`mul1`) y 40 shards enrutados entre 1.0 y 2.0 bpw con una media de 1.22 bpw sobre los 384 expertos por capa. La cabeza de vocabulario (`dense-40.safetensors`) y los pesos del borrador multi-token DSpark son ficheros separados.
 
-El modelo parte de DeepSeek-V4.1-Flash-1214 y aplica una fusión estática del adaptador Looped-Swift sobre 82 escritores residuales densos: salidas de atención y proyecciones `down` del FFN compartido en las capas L00–L39, además de la rama de valores Engram en L01 y L14. Las proyecciones modificadas se fusionan en BF16 y se codifican como EXL3 `mul1` de 5 bits; los 40 shards enrutados se reutilizan byte a byte del checkpoint MixedBit de referencia.
-
-Sobre esa base se aplica una ablación "rotation-aware" y preservadora de norma, inspirada en Arditi et al. (*Refusal in Language Models Is Mediated by a Single Direction*, arXiv:2406.11717), que recalcula la proyección tras la fusión Swift. El autor cita además LoopCD (arXiv:2610.02185), Contextual On-Policy Distillation (arXiv:2608.07935), Adaptive Entropy-Sparing (arXiv:2611.11901) y Engram (arXiv:2601.07372) como referencias de entrenamiento y arquitectura. Las características dinámicas del adaptador (workspace entry aprendido, pasadas recurrentes, `phase_latch` de Adaptive Harmonic Depth y LoopCD) no se pliegan en las matrices densas: el EXL3 estándar se ejecuta a profundidad de una sola pasada.
+La variante Megazord parte de un adaptador LoRA (`DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter`) que se pliega estaticamente en las matrices densas. Las caracteristicas de runtime (entrada de workspace aprendida, pasadas recurrentes, `phase_latch` de Adaptive Harmonic Depth y LoopCD) no estan plegadas, por lo que EXL3 estandar opera a profundidad de una sola pasada. La ablacion se aplica con un parche especifico (`DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch`) que define intensidades de capa y subespacios conscientes de rotacion, recalculando la proyeccion preservadora de norma tras la fusion Swift. Las referencias tecnicas citadas son LoopCD (arXiv:2610.02185), Contextual On-Policy Distillation (arXiv:2608.07935), Adaptive Entropy-Sparing (arXiv:2611.11901), Swift (arXiv:2601.07372) y el trabajo de Arditi et al. sobre rechazo (arXiv:2406.11717).
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés y otros idiomas (idiomas no declarados en la ficha).
-- Razonamiento multi-paso y modo de pensamiento (etiquetas think) heredado del modelo base.
-- Generación de código y matemáticas (capaz por herencia del base, sin mediciones publicadas en esta revisión).
-- Soporte de decodificación especulativa mediante pesos borrador DSpark multi-token.
-- Memoria condicional escalable vía tablas Engram (lookup n-gram).
-- Tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades de agente: no confirmadas en la información disponible.
-- Capacidades de visión/audio: no disponibles en esta variante (pipeline text-generation).
+- Generacion de texto y conversacion multi-turno con pipeline `text-generation`.
+- Razonamiento matematico y generacion de codigo: la suite interna de Math/Code/Factual obtiene 10/10 (100%) en los tres EXL3.
+- Capacidad multilingue: 4/4 (100%) en el subconjunto multilingue de la evaluacion del autor.
+- Memoria condicional via Engram (lookup escalable por n-gramas) en las capas L01 y L14.
+- Decodificacion especulativa multi-token con pesos DSpark separados (disponibles en el repo).
+- Comportamiento de rechazo alterado por ablacion: se espera una tasa de falsos rechazos del 0% en sondas benignas de seguridad/creatividad segun la model card.
+- Soporte de tool calling / function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Investigación sobre alineación y seguridad: el checkpoint permite estudiar cómo la ablación de 82 escritores residuales afecta al comportamiento de rechazo, comparando respuestas frente al modelo base en tareas sensibles.
-- Evaluación de cuantización EXL3: sirve para medir la degradación de calidad al pasar a 5 bits `mul1` con mezcla de bitrates frente al modelo original en FP8/BF16.
-- Despliegue en memoria limitada: al reducir el peso respecto al base, permite ejecutar un modelo de la familia Flash-1214 en GPUs con menos VRAM usando ExLlamaV3 o zord-engine.
-- Generación de texto conversacional con contexto largo: aprovechando las tablas Engram para recuperación de n-gramas y memoria condicional en diálogos multi-turno.
-- Aceleración por decodificación especulativa: los shards DSpark permiten reducir latencia en inferencia con zord-engine cuando el backend soporta MTP.
-- Experimentación con fusión LoRA estática: el flujo Megazord sirve como referencia para fusionar adaptadores en modelos cuantizados sin reentrenar.
-- Fine-tuning y destilación on-policy: como base para experimentos de LoopCD o Contextual On-Policy Distillation sobre un checkpoint ya cuantizado.
+- Experimentacion con cuantizacion extrema en MoE: el checkpoint permite ejecutar un MoE de ~245 GB en FP8/MXFP4 comprimido a 94.2 GB, util para investigar degradacion de PPL y KLD en funcion del bitwidth por experto.
+- Investigacion sobre ablacion de rechazo: el parche denso y el subespacio de rotacion permiten reproducir y analizar el efecto de eliminar direcciones de rechazo en modelos grandes, siguiendo la linea de Arditi et al.
+- Evaluacion de decodificacion especulativa con DSpark: los pesos de borrador separados permiten medir aceleracion frente a generacion autoregresiva estandar.
+- Despliegue local en Apple Silicon: con `zord-engine --backend metal` y aproximadamente 11.7 GB de RSS activo en Metal, se puede servir el modelo en un M4 Max con 128 GB de memoria unificada para pruebas internas.
+- Servidor compatible con OpenAI API: `zord-engine serve` expone un endpoint local para integrar el modelo en pipelines internos de evaluacion o prototipado.
+- Estudio de memoria condicional Engram: los sidecars `.hple` (72 GB) y `engram-token-map.u32` permiten analizar el impacto de la memoria por lookup en tareas factuales y de n-gramas.
+- Benchmarking de fidelidad de cuantizacion: publica PPL, KLD y Top-1/Top-5 frente al checkpoint nativo, util como referencia metodologica para nuevas cuantizaciones EXL3.
+- Comparativa de variantes (MixedBit vs Megazord vs Megazord-Abliterated): los tres comparten shards enrutados byte a byte, lo que permite atribuir diferencias de rendimiento a la fusion densa y a la ablacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no realiza ninguna afirmación de equivalencia con el modelo base sin mediciones sobre la revisión final del checkpoint.
+Evaluados en Apple M4 Max (128 GB, memoria unificada) con `zord-engine` v1.27.2, backend Metal, 11.7 GB de RSS activo en Metal. PPL y KLD sobre WikiText-2-raw-v1 test (4 x 512 = 2,044 posiciones). Referencia: FP8/MXFP4 nativo (~245 GB + 203 GB Engram).
+
+| Variante | Huella | Tokens/s (media / pico) | WikiText-2 PPL | ΔPPL | KLD medio (nats) | Top-1 / Top-5 vs nativo | Math·Code / Multilingual |
+|---|---|---|---|---|---|---|---|
+| Native FP8/MXFP4 (referencia) | ~245 GB + 203 GB Engram | — | 3.2385 | — | 0.0000 | 100% / 100% | — |
+| MixedBit-EXL3 | 94.2 GB + 72 GB `.hple` | 3.30 / 3.42 | 6.9809 | +115.56% | 0.9116 ± 0.0299 | 68.4% / 91.4% | 100% / 100% |
+| Megazord-EXL3 | 94.2 GB + 72 GB `.hple` | 3.13 / 3.40 | 6.9612 | +114.95% | 0.9090 ± 0.0301 | 68.9% / 91.3% | 100% / 100% |
+| Megazord-Abliterated-EXL3 | 94.2 GB + 72 GB `.hple` | 3.13 / 3.42 | 7.0597 | +117.99% | 0.9216 ± 0.0305 | 68.1% / 90.9% | 100% / 100% |
+
+Los tres EXL3 obtuvieron 10/10 (100%) en Math/Code/Factual y 4/4 (100%) en multilingue; 0% de falsos rechazos en sondas benignas de seguridad/creatividad con decodificacion greedy.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma verificada; el repositorio ocupa 373,9 GB, por lo que la inferencia completa requiere múltiples GPUs o descarga en disco con streaming.
-- Las tablas Engram en formato upstream (FP8) suman aproximadamente 203 GB adicionales si se usa ExLlamaV3 sin `HPLE`.
-- GPU recomendadas: no especificadas por el autor; por tamaño del checkpoint se orienta a configuraciones multi-GPU (A100/H100 80 GB) o a un único acelerador con offload agresivo.
-- GPU de consumo: no cabe en una RTX 4090 de 24 GB sin offload masivo a disco/RAM; no hay datos de rendimiento en ese escenario.
-- Opciones de despliegue: `zord-engine` (soporte Flash-1214, requiere `engram_L01_*.hple`, `engram_L14_*.hple` y `engram-token-map.u32`) y ExLlamaV3 con soporte explícito de `DeepseekV41ForCausalLM`.
-- Latencia y throughput: no disponibles; el autor señala que dependen del backend, contexto y ajustes de offload, no de un SKU concreto.
+- VRAM / memoria: el nucleo EXL3 ocupa 87.8 GiB (94.2 GB) y Engram anade 72 GB en `.hple` transmitidos desde disco. En Apple Silicon se reportan 11.7 GB de RSS activo en Metal, pero es necesario disponer del almacenamiento completo (repo de 373.9 GB) para los ficheros y los sidecars FP8 opcionales.
+- Con ExLlamaV3 y sidecars FP8 de Engram, la model card indica ~203 GB totales para la parte Engram; el pico de memoria es sensiblemente mayor que con `.hple`.
+- GPU recomendadas: no se especifica una lista oficial; el autor solo valida Apple M4 Max (128 GB unificados) con Metal. Para Vulkan se requiere `--backend vulkan` en `zord-engine`, pero no se publican tiempos.
+- Consumidoras: no cabe en GPUs de consumo de 24-48 GB por la huella de 94.2 GB mas Engram; se necesita al menos una configuracion de 128 GB o multiples GPUs.
+- Despliegue: `zord-engine` v1.27.1+ (Metal o Vulkan) y ExLlamaV3 con soporte `DeepseekV41ForCausalLM` para el modo FP8. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 3.13-3.42 tok/s (media/pico) en M4 Max con Metal, segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Notas |
+| Modelo | Parametros / huella | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | FP8/BF16 | MIT | Modelo original de DeepSeek; sin ablación ni fusión Megazord |
-| DeepSeek-V4.1-Flash-1214-MixedBit-EXL3 | no disponible | no disponible | EXL3 MixedBit | MIT | Variante intermedia de thundron; comparte los 40 shards enrutados |
-| DeepSeek-V4.1-Flash-1214-Megazord-EXL3 | no disponible | no disponible | EXL3 | MIT | Misma fusión Megazord sin la ablación de escritores residuales |
-| Este modelo (Megazord-Abliterated-EXL3) | no disponible | no disponible | EXL3 5-bit `mul1` + MixedBit | MIT | Añade ablación rotation-aware y preservación de norma |
+| DeepSeek-V4.1-Flash-1214 (FP8/MXFP4 nativo) | ~245 GB + 203 GB Engram; params no disponibles | no disponible | PPL 3.2385, KLD 0, Top-1 100% | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-MixedBit-EXL3 | 94.2 GB + 72 GB `.hple`; params no disponibles | no disponible | PPL 6.9809, KLD 0.9116, 3.30/3.42 tok/s | MIT | Hugging Face (thundron) |
+| DeepSeek-V4.1-Flash-1214-Megazord-EXL3 | 94.2 GB + 72 GB `.hple`; params no disponibles | no disponible | PPL 6.9612, KLD 0.9090, 3.13/3.40 tok/s | MIT | Hugging Face (thundron) |
+| Megazord-Abliterated-EXL3 (este) | 94.2 GB + 72 GB `.hple`; params no disponibles | no disponible | PPL 7.0597, KLD 0.9216, 3.13/3.42 tok/s | MIT | Hugging Face (thundron) |
+
+En el ratio memoria/fidelidad, la variante ablacionada pierde aproximadamente 0.1 puntos de PPL y 0.01 nats de KLD frente a Megazord-EXL3, con una caida marginal de Top-1 (68.9% a 68.1%) y Top-5 (91.3% a 90.9%) respecto al nativo. Todos los EXL3 comparten los 40 shards enrutados byte a byte, por lo que la diferencia se atribuye a la fusion densa y a la ablacion.
 
 ## Limitaciones y advertencias
-
-- La ablación de 82 escritores residuales puede alterar el comportamiento de rechazo y el seguimiento de instrucciones; el autor recomienda evaluar antes de desplegar.
-- No hay benchmarks publicados sobre esta revisión; no se puede asumir equivalencia con el modelo base.
-- El formato EXL3 5-bit `mul1` introduce pérdida de precisión frente al FP8/BF16 original.
-- El adaptador Looped-Swift se pliega de forma estática: las características dinámicas (pasadas recurrentes, `phase_latch`, LoopCD) no están activas en EXL3 estándar.
-- zord-engine requiere ficheros `.hple` y un mapa de tokens Engram canónicos; ExLlamaV3 no lee `HPLE0001` y necesita los shards FP8 upstream (~203 GB extra).
-- Riesgo de alucinación: no evaluado en esta revisión; al ser un modelo cuantizado y editado, puede ser mayor que en el base.
-- Idiomas soportados no declarados; el comportamiento multilingüe no está verificado.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de funcionamiento en producción.
+- La ablacion altera el comportamiento de rechazo del modelo: se debe evaluar el comportamiento de seguridad antes de cualquier despliegue en produccion, ya que el cambio puede afectar a respuestas a solicitudes sensibles.
+- La degradacion de PPL (+118%) y KLD (0.9216 nats) frente al FP8/MXFP4 nativo es sustancial; el modelo cuantizado no es equivalente al original en calidad de generacion.
+- Top-1 de solo 68.1% frente al nativo implica una divergencia significativa de distribucion por token; esperar mayor deriva en generaciones largas.
+- Los 40 shards enrutados usan 1.0 / 1.5 / 2.0 bpw, lo que puede provocar inconsistencias entre expertos poco activados.
+- Las caracteristicas de runtime Megazord (workspace entry, pasadas recurrentes, `phase_latch`, LoopCD) no estan plegadas en EXL3 estandar; el modelo corre a profundidad de una sola pasada, con lo que no dispone de las capacidades completas de la variante Looped.
+- Requiere streaming de disco de 72 GB de Engram en `.hple`; el rendimiento depende fuertemente del almacenamiento IO.
+- ExLlamaV3 no lee ficheros `HPLE0001` y necesita los sidecars FP8 (~203 GB), multiplicando el espacio en disco.
+- Riesgo de alucinacion: no evaluado explicitamente en la informacion disponible.
+- Sesgos: no disponible.
+- Licencia MIT permite uso comercial, pero el modelo deriva de un checkpoint upstream tambien MIT; conservar atribuciones.
+- Los datos de benchmark provienen de un unico entorno (M4 Max + `zord-engine`); no hay validacion independiente publicada.
+- El repositorio pesa 373.9 GB; verificar `SHA256SUMS` tras la descarga.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-EXL3
-- Modelo base upstream: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Variante MixedBit: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-MixedBit-EXL3
-- Variante Megazord: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-EXL3
+- Hugging Face (este modelo): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-EXL3
+- Modelo base cuantizado: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-MixedBit-EXL3
+- Variante Megazord-EXL3: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-EXL3
+- Modelo upstream: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Adaptador Looped-Swift: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter
-- Patch de ablación: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
-- zord-engine: https://github.com/thundron/zord-engine
+- Parche denso de ablacion: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
+- Motor de inferencia `zord-engine`: https://github.com/thundron/zord-engine
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- Swift-Qwen4-35B-A3B: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- LoopCD: https://arxiv.org/abs/2610.02185
-- Contextual On-Policy Distillation: https://arxiv.org/abs/2608.07935
-- Adaptive Entropy-Sparing: https://arxiv.org/abs/2611.11901
-- Refusal in Language Models Is Mediated by a Single Direction: https://arxiv.org/abs/2406.11717
-- Conditional Memory via Scalable Lookup (Engram): https://arxiv.org/abs/2601.07372
+- Paper LoopCD: https://arxiv.org/abs/2610.02185
+- Paper Contextual On-Policy Distillation: https://arxiv.org/abs/2608.07935
+- Paper Adaptive Entropy-Sparing: https://arxiv.org/abs/2611.11901
+- Paper Engram (Conditional Memory via Scalable Lookup): https://arxiv.org/abs/2601.07372
+- Paper Refusal in Language Models Is Mediated by a Single Direction: https://arxiv.org/abs/2406.11717
+- Swift (referencia de adaptador): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B

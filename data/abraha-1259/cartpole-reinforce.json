@@ -5,7 +5,7 @@
   "author": "abraha-1259",
   "url": "https://huggingface.co/abraha-1259/CartPole-REINFORCE",
   "created_at": "2026-12-14T17:52:43.000Z",
-  "updated_at": "2026-12-14T17:52:52.000Z",
+  "updated_at": "2026-12-23T17:10:05.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "reinforcement-learning",
@@ -17,6 +17,7 @@
     "reinforcement-learning",
     "pytorch",
     "deep-rl-class",
+    "model-index",
     "region:us"
   ],
   "likes": 0,

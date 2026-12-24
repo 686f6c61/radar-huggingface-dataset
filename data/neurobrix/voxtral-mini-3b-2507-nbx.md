@@ -2,50 +2,56 @@
 
 ## Resumen
 
-Neurobrix/Voxtral-Mini-3B-2507-nbx es una conversión al formato NBX (Neurobrix) del modelo Voxtral-Mini-3B-2507 de Mistral AI, orientada a inferencia local con kernels Triton. Se trata de un modelo multimodal audio-texto-a-texto de 3B parámetros que combina un encoder de audio con un modelo de lenguaje basado en la familia Mistral para transcribir, comprender y responder preguntas sobre audio en una sola pasada.
+Voxtral-Mini-3B-2507-nbx es una conversión al formato NBX de Neurobrix del modelo Voxtral-Mini-3B-2507 de Mistral AI, un modelo multimodal de audio y texto orientado a tareas audio-text-to-text. La ficha corresponde a la variante empaquetada por Neurobrix para inferencia local acelerada con Triton, con el objetivo de ejecutar el modelo fuera de las infraestructuras habituales de Mistral y sobre hardware propio.
 
-El modelo resuelve tareas de comprensión de audio (transcripción, resumen, QA sobre grabaciones, análisis de llamadas, etc.) sin necesidad de pipelines separados de ASR más LLM. La versión NBX mantiene la arquitectura y los pesos del original, pero se empaqueta para el runtime Neurobrix con soporte de Triton, lo que facilita su despliegue en entornos locales con GPU.
+El modelo base Voxtral-Mini-3B-2507 combina un codificador de audio con un modelo de lenguaje de aproximadamente 3.000 millones de parámetros, lo que lo sitúa en la gama compacta de los modelos de audio-LLM. Su pipeline en Hugging Face es audio-text-to-text, lo que cubre tareas como transcripción, comprensión de audio y respuesta en texto a partir de una entrada de audio.
 
-Es relevante porque ofrece una alternativa de 3B parámetros, licencia Apache 2.0 y ejecución local para tareas de audio-LLM, un nicho donde la mayoría de alternativas son propietarias o de mayor tamaño. El repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+La relevancia de esta variante radica en su empaquetado: el formato NBX y el stack neurobrix buscan simplificar el despliegue local con kernels Triton, manteniendo la licencia Apache 2.0 del modelo base. No obstante, el acceso al repositorio está restringido (gated) y la información pública disponible sobre el proceso de conversión, los idiomas soportados y el rendimiento es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Audio-LLM multimodal (encoder de audio + LLM transformer tipo Mistral) |
-| Parametros totales | 3B (según nombre del modelo; desglose exacto no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | no disponible (formato NBX propietario; cuantizaciones estándar no listadas) |
+| Arquitectura | no disponible (hereda la del modelo base Voxtral-Mini-3B-2507; codificador de audio más LLM de ~3B) |
+| Parametros totales | ~3.000 millones (según el nombre del modelo base; cifra exacta no disponible) |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene el formato NBX; no se detallan cuantizaciones) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | NBX (runtime Neurobrix); no se indica safetensors ni GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | NBX (formato propietario de Neurobrix); el modelo base usa safetensors |
+| Tamano del repositorio | 37,5 GB |
+| Pipeline | audio-text-to-text |
+| Libreria | neurobrix |
+| Modelo base | mistralai/Voxtral-Mini-3B-2507 |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de mistralai/Voxtral-Mini-3B-2507: un encoder de audio acoplado a un LLM de 3B parámetros de la familia Mistral, con proyección entre ambos para permitir el paso de representaciones de audio al espacio de tokens del LLM. El pipeline declarado es `audio-text-to-text`, lo que confirma que la entrada combina audio (y opcionalmente texto) y la salida es texto.
+La información disponible no detalla la arquitectura interna de esta conversión. Se conoce únicamente que deriva de mistralai/Voxtral-Mini-3B-2507, un modelo de audio-LLM de Mistral AI que combina un codificador de audio con un modelo de lenguaje de aproximadamente 3.000 millones de parámetros. El nombre del modelo indica la gama de tamaño y la fecha de referencia (julio de 2025), pero no se especifican en la ficha los detalles de la arquitectura del codificador de audio, la longitud de contexto, el número de tokens de entrenamiento ni la composición del dataset.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá del empaquetado NBX con kernels Triton para inferencia local. El modelo es un finetune/conversión del base_model `mistralai/Voxtral-Mini-3B-2507`, por lo que su comportamiento debe ser equivalente al original salvo diferencias de precisión o runtime.
+Tampoco se documenta en la información disponible si el proceso de conversión a formato NBX ha implicado algún ajuste fino, cuantización o modificación de pesos, ni si se han aplicado técnicas de alineación como RLHF o DPO en el modelo base. Dado que el repositorio ocupa 37,5 GB, el empaquetado incluye los pesos en precisión alta o varias variantes, pero no se detalla su composición. Para conocer la arquitectura y el entrenamiento del modelo base es necesario consultar la ficha de mistralai/Voxtral-Mini-3B-2507.
 
 ## Capacidades
 
-- Comprensión de audio: transcripción y respuesta a preguntas sobre contenido hablado.
-- Generación de texto condicionada a audio (audio-text-to-text).
-- Procesamiento multimodal audio + texto en una sola pasada.
-- Inferencia local con kernels Triton mediante el runtime Neurobrix.
-- Capacidades de tool calling / function calling: no disponible en la información proporcionada.
+- Entrada de audio y salida de texto (pipeline audio-text-to-text).
+- Transcripción de audio a texto, según la naturaleza del modelo base.
+- Comprensión de audio y respuesta en lenguaje natural a partir de la entrada de audio.
+- Generación de texto en respuesta a contenido de audio.
+- Soporte de tool calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no listados).
-- Modo thinking, visión o audio de salida: no disponible.
+- Capacidades multilingües: no disponibles; los idiomas no están documentados.
+- Capacidades especiales (modo thinking, visión, audio bidireccional): no disponibles; solo se confirma la modalidad de audio y texto.
+- Ejecución local con el stack neurobrix y kernels Triton.
 
 ## Casos de uso
 
-- Transcripción y resumen de reuniones: el modelo recibe el audio de una reunión y devuelve un resumen estructurado con acuerdos y tareas, evitando encadenar un ASR y un LLM separados.
-- Atención al cliente sobre grabaciones: análisis de llamadas para extraer intención, quejas y datos clave, útil en auditoría de calidad con inferencia local por privacidad.
-- QA sobre podcasts y clases: el usuario sube un audio y formula preguntas concretas; el modelo responde citando el contenido del audio.
-- Accesibilidad: generación de descripciones y transcripciones para contenido audiovisual en entornos sin conexión a la nube.
-- Análisis de notas de voz en flujos internos: integración en pipelines locales donde no se permite enviar audio a servicios externos.
-- Prototipado de asistentes de voz: uso como componente de comprensión en asistentes con despliegue en GPU consumer, gracias a su tamaño de 3B.
+- Transcripción de reuniones y notas de voz: el modelo recibe audio y devuelve texto, lo que permite convertir grabaciones en actas o resúmenes; su tamaño de ~3B facilita ejecutarlo en local sin depender de servicios en la nube.
+- Subtitulado y accesibilidad: procesar audio de vídeos o podcasts para generar transcripciones que alimenten sistemas de subtítulos o lectura asistida.
+- Análisis de llamadas de atención al cliente: transcribir y comprender conversaciones telefónicas para extraer incidencias o resúmenes, aprovechando la inferencia local para mantener la privacidad de los datos.
+- Asistentes de voz en dispositivos: integrar el modelo en aplicaciones de escritorio o servidores locales que reciben comandos hablados y responden en texto, con coste de cómputo moderado.
+- Procesamiento de audio en pipelines de datos: extraer texto de archivos de audio en lote dentro de flujos ETL o de etiquetado de datasets, usando el formato NBX con Triton para acelerar la ejecución.
+- Investigación y prototipado en audio-LLM: servir como punto de partida para experimentos de comprensión de audio en entornos con GPU de gama media, gracias a su tamaño compacto y a la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
@@ -53,31 +59,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por tamaño de 3B parámetros se espera que quepa en GPU consumer de 8-16 GB en cuantizaciones reducidas, aunque el repo ocupa 28.1 GB en disco (pesos sin cuantizar más artefactos).
-- GPU recomendadas: no especificadas en la información; el runtime usa Triton, por lo que se orienta a GPU NVIDIA.
-- Cabe en consumer GPU: previsiblemente sí en RTX 3090/4090 o superiores, sujeto a la cuantización disponible en formato NBX (no documentada).
-- Opciones de despliegue: runtime Neurobrix (librería `neurobrix`); no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa por tamaño, un modelo de ~3B en FP16 requiere del orden de 6-8 GB solo para los pesos, pero el repo de 37,5 GB sugiere que el empaquetado NBX puede incluir varias precisiones o componentes de audio; no se confirma.
+- GPU recomendadas: no disponible. No se especifica hardware objetivo en la ficha.
+- ¿Cabe en GPU de consumo? No disponible; no consta confirmación ni lista de GPUs compatibles.
+- Opciones de despliegue: stack neurobrix (librería `neurobrix`) con kernels Triton. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Neurobrix/Voxtral-Mini-3B-2507-nbx | 3B | no disponible | Apache 2.0 | Gated en HF, formato NBX |
-| mistralai/Voxtral-Mini-3B-2507 | 3B | no disponible en esta ficha | Apache 2.0 | HF (modelo base) |
-| Alternativas audio-LLM de 3B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Neurobrix/Voxtral-Mini-3B-2507-nbx | ~3B (según nombre del base) | no disponible | Apache 2.0 | Gated en HF | Conversión NBX del modelo de Mistral |
+| mistralai/Voxtral-Mini-3B-2507 | ~3B (según nombre) | no disponible en esta ficha | Apache 2.0 | Público en HF | Modelo base original |
+| Otras alternativas de audio-LLM de ~3B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-La comparativa se limita al modelo base del que deriva, ya que no se han proporcionado datos de otros modelos comparables en la información disponible.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparativa se limita a la relación con el modelo base.
 
 ## Limitaciones y advertencias
 
-- Repositorio gated: requiere aceptar condiciones en Hugging Face antes de descargar.
-- Formato NBX propietario: no es directamente compatible con ecosistemas estándar (safetensors, GGUF); requiere el runtime Neurobrix.
-- Idiomas soportados no documentados: riesgo de rendimiento desigual fuera de los idiomas principales del modelo base.
-- Riesgo de alucinación inherente a los LLM, especialmente en transcripciones con ruido o audio de baja calidad.
-- Sin benchmarks publicados para esta conversión: el rendimiento real frente al modelo base no está verificado.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y del runtime Neurobrix.
-- 28.1 GB de repo: requiere espacio en disco considerable aunque el modelo sea de 3B.
+- Acceso restringido: el repositorio está en modo gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- Datos incompletos: no se documentan idiomas, longitud de contexto, cuantizaciones ni arquitectura interna; esto complica la evaluación previa a producción.
+- Formato propietario: los pesos están en formato NBX y dependen de la librería `neurobrix`; no se confirma compatibilidad con herramientas estándar como vLLM, llama.cpp u Ollama.
+- Riesgo de alucinación: al tratarse de un modelo de lenguaje aplicado a audio, son posibles transcripciones erróneas o respuestas inventadas ante audio ambiguo o ruidoso; no se han publicado evaluaciones que lo cuantifiquen.
+- Sesgos: no disponible; no hay información sobre sesgos conocidos del modelo base en la ficha.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones adicionales de la conversión NBX y del acceso gated.
+- Repositorio de gran tamaño: 37,5 GB, lo que exige espacio en disco y ancho de banda considerables para la descarga.
+- Sin benchmarks publicados: no hay datos verificables de rendimiento para respaldar decisiones de despliegue.
 
 ## Enlaces
 

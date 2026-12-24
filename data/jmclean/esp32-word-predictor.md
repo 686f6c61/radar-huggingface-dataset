@@ -2,90 +2,106 @@
 
 ## Resumen
 
-ESP32 Word Predictor es un modelo de prediccion de siguiente palabra a nivel de palabra desarrollado por Justin McLean, disenado especificamente para ejecutarse en microcontroladores ESP32-S3 (en concreto, la placa M5Stack CoreS3 con pantalla tactil). El modelo implementa un LSTM de una sola capa con 1,36 millones de pesos y un vocabulario de 10.000 palabras, pensado para ofrecer una barra de cinco sugerencias de siguiente palabra similar a la de un teclado de movil, completamente en el chip y sin conexion a la nube.
+ESP32 Word Predictor es un modelo de lenguaje a nivel de palabra desarrollado por Justin McLean (jmclean) que implementa un LSTM de una sola capa para ofrecer prediccion de siguiente palabra en un teclado tactil montado sobre un ESP32-S3 (concretamente el M5Stack CoreS3). El modelo sugiere las cinco palabras mas probables a continuacion de cada palabra escrita, al estilo de la barra predictiva de un telefono movil, y lo hace integramente en el microcontrolador, sin conexion externa, con una latencia de unos 70 ms.
 
-La relevancia de este modelo radica en su caracter de inferencia en el borde (edge): con cuantizacion a 8 bits ocupa 1,5 MB y sugiere palabras en aproximadamente 70 ms en un ESP32-S3 a 240 MHz, lo que permite ahorrar dos tercios de las pulsaciones al escribir frases cotidianas. El modelo esta entrenado con el dataset SODA (dialogos cotidianos) y adaptado al ingles australiano en cuanto a ortografia y nombres propios.
+El modelo cuenta con 1.357.362 pesos, de los cuales 960.192 residen en una tabla de palabras compartida entre entrada y salida (vocabulario de 10.000 palabras). Se distribuye en dos formatos: pesos en precision completa en `safetensors` (5,4 MB) y una version cuantizada a 8 bits por fila para el dispositivo (`words.bin`, 1,5 MB). La licencia es CC BY 4.0 y el entrenamiento se realizo en 23 minutos sobre un Apple M3 con PyTorch y MPS, partiendo del dataset SODA y de un fragmento de FineWeb con dominios australianos.
 
-No es un modelo de proposito general: no genera texto libre ni conoce hechos, sino que unicamente clasifica y ordena las palabras mas probables a continuacion de una secuencia dada.
+Es relevante ahora como ejemplo reproducible de inferencia en el borde (edge) en un microcontrolador con apenas 8 MB de PSRAM: demuestra que un modelo LSTM pequeno y cuantizado a int8 puede ahorrar dos tercios de las pulsaciones en teclados de dispositivo, con el codigo de firmware, las herramientas de exportacion y una demo en navegador publicados abiertamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM de una capa con tabla de palabras compartida entre entrada y salida |
-| Parametros totales | 1.357.362 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (operacion palabra a palabra con estado oculto recurrente) |
-| Tipos de cuantizacion | int8 (redondeo a 8 bits por fila); pesos completos en safetensors |
-| Idiomas soportados | ingles (australiano) |
+| Arquitectura | LSTM de una capa a nivel de palabra, con tabla de palabras compartida entrada/salida y proyeccion |
+| Parametros totales | 1.357.362 (960.192 en la tabla de palabras compartida) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; el estado oculto del LSTM es de 256 y la secuencia se procesa palabra a palabra (los ejemplos de entrenamiento usan ventanas de 32 palabras) |
+| Tipos de cuantizacion | int8 (redondeo a 8 bits por fila); pesos en precision completa en safetensors |
+| Idiomas soportados | Ingles (variante australiana en la barra de sugerencias) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (precisión completa, 5,4 MB) y `words.bin` (dispositivo, 1,5 MB) |
+| Formato de pesos | `words.bin` (int8, 1,5 MB, para dispositivo) y `word-predictor.safetensors` (precision completa, 5,4 MB) |
+
+Dimensiones adicionales de la arquitectura: embedding de 96 dimensiones por palabra, capa LSTM de 256 unidades y proyeccion de vuelta a 96 antes de puntuar contra la tabla de palabras con un sesgo por palabra. Vocabulario de 10.000 palabras, con los identificadores 10.000 y 10.001 reservados para inicio de frase y palabra desconocida.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LSTM a nivel de palabra: cada palabra se representa con un vector de 96 dimensiones, pasa por una capa LSTM de 256 unidades, se proyecta de vuelta a 96 dimensiones y se puntua contra la misma tabla de palabras (10.000 entradas) mas un sesgo por palabra. La tabla de palabras es compartida entre entrada y salida y concentra 960.192 de los 1.357.362 pesos totales. El vocabulario incluye dos identificadores adicionales: inicio de frase (10.000) y palabra desconocida (10.001).
+El modelo es un LSTM a nivel de palabra. Cada palabra se representa como un vector de 96 numeros; una unica capa LSTM de 256 unidades procesa la secuencia y una proyeccion devuelve la representacion a 96 dimensiones, que se compara contra la misma tabla de palabras usada en la entrada (pesos atados) mas un sesgo por palabra. La salida son puntuaciones para las 10.000 palabras del vocabulario, de las que se toman las cinco mejores. Un detalle de producto: al teclear letras, la barra se filtra a las palabras que empiezan por esas letras sin volver a ejecutar el modelo.
 
-El entrenamiento se realizo con prediccion de siguiente palabra durante 10.000 pasos, con lotes de 256 x 32 palabras, optimizador AdamW, tasa de aprendizaje 3e-3 con 200 pasos de calentamiento, decaimiento de peso 0,01 y reduccion a la mitad cuando la validacion no mejoraba. Los datos provienen de SODA (146.000 dialogos cotidianos, 17,6 millones de palabras, en minusculas), complementados con 14.885 frases con lugares australianos extraidas de un shard de FineWeb y con nombres propios de NSW sustituidos en la mitad de las frases que contenian nombres. El entrenamiento completo llevo 23 minutos en un Apple M3 con PyTorch y MPS.
+El entrenamiento se hizo con prediccion de siguiente palabra durante 10.000 pasos, con lotes de 256 secuencias de 32 palabras, optimizador AdamW, tasa de aprendizaje 3e-3 con 200 pasos de calentamiento y weight decay de 0,01 reducido a la mitad cuando la perdida en texto de validacion no mejoraba. Los datos proceden de SODA (146.000 dialogos cotidianos, 17,6 millones de palabras, en minusculas y una frase por linea), complementado con 14.885 frases que mencionan lugares australianos extraidas de las paginas .au de un fragmento de FineWeb. En la mitad de las lineas con nombres de persona se sustituyeron los nombres de SODA por nombres populares de Nueva Gales del Sur (1952-2024, segun datos de data.nsw.gov.au). El vocabulario son las 10.000 palabras mas frecuentes de SODA, con 348 de los nombres mas raros reemplazados por nombres y lugares australianos. El entrenamiento completo llevo 23 minutos en un Apple M3.
 
 ## Capacidades
 
-- Prediccion de siguiente palabra: tras cada palabra sugiere las cinco mas probables.
-- Filtrado por prefijo: al escribir letras, la barra se reduce a palabras que empiezan por ese prefijo sin volver a ejecutar el modelo.
-- Vocabulario de 10.000 palabras con ortografia y palabras australianas (colour, mum, rubbish, holiday).
-- Nombres propios: se ofrecen solo tras escribir dos de sus letras.
-- Ejecucion completamente local en ESP32-S3 con 8 MB de PSRAM.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto libre.
+- Prediccion de la siguiente palabra: devuelve las cinco palabras mas probables tras la ultima palabra escrita.
+- Filtrado incremental en la barra: al teclear letras se restringe a palabras con ese prefijo sin reinferencia.
+- Vocabulario de 10.000 palabras con adaptaciones al ingles australiano (por ejemplo, "colour", "mum", "rubbish", "holiday").
+- Tratamiento especial de nombres propios: los nombres solo aparecen en la barra tras teclear dos letras.
+- Ejecucion local en microcontrolador: el modelo corre en un ESP32-S3 sin salida a red.
+- Inferencia rapida: 18 ms para ejecutar el LSTM tras una palabra y 56 ms para puntuar las 10.000 palabras (unos 70 ms en total a 240 MHz).
+- Compatibilidad de exportacion: un script convierte los pesos y las listas auxiliares en `words.bin` para el dispositivo.
+- Demo en navegador que reproduce la misma aritmetica que la placa usando `words.bin`.
+- Verificacion de dispositivo mediante fichero `golden.txt` con las cinco mejores predicciones para 12 inicios de frase.
+- No dispone de razonamiento, generacion de texto libre, codigo, matematicas, vision, audio, tool calling ni capacidades de agente; el modelo solo ordena palabras candidatas.
 
 ## Casos de uso
 
-- Teclados de dispositivos empotrados: integrar la barra de sugerencias en una pantalla tactil pequena (M5Stack CoreS3) para reducir pulsaciones al escribir mensajes o comandos, con inferencia local y sin red.
-- Interfaces de acceso para usuarios con movilidad reducida: al ahorrar hasta un 68% de pulsaciones en frases cotidianas, el modelo facilita la escritura en dispositivos con teclados pequenos o incomodos.
-- Terminales de campo sin conectividad: dispositivos de mano para registro de datos en entornos sin cobertura, donde la prediccion local evita depender de servicios en la nube.
-- Aprendizaje y prototipado de IA en el borde: ejemplo didactico completo de entrenamiento, cuantizacion int8 y despliegue en microcontrolador, con scripts de exportacion y verificacion (`golden.txt`).
-- Demos interactivas en navegador: la demo en Hugging Face Spaces ejecuta `words.bin` con la misma aritmetica que la placa, util para validar el comportamiento antes de flashear el firmware.
-- Dispositivos de bajo consumo con requisitos de privacidad: al no salir el texto del chip, es adecuado para entradas que no deben enviarse a servidores externos.
+- Teclado predictivo en dispositivo empotrado: integrado en el firmware de un M5Stack CoreS3, ofrece una barra de cinco palabras al estilo de un telefono movil y reduce las pulsaciones en un 68% en frases cotidianas segun la evaluacion del autor.
+- Interfaz accesible de bajo consumo: en un dispositivo con pantalla tactil pequena y sin conectividad, el modelo funciona con 1,5 MB y 70 ms por palabra, lo que permite pulsar botones mas grandes al sugerir la palabra completa.
+- Demostracion educativa de IA en el borde: el repositorio incluye firmware, script de exportacion y fichero `golden.txt` de referencia, por lo que sirve para ensenar el flujo completo de entrenamiento, cuantizacion int8 y despliegue en un microcontrolador.
+- Kioscos y paneles de entrada textual: en un terminal industrial o punto de informacion con teclado en pantalla, la prediccion reduce la entrada de formularios sencillos sin depender de un servicio en la nube.
+- Prototipos de teclados alternativos: la separacion entre `vocab.txt`, `au_spelling.txt` y `names.txt` permite sustituir el diccionario o el conjunto de nombres sin reentrenar, util para generar variantes regionales o de dominio cerrado.
+- Validacion de portabilidad con la demo en navegador: antes de flashear el dispositivo, la demo del Space ejecuta `words.bin` con la misma aritmetica, lo que permite comprobar predicciones y resultados esperados contra `golden.txt`.
+- Investigacion sobre cuantizacion de modelos minimos: el par de ficheros `word-predictor.safetensors` y `words.bin` permite comparar el impacto de int8 en un LSTM pequeno, con datos de evaluacion declarados por el autor (59,4% frente a 59,3% de acierto con la palabra correcta en la barra).
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 300 frases reservadas de SODA (2.879 palabras), midiendo pulsaciones ahorradas frente a escribir todas las letras y el espacio:
+Evaluacion del autor sobre 300 frases de SODA reservadas (2.879 palabras), escribiendo con la barra de sugerencias; se mide el porcentaje de veces que la palabra correcta aparece en la barra y las pulsaciones ahorradas frente a escribir todas las letras y el espacio:
 
-| Metrica | Precisión completa | 8 bits (dispositivo) |
+| Metrica | Precision completa | 8 bits (dispositivo) |
 |---|---|---|
-| Palabra correcta en la barra antes de escribir letras | 59,4% | 59,3% |
+| Palabra correcta en la barra sin teclear letras | 59,4% | 59,3% |
 | Pulsaciones ahorradas solo con la barra | 41,5% | 41,4% |
 | Pulsaciones ahorradas con barra y letras | 68,1% | 68,0% |
 
-Tiempos medidos en ESP32-S3 a 240 MHz: 18 ms para ejecutar el LSTM tras una palabra y 56 ms para puntuar las 10.000 palabras (aproximadamente 70 ms en total).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones directas con otros modelos.
+
+Rendimiento en hardware: sobre un ESP32-S3 a 240 MHz, 18 ms para ejecutar el LSTM tras una palabra y 56 ms para puntuar las 10.000 palabras, alrededor de 70 ms en total. El entrenamiento completo (10.000 pasos) requirio 23 minutos en un Apple M3.
 
 ## Requisitos de hardware
 
-- Inferencia en dispositivo: ESP32-S3 (M5Stack CoreS3) con 8 MB de PSRAM; el modelo ocupa 1,5 MB en int8.
-- Inferencia en ordenador: cualquier equipo con Python y PyTorch puede ejecutar los pesos en safetensors; no requiere GPU.
-- No necesita GPU dedicada; no aplica el concepto de VRAM para el caso de uso principal.
-- Despliegue en placa: PlatformIO (`pio run -t upload`) desde `firmware/esp32_wordpred`; el archivo `words.bin` se copia a la tarjeta SD en `/models/wordpred/words.bin` o se envia por USB con `tools/sd_upload.py`.
-- Latencia: aproximadamente 70 ms por sugerencia en ESP32-S3 a 240 MHz; throughput no disponible.
-- Opciones de servidor (vLLM, llama.cpp, Ollama, TGI): no aplicables, al no ser un transformer de proposito general.
+- Inferencia en dispositivo: ESP32-S3 a 240 MHz con 8 MB de PSRAM (placa M5Stack CoreS3); el modelo ocupa 1,5 MB en int8.
+- Inferencia en ordenador: cualquier equipo con PyTorch puede cargar `word-predictor.safetensors` (5,4 MB); no requiere GPU.
+- VRAM estimada: inferior a 1 GB en cualquier configuracion; el modelo cabe en CPU sin problema.
+- GPU recomendadas: no aplica; no necesita GPU dedicada. El entrenamiento de referencia se hizo en GPU integrada Apple M3 (MPS).
+- Opciones de despliegue: firmware PlatformIO del repositorio (`pio run -t upload`), carga de `words.bin` por tarjeta SD en `/models/wordpred/words.bin` o por USB con `sd_upload.py`; en servidor, inferencia PyTorch o la demo en navegador con la misma aritmetica.
+- Latencia y throughput: 18 ms por palabra para el paso LSTM y 56 ms para el puntuado de las 10.000 palabras en ESP32-S3 (unos 70 ms por prediccion completa).
+- El modelo no esta pensado para vLLM, llama.cpp, Ollama ni TGI; no se ha publicado soporte para esos motores.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo es una solucion especifica para prediccion de siguiente palabra en microcontroladores y no existen alternativas equivalentes documentadas en la informacion disponible.
+No se dispone de comparaciones publicadas con otros modelos de prediccion de siguiente palabra para microcontroladores en la informacion proporcionada. A continuacion se resumen las caracteristicas del modelo frente a los datos disponibles de la ficha del propio autor:
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ESP32 Word Predictor (jmclean) | 1.357.362 | Ventana de 32 palabras en entrenamiento; estado LSTM de 256 | LSTM de palabra, int8, dispositivo | CC BY 4.0 | Hugging Face y GitHub |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado con dialogos generados por un modelo de lenguaje (SODA), mas ordenados que la escritura real; el rendimiento con texto escrito por personas seria inferior.
-- SODA es estadounidense: se renombraron la ortografia y 112 palabras uno a uno, pero persisten giros estadounidenses.
-- El vocabulario de 10.000 palabras no incluye jerga australiana como arvo, footy o reckon.
-- No conoce hechos ni puede escribir de forma autonoma; solo ordena palabras probables.
-- Riesgo de alucinacion no aplicable en el sentido habitual, pero las sugerencias pueden ser irrelevantes fuera de dominios conversacionales.
-- La licencia CC BY 4.0 permite uso comercial con atribucion; los datos de entrenamiento tienen licencias propias (SODA CC BY 4.0, FineWeb ODC-By 1.0, nombres de NSW de data.nsw.gov.au) que deben respetarse.
-- Solo soporta ingles; no hay capacidades multilingues.
+- Sesgo de los datos: el modelo se entreno con dialogos generados por un modelo de lenguaje (SODA), mas ordenados que la escritura real de personas; el autor indica que los resultados en texto real serian inferiores.
+- Variante linguistica: SODA es estadounidense; se renombraron 112 palabras y la ortografia en la barra, pero permanecen giros estadounidenses.
+- Cobertura lexical limitada: las 10.000 palabras no incluyen argot australiano como "arvo", "footy" o "reckon".
+- No genera contenido ni conoce hechos: solo ordena palabras candidatas; no debe usarse para responder preguntas, redactar ni recuperar informacion.
+- Riesgo de alucinacion: no aplica en el sentido habitual, pero las sugerencias pueden ser irrelevantes fuera de frases cotidianas por la limitacion de vocabulario y de contexto.
+- Licencia: CC BY 4.0 permite uso comercial con atribucion; el modelo deriva de SODA (CC BY 4.0), FineWeb (ODC-By 1.0) y datos de nombres populares de Nueva Gales del Sur (data.nsw.gov.au), cuyas condiciones de atribucion hay que respetar.
+- Caveat de produccion: el modelo esta disenado para el ESP32-S3 con 8 MB de PSRAM y para un firmware concreto; no hay datos publicados de integracion en otros microcontroladores ni de robustez ante errores de entrada.
+- Popularidad nula en el momento de la ficha: 0 descargas y 0 likes, lo que implica ausencia de validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jmclean/esp32-word-predictor
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/jmclean/esp32-word-predictor-demo
-- Codigo de inferencia (fork): https://github.com/justinmclean/esp32-ai
-- Repositorio original: https://github.com/slvDev/esp32-ai
+- Demo en navegador (Space): https://huggingface.co/spaces/jmclean/esp32-word-predictor-demo
+- Repositorio de inferencia y firmware: https://github.com/justinmclean/esp32-word-predictor
 - Dataset SODA: https://huggingface.co/datasets/allenai/soda
+- Paper de SODA (Kim et al., 2023): https://arxiv.org/abs/2212.10465
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Paper SODA (Kim et al., 2023): https://arxiv.org/abs/2212.10465
+- Datos de nombres populares de NSW: data.nsw.gov.au

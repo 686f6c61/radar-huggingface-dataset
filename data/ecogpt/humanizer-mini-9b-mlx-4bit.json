@@ -5,7 +5,7 @@
   "author": "ecogpt",
   "url": "https://huggingface.co/ecogpt/humanizer-mini-9b-MLX-4bit",
   "created_at": "2026-12-20T05:26:56.000Z",
-  "updated_at": "2026-12-23T03:03:54.000Z",
+  "updated_at": "2026-12-24T04:55:30.000Z",
   "license": "mrl",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

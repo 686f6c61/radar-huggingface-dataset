@@ -2,113 +2,127 @@
 
 ## Resumen
 
-`ille255/vesuvius-swin3d-ink-9um` es un conjunto de pesos (checkpoints de PyTorch, solo pesos, sin estado de optimizador) para un modelo híbrido 3D-Swin U-Net denominado `Swin3DStem2DUNet` (`vesuvius_swin_3d_stem_2d`), orientado a la detección de tinta en volúmenes de papiro del Vesuvius Challenge a resolución de 9 µm. Lo publica el usuario `ille255` bajo licencia MIT y está diseñado como reemplazo directo (*drop-in replacement*) de `Local3DStem2DUNet` (`vesuvius_unet_3d_stem_2d`) dentro del repositorio `ScrollPrize/villa`, con un incremento de apenas +2,21 M de parámetros (aproximadamente un +6 % sobre el backbone base).
+`vesuvius-swin3d-ink-9um` es un modelo de visión 3D para detección de tinta en los rollos carbonizados de Herculano, desarrollado por el usuario ille255 en el marco del Vesuvius Challenge / Scroll Prize. Se trata de un checkpoint de pesos PyTorch de una arquitectura híbrida que combina un stem 3D con un Swin Transformer 2D y un decoder U-Net, publicado como reemplazo directo ("drop-in") del backbone `Local3DStem2DUNet` del repositorio `ScrollPrize/villa`. El modelo añade 2,21 millones de parámetros sobre la base (un 6 % más) y trabaja sobre volúmenes de tomografía de 9 µm.
 
-El modelo se entrena exclusivamente con el corpus oficial `scrollprize/ink_9um` (29 representaciones repartidas en 4 rollos: `0139`, `1667`, `0814` y `Paris4`), sin segmentos externos, y todo el entrenamiento se realizó en una única GPU RTX 4060 Ti de 16 GB. La relevancia actual radica en que introduce un backbone híbrido Swin 3D + U-Net 2D evaluado con un protocolo de ablación estricto (LOSO sobre `Paris4` y un banco de 8 benchmarks `inkbench` con bootstrap pareado de 2.000 remuestreos), lo que permite medir de forma rigurosa la ganancia frente al backbone U-Net 3D convencional.
+El autor lo presenta explícitamente como un benchmark de ablación y un backbone alternativo, no como un sustituto de `Reader V3` en solitario: `Reader V3` se entrena con 99 segmentos de 8 rollos y un presupuesto de 384 px cinco veces mayor que el del modelo base. Los datos de entrenamiento provienen exclusivamente del corpus oficial `scrollprize/ink_9um` (29 representaciones de 4 rollos: `0139`, `1667`, `0814` y `Paris4`), sin segmentos externos. Todo el entrenamiento se realizó en una única RTX 4060 Ti de 16 GB.
 
-El autor enmarca explícitamente la publicación como un backbone de reemplazo directo y un benchmark de ablación, no como una afirmación de superar a `Reader V3` de forma autónoma, ya que `Reader V3` emplea 99 segmentos de 8 rollos y un presupuesto de entrenamiento 5 veces mayor en la etapa de 384 px.
+La relevancia actual radica en que el código de la arquitectura está propuesto como PR en `ScrollPrize/villa#3047`, con 432 tests superados, y el autor publica checkpoints verificados bit a bit frente a los de entrenamiento completo, con un conjunto de benchmarks propio (`inkbench`) sobre 8 pruebas y bootstrap pareado de 2.000 remuestreos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida 3D-Swin + U-Net 2D (`Swin3DStem2DUNet`, identificador `vesuvius_swin_3d_stem_2d`) |
-| Parametros totales | +2,21 M sobre el backbone base `Local3DStem2DUNet` (+6 %); total absoluto no disponible |
+| Arquitectura | Híbrida 3D-Swin U-Net (`Swin3DStem2DUNet`, `vesuvius_swin_3d_stem_2d`): stem 3D + Swin Transformer 2D + decoder U-Net |
+| Parametros totales | No disponible en cifras absolutas; +2,21 M (+6 %) sobre el backbone `Local3DStem2DUNet` base |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión 3D, no de lenguaje); ventana de entrada por parche: 128×128 y 384×384 px |
-| Tipos de cuantizacion | No disponible (checkpoints `.pth` en precisión de entrenamiento, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | No aplica (modelo de visión, no lingüístico) |
+| Longitud de contexto | No aplica; resolución de parche de entrenamiento 128×128 px y 384×384 px (escala progresiva 128→256→384) |
+| Tipos de cuantizacion | No disponible (checkpoints FP32 de PyTorch en formato `.pth`) |
+| Idiomas soportados | No aplica (modelo de visión, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pth`, solo pesos; 147,2 MB por checkpoint; repo de 0,5 GB) |
+| Formato de pesos | PyTorch (`.pth`), solo pesos (sin estado de optimizador ni scheduler) |
+
+Checkpoints publicados:
+
+| Fichero | Parche | Datos | Rol |
+|---|---:|---|---|
+| `checkpoints/arm0_loso_paris4_30k.pth` | 128×128 | 21 reps / 3 rollos (0 `Paris4`) | Línea base LOSO `Arm 0` (ROC-AUC 0,6613) |
+| `checkpoints/swin3d_loso_paris4_30k.pth` | 128×128 | 21 reps / 3 rollos (0 `Paris4`) | LOSO estricto `Paris4` (ROC-AUC 0,7025) |
+| `checkpoints/swin3d_4scroll_128_35k.pth` | 128×128 | 29 reps / 4 rollos | 4 rollos a 128 px (`inkbench` 15/17 frente a `ink9_s42`) |
+| `checkpoints/swin3d_4scroll_384_final.pth` | 384×384 | 29 reps / 4 rollos | Checkpoint principal (`inkbench` 17/17 frente a `ink9_s42`, 14/17 significativos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un híbrido que combina un *stem* Swin Transformer 3D con una U-Net 2D, pensado para procesar volúmenes de tomografía del papiro y predecir la probabilidad de tinta por vóxel/píxel. Se integra como *backbone* en `ScrollPrize/villa` mediante el PR `ScrollPrize/villa#3047` (rama `feat/hybrid-swin-3d2d-ink`, 6 ficheros, con `432 passed, 8 skipped` en `tests/ink_detection`). El entrenamiento se realizó con AdamW (learning rate 1e-3 con decaimiento coseno hasta 0 en los checkpoints de 128 px, y 5e-5 hasta 0 en la etapa de 384 px) sobre el corpus oficial `scrollprize/ink_9um`, con 29 representaciones de 4 rollos y sin datos externos.
+El modelo sustituye el backbone del `Local3DStem2DUNet` por un `Swin3DStem2DUNet` que procesa el volumen de tomografía mediante un stem 3D seguido de un Swin Transformer 2D y un decoder tipo U-Net. El entrenamiento principal usa esquema progresivo de resolución (128 → 256 durante 30k×4 → 384 durante 20k×2), con AdamW y learning rate descendente por coseno hasta 0 (de 5e-5 hasta 0 en la fase de 384 px). En los experimentos LOSO a 128 px se empleó AdamW 1e-3 con un presupuesto de 30k pasos de optimizador (60k×32 en el caso Swin, 30k×64 en el control `Arm 0`).
 
-Se publican tres checkpoints con esquemas de entrenamiento distintos: uno de 128×128 con validación LOSO estricta sobre `Paris4` (21 representaciones, 3 rollos, 30k iteraciones de optimizador), uno de 128×128 con los 4 rollos completos (35k iteraciones) y un checkpoint primario de 384×384 entrenado de forma progresiva (`128 → 256 (30k×4) → 384 (20k×2)`). Se realizó además una ablación de negativos duros (`neg_ft_v1`, no publicada como primaria) con 1.481 parches puramente en blanco y una prueba de control de orientación (eje Z invertido) para verificar que el modelo no depende de la orientación del volumen.
+Los datos son exclusivamente `scrollprize/ink_9um`: 29 representaciones de 4 rollos, con 0 segmentos de `Paris4` en los experimentos LOSO (validación estricta leave-one-scroll-out). El cómputo acumulado de píxeles de entrenamiento es de 36,70 B px para el modelo Swin 128 (47 % de `ink9_s42`), 50,46 B px para Swin 384 (64 %) y 78,64 B px para `ink9_s42`, frente a los 29,49 B px de la etapa de 384 px de `Reader V3` (sobre `Reader v2` 41,94 B px y 30k pasos de 256 px). Se realizó también una ablación de falsos negativos duros (`neg_ft_v1`, no subida como primaria) con 1.481 parches puramente en blanco con ≥8 % de supervisión y 0 % de tinta, sobre-sampled al 25 % del lote. No se reporta uso de RLHF, DPO ni fine-tuning con preferencias.
 
 ## Capacidades
 
-- Detección de tinta sobre volúmenes de tomografía de papiro a resolución de 9 µm.
-- Segmentación densa por píxel/vóxel con salida de probabilidad (mapa de tinta), evaluable con ROC-AUC, PR-AUC, F0.5 y balanced accuracy.
-- Procesamiento de parches 3D con contexto volumétrico (eje Z) mediante el *stem* Swin 3D, lo que permite explotar la continuidad entre capas del rollo.
-- Funciona como *backbone* de reemplazo directo en el pipeline `ScrollPrize/villa` sin cambios en la interfaz de `Local3DStem2DUNet`.
-- Compatible con plugins de `inkbench` para evaluación reproducible con bootstrap pareado.
-- Capacidad de generalización entre rollos evaluada mediante LOSO (dejar un rollo fuera) y control de orientación Z.
-- No dispone de capacidades de generación de texto, tool calling, agentes, visión natural ni multilingüismo: es un modelo puramente de visión 3D especializada.
+- Segmentación y detección de tinta sobre volúmenes de tomografía de rollos carbonizados a 9 µm.
+- Trabajo con parches 3D (volumen) y predicción de máscara 2D de tinta en plano de superficie.
+- Escala de inferencia adaptable: checkpoints a 128×128 px y a 384×384 px.
+- Integración nativa con `inkbench` y con los plugins del repositorio `ScrollPrize/villa` (interfaz de backbone `unet_3d_stem_2d`).
+- Sustitución directa del backbone base sin cambios en el pipeline de entrenamiento o inferencia.
+- No dispone de generación de texto, tool calling, agentes, capacidades multilingües ni modes de razonamiento adicionales: es un modelo de visión puro.
 
 ## Casos de uso
 
-- Segmentación de tinta en el Vesuvius Challenge: el modelo se usa dentro de `ScrollPrize/villa` como *backbone* de detección de tinta sobre volúmenes de tomografía a 9 µm, sustituyendo a `Local3DStem2DUNet` sin modificar el resto del pipeline, gracias a su interfaz compatible.
-- Investigación en lectura de papiros carbonizados: permite obtener mapas de probabilidad de tinta en rollos no vistos (`Paris4`, `PHerc0841`, `PHerc1447`) para alimentar etapas posteriores de reconstrucción de superficie y lectura.
-- Evaluación comparativa de arquitecturas: el checkpoint de 384 px sirve como referencia reproducible en `inkbench` (17/17 frente a `ink9_s42` y 14/17 significativos), útil para comparar futuros backbones bajo el mismo protocolo.
-- Ablación de esquemas de entrenamiento: los tres checkpoints publicados (LOSO, 4 rollos a 128 px y progresivo a 384 px) permiten estudiar el efecto de la resolución, el número de rollos y el presupuesto de iteraciones sobre la generalización.
-- Detección en dominios de imagen distintos (IR, máscaras humanas): el modelo se ha evaluado en benchmarks como `p0343p_ir` (cámara infrarroja) y `hp8 human_near2mm_exact`, donde alcanza 0,697 y 0,917 de ROC-AUC respectivamente, lo que lo hace útil en pipelines con modalidades heterogéneas.
-- Control de calidad de etiquetado humano: al compararse contra máscaras humanas (`human_sup_compat`, `human_union_compat`), puede emplearse para priorizar regiones donde el etiquetado humano y la predicción discrepan.
-- Ensamblado con otros modelos: los resultados publicados muestran que el ensemble `ens_v3_swin384` mejora a `Reader V3` en algunos benchmarks (`p1447` 0,811→0,817; `p0343p_ir` 0,774→0,809), por lo que puede integrarse como miembro de un ensemble en producción de lectura.
+- Detección de tinta en rollos del Vesuvius Challenge: sustituir el backbone `Local3DStem2DUNet` por `Swin3DStem2DUNet` en `ScrollPrize/villa` sin reescribir el pipeline, aprovechando la interfaz de plugin ya definida en el PR #3047.
+- Investigación de ablaciones controladas: usar los cuatro checkpoints publicados (control `Arm 0` LOSO, Swin LOSO, Swin 128 4 rollos, Swin 384) para comparar schedules, presupuestos de pasos y efectos de resolución de parche sobre ROC-AUC y F0.5.
+- Validación LOSO reutilizable: el par de checkpoints `Arm 0`/`Swin` con 0 segmentos de `Paris4` permite reproducir protocolos leave-one-scroll-out y auditar generalización entre rollos.
+- Integración en `inkbench`: los checkpoints están empaquetados para las 8 pruebas del benchmark (`p0841`, `p0009b`, `p0139_native`, `p0139_blank`, `p1447`, `p0343p_ir`, `hp8`, `v2_heldout`) con protocolos explícitos y bootstrap pareado de 2.000 remuestreos.
+- Reproducción de entornos modestos: todo el entrenamiento cabe en una RTX 4060 Ti de 16 GB, de forma que grupos sin clúster pueden repetir el 4-scroll 128 px y la fase progresiva a 384 px.
+- Ensamblado con `Reader V3`: los resultados de `ens_v3_swin128` y `ens_v3_swin384` muestran mejoras en benchmarks como `p0343p_ir` (`+0,036` significativo) y `hp8` (`+0,006` significativo), por lo que puede usarse como miembro adicional de un ensemble en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados de la validación LOSO estricta sobre `Paris4` (89,13 M píxeles válidos, `seed=42`, `eff_bs=64`):
+Los datos proceden del propio autor y de la model card; no se han aportado benchmarks externos independientes.
 
-| Modelo / esquema | `Paris4` ROC-AUC | PR-AUC | F0.5@0.5 | BalAcc | In-Domain ROC-AUC |
+LOSO estricto sobre `Paris4` (89,13 M píxeles válidos, semilla 42, `eff_bs=64`):
+
+| Modelo / schedule | ROC-AUC | PR-AUC | F0.5@0.5 | BalAcc | ROC-AUC in-domain |
 |---|---:|---:|---:|---:|---:|
-| `Arm 0` SGD 0.01 (10k piloto) | 0,6378 | 0,4077 | 0,4055 | 0,5795 | 0,8775 |
-| `Arm 0` AdamW 1e-3 (10k piloto) | 0,6779 | 0,4762 | 0,4634 | 0,6080 | 0,8760 |
-| `Arm 3` Swin3D + AdamW (10k piloto) | 0,7132 | 0,5204 | 0,5094 | 0,6356 | 0,9037 |
-| `Arm 0` AdamW 1e-3 (30k control) | 0,6613 | 0,4553 | 0,4475 | 0,5973 | 0,8937 |
-| **`Arm 3` Swin3D + AdamW (30k)** | **0,7025 (+0,0412)** | **0,5001** | **0,4926** | **0,6250** | **0,8976** |
+| `Arm 0` SGD 0,01 (10k pilot) | 0,6378 | 0,4077 | 0,4055 | 0,5795 | 0,8775 |
+| `Arm 0` AdamW 1e-3 (10k pilot) | 0,6779 | 0,4762 | 0,4634 | 0,6080 | 0,8760 |
+| `Arm 3` Swin3D + AdamW (10k pilot) | 0,7132 | 0,5204 | 0,5094 | 0,6356 | 0,9037 |
+| `Arm 0` AdamW 1e-3 (78.125 pasos, ref. overfit) | 0,6339 | 0,4095 | 0,4033 | 0,5759 | 0,8828 |
+| `Arm 0` AdamW 1e-3 (30k fair control) | 0,6613 | 0,4553 | 0,4475 | 0,5973 | 0,8937 |
+| **`Arm 3` Swin3D + AdamW (30k fair matched)** | **0,7025 (+0,0412)** | **0,5001** | **0,4926** | **0,6250** | **0,8976** |
 
-Resultados en el banco `inkbench` (8 benchmarks, bootstrap pareado de 2.000 remuestreos):
+`inkbench` completo (8 benchmarks, bootstrap pareado de 2.000 bloques):
 
-| Benchmark | Protocolo | `ink9_s42` | `Swin 128` | `Swin 384` | `384 vs ink9_s42` | `Reader V3` | `ens_v3_swin128` | `ens_v3_swin384` |
+| Benchmark | Protocolo | `ink9_s42` | `Swin 128` | `Swin 384` | 384 vs `ink9_s42` | `Reader V3` | `ens_v3_swin128` | `ens_v3_swin384` |
 |---|---|---:|---:|---:|---|---:|---:|---:|
 | `p0841` | `human_sup_compat` | 0,740 | 0,774 | **0,806** | +0,067 sig | 0,868 | 0,854 | 0,855 |
 | `p0009b` | `human_union_compat` | 0,805 | 0,867 | **0,899** | +0,094 sig | 0,949 | 0,944 | 0,942 |
 | `p0139_native` | `native78_exact` | 0,850 | **0,879** | 0,866 | +0,016 sig | 0,975 | 0,958 | 0,931 |
 | `p0139_blank` | `auc78_w047` | 0,767 | 0,816 | **0,832** | +0,065 sig | 0,925 | 0,871 | 0,911 |
-| `p0139_blank` | `fa80_exact` (↓) | 0,450 | **0,373** | 0,386 | -0,064 (ns) | **0,050** | 0,102 | 0,145 |
+| `p0139_blank` | `fa80_exact` (↓) | 0,450 | **0,373** | 0,386 | −0,064 ns | **0,050** | 0,102 | 0,145 |
 | `p1447` | `hf_mask` | 0,697 | 0,729 | **0,761** | +0,064 sig | 0,811 | 0,811 | **0,817** |
-| `p0343p_ir` | `ir_camera` | 0,623 | 0,693 | **0,697** | +0,074 (ns) | 0,774 | 0,806 | **0,809** |
-| `hp8` | `hp_exact` | 0,044 | **0,090** | 0,074 | +0,030 sig | 0,139 | **0,145** | 0,127 |
-| `hp8` | `human_near2mm_exact` | 0,885 | 0,907 | **0,917** | +0,032 sig | 0,893 | 0,916 | **0,922** |
+| `p0343p_ir` | `ir_camera` | 0,623 | 0,693 | **0,697** | +0,074 ns | 0,774 | 0,806 | **0,809** (+0,036 sig) |
+| `hp8` | `hp_exact` | 0,044 | **0,090** | 0,074 | +0,030 sig | 0,139 | **0,145** (+0,006 sig) | 0,127 |
+| `hp8` | `human_near2mm_exact` | 0,885 | 0,907 | **0,917** | +0,032 sig | 0,893 | 0,916 | **0,922** (+0,029 sig) |
 | `v2_heldout` | `map_exact` | 0,371 | 0,294 | **0,419** | +0,048 sig | 0,988 | 0,891 | 0,839 |
 
-Píxeles acumulados vistos durante el entrenamiento: `ink9_s42` 78,64 B px; `Swin 128` 36,70 B px (47 %); `Swin 384` 50,46 B px (64 %); `Reader V3` 29,49 B px solo en la etapa de 384 px, además de `Reader v2` 41,94 B px y 30k pasos a 256 px. Se verificaron 12 de 13 comprobaciones de reproducción publicadas localmente; la única discrepancia fue `ink9_s42 fa80_nieuwlaar` (0,2690 publicado frente a 0,2305 local).
+Reproducción de controles publicados: 12 de 13 comprobaciones pasaron localmente; la excepción fue `ink9_s42 fa80_nieuwlaar` (0,2690 publicado frente a 0,2305 local).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento completo se realizó en una única RTX 4060 Ti de 16 GB, por lo que la inferencia en parches de 128×128 y 384×384 cabe holgadamente en 16 GB.
-- GPU recomendadas: RTX 4060 Ti 16 GB (validada para entrenamiento), RTX 4090, A100, H100 para entrenamiento o inferencia a mayor escala.
-- Cabe en GPU de consumo: sí, en RTX 4060 Ti 16 GB y superiores; los checkpoints pesan 147,2 MB cada uno.
-- Opciones de despliegue: PyTorch nativo e integración en `ScrollPrize/villa`; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión 3D).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Entrenamiento completo demostrado en una única RTX 4060 Ti de 16 GB, incluyendo la escala progresiva hasta 384 px.
+- Tamaño del repositorio: 0,6 GB, lo que incluye 4 checkpoints `.pth` de pesos solo; la huella por checkpoint es por tanto muy inferior a 600 MB.
+- VRAM de inferencia: no disponible de forma explícita; por el tamaño del repo (4 checkpoints en 0,6 GB) y el backbone de poco más de 2,2 M parámetros sobre la base, cabe con holgura en cualquier GPU consumer de 8 GB o menos con parches de 128 px y 384 px.
+- GPUs recomendadas: ninguna específica publicada; el autor usó RTX 4060 Ti 16 GB. Cualquier GPU con ≥8 GB debería ser suficiente para inferencia.
+- Opciones de despliegue: al ser checkpoints PyTorch puros con plugins de `inkbench`, el despliegue es mediante PyTorch y el repositorio `ScrollPrize/villa`; no se documenta soporte de vLLM, TGI, llama.cpp ni Ollama (no son aplicables a un modelo de visión).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución / contexto | Rendimiento (`p0841` / `p1447`) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / resolución | ROC-AUC LOSO `Paris4` | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Swin3DStem2DUNet` (este) | +2,21 M sobre base | 128×128 y 384×384 | 0,806 / 0,761 | MIT | Hugging Face (`ille255/vesuvius-swin3d-ink-9um`) |
-| `Local3DStem2DUNet` (`Arm 0`, base) | base (sin +6 %) | 128×128 | 0,6613 (LOSO `Paris4`) / no disponible | MIT (en `ScrollPrize/villa`) | Repositorio `ScrollPrize/villa` |
-| `ink9_s42` | no disponible | 128×128 | 0,740 / 0,697 | no disponible | Referencia de `inkbench` |
-| `Reader V3` | no disponible | 384×384 (con etapas previas) | 0,868 / 0,811 | no disponible | Referencia de `inkbench` |
+| `Arm 0` `vesuvius_unet_3d_stem_2d` | Base `Local3DStem2DUNet` | 128×128 px | 0,6613 (30k fair control) | MIT (usado en el repo) | Dentro de `ScrollPrize/villa` |
+| **`Swin3DStem2DUNet` (este modelo)** | Base +2,21 M (+6 %) | 128×128 px y 384×384 px | **0,7025** (+0,0412) | MIT | `ille255/vesuvius-swin3d-ink-9um` |
+| `Reader V3` | No disponible | 384 px (etapa sobre Reader v2) | No comparable en LOSO publicado | No disponible | `ScrollPrize/villa` |
+| `ink9_s42` (referencia del corpus) | No disponible | 128×128 px | No disponible en LOSO | No disponible | `scrollprize/ink_9um` |
+
+`Reader V3` no es un comparable directo: usa 99 segmentos de 8 rollos y un presupuesto de 384 px cinco veces mayor que el modelo base. En `inkbench` el ensemble con este modelo mejora a `Reader V3` en `p0343p_ir`, `hp8` y `v2_heldout`, aunque queda por detrás en `p0841`, `p0009b`, `p0139_native` y `v2_heldout` en solitario.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que esta publicación no pretende superar a `Reader V3` de forma autónoma; `Reader V3` usa 99 segmentos de 8 rollos y 5 veces más presupuesto en la etapa de 384 px.
-- El checkpoint primario de 384 px muestra una convergencia a largo plazo no verificada: la `val_loss` en línea fue 0,5308 a 5k, 0,5218 a 10k y 0,5243 a 15k, sin confirmación más allá de ese horizonte.
-- La ablación de negativos duros (`neg_ft_v1`) mejoró `p0841 human_union` (0,783→0,792) pero dejó `fa80_exact` plano (0,386→0,389) y empeoró `v2_heldout map_exact` (0,419→0,379).
-- Sensibilidad a la orientación: con el eje Z invertido, `swin3d_384_final` cae de 0,697 a 0,455 en `p0343p_ir`, lo que indica dependencia de la orientación del volumen.
-- Entrenado solo con 4 rollos y 29 representaciones del corpus oficial; la generalización a rollos fuera de esa distribución está limitada (LOSO `Paris4` ROC-AUC 0,7025).
-- Los checkpoints son solo pesos (sin estado de optimizador ni scheduler), por lo que no permiten reanudar el entrenamiento tal cual.
-- Riesgo de falsos positivos en zonas en blanco: `fa80_exact` en `p0139_blank` es 0,386 (frente a 0,050 de `Reader V3`), y en `hp8 hp_exact` solo alcanza 0,074.
-- Licencia MIT: permite uso comercial, pero el modelo es de visión 3D especializada y no debe interpretarse como un modelo de propósito general.
+- El propio autor advierte que esta versión es un backbone drop-in y un benchmark de ablación, no una afirmación de superar a `Reader V3` en solitario.
+- La convergencia a largo plazo del checkpoint principal (384 px) no está verificada: los valores de `val_loss` en línea son 0,5308 (5k), 0,5218 (10k) y 0,5243 (15k), con una subida en 15k.
+- El modelo se entrena exclusivamente con 29 representaciones de 4 rollos del corpus `scrollprize/ink_9um`; puede degradar en rollos o dominios de tomografía no cubiertos (`v2_heldout` mapa exacto 0,419 frente a 0,988 de `Reader V3`).
+- En `p0139_blank fa80_exact` (falsos positivos, descentente), el modelo obtiene 0,386 frente a 0,450 de `ink9_s42`, es decir, más falsos positivos; la diferencia no es significativa pero conviene monitorizarla en segmentos en blanco.
+- La ablación de falsos negativos duros (`neg_ft_v1`) no se publica como checkpoint primario, por lo que no está disponible para evaluar mejoras en `hp8`.
+- Licencia MIT sobre los pesos; el código de la arquitectura depende de la licencia del repositorio `ScrollPrize/villa` (no verificada aquí), lo que hay que revisar antes de uso comercial.
+- Es un modelo de visión: no tiene capacidades de texto, tool calling, agentes ni multilingüismo.
+- No se han proporcionado evaluaciones independientes fuera del `inkbench` del autor; los benchmarks los reporta el propio autor.
+- Reproducción de `ink9_s42 fa80_nieuwlaar` divergió (0,2690 publicado frente a 0,2305 local), lo que introduce ruido en las comparaciones de esa fila.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ille255/vesuvius-swin3d-ink-9um
+- Modelo en Hugging Face: https://huggingface.co/ille255/vesuvius-swin3d-ink-9um
 - Repositorio `ScrollPrize/villa`: https://github.com/ScrollPrize/villa
-- Pull request de arquitectura: https://github.com/ScrollPrize/villa/pull/3047
-- Corpus de entrenamiento: https://huggingface.co/scrollprize/ink_9um
-- Referencia de issue relacionada: https://github.com/ScrollPrize/villa/issues/1867
-- Fichero de digests: `SHA256SUMS.txt` en el repositorio del modelo
+- PR de arquitectura: https://github.com/ScrollPrize/villa/pull/3047
+- Pull request de referencia LOSO: https://github.com/ScrollPrize/villa/pull/1867
+- Dataset `scrollprize/ink_9um`: https://huggingface.co/scrollprize/ink_9um
+- SHA-256 de los checkpoints: `SHA256SUMS.txt` (dentro del repositorio del modelo)

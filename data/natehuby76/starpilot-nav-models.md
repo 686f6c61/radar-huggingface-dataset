@@ -2,89 +2,86 @@
 
 ## Resumen
 
-`Natehuby76/starpilot-nav-models` es un repositorio de artefactos compilados para el sistema de conduccion asistida StarPilot, no un modelo de lenguaje. Contiene tres ficheros binarios de modelos de conduccion (formato `_driving_tinygrad.pkl`) destinados a la ruta de inferencia con GPU externa (denominada "Chestnut") de StarPilot. Los modelos base provienen de `commaai/openpilot_driving_models` (modelos N16 y Springbok de comma.ai), publicados bajo licencia MIT.
+StarPilot nav models es un repositorio de artefactos compilados para el sistema de conduccion asistida StarPilot, concretamente para su ruta de modelos de conduccion que se ejecutan en una GPU externa (denominada Chestnut). Lo publica el usuario Natehuby76 en Hugging Face bajo licencia MIT. No es un modelo de lenguaje: son ficheros de modelo de conduccion compilados en formato `tinygrad.pkl` que el sistema StarPilot carga y verifica por tamano y SHA-256 antes de usarlos.
 
-El repositorio incluye una version de N16 compilada sin cambios (`n16`), una variante de N16 con la cabeza de acciones reentrenada hacia Springbok (`n16s`) y un candidato de Springbok con los lectores de mapa y maniobra de N16 anadidos (`springbock_nav`). Todos los ficheros se verifican por tamano y SHA-256 contra una fila de catalogo antes de su uso.
+El repositorio agrupa cinco variantes derivadas de los modelos de conduccion de comma.ai (N16 y Springbok), algunas sin modificar y otras con cabezas de control (direccion y gas/freno) reentrenadas o combinadas. El tamano total del repositorio es de 10,5 GB y cada artefacto ronda los 800-830 MB. La variante marcada como recomendada es `n16u` (N16 Nav T2), que combina la cabeza de gas/freno de N16 Nav T con la direccion original de N16 sin reentrenar.
 
-Es relevante para desarrolladores que trabajan en el ecosistema openpilot/StarPilot y necesitan artefactos reproducibles con trazabilidad de hashes, aunque el autor lo marca explicitamente como experimental y no validado para carretera.
+Su relevancia es acotada: se trata de material experimental, no validado para carretera, destinado a usuarios que ejecutan StarPilot con GPU externa y quieren probar variantes concretas del modelo de conduccion. No hay informacion publicada sobre arquitectura interna, parametros, contexto ni evaluacion de benchmarks en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de conduccion compilado a tinygrad; no es un transformer de lenguaje) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo de conduccion compilado para tinygrad; la model card no describe la arquitectura) |
+| Parametros totales | no disponible (los ficheros rondan 800-830 MB, pero no se indica numero de parametros) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (artefactos compilados en `tinygrad.pkl`, no se detallan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; la model card no lista idiomas) |
 | Licencia | MIT |
-| Formato de pesos | `.pkl` compilado con tinygrad (`<id>_driving_tinygrad.pkl`) |
-
-Tamano del repositorio: 2.5 GB. Ficheros incluidos:
-
-| ID | Descripcion | Tamano (bytes) | SHA-256 |
-|---|---|---|---|
-| `n16` | Modelo N16 de comma compilado sin cambios | 827796799 | `5f0525d85d9ddaf73a96d1d737202a0333f9cea54b122cda55ebc40af59a9007` |
-| `n16s` | N16 con cabeza de acciones reentrenada hacia Springbok | 827796799 | `3ebc72838df313de42137d30ac967d0d137527a5e9bbdfa4f33e1eba97fb9381` |
-| `springbock_nav` | Springbok con lectores de mapa y maniobra de N16 (candidato 2) | 801840347 | `17e7b77c6450cb9f0d060b5d3fe9e74f1f8570edc12263c72e3737c6e2b35ffd` |
+| Formato de pesos | `_driving_tinygrad.pkl` (formato compilado de tinygrad), empaquetado segun la ruta `models/v26/<id>/<id>_driving_tinygrad.pkl` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna de los modelos base N16 y Springbok en la informacion proporcionada. Se sabe que son modelos de conduccion de comma.ai publicados en `commaai/openpilot_driving_models` (N16 en la carpeta `96244b1f-6c4e-4adc-848d-eccd0b44b182/12800` y Springbok en `96459b27-133d-440c-9c50-3eb0f95bcb58/32768`).
+La model card no detalla la arquitectura interna de los modelos. Lo que si se especifica es el origen y el proceso de construccion: los modelos base provienen de los modelos de conduccion de comma.ai publicados bajo MIT en el repositorio `commaai/openpilot_driving_models` de Hugging Face, en concreto N16 (carpeta `96244b1f-6c4e-4adc-848d-eccd0b44b182/12800`) y Springbok (carpeta `96459b27-133d-440c-9c50-3eb0f95bcb58/32768`). Los artefactos se compilan con `scripts/model_compiler.py --version v16 --gpu` de StarPilot, con revision del compilador `9d0446a4ba8a532c8b674fb6ad795af015cd9dcf`.
 
-Los artefactos de este repositorio se generan compilando los modelos originales con `scripts/model_compiler.py --version v16 --gpu` (revision del compilador `9d0446a4ba8a532c8b674fb6ad795af015cd9dcf`) hacia el backend tinygrad. La variante `n16s` reentrena la cabeza de acciones de N16 hacia Springbok; `springbock_nav` anade a Springbok los lectores de mapa y maniobra de N16. Los recibos de compilacion con hashes de origen y revision del compilador se encuentran en `receipts/`.
+Las cinco variantes son: `n16` (N16 tal cual, compilado sin cambios), `n16s` (N16 con cabezas de gas/freno y direccion reentrenadas hacia Springbok), `n16t` (gas/freno reentrenado para soltar el freno y acelerar en curva, direccion como en N16 Nav S), `n16u` (gas/freno de N16 Nav T con la direccion original de N16, sin reentrenar) y `springbock_nav` (Springbok con lectores de mapa y maniobra de N16, candidato 3). Cada fichero se valida por tamano y SHA-256 contra su fila de catalogo antes de usarse; los recibos de compilacion con hashes de origen y revision del compilador estan en `receipts/`.
 
 ## Capacidades
 
-- Inferencia de conduccion en la ruta de GPU externa (Chestnut) de StarPilot.
-- Prediccion de acciones de conduccion (cabeza de acciones).
-- Lectura de mapa y maniobra en la variante `springbock_nav`.
-- Verificacion de integridad por tamano y SHA-256 antes del uso.
-- No dispone de capacidades de generacion de texto, codigo, vision general, tool calling ni razonamiento multilingue: no es un modelo de lenguaje.
+- Generacion de senales de control de conduccion (direccion, gas y freno) a partir de las entradas del sistema de conduccion, ejecutandose en ruta de GPU externa (Chestnut).
+- Variante `springbock_nav` con lectores de mapa y de maniobras anadidos.
+- Variantes con comportamiento ajustado de gas/freno en curva (`n16t`) y de direccion hacia el comportamiento de Springbok (`n16s`).
+- Verificacion de integridad mediante tamano y SHA-256 antes de la carga.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Validacion de compilacion en pipelines de desarrollo: usar los hashes SHA-256 para comprobar que un artefacto compilado coincide con la salida esperada del compilador en una revision concreta.
-- Experimentacion con la ruta de GPU externa (Chestnut): desplegar `n16` como linea base sin cambios y comparar comportamiento frente a `n16s` y `springbock_nav`.
-- Evaluacion de reentrenamiento de cabezas: emplear `n16s` para estudiar el efecto de reentrenar la cabeza de acciones de N16 hacia Springbok en entornos de simulacion.
-- Investigacion de fusion de capacidades: usar `springbock_nav` para analizar como se comporta Springbok al incorporar los lectores de mapa y maniobra de N16.
-- Reproducibilidad en investigacion: los recibos en `receipts/` permiten reconstruir el proceso de compilacion con hashes de origen y revision del compilador.
-- Integracion en pruebas de regresion de StarPilot: verificar que los ficheros del bucket `models/v26/<id>/` cumplen el layout esperado antes de cargarlos.
+- Pruebas de variantes de control en StarPilot con GPU externa: un usuario puede comparar `n16`, `n16s`, `n16t` y `n16u` para ver cual gestiona mejor aceleracion y direccion en su configuracion.
+- Validacion de integridad en pipelines de despliegue: los recibos de compilacion y hashes SHA-256 permiten automatizar la comprobacion de que el artefacto cargado coincide con el catalogo.
+- Investigacion sobre ajuste de cabezas de control en modelos de conduccion: comparar una cabeza reentrenada (`n16t`) frente a la original (`n16u`) aislada la contribucion del reentrenamiento de gas/freno.
+- Integracion con lectura de mapa y maniobras: `springbock_nav` incorpora los lectores de mapa y maniobra de N16 sobre Springbok, util para entornos con ese flujo de navegacion.
+- Reproduccion de builds: la documentacion de origen y la revision del compilador permiten reconstruir los artefactos con el mismo script y comprobar equivalencia.
+- Entorno de simulacion o banco de pruebas: al ser material experimental no validado en carretera, su uso natural es simulacion, grabaciones y pruebas controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de conduccion, latencias ni evaluaciones comparativas entre las cinco variantes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; el autor indica que los artefactos son para la ruta de GPU externa (Chestnut) de StarPilot.
+- VRAM estimada para inferencia: no disponible; los artefactos pesan entre 801.840.347 y 829.902.310 bytes (aproximadamente 0,80-0,83 GB) cada uno, pero no se indica el consumo de memoria en tiempo de ejecucion.
+- GPU recomendadas: no disponible; el repositorio esta destinado a la ruta de GPU externa (Chestnut) de StarPilot, sin que se especifiquen modelos concretos.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga directa por StarPilot en el layout `models/v26/<id>/<id>_driving_tinygrad.pkl`; backend tinygrad. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- Opciones de despliegue: el sistema de carga es StarPilot con el compilador `scripts/model_compiler.py --version v16 --gpu`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `Natehuby76/starpilot-nav-models` (`n16`, `n16s`, `springbock_nav`) | Modelos de conduccion compilados (tinygrad) | 801-828 MB por fichero | MIT | Hugging Face (repo del autor) |
-| `commaai/openpilot_driving_models` (N16) | Modelo de conduccion base | no disponible | MIT | Hugging Face |
-| `commaai/openpilot_driving_models` (Springbok) | Modelo de conduccion base | no disponible | MIT | Hugging Face |
+| Modelo | Origen | Licencia | Formato | Uso | Datos disponibles |
+|---|---|---|---|---|---|
+| `n16u` (N16 Nav T2) | StarPilot / derivado de comma N16 | MIT | `_driving_tinygrad.pkl` | Modelo de conduccion en GPU externa | Tamano 829.902.310 bytes, SHA-256 publicado |
+| `n16t` (N16 Nav T) | StarPilot / derivado de comma N16 | MIT | `_driving_tinygrad.pkl` | Modelo de conduccion en GPU externa | Tamano 827.796.799 bytes, SHA-256 publicado |
+| `springbock_nav` | StarPilot / derivado de comma Springbok | MIT | `_driving_tinygrad.pkl` | Modelo de conduccion con lectura de mapa y maniobra | Tamano 801.840.347 bytes, SHA-256 publicado |
+| `n16` (N16 Nav) | comma.ai, compilado sin cambios | MIT | `_driving_tinygrad.pkl` | Referencia sin modificar | Tamano 827.796.799 bytes, SHA-256 publicado |
+| `n16s` (N16 Nav S) | StarPilot / derivado de comma N16 | MIT | `_driving_tinygrad.pkl` | Direccion y gas/freno reentrenados hacia Springbok | Tamano 827.796.799 bytes, SHA-256 publicado |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No hay datos comparativos de rendimiento entre variantes ni con los modelos base de comma.ai en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que los modelos son experimentales y no estan validados para carretera ("Not road-validated. Use at your own risk").
-- No es un modelo de lenguaje: no debe evaluarse ni usarse como tal.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto porque no aplican al tipo de modelo.
-- La licencia MIT permite uso comercial, pero la ausencia de validacion en carretera implica un riesgo de seguridad importante en cualquier despliegue real.
-- Los modelos derivados (`n16s`, `springbock_nav`) modifican cabezas o anaden modulos respecto a los originales de comma.ai; su comportamiento no esta documentado mas alla de la descripcion del repositorio.
-- Dependencia de una revision concreta del compilador (`9d0446a4ba8a532c8b674fb6ad795af015cd9dcf`) y del formato tinygrad; cambios de version pueden invalidar los artefactos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validacion por terceros.
+- Experimental y no validado en carretera: la model card indica explicitamente "Experimental. Not road-validated. Use at your own risk".
+- Sin informacion sobre sesgos: no es un modelo de lenguaje y no se publican datos de sesgos.
+- Riesgo de alucinacion: no aplicable en el sentido habitual, pero no hay datos de fiabilidad ni de tasas de error en conduccion.
+- Sin especificacion de contexto ni de idiomas; no se documentan entradas soportadas.
+- Restricciones de licencia: MIT, sin restricciones adicionales indicadas en la model card; los modelos de origen de comma.ai tambien son MIT.
+- Caveat de produccion: el repositorio incluye ficheros de hasta 829.902.310 bytes y exige verificacion de tamano y SHA-256 contra el catalogo; cargar un fichero no verificado no es seguro segun el propio autor.
+- La ruta de carga `models/v26/<id>/<id>_driving_tinygrad.pkl` es especifica de StarPilot; no se garantiza compatibilidad con otros entornos.
+- Todas las cuentas de descargas y likes son cero, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Natehuby76/starpilot-nav-models
-- Modelos base de comma.ai: https://huggingface.co/commaai/openpilot_driving_models
+- Modelos de conduccion de comma.ai (origen): https://huggingface.co/commaai/openpilot_driving_models
+- Carpeta de origen N16: https://huggingface.co/commaai/openpilot_driving_models/tree/main/96244b1f-6c4e-4adc-848d-eccd0b44b182/12800
+- Carpeta de origen Springbok: https://huggingface.co/commaai/openpilot_driving_models/tree/main/96459b27-133d-440c-9c50-3eb0f95bcb58/32768

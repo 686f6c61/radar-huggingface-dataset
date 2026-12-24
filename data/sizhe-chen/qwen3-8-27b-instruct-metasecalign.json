@@ -56,16 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sizhe-Chen/Qwen3.8-27B-Instruct-MetaSecAlign · Hugging Face",
-      "url": "https://huggingface.co/Sizhe-Chen/Qwen3.8-27B-Instruct-MetaSecAlign",
-      "snippet": "Image-Text-to-Text model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Sizhe-Chen/Qwen3.8-27B-Instruct-MetaSecAlign at main",
-      "url": "https://huggingface.co/Sizhe-Chen/Qwen3.8-27B-Instruct-MetaSecAlign/tree/main",
-      "snippet": "Instructions to use Sizhe-Chen/Qwen3.8-27B-Instruct-MetaSecAlign with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    }
-  ]
+  "sources": []
 }

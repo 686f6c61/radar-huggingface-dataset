@@ -47,6 +47,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CUB-200-2011",
+      "metric": "Top-1 accuracy, mean over 5 seeds",
+      "value": 88.4
+    },
+    {
+      "task": null,
+      "dataset": "Stanford Cars",
+      "metric": "Top-1 accuracy, mean over 5 seeds",
+      "value": 93.7
+    }
+  ],
   "sources": []
 }

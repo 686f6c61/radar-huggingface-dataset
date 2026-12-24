@@ -45,11 +45,5 @@
       "value": 90.1
     }
   ],
-  "sources": [
-    {
-      "title": "Find the Google Play Store app",
-      "url": "https://support.google.com/googleplay/answer/190860?hl=en",
-      "snippet": "On your device, go to the Apps section. Tap Google Play Store . The app will open and you can search and browse for content to …"
-    }
-  ]
+  "sources": []
 }

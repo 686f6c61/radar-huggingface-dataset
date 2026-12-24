@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Nova Voice es un adaptador LoRA de síntesis de voz (text-to-speech) para kinyarwanda desarrollado por Mateza sobre el modelo base VoxCPM2 de OpenBMB. Su propósito es añadir soporte de kinyarwanda, un idioma que no está entre los oficialmente soportados por VoxCPM2, mediante ajuste supervisado, y se distribuye bajo licencia Apache 2.0 únicamente como adaptador y código de ejemplo; los pesos base deben descargarse por separado desde el repositorio de OpenBMB.
+Nova Voice es un adaptador LoRA de síntesis de voz en kinyarwanda desarrollado por Mateza sobre el modelo base VoxCPM2 de OpenBMB (licencia Apache 2.0). El modelo convierte texto escrito en kinyarwanda en audio mono a 48 kHz, pensado para uso sin conexión y en dispositivos dentro de las herramientas de aula y traducción de Mateza.
 
-El adaptador emplea LoRA de rango 128 y alpha 128 aplicado a las proyecciones q/k/v/o tanto del módulo LM como del módulo DiT, con 384 tensores en F32 que suman 289.453.400 bytes. Genera audio WAV PCM16 mono a 48 kHz con un límite de entrada de 300 caracteres por pasada. Fue entrenado sobre una mezcla de corpus públicos de kinyarwanda (Common Voice, Badrex, MbazaNLP, AfriSpeak y una porción de LibriSpeech para retención de inglés) que totaliza aproximadamente 335.000 clips y entre 495 y 577 horas.
+Su relevancia radica en que el kinyarwanda no es uno de los idiomas oficialmente soportados por VoxCPM2: el adaptador añade esa capacidad mediante ajuste fino supervisado con LoRA de rango 128 sobre un corpus mixto de terceros compuesto por datasets públicos de Hugging Face. El repositorio publica únicamente el adaptador y la configuración (0,3 GB en total), sin redistribuir los pesos base; el límite de entrada es de 300 caracteres por pasada.
 
-Su relevancia radica en que es un ejemplo documentado de adaptación de un TTS multimodal de código abierto a un idioma de bajos recursos, con trazabilidad de hashes, receta de entrenamiento archivada y advertencias explícitas sobre derechos del corpus. No obstante, el proyecto tiene 0 descargas y 0 likes en el momento de la ficha, no dispone de demo alojada y presenta dos cuestiones de licencia sin resolver en sus datos de entrenamiento.
+El modelo se distribuye con licencia Apache 2.0 para el adaptador y el código de ejemplo, mientras que el editor y la aplicación de escritorio que lo rodean siguen siendo propietarios y quedan fuera de esta publicación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 128, alpha 128) sobre VoxCPM2 (módulos LM y DiT) |
-| Parametros totales | No disponible para el adaptador; los pesos base de VoxCPM2 ocupan ~4,58 GB más ~377 MB de VAE de audio |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible; límite de entrada de 300 caracteres por pasada |
-| Tipos de cuantizacion | No disponible (adaptador en F32, 384 tensores) |
-| Idiomas soportados | Kinyarwanda (rw) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter/lora_weights.safetensors`, 289.453.400 bytes) |
-| Salida de audio | 48 kHz, mono, PCM16 WAV |
-| Modelo base | openbmb/VoxCPM2 @ 7936080b41163874f38610f46f438e2c0757f9fd |
-| Tamano del repositorio | 0,3 GB |
-| Pipeline | text-to-speech |
+| Arquitectura | LoRA (rango 128, alpha 128) sobre VoxCPM2 (LM + DiT, con VAE de audio); q/k/v/o en LM y DiT, 384 tensores F32 |
+| Parametros totales | No disponible (adaptador de 289.453.400 bytes; pesos base ~4,58 GB + VAE de audio ~377 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (límite de entrada: 300 caracteres por pasada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Kinyarwanda (rw), inglés (en) |
+| Licencia | Apache 2.0 (adaptador y código de ejemplo) |
+| Formato de pesos | Safetensors (`lora_weights.safetensors` + `lora_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-Nova Voice no es un modelo completo, sino un adaptador LoRA de rango 128 y alpha 128 aplicado sobre las proyecciones de atención q/k/v/o tanto del módulo LM como del módulo DiT de VoxCPM2. El adaptador consta de 384 tensores en precisión F32 con un total de 289.453.400 bytes y un digest SHA-256 documentado (`1e7f92e5c5a2e8727e29863526601c7d55e3c386fc86bdca3d63d57546ace527`). El modelo base VoxCPM2, publicado por OpenBMB bajo Apache 2.0, no se redistribuye en este repositorio y debe descargarse aparte.
+El adaptador aplica LoRA de rango 128 con alpha 128 sobre las proyecciones q/k/v/o tanto del LM como del bloque DiT de VoxCPM2. El conjunto de adaptadores pesa 289.453.400 bytes en 384 tensores F32, con digest de artefacto `1e7f92e5c5a2e8727e29863526601c7d55e3c386fc86bdca3d63d57546ace527`. El ajuste se ejecutó hasta el paso final `step_0005080` (5080/5080) según la receta `configs/mahoro-voice-v0.1.json`.
 
-El entrenamiento se realizó sobre una mezcla de corpus públicos de kinyarwanda de terceros: Common Voice 22.0 (configuración rw, hasta 200.000 clips, CC0-1.0), Badrex kinyarwanda-speech-500h (hasta 50.000 clips, licencia "CC" sin versión), MbazaNLP kinyarwanda-tts-dataset (~3.592 clips, ~6 h, CC-BY-4.0), AfriSpeak female y male (~1.892 y ~9.699 clips, licencia no declarada), y una porción de retención del 15% de LibriSpeech ASR (hasta 3.000 clips, CC-BY-4.0) para limitar el olvido de capacidades del modelo base. El total documentado es de aproximadamente 335.000 clips, entre 495 y 577 horas, con varios cientos de hablantes. La receta de entrenamiento (`voxcpm-lora.yaml`) especifica rango 128, alpha 128, dropout 0, `enable_lm` y `enable_dit` activos, learning rate 1e-4, weight decay 0,01, batch 1 con acumulación de gradiente de 16 vías, 304 pasos de warmup, entrada a 16 kHz y salida a 48 kHz. El checkpoint publicado corresponde al paso final `step_0005080` de la ejecución `mahoro-nova-rw-fulldata-20260718-001`.
+El corpus de entrenamiento es una mezcla de voz en kinyarwanda de terceros procedente de datasets públicos de Hugging Face: `fsicoli/common_voice_22_0` (config `rw`, hasta 200.000 clips, CC0-1.0), `badrex/kinyarwanda-speech-500h` (hasta 50.000 clips, licencia "CC" sin versión especificada), `mbazaNLP/kinyarwanda-tts-dataset` (~3.592 clips / ~6 h, CC-BY-4.0) y los datasets `DigitalUmuganda/afrispeak_kinyarwanda_female_tts_dataset` (~1.892 clips / ~2 h) y `male` (~9.699 clips / ~9 h), ambos sin licencia declarada aguas arriba. También se referencia `openslr/librispeech_asr` (`clean`) en la información disponible. El autor no reclama originalidad sobre este corpus ni detalla el número total de tokens de audio ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto escrito en kinyarwanda, con salida en WAV PCM16 mono a 48 kHz.
-- Capacidad de retención parcial de inglés gracias a la porción de LibriSpeech incluida en el entrenamiento.
-- Límite de 300 caracteres por pasada de generación.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documenta modo de pensamiento ni capacidades de visión o audio de entrada.
-- El adaptador se carga sobre el modelo base VoxCPM2 mediante `inference.py`, que recibe la ruta del modelo base y la del adaptador como argumentos separados.
-- No hay demo alojada; la organización indica que su plan de Hugging Face no permite un Space gratuito.
+- Síntesis de voz (text-to-speech) en kinyarwanda con salida WAV PCM16 mono a 48 kHz.
+- Entrada de texto limitada a 300 caracteres por pasada.
+- Timbre por defecto del modelo base cuando no se proporciona clip de referencia.
+- Uso sin conexión: la inferencia no descarga nada con `--adapter` y `--base` locales.
+- Ejecución en CPU verificada (carga del adaptador sin claves omitidas), además de GPU si se dispone de ella.
+- Capacidad de inglés declarada en los metadatos del modelo, aunque la contribución principal del adaptador es el kinyarwanda.
+- No dispone de capacidades de visión, audio de entrada ni tool calling.
 
 ## Casos de uso
 
-- Síntesis de voz para herramientas educativas en kinyarwanda: el adaptador se integra en la aplicación de aula de Mateza para leer en voz alta contenido escrito en kinyarwanda, aprovechando la salida a 48 kHz y el límite de 300 caracteres por pasada, adecuado para frases y párrafos cortos.
-- Traducción con salida de voz: combinado con un traductor, el modelo permite convertir texto traducido al kinyarwanda en audio para herramientas de traducción en dispositivos con recursos limitados.
-- Evaluación de calidad TTS en idiomas de bajos recursos: el repositorio incluye `examples.json` con siete frases diseñadas para exponer marcadores de negación, horas y cantidades, cadenas nominales largas y la supervivencia de cláusulas finales, lo que lo hace útil como banco de pruebas para investigadores.
-- Generación de audio offline en dispositivos: al ser un adaptador LoRA de 289 MB sobre un base de ~4,58 GB, puede desplegarse en entornos sin conexión una vez descargado el modelo base.
-- Investigación sobre adaptación LoRA de TTS multimodal: la receta completa, los hashes y el manifiesto de artefactos permiten reproducir o auditar el proceso de ajuste de VoxCPM2 a un nuevo idioma.
-- Prototipado de asistentes de voz en kinyarwanda: el adaptador sirve para construir prototipos de lectura de notificaciones o menús de navegación en kinyarwanda, aunque sin garantías de calidad por la falta de validación por hablantes nativos.
+- Herramientas de aula en kinyarwanda: el modelo convierte texto de materiales didácticos en audio para uso offline en equipos sin conexión, gracias a que las pesas base más el adaptador caben en un entorno local sin descargas.
+- Aplicaciones de traducción con lectura en voz alta: integrado como paso final de un pipeline texto→voz sobre las frases traducidas al kinyarwanda, con el límite de 300 caracteres por pasada segmentando párrafos.
+- Accesibilidad para lectores con baja visión o dislexia en entornos educativos de Ruanda, generando locuciones de documentos escritos con el timbre por defecto del modelo base.
+- Producción de audiolibros o avisos institucionales de longitud moderada: la salida a 48 kHz mono PCM16 es apta para publicación y archivo sin remuestreo.
+- Prototipado de investigación en TTS de bajos recursos: sirve como caso de referencia de cómo adaptar un modelo multilingüe no nativo de un idioma mediante LoRA, con receta y digest publicados para reproducibilidad.
+- Evaluación de calidad de síntesis con conjuntos controlados: los siete ejemplos de `examples.json` están diseñados para exponer negaciones, horas, cantidades y cadenas nominales largas, útiles como batería mínima de regresión.
+- Generación de clips de escucha y demostración: la página estática de Hugging Face Spaces permite revisar muestras pregeneradas con su duración, pico y SHA-256 para verificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que la ejecución registrada del 20 de diciembre de 2026 demuestra la corrección de la ruta de carga (adaptador cargado sin claves omitidas, salida 48 kHz mono PCM16) y no constituye una puntuación de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los pesos base de VoxCPM2 ocupan ~4,58 GB más ~377 MB de VAE de audio, y el adaptador añade 289 MB, por lo que se requiere al menos el espacio de los pesos base más el adaptador y las activaciones.
+- Pesos base: ~4,58 GB de modelo + ~377 MB de VAE de audio para `openbmb/VoxCPM2`; el adaptador añade ~289 MB.
+- Inferencia en GPU: no se han publicado estimaciones de VRAM concretas; por tamaño de pesos, el modelo base cabe en GPUs de 8-16 GB en precisión FP16, aunque no está confirmado en la información disponible.
+- Inferencia en CPU: verificada en la ejecución del 20 de diciembre de 2026; el coste es de aproximadamente 33 segundos de cómputo por cada segundo de habla.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño de los pesos base (~4,96 GB en total) sugiere que podría caber en GPU de consumo con 8 GB o más de VRAM, pero no hay confirmación en la documentación.
-- Opciones de despliegue: carga mediante `inference.py` con las rutas del modelo base y del adaptador; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Cabe en GPU consumer: no disponible de forma explícita.
+- Opciones de despliegue: ejecución directa con `voxcpm==2.0.3`, `torch==2.6.0`, `torchaudio==2.6.0`, `transformers==4.51.3` y `soundfile` con Python 3.12 mediante `inference.py`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~33 s de CPU por segundo de audio sintetizado; no hay cifras de GPU disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Nova Voice es un adaptador LoRA específico para kinyarwanda sobre VoxCPM2; no se han encontrado en la información disponible alternativas de TTS para kinyarwanda con las que comparar parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nova Voice (mateza/nova-voice) | LoRA sobre VoxCPM2 (~4,58 GB base + 289 MB adaptador) | 300 caracteres por pasada | rw, en | Apache 2.0 | Hugging Face (adaptador; base aparte) |
+| VoxCPM2 (openbmb/VoxCPM2) | ~4,58 GB modelo + ~377 MB VAE | No disponible | Idiomas oficiales sin kinyarwanda | Apache 2.0 | Hugging Face (ungated) |
+| Otros modelos TTS en kinyarwanda | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El kinyarwanda no es un idioma oficialmente soportado por VoxCPM2; su comportamiento en este idioma es responsabilidad del adaptador y no una propiedad del modelo base.
-- Las glosas de las siete frases de ejemplo están escritas a mano por un operador no nativo y no constituyen referencias validadas.
-- Riesgo de alucinación y errores de pronunciación no cuantificado: no hay evaluación con hablantes nativos publicada.
-- Dos cuestiones de derechos del corpus de entrenamiento están sin resolver: los datasets AfriSpeak no declaran licencia (el acceso al repositorio no equivale a permiso de redistribución ni de obra derivada) y el corpus Badrex de 500 h declara "CC" sin versión.
-- La licencia Apache 2.0 cubre el adaptador y el código de ejemplo, pero no resuelve los derechos del corpus de entrenamiento.
-- El editor y la aplicación de escritorio alrededor del modelo son propietarios y quedan fuera de esta publicación.
-- No hay demo alojada y el repositorio tiene 0 descargas y 0 likes en el momento de la ficha.
-- Límite de entrada de 300 caracteres por pasada, lo que restringe la síntesis de textos largos a múltiples llamadas.
-- El modelo base debe descargarse por separado; el repositorio solo contiene el adaptador y la configuración.
-- No se aceptan clips de audio de referencia en la futura demo para evitar convertirlo en una herramienta de clonación de voz.
+- El kinyarwanda no es un idioma oficial de VoxCPM2: el comportamiento en ese idioma depende del adaptador y no del modelo base.
+- El corpus de entrenamiento es de terceros y el autor no reclama originalidad; dos datasets de Digital Umuganda no declaran licencia aguas arriba, lo que introduce incertidumbre legal para usos derivados.
+- Algunos datos de entrenamiento proceden de ASR (Common Voice, Zindi/RCA) con posible ruido de transcripción, y las glosas de `examples.json` están escritas a mano por un operador no nativo y no son referencias validadas.
+- Límite estricto de 300 caracteres por pasada; las cadenas largas o las cláusulas finales pueden no conservarse correctamente (los propios ejemplos buscan exponer este fallo).
+- Riesgo de alucinación y de pronunciación incorrecta en cifras, horas y negaciones, señalado por el diseño de las pruebas del autor.
+- No se recomienda usar clips de audio arbitrarios como referencia: un clip de referencia controla el timbre y convertiría el modelo en una herramienta de clonación de voz; el autor excluye deliberadamente esa función.
+- No hay demo interactiva; la página de Spaces es estática con clips pregenerados, y el coste de CPU (~33 s por segundo de audio) impide respuestas en tiempo real en ese entorno.
+- Dependencias muy fijadas: versiones posteriores de `torch` rompen el import de `voxcpm 2.0.3` por `torch.jit.script`.
+- El editor y la aplicación de escritorio asociados son propietarios y no forman parte de esta publicación.
+- Restricciones de licencia para uso comercial: el adaptador es Apache 2.0, pero las cláusulas de los datasets subyacentes y la falta de licencia declarada en dos de ellos deben revisarse antes de un uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mateza/nova-voice
-- Modelo base VoxCPM2 (OpenBMB): https://huggingface.co/openbmb/VoxCPM2
-- Dataset Common Voice 22.0: https://huggingface.co/datasets/fsicoli/common_voice_22_0
-- Dataset Badrex kinyarwanda-speech-500h: https://huggingface.co/datasets/badrex/kinyarwanda-speech-500h
-- Dataset MbazaNLP kinyarwanda-tts-dataset: https://huggingface.co/datasets/mbazaNLP/kinyarwanda-tts-dataset
-- Dataset AfriSpeak kinyarwanda female TTS: https://huggingface.co/datasets/DigitalUmuganda/afrispeak_kinyarwanda_female_tts_dataset
-- Dataset AfriSpeak kinyarwanda male TTS: https://huggingface.co/datasets/DigitalUmuganda/afrispeak_kinyarwanda_male_tts_dataset
-- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
+- Repositorio Hugging Face: https://huggingface.co/mateza/nova-voice
+- Página de escucha (Space estático): https://huggingface.co/spaces/mateza/nova-voice
+- Modelo base: https://huggingface.co/openbmb/VoxCPM2
+- Dataset `fsicoli/common_voice_22_0`: https://huggingface.co/datasets/fsicoli/common_voice_22_0
+- Dataset `badrex/kinyarwanda-speech-500h`: https://huggingface.co/datasets/badrex/kinyarwanda-speech-500h
+- Dataset `mbazaNLP/kinyarwanda-tts-dataset`: https://huggingface.co/datasets/mbazaNLP/kinyarwanda-tts-dataset
+- Dataset `DigitalUmuganda/afrispeak_kinyarwanda_female_tts_dataset`: https://huggingface.co/datasets/DigitalUmuganda/afrispeak_kinyarwanda_female_tts_dataset
+- Dataset `DigitalUmuganda/afrispeak_kinyarwanda_male_tts_dataset`: https://huggingface.co/datasets/DigitalUmuganda/afrispeak_kinyarwanda_male_tts_dataset
+- Dataset `openslr/librispeech_asr`: https://huggingface.co/datasets/openslr/librispeech_asr

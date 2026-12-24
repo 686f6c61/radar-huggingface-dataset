@@ -2,85 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DUBU es una conversión de pesos cuantizados nativos del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario dubu-stack en Hugging Face bajo licencia Apache 2.0. La model card indica que la conversión modifica la representación de los tensores y empaqueta el modelo para el formato o runtime "Dubu", ofreciendo dos perfiles de build etiquetados como "20gb" y "28gb", cada uno con un único rank.
+Qwen4-35B-A3B-DUBU es una version cuantizada en formato nativo `.dubu` del modelo Qwen4-35B-A3B de Qwen (Alibaba), publicada por el usuario dubu-stack el 19 de diciembre de 2026. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun se deduce de la nomenclatura `35B-A3B`. La cuantizacion esta orientada a perfiles de memoria concretos: 20 GB y 42 GB, con tamanos de descarga de 40,66 GB y 59,08 GB respectivamente.
 
-El modelo hereda la nomenclatura "35B-A3B" del modelo base, que por convención habitual en la familia Qwen indica aproximadamente 35 000 millones de parámetros totales con unos 3000 millones activos por token, lo que sugiere una arquitectura de mezcla de expertos (MoE). No obstante, la model card no detalla la arquitectura, la longitud de contexto, los idiomas soportados ni los datos de entrenamiento.
+El modelo no introduce innovaciones de arquitectura propias: es una conversion del checkpoint upstream de Qwen fijado en la revision `c93e56b88723044caa5fb44d752795e41f7a0cc8`, empaquetado para el runtime Dubu. Su relevancia radica en que permite ejecutar un modelo MoE de 35B con ventana de contexto de 32.768 tokens en hardware con VRAM limitada, gracias a la activacion de solo 3B parametros por token y al offloading de la tabla de embeddings a SSD activado por defecto (`ssd.offload=on`).
 
-La relevancia de esta ficha es limitada: se trata de una publicación con 0 descargas y 0 likes, creada y actualizada en diciembre de 2026, sin benchmarks, sin pipeline declarado y con una model card mínima. Es útil como referencia de un artefacto de cuantización experimental, pero no hay evidencia publicada de su calidad ni de su funcionamiento verificado.
+La licencia es Apache 2.0, heredada del modelo base, lo que permite uso comercial y redistribucion manteniendo los avisos de atribucion y modificacion. El repositorio ocupa 99,7 GB en total, incluyendo ambos perfiles de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el modelo base se denomina "35B-A3B", lo que sugiere MoE, pero no se confirma en la model card) |
-| Parametros totales | No disponible (la etiqueta del nombre indica ~35B) |
-| Parametros activos | No disponible (la etiqueta del nombre indica ~3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Cuantizacion nativa en dos perfiles de build: "20gb" y "28gb" (etiquetas de perfil, no necesariamente tamaños exactos de archivo) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun nomenclatura del modelo base |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones), segun nomenclatura `A3B` |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo `--ctx 32768`); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | Dos perfiles nativos `.dubu`: `20gb` (objetivo de memoria 20 GB, descarga 40,66 GB) y `42gb` (objetivo 42 GB, descarga 59,08 GB) |
+| Idiomas soportados | No disponibles (no declarados en la model card ni en los metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos cuantizados nativos empaquetados para Dubu; el formato exacto de archivo no se especifica |
+| Formato de pesos | `.dubu` (formato nativo del runtime Dubu); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo. Solo indica que los pesos derivan de Qwen/Qwen4-35B-A3B mediante una conversión que "cambia la representación de los tensores y empaqueta el modelo para Dubu". El nombre del modelo base, "35B-A3B", sigue la convención de Qwen para modelos de mezcla de expertos con parámetros totales y activos diferenciados, pero esta ficha no puede confirmar esa arquitectura sin documentación adicional.
+La arquitectura corresponde al modelo base Qwen4-35B-A3B: un transformer con capas de mezcla de expertos (MoE) en las que cada token activa aproximadamente 3.000 millones de parametros de un total de 35.000 millones. Esta relacion de activacion (aproximadamente el 8,6 % de los parametros) es lo que hace viable la inferencia en perfiles de memoria de 20 GB y 42 GB, frente a lo que requeriria un modelo denso del mismo tamano. El runtime Dubu guarda la tabla de embeddings en SSD por defecto, lo que reduce la huella en memoria a costa de latencia en el acceso a embeddings.
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se documenta ninguna innovación técnica específica de esta conversión más allá del cambio de representación de tensores y el empaquetado para el runtime Dubu. La model card advierte que es un "staged release" y remite al catálogo para consultar combinaciones verificadas, lo que sugiere que no todas las configuraciones de uso están validadas.
+No se dispone de informacion sobre el entrenamiento del modelo base en la documentacion proporcionada: numero de tokens, composicion del corpus, uso de RLHF o DPO, o innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.) no aparecen en la model card ni en los resultados de busqueda. La unica informacion de procedencia es que los pesos se cuantizaron contra la revision `b6299df6` de Dubu y el checkpoint upstream fijado en el commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`. La conversión no anade capas ni modifica la topologia del modelo, solo reempaqueta los pesos en el formato `.dubu`.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable por herencia del modelo base, aunque no documentada en la model card.
-- Razonamiento, código y matemáticas: no disponible; no hay documentación específica.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el campo de idiomas de Hugging Face aparece vacío.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Perfiles de build: el artefacto ofrece dos perfiles ("20gb" y "28gb") con un único rank cada uno; la model card indica que las etiquetas describen objetivos de build y que los requisitos reales de memoria dependen del runtime y de la longitud de contexto.
+- Generacion de texto autoregresiva en la ventana configurada de 32.768 tokens.
+- Razonamiento y generacion de codigo por herencia del modelo base Qwen4 (capacidades detalladas del base no documentadas en la card).
+- Completado de codigo mediante el endpoint `/v1/completions` en crudo. La model card advierte explicitamente que el modelo puede anteponer comentarios o cabeceras antes del cuerpo de la funcion, por lo que hay que revisar el inicio de la respuesta antes de insertar el codigo en un fichero.
+- Compatibilidad con la API estilo OpenAI del runtime Dubu (`/v1/completions`), lo que habilita integracion con clientes que hablen ese protocolo.
+- Gestion de contexto de 32.768 tokens con cache KV en dtype `q8` (configuracion de ejemplo `--kv-dtype q8`).
+- Soporte de tool calling, agentes, vision o audio: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación de cuantizaciones nativas: el artefacto permite probar en el runtime Dubu una versión cuantizada de Qwen4-35B-A3B y comparar los perfiles "20gb" y "28gb" en cuanto a calidad y consumo de memoria, siempre que el runtime Dubu esté disponible y el modelo base sea accesible.
-- Despliegue en entornos con memoria restringida: el perfil "20gb" está pensado como objetivo de build de menor huella, útil para probar inferencia en hardware donde el modelo base en precisión completa no cabría, aunque los requisitos reales dependen del runtime y del contexto.
-- Integración en pipelines de la plataforma Dubu: si el equipo ya opera el runtime Dubu, este artefacto se puede incorporar como checkpoint cuantizado sin convertir pesos manualmente, ya que la conversión y el empaquetado ya están hechos.
-- Investigación sobre formatos de cuantización: el cambio de representación de tensores documentado en la model card lo convierte en un objeto de estudio para analizar el impacto de la cuantización nativa frente a cuantizaciones post-entrenamiento (GGUF, AWQ, GPTQ).
-- Pruebas de regresión de calidad: al derivar del mismo modelo base, se puede usar para medir la degradación introducida por la cuantización comparando salidas con Qwen/Qwen4-35B-A3B en precisión original.
-- Prototipado interno con licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificación, lo que facilita su uso en prototipos internos, aunque la ausencia de benchmarks obliga a validar la calidad antes de producción.
+- **Autocompletado de codigo en editor local**: el perfil de 20 GB permite ejecutar el modelo en una maquina con SSD rapido y VRAM moderada, sirviendo `/v1/completions` a un plugin de editor. Apropiado por la ventana de 32K tokens, que cubre el contexto de un fichero completo y ficheros vecinos; requiere cachear la respuesta para evitar que el modelo anteponga cabeceras antes del cuerpo de la funcion.
+- **Asistente de codigo en CI/CD**: el modelo puede invocarse desde un job que llame al endpoint local para generar pruebas unitarias o resumenes de diff. La licencia Apache 2.0 permite su uso en pipelines comerciales sin restricciones adicionales.
+- **Servidor de inferencia en una sola GPU de gama alta**: el perfil de 42 GB encaja en una A100 de 80 GB o en dos RTX 4090 (48 GB combinados), con ventana de 32K y KV en `q8`. Adecuado para equipos que quieren servir un MoE de 35B sin cluster.
+- **Prototipado de agentes con API compatible OpenAI**: al exponer los endpoints del runtime Dubu, permite apuntar frameworks de agentes que hablen el protocolo OpenAI y sustituir el backend por un modelo local sin cambiar el codigo del cliente.
+- **Procesado por lotes de documentos largos**: la ventana de 32K y la activacion de solo 3B por token hacen viable procesar articulos, contratos o logs extensos en lotes sobre una unica maquina, con menor coste por token que un modelo denso de 35B.
+- **Entorno de investigacion en local**: investigadores que quieran evaluar el comportamiento de un MoE de 35B con cuantizacion agresiva sin depender de APIs externas ni de presupuesto para GPU de datacenter pueden usarlo como banco de pruebas, verificando los checksums SHA-256 publicados para ambos perfiles.
+- **Redistribucion como base de un modelo ajustado**: al ser Apache 2.0, se puede continuar el fine-tuning partiendo de los pesos y redistribuir derivados, siempre que se conserven los avisos de atribucion y de modificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La etiqueta `eval-results` aparece en los metadatos de Hugging Face, pero no se incluyen cifras de MMLU, HumanEval, GSM8K ni de ningun otro benchmark en la model card ni en los resultados de busqueda.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. Los perfiles se etiquetan "20gb" y "28gb", pero la model card aclara que son objetivos de build y que los requisitos reales dependen del runtime y de la longitud de contexto.
-- GPU recomendadas: no disponible; no hay documentación de hardware validado.
-- Compatibilidad con GPU de consumo: no disponible; los perfiles de 20 GB y 28 GB superan la VRAM de la mayoría de GPU de consumo (por ejemplo, 24 GB en una RTX 4090), aunque la memoria real podría ser menor según el runtime.
-- Opciones de despliegue: runtime Dubu (el empaquetado está específicamente orientado a él); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- **Perfil `20gb`**: objetivo de memoria de 20 GB, descarga de 40,66 GB. Cabe en una RTX 4090 (24 GB), una A6000 (48 GB) o una A100 de 40 GB. Con offloading de embeddings a SSD, la VRAM util queda determinada por la cache KV (`--kv-dtype q8` a 32K añade varios GB).
+- **Perfil `42gb`**: objetivo de memoria de 42 GB, descarga de 59,08 GB. Requiere una A100 de 80 GB, una H100 o dos RTX 4090 en paralelo. No cabe en una consumer GPU unica.
+- **Almacenamiento**: el repositorio completo son 99,7 GB; la model card recomienda situar el fichero de modelo en un SSD. El offloading de la tabla de embeddings a SSD esta activado por defecto (`ssd.offload=on`).
+- **Despliegue**: runtime `dubu` (`dubu pull` y `dubu serve`), con API compatible OpenAI. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ya que los pesos se distribuyen solo en formato `.dubu`.
+- **Revisiones**: la model card fija la revision `dbf32c0ec053edcfc7b2cace23cf2ccf8a662780` para el pull, con checksums SHA-256 publicados por perfil.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-DUBU | No disponible (~35B totales / ~3B activos según el nombre) | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen4-35B-A3B (modelo base) | No disponible (~35B totales / ~3B activos según el nombre) | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face (referenciado como base_model) |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponibles datos comparativos: la informacion proporcionada no incluye metricas del modelo ni de alternativas de la misma categoria. A titulo estructural, los perfiles comparables serian otros MoE de 30-40B con unos 3B activos cuantizados a 20-42 GB, pero no se dispone de cifras para realizar una comparativa rigurosa.
 
-La única comparación directa posible es con el modelo base Qwen/Qwen4-35B-A3B, del que este artefacto es una conversión cuantizada. No hay datos suficientes para comparar con otros modelos de la misma categoría.
+| Modelo | Parametros tot./act. | Contexto | Formato | Licencia | Datos de rendimiento |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-DUBU | 35B / 3B | 32.768 en ejemplo | `.dubu` | Apache 2.0 | No disponibles |
+| Qwen4-35B-A3B (base) | 35B / 3B | No disponible | safetensors (upstream) | Apache 2.0 | No disponibles en esta ficha |
+| Alternativas de 30-40B MoE | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no hay documentación sobre sesgos del modelo base ni de la conversión.
-- Riesgo de alucinación: no cuantificado; no hay evaluaciones publicadas.
-- Limitaciones de contexto o idioma: no documentadas; el campo de idiomas de Hugging Face está vacío.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, conviene verificar que el modelo base Qwen/Qwen4-35B-A3B tenga la misma licencia, dato que no se confirma en esta ficha.
-- Estado del artefacto: 0 descargas y 0 likes; creado y actualizado el mismo día (19 de diciembre de 2026), sin evidencia de uso o validación por terceros.
-- Model card mínima: no documenta arquitectura, contexto, idiomas ni benchmarks; el pipeline de Hugging Face figura como no disponible.
-- Dependencia del runtime Dubu: el empaquetado está orientado a ese runtime; no se documenta compatibilidad con herramientas estándar como vLLM, llama.cpp u Ollama, lo que limita su portabilidad.
-- Perfiles de build sin verificación pública: la model card remite a un catálogo de combinaciones verificadas que no se enlaza ni se detalla, y advierte que los requisitos de memoria dependen del runtime y del contexto.
-- Cuantización sin evaluación de degradación: al cambiar la representación de tensores no se publica ninguna medida del impacto en calidad frente al modelo base.
+- **Sesgos**: no documentados en la model card. Al heredar el modelo base, los sesgos del checkpoint upstream estan presentes, pero no se identifican riesgos concretos en la informacion disponible.
+- **Alucinacion**: no hay evaluacion publicada de tasas de alucinacion. La cuantizacion agresiva a 20 GB puede degradar la calidad respecto al checkpoint upstream, y la model card no reporta el impacto de la cuantizacion.
+- **Comportamiento en completado de codigo**: la propia card advierte que el modelo puede insertar comentarios o cabeceras antes del cuerpo de la funcion; hay que revisar el inicio de la respuesta antes de escribir en un fichero.
+- **Idiomas**: no declarados. No se puede asumir soporte de castellano ni de idiomas distintos del que use el modelo base sin verificacion previa.
+- **Formato propietario**: los pesos solo existen en `.dubu`, lo que ata el despliegue al runtime Dubu. No hay ni safetensors cuantizados ni GGUF, por lo que no se pueden usar con vLLM, llama.cpp ni Ollama sin una conversion no documentada.
+- **Dependencia de SSD**: el offloading de embeddings a SSD esta activado por defecto; el rendimiento dependera de la latencia y el ancho de banda del SSD, y el tamano de almacenamiento necesario es de decenas de GB.
+- **Licencia**: Apache 2.0 permite uso comercial, pero obliga a conservar avisos de atribucion y de modificacion al redistribuir los pesos o derivados.
+- **Contexto nativo**: la card solo muestra ejemplos con `--ctx 32768`; no confirma que el contexto nativo del modelo sea mayor ni menor, ni el efecto del KV en `q8` sobre la calidad.
+- **Madurez del repo**: 0 descargas y 0 likes, creado hace cinco dias. No hay garantia de soporte ni de reproducibilidad del runtime `b6299df6` a medio plazo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dubu-stack/Qwen4-35B-A3B-DUBU
+- Modelo en Hugging Face: https://huggingface.co/dubu-stack/Qwen4-35B-A3B-DUBU
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Revision fijada del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/LICENSE
+- Checksums del repositorio: fichero `SHA256SUMS` en el repositorio de Hugging Face
+
+Los resultados de busqueda web sobre "DuBu" corresponden a entidades sin relacion con este modelo (un jugador de Dota 2, un canal de YouTube, un sitio de KPOP, un estudio de fotos y un restaurante) y se han descartado como fuentes.

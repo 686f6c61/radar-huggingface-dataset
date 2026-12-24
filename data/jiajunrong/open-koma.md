@@ -2,113 +2,99 @@
 
 ## Resumen
 
-open-koma es un harness de direccion de video local publicado por JiajunRong bajo licencia Apache-2.0. No es un modelo de pesos en si mismo: el repositorio de Hugging Face no contiene ningun peso (0 bytes) y distribuye unicamente codigo fuente, configuraciones, esquemas y pruebas de verificacion offline. Su proposito es convertir una frase en planos de anime estructurados sobre GPU de 8 GB de VRAM, sin depender de APIs cerradas de pago.
+`open-koma` es un proyecto de generacion de video texto-a-video orientado a anime, publicado por el usuario JiajunRong en Hugging Face bajo el pipeline `text-to-video`. Se presenta como una alternativa local y sin coste por generacion ("Wish-to-Video") a las APIs cerradas de video, con el objetivo declarado de ejecutar la generacion en GPUs de 8 GB de VRAM. El repositorio de Hugging Face no contiene pesos: solo incluye codigo fuente, esquemas, imagenes CC0 de ejemplo y pruebas offline.
 
-El harness orquesta modelos upstream de terceros (MiniMax-H3 DiT, Qwen3-VL, VAEs, Turbo LoRAs, TAEH3, Real-CUGAN, SeedVR2 y TTS como Qwen3-TTS o CosyVoice3) que el usuario debe descargar por separado bajo la licencia de cada repositorio original. Es relevante porque propone un flujo completo de generacion de video anime con control de encuadre, casting de voz, upscaling y verificacion automatizada en hardware de consumo, algo poco habitual en pipelines de text-to-video.
+El proyecto se estructura como un arnes de direccion ("director harness") de cinco etapas que cubre la planificacion narrativa, el diseno de planos, la gestion de audio, la generacion de prefijos de video con `Real-CUGAN 4K` y una fase final de criticos y reparaciones deterministas. Las etiquetas del repositorio lo describen como `8gb-vram`, `zero-gacha` y `open-weight`, y la licencia declarada es Apache-2.0, pero la propia model card indica que no se distribuyen pesos en este repositorio.
 
-La etiqueta del pipeline es text-to-video y declara soporte para ingles, chino, aleman y japones. El proyecto se encuentra en version v0.1.0 y no registra descargas ni likes en Hugging Face en el momento de la consulta.
+Es relevante ahora por su propuesta de flujo local reproducible y por la combinacion de planificacion de planos, control de audio y reparacion de defectos sin volver a generar clips completos, frente a los flujos de pago por reintento de las APIs cerradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Harness de orquestacion sobre un DiT upstream (MiniMax-H3) con modulos auxiliares (VAEs, LoRAs, TTS, upscalers) |
-| Parametros totales | No disponible para el harness (0 bytes de pesos); los componentes upstream incluyen SeedVR2-3B, Qwen3-TTS-1.7B y el DiT MiniMax-H3 |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (SeedVR2-3B INT8 ConvRot) y GGUF (variantes de MiniMax-H3 en unsloth); no se detallan otras |
-| Idiomas soportados | Ingles, chino, aleman y japones |
-| Licencia | Apache-2.0 para el codigo del harness; los pesos upstream tienen licencias propias, incluida MiniMax-H3 Community License (no Apache-2.0) |
-| Formato de pesos | No aplica al repositorio (0 bytes); los pesos upstream se descargan en sus formatos originales, incluidos GGUF y safetensors |
+| Arquitectura | no disponible (red neuronal del generador no especificada; el repositorio contiene un arnes de planificacion y postprocesado) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh, de, ja |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (el repositorio no incluye pesos, 0 bytes) |
 
 ## Arquitectura y entrenamiento
 
-open-koma no entrena ningun modelo propio. Es un harness de direccion que encadena componentes: un modelo de difusion transformer (DiT) MiniMax-H3 para la generacion de video, Qwen3-VL para comprension multimodal, VAEs como TAEH3 para previsualizacion latente, LoRAs Turbo de lightx2v para reducir pasos de muestreo, upscalers Real-CUGAN 2x y SeedVR2-3B INT8 ConvRot, y modelos TTS (Qwen3-TTS-12Hz-1.7B-VoiceDesign o CosyVoice3) para el casting de voz. El manifiesto de modelos se define en `config/h3_model_manifest.json`.
+No se ha publicado informacion sobre la arquitectura de la red generadora ni sobre el entrenamiento del modelo en la documentacion disponible. La model card describe un pipeline de generacion en cinco etapas: `StoryRoom` con comprobacion `G6` para la planificacion narrativa, `ShotDirector` con `DirectorIR` en cuatro dialectos de prompt, `audio_acting` con mezcla en cuatro bandas (`DX/MX/FX/AMX`), `PrefixStream` de 39 fotogramas con `Real-CUGAN 4K` a 2x y control de cadencia `on-2s`, y una fase de criticos `G1-G6` con 19 rutas de reparacion determinista y salida en `VIDEO.md`.
 
-El flujo incluye un "director harness" que estructura la peticion en planos, un sistema de casting de voz "Voice-First" y pruebas de verificacion offline. El autor reporta 60/60 pruebas CPU en el harness standalone y 349/349 en la suite upstream. No se proporcionan datos sobre el dataset de entrenamiento de los modelos upstream ni sobre procesos de RLHF o DPO, porque pertenecen a los proyectos originales y no se detallan en esta ficha.
+Los datos tecnicos concretos mencionados en la model card incluyen: generacion con longitud de 39 fotogramas de prefijo, remuestreo `2xHFA2kReal-CUGAN` bajo licencia MIT, control de cadencia de 10,9 a 13,4 `eff_dps`, `temp=0.90` y `top_p=0.92` en la planificacion narrativa, hasta 3 reintentos de guion, cabeza de audio de -2.5 dBFS previa a AAC y un esquema de puntuacion de criticos con `AWE = 0.0`. Se indica ademas 365/365 pruebas de CPU aprobadas (la insignia menciona 345/345; la cifra no es consistente entre elementos de la model card). No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video text-to-video orientada a anime, con salida de planos estructurados a partir de una frase.
-- Control de direccion por planos (director harness) y casting de voz integrado.
-- Previsualizacion latente rapida mediante TAEH3 (21,66 MiB).
-- Upscaling hasta 4K con Real-CUGAN 2x en streaming por tiles y opcion SeedVR2-3B INT8 para GPUs de 16-24 GB o superiores.
-- Cadencia de animacion ajustable, incluido el patron on-2s (reduccion de 16,26 a 12,0 eff_dps y de 84 a 62 dibujos unicos).
-- Soporte multilingue en ingles, chino, aleman y japones.
-- Verificacion automatizada con un fuzzer adversarial (AWE = 0.0, 0 falsos rechazos en 25/25 exploits y 6/6 casos benignos).
-- Integracion con ComfyUI y despliegue local sin APIs cerradas.
-- No se documentan capacidades de tool calling, agentes multi-paso ni modo thinking.
+- Generacion de video texto-a-video con estilizacion anime, a partir de una descripcion textual ("wish").
+- Planificacion narrativa y de planos: seleccion de arquetipo, extraccion de anclas del prompt, borradores en prosa libre y control de climax y setup-payoff.
+- Diseno de planos con `ShotDirector`: staging en tres planos, `ColorScript`, reglas de eje 180, remapeo de movimientos no seguros en 2D plano y alineacion a bloques `17k+5` y `4n+1`.
+- Soporte de cuatro dialectos de prompt para direccion: `minimax_h3`, `wan22_apache` (en silencio, hasta 100 palabras), `seedance_style` y `kling_style`.
+- Gestion de audio: actuacion de voz sintetica o CC0, mezcla en cuatro bandas `DX/MX/FX/AMX`, foley basado en contacto y silencios "Ma" con atenuacion coseno.
+- Generacion de prefijos de 39 fotogramas con continuidad de costura por fundido coseno.
+- Reescalado a 4K con `Real-CUGAN` bajo licencia MIT.
+- Criticos automaticos y reparacion: deteccion de sobreexposicion, congelacion de movimiento, saturacion de texto, fallos intrinsecos y saltos de eje 180, con 19 rutas de correccion determinista.
+- Salida documental: generacion de `VIDEO.md` y de archivos `video/*.md` con el registro del proceso.
+- Multilingue en la documentacion y prompts: ingles, chino, aleman y japones.
+- Ejecucion local sin dependencia de APIs de pago, con guarda de backend `--apache-only`.
 
 ## Casos de uso
 
-- Generacion de cortos de anime en local: el harness convierte una frase en una secuencia de planos con cadencia de animacion controlada, adecuado para creadores que trabajan en GPU de 8 GB sin pagar APIs.
-- Prototipado rapido de escenas con previsualizacion latente: TAEH3 permite ver borradores de 21,66 MiB antes de renderizar el video completo, lo que acelera la iteracion de guion y encuadre.
-- Doblaje y casting de voz: el modulo Voice-First con Qwen3-TTS-12Hz-1.7B-VoiceDesign genera lotes de 5 tomas en 63 s y selecciona la mejor por metricas (por ejemplo, 85,03 / 129,3 Hz con air 2,78% y tts_risk=0.0), util para animacion con dialogo.
-- Reescalado de material existente a 4K: Real-CUGAN 2x en modo streaming por tiles procesa 3840x2160 a 24 fps en 618,89 s con 3.502 MiB de VRAM en una GPU de 8 GB, apto para archivos de anime de baja resolucion.
-- Integracion en ComfyUI: el proyecto se etiqueta como compatible con ComfyUI, por lo que puede insertarse en flujos de nodos existentes para produccion de contenido visual.
-- Verificacion de calidad en pipelines de video: el fuzzer adversarial y las pruebas offline (60/60 en CPU) permiten validar el comportamiento del harness antes de desplegarlo en produccion.
-- Investigacion sobre direccion de video estructurada: el esquema de planos y el manifiesto de componentes sirven como base para experimentar con combinaciones de DiT, LoRAs y upscalers bajo licencias abiertas.
+- Prototipado de cortos anime en local: un usuario con una GPU de 8 GB puede introducir una descripcion textual y obtener un plano secuenciado con planificacion de varias tomas, sin coste por reintento, gracias a la ventana de contexto narrativo del pipeline y a la fase de criticos.
+- Previsualizacion de storyboards: el `ShotDirector` genera un desglose de planos con duraciones del orden de 1,25 a 3,08 segundos por corte, util para validar el ritmo de una escena antes de una produccion mayor.
+- Generacion de clips de redes sociales: el control de cadencia `on-2s` y la salida a traves de `PrefixStream` de 39 fotogramas permiten producir clips cortos en bucles de iteracion rapidos.
+- Edicion y reparacion selectiva de planos: las 19 rutas de reparacion de `surgical_repair.py` permiten corregir defectos como sobreexposicion o saltos de eje sin regenerar todo el clip, lo que reduce el consumo de VRAM y de tiempo.
+- Investigacion sobre arneses de direccion: el codigo de `StoryRoom`, `DirectorIR` y la gestion de audio de cuatro bandas sirve como base reproducible para experimentos sobre control estructural en generacion de video.
+- Produccion de doblaje y audio integrado: el modulo `audio_acting` con lineas persistentes y control de niveles previo a AAC permite montar pistas de voz sintetica o CC0 junto con el video generado.
+- Integracion en pipelines de CI para pruebas de regresion visual: las 365 pruebas offline de CPU y los criticos con puntuacion `AWE` permiten validar cambios en el arnes antes de desplegar en GPU.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones del harness en una RTX 5060 Laptop de 8 GB con 32 GB de RAM Windows, no benchmarks academicos estandar.
-
-| Prueba | Resultado verificado |
-|---|---|
-| Pruebas CPU standalone (`CUDA_VISIBLE_DEVICES=-1`) | 60/60 PASS (suite upstream: 349/349 PASS) |
-| Fuzzer adversarial del critico | AWE = 0.0, 0 falsos rechazos (25/25 exploits, 6/6 benignos) |
-| `arm_e_male_adr` (1024x576x124f a 24 fps, 8 pasos, `fast_disk=False`) | 463,78 s prompt / 491,64 s total, VRAM 7.570 MiB, RAM 31.738,68 MiB, frozen=0.0, luma_jump=0.639, ADR peak=-4.602 dBFS, clip=0.0 |
-| `arm_b_native_youth_voice` (baseline joint-AV) | 497,58 s prompt / 534,16 s total, VRAM 7.540 MiB |
-| Voice-First Casting (Qwen3-TTS-12Hz-1.7B-VoiceDesign) | 63 s por lote de 5 tomas; ganadora 85,03 / 129,3 Hz (air 2,78%, tts_risk=0.0) |
-| Real-CUGAN 4K (3840x2160 a 24 fps, 124f, ganador en 8 GB) | 618,89 s, VRAM 3.502 MiB, 14,63 MiB, peak=-1.461 dBFS, clip=0.0 |
-| SeedVR2-3B INT8 4K (chunk de 17f en 8 GB) | VRAM 7.837 MiB, mas de 420 s por 17f (recomendado para GPUs de 16-24 GB o superiores) |
-| Cadencia real de anime (on-2s) | 16,26 -> 12,0 eff_dps (dibujos unicos: 84 -> 62) |
-| `LISTEN_8188` tras las ejecuciones | 0 |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card cita cifras internas de pruebas y de continuidad (`AWE = 0.0`, reduccion del error de costura de 5,454 a 0,810 en `R12-001`, atenuacion de -72,0 dB en `R16-001` y 365/365 pruebas de CPU), pero no incluye comparativas contra modelos de referencia ni metricas estandar como FVD, CLIP score o MMLU.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8 GB es el objetivo declarado; las mediciones alcanzan 7.570 MiB en generacion de video y 7.837 MiB con SeedVR2-3B INT8 en chunks de 17 fotogramas.
-- GPU recomendadas: RTX 5060 Laptop 8 GB es la plataforma verificada; para SeedVR2-3B INT8 en 4K se recomiendan GPUs de 16-24 GB o superiores.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB como la RTX 5060 Laptop; el upscaler SeedVR2-3B INT8 queda limitado en 8 GB (mas de 420 s por 17f).
-- RAM del sistema: picos de 31,7-32,3 GiB durante secuencias Ref2VA en portatiles de 32 GB; conviene disponer de 32 GB o mas.
-- Opciones de despliegue: ejecucion local mediante el repositorio de GitHub y ComfyUI; se menciona un Space opcional de dry-run en CPU (planificado).
-- Latencia y throughput: 491,64 s totales para un clip 1024x576x124f a 24 fps en 8 pasos; 618,89 s para upscaling 4K de 124 fotogramas; 63 s por lote de 5 tomas TTS.
-- Almacenamiento: el modo `--fast-disk` degrada el rendimiento en NVMe Windows (148,2 s/it, 3,7x mas lento); se recomienda `fast_disk=False`.
+- VRAM: el proyecto declara ejecucion en 8 GB de VRAM; la model card cita explicitamente una RTX 5060 para portatil con 8 GB.
+- GPU recomendadas: RTX 5060 (caso de referencia); no se publican requisitos para A100, H100 u otras GPU profesionales.
+- Compatibilidad con GPU de consumo: si, segun la model card cabe en GPUs de 8 GB, aunque el generador concreto no se distribuye en este repositorio.
+- Opciones de despliegue: no se documentan servidores de inferencia como vLLM, TGI u Ollama; el proyecto se describe como un arnes de scripts en Python con reescalado mediante `spandrel` y `Real-CUGAN`.
+- Rendimiento y latencia: no disponible. Solo se indica la cadencia de 10,9 a 13,4 `eff_dps` y la generacion de prefijos de 39 fotogramas.
+- Tamaño del repositorio: 0,0 GB; no se incluyen pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| open-koma | Harness de direccion de video sobre DiT upstream | 0 bytes propios; componentes de 1,7B a 3B y DiT MiniMax-H3 | No disponible | 491,64 s por clip 1024x576x124f en 8 GB | Apache-2.0 (codigo); pesos upstream con licencias propias | Hugging Face y GitHub |
-| MiniMax-H3 | Modelo DiT text-to-video upstream | No disponible | No disponible | No disponible en esta ficha | MiniMax-H3 Community License | Repositorios de MiniMaxAI y Comfy-Org |
-| SeedVR2-3B | Upscaler de video | 3B | No disponible | Mas de 420 s por 17f en 8 GB | Apache-2.0 | Comfy-Org/SeedVR2 |
-| Real-CUGAN 2x | Upscaler de imagen/video | No disponible | No disponible | 618,89 s para 4K de 124f en 8 GB | MIT | Repositorio upstream Real-CUGAN |
+| Aspecto | `open-koma` | APIs cerradas de video (generico) | Flujos locales tipo nodos (generico) |
+|---|---|---|---|
+| Pesos | No incluidos en el repositorio | No publicados | Depende del modelo subyacente |
+| Licencia del arnes | Apache-2.0 | Cerrada | Variable |
+| Coste por generacion | Electricidad (segun autor) | Pago por clip y reintento | Electricidad |
+| VPU/VRAM objetivo | 8 GB declarados | No aplica | Depende del modelo |
+| Control de planos | `ShotDirector` y `DirectorIR` | Prompt unico | Grafos manuales |
+| Reparacion | 19 rutas deterministas | Repeticion completa | Retrabajo manual |
 
-No se dispone de datos de benchmarks comparativos directos entre open-koma y otros harness de generacion de video en la informacion proporcionada.
+No se dispone de datos de rendimiento cuantitativos que permitan comparar la calidad de generacion con modelos similares; la comparativa anterior refleja unicamente lo declarado en la model card.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos: es obligatorio descargar cada componente upstream bajo su licencia, y la licencia Apache-2.0 del harness no cubre los pesos de MiniMax-H3, sujetos a MiniMax-H3 Community License con posibles restricciones regionales y comerciales.
-- `--fast-disk` empeora el rendimiento en NVMe Windows (148,2 s/it, 3,7x mas lento); mantener `fast_disk=False`.
-- El modelo base de 12 pasos con CFG=1.0 produjo audio ininteligible y casi silencioso (rms=-39.772 dBFS).
-- Los picos de RAM del sistema alcanzan 31,7-32,3 GiB durante secuencias Ref2VA en portatiles de 32 GB.
-- Los estilos artisticos no familiares requieren un LoRA de estilo few-shot (`unseen_style_requires_few_shot_lora: true`).
-- SeedVR2-3B INT8 en 4K es inviable en GPUs de 8 GB (mas de 420 s por 17f); se recomienda 16-24 GB o mas.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al tratarse de un pipeline generativo de video, la fidelidad al prompt depende del DiT upstream.
-- La cobertura linguistica se limita a ingles, chino, aleman y japones.
-- Version v0.1.0 con 0 descargas y 0 likes en Hugging Face: madurez y soporte comunitario limitados.
+- El repositorio de Hugging Face no contiene pesos: sin un modelo generador subyacente no es posible ejecutar la generacion solo con este repositorio.
+- No se ha publicado informacion sobre la arquitectura, el numero de parametros ni los datos de entrenamiento del generador, lo que impide evaluar su calidad de forma independiente.
+- Los idiomas de la documentacion y prompts son ingles, chino, aleman y japones; no se garantiza el castellano.
+- Las cifras de pruebas citadas son contradictorias en la model card (365/365 en texto y 345/345 en la insignia), por lo que deben tomarse con cautela.
+- La licencia Apache-2.0 cubre el codigo y los esquemas del arnes, pero los pesos de los modelos de terceros utilizados (por ejemplo, `Real-CUGAN` bajo MIT) pueden tener condiciones propias que hay que verificar antes de produccion.
+- El uso de voz sintetica se documenta como basado en anclas CC0 sin clones biometricos; cualquier flujo personalizado con voces reales queda fuera de lo descrito.
+- Al ser un proyecto con 0 descargas y 2 me gusta, no existe evidencia publica de uso en produccion ni de soporte de la comunidad.
+- El aviso legal y la responsabilidad sobre contenido generado con estilos anime recaen en el usuario; no se documentan politicas de moderacion del contenido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JiajunRong/open-koma
 - Repositorio de codigo: https://github.com/jjjjjjjjnnjnn/open-koma
-- Release v0.1.0: https://github.com/jjjjjjjjnnjnn/open-koma/releases/tag/v0.1.0
-- Space opcional (dry-run CPU, planificado): https://huggingface.co/spaces/JiajunRong/open-koma
-- SeedVR2 (Comfy-Org): https://huggingface.co/Comfy-Org/SeedVR2
-- TAEH3 preview VAE: https://huggingface.co/madebyollin/taehv
-- MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- MiniMax-H3 (Comfy-Org): https://huggingface.co/Comfy-Org/MiniMax-H3
-- MiniMax-H3 GGUF (unsloth): https://huggingface.co/unsloth/MiniMax-H3-GGUF
-- Turbo LoRAs (lightx2v): https://huggingface.co/lightx2v/Minimax-h3-Turbo
+- Licencia: https://github.com/jjjjjjjjnnjnn/open-koma/blob/main/LICENSE
+- Release v1.0.0-rc2: https://github.com/jjjjjjjjnnjnn/open-koma/releases/tag/v1.0.0-rc2
+- Demo visual (hero): https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/hero-live-demo.webp
+- Diagrama del pipeline: https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/method.webp
+- Galerias de ejemplo: https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/gallery-01-rooftop-train.webp ; https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/gallery-02-shoulder-turn.webp ; https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/gallery-03-ribbon-wind.webp ; https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/gallery-04-smile-4k.webp
+- Storyboard de ejemplo: https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/step01-storyboard.webp

@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "Zawedcvg/box_embeddings_base",
+  "slug": "zawedcvg-box_embeddings_base",
+  "author": "Zawedcvg",
+  "url": "https://huggingface.co/Zawedcvg/box_embeddings_base",
+  "created_at": "2026-02-26T22:36:50.000Z",
+  "updated_at": "2026-12-24T06:35:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "mpnet",
+    "sentence-similarity",
+    "feature-extraction",
+    "generated_from_trainer",
+    "dataset_size:172205",
+    "loss:CachedMultipleNegativesRankingLoss",
+    "en",
+    "zh",
+    "dataset:BAAI/Infinity-Instruct",
+    "arxiv:1908.10084",
+    "arxiv:2101.06983",
+    "base_model:microsoft/mpnet-base",
+    "base_model:finetune:microsoft/mpnet-base",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 109486464,
+  "parameters_human": "109.5M",
+  "storage_bytes": 456870772,
+  "storage_human": "457 MB",
+  "context_length": null,
+  "base_model": "microsoft/mpnet-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Semantic Similarity",
+      "dataset": "sts dev",
+      "metric": "Pearson Box Intersection",
+      "value": 0.6970103728165569
+    },
+    {
+      "task": "Semantic Similarity",
+      "dataset": "sts dev",
+      "metric": "Spearman Box Intersection",
+      "value": 0.6940647244863539
+    },
+    {
+      "task": "Triplet",
+      "dataset": "entailment val",
+      "metric": "Box Entailment Accuracy",
+      "value": 0.8913999795913696
+    },
+    {
+      "task": "Triplet",
+      "dataset": "entailment followbench",
+      "metric": "Box Entailment Accuracy",
+      "value": 0.7645999789237976
+    }
+  ],
+  "sources": []
+}

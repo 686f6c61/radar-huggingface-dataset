@@ -2,51 +2,54 @@
 
 ## Resumen
 
-NextTransformer Dense Baseline es un modelo de lenguaje causal de tipo transformer denso desarrollado por NextTransformer (organización Interactive-Active-AI), concebido como punto de referencia (*baseline*) para una comparación de arquitecturas realizada sobre un presupuesto de entrenamiento fijo de 49.152 millones de tokens. A diferencia de los modelos orientados a producto, su propósito es servir de control experimental: emplea atención causal completa en todas las capas, sin mecanismos híbridos ni eficiencias de atención, de modo que cualquier mejora observada en variantes posteriores pueda atribuirse a cambios arquitectónicos y no a diferencias de cómputo o datos.
+NextTransformer Dense-Baseline-49B-Tokens es un checkpoint de lenguaje causal de tipo transformer denso desarrollado por NextTransformer (proyecto Interactive-Active-AI). Con 1.355.810.568 parámetros, se presenta como la línea base de referencia dentro de una comparación de arquitecturas que emplea 49.152 millones de tokens de entrenamiento. El modelo utiliza atención causal completa en todas las capas y fue preentrenado sobre el dataset ClimbMix durante 46.875 actualizaciones.
 
-El modelo tiene 1.355.810.568 parámetros (1,36 mil millones) y una longitud de contexto de 2.048 tokens, muy reducida para los estándares actuales. Fue preentrenado sobre el dataset ClimbMix durante 46.875 actualizaciones. El sufijo "49B" del repositorio hace referencia a los tokens de entrenamiento, no al número de parámetros, un detalle que conviene tener presente para evitar confusiones.
+Su relevancia es metodológica más que de producto: sirve como punto de comparación cuantitativo para medir el efecto de arquitecturas alternativas (probablemente variantes lineales o dispersas de atención) bajo un mismo presupuesto de entrenamiento. El contexto es de 2.048 tokens, una ventana corta para los estándares actuales, y no se documentan capacidades de tool calling, agentes ni instrucción post-entrenamiento.
 
-Su relevancia es fundamentalmente metodológica: publica sus métricas finales de validación (BPB de 0,6672 y CORE-22 de 33,10) junto con el registro de ejecución y la configuración de arquitectura, lo que permite reproducir el experimento y comparar de forma rigurosa contra las variantes del proyecto NextTransformer. No está pensado para uso en producción ni para tareas de asistente.
+Se distribuye en formato safetensors con su propio paquete de inferencia (`nexttransformer`), tokenizer basado en tiktoken y configuración en JSON. La licencia no está especificada en los metadatos, lo que impide asumir uso comercial libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal con atención completa en todas las capas |
-| Parametros totales | 1.355.810.568 (1,36 mil millones) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer causal denso con atención completa en todas las capas |
+| Parametros totales | 1.355.810.568 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (solo se documentan pesos safetensors en precisión original) |
-| Idiomas soportados | No disponible (tokenizer tipo tiktoken; no se declara cobertura lingüística) |
+| Tipos de cuantizacion | No disponible (solo pesos en safetensors) |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (model.safetensors); configuración en model_config.json; tokenizer en tokenizer.tiktoken.json |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 4,1 GB |
+| Libreria | nexttransformer |
+| Tokenizador | tiktoken (tokenizer.tiktoken.json) |
+| Tokens de entrenamiento | 49.152 millones |
+| Actualizaciones de entrenamiento | 46.875 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer causal denso con atención completa (*full causal attention*) en cada capa, sin atención lineal, sin mezcla de expertos y sin capas recurrentes o híbridas. El checkpoint corresponde a la ejecución final del baseline dentro de la comparación de arquitecturas NextTransformer, entrenada durante 46.875 actualizaciones sobre el dataset ClimbMix hasta completar 49.152 millones de tokens. La implementación de referencia vive en el repositorio de GitHub del proyecto (Interactive-Active-AI/NextTransformer) y requiere instalar el paquete `nexttransformer` desde un commit concreto para cargar los pesos con `strict=True`.
+El modelo es un causal LM denso con atención causal completa en cada capa, sin mecanismos de atención lineal, dispersa o híbrida. La model card indica que la configuración original y el checkpoint conservan embeddings de valor estándar, aunque la librería permite crear variantes que los omiten por defecto. La implementación se distribuye en el repositorio GitHub de Interactive-Active-AI, fijada a un commit concreto para garantizar reproducibilidad.
 
-El tokenizer es de tipo tiktoken y se distribuye serializado en JSON (con `pat_str`, `mergeable_ranks` en base64 y tokens especiales como `<|bos|>`). No se documenta en la información disponible el uso de RLHF, DPO u otras fases de ajuste posteriores al preentrenamiento, ni la composición detallada del dataset ClimbMix más allá de su nombre. Tampoco se especifican innovaciones técnicas adicionales: el valor del modelo reside precisamente en su carácter convencional y en la trazabilidad del experimento (configuración de arquitectura y registro de ejecución publicados).
+El preentrenamiento se realizó sobre ClimbMix durante 46.875 actualizaciones hasta consumir 49.152 millones de tokens. No se documenta en la información disponible si hubo fases de ajuste fino supervisado, RLHF o DPO; las etiquetas del Hub indican únicamente `pretrained`, `causal-lm` y `baseline`. Tampoco se especifica la composición detallada del dataset ni el hardware de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto autoregresiva básica: continuación de prompt y predicción del siguiente token.
-- Modelado de lenguaje causal para investigación y evaluación de arquitecturas.
-- Razonamiento y conocimiento de dominio general en la medida en que lo permita un modelo de 1,36 mil millones de parámetros entrenado con 49B tokens (CORE-22 de 33,10 sobre 100).
-- No se documenta soporte de tool calling ni function calling.
+- Generación de texto autorregresiva con ventana de 2.048 tokens.
+- Modelado de lenguaje causal para evaluación y experimentación comparativa.
+- Inferencia reproducible con el paquete `nexttransformer` y `tiktoken`.
+- No se documenta soporte de tool calling o function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe explícita ni lista de idiomas.
-- No dispone de modo *thinking*, visión, audio ni otras modalidades.
-- No se documenta ajuste por instrucciones (*instruction tuning*) ni formato de chat.
+- No se documentan capacidades multilingües específicas.
+- No se documentan capacidades de visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Reproducción de experimentos de arquitectura: cargar el checkpoint con la implementación fijada a un commit y verificar las métricas publicadas (BPB 0,6672, CORE-22 33,10) como control en comparaciones de atención densa frente a variantes eficientes.
-- Investigación sobre escalado y presupuesto de tokens: usar el modelo como referencia de 1,36B parámetros y 49B tokens para estudiar curvas de pérdida y eficiencia de cómputo en entornos académicos con recursos limitados.
-- Evaluación de tokenizers: al distribuirse el tokenizer en formato tiktoken serializado, sirve para analizar segmentación y comparar tasas de compresión de texto frente a otros esquemas.
-- Pruebas de infraestructura de inferencia: con 1,36B parámetros y pesos en safetensors de ~4,1 GB en el repositorio, es adecuado para validar pipelines de carga, *sharding* y ejecución en CPU/GPU antes de escalar a modelos mayores.
-- Generación de texto de dominio general en prototipos: continuación de texto y experimentos de *prompting* sin instrucciones, asumiendo la ventana de 2.048 tokens como límite estricto.
-- Docencia y formación: ejemplo completo y reproducible de un transformer causal denso con configuración, tokenizer y registro de entrenamiento publicados, útil para explicar el ciclo completo de preentrenamiento.
-- *Benchmarking* interno de hardware: medir latencia y throughput de un modelo de 1,36B en distintas GPU para calibrar estimaciones de despliegue de modelos mayores.
+- Línea base de investigación: usar el checkpoint como control en experimentos que comparan arquitecturas alternativas de atención bajo el mismo presupuesto de tokens (49.152 millones) y evaluaciones comunes (BPB, CORE-22).
+- Reproducción de resultados de ablación: cargar los pesos con `strict=True` y `set_step(46875)` para reproducir las métricas publicadas (BPB 0,6672 y CORE-22 ×100 de 33,10) en entornos Python 3.10–3.13.
+- Evaluación de métricas de compresión de lenguaje: emplear la validación BPB como referencia para medir cuánto mejora o empeora una variante arquitectónica frente a la atención completa.
+- Prototipado de pipelines de inferencia personalizados: servir el modelo en CPU o GPU mediante el paquete `nexttransformer` para validar integraciones antes de escalar a modelos mayores.
+- Docencia y formación técnica: ilustrar el comportamiento de un transformer denso canónico con atención completa y contexto corto, sin las complejidades de MoE o atención híbrida.
+- Benchmarking de tokenizadores: utilizar el tokenizer tiktoken incluido para comparar tasas de compresión frente a otros vocabularios en corpus ClimbMix.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +58,41 @@ El tokenizer es de tipo tiktoken y se distribuye serializado en JSON (con `pat_s
 | Validation BPB | 0,6672 |
 | CORE-22 (×100) | 33,10 |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones numéricas directas con otros modelos. Las dos métricas anteriores son las únicas reportadas por el autor y corresponden al checkpoint final tras 46.875 actualizaciones.
+No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card no incluye comparativas numéricas frente a modelos de referencia de la misma escala dentro del material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión original (fp32/bf16 según configuración): aproximadamente 5,4 GB en fp32 (1,36B × 4 bytes) y unos 2,7 GB en bf16/fp16, más overhead de activaciones y KV cache; el repositorio ocupa 4,1 GB.
-- La ventana de contexto de 2.048 tokens mantiene el KV cache pequeño, por lo que la memoria dominante es la de los pesos.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090); A100/H100 sobredimensionadas para este tamaño, útiles solo para experimentos por lotes.
-- Cabe en GPU de consumo: sí, en modelos con 8 GB o más en bf16 y en la mayoría con 6 GB si se reduce precisión.
-- Opciones de despliegue: la vía documentada es la implementación `nexttransformer` (PyTorch) con `safetensors`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, y al no publicarse pesos GGUF no hay ruta estándar de cuantización lista para usar.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada en fp32: aproximadamente 5,4 GB solo para pesos (1.355.810.568 parámetros × 4 bytes), más estado de activaciones y caché KV.
+- VRAM estimada en fp16/bf16: aproximadamente 2,7 GB para pesos.
+- Cabe en GPUs de consumo como RTX 3090, RTX 4090 (24 GB) y RTX A6000 (48 GB) con holgura en fp16.
+- También es viable en CPU, como demuestra el ejemplo oficial con `device="cpu"`, aunque con latencia alta.
+- Opciones de despliegue documentadas: paquete `nexttransformer` con `safetensors.torch.load_file`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Librería | Disponibilidad |
 |---|---|---|---|---|---|
-| NextTransformer Dense Baseline | 1,36B | 2.048 | No disponible | Hugging Face + GitHub | Baseline de investigación; BPB 0,6672, CORE-22 33,10 |
-| Alternativas de ~1,3B tipo GPT-Neo/Pythia/SmolLM | ~1,0-1,5B | 2.048-8.192 | Varía (MIT/Apache en varios) | Hugging Face | No se dispone de comparación numérica publicada en la información |
-| Variantes NextTransformer (atención eficiente) | No disponible | No disponible | No disponible | Repositorio del proyecto | Objeto de la comparación; resultados no incluidos aquí |
+| NextTransformer Dense-Baseline-49B-Tokens | 1.355.810.568 | 2.048 | No disponible | nexttransformer | Hugging Face |
+| Alternativas comparables de la misma escala | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa queda limitada a las métricas del propio baseline.
+No se han identificado modelos comparables con datos verificables en la información proporcionada. La model card no publica comparativas numéricas frente a otros checkpoints.
 
 ## Limitaciones y advertencias
 
-- Contexto muy corto (2.048 tokens): inadecuado para documentos largos, conversaciones extensas o tareas de recuperación con contexto amplio.
-- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene formato de chat; requiere *prompting* de continuación.
-- Riesgo elevado de alucinación y de afirmaciones incorrectas, propio de un modelo de 1,36B parámetros entrenado con 49B tokens.
-- Sesgos desconocidos: no se documenta composición del dataset ClimbMix, filtrado ni evaluaciones de sesgo.
-- Idiomas soportados no declarados; el rendimiento fuera del inglés es incierto.
-- Licencia no disponible: no puede asumirse uso comercial; es necesario contactar con el autor antes de cualquier despliegue productivo.
-- Dependencia de una implementación concreta (`nexttransformer` fijada a un commit) y de un tokenizer tiktoken serializado; la carga con `strict=True` exige coincidencia exacta de la configuración.
-- Sin soporte documentado de tool calling, agentes ni cuantización GGUF, lo que limita su integración en stacks estándar de inferencia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin validación externa.
+- Licencia no especificada: no se puede asumir permiso de uso comercial ni redistribución.
+- Contexto de solo 2.048 tokens: insuficiente para casos de uso con documentos largos, RAG con múltiples pasajes o conversaciones extensas.
+- Modelo únicamente preentrenado: no ha recibido alineación aparente (RLHF, DPO o SFT), por lo que previsiblemente no sigue instrucciones ni formatos de chat de forma fiable.
+- Riesgo de alucinación alto en generación libre al carecer de fases de ajuste.
+- Tamaño de modelo inusual (1,35B parámetros) dentro de una comparación de 49B experimentos: su nombre puede inducir a confusión con un modelo de 49B parámetros.
+- Dependencia de un paquete de inferencia propio (`nexttransformer`) fijado a un commit concreto; cambios en la librería pueden romper la carga.
+- Soporte de hardware y frameworks limitado al ecosistema PyTorch/safetensors documentado.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NextTransformer/Dense-Baseline-49B-Tokens
-- Repositorio del proyecto: https://github.com/Interactive-Active-AI/NextTransformer
-- Configuración de arquitectura (dense_full.json): https://github.com/Interactive-Active-AI/NextTransformer/blob/2358425b56ce6a320fc042f67fd0a32294b5e0d7/results/methods/dense_full.json
+- Repositorio GitHub de NextTransformer: https://github.com/Interactive-Active-AI/NextTransformer
+- Resultados de arquitectura (dense_full.json): https://github.com/Interactive-Active-AI/NextTransformer/blob/2358425b56ce6a320fc042f67fd0a32294b5e0d7/results/methods/dense_full.json
 - Registro de ejecución (dense_full.json): https://github.com/Interactive-Active-AI/NextTransformer/blob/2358425b56ce6a320fc042f67fd0a32294b5e0d7/results/runs/dense_full.json
+- Documentación de la librería de arquitectura: https://github.com/Interactive-Active-AI/NextTransformer/blob/v0.1.0/nexttransformer/library/README.md

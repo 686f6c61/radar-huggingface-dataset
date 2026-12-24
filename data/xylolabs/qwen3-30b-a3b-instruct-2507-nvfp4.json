@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4",
   "created_at": "2026-12-13T18:31:24.000Z",
-  "updated_at": "2026-12-22T16:26:11.000Z",
+  "updated_at": "2026-12-23T23:30:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

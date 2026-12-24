@@ -2,119 +2,100 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso desarrollado por OpenBMB, disenado especificamente para agentes que se ejecutan en dispositivo (on-device agents) en telefonos y ordenadores personales. La version aqui descrita, Xylolabs/MiniCPM5-15B-A2.5B-MLX-8bit, es una cuantizacion a 8 bits realizada por Xylolabs sobre los pesos instruction-tuned originales, empaquetada en formato MLX para su ejecucion en hardware Apple Silicon a traves de MLX-VLM.
+MiniCPM5-15B-A2.5B-MLX-8bit es una cuantizacion en 8 bits, en formato MLX, del modelo openbmb/MiniCPM5-15B-A2.5B, un LLM disperso de mezcla de expertos (MoE) de la serie MiniCPM5 desarrollado por OpenBMB y distribuido en este repositorio por Xylolabs. El objetivo es ofrecer un modelo de agentes ejecutable en local, con un total de 15.000 millones de parametros y aproximadamente 2.500 millones activos por token, lo que reduce el coste computacional por paso de decodificacion.
 
-El modelo cuenta con 15.002.556.640 parametros totales (aproximadamente 15B) y activa 2.5B por token gracias a su arquitectura MoE, lo que permite una inferencia eficiente con un coste computacional muy inferior al de un modelo denso del mismo tamano. Segun la model card del autor original, alcanza velocidades de decodificacion de 52 tokens/s en un iPhone 18 Pro Max sin restricciones de memoria y 30 tokens/s con unos 3 GB de uso de memoria, lo que lo posiciona como una opcion realista para agentes locales con datos privados que no salen del dispositivo.
+La cuantizacion pesa 15,480 GB y esta pensada para ejecucion en Apple Silicon mediante MLX-VLM, con una longitud de contexto documentada de 32K. El repositorio declara una divergencia KL de 0,007730 y un 95,882% de coincidencia top-1 con los pesos BF16 nativos en WikiText-2, y un "answer check" de 6/6, lo que indica una degradacion muy contenida frente al modelo original.
 
-La relevancia actual del modelo radica en su densidad de capacidad: el autor afirma que supera a Qwen3.6-35B-A3B en capacidad global con menos de la mitad de parametros totales, y que obtiene una puntuacion de 11 en el benchmark AA-Index, liderando entre modelos por debajo de 20B. Ademas, se presenta como el primer modelo on-device en alcanzar nivel de medalla de oro en la Olimpiada Internacional de Matematicas (IMO 2026), con una puntuacion de 32 frente al corte de oro de 29.
+Es relevante ahora porque la ficha del modelo base reclama el primer puesto entre modelos de menos de 20B en el indice AA-Index (puntuacion 11) y un nivel de resolucion de problemas matematicos de medalla de oro en IMO/CMO, con velocidades declaradas de hasta 52 tokens/s en un iPhone 18 Pro Max. Esta variante MLX traslada esas capacidades a Mac con memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (minicpm5_moe) |
-| Parametros totales | 15.002.556.640 (aproximadamente 15B) |
-| Parametros activos | 2.5B por token |
-| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8-bit (esta version); pesos BF16 nativos en el modelo base |
+| Arquitectura | Transformer MoE disperso (tipo `minicpm5_moe`, segun los tags del repositorio) |
+| Parametros totales | 15B (segun la nomenclatura `MiniCPM5-15B-A2.5B`; el recuento del repositorio no esta verificado) |
+| Parametros activos | Aproximadamente 2,5B (segun la nomenclatura `A2.5B`) |
+| Longitud de contexto | 32K (documentada en la tabla de memoria del autor) |
+| Tipos de cuantizacion | MLX 8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, cuantizado a 8-bit) |
+| Formato de pesos | safetensors (MLX, `safetensors`), libreria `mlx` |
 
 ## Arquitectura y entrenamiento
 
-MiniCPM5-15B-A2.5B emplea una arquitectura de mezcla de expertos (MoE) dispersa dentro de la familia MiniCPM5, con 15B parametros totales y 2.5B activos por token. Esta configuracion busca maximizar la densidad de capacidad: mantener el conocimiento de un modelo grande mientras se reduce el coste de inferencia a nivel de un modelo mucho mas pequeno. La model card menciona que el modelo construye sobre "LES 1.0" e introduce un entrenamiento nativo de prefetch-routing, que mejora la precision de prediccion de prefetch de expertos en aproximadamente un 11% de media. Este mecanismo esta orientado a la inferencia en dispositivo, donde la prediccion anticipada de expertos permite solapar la carga de pesos con el computo.
+El modelo base es un transformer MoE disperso: de los 15B de parametros totales solo se activan aproximadamente 2,5B por token, lo que permite velocidad de decodificacion alta con un coste de memoria comparativamente reducido. Segun la model card original, el modelo hereda la linea de trabajo LES 1.0 y anade entrenamiento nativo de prefetch-routing, que mejora la precision de prediccion de expertos en aproximadamente un 11% de media. Esa tecnica es de especial interes en ejecucion local, donde el cuello de botella es el ancho de banda de memoria.
 
-Los pesos publicados en este repositorio son los instruction-tuned del modelo base openbmb/MiniCPM5-15B-A2.5B, cuantizados a 8 bits por Xylolabs. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta disponible en los datos proporcionados. El modelo base referencia dos articulos en arXiv (2506.07900 y 2602.09003) y el MiniCPM Tech Report, que probablemente contienen los detalles de entrenamiento, pero su contenido no se incluye aqui.
+La model card del autor enlaza dos referencias arXiv: 2506.07900 (MiniCPM Tech Report) y 2602.09003. No hay informacion disponible en los datos proporcionados sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Vienen del repositorio upstream son los SLM y los modelos base indicados arriba. La cuantizacion de Xylolabs es una conversion a 8 bits para MLX con evaluacion de KL y top-1 frente a BF16 nativo en tres textos (WikiText-2, chat y held-out).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en modo instruction-tuned.
-- Razonamiento matematico de alto nivel: certificacion de medalla de oro en la CMO 2026 (123/126) y puntuacion de 32 en autoevaluacion de la IMO 2026, por encima del corte de oro de 29.
-- Capacidades de agente de trabajo general y de agente de programacion (coding agent), segun la model card.
-- Compatibilidad con arneses de agente como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
-- Inferencia local en dispositivo con preservacion de la privacidad de los datos del usuario.
-- Soporte de contexto de 32K tokens en la configuracion MLX 8-bit.
-- Capacidades multilingues: no disponible (la model card solo esta en ingles y chino, sin listado de idiomas).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto instruccional y conversacional (`text-generation`, `conversational`).
+- Razonamiento matemático de alta exigencia segun la model card: certificacion oficial de medalla de oro en CMO 2026 con 123/126 y 32 puntos en autoevaluacion de IMO 2026, por encima del corte de oro de 29.
+- Capacidades de agente general y de codigo: la model card afirma compatibilidad con arneses de agente como Codex, Claude Code, DeepSeek Harness y WorkBuddy.
+- Inferencia en local con datos privados que no salen del dispositivo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (la model card solo indica que existe version en ingles y version en chino de la documentacion, lo que no confirma el soporte de idiomas del modelo).
+- Capacidad de vision: no disponible para esta variante; la model card menciona MLX-VLM como requisito de ejecucion, pero no se documentan capacidades multimodales.
+- Soporte de tool calling y de razonamiento multi-paso: no documentado explicitamente en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agentes de programacion en local: el modelo puede integrarse en arneses como Claude Code o Codex para asistir en tareas de codigo directamente en el portatil del desarrollador, manteniendo el codigo y los datos del proyecto fuera de la nube gracias a su inferencia on-device.
-- Asistentes personales en telefono: con 30 tokens/s y unos 3 GB de memoria en un iPhone 18 Pro Max, el modelo puede gestionar conversaciones multi-turno y tareas de agente en el propio dispositivo, sin enviar datos privados a servidores externos.
-- Razonamiento matematico y tutorizacion: su rendimiento de nivel IMO/CMO lo hace adecuado para resolver problemas matematicos complejos, verificar demostraciones o asistir en formacion STEM avanzada en entornos sin conexion.
-- Automatizacion de tareas de oficina en Mac: con 32K de contexto y 15.48 GB de pesos, puede ejecutarse en un Mac Studio con 36 GB de memoria unificada para tareas de redaccion, resumen de documentos largos y agentes de flujo de trabajo.
-- Procesamiento de documentos confidenciales: en sectores como sanidad, legal o finanzas, el modelo permite resumir y analizar documentos sensibles sin salir del dispositivo, cumpliendo requisitos de privacidad estrictos.
-- Prototipado e investigacion en Apple Silicon: al estar empaquetado en MLX, sirve como base para experimentar con tecnicas de cuantizacion, prefetch de expertos y despliegue de MoE en hardware Apple, con una divergencia KL de 0.007730 frente a los pesos BF16 en WikiText-2.
-- Despliegue de agentes de trabajo general en PC: la model card lo describe como foundation model para agentes de trabajo general, lo que permite construir asistentes que gestionan tareas multi-paso en el escritorio.
+- Agente de codigo en local: integrar el modelo en un arnes tipo Codex o Claude Code sobre un Mac con 32-64 GB de memoria unificada, aprovechando el formato MLX y la ventana de 32K para mantener el historial de edicion de ficheros y herramientas dentro del contexto.
+- Asistencia a la programacion con datos privados: el modelo no requiere enviar codigo propietario a un servicio externo; la ejecucion via `mlx_vlm.generate` mantiene todo el flujo en el equipo.
+- Resolucion de problemas matemáticos y razonamiento formal: el rendimiento declarado en CMO/IMO lo hace adecuado para pruebas de competicion, generacion de demostraciones y validacion de soluciones paso a paso.
+- Atención al cliente y chat multi-turno en escritorio: con 32K de contexto, se puede mantener una conversacion larga con recuperacion de documentos locales sin salir de la maquina.
+- Procesamiento documental y resumen en local: una ventana de 32K permite resumir informes largos y extraer datos estructurados en Mac Studio con 36 GB o mas.
+- Prototipado y desarrollo de arneses de agentes: al ser una cuantizacion ligera de un MoE de 15B, serve para iterar sobre prompts, herramientas y bucles de planificacion a bajo coste en hardware consumer Apple Silicon.
+- Evaluacion de cuantizaciones: el repositorio publica KL, top-1 y answer check frente a BF16, por lo que sirve como referencia reproducible para comparar otras cuantizaciones del mismo modelo.
+- Laboratorios educativos y de investigacion: util para experimentos de eficiencia de MoE, routing de expertos y decodificacion en Apple Silicon sin depender de GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-La model card de Xylolabs proporciona datos de fidelidad de la cuantizacion frente a los pesos BF16 nativos de MLX, no benchmarks de capacidad. Se presentan a continuacion:
+Resultados de cuantizacion publicados por el autor (referencia: pesos MLX BF16 nativos):
 
-| Metrica | Valor |
-|---|---|
-| Tamano del archivo | 15.480 GB |
-| WikiText-2 KL | 0.007730 |
-| WikiText-2 top-1 | 95.882% |
-| Chat KL | 0.005690 |
-| Chat top-1 | 96.679% |
-| Held-out KL | 0.008377 |
-| Held-out top-1 | 95.196% |
-| Answer check | 6/6 |
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Xylolabs MLX 8-bit | 15,480 GB | 0,007730 | 95,882% | 0,005690 | 96,679% | 0,008377 | 95,196% | 6/6 |
 
-Datos de capacidad declarados por el autor del modelo base (sin tabla numerica completa en la informacion disponible):
-
-| Benchmark | Resultado |
-|---|---|
-| AA-Index | 11 (primero entre modelos por debajo de 20B) |
-| CMO 2026 | 123/126, medalla de oro oficial |
-| IMO 2026 (autoevaluacion) | 32 (corte de oro: 29) |
-| Comparacion con Qwen3.6-35B-A3B | Supera en capacidad global con menos de la mitad de parametros totales |
-
-No se han publicado resultados numericos de MMLU, HumanEval o GSM8K en la informacion disponible.
+Datos del modelo base citados en la model card (no verificados en esta ficha): AA-Index 11, primera posicion entre modelos de menos de 20B; 52 tokens/s en iPhone 18 Pro Max sin restricciones de memoria y 30 tokens/s con aproximadamente 3 GB de memoria; 123/126 en CMO 2026 (medalla de oro oficial); 32 en IMO 2026 (corte de oro: 29). No hay comparativa numerica publicada en esta ficha con MMLU, HumanEval, GSM8K u otros conjuntos estándar.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 15.48 GB para los pesos en 8-bit; la model card indica que el modelo requiere 36 GB de memoria unificada como minimo en la tabla de hardware recomendado.
-- GPU recomendadas: Apple Silicon exclusivamente para este formato MLX. La tabla de la model card lista Mac Studio M5 Max (32 y 40 nucleos de GPU), Mac Studio M5 Ultra (80 nucleos de GPU) y configuraciones de 36 GB a 512 GB de memoria unificada.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 36 GB de memoria unificada. No aplica a GPU NVIDIA/AMD convencionales por el formato MLX.
-- Opciones de despliegue: MLX-VLM, requiriendo una build especifica con soporte para MiniCPM5 MoE (`pip install "git+https://github.com/Neywa-Labs/mlx-vlm.git@7150870c0ebfd8e3b07f8bb41d0c7f939998b4f6"`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta version.
-- Latencia y throughput: 52 tokens/s en iPhone 18 Pro Max sin restricciones de memoria; 30 tokens/s con unos 3 GB de uso de memoria en el mismo dispositivo. No se proporcionan cifras para Mac Studio.
+- Plataforma: Apple Silicon con MLX. La model card exige un build especifico de MLX-VLM con soporte para MiniCPM5 MoE (`github.com/Neywa-Labs/mlx-vlm`, commit `7150870c0ebfd8e3b07f8bb41d0c7f939998b4f6`).
+- Memoria unificada recomendada por el autor, con el peso de 15,48 GB en 8 bits: 36 GB (Mac Studio M5 Max, 32-core GPU), 48 GB y 64 GB (M5 Max, 40-core GPU), 96 GB (M5 Ultra), 128 GB (M5 Max 40-core), 256 GB (M5 Ultra) y 512 GB (M5 Ultra 80-core). La ventana indicada en todos los casos es de 32K.
+- GPU CUDA: no disponible, porque el formato MLX no es directamente ejecutable en CUDA ni en llama.cpp; habría que usar el modelo base en safetensors/GGUF con otro runtime.
+- Opciones de despliegue: `mlx_vlm.generate` (comando de ejemplo en la model card). vLLM, llama.cpp, Ollama y TGI no estan documentados para esta variante.
+- Latencia y throughput: solo se declaran velocidades del modelo base en iPhone 18 Pro Max (52 tokens/s sin restriccion y 30 tokens/s con ~3 GB); no hay cifras publicadas para Mac Studio en esta ficha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B (esta ficha) | 15B | 2.5B | 32K | Apache 2.0 | Hugging Face (MLX 8-bit) |
-| Qwen3.6-35B-A3B | 35B | 3B | no disponible | no disponible | no disponible |
-| Modelos densos de aproximadamente 15B | 15B | 15B | no disponible | no disponible | no disponible |
+| MiniCPM5-15B-A2.5B-MLX-8bit (esta ficha) | 15B / ~2,5B | 32K | KL 0,0077 y 95,9% top-1 frente a BF16 en WikiText-2 (cuantizacion) | Apache 2.0 | HF, formato MLX |
+| openbmb/MiniCPM5-15B-A2.5B | 15B / ~2,5B | 32K (segun la tabla del autor) | Referencia BF16 del modelo base | Apache 2.0 | HF, safetensors |
+| Qwen3.6-35B-A3B | 35B / ~3B | no disponible | La model card del base afirma que MiniCPM5 lo supera en capacidad global con menos de la mitad de parametros; no hay cifras detalladas en esta ficha | no disponible en la informacion proporcionada | HF |
 
-La model card afirma que MiniCPM5-15B-A2.5B supera a Qwen3.6-35B-A3B en capacidad global con menos de la mitad de parametros totales, y que lidera el AA-Index entre modelos por debajo de 20B con una puntuacion de 11. No se dispone de datos numericos detallados de los modelos comparados en la informacion proporcionada.
+No hay en la informacion proporcionada otros modelos comparables con datos numericos verificables; las comparativas con Qwen provienen de la propia model card del upstream y no se han comprobado de forma independiente.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 8 bits introduce una divergencia respecto a los pesos BF16 (KL de 0.005690 a 0.008377 segun el conjunto de evaluacion); aunque baja, no es nula y puede afectar a tareas sensibles.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a GPU NVIDIA, AMD ni a servidores x86 convencionales sin conversion previa.
-- Requiere una build especifica de MLX-VLM con soporte para MiniCPM5 MoE, lo que anade complejidad de instalacion y riesgo de incompatibilidades futuras.
-- Riesgo de alucinacion: no se documenta en la informacion disponible, pero es inherente a los modelos de lenguaje; debe validarse en produccion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; la model card solo esta en ingles y chino, por lo que el soporte real de otros idiomas no esta confirmado.
-- Aunque la licencia es Apache 2.0, conviene revisar el archivo NOTICE del repositorio por si incluye atribuciones o restricciones adicionales.
-- Las cifras de rendimiento en iPhone y de benchmarks proceden del autor del modelo base y no han sido verificadas de forma independiente en la informacion disponible.
-- El contexto de 32K es limitado para tareas de documentos muy extensos o agentes con historial largo.
+- Sesgos conocidos: no disponibles; no se ha publicado informacion sobre sesgos en los datos proporcionados.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el "answer check" 6/6 mide fidelidad de la cuantizacion, no la veracidad del modelo.
+- Limitaciones de contexto e idioma: la ventana documentada es de 32K; no se especifican los idiomas soportados. La documentacion del modelo base está en ingles y chino, lo que no garantiza el comportamiento en castellano.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con las obligaciones habituales de atribucion y aviso; conviene revisar `LICENSE` y `NOTICE`.
+- Dependencia de un build no oficial: la model card exige un fork concreto de MLX-VLM, lo que supone un riesgo de mantenimiento y de reproducibilidad en produccion.
+- Recuento de parametros sin verificar: el repositorio advierte que el alcance del recuento de parametros no esta verificado; no deben inferirse tamanos de pesos ni VRAM a partir de ese dato.
+- Este repositorio es una cuantizacion de terceros (Xylolabs) del modelo de OpenBMB; la responsabilidad del comportamiento del modelo en produccion recae en quien lo despliega, que deberia validar la cuantizacion con sus propias evaluaciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-MLX-8bit
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-MLX-8bit
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Model card del modelo base (version fijada): https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/7fb38b9e63b56bf2bf9558a961bccca65fc2d2b6/README.md
+- Model card del base en un commit concreto: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/blob/7fb38b9e63b56bf2bf9558a961bccca65fc2d2b6/README.md
+- Demo del base: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
 - MiniCPM Tech Report: https://arxiv.org/pdf/2506.07900
-- Articulo arXiv 2602.09003: https://arxiv.org/abs/2602.09003
+- Paper adicional citado en los tags: arxiv:2602.09003
 - Repositorio GitHub de MiniCPM: https://github.com/OpenBMB/MiniCPM
 - Wiki de MiniCPM (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
 - UltraData: https://openbmb.cn/ultradata/
-- Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
-- Build de MLX-VLM requerida: https://github.com/Neywa-Labs/mlx-vlm.git
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Build de MLX-VLM requerido: https://github.com/Neywa-Labs/mlx-vlm (commit `7150870c0ebfd8e3b07f8bb41d0c7f939998b4f6`)
+- Repositorio de Xylolabs referenciado en los assets: https://github.com/XylolabsInc/tensix-bfp-gptq

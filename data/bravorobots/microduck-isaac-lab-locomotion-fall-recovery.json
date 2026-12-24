@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "BravoRobots/microduck-isaac-lab-locomotion-fall-recovery",
+  "slug": "bravorobots-microduck-isaac-lab-locomotion-fall-recovery",
+  "author": "BravoRobots",
+  "url": "https://huggingface.co/BravoRobots/microduck-isaac-lab-locomotion-fall-recovery",
+  "created_at": "2026-12-24T12:11:33.000Z",
+  "updated_at": "2026-12-24T12:11:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "microduck",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "microduck",
+    "safetensors",
+    "robotics",
+    "reinforcement-learning",
+    "isaac-lab",
+    "pytorch",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5586,
+  "parameters_human": "5586",
+  "storage_bytes": 22960,
+  "storage_human": "22960 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

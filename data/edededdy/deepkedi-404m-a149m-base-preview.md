@@ -2,103 +2,114 @@
 
 ## Resumen
 
-DeepKedi-404M-A149M-Base-Preview es un checkpoint de preentrenamiento "Stage 1" de un modelo de lenguaje de tipo Mixture-of-Experts con Multi-Head Latent Attention (MLA), entrenado desde cero por el autor independiente edededdy dentro del marco de investigación DeepKedi. Emplea una arquitectura inspirada en DeepSeek-V3: 18 capas con `d_model = 768`, dos capas densas SwiGLU iniciales y 16 capas MoE con 10 expertos enrutados (top-2) más un experto compartido. Tiene 375,68 millones de parámetros totales, de los cuales 149,19 millones están activos por token (39,7 %).
+DeepKedi-404M-A149M-Base-Preview es un checkpoint de preentrenamiento (stage 1) de una familia de modelos de lenguaje desarrollada desde cero por el autor edededdy dentro del marco de investigacion abierto DeepKedi. Implementa una arquitectura inspirada en DeepSeek-V3 que combina Multi-Head Latent Attention (MLA) con Mixture-of-Experts (MoE): 18 capas con d_model de 768, de las cuales 2 son capas densas SwiGLU iniciales y 16 son capas MoE con 10 expertos enrutados y 1 compartido.
 
-El checkpoint corresponde al paso 21.824 de entrenamiento, equivalente a 11,44 mil millones de tokens sobre un currículo V2 de 25.000 millones (1,52× respecto a la ley de Chinchilla), entrenado durante unas 51 horas en una única GPU NVIDIA Ada de 48 GB con un coste aproximado de 56 dólares. Es relevante porque demuestra que un MoE con MLA puede entrenarse desde cero con recursos muy modestos y sin expertos muertos (0 de 160), alcanzando un Open SLM Intelligence Index superior a 20 antes de completar el annealing.
+El modelo tiene 375,7 millones de parametros totales y 149,2 millones activos por token (39,7 %), con vocabulario de 32K. Se ha entrenado con 21.000 millones de tokens unicos (2,79 veces la regla de Chinchilla) sobre un curriculum V2 de 25B tokens, en ~93 horas y con ~98 dolares de computo en una GPU NVIDIA L40S mas una RTX 4090.
 
-Se trata de un modelo base en progreso: no sigue instrucciones de chat, no ha pasado por SFT ni RL, y el autor advierte explícitamente que no debe usarse en aplicaciones críticas.
+Es relevante ahora como pieza de investigacion reproducible: el checkpoint esta deliberadamente "aparcado" en el pico de learning rate constante del esquema WSD (sin annealing ni SFT), pensado como punto de bifurcacion limpio para estudiar leyes de escalado, arquitecturas MoE/MLA y tecnicas de balanceo de expertos sin perdida auxiliar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Multi-Head Latent Attention (MLA) y Mixture-of-Experts (DeepSeekMoE): 2 capas densas SwiGLU + 16 capas MoE |
-| Parametros totales | 375,68 M (375.681.312 según metadatos del Hub) |
-| Parametros activos | 149,19 M por token (39,7 %); 124,02 M excluyendo la tabla de embeddings/LM-head compartida (25,17 M) |
-| Longitud de contexto | 2.048 tokens (soporte nativo de extensión YaRN) |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos en safetensors; no se documentan cuantizaciones GGUF/INT8) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer con Multi-Head Latent Attention (MLA) y Mixture-of-Experts DeepSeekMoE |
+| Parametros totales | 375,68 M (375.681.312 segun metadatos del Hub) |
+| Parametros activos | 149,19 M (39,7 %); 124,02 M excluyendo la tabla de embeddings atada |
+| Longitud de contexto | 2.048 tokens (con soporte YaRN para expansion) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repositorio: 7,5 GB) |
+| Formato de pesos | safetensors |
+
+Detalles adicionales de arquitectura:
+
+| Componente | Valor |
+|---|---|
+| Capas / dimension oculta | 18 capas / d_model = 768 (2 densas SwiGLU + 16 MoE) |
+| Cabezas de atencion | 12 cabezas, rank latente KV = 192, dim RoPE desacoplada = 32, head_dim = 64 |
+| Cache KV | 8.064 bytes/token en bf16 (15,75 MB a 2.048 tokens) |
+| Expertos | 10 enrutados (768 ocultos, top-2) + 1 compartido siempre activo |
+| Enrutamiento | Sesgo aux-loss-free (0,001) + z-loss simetrico (0,001) + balanceo sigmoide (1e-4) |
+| Vocabulario | 32K |
+| Tokens de entrenamiento | 21,00 B unicos (2,79x Chinchilla) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina MLA con DeepSeekMoE. La atención tiene 12 cabezas, rango latente KV de 192, dimensión de cabeza desacoplada para RoPE de 32 y `head_dim = 64` (`v_head_dim = 64`), con QK-Norm y RoPE con `theta = 100.000` preparado para YaRN. El caché KV almacena solo 224 elementos por capa (192 + 32), lo que equivale a 8.064 bytes por token en `bf16` y 15,75 MB para el contexto completo de 2.048 tokens. Las capas MoE usan 10 expertos SwiGLU enrutados de 768 dimensiones ocultas con top-2 más un experto compartido siempre activo, con gating sigmoide. El balanceo de carga emplea bias balancing sin pérdida auxiliar (`bias_update_speed = 0.001`), z-loss simétrico del router (`0.001`) y un ligero load balance sigmoide (`1e-4`), manteniendo los routers estrictamente en AdamW. En una auditoría de validación de 262.144 tokens sobre las 16 capas MoE se observaron 0 de 160 expertos muertos, con una carga mediana del experto más ocupado de 1,356× y un peor caso por capa de 1,685×. El despacho de expertos usa `torch.bmm` agrupado con padding de capacidad durante el entrenamiento y despacho exacto sin descarte en inferencia. Los embeddings de entrada y la cabeza de salida están atados (32.768 × 768) con logit softcap de 30,0.
+DeepKedi-404M-A149M usa atencion MLA (Multi-Head Latent Attention) con QK-Norm, RoPE con theta = 100.000 (preparada para YaRN) y un cache KV compacto que almacena solo 192 + 32 = 224 elementos por capa, lo que reduce drasticamente el consumo de memoria en inferencia con contexto largo. Las dos primeras capas (L00-L01) son densas SwiGLU con intermediate_size de 2.304; las 16 restantes son capas DeepSeekMoE con 10 expertos SwiGLU enrutados (top-2) mas un experto compartido siempre activo y compuerta sigmoide.
 
-El entrenamiento se realizó desde cero sobre un currículo V2 de 25.000 millones de tokens (21.000 millones en Stage 1 y 4.000 millones en Stage 2 de annealing). Este checkpoint se sitúa en el paso 21.824 (11,44 mil millones de tokens, 1,52× Chinchilla), todavía con la tasa de aprendizaje constante del pico WSD, antes del cooldown y del annealing. Los conjuntos de datos empleados son FineWeb-Edu, Wikipedia, SmolLM-Corpus, Cosmopedia, CodeParrot-Clean, NVIDIA OpenCodeInstruct, CodeFeedback-Filtered-Instruction y FineMath. El vocabulario es de 32.768 tokens e incluye soporte para system prompts, etiquetas think y etiquetas de tool call/tool response para SFT y RL posteriores. No se documenta RLHF ni DPO en este checkpoint.
+El entrenamiento sigue un curriculum V2 de 25B tokens dividido en 21B de stage 1 y 4B de annealing (stage 2, aun no aplicado). Se completo el stage 1 en el paso 40.054 con LR pico constante (sin cooldown) en ~93 horas sobre 1x NVIDIA Ada (L40S + RTX 4090). El dataset combina FineWeb-Edu, Wikipedia, SmolLM-Corpus, Cosmopedia, CodeParrot Clean, OpenCodeInstruct, CodeFeedback-Filtered-Instruction y FineMath. No se ha aplicado SFT ni RL (GRPO) todavia. El balanceo de carga usa tecnicas sin perdida auxiliar clasica: bias update speed 0,001, z-loss simetrico y un peso ligero de balanceo sigmoide; la auditoria describe 0 expertos muertos de 160 en 4,20B tokens por experto enrutado. El tokenizador unificado incluye etiquetas para system prompt, bloques de razonamiento (etiquetas think) y tool calling (tags tool_call / tool_response), pensadas para fases posteriores de SFT y RL.
 
 ## Capacidades
 
-- Generación de texto en inglés: completado de prosa y código Python de forma coherente.
-- Razonamiento básico y matemáticas elementales (ArithMark-3.0: 39,3 %).
-- Conocimiento científico y de cultura general (SciQ 73,1 %, ARC-Easy 49,8 %, MMLU Cloze 28,66 %).
-- Generación de código: Pass@1 de 14,0 % en OpenAI HumanEval (23/164) y 9/9 en sondas Python con pruebas unitarias.
-- Tokenizador unificado con soporte para etiquetas think y etiquetas de tool call/tool response, pensado para SFT y RL posteriores (no activas en este checkpoint base).
-- Capacidad multilingüe: solo inglés.
-- No sigue instrucciones de chat ni mantiene conversaciones multi-turno.
-- No dispone de visión, audio ni modalidades adicionales.
+- Generacion de texto en ingles, con especial soltura en prosa tipo libro de texto y codigo Python.
+- Completado de codigo: cierra funciones y fragmentos correctamente, con resultados modestos en HumanEval en estado base.
+- Razonamiento matematico basico: aritmetica sencilla (40,1 % en ArithMark-3.0), pero todavia alucina en problemas de varios pasos.
+- Conocimiento general y cientifico a nivel de modelo base: 76,8 % en SciQ, 28,59 % en MMLU cloze.
+- Sin seguimiento de instrucciones de chat todavia (el checkpoint no ha pasado por SFT).
+- Sin tool calling operativo: el tokenizador reserva los tags tool_call / tool_response pero el modelo no ha sido afinado para usarlos.
+- Sin capacidades de vision ni audio.
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Investigación en arquitecturas MoE y MLA: el modelo sirve como banco de pruebas reproducible para comparar MLA + MoE frente a densas GQA o híbridas GLA dentro del marco DeepKedi, con curvas de escalado verificables.
-- Estudio de balanceo de carga en MoE: al no presentar expertos muertos (0/160) y documentar ratios de carga, es útil para validar técnicas de enrutamiento sin pérdida auxiliar en modelos pequeños.
-- Completado de código en entornos de desarrollo: puede autocompletar fragmentos Python en editores o scripts, aunque con una tasa de acierto limitada (14 % Pass@1 en HumanEval).
-- Generación de texto técnico y divulgativo en inglés: completado de prosa estilo libro de texto o artículo, aprovechando el entrenamiento sobre Cosmopedia y FineWeb-Edu.
-- Base para fine-tuning posterior: al incluir etiquetas de tool call y think en el tokenizador, es un punto de partida para SFT orientado a agentes o razonamiento.
-- Experimentos de extensión de contexto con YaRN: el modelo soporta nativamente el escalado de contexto de DeepSeek-V3, lo que permite probar ventanas superiores a 2.048 tokens con coste reducido de caché KV (8.064 bytes/token).
-- Evaluación educativa de bajo coste: su entrenamiento en una sola GPU Ada de 48 GB por unos 56 dólares lo hace viable para laboratorios con presupuesto limitado que quieran reproducir pipelines de preentrenamiento.
+- Investigacion de leyes de escalado y arquitecturas MoE/MLA: sirve como punto de partida reproducible para estudio de especializacion de expertos, util por sus 0 expertos muertos de 160.
+- Fork de experimentos WSD: al estar en LR pico constante, investigadores pueden bifurcar annealing de 4B tokens y comparar curvas frente al checkpoint base.
+- Comparaciones de arquitectura: DeepKedi expone presets (dense, GQA, MLA, MoE, Hybrid GLA, Looped) entrenados en condiciones comparables, util para experimentos controlados.
+- Benchmarking de eficiencia de atencion: el cache KV reducido (8.064 bytes/token) permite medir throughput y consumo de VRAM frente a atencion MHA/GQA equivalente.
+- Fine-tuning experimental en codigo: los datos de codigo (CodeParrot Clean, OpenCodeInstruct, CodeFeedback) y el buen completado de Python permiten partir de el para SFT sobre dominios concretos.
+- Educacion e investigacion academica: la licencia Apache 2.0 y el bajo coste de ejecucion (~376M totales, 149M activos) lo hacen adecuado para laboratorios con una sola RTX 4090.
+- Esquemas de evaluacion de modelos base: por su tamano, puede ejecutarse rapidamente en baterias de benchmarks y servir de referencia interna para equipos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Open SLM Intelligence Index | 20,30 (3-comp) / 20,06 (AM3-proxy) | Antes de annealing |
-| SciQ | 73,1 % (78,4 % raw acc) | — |
-| ARC-Easy | 49,8 % (54,6 % raw acc) | — |
-| ARC-Challenge | 27,1 % | — |
-| HellaSwag | 36,2 % | — |
-| PIQA | 64,0 % | — |
-| ArithMark-3.0 | 39,3 % | — |
-| MMLU Cloze (57 materias) | 28,66 % | Other 30,99 %, Social Sciences 30,71 %, Bio & Medicine 29,23 % |
-| OpenAI HumanEval Pass@1 | 14,0 % (23/164) | Supera a Llama-2-7B (12,8 %) |
-| Sondas Python con tests unitarios | 9/9 | — |
-| Expertos MoE muertos | 0/160 | Auditoría de 262.144 tokens |
-| Carga mediana del experto más ocupado | 1,356× | Peor capa: 1,685× |
+Resultados publicados en la model card:
+
+| Benchmark | Resultado |
+|---|---|
+| Open SLM Intelligence Index | 22,73 (AM3-proxy: 22,21) |
+| SciQ | 76,8 % (81,4 % accuracy bruta) |
+| ARC-Easy | 52,2 % (57,1 % bruta) |
+| ARC-Challenge | 28,2 % (+2,2 pts sobre Pythia-1.4B con 300B tokens) |
+| HellaSwag | 37,5 % |
+| PIQA | 65,6 % |
+| ArithMark-3.0 | 40,1 % |
+| MMLU Cloze (57 asignaturas) | 28,59 % (31,96 % Other, 29,99 % Bio & Medicine, 29,77 % Social Sciences) |
+| OpenAI HumanEval Pass@1 | 12,2 % - 14,0 % (20-23/164); 9/9 en sondas Python unit-testeadas |
+| Expertos MoE muertos | 0 de 160 (carga mediana 1,26x, peor capa 1,61x) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 7,5 GB en safetensors, pero los pesos en `bf16` rondan 0,75 GB (375,68 M × 2 bytes); el tamaño del repositorio incluye checkpoints de entrenamiento u otros artefactos. Con cuantización a 8 bits o 4 bits cabría holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con más de 2 GB de VRAM en `bf16` para inferencia; el entrenamiento se realizó en una NVIDIA Ada de 48 GB (por ejemplo, RTX 6000 Ada o L40S).
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores, incluso en `bf16`.
-- Opciones de despliegue: al ser un checkpoint base en safetensors con arquitectura MLA + MoE personalizada, no se documenta compatibilidad directa con vLLM, llama.cpp, Ollama o TGI; el despliegue de referencia es el repositorio DeepKedi (github.com/EdmundMartin/DeepKedi).
+- VRAM estimada en bf16: ~0,75-1,0 GB para pesos (375,7M parametros), mas cache KV de 15,75 MB a 2.048 tokens de contexto, mas overhead de activaciones.
+- En inferencia con cuantizacion de 8 bits o 4 bits el modelo quedaria por debajo de 0,5 GB, aunque no se documentan cuantizaciones oficiales.
+- Cabe en cualquier GPU consumer moderna: RTX 4090, RTX 3090, incluso RTX 4070 o inferiores; el entrenamiento completo uso L40S + RTX 4090.
+- Puede ejecutarse en CPU con llama.cpp si se convierte a GGUF, aunque no se proporciona dicha conversion.
+- Opciones de despliegue: transformers (pipeline text-generation, segun metadatos del Hub), vLLM y TGI en principio compatibles por formato safetensors; llama.cpp/Ollama requeririan conversion.
 - Latencia y throughput: no disponible.
-- Caché KV: 8.064 bytes por token en `bf16` (15,75 MB para 2.048 tokens), lo que reduce significativamente el consumo de memoria frente a atención estándar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DeepKedi-404M-A149M-Base-Preview | 375,7 M / 149,2 M | 2.048 | Apache 2.0 | MLA + MoE, base sin SFT |
-| DeepKedi-216M-A98M-base | 215,6 M / 97,6 M | no disponible | Apache 2.0 | MLA + MoE, 8 expertos top-2 + 1 compartido; 11/128 expertos muertos |
-| DeepKedi-300m-dense | 282 M / 282 M | no disponible | Apache 2.0 | GQA denso |
-| Llama-2-7B | 7.000 M / 7.000 M | 4.096 | Llama 2 | 12,8 % Pass@1 en HumanEval; el DeepKedi lo supera con 14,0 % |
-
-No se dispone de comparativas con modelos de tamaño equivalente fuera de la familia DeepKedi en la información proporcionada.
+| Modelo | Param. totales | Param. activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| DeepKedi-404M-A149M (este) | 375,7M | 149,2M | 2.048 | Apache 2.0 | Base theta, MoE + MLA, 21B tokens |
+| DeepKedi-216M-A98M | 215,6M | 97,6M | 2.048 | Apache 2.0 | Version menor de la misma familia, 8 expertos top-2 (+1 shared) |
+| DeepKedi-300M-dense | 282M | 282M | 2.048 | Apache 2.0 | Variante GQA densa del mismo marco |
+| Pythia-1.4B | 1.400M | 1.400M | 2.048 | Apache 2.0 | Referencia citada (300B tokens); DeepKedi le supera en ARC-Challenge (+2,2 pts) |
+| Qwen/OLMo de ~400M | no disponible | no disponible | no disponible | no disponible | No comparable disponible en la informacion proporcionada para modelos MoE de este tamano |
 
 ## Limitaciones y advertencias
 
-- Checkpoint base en progreso: no sigue instrucciones de chat, no ha pasado por SFT ni RL, y el annealing y el cooldown de la tasa de aprendizaje están pendientes.
-- Alucinación: el autor advierte que el modelo alucina en trivia difícil y matemáticas de varios pasos.
-- Idiomas: solo inglés; no hay soporte multilingüe.
-- Contexto limitado a 2.048 tokens nativos, aunque se puede extender con YaRN.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no es apto para producción según el propio autor ("Don't use it for anything that matters").
-- Sesgos: no se documentan sesgos específicos, pero el entrenamiento sobre corpus web (FineWeb-Edu, Wikipedia) puede heredar sesgos de esos datos.
-- Arquitectura personalizada: la MLA + MoE con enrutamiento sigmoide y bias balancing puede no ser compatible con frameworks de inferencia estándar, lo que complica el despliegue en producción.
-- No afiliado a DeepSeek: el modelo se inspira en DeepSeek-V3 pero es un proyecto independiente.
+- Es un checkpoint base sin SFT: no sigue instrucciones de chat ni conversa naturalmente.
+- Alucina en preguntas de trivia dificiles y en matematicas multi-paso.
+- Resultados academicos bajos en MMLU (28,59 %) y HumanEval (12-14 %): no apto para tareas sensibles de razonamiento.
+- Solo ingles; no soporta multilingue.
+- Contexto limitado (2.048 tokens) hasta que se aplique el stage 2 con expansion de contexto.
+- El autor advierte explicitamente que no se use para nada importante.
+- No afiliado a DeepSeek.
+- Sesgos: no se documentan analisis de sesgos; como base entrenada con datos web y codigo, hereda sesgos presentes en las fuentes.
+- Riesgo de licencia: Apache 2.0 permite uso comercial, pero la calidad del modelo base lo hace inadecuado para produccion sin fases posteriores de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/edededdy/DeepKedi-404M-A149M-Base-Preview
-- Repositorio GitHub del marco DeepKedi: https://github.com/EdmundMartin/DeepKedi
-- Modelo hermano DeepKedi-216M-A98M: https://huggingface.co/edededdy/DeepKedi-216M-A98M-base
-- Conjuntos de datos empleados: HuggingFaceFW/fineweb-edu, wikimedia/wikipedia, HuggingFaceTB/smollm-corpus, HuggingFaceTB/cosmopedia, codeparrot/codeparrot-clean, nvidia/OpenCodeInstruct, m-a-p/CodeFeedback-Filtered-Instruction, HuggingFaceTB/finemath
+- Repo GitHub del marco DeepKedi: https://github.com/EdmundMartin/DeepKedi
+- Version anterior de la familia: https://huggingface.co/edededdy/DeepKedi-216M-A98M-base

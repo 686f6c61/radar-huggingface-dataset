@@ -2,49 +2,54 @@
 
 ## Resumen
 
-RPBizkit-Gemma4-v2-26B-A4B es un modelo publicado en Hugging Face por el usuario Accurian bajo licencia Apache 2.0. El nombre sugiere una variante o ajuste fino de la familia Gemma 4 con 26.000 millones de parametros totales y 4.000 millones de parametros activos, lo que apunta a una arquitectura de mezcla de expertos (MoE). No obstante, la model card disponible no contiene descripcion tecnica, datos de entrenamiento ni resultados de evaluacion, por lo que estas inferencias proceden unicamente de la nomenclatura del identificador.
+Accurian/RPBizkit-Gemma4-v2-26B-A4B es una conversión de formato de un modelo de rol conversacional (roleplay) basado en la familia Gemma 4, publicada por el usuario Accurian el 20 de diciembre de 2026. No es un entrenamiento nuevo: el autor ha reempaquetado los pesos safetensors de RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B en el formato .basalt que consume el motor de inferencia Basalt, e integra un drafter de decodificación especulativa de Google (gemma-4-26B-A4B-it-assistant).
 
-El repositorio fue creado el 20 de diciembre de 2026 y no registra descargas ni "likes" en el momento de la consulta. La ausencia de pipeline declarado, de idiomas soportados y de documentacion adicional limita considerablemente la evaluacion. Esta ficha recoge toda la informacion verificable disponible y marca explicitamente como "no disponible" cualquier dato no confirmado.
+El modelo sigue el patrón de nomenclatura 26B-A4B, habitual en arquitecturas MoE con aproximadamente 26.000 millones de parámetros totales y unos 4.000 millones activos por token, aunque la model card no detalla la configuración interna. Su propósito declarado es la generación de texto para roleplay y conversación creativa, con la etiqueta not-for-all-audiences que advierte de contenido potencialmente sensible.
 
-Su relevancia actual es limitada: se trata de un modelo sin validacion publica conocida, por lo que debe tratarse como un artefacto experimental hasta que el autor publique especificaciones, pesos verificables y evaluaciones reproducibles.
+Su relevancia es principalmente de infraestructura: muestra la ruta de conversión de pesos Gemma hacia el ecosistema Basalt y cómo se acopla un drafter oficial para acelerar la decodificación. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, está creado hace cuatro días y ocupa 18,4 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere MoE de la familia Gemma 4) |
-| Parametros totales | 26B (segun el identificador del modelo; no confirmado en la model card) |
-| Parametros activos | 4B (segun el identificador del modelo; no confirmado en la model card) |
+| Arquitectura | Transformer Mixto de Expertos (MoE), inferida del sufijo 26B-A4B; configuracion interna no disponible |
+| Parametros totales | 26B (segun nomenclatura del nombre del modelo; no confirmado en la model card) |
+| Parametros activos | 4B (segun nomenclatura del nombre del modelo; no confirmado en la model card) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en .basalt sin cuantizar de forma explicita) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible |
+| Formato de pesos | Basalt (.basalt), con drafter Gemma 4 integrado |
+| Tamano del repositorio | 18,4 GB |
+| Biblioteca de inferencia | Basalt |
+| Modelo base | RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B |
+| Fecha de creacion | 2026-12-20 |
+| Ultima actualizacion | 2026-12-21 |
 
 ## Arquitectura y entrenamiento
 
-La model card publicada no describe la arquitectura, el proceso de entrenamiento, el volumen de tokens utilizados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El identificador "26B-A4B" es coherente con un transformer de tipo mezcla de expertos con 26.000 millones de parametros totales y 4.000 millones activos por token, pero no hay documentacion que lo confirme.
+La model card no describe la arquitectura interna ni el proceso de entrenamiento. Por la nomenclatura, se trata de un modelo derivado de Gemma 4 en configuración MoE de 26B totales y 4B activos, afinado previamente por RicardoEstep para roleplay y posteriormente fusionado o mezclado (el autor indica "original creators and mergers"). Accurian no aporta información sobre tokens de entrenamiento, composición del dataset ni si hubo RLHF, DPO o fases de alineación.
 
-Tampoco se especifican innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion sobre estas capacidades seria especulativa y no debe asumirse en entornos de produccion.
+La aportación técnica concreta de esta versión es la conversión de safetensors a .basalt y la incorporación de Google's Gemma4 drafter (google/gemma-4-26B-A4B-it-assistant) dentro del paquete. Ese drafter es un modelo auxiliar ligero que habilita decodificación especulativa: propone varios tokens candidatos que el modelo principal valida en paralelo, lo que reduce la latencia por token en arquitecturas MoE donde solo se activan 4B parámetros por paso.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por documentacion del autor; se asume por la categoria del modelo.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas del repositorio aparece vacio).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional de largo alcance, orientada a roleplay y ficcion interactiva.
+- Mantenimiento de personajes y estilos narrativos coherentes en conversaciones multi-turno.
+- Decodificacion especulativa habilitada mediante el drafter Gemma 4 integrado (si el motor Basalt la activa).
+- Compatibilidad con la biblioteca de inferencia Basalt.
+- Razonamiento general, codigo, matematicas o tool calling: no confirmados en la informacion disponible.
+- Capacidades de vision: no confirmadas.
+- Soporte multilingue: no confirmado.
 
 ## Casos de uso
 
-- Evaluacion experimental en laboratorio: el modelo puede servir como objeto de estudio para comparar variantes de la familia Gemma 4 con arquitectura MoE, siempre que el autor publique pesos y configuracion verificables.
-- Pruebas de inferencia con cuantizacion: si se confirma el tamano de 26B totales y 4B activos, podria desplegarse en GPUs de consumo mediante cuantizacion de 4 bits, aunque no hay datos de calidad que respalden su uso.
-- Ajuste fino academico: la licencia Apache 2.0 permite experimentacion y redistribucion, lo que facilita su uso como base en proyectos de investigacion sobre modelos MoE.
-- Integracion en pipelines de investigacion sobre eficiencia: el supuesto ratio de 4B activos sobre 26B totales lo hace interesante para medir throughput y latencia en comparacion con modelos densos equivalentes.
-- Banco de pruebas para herramientas de despliegue: puede utilizarse para validar configuraciones de vLLM, llama.cpp u Ollama con modelos MoE de gran tamano, sin garantias de soporte oficial.
-- Analisis de riesgos de modelos no documentados: sirve como caso practico para ilustrar la importancia de exigir model cards completas antes de adoptar un modelo en produccion.
+- **Motores de roleplay autoalojados**: integrando los pesos .basalt en el motor Basalt, el modelo sirve como backend de chat narrativo para aplicaciones interactivas de ficcion; el formato nativo evita conversiones adicionales y el drafter acelera la generacion en GPU de gama media.
+- **Investigacion en decodificacion especulativa**: el paquete permite comparar la latencia por token del modelo MoE 26B-A4B con y sin el drafter Gemma 4 integrado, lo que resulta util para evaluar el impacto del speculative decoding en arquitecturas de expertos dispersos.
+- **Test de pipelines de cuantizacion**: al partir de un unico archivo .basalt de 18,4 GB, se puede convertir a otros formatos soportados por el motor para estudiar la degradacion de calidad en cuantizaciones de 4 o 8 bits en un modelo MoE de 26B.
+- **Prototipado de asistentes de escritura**: para generar dialogos, descripciones de escena y continuaciones narrativas en herramientas de escritura creativa, aprovechando el afinado para roleplay del modelo base.
+- **Evaluacion de modelos mezclados (merges)**: sirve como referencia reproducible para estudiar el efecto de fusiones de pesos previas (RicardoEstep sobre base Gemma 4) respecto al modelo original.
+- **Generacion de datos sinteticos de conversacion**: el modelo puede producir corpus de dialogo multi-turno para fine-tuning posterior en dominios narrativos, siempre que el uso respete la etiqueta not-for-all-audiences y la legislacion aplicable a contenido generado.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teorica, un modelo de 26B parametros en FP16 requiere aproximadamente 52 GB de VRAM solo para pesos; en cuantizacion de 4 bits, en torno a 13-15 GB, pero estos calculos no estan confirmados por el autor.
-- GPU recomendadas: no disponible. Si se confirma el tamano, serian necesarias GPUs de datacenter como A100 80 GB o H100 para precision completa, o GPUs de consumo de gama alta (RTX 4090 de 24 GB) con cuantizacion agresiva.
-- Cabe en GPU de consumo: probablemente si con cuantizacion de 4 bits, segun el calculo teorico anterior; no confirmado.
-- Opciones de despliegue: no disponible. No hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada**: con 26B parametros en peso bruto (~18,4 GB en el repositorio .basalt, lo que sugiere pesos en precisión reducida o empaquetado mixto), la carga completa requiere del orden de 18-20 GB de VRAM. No hay datos oficiales de consumo para otras cuantizaciones.
+- **GPU recomendadas**: A100 40GB, H100 80GB o L40S para mayor comodidad; la configuración MoE con 4B activos sugiere que una RTX 4090 (24 GB) podria alojar los pesos si el empaquetado se mantiene por debajo de ese limite.
+- **GPU consumer**: es probable que quepa en RTX 3090 y RTX 4090 (24 GB) dado el tamano de 18,4 GB del archivo; en tarjetas de 16 GB requiriria cuantizacion adicional no publicada. No confirmado por el autor.
+- **Despliegue**: el formato .basalt esta pensado exclusivamente para el motor Basalt. No se indica compatibilidad directa con vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: no disponibles. El drafter integrado deberia reducir la latencia por token, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay datos de rendimiento ni especificaciones confirmadas que permitan una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Accurian/RPBizkit-Gemma4-v2-26B-A4B | 26B totales / 4B activos (segun nombre) | No disponible | Apache 2.0 | Publicado, 0 descargas |
+| RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B | 26B totales / 4B activos (segun nombre) | No disponible | No verificada en esta ficha | Modelo origen en safetensors |
+| google/gemma-4-26B-A4B-it-assistant | Modelos drafter asociados a Gemma 4 26B-A4B | No disponible | No verificada en esta ficha | Drafter oficial usado aqui |
+| Gemma 4 26B-A4B instruct (familia base) | 26B totales / 4B activos | No disponible | Terminos de Gemma | Se asume disponible |
+
+No se dispone de datos de rendimiento para situar esta variante frente a otras de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, datos de entrenamiento, contexto ni idiomas.
-- Sin benchmarks ni evaluaciones publicadas: no es posible estimar su calidad frente a modelos establecidos.
-- Sin descargas ni "likes": no hay evidencia de uso o validacion por parte de la comunidad.
-- Riesgo de alucinacion: no evaluado; al no existir datos de alineacion, el riesgo es desconocido.
-- Sesgos conocidos: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el origen de los datos de entrenamiento ni sobre derechos de terceros.
-- Caveat para produccion: no se recomienda su uso en entornos productivos hasta que el autor publique pesos verificables, configuracion de inferencia y evaluaciones reproducibles.
-- El identificador sugiere una variante de Gemma 4, pero no hay confirmacion de que respete las condiciones de la licencia original de Gemma si el ajuste fino se realizo sobre esos pesos.
+- El autor declara explicitamente que no se responsabiliza del uso del modelo; no hay garantia ni soporte oficial.
+- Etiqueta not-for-all-audiences: puede producir contenido sensible, violento o sexual segun el contexto, con los riesgos legales y de moderacion que ello implica.
+- Riesgo de alucinacion no evaluado: no se han publicado evaluaciones de calidad ni de seguridad.
+- No hay informacion sobre idiomas; es posible que el rendimiento en castellano no este especificamente optimizado.
+- La licencia Apache 2.0 declarada puede entrar en conflicto con las condiciones de la familia Gemma base, de la que deriva el modelo; conviene verificar la licencia del modelo base antes de uso comercial.
+- Exclusividad de formato: los pesos solo son directamente utilizables en Basalt; su uso en otros motores exige conversion previa.
+- Modelo de reciente publicacion (dos dias de vida al consultar) sin descargas ni validacion comunitaria.
+- No se detalla la configuracion MoE ni el contexto maximo, por lo que el dimensionamiento en produccion debe hacerse por prueba empirica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Accurian/RPBizkit-Gemma4-v2-26B-A4B
+- Repositorio en Hugging Face: https://huggingface.co/Accurian/RPBizkit-Gemma4-v2-26B-A4B
+- Modelo base: https://huggingface.co/RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B
+- Drafter de Google: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant

@@ -2,105 +2,99 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-LiteRT-LM es una conversión del modelo Nanbeige/Nanbeige4.3-3B al formato LiteRT-LM (`.litertlm`), pensada para inferencia en dispositivo (on-device). La conversión la publica el usuario mlboydaisuke y mantiene la licencia Apache 2.0 del modelo original. El objetivo es ejecutar un modelo de 3B parámetros en hardware móvil, concretamente en la GPU de un Samsung Galaxy S26, sin depender de la nube.
+Nanbeige4.3-3B-LiteRT-LM es la conversion a formato LiteRT-LM (`.litertlm`) del modelo Nanbeige4.3-3B, publicada por el usuario mlboydaisuke. El objetivo es ejecutar un transformer de 3.000 millones de parametros directamente en dispositivos (moviles Android, CPU de escritorio y GPU de Mac) mediante el runtime LiteRT-LM de Google, sin necesidad de servidores ni de GPU de datacenter. El paquete incluye dos ficheros: una variante int4 generica (`Nanbeige4.3-3B_int4.litertlm`) y una variante int4 optimizada para la GPU de Mac con grafos de prefill de 512, 128, 64 y 32 tokens.
 
-El modelo base es un transformer con arquitectura "looped": cada token atraviesa sus 22 capas dos veces, lo que duplica el cómputo efectivo por token respecto a un transformer convencional de 22 capas. Los pesos se han cuantizado a int4 simétrico en bloques de 32 (formato OCTAV) con ai-edge-quantizer 0.9.0, mientras que la tabla de embeddings se mantiene en int8 por canal. El fichero resultante ocupa 2.577.995.008 bytes (unos 2,6 GB).
+La relevancia de esta ficha radica en que demuestra que un modelo base de 3B con arquitectura de transformer en bucle ("looped transformer": cada token atraviesa sus 22 capas dos veces) puede ejecutarse en la GPU de un Galaxy S26 obteniendo 46/50 en las 50 primeras preguntas de GSM8K, el mismo resultado que el modelo original en float32. Es, por tanto, un caso practico de cuantizacion int4 bloque a bloque con preservacion de precision en razonamiento matematico.
 
-La relevancia de esta ficha es doble: por un lado, demuestra que un modelo de razonamiento de 3B puede mantener calidad en tareas matemáticas tras cuantización agresiva a int4 (46/50 en GSM8K, idéntico al float32 original); por otro, expone las limitaciones prácticas actuales del stack LiteRT-LM en móvil (contexto recortado a 4.096 tokens, decodificación lenta, operaciones de atención y KV cache genéricas en lugar de kernels dedicados). Es un artefacto de investigación y validación, no un modelo listo para producción.
+Los pesos se cuantizan con ai-edge-quantizer 0.9.0: int4 simetrico en bloques de 32 (formato OCTAV) para las matrices y int8 por canal para la tabla de embeddings. La ventana de contexto del fichero convertido es de 4.096 tokens, muy inferior a la del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer "looped" (22 capas, cada token pasa dos veces por las capas) |
-| Parametros totales | 3B (según nombre del modelo base; no se detalla desglose) |
-| Parametros activos | no disponible (no es MoE según la información) |
-| Longitud de contexto | 4.096 tokens en el fichero LiteRT-LM (el modelo original admite contextos mayores, sin cifra concreta) |
-| Tipos de cuantizacion | int4 simétrico, bloques de 32 (OCTAV); embeddings int8 por canal |
-| Idiomas soportados | no disponible (la model card no lista idiomas; se han probado respuestas en inglés y francés) |
+| Arquitectura | Transformer en bucle (looped transformer), 22 capas recorridas dos veces por token |
+| Parametros totales | 3B (modelo base Nanbeige4.3-3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens en el fichero LiteRT-LM (el modelo original admite entradas mucho mas largas) |
+| Tipos de cuantizacion | int4 simetrico en bloques de 32 (OCTAV) para matrices; int8 por canal para embeddings |
+| Idiomas soportados | no disponible (la model card no declara lista de idiomas; se mencionan respuestas en frances) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base en safetensors |
-| Tamano del fichero | 2.577.995.008 bytes (~2,6 GB) |
-| Hash SHA-256 | 3ef5006df06268575ef2c7145967f990ceae50b420e6aee47db4597b9e1046f6 |
-| Runtime | LiteRT-LM (v0.20.2 en Android; litert-lm-api 0.20.1 en Python) |
-| Revisión del modelo base | 963be8dceaa1c122bf76d50bbc56c5eaff3c0e23 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); dos ficheros: `Nanbeige4.3-3B_int4.litertlm` (2.577.995.008 bytes) y `Nanbeige4.3-3B_int4_mac_gpu_v0200.litertlm` (2.577.760.256 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer "looped", en la que cada token recorre las 22 capas dos veces antes de producir la siguiente predicción. Este diseño aumenta la profundidad efectiva sin incrementar el número de parámetros, a costa de duplicar el cómputo por token. La model card de la conversión no aporta detalles sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; esa información correspondería a la model card del modelo original, no incluida en la información disponible.
+El modelo base Nanbeige4.3-3B utiliza un transformer en bucle: cada token atraviesa sus 22 capas dos veces antes de emitir la prediccion. La conversion a LiteRT-LM mantiene los pesos cuantizados a int4 (simetrico, bloques de 32, esquema OCTAV) mediante ai-edge-quantizer 0.9.0, con la tabla de embeddings en int8 por canal. El fichero generico contiene un grafo de prefill de 128 tokens y un grafo de decodificacion; la variante para GPU de Mac (`_mac_gpu_v0200`) replica los mismos pesos pero sustituye el grafo por cuatro grafos de prefill (512, 128, 64 y 32 tokens) mas el de decodificacion, reduciendo el numero de pasos por token.
 
-La conversión a LiteRT-LM se realizó con ai-edge-quantizer 0.9.0, aplicando cuantización int4 simétrica en bloques de 32 con formato OCTAV a los pesos lineales y manteniendo la tabla de embeddings en int8 por canal. El fichero contiene dos grafos: uno de prefill de 128 tokens y otro de decodificación. Un detalle técnico relevante es que esta primera versión actualiza la KV cache y calcula la atención con operaciones generales, no con los kernels dedicados de cache y atención que LiteRT-LM ofrece para GPU; de ahí la lentitud de decodificación observada en el Galaxy S26 y el margen de mejora que el autor anota. El modelo soporta modo "thinking" (traza de razonamiento previa a la respuesta), que LiteRT-LM devuelve por separado en el campo `reasoning_content`.
+No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens vistos, la composicion de los datos ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta en la informacion disponible ninguna innovacion adicional del modelo original mas alla de la arquitectura en bucle. La model card del autor de la conversion indica que la actualizacion de la KV cache y el calculo de atencion en el fichero generico se realizan con operaciones generales, no con las operaciones dedicadas de atencion y cache que LiteRT-LM ofrece para GPU, lo que explica la lentitud de decodificacion en el Galaxy S26.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo thinking activable o desactivable mediante `ThinkingConfig`.
-- Resolución de problemas matemáticos de varios pasos (verificado en GSM8K).
-- Conversión de unidades y cálculo aritmético básico en lenguaje natural.
-- Respuestas multilingües limitadas: se han verificado respuestas en inglés y francés, aunque la lista oficial de idiomas no está disponible.
-- Inferencia on-device en GPU móvil (Galaxy S26) y en CPU de Linux.
-- API conversacional con `send_message` (bloqueante) y `send_message_async` (streaming).
-- Soporte de muestreo configurable (`top_k`, `temperature`); en las pruebas se usó decodificación greedy (`top_k=1`, `temperature=0`).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto en modo conversacional con plantilla de chat.
+- Razonamiento matematico basico y resolucion de problemas de varios pasos: 46 de 50 en las primeras 50 preguntas de GSM8K con decodificacion greedy y sin modo thinking.
+- Modo thinking opcional: con thinking activado, el modelo genera una traza de razonamiento que LiteRT-LM devuelve por separado en `reply["reasoning_content"]`; con thinking desactivado responde directamente.
+- Conversion de unidades y calculo numerico elemental (el ejemplo de la model card resuelve 60 km en 45 minutos y concluye 80 km/h).
+- Decodificacion greedy (top_k=1, temperature=0) como configuracion por defecto en los ejemplos.
+- Capacidad multilingue: no disponible como lista declarada; hay evidencia anecdótica de respuestas en frances.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistente matemático offline en móvil: el modelo resuelve problemas de aritmética y conversión de unidades en el propio dispositivo, sin conexión, útil en apps educativas o de campo donde no hay red. La verificación de 46/50 en GSM8K respalda esta aplicación.
-- Tutor de razonamiento paso a paso: activando el modo thinking, el modelo genera una traza de razonamiento que el runtime devuelve por separado, lo que permite mostrar al usuario el proceso y no solo la respuesta final.
-- Prototipado de inferencia on-device: sirve como banco de pruebas para evaluar el stack LiteRT-LM (cuantización int4, delegación a GPU, gestión de KV cache) antes de portar modelos mayores o de otra familia.
-- Pruebas de regresión de cuantización: al comparar contra el float32 original con el mismo prompt y decodificación greedy, permite medir la degradación introducida por int4 en tareas concretas (el propio autor documenta discrepancias en 4 de 50 preguntas de GSM8K).
-- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en el dispositivo, los datos del usuario no salen del teléfono, lo que encaja en escenarios sanitarios, financieros o de menores donde el envío a la nube no es viable.
-- Validación de pipelines de conversión: el flujo documentado (descarga del modelo base, cuantización con ai-edge-quantizer, empaquetado `.litertlm`, ejecución con `litert-lm-api`) sirve de plantilla reproducible para convertir otros modelos de 3B a LiteRT-LM.
-- Demos interactivas en ferias o entornos sin conectividad: un terminal Linux con CPU basta para ejecutar el ejemplo de la model card (`python run.py`), lo que simplifica el despliegue en quioscos o portátiles modestos.
+- Razonamiento matematico en el movil sin conexion: el fichero int4 generico corre en la GPU de un Galaxy S26 y resuelve problemas de aritmetica de varios pasos con precision equivalente al modelo en float32 (46/50 en GSM8K). Es adecuado para apps de educacion o calculo asistido que deban funcionar sin red.
+- Asistente conversacional en CPU de escritorio: el ejemplo oficial de la model card ejecuta el modelo en Linux con `litert-lm-api==0.20.1` y `Backend.CPU()`, con contexto de 4.096 tokens. Sirve para prototipos, demos y pruebas de integracion de la API LiteRT-LM.
+- Aceleracion en Mac con GPU: la variante `m_ac_gpu_v0200` en un Apple M5 Max escribio respuestas 2,63 veces mas rapido y leyo un prompt de 1.024 tokens 2,30 veces mas rapido que el fichero generico (LiteRT-LM 0.21.0, contexto de 4.096). Util para asistentes locales en portatiles Apple con latencia interactiva.
+- Evaluacion de cuantizacion int4 en modelos de razonamiento: la equivalencia 46/50 frente a float32 convierte este fichero en una referencia para medir degradacion de precision al cuantizar transformers en bucle a int4 con bloques de 32.
+- Despliegue embebido en Android con runtime LiteRT-LM: el fichero cargo y respondio dos preguntas cortas con thinking desactivado en la GPU de un Galaxy S26 y de un Pixel 9 Pro con LiteRT-LM 0.21.0 y contextos de 2.048 y 4.096 tokens. Es adecuado como punto de partida para apps Android que integren LiteRT-LM.
+- Prototipado de pipelines de texto con API conversacional: la API `Engine` y `create_conversation` de `litert-lm-api` permite integrar el modelo en scripts Python con control explicito de `ThinkingConfig` y `SamplerConfig`, util para comparar modos con y sin traza de razonamiento.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Entorno | Resultado |
-|---|---|---|
-| GSM8K, preguntas 0–49, thinking off, greedy, hasta 2.048 tokens de respuesta | Galaxy S26 GPU, LiteRT-LM v0.20.2 (build CLI Android) | 46/50 (el original en float32 con Transformers: 46/50); las respuestas finales difieren en 4 preguntas: 2 solo acierta esta conversión, 2 solo el original |
-| Preguntas cortas (capital de Japón, "gracias" en francés) | Galaxy S26 GPU, LiteRT-LM v0.20.2 | "Tokyo." y "**Merci** — or **Merci beaucoup** for 'thank you very much.'"; el delegado GPU cubrió todos los nodos de ambos grafos |
-| 8 preguntas cortas con respuesta esperada de una palabra o número | Linux CPU, herramienta CLI de LiteRT-LM (versión no registrada) | Las 8 contienen la respuesta esperada; la de francés añade además "Veuillez" (ver limitaciones) |
-| Ejemplo `python run.py` (velocidad media) | Linux CPU, `litert-lm-api` 0.20.1 | Respuesta correcta ("80 km/h") en dos ejecuciones |
+| Run en | Runtime | Prueba | Resultado |
+|---|---|---|---|
+| Galaxy S26, GPU | LiteRT-LM v0.20.2 Android command-line build | GSM8K test, preguntas 0-49, thinking off, greedy, hasta 2.048 tokens de respuesta | 46 / 50 (el original en float32 obtiene lo mismo) |
+| Apple M5 Max, GPU | LiteRT-LM 0.21.0, contexto 4.096 | Velocidad de generacion frente a `int4.litertlm` | 2,63x mas rapido |
+| Apple M5 Max, GPU | LiteRT-LM 0.21.0, contexto 4.096 | Lectura de prompt de 1.024 tokens frente a `int4.litertlm` | 2,30x mas rapido |
 
-No se han publicado cifras de latencia ni throughput (tokens/s) en la información disponible; el autor solo indica cualitativamente que la decodificación en la GPU del Galaxy S26 es lenta por el diseño looped y por el uso de operaciones genéricas de atención y KV cache.
+No se han publicado otros resultados de benchmarks en la informacion disponible (ni MMLU, ni HumanEval, ni evaluaciones multilingues).
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el fichero pesa ~2,6 GB; en CPU de Linux se ejecuta con `litert-lm-api` y `max_num_tokens=4096`. No se especifica el mínimo de RAM del sistema.
-- GPU recomendadas: la única GPU verificada es la del Samsung Galaxy S26 (delegado GPU de LiteRT-LM v0.20.2). No se han probado A100, H100 ni RTX 4090.
-- Consumer GPU: no hay datos de ejecución en GPU de escritorio; el stack LiteRT-LM está orientado a móvil y CPU, no a CUDA.
-- Despliegue: LiteRT-LM (CLI en Android, API Python `litert-lm-api==0.20.1` en Linux). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles numéricamente; el autor califica la decodificación en GPU móvil como lenta y anuncia optimizaciones futuras.
-- No probado: CPU del Galaxy S26, NPU, iPhone, otros teléfonos distintos del Galaxy S26, chat multi-turno.
+- VRAM/almacenamiento: el fichero `int4.litertlm` ocupa 2.577.995.008 bytes (aproximadamente 2,4 GiB) y la variante de Mac 2.577.760.256 bytes. Con cuantizacion int4 de pesos y embeddings en int8, el espacio de memoria de pesos es de unos 2,4 GiB, sin contar la KV cache del contexto de 4.096 tokens.
+- GPU moviles verificadas: Galaxy S26 (Snapdragon SM8850) con LiteRT-LM v0.20.2 en la GPU; Pixel 9 Pro con LiteRT-LM 0.21.0 cargó y respondio dos preguntas cortas con thinking desactivado. La velocidad en telefono no se midio.
+- Mac: Apple M5 Max verificado con LiteRT-LM 0.21.0 y `Backend.GPU()`. Otras Macs, Windows y PCs Linux con GPU no se han probado.
+- CPU: ejecutable en CPU Linux con Python 3.10 o superior mediante `litert-lm-api==0.20.1`; en la model card se indica que en CPU debe usarse el fichero `Nanbeige4.3-3B_int4.litertlm`.
+- No hay datos de despliegue con vLLM, llama.cpp, Ollama ni TGI: el unico runtime documentado es LiteRT-LM.
+- El fichero int8 no se suministra: en su primera ejecucion en la GPU del Galaxy S26, el servidor de sistema Android se reinicio (el telefono no se reinicio).
+- Latencia y throughput: no disponibles en cifras absolutas; solo se publican ratios relativos en M5 Max y la advertencia de que la decodificacion en el Galaxy S26 es lenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-LiteRT-LM (esta ficha) | 3B | 4.096 (en el fichero) | `.litertlm`, LiteRT-LM | Apache 2.0 | Cuantización int4; verificado en Galaxy S26 GPU y CPU Linux; 46/50 en GSM8K |
-| Nanbeige/Nanbeige4.3-3B (original) | 3B | Mayor que 4.096 (sin cifra) | safetensors, Transformers | Apache 2.0 | Float32; misma puntuación GSM8K (46/50); requiere más memoria |
-| Otros modelos on-device de ~3B en LiteRT-LM | no disponible | no disponible | `.litertlm` | no disponible | No se dispone de comparativas publicadas en la información proporcionada |
+| Nanbeige4.3-3B-LiteRT-LM (esta ficha) | 3B | 4.096 tokens en `.litertlm` | int4 bloques de 32, embeddings int8, `.litertlm` | Apache 2.0 | GSM8K 46/50 en Galaxy S26 GPU |
+| Nanbeige/Nanbeige4.3-3B (original) | 3B | "mucho mas larga" que 4.096, sin cifra en la informacion disponible | float32 y otras, safetensors u otros formatos del repo base | no disponible en la informacion | GSM8K 46/50 en float32 segun la model card de la conversion |
+| Otras conversiones LiteRT-LM de 3B | no disponible | no disponible | `.litertlm` | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría (por ejemplo, Gemma 3 4B o Qwen2.5 3B en formato LiteRT-LM) en la información disponible.
+No se dispone en la informacion proporcionada de modelos comparables de la misma categoria (mismo tamano, misma tarea y mismo formato de despliegue) con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Contexto recortado a 4.096 tokens en el fichero, que incluye plantilla de chat, turnos previos, mensaje nuevo y traza de razonamiento generada. El modelo original admite entradas mucho más largas.
-- Gestión de errores de contexto poco robusta en versiones antiguas de LiteRT-LM: 0.19.1 devolvía `RESOURCE_EXHAUSTED`, 0.19.2 devolvía `INVALID_ARGUMENT` para mensajes de 4.096 tokens o más, y en ambas los mensajes posteriores de la misma conversación seguían fallando.
-- Límite de 10 minutos en llamadas bloqueantes `send_message`: en LiteRT-LM 0.18.1, 0.19.0 y 0.20.0 (medido con otros modelos) se produce `DEADLINE_EXCEEDED`; la fuente de 0.20.1 mantiene el mismo límite. `send_message_async` no se detuvo a los 10 minutos en 0.20.0.
-- Alucinación de detalles: preguntado por cómo dar las gracias en francés, respondió "Merci" pero añadió un detalle incorrecto en dos ejecuciones en CPU Linux ("Veuillez" como forma más formal en una, "masculino/neutro" en otra); la respuesta float32 del original no lo hizo.
-- Decodificación lenta en GPU móvil por la arquitectura looped y por el uso de operaciones genéricas de atención y KV cache; el autor anuncia optimizaciones pendientes.
-- No se ha probado en CPU del Galaxy S26, NPU, iPhone ni otros teléfonos; tampoco chat multi-turno.
-- No se proporciona versión int8: durante la primera ejecución del fichero int8 en la GPU del Galaxy S26, el servidor de sistema Android se reinició (el teléfono no se reinició).
-- Idiomas soportados no documentados; solo se han verificado respuestas en inglés y francés.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental del artefacto (0 descargas, 0 likes, sin benchmarks de latencia) desaconseja usarlo en producción sin validación propia.
-- Sesgos conocidos: no documentados en la información disponible.
+- Contexto reducido: el fichero se construyo con 4.096 tokens, que incluyen la plantilla de chat, los turnos previos, el mensaje nuevo y los tokens generados, incluida la traza de razonamiento. El modelo original admite entradas mucho mas largas.
+- Fallos de runtime con contextos llenos: en pruebas de CPU con otros modelos, LiteRT-LM 0.19.1 devolvio `RESOURCE_EXHAUSTED` y 0.19.2 devolvio `INVALID_ARGUMENT` cuando el mensaje no cabia, y los mensajes posteriores de la misma conversacion seguian fallando. Conviene abrir una conversacion nueva si un mensaje no cabe.
+- Limite de 10 minutos: en LiteRT-LM 0.18.1, 0.19.0 y 0.20.0 (medido con otros modelos) y segun el codigo de 0.20.1, una llamada bloqueante `send_message` que siga generando tras 10 minutos falla con `DEADLINE_EXCEEDED`. La llamada en streaming `send_message_async` no se detuvo a los 10 minutos en 0.20.0.
+- Alucinaciones en detalles concretos: al preguntar como dar las gracias en frances, el fichero respondio "Merci" pero anadio un detalle incorrecto en dos ejecuciones en CPU Linux ("Veuillez" como forma mas formal en una, "masculino/neutro" en la otra). La respuesta en float32 del modelo original no lo hizo.
+- Decodificacion lenta en movil: el transformer en bucle recorre 22 capas dos veces por token y el fichero generico usa operaciones generales para la KV cache y la atencion en lugar de las operaciones dedicadas de LiteRT-LM para GPU. La model card indica que la velocidad sigue en optimizacion.
+- Sin probar: CPU del Galaxy S26, chat multiturno, NPU, iPhone y telefonos distintos del Galaxy S26. Con la variante de Mac: otras Macs, Windows, PCs Linux y LiteRT-LM 0.20.2.
+- Compatibilidad de versiones: la variante de Mac esta pensada para LiteRT-LM 0.20 o 0.21; con una version posterior conviene cronometrar primero ambos ficheros. La API de ejemplo usa `litert-lm-api==0.20.1`.
+- Licencia: Apache 2.0 en la conversion; las condiciones del modelo base no se detallan en la informacion disponible.
+- Restricciones de uso comercial: no se documentan mas alla de la licencia Apache 2.0 del fichero publicado.
+- Caveat de produccion: no hay pruebas publicadas de chat multiturno ni de estabilidad en sesiones largas con este fichero, y la traza de razonamiento con thinking activado consume parte del presupuesto de 4.096 tokens.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/Nanbeige4.3-3B-LiteRT-LM
+- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/Nanbeige4.3-3B-LiteRT-LM
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Revisión concreta del modelo base usada en la conversión: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/963be8dceaa1c122bf76d50bbc56c5eaff3c0e23
-- Licencia en el repo: https://huggingface.co/mlboydaisuke/Nanbeige4.3-3B-LiteRT-LM/blob/main/LICENSE
-- LiteRT-LM (runtime): no se proporciona URL en la información disponible
-- ai-edge-quantizer 0.9.0: no se proporciona URL en la información disponible
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Revision del modelo base usada en la conversion: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/963be8dceaa1c122bf76d50bbc56c5eaff3c0e23
+- Ficheros de la conversion: `Nanbeige4.3-3B_int4.litertlm` (SHA-256 3ef5006df06268575ef2c7145967f990ceae50b420e6aee47db4597b9e1046f6) y `Nanbeige4.3-3B_int4_mac_gpu_v0200.litertlm` (SHA-256 a1a2f903364a8b8160419a0087c2a5b2185ed1bf186ad9eb436980c4e3cefc33)
+- Paquete Python del runtime: `litert-lm-api==0.20.1` en PyPI (no se proporciona URL directa en la informacion disponible)

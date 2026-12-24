@@ -2,108 +2,122 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD es un contenedor de pesos cuantizados en formato `.rad` del modelo Mistral 5 NemoChonk Nano 95B-A7B Preview (95,2B parámetros totales, 6,7B activos), preparado por el usuario Pearcenator para el motor de inferencia Radiance v2.10.1 sobre GPUs AMD RDNA4 (gfx1201, Radeon AI PRO R9700). El modelo base es una arquitectura Mixture of Experts (MoE) de Mistral con capacidades de visión (Pixtral, 30 capas) y predicción multi-token (MTP).
+NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD es un contenedor de pesos en formato `.rad` para el modelo multimodal de tipo mezcla de expertos Mistral 5 NemoChonk Nano, publicado por el usuario Pearcenator y derivado del checkpoint oficial `mistralai/NemoChonk-Nano-95B-A7B-Preview`. El modelo tiene 95,2B parámetros totales con 6,7B activos por token, incorpora un codificador de visión Pixtral de 30 capas y procesa entradas de imagen y texto (`image-text-to-text`). El contenedor está preparado para tensor-parallel de grado 4 (`TP4`) sobre GPUs AMD RDNA4 (`gfx1201`), con pesos cuantizados `IQ8R` (`w8a8`, `fwht128`), expertos enrutados en `MXFP4` nativo y una cabeza LM `int8` sin rotar.
 
-La ficha resuelve un problema de despliegue concreto: ofrecer una cuantización IQ8R con layout seguro para tensor parallelism de grado 4 (TP4) que cabe en 4x R9700 de 32 GB (16,37 GiB por tarjeta en modo `all_vram`), manteniendo una calidad numérica muy cercana al oráculo BF16 (KLD mediana de 0,004457 nats, acuerdo top-1 del 94,25 %). Es relevante para quienes despliegan modelos MoE grandes en hardware AMD ROCm/RDNA4, un nicho con pocas alternativas optimizadas.
+La relevancia de esta publicación es de infraestructura más que de investigación: es una receta de cuantización y despliegue orientada a ROCm sobre GPUs AMD Radeon AI PRO R9700 de 32 GB. El contenedor pesa 54,93 GiB y, según el autor, cabe en 4x R9700 con `placement: all_vram` (16,37 GiB por tarjeta de pesos más 12,16 GiB por tarjeta de caché KV en FP8) o en una configuración mixta de 2x R9700 con 128 GB de RAM en modo `expert_tiered`. Incluye además una lista de vocabulario reducida (`nemochonk-draft-vocab.txt`, 65.536 IDs) para decodificación especulativa con cabecera MTP acoplada.
 
-El repositorio ocupa 59,0 GB y se publica bajo la licencia `mistral-5-ecosystem-open-weight-license`. Los idiomas soportados no están declarados en la información disponible.
+Su interés práctico es inmediato para quien quiera servir un MoE multimodal de ~95B en hardware AMD de gama profesional con alta tasa de tok/s por stream, aunque la licencia `mistral-5-ecosystem-open-weight-license` impone condiciones específicas que conviene revisar antes de cualquier uso productivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con vision Pixtral (30 capas) y cabeza MTP |
+| Arquitectura | MoE multimodal (transformer con expertos enrutados) + codificador de visión Pixtral de 30 capas |
 | Parametros totales | 95,2B |
 | Parametros activos | 6,7B |
-| Longitud de contexto | 131.072 tokens (sesiones completas de 131K en el preset de referencia) |
-| Tipos de cuantizacion | IQ8R rotado (w8a8, fwht128, grupo 256 en tronco y bloque MTP; grupo 128 en `gdp_out`), int8 no rotado para `output.weight` (logits_gemm_i8, grupo 128) y MXFP4 nativo para expertos enrutados |
+| Longitud de contexto | Hasta 131K (sesiones full de 131K citadas en la configuración de 4x R9700) |
+| Tipos de cuantizacion | IQ8R (`w8a8`, `fwht128`, grupo 256 en tronco y bloque MTP), expertos enrutados en MXFP4 nativo, cabeza LM en int8 sin rotar (`logits_gemm_i8`, grupo 128), caché KV en FP8 |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | Contenedor `.rad` (Radiance, RAD_ABI_VERSION 51); no safetensors ni GGUF |
+| Licencia | mistral-5-ecosystem-open-weight-license (`license: other`) |
+| Formato de pesos | `.rad` (contenedor Radiance, 54,93 GiB / 58.977.361.920 bytes), TP4-safe |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura MoE de Mistral con 95,2B parámetros totales y 6,7B activos por token, lo que permite un coste de cómputo por token propio de un modelo de ~7B mientras se conserva la capacidad de un modelo de ~95B. Incluye un codificador de visión Pixtral de 30 capas (pipeline `image-text-to-text`) y una cabeza de predicción multi-token (MTP) que el contenedor aprovecha para decodificación especulativa acoplada.
+El checkpoint base es un MoE multimodal de 95,2B totales y 6,7B activos. Además del tronco de mezcla de expertos, incorpora un codificador visual Pixtral de 30 capas y una cabecera de predicción multi-token (MTP) acoplada que se emplea para decodificación especulativa. La publicación no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; esa información corresponde al modelo base de Mistral y no está recogida aquí.
 
-La cuantización es la innovación principal de esta ficha: el tronco y el bloque MTP usan IQ8R rotado con transformada FWHT de 128 puntos y grupos de 256, y los pesos `*blk.*.gdp_out.weight` se rotan en grupos de 128 para que K/4 = 384 divida de forma exacta en TP1, TP2 y TP4. Los expertos enrutados se mantienen en MXFP4 nativo sin rotación, y la cabeza LM usa int8 no rotado. El contenedor incluye además una lista corta de vocabulario para el borrador MTP (`nemochonk-draft-vocab.txt`, 65.536 IDs ordenados por frecuencia, con un corte de servicio por defecto de 49.152 filas que reduce 10,7x las lecturas de la cabeza borrador). Los datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+Lo específico de este contenedor es el esquema de cuantización diseñado para tensor-parallel 4. El tronco y las lineales del bloque MTP usan `IQ8R` con transformada `fwht128` y grupos de 256 entradas; los pesos `*blk.*.gdp_out.weight` se rotan con grupos de 128 para que la dimensión `K / 4 = 384` divida de forma entera en TP1, TP2 y TP4. Los expertos enrutados se mantienen en `MXFP4` nativo sin pérdida, y la cabeza `output.weight` va en `int8` sin rotar. La lista `nemochonk-draft-vocab.txt` reduce el vocabulario Tekken v15 (262.144 tokens) a 65.536 IDs ordenados por frecuencia, con una rodaja de 49.152 IDs en servicio por defecto; esto reduce unas 10,7 veces las lecturas de la cabecera de borrador MTP manteniendo verificación sin pérdida en el tronco.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso (categorías `reasoning`, `math`, `prose` evaluadas en BetterBench 0.6.1).
-- Generación de código y edición de ficheros (categorías `code` y `file_edit`).
-- Comprensión de imágenes: pipeline `image-text-to-text` con visión Pixtral de 30 capas; el autor verifica reconocimiento de imágenes en el contenedor.
-- Tool calling estructurado mediante el formato `[TOOL_CALLS]`, verificado en las pruebas del autor.
-- Decodificación especulativa acoplada con cabeza MTP y vocabulario borrador reducido (hasta 3 tokens especulativos, `draft-coupling: on`, `draft-verify: traversal`).
-- Salidas JSON estructuradas (categoría `json` evaluada).
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Modo de razonamiento explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multi-paso, con modo de razonamiento expuesto en el perfil de evaluación (`reasoning`).
+- Generación de código y edición de ficheros (`code`, `file_edit` en los perfiles medidos).
+- Matemáticas y generación de JSON estructurado (`math`, `json`).
+- Comprensión de imágenes mediante el codificador Pixtral de 30 capas: la model card confirma reconocimiento de imágenes verificado.
+- Tool calling y function calling: se cita explícitamente la estructura `[TOOL_CALLS]` verificada.
+- Decodificación especulativa con cabecera MTP acoplada y shortlist de vocabulario de borrador.
+- Capacidades multilingües: no disponible (la ficha de Hugging Face no lista idiomas).
+- Ventana de contexto larga: hasta 131K tokens en sesión completa según la configuración de 4 tarjetas.
 
 ## Casos de uso
 
-- Asistente de código en producción: el modelo puede integrarse en pipelines de CI/CD para revisión de parches y edición de ficheros, con 347 tok/s en `file_edit` y 327 tok/s en `code` (configuración superopt a 210 W), y tool calling estructurado `[TOOL_CALLS]` para invocar herramientas del entorno.
-- Atención al cliente multi-turno: con 131.072 tokens de contexto y 285-310 tok/s en `chat`, puede mantener conversaciones largas con historial extenso y TTFT p50 de 35 ms en el preset de referencia.
-- Procesamiento de documentos con imágenes: al ser un modelo `image-text-to-text` con visión Pixtral, puede extraer información de capturas, formularios o diagramas junto con texto, útil en flujos de digitalización y resumen.
-- Razonamiento matemático y análisis estructurado: la categoría `math` alcanza 338-374 tok/s y la de `json` 338-369 tok/s, adecuado para generación de informes con esquema fijo o resolución de problemas paso a paso.
-- Resumen de documentos largos: con prefill de 64K a 8.789-9.187 tok/s y contexto de 131K, es viable resumir contratos, informes o hilos completos en una sola pasada.
-- Servicio de inferencia de alta concurrencia en hardware AMD: en modo `expert_tiered` con 2x R9700 y 128 GB de RAM, o en `all_vram` con 4x R9700, soporta hasta 16 secuencias concurrentes con 1.084,7 tok/s agregados a c16, apto para backends compartidos por varios usuarios.
-- Despliegue en clústeres ROCm/RDNA4: el contenedor TP4 con `tp-wire: exact` y determinismo bit a bit (300/300 respuestas greedy idénticas) facilita entornos reproducibles de investigación en GPUs AMD.
+- Servicio de chat multiusuario en hardware AMD: con 12,16 GiB por tarjeta de caché KV en FP8 y sesiones completas de 131K, el contenedor permite atender conversaciones largas concurrentes en un nodo de 4x R9700 sin salir de VRAM.
+- Atención al cliente con contexto largo: la ventana de 131K y el tool calling permiten mantener historiales extensos y consultar sistemas externos mediante `[TOOL_CALLS]` en una única conversación.
+- Asistente de edición de código en IDE: el perfil `file_edit` es el de mayor rendimiento medido (372,4 tok/s en la configuración v2.12.1), lo que lo hace adecuado para bucles de edición de ficheros con respuesta casi inmediata.
+- Generación de JSON estructurado para integración de sistemas: el perfil `json` alcanza 389,1 tok/s, útil para extracción de campos y pipelines de automatización.
+- Análisis de documentos con imagen: el codificador Pixtral permite procesar capturas, diagramas o páginas escaneadas junto con texto en el mismo flujo `image-text-to-text`.
+- Procesado por lotes de resúmenes y matemáticas: los perfiles `summarization` (336,3 tok/s) y `math` (364,6 tok/s) con prefill de 13,4K tok/s a 16K permiten ingesta masiva de documentos con latencia de primer token de ~36 ms.
+- Despliegue en estaciones de trabajo con GPU híbrida: el modo `expert_tiered` de 2x R9700 más 128 GB de RAM sirve como alternativa cuando no hay cuatro tarjetas disponibles.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en 4x AMD Radeon AI PRO R9700 (gfx1201, 32 GiB GDDR6, PCIe 4.0 x16, offset -70 mV, `tp-wire: exact`, `placement: all_vram`, KV en FP8, lista MTP de 49.152 filas) con BetterBench 0.6.1 (corpus v1.0, 29 prompts en 8 categorías, 2 calentamientos + 5 pasadas medidas por categoría, temp=1.0, caché de prefijo en frío):
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye mediciones de rendimiento de inferencia con BetterBench (corpus v1.0, 29 prompts en 8 categorías, 2 pasadas de calentamiento y 5 medidas por categoría, `temp=1.0`, caché de prefijo fría) sobre 4x Radeon AI PRO R9700 a 210 W y -70 mV.
 
-| Metrica (BetterBench 0.6.1, 4x R9700 TP4) | Ref BF16-Trunk TP4 (210 W) | IQ8R-Head EP4 base (210 W) | Superopt Width-Split + lane1 (210 W) | Superopt Width-Split + lane1 (250 W) |
+| Metrica (BetterBench 0.6.1, 4x R9700 TP4) | Ref BF16-Trunk TP4 | IQ8R-Head EP4 base | Superopt Width-Split + spec=4 (210 W) | Superopt Width-Split (250 W) |
 |---|---:|---:|---:|---:|
-| Decodificación combinada single-stream (mediana ponderada) | 214,7 tok/s | 232,5 tok/s | 316,8 tok/s (+47,6 %) | 324,8 tok/s (+51,3 %) |
-| `math` / `json` | 237,5 / 254,5 tok/s | 255,3 / 254,0 tok/s | 338,1 / 338,4 tok/s | 374,0 / 368,6 tok/s |
-| `summarization` / `file_edit` | 227,8 / 239,1 tok/s | 243,4 / 260,2 tok/s | 346,5 / 347,1 tok/s | 358,4 / 350,1 tok/s |
-| `code` / `chat` | 208,9 / 189,1 tok/s | 246,4 / 224,5 tok/s | 327,1 / 285,4 tok/s | 331,0 / 309,5 tok/s |
-| `reasoning` / `prose` | 210,0 / 167,8 tok/s | 207,5 / 191,1 tok/s | 279,9 / 283,9 tok/s | 299,4 / 262,9 tok/s |
-| TTFT p50 / update p99 single-stream | 54 ms / 13,2 ms | 45 ms / 11,2 ms | 35 ms / 8,3 ms | 35 ms / 8,1 ms |
-| Concurrencia c1 / c4 (32/32 OK) | — / 485,0 tok/s | 220,0 / 561,7 tok/s | 293,4 / 698,6 tok/s | 306,8 / 725,3 tok/s (326,4 en c1 med) |
-| Concurrencia c8 / c16 (32/32 OK) | — | 792,0 / 1.006,1 tok/s | 938,5 / 1.059,8 tok/s | 954,1 / 1.084,7 tok/s |
-| Prefill en frío 8K / 16K / 32K / 64K | — / — / — / 7.797 | 8.636 / 8.540 / 8.329 / 7.891 | 9.804 / 9.663 / 9.364 / 8.789 | 9.886 / 9.923 / 9.687 / 9.187 tok/s |
+| Decode combinado single-stream (mediana ponderada) | 214,7 tok/s | 232,5 tok/s | 319,2 tok/s | 324,8 tok/s |
+| `math` / `json` | 237,5 / 254,5 tok/s | 255,3 / 254,0 tok/s | 352,8 / 359,0 tok/s | 374,0 / 368,6 tok/s |
+| `summarization` / `file_edit` | 227,8 / 239,1 tok/s | 243,4 / 260,2 tok/s | 362,2 / 353,5 tok/s | 358,4 / 350,1 tok/s |
+| `code` / `chat` | 208,9 / 189,1 tok/s | 246,4 / 224,5 tok/s | 325,1 / 291,6 tok/s | 331,0 / 309,5 tok/s |
+| `reasoning` / `prose` | 210,0 / 167,8 tok/s | 207,5 / 191,1 tok/s | 293,8 / 249,7 tok/s | 299,4 / 262,9 tok/s |
+| TTFT p50 / p99 de actualización | 54 ms / 13,2 ms | 45 ms / 11,2 ms | 41 ms / 9,1 ms | 35 ms / 8,1 ms |
+| Concurrencia `c1` / `c4` (32/32 OK) | no disponible / 485,0 tok/s | 220,0 / 561,7 tok/s | 294,9 / 694,8 tok/s | 306,8 / 725,3 tok/s |
+| Concurrencia `c8` / `c16` | no disponible | no disponible | no disponible | no disponible |
 
-Calidad numérica frente al oráculo BF16-Trunk (539 posiciones sobre 16 documentos retenidos, vocabulario completo de 262.144 tokens): KLD mediana de 0,004457 nats (media 0,008149 nats), acuerdo top-1 del 94,25 %, perplejidad de 14,2059 frente a 14,0727 (1,0095x) y 300/300 respuestas greedy idénticas bit a bit en TP4, con coincidencia exacta entre `spec 3` y `spec 0`.
+Resultados adicionales publicados:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| v2.13.0 + TP4-Lab (ABI 53), decode combinado | 321,4 tok/s (`code` 328,3, `reasoning` 287,6), p99 8,7 ms, TTFT 36,0 ms, KV 12,74 GiB/tarjeta |
+| v2.12.1 + TP4-Lab, decode combinado | 329,9 tok/s, p99 8,7 ms, TTFT p50 35,9 ms |
+| Perfiles por categoría (v2.12.1) | `chat` 325,6, `code` 339,1, `file_edit` 372,4, `json` 389,1, `math` 364,6, `prose` 265,6, `reasoning` 295,5, `summarization` 336,3 tok/s |
+| Prefill en frío (v2.12.1) | 2K 11.602,2; 8K 13.370,8; 16K 13.421,5; 32K 13.423,9; 64K 13.170,9 tok/s |
+| KLD mediana frente a oráculo BF16-trunk | 0,004457 nats (media 0,008149) |
+| Acuerdo top-1 de token | 94,25 % |
+| Perplejidad | 14,2059 frente a 14,0727 (factor 1,0095x) |
+| Determinismo TP4 | 300/300 respuestas greedy idénticas bit a bit |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 16,37 GiB por tarjeta en 4x R9700 con `placement: all_vram`, más 12,16 GiB por tarjeta de caché KV en FP8 para 15,2 sesiones completas de 131K. Tamaño del contenedor: 54,93 GiB (58.977.361.920 bytes).
-- GPU recomendadas: 4x AMD Radeon AI PRO R9700 de 32 GB (gfx1201/RDNA4) en TP4 `all_vram`; alternativa con 2x R9700 de 32 GB + 128 GB de RAM en modo `expert_tiered`.
-- GPUs de consumo: no disponible; el contenedor está orientado a RDNA4 gfx1201 y no se documenta soporte en GPUs de consumo.
-- Opciones de despliegue: motor Radiance v2.10.1 (RAD_ABI_VERSION 51) con kernels `libr4d,spechub,libavx,libgeneric,libref`; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para este contenedor `.rad`.
-- Latencia y throughput: TTFT p50 de 35 ms y update p99 de 8,1-8,3 ms en single-stream; 316,8-324,8 tok/s de decodificación combinada; 1.084,7 tok/s agregados a concurrencia c16 (250 W).
+- VRAM para `all_vram` en TP4: 16,37 GiB por tarjeta de pesos más 12,16 GiB por tarjeta de caché KV en FP8, sobre 4 tarjetas de 32 GB (12,74 a 12,16 GiB de KV por tarjeta según la configuración).
+- Configuración recomendada: 4x AMD Radeon AI PRO R9700 (32 GiB GDDR6, `gfx1201`, PCIe 4.0 x16), `tp-wire: exact`, `embedding-placement: vram`, `kv-cache-dtype: fp8`.
+- Alternativa con menos tarjetas: 2x R9700 de 32 GB más 128 GB de RAM en modo `expert_tiered`, y también existe perfil TP2.
+- GPU compatibles por arquitectura: requiere RDNA4 (`gfx1201`) y ROCm; no se documenta soporte en NVIDIA ni en GPUs AMD de generaciones anteriores.
+- No cabe en GPU de consumo: el contenedor pesa 54,93 GiB y las cuantizaciones IQ8R/MXFP4 no reducen lo suficiente como para entrar en una tarjeta de 24 GB.
+- Motor de despliegue: runtime Radiance (librería `radiance`), con `RadianceTP4-Lab` v2.13.0 + TP4-Lab (PR #54, ABI 53) como receta recomendada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento medido: 321,4 a 329,9 tok/s de decode single-stream, TTFT p50 de 35,9 ms, p99 de 8,7 ms y 13,4K tok/s de prefill a 16K en el nodo de 4 tarjetas a 210 W con -70 mV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD (esta ficha) | 95,2B totales / 6,7B activos | 131.072 | 316,8-324,8 tok/s single-stream en 4x R9700; KLD 0,004457 frente a BF16 | mistral-5-ecosystem-open-weight-license | Hugging Face, 0 descargas, 0 likes |
-| Mistral 5 NemoChonk Nano 95B-A7B Preview (modelo base) | 95,2B totales / 6,7B activos | no disponible | Referencia BF16-Trunk: 214,7 tok/s en la misma plataforma | no disponible en la información | Hugging Face (mistralai) |
-| NemoChonk-Flash-422B-IQ3R-S-RAD (anunciado por el mismo autor) | 422B totales / 24B activos | no disponible | no disponible (conversión en curso) | no disponible | Pendiente de publicación |
+Los únicos modelos comparables documentados en la información disponible son otros contenedores del mismo autor y del mismo linaje NemoChonk.
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Formato y tamano | Rendimiento citado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD (este) | 95,2B totales / 6,7B activos | `.rad`, 54,93 GiB, IQ8R + MXFP4 | 321,4 a 329,9 tok/s single-stream en 4x R9700; 13,4K tok/s prefill 16K | mistral-5-ecosystem-open-weight-license | Público en Hugging Face, 0 descargas |
+| NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD | 422B totales / 24B activos | GPTQ, 165,60 GiB | 145,2 tok/s single-stream; 4.580 tok/s prefill 16K; 4,04 GiB/tarjeta de KV en TP4 | no disponible en la información | Público en Hugging Face |
+| NemoChonk-Flash-422B-IQ3R-RAD | 422B totales / 24B activos | `.rad`, 176,27 GiB, IQ3R sin podar | no disponible | no disponible en la información | Público en Hugging Face |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B totales / 6,7B activos | no disponible | no disponible | no disponible en la información | Público en Hugging Face |
+
+Alternativas de otros fabricantes con tamaño y capacidades análogas no aparecen en la información proporcionada, por lo que no se puede establecer comparación cuantitativa con ellas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documentan evaluaciones de sesgo.
-- Riesgo de alucinación: no cuantificado en la información disponible; el modelo es de propósito general y no se han publicado tasas de alucinación.
-- Limitaciones de contexto o idioma: los idiomas soportados no están declarados; el contexto máximo de servicio documentado es de 131.072 tokens y las pruebas de prefill en frío solo llegan a 64K.
-- Restricciones de licencia: la licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other" y no se detallan en la información disponible las condiciones de uso comercial; debe revisarse el fichero LICENSE.md del repositorio antes de un despliegue en producción.
-- Dependencia de hardware y motor: el contenedor `.rad` solo funciona con Radiance v2.10.1 sobre RDNA4 (gfx1201); no hay formato GGUF ni safetensors, lo que limita la portabilidad a otros motores o GPUs.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; el soporte de la comunidad es nulo.
-- Reproducibilidad de las cifras: todos los benchmarks y métricas de calidad proceden del propio autor y no se han replicado de forma independiente.
-- Repositorio de 59,0 GB: requiere espacio en disco significativo y una descarga larga antes del despliegue.
-- La conversión de la variante Flash 422B-A24B está anunciada pero no publicada, por lo que no es una alternativa disponible hoy.
+- Licencia `mistral-5-ecosystem-open-weight-license` con nombre de licencia `other`: hay que consultar `LICENSE.md` antes de cualquier uso comercial, ya que las condiciones no se resumen en la ficha.
+- Compatibilidad de hardware muy restringida: está construido y validado para ROCm sobre RDNA4 (`gfx1201`); no se documenta funcionamiento en otras GPU ni en CPU.
+- Idiomas soportados no disponibles: no se puede asumir un rendimiento multilingüe equivalente al castellano sin validación propia.
+- Riesgo de alucinación propio de un MoE multimodal de 6,7B parámetros activos: la ventana de contexto grande no elimina el riesgo de fabricación de contenido.
+- La cuantización IQ8R/MXFP4 es con pérdida en el tronco: la comparación frente al oráculo BF16 arroja KLD mediana de 0,004457 nats, 94,25 % de acuerdo top-1 y una perplejidad un 0,95 % superior; aceptable para inferencia, pero no es un modelo sin pérdida.
+- Las métricas publicadas son de inferencia y velocidad, no de calidad en tareas: no hay MMLU, HumanEval ni GSM8K, así que no hay evidencia independiente de capacidades de razonamiento o código.
+- La lista de vocabulario de borrador requiere mantener el fichero `nemochonk-draft-vocab.txt` con su SHA-256 exacto para que la decodificación especulativa sea sin pérdida; un desajuste puede degradar la calidad.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 18 de diciembre de 2026: es una publicación muy reciente y sin validación de la comunidad.
+- El rendimiento medido es de un único nodo de 4 tarjetas a 210 W con -70 mV; variaciones de vatios, versión del runtime (v2.10.1 frente a v2.13.0) y ajustes de `spec` cambian los números de forma apreciable (de 232,5 a 329,9 tok/s).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Pearcenator/NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD
+- Modelo en Hugging Face: https://huggingface.co/Pearcenator/NemoChonk-Nano-95B-IQ8R-Head-TP4-RAD
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio de conversión: https://github.com/Pearcenator/RadianceNemoChonk
-- Repositorio alternativo (constantix): https://github.com/constantix/radiance-nemochonk
-- Pull request #1: https://github.com/constantix/radiance-nemochonk/pull/1
-- Pull request #2: https://github.com/constantix/radiance-nemochonk/pull/2
-- Motor Radiance: https://codeberg.org/StillDeadcode/radiance
+- Laboratorio TP4: https://github.com/Pearcenator/RadianceTP4-Lab
+- Repositorio anterior del autor: https://github.com/Pearcenator/RadianceNemoChonk
+- Configuración TP4 all-VRAM: https://github.com/Pearcenator/RadianceTP4-Lab/blob/main/configs/tp4-nemochonk-nano-allvram.yaml
+- Pull request upstream de Radiance (fix `--draft-vocab`): https://codeberg.org/StillDeadcode/radiance/pulls/1596
+- Contenedor Flash 422B podado: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-Pruned-IQ3R-GPTQ-RAD
+- Contenedor Flash 422B sin podar: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD

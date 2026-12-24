@@ -5,7 +5,7 @@
   "author": "minute1028",
   "url": "https://huggingface.co/minute1028/forestllava-codeweights",
   "created_at": "2026-12-23T17:15:57.000Z",
-  "updated_at": "2026-12-23T17:37:24.000Z",
+  "updated_at": "2026-12-23T18:57:44.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
   ],
   "tags": [
     "pytorch",
+    "safetensors",
     "remote-sensing",
     "tree-species-recognition",
     "multimodal",
@@ -31,11 +32,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 16964935,
-  "storage_human": "17 MB",
+  "storage_bytes": 22211295309,
+  "storage_human": "22.2 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

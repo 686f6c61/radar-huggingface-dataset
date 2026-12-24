@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "evolocal/inferyard-tiny-muse-glimmer-GGUF",
+  "slug": "evolocal-inferyard-tiny-muse-glimmer-gguf",
+  "author": "evolocal",
+  "url": "https://huggingface.co/evolocal/inferyard-tiny-muse-glimmer-GGUF",
+  "created_at": "2026-12-24T06:31:09.000Z",
+  "updated_at": "2026-12-24T07:34:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "muse-glimmer",
+    "tiny-model",
+    "inferyard",
+    "strata",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 44574208,
+  "parameters_human": "44.6M",
+  "storage_bytes": 48258944,
+  "storage_human": "48 MB",
+  "context_length": 8192,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

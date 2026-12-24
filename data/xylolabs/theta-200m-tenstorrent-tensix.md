@@ -2,108 +2,108 @@
 
 ## Resumen
 
-`Xylolabs/theta-200m-Tenstorrent-Tensix` es una exportación cuantizada para hardware Tenstorrent Tensix del modelo base `weightspacelabs/theta-200m`, un autoencoder transformer de 200 millones de parámetros que opera en el espacio de pesos: codifica los pesos de una red neuronal en un espacio latente compacto y diferenciable, y los decodifica de vuelta a redes funcionales. No es un modelo de lenguaje generativo al uso, sino un modelo de "weight-space learning" entrenado para reconstruir pesos de otras redes.
+`theta-200m-Tenstorrent-Tensix` es una exportación de pesos cuantizados del modelo `weightspacelabs/theta-200m`, un transformer autoencoder de 200 millones de parámetros entrenado para operar en el espacio de pesos de redes neuronales (weight-space learning), no sobre texto o imágenes. Lo publica Xylolabs como proyecto comunitario independiente, no afiliado a Tenstorrent Inc.
 
-El repositorio no contiene un checkpoint en formato convencional, sino dos exportaciones "tile-packed" adaptadas a la representación numérica nativa de Tensix: `bfp8-packed/` (0,27 GB, 64 matrices transformer empaquetadas) y `bfp4-packed/` (0,17 GB, 4,5 bits efectivos). AdaLN, proyecciones de E/S, capas del sampler y la tabla `preprocessing/lape.safetensors` permanecen sin cuantizar. El modelo base fue entrenado sobre 50.000 modelos open-weight curados de más de 3,2 millones disponibles en Hugging Face.
+El paquete proporciona los 64 matrices lineales del encoder y decoder empaquetadas en formato tileado compatible con los bloques Tensix de Tenstorrent, en dos precisiones de bloque: `bfloat8_b` (carpeta `bfp8-packed/`, 0,27 GB) y `bfloat4_b` (`bfp4-packed/`, 0,17 GB, equivalente a unos 4,5 bits). Las capas AdaLN, proyecciones de E/S, capas del sampler y la tabla `preprocessing/lape.safetensors` permanecen sin cuantizar.
 
-Su relevancia es doble: por un lado, demuestra una ruta de despliegue de modelos de espacio de pesos en aceleradores Tenstorrent (Blackhole/Wormhole) mediante formatos `bfloat8_b` y `bfloat4_b`; por otro, valida que la cuantización tile-packed de Xylolabs preserva la fidelidad de pesos con PCC medio de 0,999973 en bfp8 y 0,993694 en bfp4. La licencia es MIT, heredada del modelo base.
+Su relevancia es de nicho pero clara: permite ejecutar o inspeccionar un modelo de espacio de pesos con precisión reducida y layout nativo de Tensix manteniendo una paridad de pesos muy alta respecto al checkpoint original (PCC medio de 0,999973 en bfp8 y 0,993694 en bfp4). Requiere la herramienta `tensix-bfp-gptq` para verificar y desempaquetar los pesos antes de usarlos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer autoencoder de espacio de pesos (64 matrices lineales de transformer, encoder y decoder) |
-| Parametros totales | 200M (modelo base `weightspacelabs/theta-200m`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de contexto textual) |
-| Tipos de cuantizacion | `bfloat8_b` (bfp8-packed) y `bfloat4_b` (bfp4-packed), tile-packed para Tensix; pesos no cuantizados en AdaLN, E/S, sampler y LAPE |
+| Arquitectura | Transformer autoencoder de espacio de pesos (encoder/decoder sobre 64 matrices lineales) |
+| Parámetros totales | 200M (checkpoint base `weightspacelabs/theta-200m`) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | `bfloat8_b` (bfp8, bloques de 8 bits) y `bfloat4_b` (bfp4, ~4,5 bits), empaquetado en tiles Tensix |
 | Idiomas soportados | No disponible (modelo de espacio de pesos, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors tile-packed (`bfp8-packed/`, `bfp4-packed/`) + `preprocessing/lape.safetensors` |
-| Tamano del repo | 2,2 GB |
-| Modelo base | `weightspacelabs/theta-200m` (revision `f7e7f518f777`) |
-| Revision de cuantizacion | Xylolabs tensix-bfp-gptq |
+| Formato de pesos | safetensors tileados empaquetados (`bfp8-packed/`, `bfp4-packed/`) + tabla LAPE en `preprocessing/` |
 
 ## Arquitectura y entrenamiento
 
-Theta-200M es un transformer de 200 millones de parámetros que actúa como autoencoder sobre pesos de redes neuronales: un encoder transforma el conjunto de pesos de una red en un latente compacto y diferenciable, y un decoder lo reconstruye en pesos funcionales. El checkpoint cuantizado cubre las 64 matrices lineales de transformer del encoder y del decoder; el resto de componentes (AdaLN, proyecciones de entrada/salida, capas del sampler y la tabla LAPE de preprocesado) se mantienen en precisión original.
+El modelo subyacente es Theta-200M, un transformer de 200M parámetros que codifica los pesos de una red neuronal en un espacio latente compacto y diferenciable, y los decodifica de vuelta a redes funcionales. El checkpoint mayor de la familia (Theta-3B) se entrenó con 50.000 modelos de pesos abiertos, seleccionados de más de 3,2 millones de modelos de Hugging Face; el objetivo de entrenamiento declarado es únicamente la reconstrucción de pesos.
 
-El modelo base se entrenó sobre 50.000 modelos open-weight seleccionados de más de 3,2 millones de repositorios de Hugging Face. La cuantización de Xylolabs aplica GPTQ en el espacio de pesos con empaquetado en tiles compatibles con Tensix (`bfloat8_b` y `bfloat4_b`), y publica métricas de paridad frente al checkpoint upstream medidas en CPU con PyTorch 2.15.0: PCC mínimo de 0,999966 y PCC medio de 0,999973 para bfp8 (rel-L2 medio 0,00728); PCC mínimo de 0,991989 y PCC medio de 0,993694 para bfp4 (rel-L2 medio 0,11205).
+Esta variante concreta no introduce entrenamiento nuevo: es una cuantización post-entrenamiento de las 64 matrices lineales del encoder y del decoder, empaquetadas en el formato de bloques BFP propio de los núcleos Tensix. Las capas de normalización adaptativa (AdaLN), las proyecciones de entrada/salida, las capas del sampler y la tabla LAPE se conservan en precisión original. El código de referencia (`tensix-bfp-gptq`) permite verificar y desempaquetar el formato, y el autor publica comparativas frente a cuantización por redondeo clásico (RTN) en su `BENCHMARKS.md`.
 
 ## Capacidades
 
-- Codificacion de pesos de redes neuronales en un latente compacto y diferenciable.
-- Decodificacion del latente de vuelta a pesos funcionales de la red original.
-- Reconstruccion de redes con precisión razonable: en el modelo base Theta-200M, top-1 medio de 37,9% tras reconstruccion y 44,6% tras 10 pasos de refinamiento (originales: 77,7%).
-- Optimizacion en espacio latente: 1,33× menos pasos que Adam sobre los pesos en el benchmark del modelo base.
-- Comparacion y agrupamiento de modelos por similitud en el espacio latente.
-- Exportacion tile-packed especifica para Tenstorrent Tensix en dos precisiones (bfp8 y bfp4).
-- No soporta generacion de texto, tool calling, agentes, vision ni capacidades multilingues: es un modelo de espacio de pesos, no un LLM.
+- Codificación y decodificación de pesos de redes neuronales en un espacio latente diferenciable.
+- Reconstrucción de redes CNN y ViT a partir de latentes; en el checkpoint base Theta-200M alcanza 37,9% de top-1 medio y 44,6% tras 10 pasos de refinamiento (originales: 77,7%).
+- Optimización latente: mejora la eficiencia de entrenamiento frente a Adam en el espacio de pesos (aceleración media de 1,33× en Theta-200M sobre un CNN CIFAR-10, un ViT diminuto y un MLP de Higgs ML).
+- Comparación y agrupamiento semántico de modelos en el espacio latente: modelos relacionados quedan próximos entre sí.
+- Exportación de pesos en dos niveles de precisión para hardware Tensix, con verificación de paridad reproducible.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión, audio ni multilingüismo: no es un modelo de lenguaje conversacional.
 
 ## Casos de uso
 
-- Compresion de checkpoints para despliegue en Tenstorrent: usar `bfp8-packed/` o `bfp4-packed/` para reducir el peso de un modelo de 200M a 0,27 GB o 0,17 GB respectivamente, manteniendo paridad de pesos verificada (PCC medio > 0,99) antes de cargarlo en Blackhole o Wormhole.
-- Investigacion en weight-space learning: emplear el encoder para mapear pesos de redes pequenas (ResNet-18, ViT-S, MLPs) a un latente y estudiar similitudes, interpolaciones o clustering entre arquitecturas.
-- Refinamiento de redes decodificadas: partir de un latente, decodificar pesos y aplicar unos pasos de refinamiento en el latente para recuperar precision (en el modelo base, ResNet-18 CIFAR-10 pasa de 79,0% a 80,6% tras 10 pasos).
-- Optimizacion de pesos en espacio latente: sustituir parte del entrenamiento clasico por optimizacion sobre el latente, con speedups reportados de 1,33× frente a Adam en el modelo base.
-- Pipeline de cuantizacion reproducible: usar `tensix-bfp-gptq` para verificar y desempaquetar los tiles (`python -m tensix_bfp.packed verify` y `unpack`) e integrarlo en un flujo de CI que valide paridad de pesos antes de publicar.
-- Evaluacion comparativa de formatos Tensix: medir el impacto de bfp8 frente a bfp4 en tareas downstream concretas (clasificacion de imagenes, perdida de next-token en GPT-2) usando el mismo modelo base como referencia.
+- Compresión de checkpoints para despliegue en hardware Tenstorrent: empaquetar las 64 matrices lineales en bfp8 reduce el peso a 0,27 GB con PCC medio de 0,999973, adecuado para almacenar y transferir modelos en aceleradores Wormhole o Blackhole.
+- Evaluación de cuantización agresiva: la variante bfp4 (~4,5 bits, 0,17 GB) permite medir el impacto de precisión reducida (PCC medio 0,993694, rel-L2 medio 0,11205) antes de comprometerse con un pipeline de despliegue.
+- Búsqueda y comparación de modelos: codificar pesos de checkpoints públicos en latentes y usar distancias en ese espacio para detectar duplicados, derivaciones o familias de modelos relacionados.
+- Optimización de inicialización de entrenamiento: partir de latentes decodificados o refinados en lugar de inicializaciones aleatorias, lo que en el checkpoint base reduce el número de pasos necesario frente a Adam.
+- Investigación en weight-space learning: reproducir el pipeline de codificación/decodificación sobre redes propias (ResNet, ViT, MLP) con un modelo de 200M ejecutable en CPU.
+- Integración en pipelines de CI para modelos cuantizados: el comando `tensix_bfp.packed verify` permite comprobar la integridad y la paridad numérica de los pesos empaquetados antes de publicar o desplegar una versión.
+- Análisis de reconstrucción y refinamiento: cuantificar cuánta precisión de tarea se recupera tras N pasos de refinamiento en latente, como ilustran las tablas por red de la model card.
 
 ## Benchmarks y rendimiento
 
-Paridad de pesos del checkpoint cuantizado frente al modelo base (medida en CPU, PyTorch 2.15.0, 64 matrices transformer):
+Paridad de pesos frente al checkpoint original `weightspacelabs/theta-200m` (`f7e7f518f777`), medida en CPU con PyTorch 2.15.0 sobre las 64 matrices empaquetadas del encoder y del decoder:
 
-| Carpeta | Tamano | Matrices empaquetadas | PCC minimo | PCC medio | rel-L2 medio |
+| Carpeta | Tamaño | Matrices empaquetadas | PCC mínimo | PCC medio | Rel-L2 medio |
 |---|---:|---:|---:|---:|---:|
 | `bfp8-packed/` | 0,27 GB | 64 | 0,999966 | 0,999973 | 0,00728 |
 | `bfp4-packed/` | 0,17 GB | 64 | 0,991989 | 0,993694 | 0,11205 |
 
-Rendimiento del modelo base Theta-200M (referencia, no del checkpoint cuantizado):
+Resultados del checkpoint base Theta (no de esta cuantización), según la model card:
 
-| Metrica | Theta-200M | Theta-1B | Theta-3B |
+| Modelo | Reconstrucción top-1 | Tras 10 pasos de refinamiento | Aceleración latente frente a Adam |
 |---|---:|---:|---:|
-| Top-1 medio tras reconstruccion | 37,9% | 47,7% | 55,0% |
-| Top-1 medio tras 10 pasos de refinamiento | 44,6% | 55,1% | 65,3% |
-| Speedup de optimizacion latente vs Adam | 1,33× | 1,23× | 1,46× |
+| Theta-200M | 37,9% | 44,6% | 1,33× |
+| Theta-1B | 47,7% | 55,1% | 1,23× |
+| Theta-3B | 55,0% | 65,3% | 1,46× |
 
-Por red (Theta-200M, reconstruccion → refinamiento): ResNet-18 CIFAR-10 79,0 → 80,6% (original 86,3%); ResNet-18 CIFAR-100 59,1 → 63,2% (original 69,6%); ViT-S CIFAR-10 39,2 → 60,9% (original 85,1%); ResNet-18 ImageNet 34,0 → 42,6% (original 69,7%); ResNet-50 ImageNet 16,2 → 19,9% (original 76,3%); GPT-2 LM1B next-token loss 7,69 → 6,28 (original 4,75). No se han publicado resultados de benchmarks de tareas downstream específicos para las versiones tile-packed más allá de la paridad de pesos.
+El autor referencia un desglose por subsistema y comparaciones RTN en `BENCHMARKS.md` y `quant_report.json` del repositorio; no se incluyen en la información disponible valores de latencia o throughput en hardware Tensix.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el checkpoint tile-packed (requiere runtime Tensix, no CUDA). El modelo base de 200M en fp16 ocupa aproximadamente 400 MB de pesos; en bfp8-packed el repo pesa 0,27 GB y en bfp4-packed 0,17 GB.
-- GPU recomendadas: no aplica para la version Tensix; el modelo base puede ejecutarse en cualquier GPU consumer con al menos 2-4 GB de VRAM efectiva.
-- Cabe en GPU consumer: el modelo base si (RTX 3060, RTX 4060 o superiores); las versiones tile-packed requieren hardware Tenstorrent Tensix (Blackhole, Wormhole) o desempaquetado previo a un formato estandar.
-- Opciones de despliegue: `tensix-bfp-gptq` para verificar y desempaquetar; el modelo base es compatible con PyTorch. No hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI (no es un LLM).
+- VRAM estimada para inferencia: no aplica en el sentido habitual; los pesos empaquetados ocupan 0,27 GB (bfp8) y 0,17 GB (bfp4), más la tabla LAPE sin cuantizar de `preprocessing/`. El repo completo ocupa 2,2 GB.
+- GPU recomendadas: el hardware objetivo es Tenstorrent Tensix (Wormhole, Blackhole), dado el layout tileado bfp8/bfp4. La verificación y el desempaquetado se han medido en CPU.
+- GPU de consumo: no se publican cifras de VRAM en CUDA para la ruta de ejecución Tensix; el tamaño del modelo (200M parámetros) lo sitúa holgadamente en el rango de GPUs de consumo si se usa el checkpoint base en precisión estándar, pero esta variante está pensada para hardware Tensix.
+- Opciones de despliegue: verificación y desempaquetado mediante `tensix-bfp-gptq` (`python -m tensix_bfp.packed verify` y `unpack`); descarga con `hf download` incluyendo `bfp8-packed/*` o `bfp4-packed/*` y `preprocessing/*`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (recon. top-1) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| `Xylolabs/theta-200m-Tenstorrent-Tensix` (bfp8) | 200M | No aplica | Paridad de pesos PCC 0,999973 | MIT | Hugging Face |
-| `Xylolabs/theta-200m-Tenstorrent-Tensix` (bfp4) | 200M | No aplica | Paridad de pesos PCC 0,993694 | MIT | Hugging Face |
-| `weightspacelabs/theta-200m` | 200M | No aplica | 37,9% / 44,6% (10 pasos) | MIT | Hugging Face |
-| `weightspacelabs/theta-1B` | 1B | No aplica | 47,7% / 55,1% | MIT | Hugging Face |
-| `weightspacelabs/theta-3B` | 3B | No aplica | 55,0% / 65,3% | MIT | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento (reconstrucción top-1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| theta-200m-Tenstorrent-Tensix (bfp8) | 200M | No disponible | No reportado a nivel de tarea; PCC de pesos 0,999973 | MIT | Hugging Face, 28 descargas |
+| Theta-200M (original) | 200M | No disponible | 37,9% → 44,6% tras refinamiento | MIT | Hugging Face |
+| Theta-1B | 1B | No disponible | 47,7% → 55,1% | MIT | Hugging Face |
+| Theta-3B | 3B | No disponible | 55,0% → 65,3% | MIT | Hugging Face |
+
+No hay modelos públicos comparables de cuantización nativa Tensix bfp8/bfp4 para autoencoders de espacio de pesos en la información disponible; la comparación más cercana es con los propios checkpoints de la familia Theta y con cuantización RTN recogida en `BENCHMARKS.md`.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes ni capacidades multilingues. Cualquier uso que asuma esas funciones es incorrecto.
-- La cuantizacion bfp4 introduce una perdida notable de fidelidad (rel-L2 medio 0,112 frente a 0,00728 en bfp8); para tareas sensibles a la precision de pesos, preferir bfp8.
-- Las metricas de reconstruccion del modelo base son bajas en redes de mayor escala (ResNet-50 ImageNet 16,2% → 19,9% en Theta-200M); no esperar reconstruccion fiel de modelos grandes con este tamano.
-- Requiere hardware Tenstorrent Tensix o desempaquetado previo con `tensix-bfp-gptq`; no es un checkpoint directamente consumible por runtimes CUDA estandar.
-- El proyecto es una iniciativa comunitaria independiente, no afiliada ni respaldada por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Licencia MIT heredada del modelo base; verificar el archivo NOTICE para la revision de origen y las modificaciones aplicadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria sobre estas exportaciones concretas.
+- No es un modelo de lenguaje: no debe usarse para generación de texto, razonamiento, código ni tareas conversacionales.
+- La cuantización bfp4 degrada considerablemente la fidelidad (rel-L2 medio 0,11205, PCC mínimo 0,991989) frente a bfp8 (rel-L2 medio 0,00728); elegir bfp8 si la fidelidad del espacio de pesos es crítica.
+- Los pesos del encoder y del decoder han perdido precisión respecto al checkpoint original, por lo que la reconstrucción de redes puede empeorar especialmente en arquitecturas sensibles como ViT-S en ImageNet (el propio Theta-200M reconstruye con 0,1% en ese caso).
+- La model card advierte de que la reconstrucción de redes puede ser imprecisa en arquitecturas o dominios alejados de los 50.000 modelos utilizados para entrenar Theta; las tasas de acierto son bajas en ImageNet para el checkpoint de 200M.
+- Licencia MIT, igual que el modelo base; no hay restricciones de uso comercial, pero se pide conservar avisos y `NOTICE` con la revisión fuente y las modificaciones.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a esa empresa.
+- El uso requiere la herramienta externa `tensix-bfp-gptq` y los pesos son dependientes del layout Tensix; no es un formato portable a otros backends sin desempaquetado.
+- El modelo base está fijado a una revisión concreta (`f7e7f518f777`); cambios en el repositorio upstream pueden romper la paridad de pesos.
+- La información disponible no detalla idiomas, longitud de contexto ni sesgos, por lo que no pueden evaluarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/theta-200m-Tenstorrent-Tensix
-- Modelo base: https://huggingface.co/weightspacelabs/theta-200m/tree/f7e7f518f777035b8cb0dedf835603145c3caedf
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Blog de Theta: https://weightspacelabs.ai/theta/?utm_source=huggingface&utm_medium=readme&utm_campaign=theta-release
-- Paper de Theta: https://arxiv.org/abs/2612.25075
-- Codigo de Theta: https://github.com/weightspacelabs/theta
-- Notebook de inicio rapido: https://github.com/weightspacelabs/theta/blob/main/notebooks/quickstart.ipynb
-- Checkpoints relacionados: https://huggingface.co/weightspacelabs/theta-200M, https://huggingface.co/weightspacelabs/theta-1B, https://huggingface.co/weightspacelabs/theta-3B
-- Referencias adicionales citadas en tags: arxiv:2406.09997, arxiv:2603.23408, arxiv:2510.02096, arxiv:2607.03551, arxiv:2409.04434, arxiv:2303.04143, arxiv:2603.10090
+- Modelo base: https://huggingface.co/weightspacelabs/theta-200m
+- Revisión concreta del modelo base: https://huggingface.co/weightspacelabs/theta-200m/tree/f7e7f518f777035b8cb0dedf835603145c3caedf
+- Herramienta tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Paper de la familia Theta: https://arxiv.org/abs/2612.25075
+- Blog de Theta: https://weightspacelabs.ai/theta/
+- Código de Theta: https://github.com/weightspacelabs/theta
+- Notebook de inicio rápido: https://github.com/weightspacelabs/theta/blob/main/notebooks/quickstart.ipynb
+- Checkpoints relacionados: https://huggingface.co/weightspacelabs/theta-1B | https://huggingface.co/weightspacelabs/theta-3B

@@ -2,85 +2,93 @@
 
 ## Resumen
 
-reco-fon es un modelo de reconocimiento automatico del habla (ASR) especializado en fon, una lengua del grupo gbe hablada principalmente en Benin y Nigeria. Lo desarrolla esacodeorg, una organizacion centrada en recursos linguisticos para lenguas africanas, y se distribuye bajo licencia CC-BY-SA-4.0 con acceso restringido en Hugging Face. El modelo parte de facebook/w2v-bert-2.0, un modelo preentrenado auto-supervisado de Meta, y lo afina para transcripcion de voz en fon.
+reco-fon es un modelo de reconocimiento automático de habla (ASR) para fon (fongbe), una lengua tonal de la familia gbe hablada principalmente en Benín, desarrollado por esacodeorg. El modelo parte de facebook/w2v-bert-2.0, un encoder de habla preentrenado con aprendizaje autosupervisado sobre más de 4,5 millones de horas de audio, y ha sido afinado con datos etiquetados en fon para la tarea de transcripción mediante una cabeza CTC.
 
-La relevancia del modelo reside en cubrir una lengua de bajos recursos practicamente ausente en los sistemas ASR comerciales. Al heredar la arquitectura W2V-BERT 2.0, aprovecha representaciones acusticas preentrenadas sobre miles de horas de audio multilingue y las adapta a un dominio linguistico especifico con un conjunto de datos supervisado mucho mas pequeno. El repositorio ocupa 4,9 GB, coherente con un modelo de aproximadamente 600 millones de parametros en precision fp32.
+La relevancia del modelo reside en que el fon es una lengua de bajos recursos: los sistemas ASR comerciales apenas lo cubren, y las herramientas existentes para lenguas africanas rara vez incluyen modelos dedicados con licencia abierta. reco-fon ofrece una base reutilizable para desarrolladores que necesiten transcripción de audio en fon, con un WER declarado del 16 % y un CER del 5,9 % sobre el split de test público del corpus J'aime Ma Langue Fon.
 
-La informacion publica disponible es limitada: no se detallan el volumen de datos de afinamiento, los resultados de evaluacion ni las condiciones exactas de acceso mas alla de que el modelo esta restringido (gated). Esta ficha refleja unicamente los datos verificables de la model card y de la informacion del repositorio.
+El repositorio ocupa 4,9 GB en formato safetensors, está pensado para la librería transformers y tiene acceso restringido (gated) en Hugging Face, por lo que requiere aceptar las condiciones del autor antes de descargarlo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | W2V-BERT 2.0 (transformer convolucional + atencion, preentrenamiento auto-supervisado) |
-| Parametros totales | no disponible (el repo de 4,9 GB sugiere ~600 M en fp32, dato no confirmado) |
+| Arquitectura | W2v-BERT 2.0 (encoder de habla autosupervisado) con cabeza CTC para ASR |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el encoder W2V-BERT 2.0 procesa ventanas de audio de ~30 s) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada dependiente del preprocesado) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | fon |
-| Licencia | CC-BY-SA-4.0 |
+| Idiomas soportados | fon (fongbe) |
+| Licencia | cc-by-sa-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en facebook/w2v-bert-2.0, un encoder que combina un front-end convolucional con capas de atencion tipo transformer y que se preentreno de forma auto-supervisada sobre audio sin etiquetar de gran escala (el preentrenamiento original de W2V-BERT 2.0 emplea cientos de miles de horas de audio multilingue). Sobre esa base, esacodeorg realiza un afinamiento supervisado para la tarea de reconocimiento del habla en fon, lo que implica anadir una cabeza de clasificacion CTC o seq2seq sobre las representaciones del encoder y ajustar los pesos con pares audio-transcripcion.
+El modelo se construye sobre facebook/w2v-bert-2.0, un encoder de habla que combina representaciones de características convolucionales con bloques transformer entrenados de forma autosupervisada sobre audio multilingüe a gran escala. Sobre ese backbone, esacodeorg ha realizado un fine-tuning supervisado para reconocimiento de habla en fon, empleando una cabeza de clasificación CTC (Connectionist Temporal Classification) que permite alinear secuencias de audio y transcripciones sin necesidad de segmentación fonética previa.
 
-No se especifican en la informacion disponible el numero de horas de audio de afinamiento, la composicion del corpus, ni si se aplicaron tecnicas de aumento de datos, regularizacion o decodificacion con modelo de lenguaje. Tampoco se documenta si hubo etapas de ajuste fino adicionales o validacion cruzada. La unica innovacion tecnica atribuible es la herencia del preentrenamiento auto-supervisado de W2V-BERT 2.0, que permite obtener un ASR funcional en una lengua de bajos recursos con una fraccion del audio etiquetado que requeriria un entrenamiento desde cero.
+No se dispone en la información proporcionada de detalles sobre el número exacto de horas de audio de entrenamiento supervisado, la composición del dataset, el uso de aumentación de datos, ni si se aplicaron técnicas de regularización específicas para lenguas tonales. Tampoco se indica si hubo alguna fase de decodificación con modelo de lenguaje externo (LM) en la evaluación; los resultados de benchmarks declarados por el autor corresponden a la evaluación con la cabeza CTC del propio modelo.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion audio a texto) en lengua fon.
-- Procesamiento de audio de entrada mediante el pipeline `automatic-speech-recognition` de Hugging Face Transformers.
-- Modelo mono-tarea y mono-idioma: no se documentan capacidades de traduccion, diarizacion ni identificacion de hablante.
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico.
-- No se documenta modo de razonamiento (thinking mode), vision ni audio generativo.
-- Capacidades multilingues: limitadas a fon segun la model card.
+- Transcripción automática de voz (speech-to-text) en fon.
+- Salida a nivel de caracteres o palabras mediante decodificación CTC, con soporte de puntuación y marcas diacríticas propias del fon (el CER de 5,9 % sugiere manejo razonable de caracteres especiales y tonos).
+- Procesamiento de audio en formato estándar compatible con los preprocesadores de transformers para modelos de habla.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión ni tool calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al fon; el backbone w2v-bert-2.0 subyacente tiene cobertura multilingüe, pero el afinamiento está orientado exclusivamente a fon.
 
 ## Casos de uso
 
-- Transcripcion de entrevistas y testimonios en fon: el modelo permite convertir grabaciones de campo en texto para investigacion linguistica y archivo, sustituyendo la transcripcion manual en una lengua con pocos transcriptores disponibles.
-- Subtitulado de contenido audiovisual en fon: util para radios comunitarias, television regional y creadores de contenido que emiten en esta lengua y necesitan subtitulos para accesibilidad.
-- Digitalizacion de archivos orales: bibliotecas y archivos sonoros pueden indexar colecciones de audio en fon generando transcripciones buscables.
-- Atencion ciudadana y servicios publicos en Benin y Nigeria: integracion en sistemas de informacion que atienden a poblacion hablante de fon, con transcripcion para registro o derivacion.
-- Investigacion en linguistica computacional: base para estudios de fonetica, morfologia y variacion dialectal del fon, y punto de partida para modelos de traduccion o sintesis de voz en la misma lengua.
-- Educacion y aprendizaje de lenguas: generacion de transcripciones de material didactico en fon para plataformas de aprendizaje.
-- Preservacion linguistica: contribucion a la documentacion de una lengua de bajos recursos con recursos digitales escasos.
+- Transcripción de audios de servicios públicos en Benín: el modelo puede convertir grabaciones de atención ciudadana en texto para su archivado o análisis posterior, dado que cubre la lengua fon con un error de carácter bajo (5,9 % CER).
+- Subtitulado y accesibilidad para contenidos en fon: permite generar subtítulos para vídeos educativos o divulgativos en fon, facilitando el acceso a población con baja alfabetización en francés.
+- Digitalización de patrimonio oral: transcripción de entrevistas, cuentos y tradiciones orales en fon para su conservación en corpus digitales.
+- Sistemas de voz interactivos (IVR) para zonas rurales: integrar el modelo en un pipeline de ASR + NLU ligero para atención telefónica en lengua local, aprovechando que el modelo es abierto y desplegable en infraestructura propia.
+- Investigación lingüística y sociolingüística: generación de transcripciones preliminares sobre grabaciones de campo para acelerar el etiquetado manual por lingüistas.
+- Evaluación de calidad de audio o monitorización de contenidos: transcripción automática de emisiones de radio comunitaria en fon para búsqueda y moderación.
+- Pipeline de datos para entrenar modelos de traducción fon-francés: el ASR sirve como primer paso para construir corpus paralelos a partir de audio con transcripción en francés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en la model card (no verificados de forma independiente):
+
+| Tarea | Dataset | Métrica | Valor |
+|---|---|---|---|
+| Automatic Speech Recognition | J'aime Ma Langue Fon (public test split) | WER | 16 |
+| Automatic Speech Recognition | J'aime Ma Langue Fon (public test split) | CER | 5,9 |
+
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; para un modelo de ~600 M de parametros, la inferencia en fp32 requiere del orden de 2,5-3 GB de VRAM, y en fp16 alrededor de 1,5 GB (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no especificadas. Por tamano, cabria en GPUs de consumo como RTX 3060, RTX 4060 o superiores; para lotes grandes o baja latencia, A100 o H100.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio, aunque no hay datos oficiales.
-- Opciones de despliegue: al ser un modelo Transformers con pesos safetensors, puede servirse con la pipeline de `transformers`, con Text Generation Inference no aplica (es ASR), y con servidores de inferencia compatibles como vLLM (soporte ASR limitado) o implementaciones propias. No se documenta soporte de llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no se dispone de cifras oficiales; el repositorio ocupa 4,9 GB en safetensors, por lo que la inferencia en fp32/fp16 requiere del orden de 5-10 GB de VRAM según el lote y la longitud del audio.
+- GPU recomendadas: no se indica ninguna en la información proporcionada. Por tamaño, cabría en GPUs de consumo con 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) para lotes grandes.
+- Opciones de despliegue: la librería indicada es transformers; no se mencionan compatibilidades con vLLM, TGI, llama.cpp u Ollama. Al ser un modelo de habla, llama.cpp y Ollama no son aplicables.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | Idioma | Licencia | Disponibilidad |
+| Modelo | Tarea | Idiomas | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| esacodeorg/reco-fon | no disponible (~600 M estimado) | ventana de ~30 s (heredada) | fon | CC-BY-SA-4.0 | gated en Hugging Face |
-| facebook/w2v-bert-2.0 | ~600 M | ventana de ~30 s | multilingue (preentrenado) | CC-BY-NC-4.0 | publico |
-| whisper-small | ~244 M | 30 s | multilingue (99 idiomas) | MIT | publico |
+| reco-fon (esacodeorg) | ASR | fon | cc-by-sa-4.0 | Gated en Hugging Face | WER 16 / CER 5,9 en JML-Fon |
+| facebook/w2v-bert-2.0 | Backbone de habla autosupervisado | Multilingüe | No disponible en la información | Público | Modelo base; no es un ASR afinado a un idioma concreto |
+| Otros modelos ASR para lenguas africanas | ASR | Diversas | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
-La comparacion con Whisper es relevante porque, aunque Whisper cubre muchas lenguas, el fon no figura entre sus idiomas soportados de forma explicita, lo que justifica un modelo especializado como reco-fon. Frente a su modelo base, reco-fon anade la tarea supervisada de transcripcion en fon pero pierde la cobertura multilingue. No se dispone de otros modelos ASR especificos de fon en la informacion proporcionada para una comparacion mas directa.
+No se dispone de comparativas verificadas con modelos ASR específicos de fon en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo; esto condiciona su uso en produccion y su redistribucion.
-- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y obliga a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- Cobertura limitada a fon: no transcribe otras lenguas ni variedades dialectales no representadas en el ajuste fino.
-- Sin datos de evaluacion publicados: no es posible estimar la tasa de error (WER/CER) ni comparar su calidad con alternativas.
-- Riesgo de alucinacion y errores de transcripcion: como todo modelo ASR, puede generar texto plausible pero incorrecto, especialmente con ruido de fondo, acentos no vistos o vocabulario tecnico.
-- Sesgos potenciales: el corpus de afinamiento no esta documentado, por lo que se desconocen sesgos de genero, edad, region o registro.
-- Sin garantias de robustez en produccion: la ausencia de documentacion sobre datos, validacion y limitaciones hace recomendable una evaluacion propia antes de desplegarlo.
-- Fecha de creacion futura (2026-12-01) en los metadatos: conviene verificar la vigencia y el estado del repositorio antes de integrarlo.
+- Restricción de licencia: cc-by-sa-4.0 exige atribución y compartir bajo la misma licencia las obras derivadas; es necesario revisar el cumplimiento antes de su integración en productos comerciales.
+- Acceso gated: el repositorio requiere aceptar las condiciones del autor en Hugging Face antes de la descarga, lo que puede complicar la automatización de pipelines.
+- Ámbito lingüístico estrecho: el modelo está afinado solo para fon; no debe esperarse buen rendimiento en otras lenguas gbe ni en mezclas de código.
+- Riesgo de alucinación: como todo modelo ASR, puede producir transcripciones plausibles pero incorrectas en segmentos con ruido, música o hablantes no nativos; no hay datos de evaluación en condiciones adversas.
+- Variabilidad dialectal: el fon tiene variantes dialectales; el rendimiento puede degradarse fuera de la distribución del corpus J'aime Ma Langue Fon.
+- Sesgos: no se documentan análisis de sesgo por género, edad o acento.
+- Producción: los resultados de WER/CER son declarados por el autor (verified: false) y proceden de un único split de test; se recomienda validación propia antes de usarlo en producción.
+- No hay información sobre el rendimiento en tiempo real ni sobre el preprocesado específico requerido (frecuencia de muestreo, normalización), más allá de lo estándar en transformers.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/esacodeorg/reco-fon
+- Hugging Face: https://huggingface.co/esacodeorg/reco-fon
 - Modelo base: https://huggingface.co/facebook/w2v-bert-2.0
-- Repositorio de la organizacion: https://huggingface.co/esacodeorg
+- Dataset de evaluación (J'aime Ma Langue Fon): no disponible en la información proporcionada
+- Paper de W2v-BERT 2.0: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada

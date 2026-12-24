@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Opus-MT-tstt-q8 es un paquete de modelos de traduccion automatica neuronal derivados de la familia OPUS-MT de Helsinki-NLP, convertidos a un formato propietario `.tstt` con cuantizacion int8 para su ejecucion en el navegador sobre CPU mediante WebAssembly. El repositorio agrupa 24 pares de idiomas (12 en direccion hacia el ingles y 12 en direccion inversa), cada uno en un archivo independiente de entre 72 y 93 MB. El autor, jiangzhuo9357, no esta afiliado ni respaldado por el grupo de investigacion de la Universidad de Helsinki.
+Opus-MT-tstt-q8 es un repositorio de redistribucion que empaqueta 34 modelos de traduccion automatica de la familia OPUS-MT (desarrollados por el Language Technology Research Group de la Universidad de Helsinki, conocida como Helsinki-NLP) en formato `.tstt` cuantizado a int8. Cada archivo corresponde a un par de idiomas concreto y esta pensado para ejecutar traduccion neuronal Marian directamente en el navegador sobre CPU mediante WebAssembly, usando el motor Marian de AhaOnAir.
 
-El problema que resuelve es la traduccion multilingue de baja latencia y sin dependencia de servidor: al ser modelos Marian compactos cuantizados a 8 bits y empaquetados para WebAssembly, pueden cargarse y ejecutarse localmente en el navegador del usuario, lo que elimina el coste de infraestructura y las implicaciones de privacidad de enviar texto a un servicio remoto. Los modelos base son los checkpoints originales de OPUS-MT, fijados a commits concretos y convertidos sin exportacion ni cuantizacion de terceros.
+El autor del repositorio, jiangzhuo9357, no es la organizacion originaria del modelo: el lote se genera a partir de los checkpoints oficiales de Helsinki-NLP fijados a commits especificos, sin exportacion ni cuantizacion de terceros. La familia original emplea arquitectura Marian (transformer encoder-decoder) para traduccion secuencia a secuencia, e incluye pares bidireccionales como arabe-ingles, aleman-ingles, griego-ingles, ingles-arabe, ingles-aleman, ingles-griego, ingles-espanol, ingles-frances, ingles-hindi, ingles-indonesio, ingles-italiano, ingles-japones, ingles-coreano, ingles-neerlandes, ingles-polaco, ingles-portugues, ingles-rumano, ingles-ruso, ingles-multiple (multilingue), ingles-vietnamita y ingles-chino, ademas de algunos pares inversos hacia el ingles.
 
-Es relevante porque ofrece una via practica de despliegue edge de traduccion neuronal para aplicaciones web, extensiones de navegador o entornos con conectividad limitada, aunque con las limitaciones de calidad propias de modelos Marian de ~77M de parametros y de la cuantizacion int8.
+El modelo es relevante porque facilita despliegue local de traduccion de bajo coste en entornos sin GPU: los archivos int8 reducen el peso del modelo a decenas de megabytes por par linguistico, lo que permite traducir en el cliente sin enviar texto a un servidor. El repositorio tiene un tamano total de 2,9 GB y no dispone de descargas ni de likes registrados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder Marian (familia OPUS-MT) |
-| Parametros totales | no disponible |
+| Arquitectura | Marian (transformer encoder-decoder) |
+| Parametros totales | no disponible (el repositorio contiene 34 pares linguisticos en formato int8; el archivo individual mas grande es `opus-mt-tc-big-en-ko.q8.tstt` con 215.787.125 bytes) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (q8), formato `.tstt` |
-| Idiomas soportados | 24 pares: ar, de, es, fr, hi, id, it, ja, ko, ru, th, vi, zh con el ingles en ambos sentidos |
-| Licencia | per-file (Apache-2.0 en la mayoria; CC BY 4.0 en en→de; otros segun `LICENSE.md`) |
-| Formato de pesos | `.tstt` (int8, para motor AhaOnAir con WebAssembly) |
+| Tipos de cuantizacion | int8 (`q8.tstt`) |
+| Idiomas soportados | arabe, aleman, griego, ingles, espanol, frances, hindi, indonesio, italiano, japones, coreano, neerlandes, polaco, portugues, rumano, ruso, vietnamita, chino, mas etiquetas multilingues del modelo `opus-mt-en-mul` |
+| Licencia | per-file; la mayoria de pares son Apache-2.0, algunos CC BY 4.0 (`en-de`, `en-ko`) |
+| Formato de pesos | `.tstt` (int8, empaquetado para motor WebAssembly) |
 
 ## Arquitectura y entrenamiento
 
-Cada archivo corresponde a un modelo Marian de traduccion neuronal, la arquitectura encoder-decoder de Transformer utilizada por OPUS-MT. No se trata de un modelo unico multitarea, sino de 24 checkpoints independientes, uno por par de idiomas, convertidos individualmente desde el checkpoint original de Helsinki-NLP en un commit fijado. La cuantizacion aplicada es int8, lo que reduce el tamano por archivo a aproximadamente 72-93 MB frente a los pesos originales en punto flotante.
+Los modelos subyacentes son Marian, una arquitectura transformer encoder-decoder especifica para traduccion automatica neuronal entrenada por Helsinki-NLP sobre corpus OPUS. El repositorio no aporta informacion detallada sobre numero de tokens de entrenamiento ni composicion del dataset: remite a las model cards originales de cada checkpoint de Helsinki-NLP para esos datos.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si los modelos base emplearon tecnicas de ajuste como RLHF o DPO. Para esos detalles, la model card remite a las fichas originales de cada modelo OPUS-MT. La innovacion tecnica destacable de este repositorio es el empaquetado en `.tstt` para ejecucion en navegador sobre CPU via WebAssembly con el motor AhaOnAir, no un cambio en la arquitectura ni en el entrenamiento.
+La innovacion tecnica del repositorio es el formato y el flujo de publicacion: la conversacion a int8 `.tstt` realizada a partir de checkpoints fijados por commit, orientada a inferencia en el navegador sobre CPU mediante WebAssembly. No se indica uso de RLHF, DPO, decodificacion especulativa ni attention lineal. El etiquetado `wasm` e `int8` indica el objetivo de ejecucion: traduccion en cliente sin GPU y con peso reducido por par linguistico.
 
 ## Capacidades
 
-- Traduccion automatica de texto entre 12 idiomas y el ingles, en ambos sentidos, mediante modelos dedicados por par.
-- Ejecucion local en el navegador sobre CPU mediante WebAssembly, sin servidor ni GPU.
-- Modelos compactos (~72-93 MB por par en int8), adecuados para carga bajo demanda.
-- Soporte de tokens de prefijo de idioma en algunos pares (por ejemplo `>>ara<<`, `>>vie<<`, `>>cmn_Hans<<`).
-- No dispone de generacion de texto libre, razonamiento, codigo, matematicas, vision ni audio.
-- No soporta tool calling, function calling ni comportamiento de agente.
-- Capacidad multilingue limitada a los 24 pares listados; no es un modelo multilingue general.
+- Traduccion texto a texto entre pares linguisticos concretos: ar↔en, de↔en, el↔en, en↔es, en↔fr, en↔hi, en↔id, en↔it, en↔ja (en→ja), en↔ko (en→ko), en↔nl, en→pl, en→pt, en↔roa, en↔ru, en↔vi, en↔zh y en↔mul (multilingue).
+- Ejecucion en navegador sobre CPU mediante WebAssembly con el motor Marian de AhaOnAir, sin necesidad de servidor ni GPU.
+- Carga por pares independientes: cada archivo `.tstt` es autonomo y puede descargarse solo el par necesario.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
+- No es un modelo multimodal: no procesa vision ni audio.
+- La capacidad es exclusivamente de traduccion; no se debe usar para generacion libre, resumen o preguntas y respuestas.
 
 ## Casos de uso
 
-- Traduccion en el navegador sin servidor: una aplicacion web puede cargar el archivo `.tstt` del par deseado y traducir texto localmente en el cliente, evitando enviar contenido a un backend y reduciendo costes de infraestructura.
-- Extensiones de navegador para lectura multilingue: traducir articulos o paginas en tiempo real en el dispositivo del usuario, con privacidad total al no salir el texto del equipo.
-- Atencion al cliente en entornos con conectividad limitada: desplegar traduccion basica en kioscos o terminales sin conexion estable, usando los pares es↔en, fr↔en o de↔en segun el publico.
-- Procesamiento de documentos confidenciales: traducir contratos, informes o notas clinicas en local para cumplir requisitos de residencia de datos, aceptando la calidad propia de un modelo Marian pequeno.
-- Traduccion de contenido generado por usuarios en foros o chats: normalizar mensajes en varios idiomas hacia el ingles para moderacion o analisis posterior, con latencia baja al ejecutarse en CPU.
-- Prototipado y demos educativas: ilustrar el funcionamiento de traduccion neuronal y cuantizacion int8 en un entorno WebAssembly sin infraestructura de GPU.
-- Traduccion offline en aplicaciones de escritorio basadas en web (Electron, Tauri): integrar el motor AhaOnAir para ofrecer traduccion sin red en herramientas internas.
+- Traduccion en cliente de formularios y correos en una aplicacion web: se carga el archivo `.tstt` del par necesario (por ejemplo `opus-mt-en-es.q8.tstt`, 83,8 MB) y se traduce localmente en el navegador, sin enviar el texto a un servidor.
+- Extension de navegador para lectura de paginas en idioma extranjero: la inferencia WASM sobre CPU permite traducir parrafos seleccionados sin GPU ni backend.
+- Procesamiento por lotes de documentos en un portatil sin GPU: los archivos int8 de alrededor de 80 MB por par caben en memoria y reducen el coste respecto al modelo original fp32.
+- Subtitulacion o chat en vivo en entornos aislados o con requisitos de privacidad: al no salir el texto del dispositivo, encaja en casos con datos sensibles.
+- Servicio de traduccion desplegado en un servidor pequeño: sustituye a modelos grandes para pares bien delimitados en aplicaciones con alta concurrencia y requisitos modestos de recursos.
+- Evaluacion comparativa de calidad entre pares linguisticos en investigacion: al ser checkpoints oficiales de Helsinki-NLP empaquetados a int8, permite estudiar el efecto de la cuantizacion en el navegador frente al modelo original.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el escenario previsto (ejecucion en CPU via WebAssembly); en GPU, cada modelo de ~77M de parametros en int8 ocuparia del orden de cientos de MB, pero no se proporcionan cifras oficiales.
-- GPU recomendadas: no disponible; el diseno apunta a CPU en navegador.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU moderna, aunque no es el caso de uso declarado.
-- Opciones de despliegue: motor AhaOnAir con WebAssembly (formato `.tstt`); para los checkpoints originales de OPUS-MT pueden usarse las herramientas habituales de Marian/Hugging Face, no documentadas en esta ficha.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no aplica en el modo previsto (CPU con WebAssembly), pero el archivo individual mas pequeno observed es de unos 58 MB (el↔en) y el mayor de unos 216 MB (en↔ko), mas el estado intermedio del motor Marian.
+- GPU recomendadas: no se requiere GPU; para uso con bibliotecas Python estandar de Marian se podria ejecutar en CPU y, si se quisiera acelerar, en cualquier GPU consumer moderna o profesional. No hay recomendacion oficial en la información disponible.
+- Cabe en cualquier equipo consumer: los archivos estan pensados para CPU y navegador; no hay datos de cuantizaciones alternativas distintas de int8.
+- Opciones de despliegue: motor Marian de AhaOnAir con WebAssembly (el uso previsto); para los checkpoints originales de Helsinki-NLP serian aplicables bibliotecas Marian Transformer, pero el repositorio solo documenta el formato `.tstt`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura / tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Opus-MT-tstt-q8 | no disponible (~77M por par, inferido del tamano de archivo) | no disponible | per-file (mayoria Apache-2.0) | Hugging Face, formato `.tstt` |
-| Helsinki-NLP/opus-mt-* (original) | ~77M por par | no disponible | Apache-2.0 / CC BY 4.0 segun par | Hugging Face, safetensors/PyTorch |
-| NLLB-200 distilled 600M | 600M | no disponible | CC BY-NC 4.0 (no comercial) | Hugging Face |
-| M2M-100 418M | 418M | no disponible | MIT | Hugging Face |
-
-La ventaja de Opus-MT-tstt-q8 frente a los originales es el formato int8 listo para WebAssembly; frente a NLLB o M2M-100, su tamano mucho menor y su licencia permisiva en la mayoria de pares, a cambio de menor calidad y cobertura idiomatica.
+| Opus-MT-tstt-q8 (este repo) | Marian, int8 `.tstt`, 34 pares | no disponible | per-file (Apache-2.0 y CC BY 4.0) | en Hugging Face, sin descargas registradas |
+| Helsinki-NLP/opus-mt-* (originales) | Marian, fp32 safetensors | segun cada par | Apache-2.0 o CC BY 4.0 | publicos en Hugging Face, usados como base |
+| NLLB-200 | transformer encoder-decoder, hasta 54B | 512 tokens | CC BY-NC 4.0 | publico en Hugging Face (no comercial) |
+| M2M-100 | transformer encoder-decoder, 418M y 1.2B | 1024 tokens | MIT | publico |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion int8 puede degradar la calidad de traduccion respecto a los checkpoints originales en punto flotante.
-- Modelos Marian de ~77M de parametros: calidad inferior a modelos neuronales grandes, especialmente en textos largos, dominios tecnicos o idiomas con morfologia compleja.
-- Cobertura limitada a 24 pares de idiomas; no traduce entre dos idiomas no ingleses sin pasar por el ingles.
-- La licencia es `per-file`: debe revisarse `LICENSE.md` y la licencia de cada par (Apache-2.0 en la mayoria, CC BY 4.0 en en→de) antes de uso comercial.
-- El proyecto no esta afiliado ni respaldado por Helsinki-NLP; la responsabilidad de la conversion recae en el autor del repositorio.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria ni evidencia publica de calidad.
-- Riesgo de alucinacion y errores de traduccion en contenido sensible; no apto para traduccion jurada o medica sin revision humana.
-- Dependencia del motor AhaOnAir y del formato `.tstt`, no estandar; la portabilidad a otras herramientas es limitada.
+- Es un repositorio redistribuido por un tercero: no cuenta con el aval de Helsinki-NLP ni de la Universidad de Helsinki.
+- El modelo subyacente se entreno sobre corpus OPUS, con los sesgos y limitaciones de cobertura de esos datos; no hay evaluacion detallada en este repositorio.
+- La cuantizacion a int8 puede degradar la calidad frente al checkpoint original; no se han publicado comparativas en la informacion disponible.
+- La licencia es per-file y varia segun el par: algunos son Apache-2.0 y otros CC BY 4.0 (por ejemplo, `en-de` y `en-ko`); revisar archivo por archivo antes de uso comercial.
+- No soporta contexto largo declarado ni textos fuera de los pares listados; el alcance es estrictamente traduccion.
+- No se debe usar para tareas distintas de traduccion, como agentes, codigo o generacion abierta.
+- La model card remite a la documentacion original de cada checkpoint para datos de entrenamiento, calidad y uso previsto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jiangzhuo9357/Opus-MT-tstt-q8
 - Proyecto OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
-- Modelo base de ejemplo (ar→en): https://huggingface.co/Helsinki-NLP/opus-mt-ar-en
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Checkpoints base en Hugging Face: https://huggingface.co/Helsinki-NLP
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

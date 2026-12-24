@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Snöggo-FlowQM es un paquete de investigación computacional publicado por arcscience (autores Danil Kotelnikov y Katerina Tatarinova) que implementa un protocolo multiescala de energías libres de unión para estudiar la resistencia a antihelmínticos benzimidazol-2-carbamato en nematodos veterinarios. No es un modelo de lenguaje: es un motor de dinámica molecular y cálculos de energía libre que combina simulaciones alquímicas esféricas con agua explícita (25 Å), calibración cuántica de la cavidad de unión (GFN2-xTB/ALPB, AIMNet2+ALPB y PySCF r²SCAN-D4/def2-SVP/ddCOSMO), equilibrios de protonación acoplados (Wyman–Tanford) y flujos normalizantes Möbius toroidales (`PocketFlow-TFEP`).
+Snöggo-FlowQM es un paquete de simulacion computacional y datos abiertos para el estudio de la resistencia a antihelminticos benzimidazol-2-carbamato en nematodos gastrointestinales de ganado y perros, centrado en mutaciones de los codones 134, 167, 198 y 200 de la beta-tubulina de tipo 1 del parasito (BEN-1). Lo desarrollan Danil Kotelnikov (Instituto de Investigacion Agraria, HSE; Instituto de Quimica Biomedica, Moscu) y Katerina Tatarinova (Instituto Frumkin de Quimica Fisica y Electroquimica, RAS). El repositorio no contiene pesos de una red neuronal generativa en el sentido habitual: aloja un motor de calculo de energias libres de union, pruebas formales en Lean 4, trayectorias de dinamica molecular, matrices MBAR y material de manuscrito.
 
-El repositorio incluye el motor completo, 33 teoremas de truncamiento termodinámico verificados en Lean 4.15.0, matrices MBAR, trayectorias TIP3P, figuras renderizadas con Blender y el manuscrito. Su relevancia radica en que resuelve mutaciones puntuales en los codones 134, 167, 198 y 200 de la β-tubulina BEN-1 que el docking estático comprime en un margen de 1,4 kcal/mol, logrando separar Q134H (+1,54), F167Y (+3,96), E198A (+21,43) y E198L (+21,19 kcal/mol) con un RMSE de 1,07 kcal/mol en 18 aristas relativas (r = 0,82).
+El metodo combina simulaciones alquimicas esfericas de agua explicita de 25 A, quantum bookending con GFN2-xTB/ALPB y AIMNet2+ALPB, acoplamiento de protonacion mediante Wyman-Tanford, flujos normalizadores de Mobius toroidales (PocketFlow-TFEP) y simulaciones QM/MM hibridas r2SCAN/def2-SVP con PySCF sobre el ensamblado intacto de seis cadenas T2R-TTL (PDB 7OGN, hasta 244.699 atomos). Es relevante porque resuelve numericamente diferencias de afinidad de 1 a 20 kcal/mol donde el docking rigido las comprime en un intervalo de 1,4 kcal/mol, y porque publica todo el pipeline con licencia AGPL-3.0.
 
-El tamaño del repositorio es de 0,2 GB, con 0 descargas y 0 likes en el momento de la consulta, y licencia AGPL-3.0.
+El repositorio ocupa 0,8 GB, se publico el 19 de diciembre de 2026 y se actualizo el 22 de diciembre de 2026. No es un modelo de lenguaje: no hay parametros, ventana de contexto ni capacidades de generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es una red neuronal generativa: motor de dinámica molecular alquímica esférica (HREX) con flujos normalizantes Möbius toroidales (`PocketFlow-TFEP`) y bookending cuántico (GFN2-xTB, AIMNet2, PySCF r²SCAN-D4) |
-| Parametros totales | No disponible (no es un modelo de parámetros) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | en |
-| Licencia | AGPL-3.0-only |
-| Formato de pesos | No disponible (repositorio de código, datos y trayectorias `.dcd`, matrices MBAR `.npz`, checkpoints JSON) |
+| Arquitectura | no disponible (no es una red neuronal generativa: pipeline de dinamica molecular alquimica, QM/MM y flujos normalizadores de Mobius toroidales PocketFlow-TFEP) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (documentacion y manuscrito) |
+| Licencia | agpl-3.0 |
+| Formato de pesos | no disponible (el repositorio contiene trayectorias, PDB, JSON, NPZ y codigo Python, no pesos de modelo) |
+
+Datos adicionales del repositorio: tamano 0,8 GB; pipeline de Hugging Face no disponible; 0 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El protocolo Snöggo-FlowQM se estructura en varias etapas acopladas: (1) simulaciones alquímicas esféricas con agua explícita TIP3P en un radio de 25 Å, que reducen el coste de evaluaciones de fuerza respecto a cajas periódicas donde más del 90 % se dedica al agua masiva; (2) bookending cuántico de la cavidad de unión mediante GFN2-xTB/ALPB y AIMNet2+ALPB en los extremos, calibrado con PySCF r²SCAN-D4/def2-SVP/ddCOSMO; (3) acoplamiento de equilibrios de protonación con el formalismo de Wyman–Tanford; (4) doble desacoplamiento de Boresch de 6 grados de libertad con acoplamiento de protonación en cinco etapas; y (5) flujos normalizantes Möbius toroidales para la estimación de energía libre (`PocketFlow-TFEP`).
+No aplica el concepto de entrenamiento con tokens: el sistema es un protocolo de calculo de energia libre absoluta de union (ABFE) de cinco etapas con doble desacoplamiento de Boresch de 6 grados de libertad, acoplado a protonacion, sobre ventanas esfericas de agua explicita TIP3P de 25 A con replica exchange (HREX). El motor (`rail/flowqm/`) incluye el ensamblado manual de cofactor y microestados para las seis cadenas intactas de T2R-TTL, QM/MM con embedding electrostatico PySCF a nivel r2SCAN/def2-SVP y HREX con PME periodico (`whole_assembly_qmmm_hrex.py`), el ejecutor esferico de replicas multiples (`run_fused_100ns_multirep.py`) y modulos de flujos normalizadores toroidales de Mobius PocketFlow-TFEP con pruebas unitarias.
 
-El trabajo se apoya en 360 ns de dinámica con disolvente explícito, 51 paquetes esféricos de Boresch ABFE, 204 piernas de replica-exchange y 18 trayectorias de 20,0 ns en TIP3P explícito. Los 33 teoremas de truncamiento termodinámico, contraejemplos y cotas de presupuesto fijo están verificados mecánicamente en Lean 4.15.0. No se trata de un modelo entrenado con datos de texto, sino de un protocolo físico con parámetros de campo de fuerza (AmberTools23 ff14SB, OpenFF Sage 2.1.0) y calibración cuántica.
+El apartado de demostracion formal (`rail/proofs/`) contiene 33 teoremas de truncacion termodinamica, contraejemplos y cotas con presupuesto fijo verificados en Lean 4.15.0. La produccion reportada en el resumen del autor incluye 1,44 microsegundos de dinamica esferica (42 x 20 ns y 6 x 100 ns) y simulaciones QM/MM sobre el ensamblado de 242.449 atomos, con calibracion de extremos por GFN2-xTB/ALPB y AIMNet2+ALPB.
 
 ## Capacidades
 
-- Cálculo de energías libres de unión absolutas (ABFE) con doble desacoplamiento de Boresch de 6 grados de libertad.
-- Simulaciones de dinámica molecular con disolvente explícito TIP3P en geometría esférica (25 Å) y cajas periódicas.
-- Replica-exchange hamiltoniano (HREX) con matrices MBAR y estimación de incertidumbres.
-- Bookending cuántico de la cavidad mediante GFN2-xTB/ALPB, AIMNet2+ALPB y PySCF r²SCAN-D4/def2-SVP/ddCOSMO.
-- Modelado de equilibrios de protonación acoplados con el formalismo de Wyman–Tanford (por ejemplo, His266 doblemente protonado con 98 % de ocupación frente a 18 % para HID266 neutro).
-- Flujos normalizantes Möbius toroidales (`PocketFlow-TFEP`) para estimación de energía libre.
-- Verificación formal de cotas de truncamiento termodinámico en Lean 4.15.0 (33 teoremas).
-- Renderizado estructural con Blender 5.2 Cycles y generación de figuras 2D con RDKit ACS-1996.
-- Orquestación mediante el plano de control Snöggo Studio con enrutador de modelos y despacho remoto a GPU en la nube.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades de agente.
+- Calculo de energias libres de union absolutas y relativas con doble desacoplamiento de Boresch y matrices MBAR, aplicables a series de mutantes de una misma proteina diana.
+- Simulacion alquimica en esferas de agua explicita de 25 A, disenada para reducir el coste de evaluar agua masiva (mas del 90% de las evaluaciones de fuerza en solvatacion periodica).
+- Quantum bookending con metodos semiempiricos (GFN2-xTB/ALPB) y de aprendizaje automatico (AIMNet2+ALPB) en los extremos de la ruta alquimica.
+- Modelado de acoplamiento de protonacion mediante Wyman-Tanford, con asignacion de microestados y estados de protonacion alternativos (por ejemplo His266+ frente a HID266).
+- Simulaciones QM/MM hibridas con embedding electrostatico sobre ensamblados proteicos grandes (hasta 244.699 atomos, seis cadenas).
+- Dinamica molecular con HREX y PME periodico, generacion de ensamblados multimodelo PDB (50 fotogramas), medoides y series temporales JSON.
+- Pruebas formales de propiedades termodinamicas en Lean 4.15.0.
+- Renderizado molecular de alta calidad (Blender Cycles con Molecular Nodes, salidas 1080p y 720p) y scripts de figuras 2D con RDKit.
+- No dispone de generacion de texto, razonamiento linguistico, codigo generico, vision, audio, tool calling ni capacidad de agentes.
 
 ## Casos de uso
 
-- Predicción de resistencia a benzimidazoles en nematodos veterinarios: el protocolo separa las mutaciones Q134H (+1,54 kcal/mol), F167Y (+3,96), E198A (+21,43) y E198L (+21,19) en la β-tubulina BEN-1, lo que permite priorizar alelos resistentes frente a susceptibles en estudios de campo.
-- Diseño y priorización de nuevos antihelmínticos: el cálculo de ABFE con doble desacoplamiento de Boresch permite estimar la afinidad de análogos de benzimidazol-2-carbamato antes de su síntesis, con un MAE de 0,84 kcal/mol en cuatro benchmarks de heterodímeros con carbonilo plano.
-- Validación de docking molecular: al comprimir el docking estático las diferencias entre alelos en 1,4 kcal/mol, Snöggo-FlowQM sirve como referencia para recalibrar pipelines de cribado virtual en dianas con mutaciones puntuales.
-- Estudio de mecanismos de protonación en cavidades enzimáticas: el acoplamiento Wyman–Tanford y el muestreo de microestados (por ejemplo, la red de puentes de hidrógeno Tyr200–Glu198⁻ con 69 % de ocupación condicionada) permite analizar cómo el pH modula la unión.
-- Análisis de trayectorias de dinámica molecular en producción: el repositorio incluye 18 trayectorias `.dcd` de 20,0 ns y matrices MBAR listas para reanálisis con PyMBAR 4.0, útil para grupos que quieran reproducir o extender el protocolo.
-- Formación y docencia en métodos de energía libre: los 33 teoremas en Lean 4.15.0 y las figuras vectoriales proporcionan material verificable para enseñar truncamiento termodinámico y doble desacoplamiento.
-- Auditoría de reproducibilidad: el ledger SHA-256 (`ledger.jsonl`) y los manifiestos de verificación permiten comprobar la integridad de los datos publicados en flujos de trabajo de ciencia abierta.
+- Prediccion de resistencia a bencimidazoles en parasitos veterinarios: el protocolo calcula penalizaciones de energia libre para Q134H, F167Y, E198A y E198L en BEN-1, permitiendo priorizar que alelos confieren resistencia clinicamente relevante en lugar de depender de docking rigido.
+- Diseno de nuevos antihelminticos frente a mutantes resistentes: la misma infraestructura sirve para comparar afinidades de analogos frente a tubulina silvestre y mutada, con el ciclo de replica exchange ya validado sobre 204 piernas.
+- Reproduccion y auditoria de resultados publicados: el repositorio incluye 51 puntos de control ABFE, matrices `u_kn` NPZ, resumenes termodinamicos y un registro SHA-256 (`ledger.jsonl`) que hacen verificable cada resultado del manuscrito.
+- Docencia y formacion en energias libres computacionales: la combinacion de trayectorias, matrices MBAR, figuras y demostraciones en Lean 4 permite ilustrar la cadena completa desde la simulacion hasta la cota formal.
+- Desarrollo de metodos: los modulos de flujos normalizadores PocketFlow-TFEP y los generadores de peliculas moleculares son reutilizables por grupos que quieran adaptar el pipeline a otras dianas o a otros conjuntos de mutantes.
+- Analisis estructural de sitios de union inducidos por mutacion: los ensamblados PDB y series temporales permiten estudiar fenomenos como la formacion de una puerta de 2,64 A entre Tyr200 y Glu198- en F200Y, con ocupaciones cuantificadas al 69% y al 97%.
+- Evaluacion de protocolos de QM/MM para farmacos veterinarios: los resultados de calibracion y las salidas de PySCF r2SCAN/def2-SVP sirven como banco de prueba para otros grupos que desarrollen metodos similares.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
+Resultados reportados en el resumen del repositorio:
+
+| Metrica | Resultado |
 |---|---|
-| BEN-1–mebendazol ABFE (51 paquetes esféricos) | −8,86 ± 1,98 kcal/mol (experimental: −8,03 kcal/mol) |
-| MAE en 4 benchmarks de heterodímeros con carbonilo plano | 0,84 kcal/mol |
-| RMSE en 18 aristas relativas | 1,07 kcal/mol (r = 0,82) |
+| ABFE BEN-1-mebendazol (51 paquetes) | -8,86 +/- 1,98 kcal/mol (valor experimental: -8,03 kcal/mol) |
+| Error medio en cuatro heterodimeros | 0,84 kcal/mol |
+| RMSE en 18 referencias | 1,07 kcal/mol |
+| Correlacion con 18 referencias | r = 0,82 |
 | Q134H | +1,54 kcal/mol |
 | F167Y | +3,96 kcal/mol |
 | E198A | +21,43 kcal/mol |
 | E198L | +21,19 kcal/mol |
-| Ocupación de His266⁺ doblemente protonado | 98 % (frente a 18 % para HID266 neutro) |
-| Puente de hidrógeno Tyr200–Glu198⁻ en F200Y vacío | 2,64 Å, 69 % condicionado |
+| F200Y (puerta Tyr200-Glu198-) | +2,05 kcal/mol |
+| Ocupacion de Leu194=O anclado por His266+ | 98% (frente a 18% con HID266) |
+| Cobertura de dinamica esferica | 1,44 microsegundos (42 x 20 ns + 6 x 100 ns) |
+| Piernas HREX evaluadas | 204 |
+
+No hay comparaciones directas con MMLU, HumanEval ni GSM8K porque el modelo no es de lenguaje. La unica linea base citada es el docking rigido, que comprime los alelos en un intervalo de 1,4 kcal/mol.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no es un modelo de inferencia neuronal); el coste es de cómputo de dinámica molecular y cálculos cuánticos.
-- GPU recomendadas: el repositorio menciona despacho remoto a GPU en la nube mediante Snöggo Studio, sin especificar modelos concretos. Para las etapas de AIMNet2+ALPB sobre PyTorch 2.4 se requiere GPU con soporte CUDA; no se detallan VRAM mínimas.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: ejecución local con OpenMM 8.2, AmberTools23, OpenFF Sage 2.1.0, PyMBAR 4.0, RDKit 2026.09, `xtb` 6.7, AIMNet2 sobre PyTorch 2.4, PySCF 2.6, Lean 4.15.0 y Blender 5.2.1 con Molecular Nodes; orquestación con Snöggo Studio (plano de control, enrutador de modelos y despachador de GPU en la nube).
-- Latencia y throughput estimados: no disponible.
+- El repositorio no declara requisitos de inferencia porque no contiene un modelo de pesos; el consumo depende de las simulaciones que se quieran ejecutar o analizar.
+- El analisis de los datos publicados (matrices MBAR, JSON, trayectorias y PDB) se puede hacer en una estacion de trabajo con suficiente RAM para cargar los `.npz` y el espacio en disco correspondiente a los 0,8 GB del repositorio; no se especifica un minimo.
+- Las simulaciones QM/MM sobre el ensamblado de 242.449 a 244.699 atomos con PySCF r2SCAN/def2-SVP requieren calculo de alto rendimiento; el autor indica que la produccion se cosecho en la nube, sin detallar el hardware.
+- Las simulaciones esfericas alquimicas de 20 y 100 ns con replica exchange tambien se ejecutaron en infraestructura de nube; no se publican tiempos por GPU ni throughput.
+- GPU recomendadas, encaje en GPU de consumo, soporte en vLLM, llama.cpp, Ollama o TGI, latencia y throughput: no disponibles, al no tratarse de un modelo de inferencia neuronal.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos o protocolos similares en la información disponible. El manuscrito referencia el docking estático (que comprime las diferencias entre alelos en 1,4 kcal/mol) y la dinámica molecular en caja periódica (que dedica más del 90 % de las evaluaciones de fuerza al agua masiva), pero no se proporcionan tablas comparativas con otros protocolos de energía libre como FEP estándar, TI o ABFE con Boresch convencional.
+No disponible: no se han encontrado en la informacion proporcionada modelos comparables de la misma categoria (protocolos abiertos de energia libre alquimica con bookending cuantico y pruebas formales en Lean sobre resistencia a antihelminticos). El unico referente mencionado es el docking rigido como linea base, sin parametros, contexto ni licencia asociados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos en la model card; el protocolo está calibrado para β-tubulina de nematodos y análogos de benzimidazol-2-carbamato, por lo que su transferibilidad a otras dianas no está validada.
-- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero los resultados dependen de la calidad de los parámetros de campo de fuerza (ff14SB, OpenFF Sage 2.1.0) y de la convergencia de las simulaciones.
-- Limitaciones de contexto o idioma: el repositorio está documentado únicamente en inglés (`en`).
-- Restricciones de licencia: AGPL-3.0-only. Cualquier uso derivado, incluido el despliegue en red, obliga a liberar el código fuente bajo la misma licencia; esto puede ser incompatible con pipelines propietarios en producción.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, con fecha de creación en 2026, lo que indica que no hay validación comunitaria independiente. Las dependencias cuánticas (`xtb`, PySCF, AIMNet2) y Lean 4.15.0 requieren un entorno reproducible complejo. El coste computacional (360 ns de dinámica explícita, 204 piernas de replica-exchange, 51 paquetes ABFE) es elevado y no se documentan tiempos de ejecución ni requisitos de GPU concretos.
-- Los resultados de benchmark provienen del propio manuscrito de los autores y no de una evaluación independiente.
+- No es un modelo generativo: no debe esperarse generacion de texto, razonamiento, codigo, vision ni uso como chatbot; cualquier evaluacion del tipo MMLU o HumanEval no aplica.
+- La informacion disponible proviene del propio autor y de su model card: los resultados de la tabla de benchmarks no tienen verificacion independiente en el material consultado.
+- El error reportado de -8,86 +/- 1,98 kcal/mol frente al valor experimental de -8,03 kcal/mol implica una incertidumbre de casi 2 kcal/mol, del mismo orden que algunas penalizaciones de resistencia evaluadas (Q134H, +1,54 kcal/mol), lo que exige cautela al discriminar mutantes cercanos al umbral de +1,8 kcal/mol.
+- La validez de la asignacion de microestados de protonacion depende del modelo de campo de fuerzas y de la parametrizacion; estados alternativos con ocupacion minoritaria, como HID266 con un 18%, pueden afectar al resultado.
+- El alcance declarado es la beta-tubulina BEN-1 de nematodos gastrointestinales y el mebendazol; la extrapolacion a otros farmacos, especies o dianas requiere recalibracion.
+- El repositorio solo contiene documentacion en ingles y esta orientado a un caso concreto de farmacologia veterinaria.
+- La licencia AGPL-3.0 impone obligaciones de copyleft sobre obras derivadas, incluida la distribucion del codigo y su disponibilidad en servicios de red; conviene revisarla antes de integrar el motor en productos o servicios propietarios.
+- No se especifican requisitos de hardware ni tiempos de ejecucion para reproducir las simulaciones de mayor coste, lo que dificulta planificar su reejecucion.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay una comunidad de uso o soporte documentada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/arcscience/Snoggo-FlowQM
-- RCSB Protein Data Bank (estructuras de referencia): 7OGN, 7ODN, 5CA1, 5EYP, 2LZM, 1BNI
-- OpenMM: https://openmm.org
-- PyMBAR: https://github.com/choderalab/pymbar
-- RDKit: https://www.rdkit.org
-- xtb: https://github.com/grimme-lab/xtb
-- AIMNet2: https://github.com/isayevlab/AIMNet2
-- PySCF: https://pyscf.org
-- Lean 4: https://lean-lang.org
-- Blender: https://www.blender.org
-- Molecular Nodes: https://github.com/BradyAJohnston/MolecularNodes
+- Repositorio en Hugging Face: https://huggingface.co/arcscience/Snoggo-FlowQM
+- Contacto del autor correspondiente: ddkotelnikov@edu.hse.ru (ORCID 0009-0003-5159-5796)
+- Articulo, Supporting Information, figuras, peliculas y archivos LaTeX/ACS: incluidos en los directorios `rail/manuscript/`, `rail/figs/` y `rail/results/` del propio repositorio
+- Codigo del motor, pruebas Lean 4 y libros de verificacion SHA-256: directorios `rail/flowqm/`, `rail/proofs/` y `ledger.jsonl` dentro del repositorio

@@ -1,67 +1,84 @@
 # NiceThoughtsRanch/TRELLIS.2-bf16
 
 ## Resumen
-TRELLIS.2 bf16 es un modelo de difusión de imagen a 3D (image-to-3D) distribuido en formato single-file bf16 para ComfyUI. Se trata de un espejo de preservación subido por el usuario NiceThoughtsRanch el 20 de diciembre de 2026, byte-idéntico al artefacto original, según la model card. El modelo procede del proyecto upstream microsoft/TRELLIS.2-4B y se publica bajo licencia MIT.
 
-El repositorio contiene únicamente el archivo `trellis_2_bf16.safetensors` (10.338.297.616 bytes, sha256 `bf8ebe29f2d73722ca8a17b7aa65ef07650eb26d04799ae600482058f96921b5`), que corresponde al VAE de forma y textura del pipeline. Los VAE de forma y textura complementarios se alojan en repositorios hermanos de la misma organización. No se trata de un modelo de lenguaje, sino de un componente de un pipeline generativo 3D.
+TRELLIS.2 es un modelo de generacion de mallas 3D a partir de imagenes (image-to-3D) desarrollado por Microsoft, distribuido aqui como un espejo de un solo archivo en precision bf16 para ComfyUI. El repositorio `NiceThoughtsRanch/TRELLIS.2-bf16` es una copia de preservacion subida el 20 de diciembre de 2026 desde el banco de artefactos del autor, identica byte a byte al archivo original del que procede.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card técnica detallada, benchmarks, datos de entrenamiento ni información de arquitectura más allá de la referencia al modelo upstream. Toda la información cuantitativa disponible se limita al tamaño del archivo, el hash y la licencia.
+Segun la model card, el modelo completa un flujo image-to-3D con dos VAE separados (uno de forma y otro de textura) que se alojan en repositorios hermanos de la misma organizacion. La informacion proporcionada no detalla la arquitectura interna, el numero de parametros exacto ni la longitud de contexto, aunque la licencia declarada apunta a la model card `microsoft/TRELLIS.2-4B`.
 
-## Especificaciones técnicas
+Es relevante ahora porque permite ejecutar la generacion 3D dentro del ecosistema ComfyUI con un unico archivo safetensors de 10,3 GB, sin depender de un pipeline de descarga gestionado, lo que facilita la preservacion y la reproducibilidad de los artefactos.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión imagen-a-3D (componente VAE de forma/textura del pipeline TRELLIS.2); detalles internos no disponibles |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible (no aplica, no es un modelo de lenguaje) |
-| Tipos de cuantización | bf16 (single-file); otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponible (no aplica) |
+| Arquitectura | Flujo image-to-3D con VAE de forma y VAE de textura (detalles internos no disponibles) |
+| Parametros totales | No disponible (la licencia referencia `microsoft/TRELLIS.2-4B`; cifra exacta no confirmada) |
+| Parametros activos | No aplica / no disponible |
+| Longitud de contexto | No aplica / no disponible |
+| Tipos de cuantizacion | bf16 (archivo unico); no se listan otras cuantizaciones |
+| Idiomas soportados | No disponible (modelo de imagen a 3D, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`trellis_2_bf16.safetensors`, 10,3 GB) |
+| Formato de pesos | safetensors (`trellis_2_bf16.safetensors`, 10.338.297.616 bytes) |
 
 ## Arquitectura y entrenamiento
-La model card describe el artefacto como "TRELLIS.2 image-to-3D diffusion model, single-file bf16 ComfyUI form", con VAE de forma y textura del mismo conjunto en repositorios hermanos. No se proporciona información sobre el número de parámetros, la arquitectura interna (tipo de backbone, mecanismo de atención, representación 3D utilizada), el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas más allá de la integración con ComfyUI en formato single-file.
 
-El único dato verificable de entrenamiento o procedencia es que el archivo es un espejo byte-idéntico de un artefacto bancarizado en un sistema de preservación ComfyUI del autor de la subida, con hash sha256 documentado. No hay evidencia en la información proporcionada sobre el proceso de entrenamiento del modelo upstream.
+Se trata de un modelo de flujo image-to-3D de Microsoft, empaquetado como un unico archivo bf16 para ComfyUI. La model card indica que la generacion se apoya en dos VAE del mismo conjunto, uno de forma y otro de textura, ubicados en repositorios hermanos de la organizacion `NiceThoughtsRanch`. No se proporciona informacion sobre el backbone concreto (transformer, modelo de difusion, red de campos, etc.), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
+
+La unica innovacion documentada es el formato de distribucion: un artefacto unico en safetensors de 10,3 GB, con hash sha256 `bf8ebe29f2d73722ca8a17b7aa65ef07650eb26d04799ae600482058f96921b5`, procedente de un banco de preservacion gobernado y clasificado como COMFYUI-REFERENCE. Este empaquetado reduce la friccion de despliegue en ComfyUI, pero no cambia la arquitectura del modelo original.
 
 ## Capacidades
-- Generación de mallas 3D a partir de imágenes (image-to-3D) mediante difusión, según la descripción del repositorio.
-- Generación de textura asociada al modelo 3D, a través del VAE de textura complementario (repositorio hermano).
-- Integración con ComfyUI en formato single-file bf16.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes, multilingüismo ni modos especiales como thinking o audio.
+
+- Generacion de geometria 3D (malla) a partir de una imagen de entrada.
+- Generacion de textura asociada a la malla mediante el VAE de textura del conjunto.
+- Integracion directa en flujos de ComfyUI como nodo de modelo de difusion.
+- Procesamiento de imagen a 3D en un solo paso de inferencia segun el flujo documentado.
+- No se documentan capacidades de texto, codigo, matematicas, tool calling, agentes, vision general ni audio.
+- Capacidades multilingues: no aplican / no disponibles (modelo no linguistico).
 
 ## Casos de uso
-- Reconstrucción 3D a partir de una sola imagen en flujos de trabajo ComfyUI: el modelo se cargaría como nodo de difusión dentro de un grafo que recibe una imagen de entrada y produce una malla 3D, aprovechando el formato single-file bf16 para carga directa.
-- Prototipado rápido de assets 3D para videojuegos o realidad aumentada: a partir de fotografías de producto o conceptos 2D se obtendrían mallas texturizadas preliminares que después se refinarían en herramientas de modelado.
-- Generación de catálogos 3D para comercio electrónico: convertir imágenes de producto en representaciones 3D navegables para vistas interactivas, usando el pipeline TRELLIS.2 completo (este VAE más los VAE hermanos).
-- Preservación y reproducción de pipelines generativos: al ser un espejo con hash verificado, el repositorio sirve para restaurar un grafo ComfyUI concreto en entornos de investigación que requieran reproducibilidad byte a byte.
-- Investigación en difusión 3D: como componente bf16 de referencia para experimentos que comparen variantes de VAE de forma y textura dentro de TRELLIS.2.
-- Integración en pipelines de diseño asistido: generar borradores 3D de piezas o esculturas a partir de bocetos 2D antes de un modelado manual más preciso.
+
+- Prototipado de assets 3D en ComfyUI: cargar el archivo safetensors como modelo de difusion y generar mallas texturizadas a partir de imagenes de referencia para iterar rapidamente sobre conceptos.
+- Preservacion de artefactos de IA: mantener una copia verificable por hash de un modelo image-to-3D con licencia MIT, util para archivos y auditorias de reproducibilidad.
+- Generacion de modelos para videojuegos y prototipos: crear props y objetos texturizados a partir de fotos o bocetos para validacion temprana de pipelines de arte.
+- Diseno de producto y visualizacion: convertir imagenes de producto en mallas 3D para renders o inspeccion de forma antes de pasar a CAD.
+- Investigacion en generacion 3D: usar el modelo bf16 como referencia para comparar metricas de reconstruccion de forma y textura frente a otros generadores image-to-3D.
+- Automatizacion de flujos creativos: encadenar en ComfyUI la generacion de imagenes (otro modelo) con TRELLIS.2 para producir assets 3D sin intervencion manual.
+- Educacion y demostraciones: ejecutar el modelo en entornos locales con GPU de gama alta para mostrar el flujo completo imagen a malla en una sola herramienta.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el archivo de pesos ocupa 10,3 GB en bf16, por lo que se requiere al menos esa cantidad de memoria más el overhead del pipeline de difusión (no cuantificado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del checkpoint (10,3 GB) sugiere que no cabe en GPUs con menos de 12 GB de VRAM sin técnicas de offload, pero no hay confirmación en la documentación.
-- Opciones de despliegue: ComfyUI (formato nativo del artefacto). No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión 3D).
-- Latencia y throughput: no disponible.
+
+- Peso del archivo: 10,3 GB en bf16; la VRAM en inferencia debe ser igual o superior al peso del archivo mas las activaciones y los VAE de forma y textura, que no se han documentado.
+- Se recomienda una GPU con al menos 16 GB de VRAM por los 10,3 GB del bf16 mas el overhead de los VAE; la cifra exacta no esta disponible.
+- Cabe en consumer GPU de gama alta (RTX 4080 / 4090 con 16-24 GB) si se dispone de memoria suficiente; no cabe en GPUs de 8-12 GB sin cuantizacion adicional, que no se ha publicado.
+- Opciones de despliegue: ComfyUI (formato documentado), con posible uso en vLLM o llama.cpp no aplicable al ser un modelo 3D; TGI no esta soportado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. La información proporcionada no incluye datos de modelos comparables ni métricas que permitan establecer una comparación cuantitativa con alternativas de image-to-3D como Trellis original, TripoSR, InstantMesh u otros.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TRELLIS.2-bf16 (este repo) | No disponible (referencia a TRELLIS.2-4B) | No aplica | No disponible | MIT | Hugging Face (espejo) |
+| TRELLIS.2 original de Microsoft | No disponible | No aplica | No disponible | MIT | Referencia en model card |
+| Alternativas image-to-3D | No disponible | No aplica | No disponible | No disponible | No disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones verificadas de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no puede completarse.
 
 ## Limitaciones y advertencias
-- La model card no documenta sesgos, tasas de alucinación ni limitaciones conocidas del modelo.
-- No hay información sobre el rendimiento real del modelo ni sobre su calidad de reconstrucción 3D.
-- El repositorio es un espejo de preservación subido por un tercero (NiceThoughtsRanch), no el repositorio oficial; la procedencia upstream se cita como microsoft/TRELLIS.2-4B, pero no se verifica en la información disponible.
-- El artefacto es solo un componente (VAE de forma/textura) del pipeline; requiere los repositorios hermanos para funcionar de extremo a extremo.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda verificar la licencia del modelo upstream microsoft/TRELLIS.2-4B antes de producción.
-- No se especifican idiomas ni contexto porque no aplica a un modelo de difusión 3D.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+
+- La model card documenta que es un espejo de preservacion, no una publicacion oficial de Microsoft; el soporte y las actualizaciones no estan garantizados.
+- No se detallan sesgos, composicion del dataset ni riesgos de alucinacion del modelo.
+- El archivo depende de los VAE de forma y textura de repositorios hermanos; un uso incorrecto o la falta de esos archivos puede provocar fallos en la generacion.
+- La licencia MIT permite uso comercial, pero conviene verificar los terminos del modelo original `microsoft/TRELLIS.2-4B` por si hubiera condiciones adicionales no reflejadas en este espejo.
+- Las cifras de parametros y requisitos de memoria no estan confirmadas en la informacion disponible.
+- Las etiquetas de razonamiento no aplican a este modelo.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/NiceThoughtsRanch/TRELLIS.2-bf16
-- Modelo upstream citado en la model card: microsoft/TRELLIS.2-4B (no se proporciona URL directa en la información disponible)
-- Repositorios hermanos con los VAE de forma y textura: no se proporcionan URLs en la información disponible
+
+- [Repositorio en Hugging Face](https://huggingface.co/NiceThoughtsRanch/TRELLIS.2-bf16)
+- [Modelo original referenciado: microsoft/TRELLIS.2-4B](https://huggingface.co/microsoft/TRELLIS.2-4B) (referencia en la model card)
+- No se han encontrado otros enlaces relevantes en la busqueda web.

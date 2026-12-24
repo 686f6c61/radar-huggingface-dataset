@@ -2,87 +2,96 @@
 
 ## Resumen
 
-SCNet ONNX for Ossia es un export en formato ONNX del modelo SCNet (Tong et al., ICASSP 2024, arXiv:2401.13276), un sistema de separacion de fuentes musicales (music source separation) que divide una mezcla estereo en cuatro pistas: bateria, bajo, otros instrumentos y voz. El modelo original lo desarrollan los autores de SCNet; este repositorio, mantenido por `ossia-music`, redistribuye el artefacto `scnet.int8.onnx` verificado byte a byte procedente de `audiojs/scnet`, exportado desde el checkpoint MUSDB18-HQ del autor.
+SCNet ONNX (Ossia) es una exportación independiente a ONNX en precisión FP32 (opset 17) del modelo SCNet (Sparse Compression Network for Music Source Separation, arXiv:2401.13276), preparada por el usuario ossia-music para inferencia local en CPU dentro de la aplicación Ossia. El modelo parte del checkpoint oficial de PyTorch entrenado sobre MUSDB18-HQ (`scnet_checkpoint_musdb18.ckpt`), distribuido a través de ZFTurbo/Music-Source-Separation-Training. La exportación mantiene paridad numérica con el modelo PyTorch original y expone un contrato de grafo fijo y sencillo de integrar.
 
-Es relevante porque ofrece una inferencia local, compacta y con licencia MIT (12.900.277 bytes en int8/float16) ejecutable con ONNX Runtime en CPU, lo que facilita integrar separacion de stems en aplicaciones de escritorio o pipelines sin GPU. El modelo trabaja sobre espectrogramas STFT de 44,1 kHz en estereo, con fragmentos de 11 segundos y solapamiento gestionado por el host.
+La relevancia de esta ficha radica en que ofrece separación de fuentes musicales (batería, bajo, otros y voz) en un único fichero ONNX de 42,8 MB, sin dependencias de PyTorch en tiempo de ejecución, con tiempos de inferencia en CPU del orden de 2 a 3 segundos para segmentos de 11 segundos a 44,1 kHz estéreo. La arquitectura subyacente es una red de compresión dispersa (SCNet) con separación en el dominio de la frecuencia, entregando directamente los espectrogramas complejos de las cuatro pistas.
+
+Al tratarse de un artefacto de exportación más que de un modelo nuevo, la ficha se centra en el contrato de entrada/salida, la validación numérica frente al modelo original y las implicaciones prácticas de despliegue. La licencia MIT del código y de los pesos facilita su uso comercial, siempre que se respete la atribución correspondiente al proyecto upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SCNet (red de separacion de fuentes sobre STFT; detalles internos no disponibles en la informacion proporcionada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesa segmentos de audio de 11 s (485.100 muestras a 44,1 kHz, con zero-padding a 486.400) |
-| Tipos de cuantizacion | int8 (77 de 82 tensores) y float16 (5 capas finales del decoder); nodos `Cast`/`Mul` constantes plegados a float32 al cargar la sesion |
+| Arquitectura | SCNet (Sparse Compression Network for Music Source Separation), red en dominio STFT con compresión dispersa |
+| Parametros totales | no disponible (peso del fichero `scnet.onnx`: 42.826.832 bytes en FP32) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica; segmento de audio de 11 s a 44,1 kHz estéreo (485.100 muestras, rellenado a 486.400 = 475 × 1024) por invocación |
+| Tipos de cuantizacion | no disponible (exportación en FP32; el autor no publica variantes INT8/FP16) |
 | Idiomas soportados | no disponible (modelo de audio, no de texto) |
-| Licencia | MIT (codigo y pesos confirmados por los autores de SCNet) |
-| Formato de pesos | ONNX (`scnet.int8.onnx`) |
-| Entrada | `mix_spec` `[1, 4, 2049, 476]` (STFT centrada con reflect-padding, `n_fft=4096`, `hop=1024`, ventana rectangular, escala `1/sqrt(4096)`, canales `[L_re, L_im, R_re, R_im]`) |
-| Salida | `stems_spec` `[1, 16, 2049, 476]` para `[drums, bass, other, vocals]` (4 canales por stem) |
-| Tamano del artefacto | 12.900.277 bytes (SHA-256 `98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845`) |
-| Batch size | 1 |
+| Licencia | MIT |
+| Formato de pesos | ONNX (opset 17); fichero único `scnet.onnx` |
 
 ## Arquitectura y entrenamiento
 
-SCNet es un modelo de separacion de fuentes musicales publicado en ICASSP 2024 (Tong et al., arXiv:2401.13276). Opera en el dominio espectral: recibe la STFT estereo de la mezcla y produce las STFT de los cuatro stems, que el host reconvierte a audio mediante iSTFT y overlap-add. El export ONNX mantiene 77 de los 82 tensores en int8 y las 5 capas finales del decoder en float16, con nodos de conversion plegados a float32 en la carga de sesion por ONNX Runtime.
+SCNet es una red neuronal diseñada específicamente para la separación de fuentes musicales en el dominio tiempo-frecuencia. El grafo ONNX recibe el espectrograma STFT de la mezcla estéreo con forma `[1, 4, 2049, 476]` (canales `[L_re, L_im, R_re, R_im]`, `n_fft=4096`, `hop=1024`, ventana rectangular de unos, escalado por `1/sqrt(4096)` y relleno reflectante centrado) y devuelve un tensor `[1, 16, 2049, 476]` correspondiente a los espectrogramas complejos de las cuatro pistas (`drums`, `bass`, `other`, `vocals`). La exportación no altera la arquitectura interna del modelo; simplemente fija la topología en un grafo ONNX estático.
 
-El checkpoint original (`scnet_checkpoint_musdb18.ckpt`) fue entrenado sobre MUSDB18-HQ y se distribuye a traves de `ZFTurbo/Music-Source-Separation-Training` v1.0.6. No se dispone en la informacion proporcionada de detalles sobre numero de tokens, composicion exacta del dataset, funciones de perdida ni si hubo etapas de refinamiento adicionales.
+El entrenamiento original se realizó sobre el conjunto MUSDB18-HQ, según indica el checkpoint de procedencia (`scnet_checkpoint_musdb18.ckpt` con SHA-256 `1bc0d1abb20bfdf966dcd07637bafd03e4bc13653d09ef18bc9b3e342eafe2aa`). No se dispone en la información proporcionada de detalles sobre número de tokens, composición exacta del dataset, uso de RLHF/DPO (no aplica a un modelo de audio) ni innovaciones adicionales de entrenamiento más allá de las descritas en el paper arXiv:2401.13276.
 
 ## Capacidades
 
-- Separacion de fuentes musicales en cuatro stems: `drums`, `bass`, `other` y `vocals`.
-- Procesamiento de audio estereo a 44,1 kHz; el host debe encargarse del remuestreo, la normalizacion de la grabacion completa, el troceado en segmentos de 11 s con hop del 25 % y fades lineales del 10 %, y el overlap-add.
-- Inferencia local en CPU mediante ONNX Runtime (verificado con un test nativo en Rust: `cargo test -p ossia-models --features local-audio --test scnet_native -- --ignored`).
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni capacidades multilingues: es exclusivamente un modelo audio-a-audio.
+- Separación de audio musical en cuatro pistas: batería, bajo, otros instrumentos y voz.
+- Operación en dominio STFT con representación compleja de doble canal (estéreo).
+- Inferencia en CPU sin dependencias de PyTorch en tiempo de ejecución (solo runtime ONNX).
+- Procesamiento por segmentos de 11 segundos con solapamiento y reflexión de bordes; los scripts del autor validan 14 trozos solapados sobre una grabación de 30 segundos.
+- No soporta generación de texto, razonamiento ni tool calling (modelo puramente de audio a audio).
+- No dispone de modo thinking, visión ni capacidades multilingües.
 
 ## Casos de uso
 
-- Karaoke y eliminacion de voz: separar el stem `vocals` del resto permite generar pistas instrumentales para karaoke o practicas musicales, con la ventaja de ejecutarse en local en CPU sin depender de servicios en la nube.
-- Remezcla y produccion musical: obtener stems de bateria, bajo y otros instrumentos de una mezcla final permite reequilibrar niveles, aplicar procesado por pista o crear versiones alternativas de una grabacion.
-- Transcripcion y analisis musical: aislar `drums`, `bass` o `vocals` antes de alimentar un transcriptor (MIDI, letras o acordes) reduce el ruido de fondo y mejora la precision del analisis posterior, tal como sugiere la propia model card al recomendar audicionar los stems antes de transcribir.
-- Aplicaciones de escritorio con privacidad: al ser un ONNX compacto de unos 12,9 MB ejecutable con ONNX Runtime en CPU, encaja en herramientas locales donde el audio del usuario no debe salir del dispositivo.
-- Educacion musical y practica de instrumentos: separar la pista de bajo o bateria permite al estudiante practicar sobre una mezcla sin su instrumento, con procesado offline.
-- Pipelines de postproduccion y archivado: integrar la separacion como paso previo en flujos de restauracion, catalogacion o generacion de versiones alternativas de un catalogo musical, aprovechando la licencia MIT y el formato ONNX portable.
+- **Karaoke y extracción de voz para producción musical**: el modelo entrega la pista `vocals` aislada a partir de la mezcla estéreo en una sola pasada, con fidelidad de reconstrucción de 16 bits (SNR de 82,64 dB sobre pistas activas en la validación del autor), lo que permite alimentar cadenas posteriores de procesado vocal.
+- **Remezcla y edición por pistas en aplicaciones de escritorio**: al integrarse como ONNX, cualquier DAW o herramienta de audio (incluido el propio Ossia) puede ejecutar la separación localmente sin instalar PyTorch, con tiempos de 2 a 3 segundos por segmento de 11 segundos en CPU.
+- **Creación de bases para DJ y loops**: aislar la pista de batería (`drums`) y bajo (`bass`) permite construir loops y remixes sin necesidad de stems originales del estudio.
+- **Análisis musicológico y sistemas MIR**: la disponibilidad de stems limpios facilita tareas posteriores como detección de tempo, transcripción o análisis armónico, que mejoran cuando se aplican sobre fuentes separadas en lugar de la mezcla.
+- **Accesibilidad y audiodescripción**: extraer o atenuar la voz permite generar versiones instrumentales o vocales para distintos perfiles de oyentes.
+- **Pipelines de CI/CD para pruebas de audio**: el contrato ONNX fijo permite incluir pruebas deterministas de separación en suites automáticas, verificando que los cambios en el pipeline de audio no degradan la calidad de la separación (comparando frente a `validation.json`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (SDR/SIR/SAR sobre MUSDB18) en la información disponible. Sí se incluyen métricas de paridad numérica entre la exportación ONNX y el modelo PyTorch original:
+
+| Caso | Error máximo abs. | Error relativo | SNR total | Tiempo CPU (segmento 11 s) |
+| --- | ---: | ---: | ---: | ---: |
+| `silence` | 6,22e-7 | 7,97e-6 | 84,80 dB | 3,13 s (RTF 0,29) |
+| `noise` | 7,83e-7 | 2,08e-6 | 113,88 dB | 1,99 s (RTF 0,18) |
+| `stereo_tones` | 5,51e-7 | 9,83e-7 | 123,67 dB | 2,26 s (RTF 0,21) |
+
+Además, en la validación end-to-end con el worker de Rust sobre una grabación de 30,00 s a 44,1 kHz (14 segmentos solapados con reflexión en los bordes), todos los stems coinciden con PyTorch dentro de ≤ 1 LSB de PCM de 16 bits (99,96 %–99,98 % de muestras idénticas en int16 y 82,64 dB de SNR en pistas activas).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: no disponible de forma explicita; el artefacto pesa 12.900.277 bytes en disco, por lo que el consumo en memoria es reducido y apto para CPU.
-- GPU recomendadas: no disponible; la model card indica explicitamente el uso de ONNX Runtime con soporte de ejecucion en CPU.
-- Cabe en GPU consumer: no disponible como dato verificado; al ser un modelo de ~12,9 MB es previsible que quepa en cualquier GPU consumer, pero no se confirma en la informacion proporcionada.
-- Opciones de despliegue: ONNX Runtime (CPU verificado; otros backends no indicados). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles. El procesado se realiza por segmentos de 11 s con hop del 25 % y batch size 1, pero no se publican tiempos medidos.
+- **VRAM estimada para inferencia**: no aplica, el modelo está pensado para CPU; el fichero ONNX ocupa 42,8 MB en FP32.
+- **GPU recomendadas**: no disponibles en la documentación; el autor no publica perfiles de aceleración GPU (CUDA, DirectML, TensorRT).
+- **Compatibilidad con GPU consumer**: no se indica soporte probado en GPUs como RTX 4090; el objetivo declarado es la inferencia local en CPU.
+- **Opciones de despliegue**: runtime ONNX (onnxruntime) en CPU; el autor incluye scripts reproducibles en `scripts/` (`export.py`, `validate.py`) y un worker en Rust con paridad verificada.
+- **Latencia y throughput**: RTF de 0,18 a 0,29 en CPU para segmentos de 11 s, es decir, entre 2 y 3 segundos de cómputo para 11 s de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Stems | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SCNet ONNX (este repo) | Separacion de fuentes musicales | 4 (drums, bass, other, vocals) | ONNX int8/float16 | MIT | Hugging Face (`ossia-music/scnet-onnx`) |
-| SCNet original (`starrytong/SCNet`) | Separacion de fuentes musicales | 4 | Checkpoint PyTorch | MIT (confirmado por autores) | GitHub / checkpoint MUSDB18-HQ |
-| `audiojs/scnet` | Export ONNX de SCNet | 4 | ONNX | MIT | Hugging Face |
+| Modelo | Parametros | Contexto / segmento | Rendimiento | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| SCNet ONNX (Ossia) | no disponible (42,8 MB en FP32) | Segmento fijo de 11 s a 44,1 kHz estéreo | Paridad FP32 con PyTorch (SNR 82–124 dB) | MIT | Hugging Face (ossia-music/scnet-onnx) |
+| SCNet PyTorch (starrytong) | no disponible | Segmentos variables según el código oficial | Referencia original; validado sobre MUSDB18-HQ | MIT | GitHub y checkpoint MUSDB18-HQ |
+| Demucs (Meta) | no disponible en la información | Segmentos configurables | No disponible | MIT (según la información no confirmado) | No disponible en la información |
 
-No se dispone en la informacion proporcionada de comparativas con otros modelos de separacion (por ejemplo, Demucs u Open-Unmix), por lo que no se incluyen datos de rendimiento frente a ellos.
+No se dispone de datos suficientes para una comparación cuantitativa con Demucs, Open-Unmix u otros modelos de separación.
 
 ## Limitaciones y advertencias
 
-- Pueden aparecer artefactos de separacion o sangrado (bleed) entre stems en mezclas densas; la model card recomienda audicionar los stems separados antes de transcribir.
-- El modelo fue entrenado sobre MUSDB18-HQ; conviene revisar los terminos del dataset upstream para el uso previsto.
-- El host debe implementar correctamente el preprocesado y postprocesado (remuestreo a 44,1 kHz, normalizacion, troceado de 11 s con hop del 25 % y fades del 10 %, STFT/iSTFT centradas y overlap-add); errores en estos pasos degradan la calidad de la separacion.
-- Batch size fijo a 1 y entrada con forma concreta `[1, 4, 2049, 476]`; no admite lotes ni longitudes arbitrarias sin troceado previo.
-- No es un modelo de texto ni multimodal: no tiene capacidades de generacion, razonamiento, codigo ni tool calling.
-- La licencia MIT cubre codigo y pesos segun los autores de SCNet, pero el uso comercial debe verificar igualmente las condiciones del dataset de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un mirror reciente (creado el 2026-12-20) y su mantenimiento futuro no esta garantizado.
+- **Dependencia del checkpoint original**: la calidad final equivale a la del SCNet oficial entrenado sobre MUSDB18-HQ; no se introduce ningún reentrenamiento.
+- **Ventana fija de 11 s**: el grafo ONNX exige exactamente un segmento de 11 s a 44,1 kHz estéreo; para audios más largos hay que segmentar y recomponer con solapamiento y reflexión de bordes, como en el worker del autor.
+- **Salida en dominio espectral**: el modelo devuelve espectrogramas complejos (`stems_spec`), no audio; es necesario aplicar una iSTFT posterior con los mismos parámetros (`n_fft=4096`, `hop=1024`, ventana rectangular, escalado 1/√4096) para obtener las formas de onda.
+- **Sin cuantizaciones publicadas**: no hay variantes INT8/FP16 que reduzcan huella o mejoren latencia en GPU; solo FP32.
+- **Idiomas y etiquetas**: la model card no especifica listas de idiomas ni restricciones regionales; al ser un modelo de audio, la etiqueta de idiomas no aplica pero se mantiene como "no disponible".
+- **Riesgo de alucinación**: no aplica en el sentido de modelos de lenguaje, pero sí existe un riesgo de artefactos de separación (sangrado entre pistas, artefactos tonales) cuando las fuentes no encajan con las categorías de MUSDB18 (por ejemplo, instrumentos raros o mezclas monofónicas).
+- **Licencia**: MIT en código y pesos upstream, según confirma el repositorio `starrytong/SCNet#35`; se debe conservar atribución y avisos de copyright en redistribuciones.
+- **Uso comercial**: permitido bajo MIT, siempre que se cumplan las condiciones de la licencia; conviene verificar el uso comercial de MUSDB18-HQ por parte de terceros, aunque el dataset solo afectó al entrenamiento y no se redistribuye.
+- **Producción**: el repo tiene 0 descargas y 0 likes en el momento de la consulta y la última actualización es muy reciente (diciembre de 2026); validar la estabilidad del runtime ONNX en el entorno objetivo antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ossia-music/scnet-onnx
-- Modelo base en Hugging Face: https://huggingface.co/audiojs/scnet
-- Repositorio SCNet: https://github.com/starrytong/SCNet
-- Paper (arXiv): https://arxiv.org/abs/2401.13276
-- Discusion sobre licencia MIT: https://github.com/starrytong/SCNet/issues/35
-- Repositorio de entrenamiento: `ZFTurbo/Music-Source-Separation-Training` v1.0.6 (no se proporciona URL directa en la informacion disponible)
-- Notas de exportacion, hashes y atribucion: `scripts/README.md`, `SHA256SUMS`, `LICENSE` y `NOTICE` dentro del repositorio de Hugging Face
+- Repositorio upstream de SCNet: https://github.com/starrytong/SCNet
+- Comentario sobre licencia de pesos: https://github.com/starrytong/SCNet/issues/35
+- Paper arXiv del modelo: https://arxiv.org/abs/2401.13276
+- Distribución del checkpoint (ZFTurbo/Music-Source-Separation-Training, v1.0.6): https://github.com/ZFTurbo/Music-Source-Separation-Training
+- Aplicación Ossia: https://github.com/micooz/ossia

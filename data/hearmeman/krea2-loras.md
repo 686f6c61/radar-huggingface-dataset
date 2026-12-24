@@ -2,105 +2,104 @@
 
 ## Resumen
 
-`Hearmeman/krea2-loras` no es un modelo generativo completo, sino una colección de adaptadores LoRA para el modelo base de difusión de imágenes `krea/Krea-2-Raw`. El repositorio, mantenido por el usuario Hearmeman, agrupa más de una docena de LoRA de un solo concepto (escena, anatomía corporal y realismo) orientados a generación de imágenes para adultos en ComfyUI. El tamaño total del repositorio es de 3,1 GB y los ficheros individuales oscilan entre 114 MB y 469 MB en formato `safetensors`.
+`Hearmeman/krea2-loras` es un repositorio que agrupa un conjunto de adaptadores LoRA (Low-Rank Adaptation) para el modelo de generacion de imagen a partir de texto `krea/Krea-2-Raw`, publicados por el usuario Hearmeman (HearmemanAI). No es un modelo de lenguaje ni un modelo base: es una coleccion de adaptadores de bajo rango que se apilan sobre Krea 2 para especializar la generacion en conceptos concretos de caracter anatomico y escenas de contenido para adultos, con etiqueta `not-for-all-audiences`.
 
-La relevancia de esta ficha es limitada desde el punto de vista de investigación en IA: se trata de un espejo de pesos publicados en CivitAI, con el objetivo de permitir su descarga mediante URL directa sin cuenta. Los LoRA están diseñados para apilarse entre sí sobre el modelo base Krea-2, combinando un adaptador de escena, uno de cuerpo/anatomía y otro de realismo fotográfico. La licencia es la `krea-2-community-license` del modelo base, con etiquetado explícito `not-for-all-audiences` y `nsfw`.
+El repositorio funciona como espejo de las versiones publicadas en CivitAI, con el mismo checksum SHA-256 por archivo, de modo que los pesos puedan descargarse mediante una URL `resolve` sin necesidad de cuenta. Cada adaptador es de concepto unico y esta pensado para combinarse: un adaptador de escena, adaptadores de cuerpo y anatomia y un adaptador de realismo fotografico.
+
+Su relevancia es acotada y de nicho: interesa a quien ya trabaje con Krea 2 en ComfyUI y necesite control fino sobre atributos corporales y estetica de camara movil. El repo ocupa 3,3 GB, no tiene descargas registradas y cuenta con 3 likes en el momento de la consulta. La licencia es la `krea-2-community-license`, heredada del modelo base, y los idiomas soportados no estan disponibles porque el pipeline es text-to-image, no text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre modelo base de difusión de imágenes `krea/Krea-2-Raw`; arquitectura del base no disponible |
-| Parametros totales | No disponible (adaptadores LoRA de rango bajo; tamaño de fichero entre 114 MB y 469 MB por adaptador) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo base `krea/Krea-2-Raw`; arquitectura del base no disponible |
+| Parametros totales | No disponible (el repositorio contiene multiples adaptadores; el mayor archivo listado es de 469 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (text-to-image) |
-| Tipos de cuantizacion | No disponible; pesos distribuidos en `safetensors` a precisión nativa del adaptador |
-| Idiomas soportados | No disponible (prompts en inglés según los triggers documentados) |
-| Licencia | `krea-2-community-license` (etiqueta `license: other` en el repo) |
-| Formato de pesos | `safetensors` |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; la cuantizacion depende del modelo base y del runtime) |
+| Idiomas soportados | No disponible |
+| Licencia | `krea-2-community-license` (etiqueta `license: other`), heredada de `krea/Krea-2-Raw` |
+| Formato de pesos | safetensors (adaptadores LoRA individuales, tamano por archivo entre 114 MB y 469 MB) |
+| Pipeline | text-to-image |
+| Modelo base | `krea/Krea-2-Raw` |
+| Compatibilidad declarada | ComfyUI |
+| Tamano del repositorio | 3,3 GB |
+| Fecha de creacion / actualizacion | 2026-12-13 / 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-Los ficheros son adaptadores LoRA individuales entrenados sobre `krea/Krea-2-Raw`. Los nombres de fichero (`krea2_innie_r16_step704`, `HMBody_D_e10`, `SBBT_B_e46`, `SWWH_krea2_epoch32`, `SummerVibesHM_krea2_epoch8`) indican rangos bajos (r16 en al menos un caso) y checkpoints por epoch o por step, típicos de entrenamientos de ajuste fino ligero sobre un modelo de difusión. No se documenta el número de imágenes de entrenamiento, la composición del dataset, ni si hubo técnicas de regularización o captioning específicas.
+El repositorio no define una arquitectura propia: son adaptadores LoRA de bajo rango que se inyectan en las capas del modelo base `krea/Krea-2-Raw`. La nomenclatura de los archivos revela parte del esquema de entrenamiento: varios nombres incluyen el rango y el paso o epoca (`krea2_innie_r16_step704`, `HMCum_krea2_epoch30`, `HMBreasts_krea2_epoch12`, `SBBT_B_e46`, `SWWH_krea2_epoch32`, `PussyHM_krea2_epoch10`), lo que indica entrenamientos con rango 16 en al menos un caso y checkpoints por epoca o paso. No se documenta el numero de imagenes de entrenamiento, la composicion del dataset, la tasa de aprendizaje ni si hubo etapas de ajuste adicionales.
 
-Cada adaptador está pensado para un concepto único y para combinarse con otros: hay adaptadores de escena (acto sexual, eyaculación, contacto facial), de anatomía corporal (pechos, genitales, proporciones) y de realismo (estética de cámara de móvil). El model card documenta trigger words y fuerzas de aplicación recomendadas por adaptador (por ejemplo `HMBody` a 1,5–2,0; `SBBT` y `SWWH` a 0,9; `HMInnie` a 0,75). No se documenta innovación técnica alguna más allá del propio uso de LoRA.
+La innovacion practica del conjunto es su diseno compositivo: cada adaptador cubre un concepto aislado con una palabra de disparo (trigger) y una fuerza recomendada, y estan pensados para apilarse (escena + anatomia + realismo) sin reentrenar. Algunos incluyen versiones alternativas del mismo concepto (por ejemplo, SBBT V1 y V2, o HMBreasts V1 y V2.0) con fuerzas distintas, lo que permite comparar checkpoints. No se dispone de informacion sobre tecnica de entrenamiento, regularizacion, uso de captions automaticos ni metodos de evaluacion.
 
 ## Capacidades
 
-- Generación de imágenes fotorrealistas de contenido para adultos sobre el modelo base Krea-2.
-- Aplicación de conceptos individuales mediante LoRA apilables (escena + anatomía + realismo).
-- Control de intensidad del concepto mediante fuerza del adaptador (valores documentados entre 0,75 y 2,0).
-- Uso de trigger words para activar conceptos concretos (`HMNSFW`, `HMCum`, `HMCockFace`, `HMBody`, `SBBT`, `SWWH`, `Vagina`, `hm1girl`).
-- Integración con ComfyUI (etiqueta `comfyui` y workflows publicados por el autor).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües documentadas; no es un modelo de lenguaje.
+- Generacion de imagen a partir de texto sobre el modelo base Krea 2, especializada en conceptos concretos mediante LoRA.
+- Control de anatomia y complexion corporal: adaptadores para cuerpo femenino y masculino, pecho, cintura y cadera, y anatomia genital.
+- Control de escenas y actos explicitos mediante adaptadores especificos con palabra de disparo dedicada.
+- Estetica fotografica realista: el adaptador HM1Girl apunta a realismo de camara de movil, y la model card menciona un adaptador de realismo como tercera capa apilable.
+- Composicion de adaptadores: los LoRA se apilan entre si y con el modelo base, permitiendo combinaciones de escena, cuerpo y estilo.
+- Integracion con ComfyUI como runtime principal declarado, con soporte de fuerza (strength) por adaptador.
+- Palabras de disparo (trigger) documentadas por adaptador, con fuerzas recomendadas cuando el autor las indica.
+- No dispone de capacidades de texto, razonamiento, codigo, tool calling, agentes, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generación de imágenes para adultos en pipelines de ComfyUI: los LoRA se cargan como nodos de adaptador sobre el modelo base Krea-2 y se apilan según el resultado deseado, con fuerzas ajustadas por adaptador.
-- Control de estética fotográfica realista: el adaptador `SummerVibesHM_krea2_epoch8` (Realism Enhancer) se aplica para acercar la salida a fotografía de cámara de móvil, útil cuando se busca un acabado no ilustrado.
-- Ajuste de proporciones corporales en personajes: `SBBT` (small build, big tits) y `SWWH` (small waist, wide hips) permiten modificar la silueta del sujeto generado sin reentrenar el modelo base.
-- Reproducción de resultados de CivitAI: el repositorio mantiene el mismo SHA-256 que las versiones de CivitAI, de modo que un workflow validado en CivitAI puede replicarse descargando el fichero equivalente con una URL `resolve` sin cuenta.
-- Automatización de descargas en entornos de investigación: al exponerse como repositorio de Hugging Face, los pesos pueden obtenerse con `huggingface-cli` o `resolve` URL dentro de scripts de despliegue, sin autenticación en CivitAI.
-- Experimentación con apilado de LoRA: el conjunto permite estudiar cómo interactúan adaptadores de concepto distinto (escena, anatomía, realismo) al combinarse con distintas fuerzas, un caso práctico de composición de adaptadores en modelos de difusión.
-- Plantillas de despliegue en Runpod: el autor publica una plantilla de Runpod para Krea 2 / Qwen / Z Image que incluye un workflow de Krea 2 con upscale 4x, útil para montar un entorno de inferencia reproducible.
+- Generacion de imagenes para proyectos artisticos para adultos en ComfyUI: el usuario carga Krea 2 y apila los adaptadores de escena y anatomia con las fuerzas recomendadas (por ejemplo, 0.8 para SBBT V2, 1.0 para HMBreasts V2.0) para obtener un control reproducible del resultado.
+- Automatizacion de descargas en pipelines sin cuenta: al ser un espejo con URLs `resolve` directas y checksum SHA-256 coincidente con CivitAI, puede integrarse en scripts de aprovisionamiento de modelos o en infraestructura efimera (Runpod) que descarga pesos por linea de comandos.
+- Reproducibilidad de resultados de terceros: al fijar el archivo exacto y su fuerza, un equipo puede replicar una configuracion concreta publicada en CivitAI sin depender de la interfaz web.
+- Evaluacion comparativa de checkpoints: disponer de versiones V1 y V2 del mismo concepto permite medir diferencias de fidelidad o de deriva estetica manteniendo fijo el modelo base y el resto de la pila de adaptadores.
+- Personalizacion de estetica de camara movil en retratos: el adaptador HM1Girl, con trigger opcional `hm1girl`, sirve para sesgar la salida hacia una apariencia de fotografia amateur de telefono, util en proyectos de personajes consistentes.
+- Prototipado rapido en plantillas de despliegue: la model card enlaza una plantilla de Runpod todo-en-uno en la que se instala Krea 2 y se pega el enlace de descarga del LoRA en la pestana correspondiente, lo que reduce el tiempo de puesta en marcha a minutos.
+- Curaduria de conjuntos apilables: un equipo puede construir bibliotecas internas de adaptadores por concepto con su trigger y fuerza asociada, documentando combinaciones validadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model card no incluye métricas cuantitativas (FID, CLIP score, evaluaciones humanas) ni comparativas con otros adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas ni comparativas) para ningun adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Depende del modelo base `krea/Krea-2-Raw`, cuyas especificaciones no se detallan en este repositorio.
-- GPU recomendadas: no disponible. El autor publica una plantilla de Runpod, lo que sugiere despliegue en GPU cloud, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (etiqueta y workflows del autor); plantilla de Runpod del autor; el resto de backends (vLLM, llama.cpp, Ollama, TGI) no aplican a un modelo de difusión de imágenes.
-- Latencia y throughput estimados: no disponible.
-- Almacenamiento: el repositorio completo ocupa 3,1 GB; cada adaptador individual entre 114 MB y 469 MB, por lo que conviene descargar solo los ficheros necesarios.
+- VRAM para inferencia: depende integramente de `krea/Krea-2-Raw`, cuyas especificaciones no estan disponibles en la informacion proporcionada. Los adaptadores en si anaden una huella pequena: los archivos individuales van de 114 MB (HM1Girl-V1) a 469 MB (HMBreasts V2.0), y el repo completo ocupa 3,3 GB en disco.
+- GPU recomendadas: no disponible para el modelo base. La model card enlaza una plantilla de despliegue en Runpod, lo que sugiere ejecucion en GPU de centro de datos alquilada, pero no se detalla el modelo de GPU.
+- GPU de consumo: no disponible. No hay datos sobre si Krea 2 cabe en tarjetas de consumo como la RTX 4090.
+- Opciones de despliegue: ComfyUI es el runtime declarado y el unico documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un pipeline text-to-image de este tipo).
+- Servicios y plantillas: plantilla "ComfyUI All-in-One" de Runpod, guia escrita en CivitAI y video de configuracion de 5 minutos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones del modelo base en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A modo cualitativo:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Hearmeman/krea2-loras` | Coleccion de LoRA sobre Krea-2-Raw | No disponible (adaptadores de 114-469 MB) | No disponible | krea-2-community-license | Hugging Face y CivitAI |
+| `Hearmeman/minimax-h3-loras` | Coleccion de LoRA (otro modelo base) | No disponible | No disponible | No disponible | Hugging Face |
+| `krea/Krea-2-Raw` | Modelo base text-to-image | No disponible | No disponible | krea-2-community-license | Hugging Face |
+| LoRA de CivitAI para Krea 2 | Adaptadores individuales | No disponible | No disponible | Variable segun autor | CivitAI |
 
-| Aspecto | Hearmeman/krea2-loras | LoRA genéricos para SDXL / Flux | Adaptadores de concepto en CivitAI |
-|---|---|---|---|
-| Modelo base | `krea/Krea-2-Raw` | SDXL, Flux.1 | Variable |
-| Formato | `safetensors` | `safetensors` | `safetensors` |
-| Licencia | `krea-2-community-license` | Variable (CreativeML, Apache, etc.) | Variable |
-| Apilables | Sí (escena + anatomía + realismo) | Sí | Habitualmente sí |
-| Disponibilidad sin cuenta | Sí (espejo en Hugging Face) | Depende del repo | Requiere cuenta en CivitAI |
-| Benchmarks publicados | No | Variable | Rara vez |
+La comparativa directa con otras colecciones de LoRA de la misma categoria no es posible con los datos disponibles: no se dispone de parametros, contexto ni rendimiento de los modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- Contenido explícito para adultos: el repositorio está etiquetado `not-for-all-audiences` y `nsfw`, con adaptadores de escenas sexuales explícitas. No es apto para productos dirigidos a menores ni para entornos laborales sin política explícita al respecto.
-- Licencia restrictiva: la `krea-2-community-license` impone condiciones de uso comunitario que deben revisarse antes de cualquier uso comercial; el repo la declara como `license: other`.
-- Dependencia total del modelo base: los LoRA no funcionan sin `krea/Krea-2-Raw`; cualquier cambio de licencia o retirada del base afecta a la viabilidad del conjunto.
-- Sin documentación de entrenamiento: no se detallan datasets, número de imágenes, ni posibles sesgos heredados del modelo base o de los datos de ajuste.
-- Riesgo de alucinación visual y artefactos anatómicos: como cualquier LoRA de concepto en difusión, puede producir anatomía incorrecta o composiciones incoherentes, especialmente al apilar varios adaptadores con fuerzas altas.
-- Fuerzas de aplicación variables: el model card advierte de que, cuando no se publica una fuerza recomendada, hay que empezar en 1,0 y reducir; usar valores fuera de rango puede degradar la calidad.
-- Idiomas: los triggers documentados están en inglés; no hay soporte multilingüe declarado.
-- Repositorio espejo: el mantenimiento depende del autor y de su sincronización con CivitAI; no hay garantía de actualizaciones ni de soporte.
-- Sin benchmarks: no hay evidencia cuantitativa publicada de calidad o fidelidad de los adaptadores.
+- Contenido para adultos explicito: el repositorio esta etiquetado `not-for-all-audiences` y `nsfw`; no es apto para entornos de produccion generalistas ni para usuarios no adultos.
+- Riesgo legal y de cumplimiento: la generacion de imagenes sexuales de personas reales o con apariencia de menores puede ser ilegal en la jurisdiccion del usuario. El autor no documenta controles de seguridad ni filtros.
+- Licencia restrictiva: la `krea-2-community-license` es una licencia comunitaria con condiciones propias; hay que leer el texto en el repositorio del modelo base antes de cualquier uso comercial. El uso comercial de salidas con contenido explicito puede ademas chocar con los terminos de la plataforma de despliegue.
+- Ausencia total de evaluacion: no hay benchmarks, ni analisis de sesgos, ni evaluacion de calidad, ni documentacion de las imagenes de entrenamiento, por lo que el riesgo de artefactos anatomicos y de deriva estetica no esta cuantificado.
+- Deriva por apilado: la model card recomienda fuerzas concretas por adaptador (0,75 a 2,0 segun el caso); apilar varios adaptadores puede saturar la atencion y degradar el resultado, y no se documentan combinaciones validadas ni limites.
+- Discrepancias de version: coexisten versiones del mismo concepto (SBBT V1/V2, HMBreasts V1/V2.0) con fuerzas distintas; usar el archivo equivocado produce resultados diferentes sin aviso.
+- Repositorio con traccion minima: 0 descargas registradas y 3 likes, lo que reduce la probabilidad de que los fallos esten reportados o resueltos.
+- Contexto vacio en idiomas: los idiomas soportados no estan disponibles porque el modelo no procesa texto como un LLM; las palabras de disparo son tokens literales y deben escribirse exactamente como se indica.
+- Dependencia del base: cualquier cambio en `krea/Krea-2-Raw` o en su version de ComfyUI puede alterar la calidad de los adaptadores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Hearmeman/krea2-loras
+- Repositorio en Hugging Face: https://huggingface.co/Hearmeman/krea2-loras
 - Modelo base: https://huggingface.co/krea/Krea-2-Raw
-- Sitio del autor: https://hearmemanai.com/
-- Workflow Krea 2 Turbo en ComfyUI: https://hearmemanai.com/comfyui-workflows/krea-2-turbo-base/
-- Plantilla de Runpod del autor: https://get.runpod.io/qwen-template
-- Discord del autor: https://discord.gg/ZVWVhT43GW
+- Licencia: https://huggingface.co/krea/Krea-2-Raw
 - Perfil de CivitAI del autor: https://civitai.com/user/HearmemanAI
-- Listados de CivitAI referenciados en el model card:
-  - HMBreasts V2.0: https://civitai.com/models/2740401
-  - HMInnie: https://civitai.com/models/3081687
-  - HM1Girl: https://civitai.com/models/2967466
-  - HMNSFW (Krea2 AIO NSFW): https://civitai.com/models/2732306
-  - HMCum: https://civitai.com/models/2750024
-  - HMCockFace: https://civitai.com/models/2753674
-  - HMBody: https://civitai.com/models/2803162
-  - Krea 2 Pussy and Anus: https://civitai.com/models/2728158
-  - SBBT: https://civitai.com/models/2811208
-  - SWWH: https://civitai.com/models/2814261
-  - Realism Enhancer: https://civitai.com/models/2727284
-  - Krea 2 with PiD (4x Upscale, workflow): https://civitai.com/models/2729352
+- Sitio del autor: https://hearmemanai.com/
+- Kit "InfluencerMaxxing101": https://hearmemanai.com/influencer-maxxing/
+- Plantilla ComfyUI All-in-One en Runpod: https://get.runpod.io/comfyui-all-in-one
+- Guia escrita de configuracion: https://civitai.com/articles/42096
+- Video de configuracion: https://www.youtube.com/watch?v=IFBi1PAi0tk
+- Discord: https://discord.gg/ZVWVhT43GW
+- Coleccion de LoRA MiniMax H3: https://huggingface.co/Hearmeman/minimax-h3-loras
+- Listados de LoRA en CivitAI: https://civitai.com/models/2811208 · https://civitai.com/models/2740401 · https://civitai.com/models/3081687 · https://civitai.com/models/2967466 · https://civitai.com/models/2732306 · https://civitai.com/models/2750024 · https://civitai.com/models/2753674 · https://civitai.com/models/2803162 · https://civitai.com/models/2728158 · https://civitai.com/models/2814261

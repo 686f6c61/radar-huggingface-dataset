@@ -5,7 +5,7 @@
   "author": "ecogpt",
   "url": "https://huggingface.co/ecogpt/humanizer-mini-27b-MLX-8bit",
   "created_at": "2026-12-20T07:32:20.000Z",
-  "updated_at": "2026-12-23T03:03:56.000Z",
+  "updated_at": "2026-12-24T04:55:45.000Z",
   "license": "mrl",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

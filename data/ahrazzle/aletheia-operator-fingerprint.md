@@ -2,115 +2,101 @@
 
 ## Resumen
 
-`aletheia-operator-fingerprint` es un micro-modelo de embeddings contrastivos desarrollado por Moissanite Labs / Foundation-0 (autor `ahrazzle` en Hugging Face) que transforma descripciones de operadores matematicos y algoritmicos en vectores de 64 dimensiones sobre la esfera unitaria. Su proposito no es generar texto, sino detectar equivalencias estructurales entre dominios cientificos distintos, esquivando el "contrabando" de vocabulario superficial: dos descripciones que comparten terminologia pero describen operadores distintos deben quedar separadas, y dos que describen el mismo operador con vocabulario completamente distinto deben quedar proximas.
+Aletheia Operator Fingerprint (release `Aletheia-OperatorFingerprint-INT8-mlabs`) es un micro-modelo de embeddings de 502.764 parámetros desarrollado por Moissanite Labs / Foundation-0 (usuario de Hugging Face `ahrazzle`) que convierte descripciones de ideas matemáticas o algorítmicas en vectores unitarios de 64 dimensiones, de modo que dos descripciones puedan compararse midiendo el ángulo entre ellas. El objetivo no es generar texto, sino detectar equivalencias de operadores entre disciplinas distintas ignorando la terminología superficial, un problema que la propia model card denomina "vocabulary smuggling".
 
-El modelo es deliberadamente minusculo: 502.764 parametros en un MLP de tres capas (`3072 -> 160 -> 64`) con cuantizacion INT8 por fila de salida, lo que produce un payload binario de 667.513 bytes (0,6366 MiB). Esta disenado para inferencia en CPU pura, con latencias de 0,6170 ms p50 y 1,5390 ms p99 medidas en un Intel Core i9-11900H, y sin dependencia de GPU (`CUDA_VISIBLE_DEVICES=""`).
+El modelo se construye desde cero sin pesos de terceros: un fingerprint textual de 3.072 dimensiones (n-gramas de caracteres de longitud 3 a 5 hasheados más cubos de tokens filtrados) se proyecta mediante un MLP de dos capas (`3072 -> 160 -> 64`) sobre la esfera unitaria. Se distribuye en INT8 con una carga binaria de 0,6366 MiB (0,8199 MiB en JSON base64 sin pickle) y se ejecuta íntegramente en CPU, sin GPU.
 
-Su relevancia actual reside en la combinacion de tres propiedades poco habituales en modelos tan pequenos: entrenamiento contrastivo con adversario de dominio mediante gradient reversal sobre 12 dominios cientificos y 16 clases de operadores estructurales, una AUROC de 0,9693 en el slice duro anti-smuggling (frente a 0,3148 de una linea base TF-IDF/BM25), y una correlacion de Pearson negativa de -0,6007 con el solapamiento lexico superficial. Es, en la practica, un componente de recuperacion y desambiguacion para pipelines de razonamiento cientifico, no un modelo generativo.
+Su relevancia ahora es la de un componente auxiliar barato y local: sirve como indicio rápido y orientativo de que un puente entre dominios merece comprobarse. No es un motor de demostración matemática y la model card recuerda que cualquier equivalencia afirmada requiere una prueba formal exacta. Las cifras de descarga y popularidad son muy bajas (74 descargas, 0 likes en el momento de la consulta).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP con adversario de dominio (gradient reversal), `3072 -> 160 -> 64`, normalizado sobre `S^63` |
+| Arquitectura | MLP de dos capas (`3072 -> 160 -> 64`) con ReLU; embedding contrastivo sobre la esfera unitaria `S^63` con adversario de dominio |
 | Parametros totales | 502.764 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de embeddings por par de entradas, no generativo) |
-| Tipos de cuantizacion | INT8 simetrico por fila de salida; sesgos 1D en FP32 |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de embedding por descripción, no generativo) |
+| Tipos de cuantizacion | INT8 simétrico por fila de salida de pesos; deriva máxima FP32↔INT8 de 0,000861 en coseno |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | JSON base64 zero-pickle (`m3_operator_fingerprint_int8.json`), payload binario INT8; sin safetensors ni GGUF |
-| Dimension de embedding | 64 (esfera unitaria `S^63`) |
-| Dimension de entrada | 3.072 (2.048 hashed char 3-5-grams + 1.024 token buckets filtrados) |
-| Huella de pesos INT8 | 667.513 B (0,6366 MiB) binario; 859.703 B (0,8199 MiB) JSON base64 |
-| Dependencias de runtime | Python 3, `torch` (CPU), `numpy`; sin `pickle` ni `torch.load` |
-| Latencia CPU (i9-11900H) | p50 = 0,6170 ms; p99 = 1,5390 ms |
-| Paridad FP32-INT8 | error coseno maximo absoluto = 0,000861 |
-| SHA-256 verificado | `27e60215980ae93b2be97a8a2dc921bea0a3f256ab418ebbb078f18c8d487699` |
-| Semilla | 42 |
+| Formato de pesos | JSON base64 con carga sin pickle (0,8199 MiB); carga binaria INT8 (0,6366 MiB); librería `custom` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer ni un SSM: es un perceptron multicapa de tres capas con activacion ReLU que proyecta una representacion textual de 3.072 dimensiones en un embedding de 64 dimensiones normalizado sobre la esfera unitaria. La representacion de entrada se construye en dos bloques: 2.048 buckets de hashing de n-gramas de caracteres (3 a 5) y 1.024 buckets de tokens filtrados por artefactos de dominio, todo ponderado con log-TF-IDF. Sobre la salida se aplica una clasificacion softmax contra centroides de entrenamiento de 16 clases de operadores matematicos (`OP01_MINIMAX_LP_DUALITY` hasta `OP16_FORMAL_PROOF_AXIOM_KERNEL`).
+El pipeline parte de una representación log-TF-IDF normalizada L2 de 3.072 dimensiones compuesta por 2.048 n-gramas de caracteres (3 a 5) hasheados y 1.024 cubos de tokens filtrados de artefactos de dominio. Sobre esa entrada se aplica un MLP de dos capas con activaciones ReLU que proyecta a un vector de 64 componentes normalizado a longitud 1, de forma que la similitud entre dos ideas equivale a medir el ángulo entre ambos vectores. El entrenamiento es contrastivo y se complementa con una cabeza adicional de clasificación adversaria de dominio con gradient reversal: mientras el dominio intenta predecir el campo científico del texto, el embedding principal recibe el gradiente invertido y aprende a no retener esa información de tema.
 
-El entrenamiento es contrastivo y utiliza un adversario de dominio con gradient reversal sobre 12 dominios cientificos: `astro_cosmo`, `bio_neuro`, `formal_proof`, `fractal_scale`, `general_math`, `geometry_optics`, `hardware_gpu`, `heritage_medieval`, `info_code`, `ml_quant`, `network_graph` y `quantum_physics`. El objetivo es que el embedding capture la estructura del operador y no la terminologia del dominio. La seleccion de arquitectura se hizo estrictamente sobre validacion (AUROC combinada de 1,9096), descartando un MLP residual mas profundo de 1.067.344 parametros que rindio peor en el slice duro. Por higiene de workspace, el stoplist de 34 tokens artefacto se codifica como prefijos SHA-256 de 64 bits y las etiquetas del indice de recuperacion se anonimizan como `anchor_NNN_<hash>`, preservando pesos y puntuaciones con deriva 0,0.
+La model card concreta 12 dominios científicos (`astro_cosmo`, `bio_neuro`, `formal_proof`, `fractal_scale`, `general_math`, `geometry_optics`, `hardware_gpu`, `heritage_medieval`, `info_code`, `ml_quant`, `network_graph`, `quantum_physics`) y 16 clases estructurales de operador (`OP01` a `OP16`, desde `OP01_MINIMAX_LP_DUALITY` hasta `OP16_FORM`), seleccionados estrictamente por puntuación de validación (1,9096 de AUROC de validación combinada) frente a alternativas lineales y residuales más profundas. El detalle novedoso es el uso de negativos duros anti-smuggling: pares que comparten vocabulario pero no operador, tratados explícitamente como pares a separar. La cuantización asigna un factor de escala por fila de salida de pesos, lo que mantiene el fichero por debajo de un mebibyte con una deriva de coseno de 0,000861. El número total de tokens de entrenamiento, la composición exacta del dataset y el uso de RLHF/DPO no están disponibles.
 
 ## Capacidades
 
-- Generacion de embeddings de similitud estructural entre descripciones de operadores matematicos y algoritmicos.
-- Discriminacion anti-smuggling: separa equivalencia real de coincidencia lexica superficial.
-- Invariancia de dominio: el mismo operador descrito en vocabulario de astrofisica, biologia, hardware o fisica cuantica produce embeddings proximos.
-- Clasificacion en 16 clases estructurales de operadores (`OP01` a `OP16`).
-- Recuperacion y ranking por similitud coseno sobre indices anonimizados (`anchor_NNN_<hash>`).
-- Inferencia exclusiva en CPU con latencias sub-milisegundo; no requiere GPU.
-- No soporta tool calling, function calling, agentes, vision, audio ni generacion de texto: es un encoder de embeddings, no un LLM.
+- Generación de embeddings de 64 dimensiones para descripciones de ideas matemáticas y algorítmicas, con similitud por ángulo en la esfera unitaria.
+- Detección de equivalencia de operadores entre dominios distintos (por ejemplo, física y biología) con detección de smuggling léxico.
+- Discriminación anti-smuggling en pares que comparten superficie pero no operador subyacente.
+- Clasificación auxiliar de dominios y de clases de operador (`OP01`–`OP16`) en la fase de entrenamiento y validación.
+- Inferencia en CPU pura con Python, `torch` y `numpy`, sin requisito de GPU (`CUDA_VISIBLE_DEVICES=""`).
+- Carga de pesos sin pickle, lo que elimina la ejecución de código arbitrario durante la carga.
+- No dispone de generación de texto, razonamiento multi-paso, tool calling, agentes ni capacidades multimodales.
 
 ## Casos de uso
 
-- Deduplicacion semantica de descripciones de algoritmos: en un repositorio de papers o notas tecnicas, indexar cada descripcion con el embedding de 64 dimensiones y agrupar por similitud coseno para detectar el mismo operador descrito con terminologia de dominios distintos.
-- Deteccion de plagio conceptual o "smuggling" lexico: usar el score anti-smuggling para marcar pares que comparten vocabulario pero no estructura operatoria, con una AUROC de 0,9693 en el slice duro, muy por encima de la linea base TF-IDF (0,3148).
-- Enrutado en pipelines RAG cientificos: clasificar una consulta en una de las 16 clases `OP01`-`OP16` para dirigirla al recuperador o herramienta especializada correspondiente, con latencia p50 inferior a 1 ms.
-- Etiquetado automatico de fragmentos en corpus multidisciplinares: asignar clase de operador estructural a pasajes de astrofisica, biologia, criptografia o redes sin depender de anotacion manual por dominio.
-- Filtrado previo en busquedas academicas: descartar candidatos con alto solapamiento lexico pero baja equivalencia estructural antes de invocar un modelo mayor, reduciendo coste computacional.
-- Validacion de calidad en datasets de matematicas: detectar pares mal etiquetados como equivalentes cuando solo comparten terminologia, usando la correlacion negativa (-0,6007) con el solapamiento lexico como senal de robustez.
-- Despliegue en entornos con restricciones de hardware: el payload INT8 de 0,6366 MiB y la dependencia exclusiva de CPU permiten ejecutarlo en dispositivos embebidos o contenedores sin GPU.
+- Búsqueda de analogías entre campos: indexar descripciones de operadores matemáticos de distintas disciplinas como vectores de 64 dimensiones y recuperar los más cercanos por similitud coseno para que un investigador compruebe posibles puentes entre áreas.
+- Filtrado previo de literatura o notas técnicas: puntuar pares de resúmenes y descartar candidatos con solapamiento léxico alto pero operador distinto antes de dedicar tiempo a demostraciones manuales.
+- Recomendación de referencias cruzadas en una base documental científica: usar el modelo como reranker barato (p50 de 0,6170 ms por par) sobre un conjunto inicial recuperado por BM25, aprovechando su AUROC de 0,9693 en negativos duros.
+- Agrupación temática invariante a jerga: agrupar fragmentos de código, especificaciones de hardware o notas de laboratorio por estructura algorítmica en lugar de por tema declarado, gracias al adversario de dominio.
+- Servicio de apoyo en entornos sin GPU: desplegar el modelo en contenedores CPU ligeros (payload INT8 de 0,6366 MiB) como señal orientativa en un panel de revisión matemática o en un asistente de estudio.
+- Validación de pipelines de embeddings: usar la deriva de coseno de 0,000861 entre FP32 e INT8 como referencia de tolerancia al cuantizar otros modelos de la colección Aletheia.
+- Filtrado de corpus para curación de datasets: separar pares de descripciones que comparten palabras clave pero no operador, reduciendo falsos positivos en etiquetados automáticos de equivalencia.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre pares de test estrictamente disjuntos de anclas (`n = 464` pares de 147 anclas no vistas; slice duro anti-smuggling `n_hard_pos = 209`, `n_hard_neg = 170`; corpus total de 2.379 pares sobre 718 anclas unicas). El IDF y el umbral de decision (0,721708) se ajustaron exclusivamente en `train`/`val`.
+| Metrica | Resultado | Referencia |
+|---|---|---|
+| AUROC en negativos duros anti-smuggling | 0,9693 | Baseline léxico BM25/TF-IDF: 0,3148 |
+| Correlación de Pearson con solapamiento léxico en negativos duros | -0,6007 | Baseline léxico: +0,7887 |
+| AUROC global de ranking | 0,9229 | Modelo lineal más simple: 0,9562 |
+| Latencia CPU p50 por par | 0,6170 ms | Intel Core i9-11900H |
+| Latencia CPU p99 por par | 1,5390 ms | Intel Core i9-11900H |
+| Deriva máxima de coseno FP32↔INT8 | 0,000861 | — |
+| AUROC de validación combinada (selección) | 1,9096 | Frente a alternativas lineales y residuales más profundas |
 
-| Modelo | Parametros | Semilla | AUROC global | PR-AUC global | AUROC duro | F1 duro @0,5 | Pearson negativo `r` (vs lexico) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Corpus BM25 de referencia | 0 | - | 0,2490 | - | 0,0517 | - | - |
-| Linea base TF-IDF / BM25 | 0 | - | 0,4546 | 0,4584 | 0,3148 | 0,0873 | +0,7887 (invertida) |
-| Linea base Siamesa lineal | 196.672 | 2026 | **0,9562** | **0,9265** | 0,9619 | **0,8967** | -0,3899 |
-| **`aletheia-operator-fingerprint` (promovido)** | **502.764** | **42** | 0,9229 | 0,8969 | **0,9693** | 0,8957 (0,9200 @ val `thr=0,7217`) | **-0,6007** |
-| MLP residual mas profundo (ablacionado) | 1.067.344 | 2026 | 0,7518 | 0,7087 | 0,8033 | 0,3985 | -0,1462 |
-| Control nulo con etiquetas permutadas | 502.764 | 42 | 0,6230 | - | 0,6075 | - | - |
-
-Perfil energetico (telemetria provisional no controlada en portatil, `provenance_tag = UNCONTROLLED_LAPTOP_NOT_CLAIMED`):
-
-| Hardware | Carga | Tiempo | Potencia media | Energia por inferencia |
-|---|---|---|---:|---:|
-| Intel Core i9-11900H (CPU, 45 W TDP, 0 GPU) | Entrenamiento multi-semilla y ablacion completos | 15,49 s | no registrada | no registrada |
-| Intel Core i9-11900H (CPU, 45 W TDP, 0 GPU) | Scoring de pares INT8 | 0,6170 ms p50 | no registrada | no registrada |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 0 GB. El modelo es exclusivamente CPU (`CUDA_VISIBLE_DEVICES=""`).
-- Memoria RAM: inferior a 10 MB para pesos (0,8199 MiB en JSON base64) mas el overhead de `torch` y `numpy`.
-- GPU recomendadas: ninguna; el modelo no usa GPU ni la necesita.
-- Cabe en cualquier CPU consumer; la latencia de referencia (0,6170 ms p50) se midio en un Intel Core i9-11900H.
-- Opciones de despliegue: script Python propio con `torch` (CPU) y `numpy`, cargando el JSON zero-pickle; no hay soporte nativo de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo ni usa safetensors/GGUF.
-- Throughput: no publicado de forma explicita; con p50 de 0,6170 ms por par, el techo teorico ronda las 1.600 puntuaciones por segundo y nucleo, sujeto a contencion y overhead de Python.
+- VRAM estimada para inferencia: 0 MiB en GPU; el modelo corre en CPU con 0,6366 MiB de pesos INT8 (0,8199 MiB en JSON base64) más el fingerprint de 3.072 dimensiones por entrada.
+- GPU recomendadas: no se requiere ninguna; la model card indica CPU pura con `CUDA_VISIBLE_DEVICES=""`.
+- Cabe en cualquier CPU consumer, incluido un Intel Core i9-11900H de referencia; no hay mínimo de GPU, memoria de sistema ni CUDA documentados.
+- Opciones de despliegue: Python con `torch` y `numpy` y la librería `custom` del repositorio; no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es generativo ni usa pesos GGUF o safetensors.
+- Latencia y throughput: p50 de 0,6170 ms y p99 de 1,5390 ms por par en un i9-11900H; el throughput agregado no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AUROC duro | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| `aletheia-operator-fingerprint` | 502.764 | no aplica | 0,9693 | Apache 2.0 | Hugging Face (custom) |
-| Linea base Siamesa lineal | 196.672 | no aplica | 0,9619 | no disponible | solo como referencia interna del paper |
-| MLP residual profundo (ablacionado) | 1.067.344 | no aplica | 0,8033 | no disponible | solo como referencia interna |
-| TF-IDF / BM25 | 0 | no aplica | 0,3148 | no aplica | disponible en cualquier stack |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aletheia Operator Fingerprint (este) | 502.764 | no disponible (embedding) | AUROC duro 0,9693; global 0,9229 | Apache 2.0 | Hugging Face (librería `custom`) |
+| Baseline léxico BM25/TF-IDF citado en la model card | no disponible | no disponible | AUROC duro 0,3148; correlación léxica +0,7887 | no disponible | Baseline de comparación interna |
+| Modelo lineal de la model card | no disponible | no disponible | AUROC global 0,9562 | no disponible | Baseline de comparación interna |
+| Modelos comparables de embeddings multilingües | no disponible | no disponible | no disponible | no disponible | No se citan alternativas externas en la información disponible |
 
-No se dispone de comparacion con modelos de embeddings publicos de proposito general (por ejemplo, familias tipo Sentence-BERT o E5) en la informacion proporcionada; la unica comparativa disponible es interna al propio trabajo.
+No se dispone de modelos comparables de terceros con datos verificados en la información proporcionada; las únicas referencias cuantitativas son los baselines internos de la propio model card.
 
 ## Limitaciones y advertencias
 
-- Modelo solo en ingles: el hash de n-gramas de caracteres y los buckets de tokens estan calibrados sobre texto en ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- No es un modelo generativo: no produce texto, no razona de forma autoregresiva y no soporta tool calling ni agentes.
-- Sesgos de dominio: entrenado sobre 12 dominios cientificos concretos; el comportamiento fuera de ese conjunto (derecho, humanidades no medievales, industria) es desconocido.
-- Riesgo de falsos positivos en descripciones muy cortas o con vocabulario tecnico muy estandarizado, donde el embedding de 64 dimensiones puede colapsar estructuras distintas.
-- La AUROC global (0,9229) es inferior a la de la linea base Siamesa lineal (0,9562); el modelo se promovio por su rendimiento en el slice duro, no en el global. Conviene evaluar ambos regimenes antes de adoptarlo.
-- La telemetria energetica es no controlada y no debe citarse como claim de eficiencia.
-- El formato de pesos (JSON base64 zero-pickle) no es compatible con ecosistemas estandar (safetensors, GGUF) ni con servidores de inferencia convencionales; requiere integracion manual.
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia alguna ni SLA; el autor no publica evaluacion en produccion.
-- El SHA-256 de los artefactos debe verificarse antes de cargar pesos de terceros.
+- El AUROC global (0,9229) es inferior al de un modelo lineal más simple (0,9562); la ventaja del modelo se concentra en los negativos duros anti-smuggling.
+- Es un indicio orientativo, no un motor de prueba: la model card exige una demostración matemática exacta para cualquier equivalencia afirmada.
+- Solo soporta inglés (`en`); no hay datos de rendimiento en castellano ni en otros idiomas.
+- Longitud de contexto, composición del dataset y número de tokens de entrenamiento no están disponibles, lo que dificulta evaluar cobertura y sesgos.
+- El tag y la librería son `custom` y el formato de pesos es JSON base64 propio: no encaja directamente en ecosistemas estándar de inferencia.
+- Se desconocen sesgos por dominio o idioma; el diseño adversario reduce la señal de dominio, pero no se documentan evaluaciones de equidad.
+- Licencia Apache 2.0: uso comercial y modificación permitidos con atribución, sin restricciones adicionales documentadas.
+- Los números de uso son muy bajos (74 descargas, 0 likes) y la versión fue actualizada el 2026-12-21, por lo que el modelo es joven y poco probado fuera del contexto del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ahrazzle/aletheia-operator-fingerprint
-- Coleccion Aletheia Specialists: https://huggingface.co/collections/ahrazzle/aletheia-specialists-verified-local-micro-models-6b06db93095bca54db37fd87
-- Repositorio GitHub: https://github.com/Foundation-0/aletheia
-- Licencia: https://huggingface.co/ahrazzle/aletheia-operator-fingerprint/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/ahrazzle/aletheia-operator-fingerprint
+- Referencia a la variante INT8: https://huggingface.co/ahrazzle/Aletheia-OperatorFingerprint-INT8-mlabs
+- Colección de especialistas Aletheia: https://huggingface.co/collections/ahrazzle/aletheia-specialists-verified-local-micro-models-6b06db93095bca54db37fd87
+- Repositorio GitHub (harness de verificación): https://github.com/Foundation-0/aletheia
+- Estándares de cuantización: https://github.com/Moissanite-Labs/quant
+- Licencia: https://huggingface.co/ahrazzle/Aletheia-OperatorFingerprint-INT8-mlabs/blob/main/LICENSE
 - Perfil del autor: https://huggingface.co/ahrazzle

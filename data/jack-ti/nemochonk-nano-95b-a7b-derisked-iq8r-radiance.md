@@ -2,90 +2,99 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Derisked-iq8r-radiance es una conversión cuantizada en formato Radiance (`.rad`) del checkpoint derisked `Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked`, que a su vez deriva de `mistralai/NemoChonk-Nano-95B-A7B-Preview`. El modelo original es un transformer multimodal de tipo Mixture-of-Experts (MoE) con 95.000 millones de parámetros totales y aproximadamente 7.000 millones activos por token, con una torre de visión Pixtral y un cabezal de predicción multi-token (MTP). La conversión la publica el usuario `jack-ti` mediante la herramienta `rad-convert` v2.11.0 de Radiance (plugin ABI 52), orientada al runtime Radiance con plugin `mistrallarge5`.
+NemoChonk-Nano-95B-A7B-Derisked-iq8r-radiance es una conversión cuantizada en formato `.rad` del checkpoint derisked Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked, a su vez derivado del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview. El paquete lo publica el usuario jack-ti y está pensado para el runtime Radiance v2.11.0 (ABI de plugin 52), que sirve esta familia de modelos mediante su plugin `mistrallarge5`.
 
-La relevancia de esta ficha radica en que se trata de una cuantización W8A8 con transformación FWHT128 (receta IQ8R), que reduce el contenedor a 56,04 GiB manteniendo los 57.344 expertos enrutados en su formato nativo MXFP4 y la torre de visión en precisión de checkpoint. El paquete corrige además un problema de conversiones anteriores de esta familia, en las que el cabezal MTP quedaba en bf16 y el tronco alimentado con int8 lo rechazaba en tiempo de declaración (`RAD_E_DTYPE`).
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con 95B de parámetros totales y 7B activos, tomando como entrada imagen y texto (pipeline `image-text-to-text`). La conversión cuantiza 158 capas densas a `w8a8` mediante el recetario `iq8r` con transformada FWHT128, mientras que los 57.344 expertos enrutados permanecen en su formato nativo MXFP4 y la torre de visión Pixtral se mantiene en precisión de checkpoint.
 
-No obstante, el modelo tiene tracción nula en el momento de redactar esta ficha: 0 descargas, 0 likes y publicación el 19 de diciembre de 2026. Es un artefacto experimental de cuantización, no un modelo listo para producción sin validación previa.
+Su relevancia radica en la eficiencia: reduce el peso del contenedor a 56,04 GiB y permite ejecutar un modelo MoE multimodal de 95B en GPUs AMD y de consumo con pérdida media de error relativo Frobenius inferior al 1% en las capas cuantizadas. También corrige un defecto de conversiones anteriores al cuantizar la cabeza MTP con la misma receta que el tronco.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts multimodal con torre de visión Pixtral y cabezal MTP (predicción multi-token) |
-| Parámetros totales | 95B (95.000 millones) |
-| Parámetros activos | ~7B (A7B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | W8A8 con transformación FWHT128 (receta IQ8R: `rtn codes=i8 group=256 scale=u8 scale2=bf16 block2=1x* transform=fwht128 clamp=sym rule=search`); expertos enrutados en MXFP4 nativo; torre de visión y normas/sesgos en bf16 |
-| Idiomas soportados | inglés (en) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (con términos de Model-as-a-Service en la Sección 2) |
-| Formato de pesos | Contenedor Radiance `.rad` (56,04 GiB); no se distribuyen safetensors ni GGUF |
+| Arquitectura | Mezcla de expertos (MoE) multimodal con torre de vision Pixtral; plugin `mistrallarge5` de Radiance |
+| Parametros totales | 95B (designacion del modelo) |
+| Parametros activos | 7B (designacion A7B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | W8A8 IQ8R con transformada FWHT128 (`rtn codes=i8 group=256 scale=u8 scale2=bf16 block2=1x* transform=fwht128 clamp=sym rule=search`); expertos enrutados en MXFP4 nativo; torre de vision y normas en bf16 |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License |
+| Formato de pesos | Contenedor Radiance `.rad` (56,04 GiB); recetario `.recipe`; tokenizer en `tokenizer.json` y `tokenizer_config.json` |
+| Tamano del repo | 60,2 GB |
+| Version de runtime | Radiance v2.11.0 (plugin ABI 52) |
+| Modelo base | Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked |
+| Checksum de referencia | Revision fijada de mistralai/NemoChonk-Nano-95B-A7B-Preview: `9cd610c3f4de49ebdaed5ca745acee74757713d6` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 95B parámetros totales con ~7B activos por token, lo que lo sitúa en la categoría de modelos de razonamiento de alta capacidad con coste de inferencia contenido por token. Incluye una torre de visión Pixtral (multimodal), un router GLM (`glm_router`) para la selección de expertos y un cabezal MTP (`mtp.blk.72.*`) para decodificación especulativa multi-token. Los 57.344 expertos enrutados se almacenan en formato MXFP4 nativo, lo que explica que el contenedor final (56,04 GiB) sea mucho menor que lo que cabría esperar de 95B parámetros en bf16.
+El modelo es una mezcla de expertos multimodal. El tronco contiene 57.344 expertos enrutados que se mantienen en formato MXFP4, mientras que las capas densas del tronco (`gdp_in`, `gdp_out`, `attn_qkv`, `attn_output`, `attn_idx_wq_b`, `ffn_up`, `ffn_down`, `ffn_latent_in`, `ffn_up_shexp`) se cuantizan con el recetario `w8a8_fwht128`. Este recetario aplica transformada FWHT128 sobre bloques de 256 con escala simétrica y regla de búsqueda, reportando un error relativo Frobenius medio de aproximadamente 0,69% por regla medido por `rad-convert` en el momento de la conversión.
 
-La cuantización aplicada por `jack-ti` afecta a 158 lineales densas del tronco (`gdp_in`, `gdp_out`, `attn_qkv`, `attn_output`, `attn_idx_wq_b`, `ffn_up`, `ffn_down`, `ffn_latent_in`, `ffn_up_shexp`) y del cabezal MTP (`attn_qkv`, `attn_output`, `attn_idx_wq_b`, `ffn_latent_in`, `ffn_up_shexp`, `ffn_down_shexp`), con un error relativo de Frobenius medio de ~0,69 % por regla medido por `rad-convert` en tiempo de conversión. Se dejan deliberadamente en bf16 `attn_idx_wkw`, `ffn_latent_out`, `mtp.eh_proj`, todas las normas y sesgos, `glm_router` y los expertos enrutados. El checkpoint derisked de Blackfrost-Research aplica una "bake" de banco de direcciones DWM que edita 68 pesos, manteniendo MTP y tensores de visión byte-idénticos al upstream.
+La cabeza MTP (`mtp.blk.72.*`) se cuantiza con la misma regla que el tronco: `attn_qkv`, `attn_output`, `attn_idx_wq_b`, `ffn_latent_in`, `ffn_up_shexp` y `ffn_down_shexp`. Esto corrige un problema de conversiones previas de esta familia que dejaban la cabeza MTP en bf16, lo que provocaba que el tronco alimentado en int8 la rechazara en tiempo de declaración (`RAD_E_DTYPE`). Se conservan deliberadamente en bf16 `attn_idx_wkw`, `ffn_latent_out`, `mtp.eh_proj`, todas las normas y sesgos, el enrutador `glm_router` y los expertos enrutados.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF/DPO en el modelo original; estos datos no están disponibles en la información proporcionada.
+El checkpoint base procede de un proceso de "derisking" de Blackfrost-Research sobre el modelo upstream de Mistral: la receta DWM direction-bank modifica 68 pesos, dejando los tensores MTP y de visión byte a byte idénticos al modelo original. La información disponible no detalla datos de entrenamiento (número de tokens, composición del dataset, RLHF o DPO), ya que las card sólo describe el proceso de cuantización y derisking.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento multi-paso, apoyado por el cabezal MTP para decodificación especulativa.
-- Capacidades multimodales mediante la torre de visión Pixtral (procesamiento de imágenes junto con texto).
-- Razonamiento matemático y generación de código, heredadas del modelo base Mistral 5 Ecosystem.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada; el modelo base pertenece a la familia Mistral, pero la model card no lo confirma para esta conversión.
-- Soporte de agentes y razonamiento multi-paso: plausible por el cabezal MTP y el tamaño, pero no confirmado en la información disponible.
-- Capacidades multilingües: limitadas al inglés según el campo `language: en` de la model card.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
+- Generación de texto y razonamiento multimodal: acepta entrada de imagen y texto simultáneamente (pipeline `image-text-to-text`).
+- Comprensión de imágenes mediante la torre de visión Pixtral integrada y conservada en bf16.
+- Capacidad de decodificación especulativa mediante la cabeza MTP (multi-token prediction), ahora cuantizada coherentemente con el tronco.
+- Cumplimiento del template de chat Mistral Tekken v15, con tokenizer Tekken v15 embebido en el contenedor.
+- Conversación en inglés (`en`), único idioma declarado.
+- Función de function calling / tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado específicamente en la información disponible.
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal en inglés con imágenes y texto: el modelo conserva la torre de visión Pixtral en precisión de checkpoint, por lo que puede usarse para descripción de imágenes, respuesta a preguntas visuales y extracción de información de documentos escaneados, siempre que el runtime Radiance exponga la ruta multimodal.
-- Generación de código asistida en pipelines de desarrollo: con 7B parámetros activos por token, el coste de inferencia es manejable para autocompletado y revisión de código en inglés, aunque la licencia Mistral 5 Ecosystem debe revisarse antes de integrarlo en productos comerciales.
-- Razonamiento matemático y resolución de problemas: la combinación de 95B totales y ~7B activos permite abordar problemas de varios pasos con un coste por token inferior al de un modelo denso de 95B.
-- Evaluación de cuantizaciones W8A8/FWHT128: este paquete es un caso de estudio útil para investigadores que comparan el impacto de la receta IQ8R frente a bf16 en un MoE multimodal, dado el error relativo de Frobenius reportado (~0,69 %).
-- Despliegue en entornos AMD: las etiquetas `amd` y `radiance` sugieren compatibilidad con el runtime Radiance en hardware AMD, lo que lo hace relevante para equipos que evitan CUDA.
-- Decodificación especulativa con MTP: el cabezal MTP cuantizado con la misma regla que el tronco permite acelerar la generación en el runtime Radiance, siempre que el plugin `mistrallarge5` lo soporte.
-- Servicio gestionado (Model-as-a-Service): la licencia incluye términos específicos de la Sección 2 para ofrecer el modelo como servicio, sujetos a condiciones comerciales adicionales.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones que incluyen capturas de pantalla o fotos de producto junto con texto, usando el formato conversacional de Tekken v15 y la torre de visión Pixtral para interpretar la imagen.
+- Análisis documental con imágenes: extracción de información de documentos escaneados o gráficos mediante la entrada image-text-to-text en inglés, ideal para equipos con GPUs AMD o de consumo que necesitan un MoE de 95B activando solo 7B por token.
+- Despliegue de alto rendimiento con decodificación especulativa: la cabeza MTP cuantizada permite usar decodificación especulativa en Radiance para aumentar el throughput en generación de texto.
+- Investigación sobre cuantización W8A8: el recetario `w8a8_fwht128` con FWHT128 y error Frobenius medio de ~0,69% sirve como referencia reproducible para evaluar el impacto de cuantización int8 en MoE multimodales.
+- Asistente de codificación con entrada visual: interpretación de diagramas de arquitectura o capturas de errores en inglés, combinando razonamiento de texto con la imagen proporcionada.
+- Integración en pipelines de agentes con backend Radiance: el paquete incluye template de chat, tokenizer y receta, facilitando el despliegue en entornos que usan el plugin `mistrallarge5` con ABI 52.
+- Experimentación con hardware AMD: la conversión está etiquetada para AMD y ofrece un contenedor de 56 GiB para modelos MoE de 95B, útil en estaciones de trabajo con memoria VRAM amplia en GPUs de fabricante AMD.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
+La única métrica cuantitativa declarada es el error relativo Frobenius medio de aproximadamente 0,69% por regla en las 158 capas cuantizadas, medido por `rad-convert` durante la conversión.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el contenedor `.rad` ocupa 56,04 GiB, por lo que se necesita al menos ~60 GiB de VRAM para cargarlo completo en memoria; con overhead de activaciones y KV cache, se recomienda un mínimo de 64-80 GiB.
-- GPU recomendadas: AMD Instinct MI300X (192 GB) o MI250X (128 GB) por las etiquetas `amd` y `radiance`; en NVIDIA, A100 80GB o H100 80GB son las opciones naturales por capacidad.
-- Cabe en GPU de consumo: no, 56 GiB excede la VRAM de cualquier GPU consumer actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB).
-- Opciones de despliegue: runtime Radiance v2.11.0 con plugin `mistrallarge5` (ABI 52); no se distribuyen pesos en safetensors, GGUF ni formatos compatibles con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el contenedor `.rad` ocupa 56,04 GiB, lo que requiere una GPU con al menos 64 GB de VRAM para carga completa (por ejemplo, A100 80GB, H100 80GB o equivalentes AMD). En GPUs de consumo no es viable con esta cuantización; no se ha publicado una versión GGUF para cuantizaciones adicionales.
+- GPU recomendadas: A100 80GB, H100 80GB o GPUs AMD con al menos 64 GB (por ejemplo, MI210/MI250). La etiqueta `amd` indica soporte orientado a hardware de AMD.
+- Cabe en consumer GPU: no, con el contenedor dado (56,04 GiB).
+- Opciones de despliegue: runtime Radiance v2.11.0 (plugin `mistrallarge5`, ABI 52). No se indica compatibilidad directa con vLLM, llama.cpp, Ollama o TGI, dado el formato propietario `.rad`.
+- Latencia y throughput estimados: no disponibles. Se dispone de decodificación especulativa mediante MTP, pero no se han publicado cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Derisked-iq8r-radiance (este) | 95B totales / ~7B activos | no disponible | Mistral 5 Ecosystem Open-Weight | `.rad` (Radiance) | 0 descargas, 0 likes |
-| Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked | 95B / ~7B | no disponible | Mistral 5 Ecosystem Open-Weight | safetensors (checkpoint derisked) | checkpoint base |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / ~7B | no disponible | Mistral 5 Ecosystem Open-Weight | safetensors | upstream oficial |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Formato | Observaciones |
+|---|---|---|---|---|---|---|
+| jack-ti/NemoChonk-Nano-95B-A7B-Derisked-iq8r-radiance | 95B totales / 7B activos (MoE) | No disponible | EN | Mistral 5 Ecosystem Open-Weight | Radiance `.rad` (W8A8 + MXFP4) | Versión cuantizada IQ8R sobre derisked |
+| Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked | 95B / 7B activos | No disponible | EN | Mistral 5 Ecosystem Open-Weight | safetensors | Checkpoint derisked en precisión original |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B activos | No disponible | EN | Mistral 5 Ecosystem Open-Weight | safetensors | Modelo upstream original de Mistral |
 
-La comparativa se limita a la cadena de derivación del propio modelo, ya que no se dispone de datos de rendimiento ni de contexto para comparar con alternativas de otros fabricantes. La diferencia clave entre las tres variantes es el formato y la cuantización: el upstream y el derisked están en precisión de checkpoint, mientras que esta conversión aplica W8A8/FWHT128 sobre 158 lineales densas y reduce el tamaño a 56,04 GiB.
+Los tres comparten arquitectura, parámetros activos, idioma y licencia; la diferencia principal es el formato y la cuantización, además del proceso de derisking aplicado por Blackfrost-Research.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un derivado de un modelo Mistral entrenado principalmente en inglés, es esperable un sesgo hacia contenido anglófono.
-- Riesgo de alucinación: no evaluado en esta conversión; la cuantización W8A8 introduce un error relativo de Frobenius de ~0,69 % por regla que puede degradar ligeramente la fidelidad en tareas sensibles.
-- Limitaciones de contexto e idioma: solo inglés (`language: en`); la longitud de contexto no está documentada en la model card.
-- Restricciones de licencia: Mistral 5 Ecosystem Open-Weight License con términos de Model-as-a-Service en la Sección 2; es obligatorio incluir el aviso de copyright y permiso en copias o porciones sustanciales. El uso comercial como servicio requiere revisar esas condiciones.
-- Caveat de producción: 0 descargas y 0 likes en el momento de la ficha; es un artefacto experimental sin validación comunitaria. El formato `.rad` solo es utilizable con el runtime Radiance, lo que limita la portabilidad frente a safetensors o GGUF.
-- Dependencia de versión: el contenedor requiere Radiance v2.11.0 con plugin ABI 52; versiones distintas del runtime pueden rechazar el contenedor.
-- El modelo base es un "Preview" y el derisked aplica una edición de 68 pesos mediante DWM; no hay garantía de que el comportamiento sea idéntico al upstream oficial.
-- La corrección del cabezal MTP (cuantizado en lugar de bf16) es específica de este paquete; conversiones anteriores de la misma familia fallan en tiempo de declaración con `RAD_E_DTYPE`.
+- Sesgos: no se documentan sesgos específicos en la información disponible, pero el modelo solo soporta inglés (`en`) y trabaja sobre un checkpoint base de Mistral con los sesgos habituales de modelos entrenados predominantemente en inglés.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad, por lo que debe asumirse el riesgo habitual de modelos generativos y verificarse las salidas en producción.
+- Limitación de idioma: único idioma declarado (`en`); no se garantiza un rendimiento correcto en castellano ni en otros idiomas.
+- Longitud de contexto: no disponible en la información proporcionada.
+- Restricción de licencia: la Mistral 5 Ecosystem Open-Weight License incluye términos de commercial license y Model-as-a-Service en su Sección 2; es necesario incluir el aviso de copyright y permisos en todas las copias o porciones sustanciales del modelo. El uso comercial debe revisarse frente a esos términos.
+- Dependencia de runtime: el contenedor `.rad` solo funciona con Radiance v2.11.0 (ABI 52); no hay formato GGUF ni safetensors alternativo en el repositorio, lo que limita la portabilidad.
+- Hardware: el tamaño de 56,04 GiB impide ejecutarlo en GPUs de consumo; requiere GPUs de 64 GB o superior, o bien comprometerse a cuantizar de nuevo a partir del modelo base.
+- Integridad numerica: la cuantización W8A8 introduce un error relativo Frobenius medio de ~0,69% en las capas densas, y la torre de visión Pixtral y los expertos MXFP4 no se han re-cuantizado, por lo que el comportamiento puede diferir ligeramente del checkpoint original.
+- Estado del paquete: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y las revisiones son muy recientes (diciembre de 2026), por lo que no hay evidencia comunitaria de calidad ni validación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jack-ti/NemoChonk-Nano-95B-A7B-Derisked-iq8r-radiance
+- Repositorio Hugging Face: https://huggingface.co/jack-ti/NemoChonk-Nano-95B-A7B-Derisked-iq8r-radiance
 - Modelo base derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
-- Modelo upstream: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio Radiance: https://codeberg.org/StillDeadcode/radiance
-- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Modelo upstream de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
+- Licencia: https://huggingface.co/jack-ti/NemoChonk-Nano-95B-A7B-Derisked-iq8r-radiance/blob/main/LICENSE
+- Template de chat de Mistral Tekken v15: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md

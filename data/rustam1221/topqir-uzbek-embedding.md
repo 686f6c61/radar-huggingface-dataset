@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Topqir v1.1.3 es un modelo de embeddings de texto compacto orientado a búsqueda y generación aumentada por recuperación (RAG) en uzbeko, desarrollado por el usuario de Hugging Face rustam1221. Se trata de un bi-encoder basado en ModernBERT que proyecta texto a vectores de 384 dimensiones y es capaz de leer uzbeko tanto en escritura latina como cirílica: una consulta en un alfabeto recupera documentos escritos en el otro, ya que el tokenizador convierte el cirílico a latino internamente.
+Topqir v1.1.4 (del uzbeko "perspicaz") es un modelo compacto de embeddings de texto desarrollado por rustam1221, orientado a búsqueda semántica y RAG en uzbeko. Convierte texto en vectores de 384 dimensiones y es capaz de leer uzbeko tanto en alfabeto latino como cirílico: una consulta en un alfabeto recupera documentos escritos en el otro. Soporta además ruso e inglés, así como consultas mixtas con palabras rusas o inglesas incrustadas en frases uzbekas.
 
-El modelo se destila a partir de dos modelos de embeddings multilingües grandes y un reranker cross-encoder hacia un encoder ModernBERT de 24,9 millones de parámetros de transformer (70,7 millones totales, incluyendo 45,8 millones en embeddings de tokens), y después se comprime a 68 MB en int8 OpenVINO para inferencia en CPU. Su relevancia actual radica en que cubre un hueco poco atendido: recuperación semántica de calidad en uzbeko, un idioma con escasa representación en modelos de embeddings generalistas, con un coste de despliegue muy bajo (4,8 ms por consulta en un núcleo de CPU y unos 1.100 pasajes por segundo en GPU de consumo).
+El modelo se destiló a partir de dos grandes modelos de embeddings multilingües y un reranker cross-encoder hacia un encoder ModernBERT de 24,9 millones de parámetros de transformer (70,7 millones totales incluyendo embeddings de tokens), y se comprimió a 68 MB en formato int8 de OpenVINO para inferencia en CPU sin pérdida medible en uzbeko. Los resultados declarados por el autor lo sitúan por delante de `BAAI/bge-m3` en consultas naturales en uzbeko (58,3 % accuracy@1 frente a 53,6 %).
 
-La versión v1.1.3 se publicó el 18 de diciembre de 2026 bajo la Topqir Evaluation License, gratuita para pruebas e investigación pero con necesidad de licencia para uso comercial.
+Es relevante ahora porque cubre un hueco poco atendido en NLP de lenguas de bajos recursos: un modelo de embeddings específico para uzbeko, listo para producción en CPU, con vectores Matryoshka (truncables a 256 o 128 dimensiones) y formatos safetensors, ONNX y OpenVINO.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT encoder (bi-encoder), 13 capas, hidden size 384, 6 cabezas de atención, atención alterna global y local (128 tokens), RoPE |
-| Parametros totales | 70,7 M (24,9 M transformer + 45,8 M embeddings de tokens) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 320 tokens (longitud de secuencia de entrenamiento); atención local de 128 tokens |
-| Tipos de cuantizacion | int8 (OpenVINO y ONNX), además de variantes completas en PyTorch (safetensors), OpenVINO y ONNX |
-| Idiomas soportados | uzbeko (latino y cirílico), ruso, inglés |
-| Licencia | topqir-evaluation-license (gratuita para pruebas e investigación; uso comercial requiere licencia) |
-| Formato de pesos | safetensors, OpenVINO, ONNX |
-| Dimension de salida | 384 (mean pooling); Matryoshka a 256 y 128 |
+| Arquitectura | Encoder ModernBERT, 13 capas, hidden size 384, 6 cabezas de atención, atención global y local alternada (128 tokens), RoPE |
+| Parámetros totales | 70.745.088 (24,9 M transformer + 45,8 M embeddings de tokens) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 320 tokens (longitud de entrenamiento) |
+| Tipos de cuantización | int8 (OpenVINO y ONNX), pesos completos (safetensors, OpenVINO y ONNX) |
+| Idiomas soportados | uz (latino y cirílico), ru, en |
+| Licencia | Topqir Evaluation License (gratuita para pruebas e investigación; uso comercial requiere licencia) |
+| Formato de pesos | safetensors, OpenVINO (`.xml`), ONNX (completo y `model_quantized.onnx`) |
 | Vocabulario | 119.309 tokens (podado desde 256.000) |
+| Dimensiones de salida | 384, mean pooling; Matryoshka a 256 y 128 |
 | Similitud | coseno |
 | Prefijos | ninguno (consultas y documentos se codifican igual) |
-| Modelo base | hotchpotch/bekko-embedding-v1-a25m |
+| Modelo base | `hotchpotch/bekko-embedding-v1-a25m` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder de tipo sentence embedding construido sobre un encoder ModernBERT de 13 capas con tamaño oculto 384 y 6 cabezas de atención. La arquitectura alterna capas de atención global con capas de atención local de 128 tokens y emplea codificación posicional rotatoria (RoPE). El vocabulario se podó de 256.000 a 119.309 tokens, lo que reduce el tamaño de la matriz de embeddings (45,8 millones de parámetros) respecto al modelo base. La salida es un vector de 384 dimensiones obtenido por mean pooling, con soporte Matryoshka que permite truncar a 256 o 128 dimensiones para reducir el tamaño del índice hasta tres veces.
+Topqir es un bi-encoder (encoder de oraciones) basado en ModernBERT: 13 capas con tamaño oculto de 384 y 6 cabezas de atención, alternando atención global y atención local de 128 tokens, con RoPE. La salida se obtiene por mean pooling y norma coseno, con tres dimensiones disponibles (384, 256 y 128) mediante entrenamiento Matryoshka. El tokenizador convierte el cirílico a latino internamente, de modo que los corpus de alfabéto mixto no requieren preprocesado.
 
-El entrenamiento combina destilación de conocimiento desde dos modelos de embeddings multilingües grandes y un reranker cross-encoder hacia el encoder ModernBERT de 25 millones de parámetros de transformer. Se utilizaron los datasets Digitaluz/uzbek-language-corpus y miracl/miracl. El tokenizador incorpora conversión interna de cirílico a latino, de modo que corpus con escritura mixta no requieren preprocesado. La longitud de secuencia de entrenamiento es de 320 tokens. No se dispone de información detallada sobre el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo se destiló mediante knowledge distillation desde dos grandes modelos multilingües de embeddings y un reranker cross-encoder hacia el encoder ModernBERT. Los datos citados en la model card incluyen `Digitaluz/uzbek-language-corpus` y `miracl/miracl`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación (pipeline sentence-similarity).
-- Recuperación de pasajes (retrieval) y búsqueda semántica sobre corpus en uzbeko, ruso e inglés.
-- Manejo agnóstico de escritura: consultas en cirílico recuperan documentos en latino y viceversa.
-- Vectores Matryoshka truncables a 256 y 128 dimensiones.
-- Codificación sin prefijos: consultas y documentos usan el mismo formato.
-- Integración con sentence-transformers, con backends PyTorch, OpenVINO y ONNX.
-- Soporte para text-embeddings-inference y endpoints compatibles.
-- Capacidad multilingüe limitada a uz, ru y en.
-- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni visión.
+- Generación de embeddings de texto de 384 dimensiones para búsqueda semántica, recuperación y RAG.
+- Compatibilidad entre alfabetos: consultas en cirílico recuperan documentos en latino y viceversa.
+- Comprensión de uzbeko mixto con palabras rusas o inglesas incrustadas.
+- Multilingüe: uzbeko (latino y cirílico), ruso e inglés.
+- Vectores Matryoshka: truncables a 256 o 128 dimensiones para reducir el tamaño del índice hasta 3x.
+- Inferencia en CPU (int8 OpenVINO, ~4,8 ms por consulta en un núcleo) y en GPU de consumo (~1.100 pasajes/s).
+- Integración con sentence-transformers, Text Embeddings Inference y endpoints compatibles.
+- Formato ONNX Runtime para despliegues sin PyTorch.
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus uzbekos: el modelo permite indexar pasajes en latino y cirílico y recuperar los más relevantes ante consultas en cualquiera de las dos escrituras, sin preprocesado, gracias a la normalización interna del tokenizador.
-- RAG sobre documentación en uzbeko: con vectores de 384 dimensiones y 320 tokens de contexto por fragmento, se integra en pipelines de recuperación que alimentan a un LLM generativo; el repositorio del autor incluye un ejemplo con Qdrant.
-- Atención al cliente y buscadores internos: su latencia de 4,8 ms por consulta en un núcleo de CPU permite desplegar búsqueda semántica en servidores sin GPU.
-- Recuperación multilingüe uz/ru/en: útil en organizaciones de Uzbekistán que manejan documentación en uzbeko, ruso e inglés y necesitan un único índice vectorial.
-- Reducción de costes de índice con Matryoshka: truncando a 128 dimensiones se reduce el tamaño del índice hasta tres veces con pérdida controlada, adecuado para corpus de cientos de miles de pasajes.
-- Despliegue en edge o entornos con CPU: la variante int8 OpenVINO de 68 MB cabe en servidores modestos y permite procesar unos 1.100 pasajes por segundo en GPU de consumo.
-- Filtrado y deduplicación de corpus uzbekos: la similitud coseno entre embeddings permite detectar duplicados o near-duplicates en datasets de entrenamiento.
+- Búsqueda semántica en corpus uzbekos en latino y cirílico: el tokenizador normaliza el alfabeto internamente, de modo que un índice único sirve a usuarios de ambos alfabetos sin preprocesado.
+- RAG sobre documentación uzbeka: los embeddings de 384 dimensiones y los 320 tokens de contexto de entrenamiento permiten indexar pasajes de noticias, artículos o normativa para un LLM de generación aumentada con recuperación.
+- Atención al cliente en uzbeko con consultas mixtas: la comprensión de frases con préstamos rusos o ingleses encaja con el habla real de usuarios bilingües en Uzbekistán.
+- Despliegue en CPU sin GPU: el int8 de OpenVINO (68 MB, ~4,8 ms por consulta) permite servir búsqueda semántica en servidores modestos o entornos edge.
+- Indexación a gran escala con vectores truncados: Matryoshka a 128 o 256 dimensiones reduce el tamaño del índice hasta 3x para corpus masivos de baja latencia.
+- Integración en pipelines de búsqueda corporativa multilingüe: cobertura de uzbeko, ruso e inglés en un stesso modelo simplifica índices con contenido mixto.
+- Re-ranking y recuperación en motores como Qdrant: el repositorio de GitHub incluye un ejemplo de RAG con Qdrant y un servidor FastAPI.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados):
+Datos declarados por el autor (accuracy@1 en recuperación):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Retrieval | Belebele uzn_Latn (question to passage) | Accuracy@1 | 83,1 |
-| Retrieval | Belebele rus_Cyrl (question to passage) | Accuracy@1 | 75,0 |
-| Retrieval | Belebele eng_Latn (question to passage) | Accuracy@1 | 90,6 |
-| Retrieval | Uzbek news retrieval (Dovud-Asadov/uzbek-embedding-dataset) | Accuracy@1 | 77,7 |
+| Dataset | Id de configuración | Accuracy@1 |
+|---|---|---|
+| Belebele (uzn_Latn, question to passage) | `facebook/belebele`, uzn_Latn, test | 83,1 |
+| Belebele (rus_Cyrl, question to passage) | `facebook/belebele`, rus_Cyrl, test | 75,0 |
+| Belebele (eng_Latn, question to passage) | `facebook/belebele`, eng_Latn, test | 90,6 |
+| Uzbek news retrieval | `Dovud-Asadov/uzbek-embedding-dataset`, test | 77,7 |
 
-Además, la model card menciona que en sus pruebas con consultas naturales en uzbeko el modelo obtiene 58,3 % de accuracy@1 y 81,0 % en top-3, frente a 53,6 % y 70,2 % de BAAI/bge-m3.
+Además, en pruebas propias del autor (no publicadas como resultado de benchmark estructurado) se declara 58,3 % accuracy@1 y 81,0 % en top 3 en consultas naturales en uzbeko, frente a 53,6 % y 70,2 % de `BAAI/bge-m3`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo ocupa 0,7 GB en el repositorio; la variante int8 OpenVINO pesa 68 MB. En GPU, el consumo de memoria es inferior a 1 GB en fp32 y muy inferior en int8.
-- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4090) es más que suficiente; en GPU de consumo el autor reporta unos 1.100 pasajes por segundo.
-- Cabe en GPU de consumo: sí, con amplio margen, e incluso en CPU.
-- Opciones de despliegue: sentence-transformers (PyTorch/safetensors), OpenVINO, ONNX Runtime, text-embeddings-inference y endpoints compatibles.
-- Latencia y throughput: 4,8 ms por consulta en un solo núcleo de CPU con int8 OpenVINO; aproximadamente 1.100 pasajes por segundo en GPU de consumo.
+- VRAM muy reducida: modelo de 70,7 M parámetros; 68 MB en int8 OpenVINO; el repo completo ocupa 0,7 GB.
+- Cabe sobradamente en cualquier GPU de consumo (incluso integradas) y en CPU.
+- Inferencia en CPU: ~4,8 ms por consulta en un único núcleo con int8 OpenVINO (~1.100 pasajes/s en GPU de consumo, según el autor).
+- Despliegue: sentence-transformers (PyTorch/safetensors), OpenVINO (`openvino/openvino_model_qint8.xml`), ONNX Runtime (`onnx/model_quantized.onnx`), Text Embeddings Inference y endpoints compatibles.
+- No requiere GPU para producción habitual; la model card recomienda el int8 de OpenVINO cuando no hay GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en uzbeko | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento uzbeko |
 |---|---|---|---|---|---|
-| topqir-uzbek-embedding | 70,7 M | 320 tokens | 58,3 % acc@1 en consultas naturales (autor) | Topqir Evaluation License (comercial requiere licencia) | Hugging Face, GitHub |
-| BAAI/bge-m3 | no disponible en la informacion | no disponible | 53,6 % acc@1 en consultas naturales (autor) | no disponible en la informacion | Hugging Face |
-| hotchpotch/bekko-embedding-v1-a25m | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face |
-
-La comparación con bge-m3 procede de las pruebas del propio autor y no está verificada de forma independiente.
+| Topqir v1.1.4 | 70,7 M (24,9 M transformer) | 320 tokens (longitud de entrenamiento) | uz, ru, en | Topqir Evaluation License (comercial con licencia) | 58,3 % acc@1 en consultas naturales (pruebas del autor) |
+| BAAI/bge-m3 | no disponible en la información | no disponible | multilingüe | no disponible en la información | 53,6 % acc@1 en consultas naturales (comparativa del autor) |
+| hotchpotch/bekko-embedding-v1-a25m | no disponible en la información | no disponible | no disponible | no disponible en la información | no disponible (es el modelo base de Topqir) |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos específicos en la información disponible.
-- Riesgo de alucinación: al ser un modelo de embeddings y no generativo, no alucina texto, pero la recuperación puede devolver pasajes irrelevantes si el corpus o las consultas quedan fuera de dominio.
-- Limitaciones de contexto: la longitud de entrenamiento es de 320 tokens, por lo que pasajes más largos deben fragmentarse; la atención local de 128 tokens puede limitar la captura de dependencias largas.
-- Limitaciones de idioma: soporte limitado a uzbeko, ruso e inglés; el rendimiento en otros idiomas no está garantizado.
-- Restricciones de licencia: la Topqir Evaluation License es gratuita para pruebas e investigación, pero el uso comercial requiere contactar con el autor para obtener una licencia.
-- Caveats para producción: los resultados de benchmarks son declarados por el autor y no están verificados; los backends ONNX y OpenVINO devuelven vectores sin normalizar, por lo que hay que usar similitud coseno o normalizar explícitamente.
-- El modelo no genera texto ni soporta tool calling; debe combinarse con un LLM para tareas RAG completas.
+- El contexto de entrenamiento es de 320 tokens: los pasajes o consultas más largos pueden perder información; se recomienda fragmentar.
+- Solo se declaran capacidades vectoriales de similitud coseno tras mean pooling; no soporta prefijos de consulta/documento (ambos se codifican igual).
+- Licencia Topqir Evaluation License: uso comercial requiere licencia contactando al autor; no es una licencia de código abierto estándar.
+- Los resultados de benchmarks son declarados por el autor (`verified: false` en el model-index); no son verificados por un tercero.
+- Cobertura lingüística limitada a uzbeko, ruso e inglés; para otras lenguas debe evaluarse antes de usar.
+- El tamaño reducido del transformer (24,9 M parámetros) puede implicar menor precisión que modelos multilingües grandes en tareas fuera del dominio de recuperación.
+- Riesgo de sesgos y alucinación en las representaciones derivadas de los corpus de entrenamiento (`Digitaluz/uzbek-language-corpus`, `miracl/miracl`); no se documentan análisis de sesgo.
+- Los resultados de accuracy@1 varían notablemente entre idiomas (75,0 % en ruso frente a 90,6 % en inglés en Belebele); el rendimiento en ruso es el más bajo de los tres.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rustam1221/topqir-uzbek-embedding
 - Demo Space: https://huggingface.co/spaces/rustam1221/topqir-demo
 - Repositorio GitHub: https://github.com/rustammdev/topqir-embedding
+- Paper referenciado en tags: arxiv:2612.01794 (no se proporciona URL directa en la información disponible)
+- Datasets: https://huggingface.co/datasets/Digitaluz/uzbek-language-corpus, https://huggingface.co/datasets/miracl/miracl
 - Modelo base: https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m
-- Dataset Digitaluz/uzbek-language-corpus: https://huggingface.co/datasets/Digitaluz/uzbek-language-corpus
-- Dataset MIRACL: https://huggingface.co/datasets/miracl/miracl
-- Dataset Uzbek news retrieval: https://huggingface.co/datasets/Dovud-Asadov/uzbek-embedding-dataset
-- Dataset Belebele: https://huggingface.co/datasets/facebook/belebele
-- Paper (arXiv:2612.01794): https://arxiv.org/abs/2612.01794
+- Contacto para licencia comercial: rustamm.nuriddinov@gmail.com

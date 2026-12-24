@@ -5,7 +5,7 @@
   "author": "ciruai",
   "url": "https://huggingface.co/ciruai/Qwen4-35B-A3B-Ciru-CROWN",
   "created_at": "2026-12-11T06:47:41.000Z",
-  "updated_at": "2026-12-21T00:39:50.000Z",
+  "updated_at": "2026-12-23T21:13:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

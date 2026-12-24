@@ -41,6 +41,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Go1 velocity tracking under disturbances, Blind student (proprioception only)",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, push 1.5 m/s every 2 s",
+      "value": 0.047
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Blind student (proprioception only)",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, push 2.0 m/s every 2 s",
+      "value": 0.344
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Blind student (proprioception only)",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, payload +6 kg",
+      "value": 0
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Blind student (proprioception only)",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, friction 0.15",
+      "value": 0
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Blind student (proprioception only)",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, motor strength x0.6",
+      "value": 0.016
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Privileged teacher",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, push 1.5 m/s every 2 s",
+      "value": 0.219
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Privileged teacher",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, push 2.0 m/s every 2 s",
+      "value": 0.5
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Privileged teacher",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, payload +6 kg",
+      "value": 0
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Privileged teacher",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, friction 0.15",
+      "value": 0
+    },
+    {
+      "task": "Go1 velocity tracking under disturbances, Privileged teacher",
+      "dataset": "MuJoCo Go1 on flat ground, 64 robots x 10 s per test, 0.8 m/s forward command",
+      "metric": "Falls per robot in 10 s, motor strength x0.6",
+      "value": 0
+    }
+  ],
   "sources": []
 }

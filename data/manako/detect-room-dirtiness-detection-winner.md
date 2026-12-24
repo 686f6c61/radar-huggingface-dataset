@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Detect-room-dirtiness-detection-winner es un modelo de deteccion de objetos publicado por el usuario manako en Hugging Face, derivado de un repositorio ganador de un proceso de mineria en una subred (identificador interno `winner`) y convertido en elemento de libreria mediante un puente de publicacion. El modelo detecta cinco clases de suciedad y objetos relacionados con la limpieza de interiores: derrames de liquido, papeleras, basura, moho y manchas. Su formato de despliegue es ONNX y el tipo de modelo de ejecucion es ultralytics-yolo.
+`manako/Detect-room-dirtiness-detection-winner` es un modelo de deteccion de objetos en formato ONNX, publicado por el usuario `manako` como «elemento de libreria» derivado del repositorio ganador `CEOMark6/Dirtiness_Dec8888` (revision `71c6d66336cf29f5bef1f05645fd34d8984d6a73`), que a su vez fue convertido mediante el puente de subred con SHA `5cad999e904319e33944e83e7bc28ea6c1e7b14d`. Resuelve una tarea concreta: localizar visualmente suciedad y residuos en interiores, con cinco clases definidas (derrames de liquido, papelera, basura, moho y manchas).
 
-El modelo resuelve una tarea concreta de vision por computador: la inspeccion visual automatizada de habitaciones para evaluar su nivel de suciedad. Es relevante para pipelines de robotica de limpieza, auditoria de calidad en hosteleria y mantenimiento de instalaciones, donde se necesita deteccion en tiempo real sobre imagenes o video.
+Su relevancia radica en que es un artefacto de 9,91 MB de pesos dentro de un repositorio de 0,3 GB, con un rendimiento reportado de mAP50 = 0,7151 y una puntuacion `E` de 0,0722 en el punto de publicacion. Es un modelo pequeno, orientado a inferencia en runtime ONNX, sin documentacion de arquitectura ni datos de entrenamiento por parte del autor: la model card es un manifiesto automatico de publicacion.
 
-El repositorio pesa 0,3 GB y el artefacto de pesos ocupa aproximadamente 9,9 MB, lo que indica un modelo YOLO de escala pequena o nano. No se dispone de informacion sobre la arquitectura interna exacta, el dataset de entrenamiento ni la licencia de uso.
+No hay informacion sobre parametros, contexto (no aplica a un detector), idiomas ni licencia. Su interes es acotado: sirve como ejemplo de modelo de vision producido por un pipeline de mineria competitiva y auto-publicado en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO (ultralytics-yolo), exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible (detector de objetos, tipo de elemento `Detect`) |
+| Parametros totales | no disponible (peso del fichero de pesos: 9,91 MB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision orientado a deteccion) |
+| Tipos de cuantizacion | no disponible; el artefacto se distribuye ya en formato ONNX de 9,91 MB |
+| Idiomas soportados | no aplica (modelo de vision); etiquetas de clase en ingles: `liquid spillage`, `bin`, `litter`, `mould`, `stain` |
 | Licencia | no disponible |
-| Formato de pesos | ONNX |
-| Tamano del artefacto | ~9,9 MB |
-| Tamano del repositorio | 0,3 GB |
-| Clases detectadas | liquid spillage, bin, litter, mould, stain |
-| Tipo de elemento | detect |
-| mAP50 registrado | 0,6956 |
+| Formato de pesos | ONNX (runtime `onnxruntime`), segun las etiquetas del repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un detector de objetos de la familia YOLO, segun la etiqueta `model:ultralytics-yolo`, exportado a formato ONNX para inferencia. El tamano del artefacto (9,9 MB) sugiere una variante compacta de la familia (comparable a escalas nano o small), aunque no se especifica la version concreta de YOLO ni el numero de parametros.
+La informacion disponible no especifica la arquitectura interna (no se indica si es una familia YOLO, Faster R-CNN, DETR o similar), ni el numero de parametros, ni la resolucion de entrada. Lo unico documentado es que el modelo se ejecuta sobre `onnxruntime`, que su tipo de elemento es `Detect` y que su conjunto de etiquetas cubre cinco clases: `liquid spillage`, `bin`, `litter`, `mould` y `stain`.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes, la composicion de clases, el numero de epocas ni si se aplicaron tecnicas de aumento de datos o ajuste fino. La model card indica que el modelo proviene de un repositorio ganador (`Targaryen101/aurora_fd87103fd`) seleccionado en un proceso de benchmark de tipo `synthetic_fixed`, con una puntuacion de rendimiento mAP50 de 0,6956 y un valor E de 0,0703. No se detalla la innovacion tecnica ni el proceso de seleccion mas alla de la metadata del puente de publicacion.
+El origen es un pipeline de mineria: el repositorio fuente es `CEOMark6/Dirtiness_Dec8888`, identificado como ganador (`subnet:winner`), y fue convertido y publicado como elemento de libreria por el puente de subred `5cad999e904319e33944e83e7bc28ea6c1e7b14d`, con manifiesto `manako/Detect-room-dirtiness-detection`. No hay informacion sobre volumen de tokens o imagenes de entrenamiento, composicion del dataset, aumentos de datos ni tecnicas de ajuste fino. La ultima evaluacion registrada es de tipo `synthetic_fixed`, ejecutada el 2026-12-16 en la ruta `benchmark/synthetic/0a99505b-58b8-4526-8e17-c46eebb8df95.json`, con mAP50 = 0,7151349637127052 y `E` = 0,07215394925565355.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes con cinco clases: derrames de liquido, papeleras, basura, moho y manchas.
-- Inferencia en formato ONNX, apta para despliegue en entornos con runtime ONNX (ONNX Runtime, TensorRT, etc.).
-- Deteccion en tiempo real orientada a inspeccion visual de interiores.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue (no aplica a un detector visual).
-- No se documenta modo thinking, vision adicional, audio ni otras capacidades especiales.
+- Deteccion de objetos en imagenes de interiores con cinco etiquetas: `liquid spillage` (derrames de liquido), `bin` (papelera), `litter` (basura), `mould` (moho) y `stain` (manchas).
+- Inferencia en runtime ONNX (`onnxruntime`), lo que permite ejecucion en CPU, GPU y dispositivos perifericos sin necesidad de un framework de entrenamiento.
+- Modelo compacto: los pesos ocupan 9,91 MB, dentro de un repositorio de 0,3 GB, lo que reduce los requisitos de almacenamiento y memoria.
+- Etiquetado de salida orientado a localizacion (bounding boxes), coherente con un elemento de tipo `Detect`.
+- No hay indicacion de soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades de generacion de texto o codigo.
+- No hay indicacion de modo de razonamiento ni etiquetas think.
+- Capacidades multilingues: no aplican; las clases estan en ingles.
 
 ## Casos de uso
 
-- Robotica de limpieza automatizada: el detector identifica derrames y manchas en el suelo para que un robot de limpieza priorice zonas y seleccione el modo de fregado adecuado, aprovechando la inferencia ONNX de baja latencia.
-- Auditoria de calidad en hosteleria: inspeccion de habitaciones de hotel o mesas de restaurante mediante captura de imagen para detectar basura o manchas antes de dar el servicio por valido.
-- Mantenimiento de instalaciones: revision periodica de almacenes, oficinas o areas comunes para detectar acumulacion de basura o presencia de moho en paredes y superficies.
-- Gestion de residuos: localizacion de papeleras y deteccion de basura fuera de su contenedor para planificar rutas de recogida o alertar a personal de limpieza.
-- Control de higiene en industria alimentaria: deteccion de manchas y moho en superficies como senal temprana de incidencias sanitarias, integrada en un pipeline de vision con camaras fijas.
-- Monitorizacion en edificios inteligentes: procesamiento de imagenes de camaras de vigilancia para generar alertas automaticas cuando se detecta suciedad o derrames en zonas comunes.
+- Inspeccion de limpieza en comercios y oficinas: integrar el modelo en un pipeline que procese capturas de camaras fijas y emita alertas cuando se detecte `litter`, `liquid spillage` o `stain` por encima de un umbral de confianza, reduciendo revision manual.
+- Control de higiene en entornos alimentarios: usar la clase `mould` para marcar superficies con indicios de moho en imagenes de inspeccion, como primera capa de triaje antes de una verificacion humana.
+- Gestion de residuos en espacios publicos: detectar la clase `bin` para inventariar papeleras y cruzar su presencia con detecciones de `litter` en la misma escena, priorizando zonas con acumulacion.
+- Robotica de servicios y limpieza autonoma: el formato ONNX de 9,91 MB permite desplegar el detector a bordo de robots o sistemas embebidos con presupuesto de memoria reducido para activar rutas de limpieza.
+- Monitorizacion en obra y mantenimiento: detectar manchas y derrames en capturas periodicas para programar intervenciones, aprovechando la inferencia local con `onnxruntime` en hardware de borde.
+- Filtrado previo en datasets de vision: usar el modelo como preetiquetador automatico de imagenes de interior para acelerar la anotacion de nuevas clases o la revision de conjuntos existentes.
+- Prototipado rapido de demos: su tamano y su ejecucion en ONNX lo hacen apto para pruebas de concepto en CPU sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| mAP50 (benchmark sintetico fijo) | 0,6956 |
-| E (score del proceso de seleccion) | 0,0703 |
-| Tipo de benchmark | synthetic_fixed |
-| Fecha del ultimo benchmark | 2026-12-11 |
+| Metrica | Valor | Notas |
+|---|---|---|
+| mAP50 | 0,7151349637127052 | Registrado en el manifiesto de publicacion |
+| E | 0,07215394925565355 | Registrado en el manifiesto de publicacion |
+| Tipo de evaluacion | `synthetic_fixed` | Ejecutada el 2026-12-16T06:05:18.793854Z |
+| Ruta del resultado | `benchmark/synthetic/0a99505b-58b8-4526-8e17-c46eebb8df95.json` | No publicada en el repositorio |
+| Tamano de pesos | 9,911238 MB | Registrado en el manifiesto |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un detector de objetos. No se dispone de comparacion con otros detectores en la misma tarea.
+No se han publicado resultados de benchmarks adicionales (ni por clase, ni con otros conjuntos, ni comparativas con modelos de deteccion de referencia) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para el artefacto ONNX de 9,9 MB en precision original; el consumo depende del tamano de entrada y del runtime.
-- GPU recomendadas: cualquier GPU con soporte ONNX Runtime o TensorRT; para produccion, NVIDIA T4, L4, A10 o superiores.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (GTX 1050, RTX 2060, RTX 3060, RTX 4090) e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: ONNX Runtime, TensorRT, OpenVINO, o conversion a otros formatos; no se documenta soporte nativo para vLLM, llama.cpp ni Ollama (no aplican a vision).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible; al ser un modelo ONNX de 9,91 MB de pesos, el requisito de memoria es bajo y depende del tamano de lote y de la resolucion de entrada, ambos no especificados.
+- GPU recomendadas: no disponibles; el modelo esta pensado para `onnxruntime`, sin requisitos de GPU documentados.
+- Compatibilidad con GPU de consumo: previsiblemente si en cualquier GPU de consumo o incluso en CPU, dado el tamano del artefacto, aunque no hay mediciones publicadas que lo confirmen.
+- Opciones de despliegue: ONNX Runtime (unico runtime declarado en las etiquetas del repositorio). No hay indicacion de soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mAP50 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Detect-room-dirtiness-detection-winner | no disponible (artefacto ~9,9 MB) | no aplica | 0,6956 | no disponible | Hugging Face (ONNX) |
-| YOLOv8n (referencia generica) | no disponible | no aplica | no disponible | AGPL-3.0 | Ultralytics |
-| YOLOv5s (referencia generica) | no disponible | no aplica | no disponible | GPL-3.0 | Ultralytics |
+No se han publicado datos de modelos comparables en la informacion disponible. El propio repositorio declara como antecedente el repositorio fuente `CEOMark6/Dirtiness_Dec8888`, pero no se ofrecen sus metricas ni su tamano, por lo que no es posible establecer una comparacion cuantitativa.
 
-No se dispone de datos de rendimiento de los modelos de referencia en las cinco clases especificas de este modelo, por lo que la comparacion cuantitativa no es posible. La comparativa se limita a la disponibilidad y el formato.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `manako/Detect-room-dirtiness-detection-winner` | no disponible (9,91 MB de pesos) | no aplica | mAP50 0,7151; E 0,0722 | no disponible | Hugging Face |
+| `CEOMark6/Dirtiness_Dec8888` (fuente) | no disponible | no aplica | no disponible | no disponible | Hugging Face (enlace no verificado) |
+| Otras alternativas de deteccion de suciedad | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia, por lo que el uso comercial queda sin garantias legales hasta confirmacion del autor.
-- El modelo proviene de un proceso de mineria en subred con benchmark sintetico; el rendimiento en escenarios reales puede diferir del mAP50 registrado.
-- No se documenta el dataset de entrenamiento, lo que impide evaluar sesgos de dominio, iluminacion o composicion de clases.
-- Riesgo de falsos positivos y negativos en condiciones de baja iluminacion, oclusion o angulos no representados en el entrenamiento.
-- Solo detecta cinco clases; no cubre otras categorias de suciedad o desorden.
-- No hay informacion sobre calibracion de umbrales de confianza ni sobre el preprocesado esperado de las imagenes.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad.
-- No se documentan limitaciones de idioma (no aplica), pero si de dominio: el modelo esta especializado en interiores.
+- Documentacion practicamente inexistente: la model card es un manifiesto automatico sin descripcion de arquitectura, datos de entrenamiento ni guia de uso.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor o al repositorio fuente.
+- Las cinco clases estan en ingles y el dominio es especifico (suciedad en interiores); el rendimiento fuera de ese dominio no esta medido.
+- La unica evaluacion disponible es de tipo `synthetic_fixed`, lo que no garantiza generalizacion a imagenes reales de camaras o condiciones de iluminacion diversas.
+- Riesgo de falsos positivos y negativos en escenas complejas: no hay datos por clase (AP por etiqueta) ni matriz de confusion.
+- El origen es un pipeline de mineria competitiva con un puente de subred intermedio; la trazabilidad del dataset subyacente no se documenta, lo que dificulta auditar sesgos.
+- No se especifica la resolucion de entrada ni el formato exacto de salida, por lo que la integracion requiere inspeccionar el modelo ONNX antes de usarlo en produccion.
+- No apto como modelo de proposito general: solo realiza deteccion visual de las cinco clases declaradas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/manako/Detect-room-dirtiness-detection-winner
-- Repositorio ganador de origen: Targaryen101/aurora_fd87103fd (revision ebbfe999d282e3c2e56c99a3a4cc1227df20b0bc)
-- Puente de publicacion: 5cad999e904319e33944e83e7bc28ea6c1e7b14d
-- Manifiesto de elemento: manako/Detect-room-dirtiness-detection
-- Ultralytics (framework de referencia): https://github.com/ultralytics/ultralytics
-- ONNX Runtime: https://onnxruntime.ai/
+- Modelo en Hugging Face: https://huggingface.co/manako/Detect-room-dirtiness-detection-winner
+- Repositorio fuente declarado en el manifiesto: `CEOMark6/Dirtiness_Dec8888` (revision `71c6d66336cf29f5bef1f05645fd34d8984d6a73`); el manifiesto no proporciona URL verificable.
+- Manifiesto de elemento: `manako/Detect-room-dirtiness-detection`; sin URL independiente disponible.
+- Ruta de resultado de benchmark: `benchmark/synthetic/0a99505b-58b8-4526-8e17-c46eebb8df95.json`; sin URL publica disponible.
+- Paper, blog, demo o repositorio adicional: no disponibles.

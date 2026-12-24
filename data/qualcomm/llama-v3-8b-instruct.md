@@ -2,121 +2,116 @@
 
 ## Resumen
 
-Llama-v3-8B-Instruct (Qualcomm) es una exportación optimizada del modelo Meta-Llama-3-8B-Instruct de Meta, publicada por Qualcomm en su Hugging Face bajo el identificador `qualcomm/Llama-v3-8B-Instruct`. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión del checkpoint original de Meta cuantizado a w4a16 (pesos de 4 bits, activaciones de 16 bits) y parcialmente a w8a16, pensada para ejecutarse en dispositivos con hardware Qualcomm (Snapdragon y Dragonwing) mediante el runtime Genie/GenieX y el compilador QAIRT.
+Llama-v3-8B-Instruct (Qualcomm) es una version optimizada para dispositivos Qualcomm del modelo Meta-Llama-3-8B-Instruct, un LLM decoder-only de 8.000 millones de parametros con 8.192 tokens de contexto nativo y ajuste por instrucciones. El repositorio de Qualcomm no distribuye pesos pre-exportados por restricciones de licencia: contiene la configuracion y el flujo de compilacion/exportacion mediante la libreria Qualcomm AI Hub Models (v0.70.0) y la plataforma AI Hub Workbench para generar artefactos dirigidos a chipsets Snapdragon y Dragonwing.
 
-El problema que resuelve es la inferencia local de un LLM de 8.000 millones de parámetros en teléfonos, portátiles y plataformas embebidas con NPU Qualcomm, sin depender de la nube. La model card reporta latencias de generación (tokens por segundo) para distintos chipsets, con contextos de 4.096 tokens y una tasa de respuesta que va desde 8,1 tok/s en Snapdragon X Elite hasta 22,2 tok/s en Snapdragon X2 Elite con el runtime GENIE.
+La peculiaridad es la cuantizacion para inferencia en dispositivo: el modelo se exporta en w4a16 (pesos de 4 bits, activaciones de 16 bits) para la mayor parte de las capas y en w8a16 (pesos de 8 bits, activaciones de 16 bits) para una parte del modelo, con el objetivo de reducir la huella de memoria y encajar en memoria LPDDR de terminales. Se ejecuta sobre los runtimes GENIE (Genie, en deprecacion) y GENIEX_QAIRT.
 
-Es relevante ahora porque el despliegue de LLMs en el dispositivo (on-device) se ha convertido en una prioridad para privacidad y latencia, y Qualcomm está publicando artefactos listos para su cadena de herramientas (AI Hub Models, GenieX). Conviene subrayar que el repositorio no distribuye los pesos pre-exportados por restricciones de licencia: el usuario debe compilar y exportar el modelo con la librería `ai-hub-models` a partir del checkpoint original de Meta.
+Es relevante ahora porque ejemplifica el patron actual de despliegue de LLMs en el borde: cuantizacion agresiva de pesos con activaciones en FP16, compilacion especifica por chipset y medicion de rendimiento en hardware real de movil y PC. El modelo base es Llama 3 8B Instruct de Meta, con licencia Llama 3, y el soporte de idiomas declarado en la ficha es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3, basada en Meta-Llama-3-8B-Instruct) |
-| Parametros totales | 8.000 millones (8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (en la exportación Qualcomm; el modelo base soporta 8.192) |
-| Tipos de cuantizacion | w4a16 (mayoría de capas) y w8a16 (parte del modelo) |
-| Idiomas soportados | inglés (según model card) |
-| Licencia | llama3 (Llama 3 Community License) |
-| Formato de pesos | artefactos pre-exportados para runtime Qualcomm (no se distribuyen); exportables desde el checkpoint original de Meta en safetensors vía `ai-hub-models` |
+| Arquitectura | Transformer decoder-only (Llama 3 8B Instruct de Meta), exportado y optimizado para Qualcomm |
+| Parametros totales | 8.000 millones (modelo base Meta-Llama-3-8B-Instruct) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 8192 tokens en el modelo base; en el repositorio de Qualcomm las tablas de rendimiento se miden con contexto de 4096 tokens |
+| Tipos de cuantizacion | w4a16 (4 bits pesos, 16 bits activaciones) y parcialmente w8a16 (8 bits pesos, 16 bits activaciones) |
+| Idiomas soportados | Ingles (segun la ficha de Qualcomm) |
+| Licencia | Llama 3 Community License (etiqueta `llama3`) |
+| Formato de pesos | Artefactos pre-exportados para runtimes Qualcomm (GENIE / GENIEX_QAIRT) generados con AI Hub Models; pesos del modelo base en safetensors en el repositorio de Meta |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3: un transformer decoder-only con atención causal, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE), con 8.000 millones de parámetros y un vocabulario de 128.256 tokens. El modelo original de Meta fue preentrenado sobre aproximadamente 15 billones de tokens y posteriormente ajustado con instrucciones y preferencias (SFT + RLHF/DPO) para dar lugar a la variante Instruct. Qualcomm no aporta detalles adicionales sobre el entrenamiento porque no reentrena el modelo: solo lo convierte.
+El modelo subyacente es Llama 3 8B Instruct, un transformer decoder-only con atencion multi-cabeza agrupada (GQA), contexto nativo de 8.192 tokens y 8.000 millones de parametros. El ajuste por instrucciones del modelo base procede de Meta; Qualcomm no documenta datos propios de entrenamiento ni de alineacion, ya que su trabajo se limita a la conversion, cuantizacion y compilacion para dispositivos.
 
-La innovación técnica de esta ficha está en la cadena de despliegue, no en el entrenamiento. Qualcomm aplica cuantización post-entrenamiento (PTQ) a w4a16 y w8a16, divide el modelo en dos componentes (PromptProcessor para el prefill y TokenGenerator para la decodificación autorregresiva) y lo compila con QAIRT para las NPU Hexagon de sus chipsets. El resultado se ejecuta con los runtimes Genie (en proceso de deprecación) y GenieX, y se puede reexportar con formas de entrada personalizadas y pesos afinados mediante la librería `ai-hub-models` (versión de referencia v0.68.0).
+La innovacion tecnica del repositorio es el pipeline de despliegue: se separa la inferencia en dos modulos, `Llama-PromptProcessor-Quantized` (procesamiento del prompt, que determina el time to first token) y `Llama-TokenGenerator-Quantized` (generacion autoregresiva token a token, que determina el tiempo medio por token y la tasa de respuesta). El exportado se hace con la libreria `qualcomm/ai-hub-models`, permite pesos personalizados (incluidos checkpoints afinados), formas de entrada personalizadas y configuracion por dispositivo y runtime objetivo.
 
 ## Capacidades
 
-- Generación de texto e instrucciones en inglés, heredadas del ajuste Instruct de Llama 3.
-- Razonamiento de propósito general y respuesta a preguntas multi-turno.
-- Generación de código y asistencia de programación (capacidad del modelo base; no validada específicamente en la exportación Qualcomm).
-- Matemáticas básicas y resolución de problemas textuales.
-- Ejecución local en dispositivo con NPU Qualcomm, sin conexión a la nube.
-- Inferencia con contexto de hasta 4.096 tokens en la configuración reportada.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think) en esta exportación.
+- Generacion de texto en ingles con seguimiento de instrucciones (modelo Instruct).
+- Procesamiento de prompts largos gracias al contexto del modelo base (8.192 tokens nativos; las mediciones publicadas usan 4.096), con separacion entre procesado de prompt y generacion para planificar memoria.
+- Generacion autoregresiva con cuantizacion w4a16/w8a16 apta para memoria de terminal.
+- Razonamiento y respuesta conversacional multi-turno en el rango tipico de un 8B ajustado.
+- Ejecucion local en dispositivo en chipsets Snapdragon 8 Elite, Snapdragon X Elite/X2 Elite y Dragonwing IQ-8275, IQ-9075, IQ-X7181 y Q-8750.
+- Despliegue reproducible mediante AI Hub Models, AI Hub Workbench y los runtimes GENIE y GENIEX_QAIRT.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling explicito o modo de razonamiento tipo think.
 
 ## Casos de uso
 
-- Asistentes de texto en el dispositivo: un teléfono o portátil Snapdragon puede ejecutar el modelo localmente con GenieX para resumir, redactar o responder consultas sin enviar datos a la nube, gracias a la cuantización w4a16 que reduce la huella de memoria.
-- Privacidad en el procesamiento de documentos: al ejecutarse en la NPU local, el modelo permite resumir correos, notas o contratos sin que el contenido salga del dispositivo, lo que es adecuado para entornos con requisitos de confidencialidad.
-- Aplicaciones de accesibilidad: dictado y reescritura de texto en tiempo real en móviles y portátiles, donde la latencia de 8-22 tok/s reportada es suficiente para interacción conversacional.
-- Prototipado de funciones de IA generativa en hardware embebido: desarrolladores que evalúan el rendimiento de un LLM de 8B en plataformas Dragonwing (IoT industrial, robótica) pueden usar la exportación para medir latencia y consumo antes de fijar la arquitectura.
-- Educación y demostraciones: ejecutar un modelo Instruct de 8B en un portátil Snapdragon X para talleres o demos sin GPU dedicada.
-- Evaluación comparativa de runtimes: comparar GENIE frente a GENIEX_QAIRT sobre el mismo chipset para decidir qué pila de despliegue usar en producción; la model card ofrece cifras para ambos.
-- Generación de texto offline en field devices: dispositivos sin conectividad estable (logística, campo, automoción) que necesitan respuestas de texto locales.
+- Asistente de texto en el propio terminal movil: ejecucion local con contexto de 4.096-8.192 tokens para redaccion, resumen y reescritura sin enviar datos a la nube, aprovechando la cuantizacion w4a16 para caber en memoria del telefono.
+- PC con Snapdragon X Elite/X2 Elite: asistencia de escritura, correccion y generacion de texto offline integrada en aplicaciones nativas, con tasas observadas de 8,1 a 22,2 tokens/s en SBCL X para modelos de 8B cuantizados.
+- Sistemas de borde industriales y de movilidad (Dragonwing IQ-8275/IQ-9075/IQ-X7181): generacion de informes y extraccion de informacion en dispositivos de campo sin conectividad, a 8-9,5 tokens/s.
+- Etiquetado y clasificacion de texto asistida en dispositivos de inspeccion: uso de prompts estructurados para generar categorias y resumenes sobre registros locales.
+- Prototipado de LLM en cliente con quantizacion propia: el flujo de AI Hub Models permite partir de checkpoints afinados del usuario y compilar con formas de entrada y configuracion de runtime propias.
+- Evaluacion comparativa de rendimiento de hardware: la tabla de Performance Summary sirve para dimensionar el despliegue (rate de respuesta por chipset) antes de elegir dispositivo objetivo.
+- Terminales de voz o texto en entornos regulados que exigen procesamiento completamente local.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K). Sí incluye una tabla de rendimiento de inferencia (tokens por segundo) por chipset y runtime, con contexto de 4.096 tokens y precisión w4a16:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La ficha de Qualcomm publica unicamente la tasa de respuesta (tokens por segundo tras el primer token) con contexto de 4.096 y precision w4a16:
 
-| Chipset | Runtime | Tokens/s |
+| Runtime | Chipset | Tokens/s |
 |---|---|---|
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | GENIE | 15,08 |
-| Snapdragon 8 Elite For Galaxy Mobile | GENIE | 13,72 |
-| Snapdragon X2 Elite | GENIE | 22,20 |
-| Snapdragon X Elite | GENIE | 8,10 |
-| Dragonwing IQ-8275 | GENIE | 9,48 |
-| Dragonwing IQ-9075 | GENIE | 8,13 |
-| Dragonwing IQ-X7181 | GENIE | 8,10 |
-| Dragonwing Q-8750 | GENIE | 13,72 |
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | GENIEX_QAIRT | 12,84 |
-| Snapdragon 8 Elite For Galaxy Mobile | GENIEX_QAIRT | 11,45 |
-| Snapdragon X2 Elite | GENIEX_QAIRT | 21,06 |
-| Snapdragon X Elite | GENIEX_QAIRT | 10,73 |
-| Dragonwing IQ-8275 | GENIEX_QAIRT | 9,00 |
-| Dragonwing IQ-9075 | GENIEX_QAIRT | 8,50 |
-| Dragonwing IQ-X7181 | GENIEX_QAIRT | 10,73 |
-| Dragonwing Q-8750 | GENIEX_QAIRT | 11,45 |
-
-No se han publicado resultados de benchmarks de calidad en la información disponible.
+| GENIE | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 15,08 |
+| GENIE | Snapdragon 8 Elite For Galaxy Mobile | 13,72 |
+| GENIE | Snapdragon X2 Elite | 22,20 |
+| GENIE | Snapdragon X Elite | 8,10 |
+| GENIE | Qualcomm Dragonwing IQ-8275 | 9,48 |
+| GENIE | Qualcomm Dragonwing IQ-9075 | 8,13 |
+| GENIE | Qualcomm Dragonwing IQ-X7181 | 8,10 |
+| GENIE | Qualcomm Dragonwing Q-8750 | 13,72 |
+| GENIEX_QAIRT | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 12,84 |
+| GENIEX_QAIRT | Snapdragon 8 Elite For Galaxy Mobile | 11,45 |
+| GENIEX_QAIRT | Snapdragon X2 Elite | 21,06 |
+| GENIEX_QAIRT | Snapdragon X Elite | 10,73 |
+| GENIEX_QAIRT | Qualcomm Dragonwing IQ-8275 | 9,00 |
+| GENIEX_QAIRT | Qualcomm Dragonwing IQ-9075 | 8,50 |
+| GENIEX_QAIRT | Qualcomm Dragonwing IQ-X7181 | 10,73 |
+| GENIEX_QAIRT | Qualcomm Dragonwing Q-8750 | 11,45 |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Hexagon de chipsets Qualcomm Snapdragon (8 Elite, X Elite, X2 Elite) y Dragonwing (IQ-8275, IQ-9075, IQ-X7181, Q-8750).
-- VRAM/RAM estimada: con cuantización w4a16, los pesos de un modelo de 8B ocupan aproximadamente 4-5 GB; el modelo completo con overhead de activaciones y KV cache para 4.096 tokens requiere del orden de 6-8 GB de memoria unificada, cifra estimada y no confirmada por el autor.
-- GPU dedicadas (A100, H100, RTX 4090): no es el objetivo de esta exportación; no se reportan cifras para ellas.
-- Consumer GPU: no aplica directamente; el artefacto está compilado para NPU Qualcomm, no para CUDA.
-- Opciones de despliegue: GenieX (recomendado), Genie (en deprecación), QAIRT, y exportación vía `ai-hub-models` v0.68.0. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estos artefactos.
-- Latencia y throughput: ver tabla de benchmarks; el tiempo hasta el primer token corresponde al PromptProcessor y el tiempo medio por token al TokenGenerator, según la model card.
+- La huella de memoria estimada no se detalla en la informacion disponible; la cuantizacion w4a16 reduce los pesos a una fraccion de los ~16 GB en FP16 del modelo base, y parte de las capas quedan en w8a16.
+- Hardware objetivo oficial: Snapdragon 8 Elite y 8 Elite Gen 5 (movil), Snapdragon X Elite y X2 Elite (PC), Qualcomm Dragonwing IQ-8275, IQ-9075, IQ-X7181 y Q-8750 (borde/industrial).
+- No es un despliegue tipico de GPU desarrollo: no se documentan requisitos de A100, H100 ni RTX 4090 para el artefacto de Qualcomm.
+- Despliegue: runtimes GENIE (con salida de soporte proxima) y GENIEX_QAIRT; exportacion con la libreria `qualcomm/ai-hub-models` y compilacion/perfilado/evaluacion en AI Hub Workbench.
+- Latencia: el time to first token se asigna a `Llama-PromptProcessor-Quantized` y el tiempo medio por token a `Llama-TokenGenerator-Quantized`; los valores concretos de TTFT no se publican en la informacion disponible.
+- Tokens por segundo medidos: entre 8,10 y 22,20 en GENIE y entre 8,50 y 21,06 en GENIEX_QAIRT, con contexto de 4.096.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Llama-v3-8B-Instruct (Qualcomm) | 8B | 4.096 (exportación) | llama3 | On-device NPU Qualcomm, w4a16/w8a16 |
-| Meta-Llama-3-8B-Instruct | 8B | 8.192 | llama3 | Checkpoint original en safetensors, propósito general |
-| Llama 3.1 8B Instruct | 8B | 128.000 | llama3.1 | Versión posterior de Meta con contexto extendido |
-| Mistral 7B Instruct | 7,3B | 32.000 | Apache 2.0 | Alternativa abierta de propósito general |
+| Modelo | Parametros | Contexto | Disponibilidad | Licencia | Rendimiento |
+|---|---|---|---|---|---|
+| qualcomm/Llama-v3-8B-Instruct | 8.000 M | 8.192 nativos; mediciones a 4.096 | Exportacion propia con AI Hub Models (sin pesos pre-exportados) | Llama 3 | 8,1-22,2 tokens/s en silicio Qualcomm (w4a16) |
+| meta-llama/Meta-Llama-3-8B-Instruct | 8.000 M | 8.192 | Pesos safetensors publicos | Llama 3 | no disponible en la info |
+| La familia Llama 3 de Meta incluye variantes de 8B con licencia identica | — | — | — | Llama 3 | — |
+| Cualquier otra exportacion cuantizada a 4 bits de Llama 3 8B (p. ej. GGUF Q4_K_M) | 8.000 M | 8.192 | Dependiente del autor | Llama 3 | no disponible en la info |
 
-La comparación de rendimiento de calidad con estas alternativas no está disponible en la información proporcionada. La diferencia clave de la variante Qualcomm es su orientación a hardware móvil y embebido, no su calidad de generación, que hereda del checkpoint de Meta.
+No hay en la informacion disponible otros modelos de borde directamente comparables con las mismas cifras de tokens/s por chipset; cualquier comparativa seria con modelos de la misma categoria (LLM de ~8B cuantizados a 4 bits) para los cuales no se aportan datos medidos.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card declara únicamente inglés; el uso en castellano no está validado en esta exportación.
-- Contexto reducido: 4.096 tokens en la configuración reportada, la mitad del contexto nativo del modelo base.
-- Licencia Llama 3: permite uso comercial con condiciones (atribución, política de uso aceptable, umbral de 700 millones de usuarios mensuales para licencia adicional). Revisar el texto completo antes de producción.
-- Restricciones de distribución: Qualcomm no puede distribuir los pesos pre-exportados por la licencia; hay que exportarlos uno mismo con `ai-hub-models`, lo que añade fricción al despliegue.
-- Uso prohibido: la model card enumera aplicaciones vetadas (servicios esenciales, justicia, biometría, empleo, policía predictiva, infraestructura crítica, control de fronteras, identificación biométrica remota en espacios públicos, entre otras).
-- Riesgo de alucinación: inherente a los LLM de 8B; no se reportan evaluaciones de fiabilidad específicas para esta exportación.
-- Sesgos: no se documentan evaluaciones de sesgo para esta conversión; se heredan los del checkpoint original de Meta.
-- Dependencia de hardware: el artefacto solo funciona en chipsets Qualcomm compatibles con Genie/GenieX; no es portable a GPU NVIDIA o AMD sin reexportación.
-- Genie en deprecación: la ruta de despliegue con Genie se eliminará pronto; se recomienda GenieX.
-- Cuantización agresiva: w4a16 puede degradar la calidad respecto al checkpoint original en tareas sensibles (matemáticas, código); no se publican métricas de esa degradación.
-- Sin datos de benchmarks de calidad ni de tool calling en esta exportación.
+- Idiomas: la ficha de Qualcomm declara soporte solo en ingles, pese a que el modelo base de Meta es multilingue; el comportamiento en castellano no esta verificado por el autor del artefacto.
+- Sin pesos pre-exportados: por restricciones de licencia no se distribuyen los artefactos compilados, lo que obliga a ejecutar el flujo de exportacion y mantener el entorno de AI Hub Models.
+- GENIE tiene soporte marcado para deprecacion; las nuevas integraciones deberian migrar a GENIEX_QAIRT.
+- Licencia Llama 3: requiere aceptar la licencia comunitaria de Meta, ser titular de la licencia si se distribuye, y respetar la politica de uso aceptable de Meta, que prohibe expresamente, entre otras: servicios publicos y privados esenciales; administracion de justicia y procesos democraticos; reconocimiento del estado emocional; sistemas biometricos y categorizacion por caracteristicas sensibles; educacion y formacion; gestion de empleo; explotacion de vulnerabilidades; puntuacion social; fuerzas de seguridad; infraestructura critica; gestion de migracion, asilo y fronteras; policia predictiva; identificacion biometrica remota en tiempo real en espacios publicos.
+- Cuantizacion: w4a16 y w8a16 introducen degradacion de calidad frente al FP16 del modelo base; podria verse mas en tareas de razonamiento o codigo. No hay datos de evalucion publicados en la informacion disponible.
+- Riesgo de alucinacion y sesgo: propio de un LLM de 8B ajustado por instrucciones; no se documentan evaluaciones de sesgo ni de seguridad en la ficha.
+- Contexto: las metricas se publican con 4.096 tokens; longitudes superiores hasta 8.192 no estan medidas en este repositorio.
+- Uso comercial permitido bajo la licencia Llama 3 (con la excepcion de empresas con mas de 700 millones de usuarios mensuales, que requieren licencia separada de Meta segun la licencia del modelo base).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/Llama-v3-8B-Instruct
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
-- Licencia del modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct/blob/main/LICENSE
-- Repositorio AI Hub Models (Llama-v3-8B-Instruct): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/llama_v3_8b_instruct
-- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Licencia Llama 3: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct/blob/main/LICENSE
+- Codigo AI Hub Models (v0.70.0) para Llama-v3-8B-Instruct: https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/llama_v3_8b_instruct
+- AI Hub Workbench: https://workbench.aihub.qualcomm.com
 - Quickstart de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
-- Ejecución local con GenieX: https://geniex.aihub.qualcomm.com/en/run/cli/quickstart/#run-a-local-model
+- Ejecutar un modelo local con GenieX: https://geniex.aihub.qualcomm.com/en/run/cli/quickstart/#run-a-local-model
 - Tutorial LLM-on-Genie: https://github.com/qualcomm/ai-hub-apps/tree/main/tutorials/llm_on_genie
-- Blog de Meta Llama 3: https://ai.meta.com/blog/meta-llama-3/
 - Comunidad AI Hub (Slack): https://aihub.qualcomm.com/community/slack
-- Contacto de soporte: mailto:ai-hub-support@qti.qualcomm.com
-- Qualcomm (sitio corporativo): https://www.qualcomm.com/
+- Soporte: mailto:ai-hub-support@qti.qualcomm.com
+- Referencia Meta Llama 3: https://ai.meta.com/blog/meta-llama-3/
+- Demo del modelo: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/llama_v3_8b_instruct/web-assets/model_demo.png

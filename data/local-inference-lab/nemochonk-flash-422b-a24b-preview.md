@@ -2,97 +2,96 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview es un modelo multimodal de texto e imagen de tipo mixture-of-experts (MoE) híbrido, desarrollado conjuntamente por Mistral y NVIDIA en el marco de la Nemotron Coalition y publicado bajo la Mistral 5 Ecosystem Open Weight License. El checkpoint combina 422,1B de parámetros totales con 24,1B de parámetros activos por token, repartidos en 56 bloques que mezclan capas de atención lineal Gated Delta Product (GDP), capas de atención dispersa MQA y capas densas, con 512 expertos enrutados almacenados en MXFP4 y un experto compartido en BF16.
+NemoChonk-Flash-422B-A24B-Preview es un modelo multimodal de texto e imagen de tipo mixture-of-experts (MoE) híbrido, desarrollado conjuntamente por Mistral y NVIDIA en el marco de la Nemotron Coalition y publicado bajo la Mistral 5 Ecosystem Open Weight License. El checkpoint cuenta con 422,1B de parámetros totales y 24,1B activos, distribuidos en 56 bloques que combinan atención lineal Gated Delta Product (GDP), capas Sparse MQA con expertos latentes y capas densas FFN.
 
-El modelo destaca por su ventana de contexto de 1.048.576 tokens, su codificador de visión Pixtral, su vocabulario de 262.144 entradas y el soporte de tool calling y razonamiento de Mistral. Este repositorio concreto no distribuye pesos en un formato estándar, sino paquetes firmados del runtime Flare, un motor de inferencia nativo en Rust de NVIDIA que ejecuta los pesos preparados directamente en GPU con kernels precompilados y grafos de ejecución capturados, sin Python ni compilación en tiempo de ejecución.
+El repositorio no distribuye pesos en formato convencional: publica paquetes firmados del runtime Flare (Rust, de NVIDIA) preparados para servir el modelo en una única GPU NVIDIA GB300 (TP=1) o en cuatro RTX PRO 6000 Blackwell (TP=4). El modelo soporta hasta 1.048.576 tokens de contexto, visión mediante un encoder Pixtral, tool calling y razonamiento, y expone una API compatible con OpenAI bajo el nombre `NemoChonk-Flash-422B-A24B-Preview`.
 
-La relevancia práctica es doble: por un lado, muestra el estado del arte en modelos MoE dispersos de gran escala con contexto de un millón de tokens; por otro, introduce una vía de despliegue alternativa a Transformers, vLLM, SGLang o llama.cpp, orientada a sistemas DGX y GPU Blackwell con tensor parallelism gestionado por Orbit.
+Su relevancia radica en la combinación de un contexto de un millón de tokens, arquitectura híbrida con atención lineal y MoE latente, y un formato de despliegue orientado a hardware Blackwell con cuantización MXFP4/MXFP8 nativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con atención lineal GDP, atención dispersa MQA y capas densas; 56 bloques (16 GDP independientes, 4 FFN densos, 24 GDP + MoE latente, 12 Sparse MQA + MoE latente); ancho oculto 5.632; conexiones residuales de 3 flujos; capa MTP draft |
+| Arquitectura | Transformer híbrido MoE con atención lineal GDP, Sparse MQA y expertos latentes |
 | Parametros totales | 422,1B |
 | Parametros activos | 24,1B |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | MXFP4 (bloques de 32 elementos, escalas UE8M0) para los 512 expertos enrutados; BF16 sin pérdida para proyecciones densas, de atención, GDP, experto compartido y salida; FP8 en el indexador DSA |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (denso/MQA/FFN/shared/MTP/GDP), BF16 (down_gate, up_proj, decay/beta GDP, output_weight, tok_embeddings, visión Pixtral), FP8 (indexador DSA), MXFP4-CSF (planos de escala) |
 | Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open Weight License (`other`) |
-| Formato de pesos | Paquetes firmados de Flare (`model.safetensors` como primario de metadatos, ficheros companion direccionados por contenido y `publisher.json`); no compatible con Transformers, vLLM, SGLang ni llama.cpp |
-
-Otros datos técnicos relevantes: 512 expertos enrutados MXFP4 con `top-10`, dimensión latente 1.536 y hidden por experto 7.168, más un experto compartido BF16 de 7.168; 12 capas Sparse MQA con 32 cabezas de consulta, 1 cabeza KV, `head_dim = 256` y `topk = 2.048` seleccionados por un indexador DSA FP8 de 8 cabezas y 128 dimensiones; 40 capas de atención lineal GDP; vocabulario de 262.144 entradas.
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | Paquetes firmados de Flare (model.safetensors como primario de metadatos + ficheros companion content-addressed + publisher.json); no compatible con Transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido MoE diseñado para reducir el coste de la atención en contextos muy largos. De los 56 bloques, 40 emplean Gated Delta Product, un mecanismo de atención lineal que evita el crecimiento cuadrático del coste con la longitud de secuencia, mientras que 12 bloques usan Sparse MQA con selección dispersa de 2.048 claves mediante un indexador DSA en FP8. La capa MTP (multi-token prediction) actúa como borrador para decodificación especulativa adaptativa, con anchuras 1, 2, 4 y 6 y `token_capacity = 128`. Los 512 expertos enrutados se almacenan en MXFP4 con escalas UE8M0 por bloque de 32 elementos, mientras que todas las proyecciones densas, de atención, GDP, del experto compartido y de salida permanecen en BF16 sin pérdida.
+El modelo se compone de 56 bloques: 16 GDP independientes, 4 FFN densas, 24 bloques GDP + MoE latente y 12 bloques Sparse MQA + MoE latente. El ancho oculto es de 5.632, con conexiones residuales anchas de 3 streams. Incluye 512 expertos enrutados MXFP4 con top-10, dimensión latente de 1.536 y hidden de experto de 7.168, más un experto compartido de 7.168. Las 12 capas Sparse MQA tienen 32 cabezas de query, 1 cabeza KV, head_dim de 256 y topk de 2.048 seleccionado por un indexador DSA FP8 de 8 cabezas y 128 dimensiones. Dispone de 40 capas de atención lineal GDP, una capa MTP de borrador, un encoder de visión Pixtral y un vocabulario de 262.144 entradas.
 
-El modelo fue preentrenado conjuntamente por Mistral y NVIDIA a través de la Nemotron Coalition. No se ha publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF, DPO u otras técnicas de alineación. El codificador de visión es Pixtral, lo que habilita la entrada de imágenes junto con texto en la pipeline `image-text-to-text`.
+El checkpoint fue preentrenado conjuntamente por Mistral y NVIDIA a través de la Nemotron Coalition. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La innovación técnica destacable es la combinación de atención lineal GDP con Sparse MQA y MoE latente, junto con decodificación especulativa MTP-7 adaptativa (anchuras 1, 2, 4, 8; token_capacity 256) y cuantización Blackwell MXFP8 con lanzamiento cero en línea.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con soporte explícito de modo de razonamiento de Mistral.
-- Comprensión de imágenes mediante el codificador de visión Pixtral (entrada image-text-to-text).
-- Tool calling y function calling compatibles con el formato de Mistral.
-- Razonamiento multi-paso y uso en agentes, apoyado en la ventana de 1.048.576 tokens.
+- Generación de texto y razonamiento, con soporte de modo de razonamiento mediante etiquetas think.
+- Comprensión de imágenes mediante el encoder de visión Pixtral (pipeline image-text-to-text).
+- Tool calling y function calling con el formato de Mistral.
+- Razonamiento multi-paso y uso en agentes.
+- Contexto largo de hasta 1.048.576 tokens por petición.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Decodificación especulativa nativa mediante la capa MTP draft con anchuras adaptativas.
-- Servicio mediante API compatible con OpenAI bajo el nombre `NemoChonk-Flash-422B-A24B-Preview`.
-- Verificación de firma del publicador antes de cargar el paquete, como característica del runtime Flare.
+- Decodificación especulativa MTP integrada para acelerar la generación.
+- Servicio mediante API compatible con OpenAI.
 
 ## Casos de uso
 
-- Análisis de documentos extensos y código de gran tamaño: la ventana de 1.048.576 tokens permite procesar repositorios completos, expedientes o libros técnicos en una sola petición sin troceado, con la atención lineal GDP y la atención dispersa MQA manteniendo el coste controlado.
-- Agentes autónomos con memoria larga: el modelo combina tool calling, razonamiento multi-paso y contexto de un millón de tokens, lo que permite mantener el historial completo de una sesión de agente sin resumen ni compactación agresiva.
-- Atención al cliente multimodal: al aceptar imágenes y texto, puede gestionar conversaciones multi-turno en las que el usuario adjunta capturas, facturas o fotografías de producto, manteniendo el contexto de toda la interacción.
-- Generación y revisión de código en producción: el soporte de tool calling permite integrarlo en pipelines de CI/CD como revisor de cambios o generador de parches, invocando herramientas externas para ejecutar tests o consultar documentación.
-- Procesamiento de documentación técnica con imágenes: informes con gráficos, planos o diagramas pueden analizarse conjuntamente con el texto asociado gracias al codificador Pixtral y al contexto largo.
-- Asistentes de investigación sobre corpus propios: la combinación de contexto de 1M tokens y razonamiento permite responder preguntas sobre bases documentales completas sin recuperación previa, o usarlo como etapa de reranking y síntesis sobre resultados de búsqueda.
-- Despliegue en infraestructura DGX o GPU Blackwell: en entornos con GB300 o 4× RTX PRO 6000 Blackwell, el paquete Flare ofrece serving de baja latencia con throughput medido de hasta 1.730 tok/s con concurrencia 16 en GB300.
+- Análisis de documentos extensos y repositorios completos: con 1.048.576 tokens de contexto, el modelo puede procesar libros técnicos, expedientes legales o bases de código enteras en una sola petición sin troceado, reduciendo la pérdida de contexto entre fragmentos.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con imágenes adjuntas (capturas de pantalla, fotos de producto o documentos) gracias a su encoder Pixtral y a la ventana de contexto larga.
+- Agentes autónomos con tool calling: la integración de function calling y razonamiento multi-paso permite construir agentes que consulten APIs, ejecuten herramientas y planifiquen tareas encadenadas.
+- Generación y revisión de código en producción: puede integrarse en pipelines de CI/CD para revisar pull requests, generar pruebas o explicar cambios, aprovechando el contexto largo para incluir el repositorio relevante.
+- Extracción de información estructurada de documentos e imágenes: combinando visión y tool calling, el modelo puede extraer campos de facturas, formularios o informes y devolverlos como JSON mediante llamadas a funciones.
+- Asistente de investigación y síntesis: el contexto de un millón de tokens permite resumir, comparar y responder preguntas sobre corpus de papers o informes técnicos completos.
+- Servicio local en infraestructura DGX o estaciones Blackwell: el despliegue mediante Flare con API compatible con OpenAI permite sustituir servicios en la nube por inferencia local en GB300 o en 4× RTX PRO 6000.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento proporcionados son métricas de serving del paquete `gb300`:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye métricas de rendimiento del runtime Flare en la plataforma `gb300` (1× GB300, TP=1, C=64):
 
-| Metrica (GB300, TP=1) | Valor |
+| Metrica | Valor |
 |---|---|
-| Prefill | 28,4K–28,9K tok/s (21,5K–86K) |
-| Decodificacion C=1 | 103,5 steps/s |
-| Decodificacion Tetris | 350,6 tok/s (490,0 en 1s-pk) |
-| Decodificacion Math | 408,7 tok/s |
-| Decodificacion C=16 | 1.729,5 tok/s |
-| Tokens KV en HBM | 1.088.256 (sin spill a host) |
-| Memoria GPU ocupada | 229,73 GiB de 231,81 GiB; 5,91 GiB mapeados en host |
+| Prefill (21,5K) | 35,2K tok/s |
+| Prefill (86K) | 34,9K tok/s |
+| Decode C=1 | 120 steps/s (ITL p95 8,5 ms) |
+| Decode Tetris | 386,6 tok/s (562,1 1s-pk) |
+| Decode Math | 416,3 tok/s |
+| Decode C=16 | 1.871 tok/s |
+| Evaluaciones exactas | 540/540 (hotel-lights 30/30, lavd-test 10/10, needle-checksum 500/500) |
+| KV en HBM | 3.352.256 tokens puros en HBM (52.379 páginas × 64, 384 slots de snapshot, layout fp8_ds_mla) |
+| Memoria GPU | 218,74 GiB GPU + 5,91 GiB host mapeado (paquete de 220,16 GiB) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete `gb300` ocupa 231,81 GiB y deja 19,42 GiB libres para KV en HBM; el paquete `gb202` ocupa 263,73 GiB repartidos en 4 GPU.
-- GPU recomendadas: NVIDIA GB300 de 256 GB (SM103) en configuración de una sola GPU con `TP=1`, o 4× RTX PRO 6000 Blackwell de 96 GB (SM120) en un solo host con `TP=4`.
-- No cabe en GPU de consumo: los requisitos de memoria (más de 230 GiB) excluyen cualquier RTX 4090 o similar.
-- Opciones de despliegue: exclusivamente el runtime Flare (`flare-inference` v0.7.6 o superior, instalable desde el repositorio APT firmado de Local Inference Lab), con soporte de tensor parallelism mediante Orbit y API compatible con OpenAI. Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato.
-- Latencia y throughput: en GB300, 103,5 steps/s con concurrencia 1 y hasta 1.729,5 tok/s con concurrencia 16; prefill de 28,4K–28,9K tok/s según longitud.
-- Requisitos de plataforma: `gb300` requiere Linux ARM64 con Grace NVLink-C2C; `gb202` requiere Linux x86-64.
+- VRAM estimada para inferencia: 220,16 GiB en el paquete `gb300` (218,74 GiB en GPU + 5,91 GiB de host mapeado); 263,73 GiB en el paquete `gb202`.
+- GPU recomendadas: 1× NVIDIA GB300 256 GB (SM103) con Grace NVLink-C2C para `gb300-tp1`; 4× RTX PRO 6000 Blackwell 96 GB (SM120) en un solo host para `gb202-tp4`.
+- No cabe en GPU de consumo: el tamaño del modelo y los requisitos de memoria lo excluyen de tarjetas consumer.
+- Opciones de despliegue: exclusivamente el runtime Flare (`flare-inference` v0.7.6 o superior, instalable desde el repositorio APT firmado `https://ppa.local-inference-lab.ai`), en contenedor o como ejecutable `flare`. No es compatible con vLLM, SGLang, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: en `gb300` con C=64, prefill de 34,9K–35,2K tok/s, decode de 120 steps/s con C=1 (ITL p95 de 8,5 ms), 386,6 tok/s en Tetris, 416,3 tok/s en Math y 1.871 tok/s con C=16.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el propio modelo se presenta como Mistral 5 Flash Preview, dentro de la familia Mistral 5, pero no se han facilitado cifras de otros miembros de la familia ni de alternativas MoE de tamaño similar para contrastar parámetros, contexto, rendimiento o licencia.
+No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, el propio modelo se presenta como Mistral 5 Flash Preview, pero no se han facilitado cifras de otros modelos de la misma categoría (MoE multimodal de ~400B con contexto de un millón de tokens) para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos solo son utilizables con el runtime Flare; no hay conversión publicada a GGUF, safetensors estándar ni compatibilidad con ecosistemas habituales de inferencia.
-- Hardware muy restringido: requiere GB300 o 4× RTX PRO 6000 Blackwell; no es desplegable en infraestructura convencional ni en GPU de consumo.
-- Licencia: Mistral 5 Ecosystem Open Weight License, con condiciones específicas que deben revisarse en `LICENSE.md` antes de cualquier uso comercial; no es una licencia open source estándar.
-- Idiomas soportados no documentados: no se especifica la cobertura multilingüe, lo que impide garantizar calidad fuera del inglés sin evaluación propia.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni tasas de alucinación; en contextos de un millón de tokens el riesgo de degradación por posición (lost in the middle) no está cuantificado.
-- Sesgos: no hay información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
-- Integridad del paquete: el primario `model.safetensors`, todos los ficheros companion y `publisher.json` deben mantenerse juntos con sus nombres originales; no se deben mezclar ficheros entre revisiones.
-- Estado de vista previa: el nombre del modelo indica Preview, por lo que la API, el formato del paquete y el rendimiento pueden cambiar en revisiones posteriores.
-- Almacenamiento: el repositorio ocupa 532,1 GB, lo que exige planificación de espacio en disco además de la memoria GPU.
+- El formato de pesos es propietario del runtime Flare: no se puede cargar en Transformers, vLLM, SGLang ni llama.cpp, lo que limita la portabilidad y obliga a usar el stack de NVIDIA.
+- Requiere hardware Blackwell específico (GB300 o 4× RTX PRO 6000 Blackwell); no hay soporte documentado para otras GPU.
+- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other": deben revisarse sus términos antes de cualquier uso comercial.
+- No se han publicado datos sobre idiomas soportados, sesgos conocidos ni tasas de alucinación.
+- No se han publicado detalles del dataset de entrenamiento ni de las fases de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de sesgo y seguridad.
+- El repositorio tiene 0 descargas y solo 3 likes en el momento de la consulta, y la revisión es una preview: puede haber cambios incompatibles entre revisiones.
+- Los ficheros de cada revisión son un paquete firmado; mezclar ficheros entre revisiones o renombrarlos invalida el paquete.
+- El contexto de 1.048.576 tokens está limitado en la práctica por la memoria KV disponible: en `gb300` se reservan 3.352.256 tokens KV puros en HBM con concurrencia C=64, por lo que peticiones muy largas reducen la concurrencia efectiva.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/local-inference-lab/NemoChonk-Flash-422B-A24B-Preview
-- Guía de plataforma GB300: https://huggingface.co/local-inference-lab/NemoChonk-Flash-422B-A24B-Preview/blob/gb300/README.md
-- Revisión GB202 (árbol de ficheros): https://huggingface.co/local-inference-lab/NemoChonk-Flash-422B-A24B-Preview/tree/gb202
-- Repositorio de Flare: https://github.com/NVIDIA/flare-local-inference
-- Repositorio APT de Local Inference Lab: https://ppa.local-inference-lab.ai
+- Revisión `gb202`: https://huggingface.co/local-inference-lab/NemoChonk-Flash-422B-A24B-Preview/tree/gb202
+- README de plataforma `gb300`: https://huggingface.co/local-inference-lab/NemoChonk-Flash-422B-A24B-Preview/blob/gb300/README.md
+- Runtime Flare (repositorio): https://github.com/NVIDIA/flare-local-inference
+- Repositorio APT de Flare: https://ppa.local-inference-lab.ai
+- Licencia: LICENSE.md en el repositorio de Hugging Face

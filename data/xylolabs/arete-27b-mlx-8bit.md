@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Arete-27B-MLX-8bit es una cuantizacion en 8 bits para Apple Silicon (formato MLX) del modelo NousResearch/Arete-27B, publicada por Xylolabs. El objetivo es ofrecer una version del modelo base de 27 000 millones de parametros que pueda ejecutarse en hardware Apple (MacBook Pro, Mac mini, Mac Studio) con memoria unificada de 48 GB o superior, manteniendo una fidelidad numerica muy alta respecto a la referencia en BF16.
+Arete-27B-MLX-8bit es una cuantizacion afin de 8 bits del modelo NousResearch/Arete-27B, publicada por Xylolabs para su ejecucion en Apple Silicon mediante la libreria MLX. El modelo base es un transformer de 27.000 millones de parametros orientado a generacion de texto y conversacion; esta variante cuantizada reduce el peso del checkpoint a 28,58 GB manteniendo una fidelidad muy alta respecto a la referencia en BF16.
 
-La cuantizacion emplea un esquema affine de 8 bits con tamano de grupo 64, manteniendo normas, escalas y sesgos en BF16. Segun la model card, esto produce una divergencia KL media de 0,001099 en WikiText-2 y un acuerdo top-1 del 98,30 % frente a la referencia BF16, con un tamano de 28,58 GB. El modelo se distribuye bajo licencia Apache 2.0 y esta orientado a generacion de texto conversacional.
+La pieza clave de esta publicacion es el metodo de cuantizacion: se aplica cuantizacion afin de 8 bits con grupos de 64 elementos, mientras que las normas, escalas y sesgos se conservan en BF16. Segun los datos del autor, la divergencia KL media frente al modelo BF16 en WikiText-2 es de 0,001099, con un 98,30 % de acuerdo en el token top-1, y de 0,001382 y 98,72 % en el conjunto de prosa reservado.
 
-Su relevancia radica en que permite ejecutar localmente un modelo de 27B en equipos Apple con 48 GB de memoria unificada, sin depender de GPUs NVIDIA ni de servicios en la nube, a cambio de una perdida de precision minima (menos del 2 % de desacuerdo top-1 en los conjuntos evaluados).
+Es relevante ahora porque permite ejecutar en Mac un modelo de 27B con contextos de 32K sin renunciar practicamente a la calidad del original, en el marco de un par de variantes (8-bit y 4-bit) con el mismo procedimiento de evaluacion publicado. El modelo se distribuye con licencia Apache 2.0 y puede utilizarse con `mlx_lm`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5 segun tags; detalles no confirmados en la model card) |
-| Parametros totales | 27B (segun nombre del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8-bit affine, grupo g=64, normas/escalas/sesgos en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (herencia del modelo base qwen3_5; no se detalla en la informacion disponible) |
+| Parametros totales | 27B (segun la nomenclatura del modelo base; tamano no verificado) |
+| Parametros activos | No disponible (no se indica que el modelo sea MoE) |
+| Longitud de contexto | 32K (segun la tabla de hardware del autor) |
+| Tipos de cuantizacion | 8 bits, cuantizacion afin con grupo de 64; normas, escalas y sesgos en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (libreria mlx) |
+| Formato de pesos | MLX (safetensors), tamano del repositorio 28,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base NousResearch/Arete-27B ni su proceso de entrenamiento. Los tags de Hugging Face indican la familia `qwen3_5`, lo que sugiere que el modelo base deriva de la arquitectura Qwen3.5, pero no se aportan detalles sobre numero de capas, dimensiones, atencion o si emplea mezcla de expertos.
+Esta publicacion no es un modelo entrenado desde cero, sino una cuantizacion del checkpoint NousResearch/Arete-27B (revision `108f0afb`). El modelo base emplea arquitectura de transformer de 27B de parametros, etiquetado con la familia `qwen3_5` en los metadatos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en esta ficha.
 
-En cuanto a la cuantizacion, Xylolabs aplica un esquema affine de 8 bits con tamano de grupo 64, manteniendo las normas, escalas y sesgos en BF16 para preservar la precision. La model card reporta evaluaciones de divergencia KL media y acuerdo top-1 frente a la referencia BF16 sobre WikiText-2 y prosa reservada (held-out), con resultados de 0,001099 y 98,30 % en WikiText-2, y 0,001382 y 98,72 % en held-out. No se especifican datos sobre RLHF, DPO ni composicion del dataset de entrenamiento.
+La innovacion tecnica de esta variante es el proceso de cuantizacion: pesos de 8 bits en grupos de 64 con escalas y sesgos en BF16, lo que segun los datos del autor reduce la divergencia KL frente al BF16 a 0,001099 en WikiText-2 y a 0,001382 en el conjunto reservado. Se publica junto a una variante de 4 bits con optimizacion OBS, mucho mas agresiva (15,49 GB) pero con una divergencia KL significativamente mayor (0,0196 en WikiText-2).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo: capacidades inferidas del modelo base, no verificadas en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion local en Apple Silicon mediante `mlx_lm`.
+- Generacion de texto y conversacion multirronda en modo text-generation.
+- Contexto de 32.000 tokens, adecuado para historiales largos y documentos extensos.
+- Razonamiento y codigo: no se detallan capacidades especificas del modelo base en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento en varios pasos: no disponible.
+- Capacidades multilingues: no disponible; no se declara lista de idiomas.
+- Modo de pensamiento o decodificacion especulativa: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: ejecutar el modelo con `mlx_lm.generate` o `mlx_lm.server` en un MacBook Pro o Mac Studio con 48 GB o mas de memoria unificada, ofreciendo un asistente privado sin conexion a la nube.
-- Generacion de texto en aplicaciones de escritorio para macOS: integrar el modelo en apps nativas que aprovechen MLX como backend de inferencia en el dispositivo.
-- Prototipado de pipelines de generacion de texto: usar el modelo como sustituto cuantizado del BF16 para desarrollar y depurar aplicaciones antes de desplegar en infraestructura mayor.
-- Evaluacion comparativa de cuantizaciones: emplear esta version 8-bit junto a la 4-bit (Xylolabs/Arete-27B-MLX-4bit) para medir el impacto de la cuantizacion en tareas concretas.
-- Procesamiento de documentos de hasta 32K tokens: resumen y extraccion de informacion en entornos locales con contexto extendido.
-- Investigacion en eficiencia de inferencia: usar los datos de divergencia KL y acuerdo top-1 publicados para estudiar tecnicas de cuantizacion en Apple Silicon.
+- Ejecucion local de un modelo de 27B en Mac: con 48 GB de memoria unificada se puede cargar la variante de 8 bits con 32K de contexto, lo que permite mantener el modelo residente en un MacBook Pro o Mac Studio sin depender de la nube.
+- Asistentes de escritorio y herramientas para desarrolladores en Apple Silicon: la libreria MLX y una interfaz `mlx_lm.generate` sencilla facilitan integrar el modelo en scripts locales y prototipos.
+- Analisis de documentos largos: los 32K de contexto y el 98,72 % de acuerdo top-1 con BF16 permiten procesar informes, contratos o articulos extensos con una calidad cercana a la del modelo de referencia.
+- Resumenes y reescritura de documentacion interna: la fidelidad en tareas de generacion de prosa (medida en el conjunto reservado de prosa) hace que esta variante sea adecuada para tareas de produccion textual donde la calidad importa mas que el tamano.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio publica metricas KL y top-1 frente al BF16, por lo que sirve como referencia para investigar el compromiso entre tamano y calidad en cuantizaciones de 8 bits y de 4 bits.
+- Flujos offline o con requisitos de privacidad: al ejecutarse integramente en el dispositivo, permite procesar datos sensibles sin enviarlos a APIs externas.
+- Inferencia en produccion con memoria limitada en Mac Studio: si la carga se distribuye entre variantes 8-bit y 4-bit segun latencia y presupuesto de memoria, esta version 8-bit cubre los casos donde la fidelidad es prioritaria.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad de cuantizacion frente a la referencia BF16 (no benchmarks de tareas como MMLU o HumanEval):
+El autor publica metricas de fidelidad de la cuantizacion (divergencia KL media y acuerdo top-1 frente al BF16), no benchmarks de tareas como MMLU o HumanEval.
 
 | Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 28,58 GB | 0,001099 | 98,30 % | 0,001382 | 98,72 % |
 | Xylolabs MLX 4-bit (OBS) | 15,49 GB | 0,019636 | 93,39 % | 0,034444 | 93,48 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
-
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 28,58 GB de pesos en 8 bits; se recomienda un minimo de 48 GB de memoria unificada segun la model card.
-- Hardware recomendado (segun la model card): MacBook Pro o Mac mini con 48 GB; MacBook Pro o Mac Studio con 64 GB; Mac Studio con 128 GB; Mac Studio Ultra con 256 GB.
-- Contexto soportado en esas configuraciones: 32K tokens.
-- Cabe en GPU consumer NVIDIA: no disponible (el formato MLX esta orientado a Apple Silicon).
-- Opciones de despliegue: `mlx_lm.generate` y `mlx_lm.server` (libreria ml-explore/mlx-lm). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Memoria unificada estimada: 48 GB para la variante de 8 bits (checkpoint de 28,58 GB) con 32K de contexto; el autor tabla 48, 64, 128 y 256 GB de memoria unificada como configuraciones validas.
+- Equipos recomendados: MacBook Pro, Mac mini y Mac Studio con 48 GB o mas de memoria unificada.
+- GPU consumer x86 (RTX 4090, A100, H100): la variante esta empaquetada en MLX, por lo que no se documenta su uso fuera de Apple Silicon en la informacion disponible.
+- Opciones de despliegue: MLX y `mlx_lm` (por ejemplo, `mlx_lm.generate --model Xylolabs/Arete-27B-MLX-8bit --prompt "Hello"`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/Arete-27B-MLX-8bit | 27B (no verificado) | 32K | MLX 8-bit | Apache 2.0 | 28,58 GB; KL 0,001099 en WikiText-2 |
-| Xylolabs/Arete-27B-MLX-4bit | 27B (no verificado) | no disponible | MLX 4-bit | Apache 2.0 | 15,49 GB; KL 0,019636 en WikiText-2 |
-| NousResearch/Arete-27B | 27B (no verificado) | no disponible | BF16 | no disponible | Modelo base de referencia |
+| Modelo | Tamano | Contexto | Fidelidad vs BF16 | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Xylolabs/Arete-27B-MLX-8bit | 28,58 GB | 32K | KL 0,001099 / top-1 98,30 % (WikiText-2) | Apache 2.0 | Hugging Face, MLX |
+| Xylolabs/Arete-27B-MLX-4bit | 15,49 GB | 32K (no especificado en la variante 4-bit) | KL 0,019636 / top-1 93,39 % | Apache 2.0 | Hugging Face, MLX |
+| NousResearch/Arete-27B (BF16) | No disponible | 32K | Referencia | Apache 2.0 (segun la ficha) | Hugging Face |
 
-No se dispone de datos suficientes para comparar con modelos de otras familias (por ejemplo, Qwen o Llama en 27B-32B) en cuanto a rendimiento en tareas.
+No se dispone de alternativas de terceros comparables con datos publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; es inherente a los modelos generativos de texto.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingue concreto.
-- La cuantizacion 8-bit introduce una pequena perdida de fidelidad (KL 0,001099 en WikiText-2, acuerdo top-1 del 98,30 %), aceptable para la mayoria de usos pero no identica al BF16.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es directamente portable a GPUs NVIDIA sin reconversion.
-- El recuento de parametros de 27B proviene del nombre del modelo y no ha sido verificado.
-- La arquitectura y el proceso de entrenamiento del modelo base no estan documentados en la model card.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base NousResearch/Arete-27B, cuya licencia no se indica en la informacion disponible.
+- La ficha no declara los idiomas soportados; el rendimiento en castellano no se puede garantizar a partir de los datos disponibles.
+- Los unicos benchmarks publicados miden fidelidad de cuantizacion, no capacidad de tareas (razonamiento, codigo, matematicas). No hay evidencia de rendimiento en esos dominios.
+- No se documentan capacidades de tool calling, uso de agentes ni modo de pensamiento en esta variante.
+- Al ser una cuantizacion de 8 bits, existe una perdida residual de calidad frente al BF16 (KL media de 0,0011 en WikiText-2), pequena pero no nula.
+- Esta empaquetada especificamente para MLX y Apple Silicon; usarla en GPUs NVIDIA u otros entornos requiere conversion de pesos no cubierta por el autor.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base proviene de NousResearch y conviene verificar los terminos del repositorio original.
+- El recuento de parametros de 27B proviene de la nomenclatura del modelo base y no esta verificado; no se debe inferir el tamano en memoria a partir de el, sino del repository de 28,6 GB.
+- No hay informacion sobre sesgos ni tasas de alucinacion del modelo base en la documentacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Arete-27B-MLX-8bit
 - Modelo base: https://huggingface.co/NousResearch/Arete-27B
-- Version 4-bit: https://huggingface.co/Xylolabs/Arete-27B-MLX-4bit
+- Variante de 4 bits: https://huggingface.co/Xylolabs/Arete-27B-MLX-4bit
 - Guia de ejecucion: https://modelzoo.xylolabs.com/m/arete-27b-mlx-8bit/
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio MLX LM: https://github.com/ml-explore/mlx-lm
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos: https://huggingface.co/Xylolabs/Arete-27B-MLX-8bit/blob/main/BENCHMARKS.md

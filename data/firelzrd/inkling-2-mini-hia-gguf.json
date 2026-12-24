@@ -5,7 +5,7 @@
   "author": "firelzrd",
   "url": "https://huggingface.co/firelzrd/Inkling-2-Mini-HIA-GGUF",
   "created_at": "2026-12-20T03:36:52.000Z",
-  "updated_at": "2026-12-20T03:36:53.000Z",
+  "updated_at": "2026-12-24T08:18:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 935,
+  "downloads_30d": 938,
   "trending_score": 0,
   "parameters": 26070390272,
   "parameters_human": "26.07B",

@@ -2,93 +2,100 @@
 
 ## Resumen
 
-BG-Remover-Updates es un repositorio publicado en Hugging Face por el usuario meeranrashith166 bajo licencia MIT. Por su denominación ("BG Remover") y por el formato de sus pesos (ONNX), se trata de un modelo orientado a la eliminación de fondos de imágenes (background removal o matting), una tarea de visión por computador consistente en segmentar el sujeto principal de una imagen y separarlo del fondo. No es un modelo de lenguaje ni un modelo generativo de texto.
+BG-Remover-Updates es el repositorio de distribución en Hugging Face de BG Remover v7.0.0, una aplicación de escritorio para Windows (64 bits) que elimina fondos de imágenes mediante inferencia 100 % local y sin conexión. No es un modelo entrenado por el autor: el repositorio empaqueta y distribuye pesos de terceros bajo formato ONNX, como U²Net, MODNet, IS-Net, BASNet, y, en la edición Pro, BiRefNet General y Lite, InSPyReNet y ViTMatte.
 
-La información pública disponible es extremadamente limitada: la model card únicamente declara la licencia MIT y no incluye descripción, arquitectura, datos de entrenamiento ni resultados de evaluación. El repositorio ocupa 37,4 GB, un tamaño desproporcionado para un modelo de segmentación típico, lo que sugiere que contiene múltiples variantes de pesos, artefactos de entrenamiento o ficheros auxiliares además del propio modelo ONNX.
+El interés del proyecto radica en la privacidad y el despliegue: todo el procesamiento ocurre en la máquina del usuario, con aceleración automática mediante DirectML o CUDA si hay hardware compatible, y funcionamiento en CPU por defecto con un mínimo de 4 GB de RAM (8 GB recomendados para modelos de alta resolución). El repositorio tiene 38,3 GB, lo que refleja la acumulación de binarios del instalador y de los distintos modelos ONNX.
 
-Por tanto, esta ficha se limita a documentar lo verificable y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluador debería inspeccionar el contenido del repositorio directamente antes de considerar su uso en producción.
+La publicación se actualizó el 22 de diciembre de 2026 y el proyecto se distribuye además por WinGet, Scoop, Chocolatey, MajorGeeks y SourceForge. La model card distingue un nivel gratuito comunitario de uso personal y un nivel Pro de pago con derechos comerciales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de visión para segmentación/eliminación de fondo, según el nombre del repositorio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en formato ONNX |
-| Idiomas soportados | no disponible (no aplica a la tarea de segmentación) |
-| Licencia | MIT |
+| Arquitectura | No disponible (modelos ONNX de terceros: U²Net, MODNet, IS-Net, BASNet, BiRefNet General/Lite, InSPyReNet, ViTMatte) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión para segmentación/matting, no de lenguaje) |
+| Tipos de cuantización | No disponible (pesos distribuidos en formato ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT en el repositorio; la aplicación se rige por EULA.txt y THIRD_PARTY_LICENSES.txt |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 37,4 GB |
-| Pipeline declarado | no disponible |
-| Descargas | 0 |
-| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo. El tag `onnx` y el nombre del repositorio indican que se distribuye como grafo ONNX, lo que permite su ejecución con ONNX Runtime en CPU, GPU o aceleradores compatibles. No se especifica si se basa en una U-Net, en un transformer de segmentación (tipo SegFormer o SAM), en una arquitectura de matting con refino de bordes o en otra familia.
+El repositorio no contiene un modelo propio sino un conjunto de modelos de segmentación de primer plano y matting alfa ejecutados mediante el runtime ONNX. Según la model card, la edición comunitaria incluye U²Net, MODNet, IS-Net y BASNet como modelos base, mientras que la edición Pro desbloquea BiRefNet General y Lite para alta resolución, InSPyReNet para precisión de bordes en producto e ViTMatte para matting alfa de estudio en pelo y cristal. No se documentan arquitecturas internas detalladas, número de parámetros por modelo, datasets de entrenamiento, número de tokens de imagen, ni procesos de ajuste como RLHF o DPO (no aplicables a este tipo de modelo).
 
-Tampoco hay datos sobre el conjunto de entrenamiento, el número de imágenes, la resolución de entrada, la composición del dataset ni si se aplicaron técnicas de aumento de datos o ajuste fino supervisado. No consta información sobre destilación, cuantización posterior al entrenamiento ni optimizaciones de inferencia más allá del propio formato ONNX.
+Tampoco se describe el pipeline de inferencia más allá de la ejecución local sobre CPU con aceleración automática DirectML/CUDA. Las innovaciones destacadas en la documentación son de producto, no de modelado: inferencia 100 % offline, procesamiento por lotes en la edición Pro y exportación a PSD multicapa.
 
 ## Capacidades
 
-- Eliminación de fondo de imágenes: la funcionalidad inferida del nombre del repositorio es la separación del sujeto respecto del fondo, generando presumiblemente una máscara alfa o una imagen con transparencia.
-- Ejecución mediante ONNX Runtime: al distribuirse en ONNX, puede integrarse en aplicaciones Python, C++, C#, JavaScript (onnxruntime-web) o Java sin depender del ecosistema PyTorch.
-- Capacidades de generación de texto: no disponibles.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica.
-- Modo thinking, visión general, audio o vídeo: no disponible más allá de la tarea de segmentación de imagen indicada por el nombre.
+- Eliminación de fondos de imágenes en local, sin envío de archivos a servidores remotos.
+- Segmentación de primer plano con modelos base (U²Net, MODNet, IS-Net, BASNet) en el nivel gratuito.
+- Segmentación de alta resolución con BiRefNet General y Lite (solo nivel Pro).
+- Precisión de bordes orientada a producto con InSPyReNet (solo nivel Pro).
+- Matting alfa para pelo y cristal con ViTMatte (solo nivel Pro).
+- Procesamiento por lotes ilimitado en Batch Remove Studio (solo nivel Pro).
+- Exportación a PSD multicapa de Photoshop (solo nivel Pro).
+- Ejecución offline con aceleración por DirectML o CUDA cuando hay hardware compatible.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión general ni audio.
 
 ## Casos de uso
 
-- Eliminación de fondo en herramientas de diseño gráfico: el modelo podría integrarse en un editor de imágenes para recortar sujetos y generar PNG con canal alfa, aprovechando el formato ONNX para ejecutarse en el navegador o en el escritorio.
-- Generación de fotografías de producto para comercio electrónico: automatizar la extracción del producto sobre fondo blanco o transparente en catálogos con miles de imágenes, siempre que se valide la calidad de la máscara en bordes finos.
-- Preprocesado en pipelines de visión por computador: usar la máscara generada como paso previo para tareas de clasificación, detección o reidentificación, eliminando el ruido del fondo.
-- Creación de avatares y contenido para redes sociales: separar al sujeto para recomponerlo sobre fondos virtuales o plantillas, con despliegue en servidor mediante ONNX Runtime.
-- Automatización de flujos de trabajo en estudio fotográfico: procesamiento por lotes de retratos para sustituir fondos de forma consistente, sujeto a revisión humana por el riesgo de artefactos en el contorno.
-- Prototipado e investigación en segmentación: servir como línea base ejecutable en ONNX para comparar con modelos de matting establecidos, dado que su licencia MIT facilita el uso experimental.
-- Integración en aplicaciones móviles o de escritorio: el formato ONNX permite compilar el grafo con herramientas como ONNX Runtime Mobile, aunque el tamaño del repositorio obliga a aislar el fichero concreto del modelo.
+- Fotografía de producto para comercio electrónico: aplicar InSPyReNet o BiRefNet para obtener recortes con bordes limpios de objetos sobre fondos complejos, sin salida de datos a la nube.
+- Retoque de retrato y matting de pelo: usar ViTMatte para generar alfa de alta calidad en trabajos de estudio, exportando el resultado a PSD multicapa para composición posterior.
+- Flujos de trabajo de diseño con Photoshop: la exportación a PSD multicapa permite integrar el recorte en la pila de capas del diseñador sin pasos manuales de enmascarado.
+- Procesamiento por lotes de catálogos: Batch Remove Studio (nivel Pro) permite recortar cientos de imágenes de catálogo en local, con coste marginal nulo y sin cuota de API.
+- Cumplimiento y privacidad de datos: al ejecutar todo en local, encaja en entornos con restricciones de envío de imágenes a terceros, como documentación médica, legal o corporativa.
+- Automatización en estaciones de trabajo Windows: distribución vía WinGet, Scoop o Chocolatey permite desplegar la herramienta en equipos corporativos con políticas de software controladas.
+- Uso educativo y de prototipado: el nivel comunitario gratuito permite evaluar modelos de segmentación ONNX (U²Net, MODNet, IS-Net, BASNet) en un entorno de escritorio sin configurar un stack de Python.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de IoU, S-measure, MAE ni comparaciones con otros modelos de eliminación de fondo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del tamaño real del fichero ONNX, que no puede determinarse a partir de los 37,4 GB totales del repositorio.
-- GPU recomendadas: no disponible. Al ser un modelo ONNX, podría ejecutarse en CPU mediante ONNX Runtime, en GPU NVIDIA con el execution provider CUDA o en GPU integradas con DirectML.
-- Compatibilidad con GPU de consumo: no confirmada; requiere inspeccionar el tamaño del modelo para estimar si cabe en 8, 12 o 24 GB de VRAM.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, TensorRT, DirectML, OpenVINO), ONNX Runtime Web, y potencialmente conversión a TensorRT o a formatos móviles.
-- Latencia y throughput: no disponibles.
+- Sistema operativo: Windows 10 o Windows 11 de 64 bits (requisito de la aplicación, no multiplataforma).
+- Memoria RAM: 4 GB mínimo; 8 GB recomendados para modelos de alta resolución.
+- Aceleración: funciona en CPU por defecto; usa DirectML o CUDA automáticamente si hay hardware compatible.
+- GPU recomendadas: no disponible en la documentación; únicamente se indica compatibilidad con CUDA y DirectML.
+- VRAM estimada: no disponible (los modelos son ONNX y pueden ejecutarse en CPU; no se documenta huella de memoria por modelo).
+- Opciones de despliegue: aplicación de escritorio con instalador `BG_Remover_Setup.exe`, WinGet (`winget install MeeranRashith.BGRemover`), Scoop y Chocolatey; no se documenta despliegue con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la documentación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Licencia | Formato | Contexto/entrada | Disponibilidad |
-|---|---|---|---|---|---|
-| BG-Remover-Updates | Eliminación de fondo (inferida) | MIT | ONNX | no disponible | Hugging Face, 0 descargas |
-| RMBG-1.4 (BRIA AI) | Eliminación de fondo | Licencia no comercial | PyTorch/ONNX | Imagen | Hugging Face, ampliamente usado |
-| U2-Net / rembg | Eliminación de fondo | Apache 2.0 | ONNX/PyTorch | Imagen | Hugging Face y GitHub |
-| BiRefNet | Segmentación de alta resolución | MIT | PyTorch | Imagen | Hugging Face |
+No se han encontrado comparativas cuantitativas en la información disponible. Como referencia cualitativa de los modelos empaquetados:
 
-La comparación se ofrece únicamente como referencia de categoría; no se dispone de datos de rendimiento de BG-Remover-Updates que permitan una comparación cuantitativa.
+| Aspecto | BG Remover (paquete ONNX) | Segmentación en Python (p. ej. rembg) | Servicios en la nube de eliminación de fondo |
+|---|---|---|---|
+| Ejecución | Local, offline | Local | Remota, requiere subida de imagen |
+| Privacidad | Total, sin envío de datos | Total | Datos salen del equipo |
+| Modelos incluidos | U²Net, MODNet, IS-Net, BASNet; Pro añade BiRefNet, InSPyReNet, ViTMatte | Depende del proyecto | Propietarios, no disponibles |
+| Plataforma | Solo Windows 10/11 64 bits | Multiplataforma | Cliente web/API |
+| Coste | Gratis personal + nivel Pro de pago | Gratis | Pago por uso o suscripción |
+
+Los datos concretos de otros proyectos no se han verificado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card descriptiva, lo que impide conocer la arquitectura, el dominio de entrenamiento y las condiciones de uso previstas.
-- Riesgo de calidad desconocida: sin métricas publicadas, no puede garantizarse la precisión de la máscara en bordes finos, pelo, transparencias o imágenes con múltiples sujetos.
-- Tamaño del repositorio anómalo: 37,4 GB es un volumen elevado para un modelo de segmentación; conviene verificar si contiene checkpoints redundantes, datos de entrenamiento o ficheros ajenos al modelo antes de descargarlo.
-- Sesgos desconocidos: no se ha documentado la distribución del dataset, por lo que pueden existir sesgos de representación en tonos de piel, tipos de cuerpo o escenarios.
-- Licencia MIT: permite uso comercial y modificación, pero no exime de responsabilidad sobre los datos de entrenamiento ni sobre posibles reclamaciones de terceros.
-- Sin garantías del autor: el repositorio presenta 0 descargas y una única interacción, lo que sugiere que no ha sido validado por la comunidad.
-- No apto para tareas de texto: cualquier uso como modelo de lenguaje es inviable por su naturaleza y formato.
-- Recomendación: validar con un conjunto propio de imágenes antes de integrarlo en producción y aislar el fichero ONNX concreto necesario para el despliegue.
+- El repositorio es de 38,3 GB, fundamentalmente por binarios de instalador y modelos ONNX; no es apto para entornos con poco espacio o ancho de banda limitado.
+- Solo funciona en Windows 10/11 de 64 bits; no hay soporte documentado para Linux o macOS.
+- Licencia dual o por niveles: el repositorio figura como MIT, pero la aplicación se rige por `EULA.txt` y el uso comercial de los modelos Pro requiere compra; conviene revisar `THIRD_PARTY_LICENSES.txt` antes de redistribuir.
+- Los modelos de mayor calidad (BiRefNet, InSPyReNet, ViTMatte) están bloqueados en el nivel gratuito, por lo que las capacidades reales del uso gratuito son inferiores a las anunciadas.
+- No se documentan parámetros, datasets de entrenamiento ni benchmarks, por lo que no es posible evaluar calidad objetiva ni sesgos.
+- Al ser modelos de segmentación de imagen, pueden fallar en fondos con baja separación cromática, transparencias parciales o iluminación no estándar; no se detallan tasas de error.
+- Riesgo de alucinación no aplica como tal, pero sí de artefactos en el borde del recorte; no se documentan métricas de fidelidad.
+- El contador de descargas del repositorio es 0 y no hay pipeline declarado; la distribución real se realiza por otros canales (WinGet, SourceForge, MajorGeeks).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/meeranrashith166/BG-Remover-Updates
-- Documentación de ONNX Runtime: https://onnxruntime.ai/
-- Repositorio de referencia rembg (U2-Net en ONNX): https://github.com/danielgatis/rembg
-- Modelo RMBG-1.4 en Hugging Face: https://huggingface.co/briaai/RMBG-1.4
-- Modelo BiRefNet en Hugging Face: https://huggingface.co/ZhengPeng7/BiRefNet
+- Hugging Face: https://huggingface.co/meeranrashith166/BG-Remover-Updates
+- Repositorio GitHub: https://github.com/meeranrashith166-lang/BG-Remover
+- Releases GitHub: https://github.com/meeranrashith166-lang/BG-Remover/releases
+- GitHub Stars/Fork badge: https://github.com/meeranrashith166-lang/BG-Remover/stargazers
+- Página de pago (Pro): https://polar.sh/bg-remover
+- WinGet install: https://winstall.app/apps/MeeranRashith.BGRemover
+- MajorGeeks: https://www.majorgeeks.com/files/details/bg_remover.html
+- SourceForge: https://sourceforge.net/projects/bg-remover/
+- Scoop bucket: https://raw.githubusercontent.com/meeranrashith166-lang/scoop-bucket/main/bucket/bg-remover.json

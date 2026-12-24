@@ -1,110 +1,88 @@
 # Xylolabs/openpilot-driving-Tenstorrent-Tensix
 
 ## Resumen
+`Xylolabs/openpilot-driving-Tenstorrent-Tensix` es un repositorio de pesos y kernels que porta 29 checkpoints de conduccion de `commaai/openpilot` al formato nativo de los aceleradores Tenstorrent Tensix mediante la libreria TT-NN. Lo publica Xylolabs y el checkpoint raiz (`bf16x2/`) corresponde a "Scarab" (2026-12-14), con 169.372.317 bytes de pesos en precision bf16x2. El problema que resuelve es desplegar redes de conduccion autonomo de tamano contenido sobre hardware Blackhole sin depender de ONNX Runtime ni GPU.
 
-`Xylolabs/openpilot-driving-Tenstorrent-Tensix` es un port del modelo de conduccion de openpilot (comma.ai, release v0.11.2) al stack TT-NN de Tenstorrent, es decir, a aceleradores Tensix (Blackhole y, presumiblemente, Wormhole). Lo publica Xylolabs Inc. y no es un modelo de lenguaje: es el checkpoint de conduccion autonoma que openpilot usa para predecir trayectoria, estados y salidas de control a partir de fotogramas de camara, reempaquetado para ejecutarse sobre hardware Tenstorrent en lugar de sobre el runtime original de openpilot.
+La tecnica principal es el esquema `bf16x2`, que parte cada matriz de pesos en teselas BF16 de parte alta y residual, manteniendo los sesgos en FP32. El autor verifica paridad recurrente (2 semillas x 6 fotogramas) frente a ONNX Runtime FP32 en un chip Blackhole p300c, con PCC minimo de 0.999999648 en Scarab. En el interprete Python eager `bf16x2`, sin captura de traza, el rendimiento de Scarab es de 13.26 FPS (mediana 75.41 ms), limitado por el coste de despacho en host.
 
-El repositorio contiene pesos empaquetados en formato "bf16x2" (pares de tiles BF16 alto y residual para cada matriz de pesos, con sesgos y constantes en FP32), codigo fuente del interprete y de los kernels, una referencia ONNX en FP32 y casos sinteticos de paridad. Omite deliberadamente el ONNX FP16 original y el runtime de openpilot. El checkpoint de origen es `6a7d09ad-bcc9-43bc-916d-29287e60cee2/200/a27b3122-733e-4a65-938b-acfebebbe5e8/100`, derivado de CD210, correspondiente al commit de openpilot del 2026-10-14 y a la release v0.11.2 del 2026-10-23.
-
-Su relevancia es de nicho pero concreta: permite ejecutar la pila de percepcion y planificacion de openpilot sobre silicio Tenstorrent con una fidelidad numerica verificada frente a la referencia CPU en FP32 (PCC minimo de 0,9999826 sobre 48 fotogramas sinteticos) y con metricas medidas en silicio real (17,08 FPS y 59,04 ms de latencia mediana en un chip Blackhole p300c). El tamano del repo es de 0,4 GB y los pesos ocupan 155.975.728 bytes.
+El repositorio es relevante para quien desarrolle sobre Tenstorrent porque agrupa 35 grafos desde la version `v0.8.0` hasta Scarab en un mismo paquete con licencia MIT, e incluye versiones divididas en `vision/bf16x2/` y `policy/bf16x2/` para releases antiguos. No se trata de un modelo de lenguaje general, sino de una coleccion de redes de deteccion y politica de conduccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de conduccion de openpilot (checkpoint CD210, release v0.11.2); arquitectura interna no detallada en la informacion disponible |
-| Parametros totales | no disponible (pesos: 155.975.728 bytes en formato bf16x2) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica / no disponible (modelo de vision y control, no de lenguaje) |
-| Tipos de cuantizacion | BF16x2 (tiles BF16 alto + residual por matriz de pesos); sesgos y constantes aplicables en FP32; referencia ONNX en FP32 |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Arquitectura | Redes de conduccion de openpilot portadas a TT-NN (`bf16x2`, teselas BF16 alta + residual con sesgos FP32) |
+| Parametros totales | no disponible (Scarab ocupa 169.372.317 bytes de pesos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de imagen/video por fotograma; sin contexto textual) |
+| Tipos de cuantizacion | bf16x2 (BF16 emparejado alta/residual) con sesgos FP32 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Pesos empaquetados para TT-NN (carpeta `bf16x2/`), interprete y kernels fuente, referencia ONNX FP32 y casos de paridad sinteticos |
+| Formato de pesos | Tierra nativa TT-NN (`bf16x2`), sin safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+Cada grafo replica el comportamiento de los checkpoints de `commaai/openpilot`: un modulo de vision sobre la imagen de camara y un modulo de politica que produce el control de conduccion, con estados recurrentes entre fotogramas consecutivos. Las versiones mas recientes (Cheddar, Crumbly Cheddar, Scarab) presentan 169,3 MB de pesos; `v0.11.2` reduce a 154,5 MB y `v0.10.x` asciende a 222,6 MB. Algunos releases separan vision y politica en subcarpetas independientes.
 
-El modelo subyacente es el checkpoint de conduccion de openpilot v0.11.2 de comma.ai, derivado de CD210. La model card no documenta la arquitectura interna (capas, atencion, cabezas de salida), el dataset de entrenamiento, el numero de tokens ni si hubo etapas de RLHF o DPO; toda esa informacion corresponde al proyecto upstream de comma.ai y no se reproduce aqui.
-
-La innovacion tecnica de este repositorio es el empaquetado `bf16x2`: cada matriz de pesos se almacena como un par de tiles BF16 (parte alta y residual), lo que aproxima la precision de FP32 con el coste de memoria y computo de BF16. Sobre esa representacion se ejecuta un interprete "eager" en tres partes con kernels propios para TT-NN. La paridad se valida contra una referencia ONNX Runtime en CPU FP32: sobre 48 fotogramas sinteticos en TT-Sim v1.17.0 con tt-metal v0.83.0 se obtiene un PCC minimo de 0,99998263704, un nRMSE maximo de 0,0018883656 y un error absoluto maximo de 0,020904541, tomando el extremo entre cabezas. En silicio real (un chip Blackhole p300c) el interprete paso 12 de 12 fotogramas oraculo con nRMSE maximo de 0,000153 y error absoluto maximo de 0,005173.
+El entrenamiento original corresponde a Comma.ai y no se documenta en la model card: no hay numero de tokens, composicion del dataset ni etapas de RLHF o DPO descritas. La aportacion de Xylolabs es la portabilidad a TT-NN: kernels e interprete `bf16x2` que dividen cada matriz en pares BF16 de parte alta y residual para aproximar la precision FP32 sin perder estabilidad en redes recurrentes. La validacion se hace con 2 semillas x 6 fotogramas frente a ONNX Runtime FP32, obteniendo PCC minimo superior a 0.9999996 en los checkpoints mas recientes.
 
 ## Capacidades
-
-- Inferencia de conduccion: el modelo produce las salidas de openpilot (trayectoria y estados de planificacion) a partir de fotogramas de camara, en modo recurrente (el benchmark usa 40 fotogramas recurrentes en caliente tras 5 de calentamiento).
-- Ejecucion sobre aceleradores Tenstorrent Tensix mediante TT-NN, con interprete y kernels incluidos en el repositorio.
-- Modo de comparacion y depuracion: referencia ONNX FP32 y casos de paridad sinteticos para validar la fidelidad numerica del port.
-- No es un modelo de lenguaje: no hay generacion de texto, razonamiento simbolico, codigo, matematicas, tool calling, soporte de agentes ni capacidades multilingues.
-- No hay modo "thinking", vision generativa, audio ni ninguna capacidad conversacional.
+- Percepcion visual de la escena de conduccion a partir de imagenes de camara, mediante el modulo de vision.
+- Generacion de senales de control (volante, acelerador, freno y estados recurrentes) mediante el modulo de politica.
+- Ejecucion recurrente fotograma a fotograma, manteniendo estado entre pasos.
+- Compatibilidad con 35 grafos de 29 checkpoints distintos, desde `v0.8.0` hasta Scarab.
+- Carga en hardware Tenstorrent Tensix via TT-NN, con soporte para Blackhole p300c y TT-QuietBox 2.
+- No dispone de generacion de texto, tool calling, capacidades de agente ni multilingues: es un modelo de vision-politica especifico de openpilot.
 
 ## Casos de uso
-
-- Validacion de ports a Tenstorrent: usar los casos de paridad sinteticos y la referencia ONNX FP32 para comprobar que una implementacion en TT-NN reproduce el comportamiento del checkpoint original antes de desplegarla en hardware.
-- Investigacion sobre conduccion autonoma en hardware no NVIDIA: ejecutar el modelo de openpilot sobre un chip Blackhole p300c (17,08 FPS, 59,04 ms de latencia mediana, 37,3 W con limite de placa de 180 W) como alternativa a GPU para estudiar el consumo energetico y el rendimiento del pipeline.
-- Prototipado de sistemas ADAS embebidos: integrar el interprete en un banco de pruebas con camara y comparar las salidas del modelo frente a la referencia para medir el impacto del empaquetado BF16x2 en la precision de la trayectoria.
-- Evaluacion de tecnicas de cuantizacion: el esquema BF16x2 (tile alto mas residual) sirve como caso de estudio reproducible para medir el compromiso entre huella de memoria (155.975.728 bytes de pesos) y error numerico (nRMSE maximo de 0,001888 en simulador).
-- Simulacion y desarrollo offline: ejecutar el modelo en TT-Sim v1.17.0 con tt-metal v0.83.0 para desarrollar y depurar kernels sin disponer de silicio Tenstorrent.
-- Analisis de latencia en tiempo real: con 59,04 ms de latencia mediana y 17,08 FPS en un unico chip, el modelo es adecuado para experimentos de control a frecuencia de camara en laboratorio, no para produccion certificada.
-- Base para forks comunitarios de openpilot: al ser MIT y no estar afiliado a Tenstorrent ni a comma.ai, el repositorio sirve como punto de partida para integraciones independientes del runtime de openpilot sobre Tensix.
+- Investigacion en conduccion autonomo sobre Tenstorrent: permite ejecutar checkpoints de openpilot en Blackhole para validar compensaciones de precision frente a FP32 sin depender de GPU.
+- Comparativa de versiones de openpilot: los 29 checkpoints permiten medir regresiones o mejoras entre releases midiendo FPS, latencia mediana y PCC minimo con la misma infraestructura.
+- Prototipado de hardware de bajo coste para vehiculo: el checkpoint `v0.11.2` (154,5 MB) reduce el pie de memoria y ofrece 18,03 FPS en Blackhole, adecuado para pruebas de concepto sobre TT-QuietBox.
+- Validacion de paridad numerica: los scripts de paridad (2 semillas x 6 fotogramas) sirven de test base para cualquier port posterior de los grafos a nuevas arquitecturas o a trazas capturadas.
+- Benchmark de despacho de TT-NN: al estar medido el interprete eager sin captura de traza, sirve para aislar costes de etapa host y estudiar cuellos de botella de despacho.
+- Integracion en modelos de conduccion propios: los modulos de vision and policy separados (`<slug>/vision/bf16x2/` y `<slug>/policy/bf16x2/`) permiten sustituir solo el bloque de percepcion o de politica en un prototipo.
 
 ## Benchmarks y rendimiento
 
-Paridad numerica frente a la referencia ONNX Runtime CPU FP32 (48 fotogramas sinteticos, TT-Sim v1.17.0, tt-metal v0.83.0):
+| Checkpoint | Fecha | Bytes de pesos | FPS en Blackhole | Mediana (ms) | PCC minimo |
+|---|---|---:|---:|---:|---:|
+| Scarab (raiz) | 2026-12-14 | 169.372.317 | 13,26 | 75,41 | 0,999999648 |
+| Crumbly Cheddar | 2026-11-25 | 169.372.317 | 13,49 | 74,12 | 0,999999648 |
+| Cheddar | 2026-11-17 | 169.372.701 | 13,46 | 74,28 | 0,999999954 |
+| Mountain Dew (`v0.11.2`) | 2026-10-14 / 2026-10-23 | 154.465.061 | 18,03 | 55,46 | 0,999999999 |
+| Rebellious Hope (`v0.10.x`) | 2026-07-27 | 222.611.101 | 12,08 | 82,79 | 0,999999997 |
 
-| Metrica | Valor |
-|---|---|
-| PCC minimo (extremo entre cabezas) | 0,99998263704 |
-| nRMSE maximo | 0,0018883656 |
-| Error absoluto maximo | 0,020904541 |
-
-Rendimiento en silicio real (un chip Blackhole p300c, limite de placa 180 W, TT-NN 0.83.0, batch 1 sincrono 1-in-flight, 40 fotogramas recurrentes en caliente tras 5 de calentamiento):
-
-| Metrica | Valor |
-|---|---|
-| Throughput | 17,08 FPS |
-| Latencia mediana | 59,04 ms |
-| Consumo | 37,3 W |
-| PCC minimo en silicio real | 0,99999994 |
-| Fotogramas oraculo superados | 12/12 |
-| nRMSE maximo (silicio real) | 0,000153 |
-| Error absoluto maximo (silicio real) | 0,005173 |
-
-No se han publicado resultados de benchmarks de conduccion (por ejemplo, metricas de openpilot o de conjuntos de datos de conduccion) en la informacion disponible.
+Las mediciones corresponden al interprete Python eager `bf16x2` (un despacho TT-NN o mas por nodo ONNX, sin captura de traza), con batch 1, en un chip Blackhole p300c dentro de TT-QuietBox 2. FPS = 1000 / mediana en ms. El indice completo con 35 grafos, latencia, potencia y paridad esta en `BENCHMARKS.md`.
 
 ## Requisitos de hardware
-
-- VRAM o memoria de dispositivo: los pesos ocupan 155.975.728 bytes (unos 149 MiB); el repositorio completo es de 0,4 GB. No se indica el pico de memoria de activaciones.
-- Hardware objetivo: aceleradores Tenstorrent Tensix. Las mediciones publicadas corresponden a un chip Blackhole p300c (TT-QuietBox 2), con limite de placa de 180 W y consumo medido de 37,3 W.
-- Simulador: TT-Sim v1.17.0 con tt-metal v0.83.0, para ejecucion sin silicio.
-- GPU consumer: no aplica; no hay soporte documentado para CUDA, ROCm ni Metal. La referencia ONNX FP32 se ejecuta en CPU con ONNX Runtime.
-- Opciones de despliegue: interprete TT-NN incluido en el repositorio (`bf16x2/`), con instrucciones de descarga via `hf download Xylolabs/openpilot-driving-Tenstorrent-Tensix --include "bf16x2/*"`. No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
-- Latencia y throughput: 59,04 ms de latencia mediana y 17,08 FPS en un Blackhole p300c con batch 1 sincrono; no se publican datos para otros chips ni para configuraciones en paralelo.
+- VRAM/DRAM: no es un modelo de GPU; se ejecuta sobre DRAM de Tenstorrent Tensix. El checkpoint mayor (222,6 MB de pesos) y el actual (169,3 MB) caben holgadamente en un chip Blackhole.
+- Hardware valido: cualquier hardware Tenstorrent que TT-NN soporte para este interpreter; el autor reporta Blackhole p300c en TT-QuietBox 2. No hay datos publicados para Wormhole.
+- No cabe ejecucion en GPU consumer (RTX, Apple Silicon) con este formato; no se publican GGUF ni safetensors para ello.
+- Despliegue: TT-NN via `tt-metal` y el modelo zoo de Xylolabs; descarga con `hf download` filtrando `bf16x2/*`.
+- Rendimiento observado: 12,08 a 18,03 FPS segun checkpoint (batch 1, interprete eager sin captura de traza); la latencia esta dominada por el despacho host.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros / pesos | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Xylolabs/openpilot-driving-Tenstorrent-Tensix | Port del modelo de conduccion de openpilot a TT-NN | 155.975.728 bytes en bf16x2 | no aplica | 17,08 FPS / 59,04 ms en Blackhole p300c; PCC 0,99999994 en silicio | MIT | Hugging Face (repo de 0,4 GB) |
-| openpilot v0.11.2 (checkpoint original de comma.ai) | Modelo de conduccion original en ONNX FP16 | no disponible en la informacion proporcionada | no aplica | no disponible en la informacion proporcionada | MIT | GitHub de comma.ai |
-| Referencia ONNX FP32 incluida en el repo | Referencia numerica en CPU | no disponible | no aplica | no disponible (referencia de paridad, no de rendimiento) | MIT | Incluida en el repositorio |
-
-No se dispone de datos de otros ports de openpilot a aceleradores alternativos (GPU, NPU) en la informacion proporcionada.
+| Modelo | Formato/hardware | Tamano de pesos | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| openpilot-driving-Tenstorrent-Tensix (Scarab) | TT-NN `bf16x2`, Blackhole | 169,3 MB | 13,26 FPS, PCC 0,999999648 | MIT | Hugging Face y model zoo de Xylolabs |
+| openpilot-driving-Tenstorrent-Tensix (Mountain Dew, v0.11.2) | TT-NN `bf16x2`, Blackhole | 154,5 MB | 18,03 FPS, PCC 0,999999999 | MIT | Mismo repositorio |
+| commaai/openpilot (checkpoints originales) | ONNX/entrenamiento original, GPU/CPU | no disponible en esta ficha | Referencia FP32 usada para paridad; FPS no disponible | MIT (Comma.ai) | GitHub de commaai/openpilot |
+| Otros portes de openpilot a aceleradores especializados | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- No es un modelo de proposito general: solo reproduce las salidas de conduccion de openpilot v0.11.2; no genera texto ni responde a instrucciones.
-- El repositorio omite el ONNX FP16 original y el runtime de openpilot, por lo que no es autocontenido para ejecutar el pipeline completo de conduccion.
-- Las metricas de paridad publicadas se basan en 48 fotogramas sinteticos y 12 fotogramas oraculo en silicio; no hay evaluacion sobre datos reales de conduccion en la informacion disponible.
-- El rendimiento medido (17,08 FPS, 59,04 ms) corresponde a un unico chip Blackhole p300c con batch 1 sincrono; no hay datos de escalado multi-chip ni de otras configuraciones.
-- El empaquetado BF16x2 introduce error numerico acotado pero no nulo (error absoluto maximo de 0,0209 en simulador frente a FP32); en aplicaciones de seguridad critica debe validarse el efecto sobre la trayectoria.
-- Licencia MIT para el modelo (Copyright comma.ai) y para el interprete y kernels (Copyright Xylolabs Inc.); no se indican restricciones adicionales, pero el uso en vehiculos reales queda fuera del alcance de esta ficha.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- No se documentan sesgos, idiomas ni riesgos de alucinacion porque el modelo no es linguistico; no aplica.
-- No hay informacion sobre soporte de otros chips Tenstorrent (por ejemplo Wormhole) en la model card.
+- No es un modelo de proposito general: no genera texto, no soporta tool calling ni razonamiento multi-paso; solo ejecuta la parte de vision y politica de openpilot.
+- Los resultados FPS provienen de un interprete Python eager sin captura de traza; un despliegue optimizado con trazas podria mejorar, pero no puede esperarse latencia baja sin ese trabajo adicional.
+- El parrafo de paridad mide coincidencia numerica con ONNX Runtime FP32, no calidad de conduccion. No se aportan metricas de seguridad, sesgo ni evaluacion en carretera.
+- El entrenamiento y el dataset originales no se documentan en la ficha; identificacion de sesgos y riesgos de alucinacion no disponible en los datos.
+- La disponibilidad de la libreria TT-NN y de drivers de Tenstorrent condiciona su despliegue; sin hardware Blackhole/Wormhole no hay ruta de ejecucion documentada.
+- La licencia MIT se aplica al paquete de Xylolabs y a los modelos upstream de Comma.ai con aviso de copyright; no se indican restricciones adicionales para uso comercial.
+- Proyecto comunitario: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a esa compania.
+- Riesgo operativo evidente: el modelo genera controles de conduccion; cualquier uso en un vehiculo real queda fuera del alcance de estas garantias y requiere validacion independiente.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Xylolabs/openpilot-driving-Tenstorrent-Tensix
-- README de la carpeta bf16x2: https://huggingface.co/Xylolabs/openpilot-driving-Tenstorrent-Tensix/blob/main/bf16x2/README.md
-- Repositorio de kernels e interprete: https://github.com/XylolabsInc/tensix-bfp-gptq
-- openpilot v0.11.2 (commit de release): https://github.com/commaai/openpilot/commit/6939d172e85e3b91f16d90cc8de72e8f938cc196
-- openpilot (commit del checkpoint): https://github.com/commaai/openpilot/commit/64f9b47b6ea7b622967acd7042148e7a92f0ccc4
-- Licencia MIT: https://huggingface.co/Xylolabs/openpilot-driving-Tenstorrent-Tensix/blob/main/LICENSE
+- Guia del model zoo: https://modelzoo.xylolabs.com/m/openpilot-driving-tenstorrent-tensix/
+- Repositorio tt-metal: https://github.com/tenstorrent/tt-metal
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Openpilot upstream: https://github.com/commaai/openpilot
+- Resultado de busqueda sin relacion: https://tentexplorer.com/what-is-car-camping-guide/ (contenido sobre acampada en coche, no relevante para la ficha)

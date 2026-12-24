@@ -1,89 +1,76 @@
 # BrnCorp/wwt-parakeet-sk-npu-mediatek
 
 ## Resumen
+`wwt-parakeet-sk-npu-mediatek` es un paquete de reconocimiento automático del habla (ASR) en eslovaco desarrollado por BrnCorp.ie para su aplicación Android "What was that?", orientada a transcripción offline de llamadas y reuniones. Se trata de una conversión del modelo base `kinit/parakeet-tdt-0.6b-v3-sk` al formato LiteRT para ejecutarse en la NPU de MediaTek (chipsets Dimensity 9300, 9400 y 9500 con 8 GB de RAM o más), sin reentrenamiento adicional.
 
-`wwt-parakeet-sk-npu-mediatek` es un paquete de reconocimiento automático del habla (ASR) en eslovaco, empaquetado por BrnCorp.ie para la aplicación Android "What was that?", que realiza transcripción offline de llamadas y reuniones sin enviar datos fuera del dispositivo. El modelo no es un entrenamiento nuevo: es una conversión del modelo base `kinit/parakeet-tdt-0.6b-v3-sk` (familia Parakeet TDT de 0,6 mil millones de parámetros) a formato LiteRT para ejecutarse sobre la NPU de MediaTek en el propio teléfono.
+El interés radica en su enfoque de inferencia completamente local: los pesos son los del modelo base en fp16 o int8, empaquetados en un ZIP de 1,32 GB que la aplicación descarga y verifica mediante SHA-256. El modelo mide un 6,2 % de WER sobre 40 clips del corpus FLEURS en eslovaco, ejecutando el pipeline en un PC, lo que lo convierte en una alternativa práctica para ASR en dispositivo en eslovaco sin salida de datos a la nube.
 
-El paquete está pensado para despliegue on-device en Android con aceleración NPU (LiteRT, compilado en el dispositivo en el primer uso) en chips Dimensity 9300, 9400 y 9500 con 12 GB de RAM o más. Se distribuye como un ZIP de 1,32 GB con verificación sha256. Su relevancia radica en ser un ejemplo de pipeline ASR completamente local en un dispositivo móvil para un idioma de menor representación como el eslovaco, con una tasa de error de palabra (WER) medida de 6,2 % en FLEURS sk.
-
-## Especificaciones tecnicas
-
+## Especificaciones técnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet TDT (transducer, familia NeMo/Parakeet); empaquetado en LiteRT para NPU MediaTek |
-| Parametros totales | ~0,6 mil millones (según nombre del modelo base `parakeet-tdt-0.6b-v3-sk`) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Parakeet TDT (transducer) convertido a LiteRT / sherpa-onnx |
+| Parametros totales | 0.6B (según el nombre del modelo base; cifra exacta no disponible) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 o int8 en almacenamiento de pesos (según model card) |
+| Tipos de cuantizacion | fp16 e int8 (almacenamiento de pesos) |
 | Idiomas soportados | eslovaco (sk) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | LiteRT (paquete ZIP `wwt-parakeet-sk-npu.zip`, 1,32 GB); conversión compatible con LiteRT / sherpa-onnx |
+| Formato de pesos | LiteRT (paquete `wwt-parakeet-sk-npu.zip`, 1,32 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `kinit/parakeet-tdt-0.6b-v3-sk`, un modelo de la familia Parakeet basado en arquitectura transducer (TDT, Token-and-Duration Transducer), de aproximadamente 0,6 mil millones de parámetros. La conversión se ha realizado para inferencia en dispositivo mediante LiteRT / sherpa-onnx, con almacenamiento de pesos en fp16 o int8 y compilación por partes en el propio teléfono durante el primer uso sobre la NPU de MediaTek.
 
-El modelo base es `kinit/parakeet-tdt-0.6b-v3-sk`, un modelo de la familia Parakeet TDT (transducer) con aproximadamente 0,6 mil millones de parámetros. Esta conversión no implica entrenamiento adicional: los pesos son los del modelo base (almacenados en fp16 o int8) y únicamente se han convertido para inferencia on-device mediante LiteRT / sherpa-onnx, con compilación para NPU MediaTek en el primer uso en el teléfono.
-
-No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento del modelo base, número de tokens, composición de datos ni si se aplicaron técnicas como RLHF o DPO. La model card indica que el modelo base fue entrenado con texto normalizado, por lo que la salida puede aparecer en minúsculas y sin puntuación.
+No se ha realizado entrenamiento adicional: los pesos son los del modelo base. La model card indica que el modelo base fue entrenado con texto normalizado, por lo que las transcripciones pueden aparecer en minúsculas y sin puntuación. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo ajuste con RLHF o DPO.
 
 ## Capacidades
-
-- Reconocimiento automático del habla (ASR) en eslovaco, orientado a transcripción de llamadas y reuniones.
-- Inferencia completamente offline en el dispositivo: el paquete se descarga y se verifica por sha256, y no requiere conexión a red para transcribir.
-- Aceleración por NPU MediaTek mediante LiteRT, con compilación en el dispositivo en el primer uso.
-- Integración con la aplicación Android "What was that?" de BrnCorp.ie.
-- Compatible con pipelines LiteRT y sherpa-onnx.
-- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
+- Reconocimiento automático del habla en eslovaco, orientado a transcripción de llamadas y reuniones.
+- Inferencia completamente offline en el dispositivo (la aplicación no envía datos fuera del teléfono).
+- Ejecución sobre la NPU de MediaTek en chipsets Dimensity 9300, 9400 y 9500.
+- Empaquetado con verificación SHA-256 del paquete descargado.
+- Salida en minúsculas y potencialmente sin puntuación, según la normalización del modelo base.
+- No se documentan capacidades de traducción, identificación de hablante ni diarización en la información disponible.
 
 ## Casos de uso
-
-- Transcripción offline de llamadas telefónicas en Android: el paquete se integra en la app y ejecuta ASR local sobre la NPU, de modo que el audio de la llamada nunca sale del teléfono, lo que resulta adecuado para usuarios preocupados por la privacidad.
-- Actas de reuniones en eslovaco: grabación y transcripción en el dispositivo con el modelo Parakeet TDT, sin subir audio a servidores externos.
-- Accesibilidad para personas con dificultades auditivas: subtitulado en tiempo real de conversaciones en eslovaco en dispositivos Dimensity con NPU.
-- Aplicaciones de notas de voz en eslovaco: conversión de grabaciones a texto en local para apps de productividad que no quieren depender de APIs en la nube.
-- Procesamiento en entornos sin conectividad: uso en zonas rurales o situaciones sin red donde se necesita transcripción en eslovaco.
-- Evaluación de pipelines ASR on-device: el paquete sirve como referencia para medir WER y latencia en NPU MediaTek con FLEURS sk (6,2 % WER medido en PC con el pipeline del paquete).
+- Transcripción offline de llamadas en eslovaco: la aplicación graba y transcribe localmente sin conexión, adecuada para entornos con requisitos de privacidad.
+- Actas de reuniones en dispositivo: el modelo puede transcribir reuniones en eslovaco directamente en el teléfono, eliminando la dependencia de servicios en la nube.
+- Cumplimiento normativo y confidencialidad: al no salir los datos del dispositivo, encaja en contextos donde la transcripción no puede enviarse a servidores externos.
+- Aplicaciones Android para personas con discapacidad auditiva: subtitulación de audio en tiempo real sobre terminales con NPU MediaTek.
+- Procesamiento por lotes de grabaciones eslovacas en el dispositivo: transcripción de notas de voz almacenadas localmente por el usuario.
+- Integración en sistemas de documentación personal: generación de transcripciones de entrevistas o notas de campo sin conexión en dispositivos Dimensity compatibles.
 
 ## Benchmarks y rendimiento
-
-| Benchmark | Resultado | Notas |
+| Conjunto / tarea | Resultado | Contexto de medición |
 |---|---|---|
-| FLEURS sk (40 clips) | 6,2 % WER | Medido con el pipeline del paquete en un PC, no en dispositivo |
+| FLEURS sk (40 clips) | 6,2 % WER | Pipeline del paquete ejecutado en un PC |
 
-No se han publicado en la información disponible resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) ni comparativas con modelos similares.
+No se han publicado resultados adicionales de benchmarks ni comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
-
-- NPU MediaTek: Dimensity 9300, 9400 o 9500 (compilación LiteRT en el dispositivo en el primer uso).
-- RAM: 12 GB o más en el dispositivo Android.
-- Almacenamiento: paquete ZIP de 1,32 GB (`wwt-parakeet-sk-npu.zip`).
-- GPU de escritorio: no aplica para el paquete NPU; el pipeline del paquete se probó en PC para medir el WER.
-- Opciones de despliegue: LiteRT en Android con NPU MediaTek; también compatible con sherpa-onnx según la model card.
-- Latencia y throughput en dispositivo: no disponibles en la información proporcionada.
+- NPU MediaTek: chipsets Dimensity 9300, 9400 y 9500.
+- RAM: 8 GB o más según la model card.
+- Almacenamiento: paquete de 1,32 GB (`wwt-parakeet-sk-npu.zip`).
+- No se documenta ejecución en GPU de consumo (RTX, etc.) ni VRAM estimada para escritorio.
+- Compilación de partes del modelo en el propio teléfono durante el primer uso.
+- Opciones de despliegue: LiteRT / sherpa-onnx (formato del paquete); no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Formato / despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| `wwt-parakeet-sk-npu-mediatek` | ~0,6 B | no disponible | eslovaco | CC-BY-4.0 | Hugging Face (paquete LiteRT para NPU MediaTek) |
-| `kinit/parakeet-tdt-0.6b-v3-sk` (modelo base) | ~0,6 B | no disponible | eslovaco | CC-BY-4.0 | Hugging Face |
-| Otras alternativas ASR eslovaco | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de comparativas con otros modelos ASR de tamaño o tarea similares.
+| `wwt-parakeet-sk-npu-mediatek` | 0,6B | eslovaco | LiteRT / NPU MediaTek | CC-BY-4.0 | Conversión de Parakeet TDT; 6,2 % WER en FLEURS sk |
+| `kinit/parakeet-tdt-0.6b-v3-sk` | 0,6B | eslovaco | Safetensors (modelo base) | no disponible | Modelo base original sin conversión |
+| Otros ASR en eslovaco | no disponible | no disponible | no disponible | no disponible | Sin datos comparables en la información disponible |
 
 ## Limitaciones y advertencias
-
-- Solo soporta eslovaco; no está entrenado ni validado para otros idiomas.
-- La salida puede aparecer en minúsculas y sin puntuación, ya que el modelo base se entrenó con texto normalizado.
-- Restricción de hardware: requiere NPU MediaTek (Dimensity 9300/9400/9500) y 12 GB de RAM o más; no funcionará en dispositivos con otras NPU o con menos memoria.
-- La compilación LiteRT para NPU se realiza en el dispositivo en el primer uso, lo que puede añadir latencia inicial.
-- El WER de 6,2 % se midió en FLEURS sk (40 clips) usando el pipeline del paquete en un PC, no en el dispositivo final; el rendimiento real en teléfono puede diferir.
-- Licencia CC-BY-4.0: permite uso comercial con atribución a los autores del modelo base (`kinit/parakeet-tdt-0.6b-v3-sk`) y a BrnCorp.ie por la conversión.
-- Riesgo de alucinación en ASR: como cualquier modelo de transcripción, puede producir palabras incorrectas en audio con ruido, acentos marcados o solapamiento de hablantes.
-- No se documentan sesgos específicos en la información disponible.
+- Licencia CC-BY-4.0: exige atribución a los autores del modelo base (`kinit/parakeet-tdt-0.6b-v3-sk`) y a BrnCorp.ie por la conversión y pruebas.
+- Solo soporta eslovaco (`sk`); no hay soporte multilingüe documentado.
+- La salida puede ser en minúsculas y sin puntuación debido a la normalización del texto de entrenamiento del modelo base.
+- Riesgo de errores o alucinaciones en audio ruidoso, con acentos marcados o terminología especializada; no se documentan métricas en esos escenarios.
+- Restricción de hardware: requiere NPU MediaTek de las series indicadas y al menos 8 GB de RAM; no se garantiza funcionamiento en otros dispositivos Android.
+- El paquete necesita descargarse (1,32 GB) y verificarse por SHA-256 antes de usarse.
+- No se dispone de información sobre sesgos lingüísticos o demográficos específicos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/BrnCorp/wwt-parakeet-sk-npu-mediatek
+- Repositorio Hugging Face: https://huggingface.co/BrnCorp/wwt-parakeet-sk-npu-mediatek
 - Modelo base: https://huggingface.co/kinit/parakeet-tdt-0.6b-v3-sk
 - Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
-- Aplicación "What was that?" de BrnCorp.ie: no disponible (no se proporciona URL en la información)

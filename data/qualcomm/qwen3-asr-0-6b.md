@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B es un modelo de reconocimiento automático del habla (ASR) de la familia Qwen, desarrollado por el equipo Qwen y redistribuido por Qualcomm en una versión optimizada para dispositivos con chips Qualcomm. Está construido sobre la capacidad de comprensión de audio de Qwen3-Omni y ofrece identificación de idioma y transcripción para 30 idiomas y 22 dialectos chinos, manteniéndose robusto en audio con ruido, voz cantada y canciones con música de fondo. La variante de 0,6B sacrifica una pequeña cantidad de precisión a cambio de un rendimiento mucho mayor.
+Qwen3-ASR-0.6B es un modelo de reconocimiento automático del habla (ASR) desarrollado por el equipo Qwen, construido sobre la capacidad de comprensión de audio de Qwen3-Omni. Esta ficha corresponde a la versión publicada por Qualcomm como parte de Qualcomm AI Hub Models, con pesos preexportados y optimizados para su despliegue en dispositivos con chipsets Snapdragon y Dragonwing.
 
-Este repositorio concreto (qualcomm/Qwen3-ASR-0.6B) no contiene los pesos originales, sino artefactos preexportados y compilados para su despliegue en dispositivos Qualcomm mediante GenieX y Qualcomm AI Hub Models. La relevancia actual radica en que permite ejecutar ASR de calidad en el propio dispositivo (móviles, PC y plataformas IoT con Snapdragon), sin depender de la nube, con tasas de respuesta medidas de entre 2,5 y 108 tokens por segundo según el chipset y la longitud de contexto.
+El modelo realiza identificación de idioma y transcripción en 30 idiomas y 22 dialectos chinos, y mantiene la robustez en audio con ruido, voz cantada y canciones con música de fondo. La variante de 0,6B sacrifica una pequeña cantidad de precisión a cambio de un rendimiento significativamente mayor, lo que la orienta a inferencia en el borde (on-device) con ventanas de contexto de 512 a 4096 tokens y tasas de respuesta reportadas de entre 2,5 y 112 tokens por segundo según el chipset.
 
-La licencia es Apache 2.0 y el pipeline declarado es automatic-speech-recognition. El modelo base procede de Qwen/Qwen3-ASR-0.6B, y esta versión añade cuantización q8_0 y runtimes optimizados para hardware Qualcomm.
+Su relevancia actual reside en la combinación de tamaño reducido, licencia Apache 2.0 y disponibilidad de artefactos listos para ejecutar mediante el runtime GenieX con formato GGUF cuantizado en q8_0, lo que facilita la integración en aplicaciones Android y en plataformas embebidas de Qualcomm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de la familia Qwen3-ASR, construido sobre la comprensión de audio de Qwen3-Omni) |
-| Parametros totales | 0,6B (según el nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 512 y 4096 tokens (configuraciones evaluadas en la tabla de rendimiento) |
-| Tipos de cuantizacion | q8_0 (formato GGUF) |
-| Idiomas soportados | 30 idiomas y 22 dialectos chinos (según la model card) |
+| Arquitectura | Basada en Qwen3-Omni (no se detalla la topologia interna del decodificador) |
+| Parametros totales | 0.6B (0,6 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 512 y 4096 tokens (configuraciones evaluadas) |
+| Tipos de cuantizacion | q8_0 (GGUF) |
+| Idiomas soportados | 30 idiomas y 22 dialectos chinos (segun la model card); el campo de idiomas del repositorio figura como no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (q8_0) para runtime GENIEX_LLAMACPP; artefactos preexportados para Qualcomm AI Hub |
+| Formato de pesos | PyTorch en el repositorio; GGUF q8_0 preexportado para GenieX |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo. Se indica que Qwen3-ASR está construido sobre la capacidad de comprensión de audio de Qwen3-Omni y que la versión de 0,6B prioriza el rendimiento (throughput) frente a la precisión de versiones mayores. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo se presenta como un sistema de reconocimiento de voz apoyado en la comprensión de audio de Qwen3-Omni, del que hereda la representación multimodal audio-texto. La model card no detalla el tipo exacto de transformer, el numero de capas, el esquema de atención ni si se emplean mecanismos híbridos; tan solo se indica que la variante de 0,6B reduce ligeramente la precisión frente a la versión mayor a cambio de un throughput mucho mayor, lo que sugiere un decodificador de menor profundidad y anchura.
 
-La innovación destacable de este repositorio es la optimización para despliegue en dispositivo: los pesos se exportan y compilan con Qualcomm AI Hub Workbench para ejecutarse mediante GenieX sobre chips Snapdragon (8 Elite Gen 5, 8 Elite, X2 Elite, X Elite) y plataformas Dragonwing (IQ-8275, IQ-9075). La model card menciona también la posibilidad de exportar con configuraciones personalizadas (pesos ajustados, formas de entrada, dispositivo y runtime) usando la librería Qualcomm AI Hub Models.
+No se dispone de información sobre el volumen de tokens de audio empleados en el entrenamiento, la composición del dataset, ni sobre fases de ajuste con RLHF o DPO. Tampoco se documentan innovaciones concretas como decodificación especulativa o atención lineal. La contribución de este repositorio, mas que la del modelo base, es el flujo de exportación y compilación a través de Qualcomm AI Hub Workbench y el runtime GenieX, que permite perfilar y evaluar el modelo en dispositivos Qualcomm reales.
 
 ## Capacidades
 
-- Reconocimiento automático del habla con identificación de idioma y transcripción.
-- Cobertura de 30 idiomas y 22 dialectos chinos.
-- Robustez en audio con ruido, voz cantada y canciones con música de fondo.
-- Ejecución en dispositivo (on-device) en hardware Qualcomm, sin necesidad de conexión a la nube.
-- Soporte de longitudes de contexto de 512 y 4096 tokens en las configuraciones evaluadas.
-- No se documentan capacidades de tool calling, agentes, visión ni modo de razonamiento en la información disponible.
+- Reconocimiento automático del habla con transcripción de audio a texto.
+- Identificación automática del idioma de la locución (language identification).
+- Cobertura de 30 idiomas y 22 dialectos chinos, segun la model card.
+- Robustez declarada en audio con ruido, voz cantada y canciones con música de fondo.
+- Ventanas de contexto configurables de 512 y 4096 tokens.
+- Procesamiento de audio mediante el runtime GenieX con llama.cpp y cuantización q8_0.
+- Exportación personalizada con pesos afinados, formas de entrada propias y configuraciones de dispositivo y runtime mediante la librería Qualcomm AI Hub Models.
+- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión ni modo de pensamiento.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en móviles: el modelo puede ejecutarse en chips Snapdragon 8 Elite Gen 5 con tasas de hasta 85 tokens por segundo a contexto 512, lo que permite subtitulado o dictado en directo sin salir del dispositivo.
-- Asistentes de voz offline: al no requerir conexión a la nube, es adecuado para aplicaciones de accesibilidad o conducción donde la privacidad y la latencia importan.
-- Transcripción de reuniones y notas de voz en PC con Snapdragon X Elite/X2 Elite: con contexto de 4096 tokens y tasas de 13 a 50 tokens por segundo, permite procesar grabaciones largas localmente.
-- Identificación de idioma en centros de atención telefónica: el modelo detecta el idioma y transcribe, útil para enrutar llamadas multilingües.
-- Procesamiento de audio musical y podcasts: la robustez ante música de fondo y voz cantada lo hace apto para indexar contenido de audio con ruido.
-- Aplicaciones industriales o IoT con Dragonwing: en plataformas como IQ-8275 o IQ-9075 se pueden desplegar tareas de transcripción en entornos con recursos limitados (tasas de 2,5 a 56 tokens por segundo según configuración).
-- Integración en pipelines de exportación personalizada: mediante Qualcomm AI Hub Models se pueden compilar checkpoints ajustados para un dispositivo concreto y runtime específico.
+- Transcripcion en dispositivos moviles sin conexion: el modelo de 0,6B en GGUF q8_0 se ejecuta con GenieX sobre Snapdragon 8 Elite y 8 Elite Gen 5, permitiendo dictado y notas de voz en Android con latencias de decenas de tokens por segundo (50-83 tok/s con contexto 512 en 8 Elite Gen 5).
+- Subtitulado y transcripcion de reuniones en portatiles Snapdragon X Elite/X2 Elite: con ventana de 4096 tokens se pueden procesar fragmentos largos de audio; en X2 Elite se reportan 40-52 tok/s con contexto 4096.
+- Atencion al cliente en kioscos o terminales de punto de venta: la identificación de idioma permite enrutar llamadas de soporte al operador o al flujo adecuado sin configuracion manual.
+- Procesado de contenido musical y podcasts: la robustez declarada ante voz cantada y música de fondo lo hace adecuado para indexar letras y transcripciones en catalogo editorial.
+- Aplicaciones de accesibilidad: transcripcion en tiempo real de conversaciones presenciales en dispositivos de gama media con Qualcomm Dragonwing IQ-9075, donde se miden entre 26 y 55 tok/s con contexto 512.
+- Edge AI industrial y automocion: inferencia sobre Dragonwing IQ-8275 en entornos con restricciones de conectividad y consumo, con tasas de 2,5 a 42 tok/s segun longitud de contexto.
+- Integracion en pipelines de analisis de llamadas: transcripcion por lotes en servidores con Snapdragon Compute, usando la versión PyTorch exportable para personalizar tamaño de entrada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (WER, MMLU, etc.) en la información disponible. La model card incluye una tabla de rendimiento de throughput (tokens por segundo) medida con runtime GENIEX_LLAMACPP y cuantización q8_0. Resumen de los rangos observados:
+No se han publicado resultados de benchmarks en la información disponible (ni WER, ni MMLU, ni comparativas con otros modelos ASR). Los únicos datos de rendimiento son las tasas de respuesta medidas por Qualcomm AI Hub con runtime GENIEX_LLAMACPP, precisión q8_0:
 
-| Chipset | Contexto 512 (tokens/s) | Contexto 4096 (tokens/s) |
+| Chipset | Contexto | Respuesta (tokens/s) |
 |---|---|---|
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 51,5 - 85,8 | 15,0 - 36,7 |
-| Snapdragon 8 Elite For Galaxy Mobile | 55,0 - 68,3 | 12,6 - 37,3 |
-| Snapdragon X2 Elite | 77,5 - 108,6 | 35,7 - 50,0 |
-| Snapdragon X Elite | 22,6 - 38,0 | 13,3 - 21,6 |
-| Qualcomm Dragonwing IQ-8275 | 6,6 - 33,4 | 2,6 - 15,3 |
-| Qualcomm Dragonwing IQ-9075 | 26,8 - 56,1 | no disponible en el extracto |
+| Snapdragon 8 Elite Gen 5 | 512 | 50.25 – 83.40 |
+| Snapdragon 8 Elite Gen 5 | 4096 | 14.44 – 36.10 |
+| Snapdragon 8 Elite | 512 | 55.38 – 69.14 |
+| Snapdragon 8 Elite | 4096 | 12.82 – 37.70 |
+| Snapdragon X2 Elite | 512 | 88.52 – 112.11 |
+| Snapdragon X2 Elite | 4096 | 40.21 – 52.55 |
+| Snapdragon X Elite | 512 | 16.82 – 62.09 |
+| Snapdragon X Elite | 4096 | 19.30 – 25.20 |
+| Dragonwing IQ-8275 | 512 | 6.57 – 42.32 |
+| Dragonwing IQ-8275 | 4096 | 2.56 – 17.47 |
+| Dragonwing IQ-9075 | 512 | 26.32 – 55.36 |
+| Dragonwing IQ-9075 | 4096 | no disponible (datos truncados) |
 
-Los rangos reflejan las distintas mediciones publicadas por la model card para cada chipset y longitud de contexto.
+Cada fila corresponde a una medición distinta del informe original; la variación se debe probablemente a diferentes condiciones de entrada.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible de forma explícita; con 0,6B parámetros en q8_0 el peso ronda los 0,6-0,7 GB, aunque la model card no lo indica.
-- GPU/dispositivos recomendados: chips Qualcomm Snapdragon 8 Elite Gen 5, 8 Elite, X2 Elite, X Elite y plataformas Dragonwing IQ-8275 e IQ-9075, según la tabla de rendimiento.
-- Cabe en hardware de consumo: sí, está diseñado específicamente para dispositivos móviles y PC con Snapdragon; no se documentan requisitos para GPU NVIDIA/AMD.
-- Opciones de despliegue: GenieX (quickstart oficial de Qualcomm AI Hub) con runtime GENIEX_LLAMACPP; exportación personalizada mediante la librería Qualcomm AI Hub Models; pesos GGUF q8_0 disponibles para descarga.
-- Latencia y throughput: medidos entre 2,5 y 108 tokens por segundo según chipset y contexto (ver tabla de benchmarks).
+- VRAM estimada: no disponible de forma explícita. Por el tamaño (0,6B) y la cuantización q8_0, el artefacto GGUF ocupa aproximadamente 0,65 GB, por lo que cabe con holgura en memoria de dispositivos móviles o GPUs domésticas menores.
+- Chipsets validados por Qualcomm: Snapdragon 8 Elite Gen 5, Snapdragon 8 Elite, Snapdragon X Elite, Snapdragon X2 Elite, Dragonwing IQ-8275 y Dragonwing IQ-9075.
+- GPUs de escritorio (A100, H100, RTX 4090): no se reportan pruebas oficiales en la información disponible.
+- GPU de consumo: no se detalla compatibilidad con GPUs consumer; el despliegue oficial se realiza mediante GenieX sobre plataformas Qualcomm. No obstante, el GGUF Q8_0 disponible en Hugging Face es compatible en principio con runtimes llama.cpp, aunque el autor no lo documenta fuera de GenieX.
+- Opciones de despliegue: GenieX (runtime oficial), llama.cpp a través del formato GGUF, y exportación personalizada con la librería Qualcomm AI Hub Models. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: entre 2,5 y 112 tokens por segundo segun el chipset y la longitud de contexto (ver tabla de rendimiento). Las configuraciones con contexto 4096 reducen el throughput entre 2 y 10 veces respecto a 512.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos de precisión (WER) ni de especificaciones de modelos alternativos en la información proporcionada. Como referencia estructural:
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen3-ASR-0.6B (Qualcomm) | 0,6B | 512 / 4096 | Apache 2.0 | GGUF q8_0 y artefactos Qualcomm AI Hub |
-| Qwen/Qwen3-ASR-0.6B (original) | 0,6B | no disponible | no disponible | Hugging Face (Qwen) |
-| Alternativas ASR de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-ASR-0.6B (Qualcomm) | 0.6B | 512/4096 tokens | Apache 2.0 | Pesos PyTorch + GGUF q8_0 preexportado |
+| Qwen3-ASR-0.6B (Qwen original) | 0.6B | no disponible | no disponible en esta ficha | Hugging Face (`Qwen/Qwen3-ASR-0.6B`) |
+| Otros modelos ASR comparables | no disponible | no disponible | no disponible | no disponible |
+
+La información disponible no incluye otras alternativas de la misma categoría (Whisper, Parakeet, Vosk, etc.) con datos verificables en el repositorio; por tanto, la comparativa se limita a la versión de Qualcomm frente al checkpoint original de Qwen. No se han encontrado cifras de WER para realizar una comparación objetiva.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni tasas de alucinación; en ASR, la alucinación se manifiesta como transcripciones inventadas en audio silencioso o muy ruidoso, riesgo no cuantificado aquí.
-- La versión de 0,6B "sacrifica una pequeña cantidad de precisión" frente a versiones mayores, según la propia model card; no se especifica cuánta.
-- El repositorio contiene artefactos optimizados para hardware Qualcomm; su uso fuera de esos chipsets no está documentado.
-- La lista de idiomas no está detallada en la información disponible (solo se indica el número: 30 idiomas y 22 dialectos chinos).
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), conviene verificar las condiciones de los runtimes y SDK de Qualcomm (GenieX, AI Hub) que se usan para el despliegue.
-- No hay datos de benchmarks de precisión publicados en la información disponible, por lo que la calidad de transcripción no puede evaluarse con cifras.
+- El campo de idiomas del repositorio figura como "no disponible"; la lista concreta de los 30 idiomas y los 22 dialectos chinos no se detalla en la model card.
+- Se declara una pérdida de precisión frente a la versión mayor de Qwen3-ASR, sin cuantificarla en WER.
+- Los benchmarks de exactitud (WER) no están publicados en la información disponible; no es posible garantizar el rendimiento en un dominio concreto sin evaluación propia.
+- Riesgo de alucinación y errores de transcripción inherente a cualquier ASR, especialmente en audio con ruido, acentos no cubiertos o terminología técnica; la model card no documenta tasas.
+- Sesgos: no se documentan análisis de sesgo por idioma, dialecto, género o acento.
+- La cuantización q8_0 es la única validada por Qualcomm; no hay datos disponibles para otras precisiones (int8, int4, fp16).
+- Las tasas de respuesta medidas corresponden a mediciones puntuales en chipsets concretos; no se garantizan en condiciones de carga real con audio de duración arbitraria.
+- Uso comercial permitido bajo licencia Apache 2.0 del modelo, pero el uso de runtimes (GenieX, Qualcomm AI Hub Workbench) se rige por las condiciones de Qualcomm.
+- El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha; el soporte de la comunidad es limitado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/qualcomm/Qwen3-ASR-0.6B
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Pesos GGUF q8_0: https://huggingface.co/unslothai/Qwen3-ASR-0.6B-GGUF/resolve/main/Qwen3-ASR-0.6B-Q8_0.gguf
-- Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/qwen3_asr_0_6b
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- GGUF q8_0 preexportado: https://huggingface.co/unslothai/Qwen3-ASR-0.6B-GGUF/resolve/main/Qwen3-ASR-0.6B-Q8_0.gguf
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/qwen3_asr_0_6b
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/qwen3_asr_0_6b
-- Quickstart de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
-- Paper referenciado (arXiv:2601.21337): https://arxiv.org/abs/2601.21337
+- GenieX quickstart: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
+- Repositorio ai-hub-models (v0.70.0): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/qwen3_asr_0_6b
+- Paper referenciado en tags: arXiv 2601.21337 (https://arxiv.org/abs/2601.21337)

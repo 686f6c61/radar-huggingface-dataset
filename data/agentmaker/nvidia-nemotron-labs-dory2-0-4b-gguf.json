@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "AgentMaker/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+  "slug": "agentmaker-nvidia-nemotron-labs-dory2-0-4b-gguf",
+  "author": "AgentMaker",
+  "url": "https://huggingface.co/AgentMaker/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+  "created_at": "2026-12-24T08:54:22.000Z",
+  "updated_at": "2026-12-24T10:30:44.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama-cpp",
+    "dory2",
+    "nemotron",
+    "quantized",
+    "text-generation",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4116202816,
+  "parameters_human": "4.12B",
+  "storage_bytes": 6083712576,
+  "storage_human": "6.1 GB",
+  "context_length": 262144,
+  "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-HuginnAI/flux-3-image-klein-comfy es un repositorio de modelos de generacion de imagenes a partir de texto (text-to-image) publicado por HuginnAI. Segun la model card, no se han realizado cambios en los pesos respecto al modelo original: el repositorio se ha copiado byte a byte para facilitar la descarga en flujos de trabajo sin autorizacion en Hugging Face. El modelo base declarado es el propio HuginnAI/flux-3-image-klein-comfy, lo que indica que se trata de un espejo o copia de un modelo de la familia Flux (version 3, variante "klein", orientada a ComfyUI).
+FLUX 3 Image Klein es un modelo de generacion y edicion de imagenes de 5,6B parametros (transformer de imagenes) desarrollado por Black Forest Labs, distribuido aqui por HuginnAI como paquete listo para ComfyUI. Resuelve tres tareas con un unico modelo: edicion de imagen a partir de una instruccion, generacion texto-a-imagen y composicion multi-referencia con hasta 10 imagenes de entrada. Utiliza Qwen3-VL-4B-Instruct como codificador de texto y un upsampler de prompts basado en Qwen3.5-9B.
 
-La relevancia de este repositorio es operativa mas que tecnica: actua como espejo de descarga de un modelo de difusion para generacion de imagenes, con etiqueta de pipeline text-to-image y soporte declarado unicamente para ingles. No se proporcionan en la informacion disponible detalles sobre arquitectura interna, numero de parametros, resolucion de salida, datos de entrenamiento ni resultados de benchmarks.
-
-Al no existir cambios en los pesos ni documentacion tecnica adicional en la model card, esta ficha refleja exclusivamente los metadatos disponibles y marca como "no disponible" cualquier especificacion no publicada.
+El modelo combinando pesos en BF16, int8 y NVFP4 dentro de un unico repositorio de 93,7 GB, con el transformer destilado (16 pasos, sin guidance) y la variante base sin destilar (50 pasos, guidance 3.5) para fine-tuning y LoRA. Es relevante ahora porque permite ejecutar inferencia en GPU de consumption (int8 en 8 GB, NVFP4 en Blackwell) y porque la licencia FLUX Kommunity permite uso no comercial y una excepcion de output comercial para usuarios cualificados. La etiqueta de 5,6B no incluye el codificador de texto ni el upsampler.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion text-to-image, familia Flux, variante klein; detalles no publicados) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer de difusion (el repo indica "image transformer"); codificador de texto Qwen3-VL-4B-Instruct; upsampler Qwen3.5-9B; VAE flux2 |
+| Parametros totales | 5,6B en el transformer de imagenes (codificador de texto y upsampler separados) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | BF16, int8 (convrot), NVFP4, w4a8 (solo upsampler) |
 | Idiomas soportados | en (ingles) |
-| Licencia | other |
-| Formato de pesos | no disponible (repositorio copiado byte a byte del original; formato concreto no especificado) |
+| Licencia | other (FLUX Kommunity License) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo en la documentacion proporcionada. La etiqueta de pipeline (`text-to-image`) y el nombre del repositorio sugieren un modelo de difusion de la familia Flux, en su variante "klein" y orientada a ComfyUI, pero no se detallan el tipo de backbone (UNet, DiT u otro), el numero de parametros, la resolucion nativa ni el esquema de condicionamiento textual.
+FLUX 3 Image Klein se compone de un transformer de imagenes de 5,6B parametros que procesa prompts y hasta 10 imagenes de referencia, un codificador de texto Qwen3-VL-4B-Instruct y un VAE denominado flux2-vae. El pipeline soporta cajas delimitadoras en un grid 0-1000 dentro del prompt para guiar colocacion y escala de elementos, ademas de generar texto legible dentro de la imagen. La model card indica que un mismo modelo cubre edicion, texto-a-imagen y composicion multi-referencia.
 
-Tampoco se documentan datos de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO u otras) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica afirmacion tecnica de la model card es que los pesos son identicos al modelo original, sin modificaciones.
+El repositorio incluye dos checkpoints: la variante destilada ("Klein", 16 pasos, sin guidance, la que hay detrás de la API de BFL) y la base ("Klein Base", undistilled, 50 pasos, guidance 3,5) pensada para fine-tuning, entrenamiento de LoRA e investigacion. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO. Se indica también que el modelo se entrena con captions completos de escena y que un prompt corto produce resultados genericos; por eso se recomienda siempre ejecutar el prompt upsampler (Qwen3.5-9B) o cualquier LLM con un system prompt que expanda la peticion.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales en ingles (pipeline text-to-image).
-- Integracion prevista con flujos de trabajo de ComfyUI, segun indica el nombre del repositorio.
-- Descarga directa sin autorizacion en Hugging Face, segun la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion texto-a-imagen a partir de un prompt en ingles.
+- Edicion de imagen a partir de una instruccion (recolorear, mover, reemplazar o eliminar elementos).
+- Composicion multi-referencia: hasta 10 imagenes de entrada y una imagen de salida.
+- Guiado de layout mediante cajas delimitadoras en grid 0-1000 dentro del prompt.
+- Renderizado de texto legible dentro de la imagen generada.
+- Difusion destilada (16 pasos, sin guidance) o sin destilar (50 pasos, guidance 3.5).
+- Prompt upsampling integrado mediante Qwen3.5-9B (BF16, int8 y w4a8).
+- No se indica soporte de tool calling, agentes ni modo thinking; no disponible.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para prototipado rapido: el modelo permite crear imagenes a partir de prompts en ingles para validar conceptos visuales antes de producir assets finales, aprovechando su condicion de modelo text-to-image.
-- Flujos de trabajo en ComfyUI: al estar etiquetado como variante "comfy", encaja en pipelines nodales de ComfyUI para generar imagenes de forma local o en servidor, con control del grafo de inferencia.
-- Descarga en entornos con restricciones de autorizacion: la model card indica que el repositorio se copio para permitir la descarga sin autorizacion en Hugging Face, por lo que es util en organizaciones con politicas de acceso restringidas que necesitan un espejo del modelo.
-- Creacion de assets para marketing y contenidos: generacion de imagenes de apoyo para campanas, banners o material editorial a partir de prompts en ingles, siempre que la licencia "other" se revise antes de uso comercial.
-- Experimentacion en investigacion de difusion: al ser una copia sin cambios de pesos, sirve como referencia reproducible para comparar resultados con el modelo original en estudios de generacion text-to-image.
-- Integracion en pipelines de generacion por lotes: el repositorio puede consumirse desde scripts automatizados que descarguen pesos y generen imagenes en serie para catalogos o datasets sinteticos, sujeto a los requisitos de hardware no documentados.
+- Edicion de producto para ecommerce: la variante destilada permite recolorear, mover o eliminar elementos de una foto con una sola instruccion en 16 pasos, sin pipeline de inpainting separado.
+- Generacion de imagenes para marketing: entra el prompt en ingles y el upsampler Qwen3.5-9B lo expande a un caption completo, lo que mejora resultados frente a prompts cortos.
+- Composicion multi-referencia: hasta 10 imagenes de partida permiten combinar productos, personajes o estilos en una sola salida a partir de esas referencias.
+- Layout con cajas: colocar elementos en posiciones concretas con boxes 0-1000 y luego recolorear o sustituir elementos manteniendo la disposicion.
+- Ilustracion con texto integrado: renderiza texto legible en la imagen generada, util para carteles, banners o mockups.
+- Investigacion y fine-tuning: la variante Klein Base (undistilled, 50 pasos, guidance 3.5, BF16) sirve de punto de partida para LoRA y estudios.
+- Generacion de imagenes en ComfyUI: los pesos se han repaquetado en precisamente las carpetas de ComfyUI (`diffusion_models`, `text_encoders`, `vae`) con cuantizaciones listas para RTX 3070 (int8) o Blackwell (NVFP4).
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +52,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican parametros ni formato de pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (segun el nombre del repositorio); vLLM, llama.cpp, Ollama o TGI no aplican a modelos de difusion y no se documentan alternativas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada (transformer): BF16 11,1 GB; int8 5,8 GB; NVFP4 5,3 GB.
+- Codificador de texto Qwen3-VL-4B: BF16 8,9 GB; int8 4,9 GB.
+- Upsampler Qwen3.5-9B: BF16 18,8 GB; int8 9,8 GB; w4a8 6,7 GB.
+- VAE flux2-vae: 0,3 GB.
+- La model card indica que los ficheros int8 se ejecutan en GPU de 8 GB como la RTX 3070 y en GPU sin soporte FP8 (serie RTX 30 o anterior).
+- NVFP4 requiere una GPU Blackwell.
+- Opcion de despliegue principal: ComfyUI (todos los ficheros estan repaquetados para sus carpetas). No se indica soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible; solo se indica que la variante destilada usa 16 pasos y la base 50 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HuginnAI/flux-3-image-klein-comfy | no disponible | no disponible | no disponible | other | Hugging Face (espejo) |
-| Modelo original de la familia Flux 3 klein | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion |
-| Alternativas text-to-image de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia |
+|---|---|---|---|---|
+| FLUX 3 Image Klein | 5,6B transformer | no disponible | no disponible | FLUX Kommunity License |
+| FLUX 3 Image Klein Base | 5,6B transformer | no disponible | no disponible | FLUX Kommunity License |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa tecnica con alternativas concretas.
+En esta ficha la unica comparativa de peso disponible es entre la variante destilada (16 pasos, sin guidance, para inferencia y la API de BFL) y la base (50 pasos, guidance 3.5, para fine-tuning y LoRA). No se han aportado datos de otros modelos de difusion de la misma categoria para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al ser un modelo de difusion text-to-image, es esperable que herede los sesgos del dataset original, pero no se documentan.
-- Riesgo de alucinacion visual: no disponible; no se aportan metricas de fidelidad prompt-imagen.
-- Limitaciones de contexto o idioma: solo se declara soporte para ingles; los prompts en otros idiomas pueden degradar la calidad.
-- Restricciones de licencia: la licencia es "other", sin texto adicional en la model card; es imprescindible revisar los terminos del modelo original antes de cualquier uso comercial.
-- Caveat de produccion: el repositorio es una copia byte a byte sin cambios en los pesos y con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de mantenimiento ni de soporte.
-- Ausencia de documentacion tecnica: no se publican parametros, formato de pesos, resolucion de salida ni requisitos de hardware, lo que dificulta planificar el despliegue.
-- El campo `base_model` apunta al propio repositorio, lo que puede indicar un error de metadatos y complica trazar la procedencia exacta del modelo original.
+- Idioma: solo ingles (`language: en`); no hay soporte multilingue declarado.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Riesgo de alucinacion: no hay evaluaciones publicadas en la ficha; el modelo es de difusion, sin datos sobre fiabilidad de ediciones o fidelidad a referencias.
+- Los prompts cortos producen salida generica: la model card exige ejecutar el prompt upsampler (Qwen3.5-9B o un LLM externo con system prompt explandido) para obtener resultados correctos.
+- Las cajas delimitadoras guian colocacion y escala, pero no restringen los pixeles a una mascara estricta.
+- Licencia FLUX Kommunity: uso no comercial permitido y excepcion de output comercial para usuarios cualificados según terminos; conviene revisar los terminos antes de uso industrial.
+- NVFP4 solo en Blackwell; int8 requerido en GPU sin soporte FP8.
+- El repositorio de HuginnAI es una copia byte-a-byte de los pesos originales sin cambios; no se ha reentrenado nada. La fiabilidad del tracking debe aspirar a las repos originales de Black Forest Labs.
+- Repo de 93,7 GB y 0 descargas y 0 likes en el momento de redactar esta ficha; no hay evidencia externa de uso en produccion.
+- No se indica soporte de tool calling, agentes ni multi-step reasoning.
+- El VAE se etiqueta `flux2-vae.safetensors`; la nomenclatura puede despistar respecto a FLUX 3.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HuginnAI/flux-3-image-klein-comfy
+- Repositorio original (modelo): https://huggingface.co/black-forest-labs/flux-3-image-klein
+- Repositorio original (base): https://huggingface.co/black-forest-labs/flux-3-image-klein-base
+- Prompt upsampler: https://huggingface.co/black-forest-labs/flux-3-image-klein-pup
+- System prompts del upsampler: https://huggingface.co/black-forest-labs/flux-3-image-klein-pup/blob/main/system_prompts.json
+- Codigo de inferencia (GitHub): https://github.com/black-forest-labs/flux-3-image-klein
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI

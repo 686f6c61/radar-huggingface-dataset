@@ -2,101 +2,104 @@
 
 ## Resumen
 
-Spike-Audio-Adapter-V4.1-Flash es un adaptador multimodal de audio desarrollado por Piecrust que conecta el codificador de audio `audio_tower` de Qwen3-ASR-1.7B (314M parametros) con el espacio de embeddings de 5.120 dimensiones del modelo de lenguaje DeepSeek-V4.1-Flash, permitiendo entrada de audio nativa en un LLM de texto. El adaptador, de tan solo 36,73M parametros (73,5 MB en BF16), actua como proyector: recibe representaciones acusticas a 12,5 Hz, aplica un apilamiento temporal 2x para reducirlas a 6,25 Hz y las proyecta mediante un MLP de dos capas a la dimension del LLM.
+Spike-Audio-Adapter-V4.1-Flash es un adaptador de audio multimodal desarrollado por Piecrust que conecta la torre de audio del modelo Qwen3-ASR-1.7B (314 millones de parámetros) con el espacio de embeddings de 5.120 dimensiones del modelo de lenguaje DeepSeek-V4.1-Flash-1214. Su función es dotar de capacidad de entrada nativa de audio a un LLM de texto, permitiendo tareas de reconocimiento de voz, traducción de audio a texto y reconocimiento de emociones sin modificar los pesos del modelo de lenguaje subyacente (deriva del LLM del 0,000 %).
 
-Su relevancia radica en que el backbone DeepSeek-V4.1 (40 capas, FP4/FP8) permanece 100% congelado durante el entrenamiento, lo que garantiza un drift del 0,000% en las capacidades de texto, codigo, razonamiento y vision del modelo base. Ademas, el adaptador es drop-in compatible tanto con la version Abliterated como con el modelo stock de DeepSeek-V4.1-Flash, ya que `embed.weight` es bit-identico. El modelo soporta 8 idiomas (de, en, fr, es, it, nl, pl, pt) y esta orientado a comandos de voz, transcripcion y Q&A directo desde audio sin roundtrip de STT.
+El componente tiene apenas 73,5 MB (36,73 millones de parámetros en BF16) y actúa como proyector audio-a-texto. La versión v2.1, apodada «Global-26 Polish», amplía el soporte a 26 idiomas, alarga la ventana de audio continuo hasta 55 segundos en una sola pasada y reduce el WER en alemán en un 46 % respecto a la v2.0. Es relevante porque demuestra un patrón desacoplado y ligero para convertir LLMs de texto en modelos omni con audio nativo, manteniendo intacto el modelo base y con compatibilidad directa con transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador MLP sobre codificador de audio Qwen3-ASR-1.7B (audio_tower, 314M) conectado a DeepSeek-V4.1-Flash (40 capas, LLM congelado) |
-| Parametros totales | 36,73M (solo el adaptador); el LLM base y el codificador de audio no estan incluidos en el repo del adaptador |
-| Parametros activos | No aplica (el adaptador no es MoE; el LLM base es MoE pero no se detalla su configuracion en la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 para el adaptador; el LLM base usa FP4/FP8; no se detallan otras cuantizaciones del adaptador |
-| Idiomas soportados | de, en, fr, es, it, nl, pl, pt |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador de 73,5 MB en BF16) |
+| Arquitectura | Adaptador multimodal (proyector de audio) sobre LLM DeepSeek-V4.1-Flash y encoder de audio Qwen3-ASR-1.7B |
+| Parametros totales | 36,73 M (adaptador, BF16) |
+| Parametros activos | no disponible (el adaptador no es MoE; el LLM base no detalla activos en la informacion) |
+| Longitud de contexto | Audio continuo hasta 55 s en una sola pasada (tasa de tokens de audio de 6,25 Hz) |
+| Tipos de cuantizacion | BF16 (safetensors); cuantizacion adicional no disponible |
+| Idiomas soportados | 26 (de, en, fr, es, it, nl, pl, pt, sv, da, fi, cs, hu, ro, el, ru, tr, ar, zh, yue, ja, ko, hi, vi, th, id) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador sigue un pipeline de tres etapas. Primero, la forma de onda de audio a 16 kHz pasa por el `audio_tower` congelado de Qwen3-ASR-1.7B (314M parametros, arquitectura AuT), que produce representaciones de dimension 1.024 a 12,5 Hz. Despues, se aplica un apilamiento temporal 2x (sin right-pad si la longitud es impar) que reduce la tasa a 6,25 Hz y duplica la dimension a 2.048. Finalmente, el AudioAligner (36,73M parametros) aplica LayerNorm(2048), Linear(2048→5120), GELU, Linear(5120→5120) y RMSNorm en fp32, calibrado al RMS de `embed.weight` de DeepSeek (0,0831). Se anaden embeddings aprendidos de delimitadores `audio_start` y `audio_end`, y las representaciones se inyectan en el span `<|place_holder_mm_span_0436|>` (ID 129265) del LLM.
+El adaptador es un proyector que transforma la salida del `audio_tower` de Qwen3-ASR-1.7B (314 M de parámetros) al espacio de embeddings del LLM DeepSeek-V4.1-Flash-1214, de 5.120 dimensiones. Utiliza una tasa de tokens de audio de 6,25 Hz con apilado temporal 2× y dos tokens de frontera, lo que permite manejar audio continuo de hasta 55 segundos. Los 40 niveles del LLM permanecen congelados al 100 %, de modo que la deriva de pesos del LLM es del 0,000 %, y `embed.weight` es idéntico bit a bit al del modelo stock, lo que garantiza compatibilidad directa con DeepSeek-V4.1-Flash-1214 original y con la variante «Abliterated» de Piecrust.
 
-El entrenamiento se realizo de extremo a extremo con el backbone DeepSeek-V4.1 100% congelado (`requires_grad=False` en las 40 capas), usando 4x RTX PRO 6000 Blackwell, kernel Triton Grouped-FP4-MoE fusionado y 4-GPU Async 1F1B. Se aplico aumento de datos con audio Bluetooth/AirPods (banda ancha y estrecha) y ruido de sala. El modelo paso por dos fases: Phase 1 (`step_005000`) y Phase 2 Omni (`step_000300`), siendo esta ultima la version v1.0 publicada. La tasa de tokens de audio es de 6,25 Hz, lo que supone aproximadamente 12-15 tokens para un comando de voz de 2 segundos (mas 2 tokens de frontera).
+El entrenamiento de la v2.1 consistió en un pulido de 500 pasos iniciado desde la v2.0, sobre 28.969 clips sin fugas de datos («leak-free»). El foco estuvo en desambiguación de nombres propios, marcas y términos técnicos, pares mínimos con acentos (por ejemplo «Elon Musk» frente a «mask», «ship» frente a «chip»), alineación de audio largo continuo y recuperación de alemán e inglés en los 26 idiomas. Los modelos mostraban una alineación cero-shot de comandos en vivo del 2,38 % de WER en alemán e inglés.
 
 ## Capacidades
 
-- Transcripcion de audio a texto (speech-to-text) en 8 idiomas europeos.
-- Q&A directo desde audio sin roundtrip de STT: el LLM responde directamente a la entrada de audio.
-- Ejecucion de comandos de voz y acciones en vivo (tool/action execution) en DE, EN, FR y NL.
-- Code-switching (mezcla de idiomas, p. ej. DE/EN) en comandos de voz.
-- Inyeccion de audio nativa en el espacio de embeddings del LLM mediante tokens de marcador de posicion.
-- Capacidades heredadas del LLM base DeepSeek-V4.1-Flash: generacion de texto, codigo, razonamiento y vision (no modificadas, drift 0,000%).
-- Soporte de tool calling y function calling (heredado del LLM base, no verificado especificamente para la modalidad de audio en la informacion disponible).
-- Modo de razonamiento y agentes multi-paso (heredado del LLM base; no se detalla comportamiento especifico con audio).
+- Reconocimiento de voz (speech-to-text) multilingüe en 26 idiomas.
+- Traducción de audio a texto (speech-translation).
+- Reconocimiento de emociones.
+- Entrada nativa de audio a un LLM de texto sin modificar el modelo base.
+- Audio continuo de hasta 55 segundos en una sola pasada.
+- Compatibilidad directa con transformers y con el conteo de endpoints compatible.
+- Desambiguación de nombres propios, marcas y términos técnicos (mejora del 45 % en WER de nombres propios técnicos).
+- Capacidad de comandos en vivo cero-shot en alemán e inglés (7/8 comandos exactos no vistos).
 
 ## Casos de uso
 
-- **Asistentes de voz para escritorio**: el adaptador permite emitir comandos como "abre YouTube en la segunda pantalla" o "activa el modo oscuro en ajustes" con WER del 0,0% en DE y EN, integrándose en aplicaciones de escritorio que ya usen DeepSeek-V4.1-Flash como backend.
-- **Automatizacion de acciones por voz**: al soportar ejecucion directa de acciones desde audio (sin STT intermedio), es adecuado para agentes que interpretan ordenes habladas y disparan tool calls en sistemas operativos o aplicaciones.
-- **Transcripcion multilingue en tiempo real**: con 6,25 Hz de tasa de tokens de audio, un comando de 2 segundos ocupa unos 12-15 tokens, lo que reduce el coste computacional en pipelines de transcripcion continua en 8 idiomas europeos.
-- **Aplicaciones de accesibilidad**: entrada por voz para usuarios con movilidad reducida, con respuestas directas del LLM sin depender de un motor STT separado.
-- **Integracion en pipelines existentes de DeepSeek-V4.1**: al ser drop-in compatible y no alterar el backbone (drift 0,000%), se puede anadir capacidad de audio a un despliegue existente sin reentrenar ni degradar las tareas de texto, codigo o vision.
-- **Prototipado de interfaces omni**: para desarrolladores que quieran experimentar con entrada de audio nativa en un LLM de 40 capas sin asumir el coste de entrenar un modelo multimodal completo, el adaptador de 73,5 MB es un punto de partida ligero.
-- **Comandos con code-switching**: escenarios donde el usuario mezcla idiomas (p. ej. aleman e ingles) en una misma frase, con WER del 2,38% agregado en pruebas zero-shot DE+EN.
+- Transcripcion de reuniones y llamadas: el adaptador convierte audio continuo de hasta 55 s en una sola pasada con una tasa de tokens de 6,25 Hz, adecuado para dictado y transcripcion de conversaciones multi-turno.
+- Subtitulado y traduccion de contenido audiovisual: soporta speech-translation en 26 idiomas, útil para generar subtítulos traducidos sin cambiar el LLM base.
+- Asistente de voz en atencion al cliente: integra audio nativo en un LLM existente manteniendo los 40 niveles congelados, lo que reduce el riesgo de regresiones del modelo de texto.
+- Analisis de emociones en grabaciones: incorpora reconocimiento de emociones para clasificar llamadas o audios de soporte.
+- Despliegue en produccion con modelos ya entrenados: al ser un proyector de 73,5 MB compatible con DeepSeek-V4.1-Flash, permite añadir audio a un pipeline de texto existente sin reentrenar el LLM.
+- Comandos de voz y control por voz en interfaces: con 7/8 comandos en vivo exactos en alemán e inglés, ofrece una base para control por voz.
+- Procesamiento de audio multilingüe en 26 idiomas: útil para sistemas de transcripcion y traduccion en entornos globales con ocho idiomas de la UE mas diez de EMEA y ocho de Asia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Phase 1 Final (step_005000) | v1.0 (phase2/step_000300) | Notas |
+| Metrica | v1.0 (8 EU) | v2.0 | v2.1 |
 |---|---|---|---|
-| Tamano del adaptador | 73,5 MB (36,73M params) | 73,5 MB (36,73M params) | MLP GELU de 2 capas + RMSNorm + delimitadores aprendidos |
-| Drift del LLM DeepSeek-V4.1 | 0,000% | 0,000% | 40 capas congeladas (`requires_grad=False`) |
-| Tasa de tokens de audio | 6,25 Hz (stack 2x) | 6,25 Hz (stack 2x) | ~12-15 tokens para comando de 2 s (+2 tokens de frontera) |
-| WER zero-shot comandos en vivo (DE+EN) | 2,38% (0,0% EN, 4,55% DE) | 2,38% (0,0% EN, 4,55% DE) | 7/8 comandos exactos no vistos DE/EN |
-| Perdida / PPL validacion EU-8 held-out | 0,1905 / 1,210 | 0,2018 / 1,224 | Retiene alineacion acustica |
-| PPL por idioma (v1.0) | — | PL 1,088 · ES 1,119 · DE 1,150 · EN 1,192 · PT 1,204 · FR 1,290 · NL 1,299 · IT 1,491 | Validacion held-out |
-| Q&A omni hablado y acciones en vivo | Solo transcripcion | Nativo DE/EN/FR/NL | Respuestas directas y ejecucion de acciones desde audio crudo |
-| Hardware de entrenamiento | 4x RTX PRO 6000 Blackwell | 4x RTX PRO 6000 Blackwell | Kernel Triton Grouped-FP4-MoE + 4-GPU Async 1F1B |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Tamano del adaptador | 73,5 MB (36,73 M) | 73,5 MB (36,73 M) | 73,5 MB (36,73 M) |
+| Idiomas soportados | 8 | 26 | 26 |
+| Deriva del LLM DeepSeek-V4.1 | 0,000 % | 0,000 % | 0,000 % |
+| Tasa de tokens de audio y longitud maxima | 6,25 Hz · ≤ 30 s | 6,25 Hz · ≤ 45 s | 6,25 Hz · ≤ 55 s |
+| WER en aleman en vivo (held-out) | no disponible | 12,17 % | 6,58 % |
+| WER de decodificacion EU-8 (held-out) | no disponible | 8,14 % | 7,24 % |
+| WER de decodificacion FLEURS Asia | no disponible | 15,86 % | 15,43 % |
+| WER de comandos en vivo cero-shot (DE + EN) | 2,38 % (4,55 % DE · 0,0 % EN) | 2,38 % (0,0 % DE · 5,0 % EN) | 2,38 % (0,0 % DE · 5,0 % EN) |
+| WER de nombres propios tecnicos | no disponible | 10,62 % (50,0 % exactos) | 5,79 % (57,1 % exactos) |
+| WER de nombres propios generales | no disponible | 8,81 % (66,7 % exactos) | 7,14 % (83,3 % exactos) |
+| WER de nombres de persona | no disponible | 3,59 % (83,3 % exactos) | 3,08 % (83,3 % exactos) |
+| Perdida de validacion DE / EN (PPL) | 0,1304 / 0,1645 | 0,1090 (1,115) / 0,2404 (1,272) | 0,1011 (1,106) / 0,2367 (1,267) |
+| PPL oficial FLEURS-26 | no disponible | EU-8 1,145 · EMEA 1,217 · Asia 1,248 | EU-8 1,159 · EMEA 1,222 · Asia 1,244 |
+| Alucinacion de silencio y no-voz | no disponible | 10 / 10 | no disponible en la informacion |
 
 ## Requisitos de hardware
 
-- **VRAM del adaptador**: 73,5 MB en BF16, despreciable frente al LLM base y al codificador de audio.
-- **VRAM total**: depende del LLM base DeepSeek-V4.1-Flash (40 capas, FP4/FP8) y del `audio_tower` de Qwen3-ASR-1.7B (314M parametros). No se detalla la VRAM exacta del modelo base en la informacion disponible.
-- **GPU recomendadas**: el entrenamiento se realizo en 4x RTX PRO 6000 Blackwell; para inferencia no se especifican GPU recomendadas. El LLM base en FP4/FP8 sugiere hardware con soporte de precisiones bajas (Blackwell o similar).
-- **Consumer GPU**: el adaptador en si cabe en cualquier GPU; el LLM base de 40 capas en FP4/FP8 no se detalla si cabe en GPU de consumo.
-- **Opciones de despliegue**: libreria `transformers` (el repo es compatible con endpoints segun los tags). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- **Latencia y throughput**: no disponibles. Se conoce la tasa de tokens de audio (6,25 Hz), pero no la latencia de inferencia.
+- VRAM estimada para el adaptador: ~150 MB en BF16 (73,5 MB de pesos mas estados de activacion), mas la VRAM del LLM base DeepSeek-V4.1-Flash y el encoder Qwen3-ASR-1.7B.
+- VRAM para el encoder Qwen3-ASR-1.7B: aproximadamente 3,4 GB en BF16 si se carga completo.
+- La VRAM total depende del LLM base DeepSeek-V4.1-Flash-1214, cuyo tamano no se detalla en la informacion disponible.
+- GPU recomendadas: no disponible de forma especifica; adecuadas A100 y H100 para el LLM base, y RTX 4090 si el LLM y el encoder caben en 24 GB.
+- Cabida en GPU de consumo: solo si el LLM base cuantizado y el encoder caben en la VRAM disponible; el adaptador en si ocupa menos de 200 MB.
+- Opciones de despliegue: transformers (library_name), endpoints compatibles; compatibilidad con vLLM, llama.cpp, Ollama y TGI no indicada en la informacion.
+- Latencia y throughput: no disponibles; la tasa de audio es 6,25 Hz y la longitud maxima es 55 s por pasada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spike-Audio-Adapter-V4.1-Flash | 36,73M (adaptador); LLM base no detallado | No disponible | WER 2,38% (DE+EN), PPL 1,224 EU-8 | Apache 2.0 | Hugging Face (Piecrust) |
-| Spike-Omni-V4.1-Flash | Modelo completo: LLM base + audio_tower 629 MB + audio_aligner | No disponible | No disponible en esta ficha | Apache 2.0 (segun repo referenciado) | Hugging Face (Piecrust) |
-| Qwen3-ASR-1.7B | 1.700M (audio_tower 314M) | No disponible | No disponible | No disponible en esta ficha | Hugging Face (Qwen) |
-| DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | No disponible | No disponible en esta ficha | Hugging Face (deepseek-ai) |
-
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas de la misma categoria (adaptadores de audio para LLM).
+| Spike-Audio-Adapter-V4.1-Flash v2.1 | 36,73 M (adaptador) | ≤ 55 s, 6,25 Hz | 26 | Apache-2.0 | Hugging Face (transformers) |
+| Qwen3-ASR-1.7B | 1,7 B (encoder) | no disponible | no disponible | no disponible | Hugging Face |
+| DeepSeek-V4.1-Flash-1214 | no disponible | no aplica (texto) | no disponible | no disponible | Hugging Face |
+| Spike-Omni-V4.1-Flash | LLM + 629 MB audio_tower + adaptador | ≤ 55 s (v2.1) | 26 (v2.1) | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- **Dependencia del LLM base**: el adaptador no es un modelo autonomo; requiere cargar DeepSeek-V4.1-Flash (o su version Abliterated) y el `audio_tower` de Qwen3-ASR-1.7B. El repo del adaptador solo contiene 73,5 MB.
-- **Idiomas**: el soporte nativo de Q&A omni y acciones en vivo se limita a DE, EN, FR y NL segun la model card; la transcripcion cubre 8 idiomas, pero el rendimiento en IT es notablemente peor (PPL 1,491 frente a 1,088 en PL).
-- **Riesgo de alucinacion**: no se documenta en la informacion disponible; al heredar el LLM base, los riesgos de alucinacion de DeepSeek-V4.1-Flash aplican a las respuestas generadas.
-- **Sesgos**: no se documentan sesgos conocidos en la informacion disponible.
-- **Contexto**: la longitud de contexto del LLM base no se detalla; la tasa de 6,25 Hz de tokens de audio implica que audios largos consumen contexto proporcionalmente.
-- **Licencia**: Apache 2.0 para el adaptador; deben verificarse las licencias del LLM base (DeepSeek-V4.1-Flash) y del codificador (Qwen3-ASR-1.7B) para uso comercial en produccion, ya que no se detallan en esta ficha.
-- **Entrenamiento acustico**: el adaptador se entreno con aumento de audio Bluetooth/AirPods y ruido de sala; el rendimiento fuera de esas condiciones no esta documentado.
-- **Version Abliterated**: el modelo base por defecto es la version Abliterated, que puede tener comportamiento alterado respecto al stock; el adaptador es compatible con ambos, pero no se detallan diferencias de rendimiento.
+- Sesgos conocidos: no se documentan sesgos especificos; el modelo se apoya en el LLM base y el encoder, por lo que hereda sus sesgos.
+- Riesgo de alucinacion: los datos muestran 10/10 en silencio y no-voz en la v2.0, pero no hay resultado equivalente reportado para la v2.1.
+- Limitacion de longitud: audio continuo maximo de 55 s en una sola pasada; no hay contexto de audio ilimitado.
+- La ventana de contexto del LLM base y las restricciones de idioma del LLM no se detallan.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la licencia del LLM base y del encoder debe verificarse por separado (no indicadas en la informacion).
+- El adaptador es dependiente del encoder Qwen3-ASR y del LLM DeepSeek-V4.1-Flash; cambiar el LLM o el encoder puede invalidar el adaptador.
+- El cambio de nombre de v2.1 con respecto a la cabecera del banner («v2.1 para DeepSeek-V4.1-Flash») conviene revisarlo en la model card.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/Piecrust/Spike-Audio-Adapter-V4.1-Flash
-- Modelo base Abliterated: https://huggingface.co/Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated
-- Modelo base stock: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Codificador de audio: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Modelo Omni completo: https://huggingface.co/Piecrust/Spike-Omni-V4.1-Flash
-- Coleccion Spike Omni & Audio: https://huggingface.co/collections/Piecrust/spike-omni-and-audio-6b22b08654927132396d5678
+- [Hugging Face: Piecrust/Spike-Audio-Adapter-V4.1-Flash](https://huggingface.co/Piecrust/Spike-Audio-Adapter-V4.1-Flash)
+- [Modelo base: Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated](https://huggingface.co/Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated)
+- [Modelo base stock: deepseek-ai/DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)
+- [Encoder de audio: Qwen/Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B)
+- [Repositorio todo-en-uno: Piecrust/Spike-Omni-V4.1-Flash](https://huggingface.co/Piecrust/Spike-Omni-V4.1-Flash)
+- [Coleccion Spike Omni & Audio](https://huggingface.co/collections/Piecrust/spike-omni-and-audio-6b22b08654927132396d5678)
+- Etiquetas archivadas: `v1.0` y `v2.0` en el arbol del repositorio.

@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Spark-X2.5-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo Spark-X2.5-4B, desarrollado por XHToken. Se trata de un modelo de lenguaje compacto de proposito general orientado a conversacion, redaccion, traduccion, razonamiento, generacion de codigo, uso de herramientas y flujos de trabajo agenticos. Con 4.112.079.360 parametros, se posiciona en la franja de modelos pequenos que pueden ejecutarse en hardware de consumo, lo que explica su elevada adopcion: 286.347 descargas y 292 likes desde su publicacion el 28 de agosto de 2026.
+Spark-X2.5-4B-GGUF es la distribucion en formato GGUF del modelo Spark-X2.5-4B, desarrollado por XHToken. Se trata de un modelo de lenguaje compacto de proposito general orientado a conversacion, redaccion, traduccion, razonamiento, generacion de codigo, uso de herramientas (tool calling) y flujos agente. Su relevancia actual radica en que combina una arquitectura de atencion hibrida con una ventana de contexto nativa de hasta 1M de tokens en un tamano de 4.112.079.360 parametros totales, lo que lo hace desplegable en hardware de consumo mediante llama.cpp, Ollama, LM Studio y Unsloth Studio.
 
-El modelo emplea una arquitectura de atencion hibrida y declara una longitud de contexto nativa de hasta 1.000.000 de tokens, una cifra notable para su tamano. La model card del repositorio GGUF remite al repositorio del modelo base para los detalles de arquitectura, metodos de entrenamiento, resultados de benchmarks y proceso de fine-tuning, por lo que buena parte de esas especificaciones no estan disponibles directamente en esta ficha.
+Esta ficha cubre la variante GGUF publicada el 28 de agosto de 2026 y actualizada el 23 de diciembre de 2026, con 337.663 descargas y 292 likes en el Hub. El repositorio ocupa 15,2 GB y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones de atribucion adicionales mas alla de las propias del licenciante.
 
-La relevancia de esta publicacion radica en la combinacion de contexto muy largo, soporte declarado de mas de 200 idiomas y licencia Apache 2.0, todo ello en un paquete de 4B parametros distribuido en GGUF con soporte nativo en llama.cpp, Ollama, LM Studio y Unsloth. Esto lo convierte en un candidato practico para despliegues locales y entornos con requisitos de privacidad o coste.
+Para los detalles de arquitectura, metodos de entrenamiento, resultados de benchmarks, fine-tuning y citacion, la model card remite al repositorio del modelo base sin cuantizar, XHToken/Spark-X2.5-4B. La informacion disponible en esta pagina es la relativa a la distribucion GGUF, los requisitos de runtime y los derivados comunitarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion hibrida (hibrido attention architecture) |
+| Arquitectura | Transformer con atencion hibrida (hibrido atencion y atencion lineal, segun la model card) |
 | Parametros totales | 4.112.079.360 |
-| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | Hasta 1.000.000 de tokens (contexto nativo) |
-| Tipos de cuantizacion | No disponible (repositorio GGUF; niveles concretos no especificados) |
-| Idiomas soportados | Ingles y chino declarados en metadatos; la model card afirma cobertura de mas de 200 idiomas |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 1M de tokens (contexto nativo) |
+| Tipos de cuantizacion | No disponible en detalle; distribucion en GGUF con multiples cuantizaciones dentro del repo de 15,2 GB |
+| Idiomas soportados | Ingles y chino segun metadatos Hub; la model card afirma cobertura de mas de 200 idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors) |
+| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio, Unsloth Studio) |
 
 ## Arquitectura y entrenamiento
 
-Spark-X2.5-4B utiliza una arquitectura de atencion hibrida, segun indica la model card. El modelo base cuenta con 4.112.079.360 parametros y soporta un contexto nativo de hasta 1.000.000 de tokens, lo que sugiere mecanismos de atencion eficiente para sostener ventanas de esa magnitud. La model card no detalla la composicion exacta de las capas hibridas ni el esquema de atencion empleado.
+Spark-X2.5 utiliza una arquitectura de atencion hibrida, segun la descripcion de la model card, con una longitud de contexto nativa de hasta 1M de tokens. El modelo base tiene 4.112.079.360 parametros totales. La model card no detalla el numero de capas, la dimension del modelo, el tipo de atencion lineal empleado ni si se trata de un diseno que alterna capas de atencion completa con capas de atencion lineal.
 
-En cuanto al entrenamiento, la informacion disponible en este repositorio es escasa: la model card remite explicitamente al repositorio del modelo base (XHToken/Spark-X2.5-4B) para conocer los metodos de entrenamiento, los datos utilizados, la posible aplicacion de RLHF o DPO y los resultados de evaluacion. Los tags del repositorio incluyen `unsloth`, lo que indica compatibilidad con el ecosistema de Unsloth para inferencia y, presumiblemente, fine-tuning. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento ni la composicion del dataset.
+Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada; la model card remite al repositorio del modelo base XHToken/Spark-X2.5-4B para esos detalles. Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa. La model card si menciona un modo de razonamiento (thinking) y presupuestos de salida y de contexto largo, documentados en el archivo FAQ.md del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno.
-- Redaccion y composicion de textos.
-- Traduccion, con cobertura declarada de mas de 200 idiomas (metadatos del repositorio limitados a ingles y chino).
-- Razonamiento y resolucion de problemas.
+- Generacion de texto conversacional y escritura.
+- Traduccion y cobertura multilingue: la model card declara mas de 200 idiomas, aunque los metadatos del Hub solo registran ingles y chino.
+- Razonamiento, incluyendo modo de razonamiento (thinking) segun la FAQ del repositorio.
 - Generacion de codigo.
-- Uso de herramientas (tool use) y flujos de trabajo agenticos.
-- Soporte de contexto muy largo, hasta 1.000.000 de tokens de forma nativa.
-- Inferencia local mediante llama.cpp, Ollama, LM Studio y Unsloth Studio, con soporte nativo del tipo de modelo `spark2_5`.
-- Servidor compatible con la API de OpenAI a traves de `llama serve`.
+- Uso de herramientas (tool calling) y workflows agente.
+- Contexto largo: ventana nativa de hasta 1M de tokens, con guias para presupuestos de salida y contexto largo en FAQ.md.
+- Compatibilidad con endpoints: el tag endpoints_compatible indica integracion con la API de inferencia de Hugging Face.
+- API compatible con OpenAI mediante `llama serve`.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar dialogos multi-turno en estaciones de trabajo sin GPU dedicada, gracias a su tamano de 4B parametros en GGUF y a la compatibilidad con Ollama y LM Studio, lo que permite desplegarlo con un solo comando.
-- Analisis de documentos extensos: con un contexto nativo de hasta 1M tokens, es adecuado para resumir, extraer informacion o responder preguntas sobre contratos, informes o bases de codigo completas sin necesidad de fragmentacion agresiva.
-- Traduccion multilingue: la cobertura declarada de mas de 200 idiomas lo hace util para pipelines de localizacion, aunque la calidad por idioma debe validarse empiricamente antes de producción.
-- Generacion de codigo en entornos con restricciones de privacidad: al ejecutarse localmente via llama.cpp u Ollama, el codigo no sale de la infraestructura del cliente, lo que encaja en sectores regulados.
-- Agentes y automatizacion con tool calling: su soporte de uso de herramientas y flujos agenticos permite integrarlo en asistentes que consultan APIs, bases de datos o sistemas internos mediante el servidor compatible con OpenAI.
-- Prototipado rapido y evaluacion de ideas: el reducido coste de inferencia y la licencia Apache 2.0 facilitan experimentar con fine-tuning (ecosistema Unsloth) y desplegar pruebas de concepto sin coste de licencia.
-- Procesamiento por lotes en CPU: al estar distribuido en GGUF, puede ejecutarse en servidores sin GPU para tareas de clasificacion, resumen o extraccion a gran escala, priorizando throughput sobre latencia.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a los hasta 1M de tokens de contexto nativo, manteniendo coherencia en hilos largos sin truncar conversaciones previas.
+- Asistencia de codigo en local: con 4,1B de parametros y cuantizacion GGUF puede ejecutarse en portatiles o estaciones de trabajo con GPU de consumo, sirviendo de copiloto de codigo sin dependencia de la nube.
+- Traduccion multilingue en pipelines de contenido: la declaracion de cobertura de mas de 200 idiomas permite traducir documentacion, tickets o articulos en lote mediante la API compatible con OpenAI de llama.cpp.
+- Orquestacion de agentes con tool calling: el soporte de uso de herramientas y flujos agente permite construir asistentes que invocan APIs externas, ejecutan busquedas o consultan bases de datos en varios pasos.
+- Procesado de documentos extensos: con contexto de hasta 1M de tokens se pueden resumir, extraer informacion o responder preguntas sobre contratos, informes o codigos fuente de gran tamano en una sola pasada.
+- Despliegue en dispositivos de borde o moviles: los tags pocketpal-ai, Ollama y LM Studio indican orientacion a entornos locales y moviles, util para asistentes offline con requisitos de privacidad.
+- Razonamiento sobre datos estructurados: el modo de razonamiento documentado permite tareas de analisis paso a paso, como clasificacion compleja o resolucion de problemas matematicos basicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio GGUF remite al repositorio del modelo base (XHToken/Spark-X2.5-4B) para consultar los resultados de evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio del modelo base XHToken/Spark-X2.5-4B para los resultados de benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; para un modelo de 4B parametros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 2,5 a 3,5 GB de memoria, y las de 8 bits en torno a 4,5 a 5 GB, si bien estas cifras son estimaciones generales y no datos publicados por el autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo es apto para GPUs de consumo con 8 GB o mas de VRAM; para contexto muy largo (hasta 1M tokens) la memoria necesaria para la cache KV crece de forma significativa y requerira GPUs de mayor capacidad (A100, H100) o tecnicas de atencion eficiente.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas de VRAM en cuantizaciones de 4 bits, segun el tamano del modelo.
-- Opciones de despliegue: llama.cpp (version b10828 o posterior para soporte nativo de `spark2_5`), Ollama (v0.34.1 o posterior), LM Studio (runtime 2.34.0 o posterior), Unsloth Studio, y servidor compatible con OpenAI mediante `llama serve`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita. Para un modelo de 4,1B de parametros, la huella depende de la cuantizacion elegida; el repositorio GGUF ocupa 15,2 GB en total, lo que indica la presencia de varias cuantizaciones de distinto tamano.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Ejecucion en GPU de consumo: los tags llama.cpp, Ollama, LM Studio y pocketpal-ai apuntan a despliegue en hardware de consumo y movil, aunque no se especifican modelos concretos de GPU.
+- Opciones de despliegue: llama.cpp (requiere `b10828` o posterior para soporte nativo `spark2_5`), Ollama (`v0.34.1` o posterior), LM Studio (runtime `2.34.0` o posterior) y Unsloth Studio (ultima version).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A modo orientativo, el modelo se situa en la categoria de LLM de 4B parametros con contexto muy largo y licencia permisiva, un segmento en el que compite con otros modelos pequenos de proposito general, pero no se aportan cifras que permitan una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Spark-X2.5-4B | 4,11B | 1.000.000 tokens | Apache 2.0 | GGUF, safetensors |
-| Alternativas de 4B | No disponible | No disponible | No disponible | No disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos de parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; como todo modelo entrenado con datos web, es previsible que herede sesgos de sus fuentes, pero el autor no los detalla.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni tasas de alucinacion; debe validarse en dominios sensibles.
-- Limitaciones de contexto: aunque se declara un contexto nativo de hasta 1M tokens, el rendimiento efectivo en ventanas extremas no esta documentado y la memoria requerida para la cache KV puede ser prohibitiva en hardware de consumo.
-- Limitaciones de idioma: los metadatos solo declaran ingles y chino; la afirmacion de mas de 200 idiomas procede de la model card y no esta respaldada por evaluaciones publicadas en esta ficha.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantias; conviene revisar los terminos del modelo base.
-- Caveats para produccion: el soporte nativo de `spark2_5` exige versiones minimas concretas de llama.cpp (b10828), Ollama (v0.34.1) y LM Studio (runtime 2.34.0); entornos con versiones anteriores pueden no cargar el modelo correctamente.
-- Ausencia de benchmarks publicados en este repositorio: la evaluacion comparativa debe hacerse contra el modelo base antes de adoptar decisiones de despliegue.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada.
+- Riesgo de alucinacion: no se cuantifica; como modelo generativo de 4,1B de parametros debe validarse la salida en aplicaciones criticas.
+- Cobertura de idiomas: existe una discrepancia entre los metadatos del Hub (ingles y chino) y la model card (mas de 200 idiomas); conviene verificar el rendimiento real en el idioma objetivo antes de produccion.
+- La model card advierte de que el soporte nativo de `spark2_5` requiere versiones minimas de runtime: llama.cpp `b10828`, Ollama `v0.34.1` y LM Studio `2.34.0`; versiones anteriores no funcionaran correctamente.
+- Los derivados comunitarios (Sharp-Spark-X2.5-4B-GGUF y Terminus 1) estan mantenidos por terceros y pueden modificar la plantilla de chat, la cuantizacion o la licencia; deben revisarse antes de desplegar.
+- Licencia Apache 2.0: permite uso comercial, pero se deben cumplir los terminos de la licencia, incluida la conservacion de avisos de copyright y la atribucion.
+- Presupuestos de contexto y salida: la model card remite a FAQ.md para gestionar correctamente los presupuestos de thinking y contexto largo; no respetarlos puede degradar la calidad de la salida.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/XHToken/Spark-X2.5-4B-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
-- llama.cpp: https://github.com/ggml-org/llama.cpp/
-- Ollama (descarga): https://ollama.com/download
-- Ollama (releases): https://github.com/ollama/ollama/releases
+- FAQ del repositorio: https://huggingface.co/XHToken/Spark-X2.5-4B-GGUF/blob/main/FAQ.md
+- llama.cpp (requiere `b10828` o posterior): https://github.com/ggml-org/llama.cpp/
+- Ollama (requiere `v0.34.1` o posterior): https://ollama.com/download y https://github.com/ollama/ollama/releases
+- Modelo en Ollama: https://ollama.com/SparkLLM/Spark-X2.5-4B
 - LM Studio: https://lmstudio.ai/download
-- Unsloth: https://unsloth.ai/
+- Unsloth Studio: https://unsloth.ai/
+- Derivado comunitario Sharp-Spark-X2.5-4B-GGUF: https://huggingface.co/peculiar-ragdoll/Sharp-Spark-X2.5-4B-GGUF
+- Notas del derivado Sharp-Spark: https://huggingface.co/peculiar-ragdoll/Sharp-Spark-X2.5-4B-GGUF/blob/7ffdc99a8aeb8575362b7f5e4fc6c4637d4f1661/README.md
+- Derivado comunitario Terminus 1: https://huggingface.co/compactintelligence-ai/Terminus-1
+- Modelo GGUF 1.7B (referencia de Terminus 1): https://huggingface.co/XHToken/Spark-X2.5-1.7B-GGUF
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

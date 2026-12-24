@@ -2,91 +2,89 @@
 
 ## Resumen
 
-ruri-v3-310m-lite es una conversión optimizada del modelo de embeddings japonés cl-nagoya/ruri-v3-310m, desarrollada por el usuario Chottokun. Se trata de un modelo de extracción de características (feature-extraction) basado en ModernBERT que genera embeddings de 768 dimensiones para similitud semántica de texto en japonés. Su principal particularidad es que elimina por completo la dependencia de PyTorch y Transformers, funcionando exclusivamente con sentencepiece_lite, onnxruntime y numpy.
+ruri-v3-310m-lite es una redistribución optimizada del modelo de embeddings japonés cl-nagoya/ruri-v3-310m (Nagoya University NLP Laboratory). Su rasgo diferencial es que elimina por completo la dependencia de PyTorch y Transformers ("Zero-Torch"): los pesos se han convertido a ONNX (FP32, FP16 e INT8) y el tokenizador SentencePiece se ha recompilado como wheel C++20 precompilada con soporte de pre-tokenización de frontera segura (SBP), por lo que no requiere compilación en el entorno de ejecución.
 
-El modelo resuelve un problema práctico de despliegue: el peso de las dependencias de PyTorch (varios gigabytes) dificulta el uso en entornos serverless y de borde. Esta versión distribuye los pesos en formato ONNX (FP32 y FP16) y el tokenizador en formato FlatBuffers, con una implementación de inferencia independiente que mantiene equivalencia matemática con el modelo original (similitud coseno de 1.0000 frente a las salidas de PyTorch).
+El modelo mantiene la tarea original de generación de embeddings para similitud de frases y recuperación de información en japonés, pero se orienta a despliegues ligeros en CPU y GPU con onnxruntime, sin pila de Python pesada. Incluye un wrapper opcional de búsqueda híbrida con BM25 (RuriV3HybridLite).
 
-Es relevante porque demuestra una vía para llevar modelos de embeddings de calidad a entornos con restricciones severas de tamaño y arranque en frío, manteniendo la licencia Apache 2.0 del modelo base y sin requerir compilación de código C++.
+Su relevancia actual está en entornos de producción donde instalar PyTorch es costoso (contenedores mínimos, funciones serverless, CPU sin GPU): el modo INT8_Wo_FP16 ocupa 373,2 MiB y presenta una similitud coseno media de 0,99548 frente al modelo de referencia según la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) |
-| Parametros totales | 310M (según el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 y FP16 (formatos ONNX) |
+| Arquitectura | Transformer (modelo base cl-nagoya/ruri-v3-310m, convertido a ONNX) |
+| Parametros totales | 310M (según denominación del modelo base; no se detalla desglose) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP32, FP16, INT8_Wo_FP16 (373,2 MiB en CPU), INT8_full |
 | Idiomas soportados | Japonés (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (FP32 y FP16); tokenizador en FlatBuffers (.spm.fb) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (FP32, FP16, INT8); tokenizador SentencePiece en FlatBuffers (.spm.fb) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de cl-nagoya/ruri-v3-310m, un modelo de embeddings japonés basado en ModernBERT con dimensión de salida de 768. La arquitectura es un encoder transformer que produce representaciones vectoriales mediante mean pooling y normalización L2. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el modelo base.
+El modelo es una conversión del backbone de embeddings cl-nagoya/ruri-v3-310m, de arquitectura Transformer, a grafos ONNX ejecutables con onnxruntime. La conversión abarca tres precisiones: FP32, FP16 e INT8. En el modo INT8_Wo_FP16 se excluyen de la cuantización las matrices de salida de atención y MLP (`attn.Wo` y `mlp.Wo`), que se almacenan en FP16, una decisión técnica destinada a evitar el colapso de precisión que se produce al cuantizar esas capas. La model card reporta un coseno medio de 0,99548 para este modo frente al modelo original.
 
-La innovación técnica de esta versión lite reside en la conversión y el empaquetado: los pesos originales en safetensors se convirtieron a ONNX en FP32 y FP16, el modelo SentencePiece se serializó en FlatBuffers para acceso mmap sin copia, y se añadió una implementación de inferencia independiente (ruri_v3_lite.py) que decodifica sin PyTorch. El tokenizador emplea SentencePiece Lite con Safe Boundary Pre-tokenization (SBP), lo que según el autor lo hace más de 13,4 veces más rápido que los Fast Tokenizers estándar de Hugging Face (aproximadamente 3,4 µs por frase). Además, selecciona automáticamente FP16 en GPUs modernas (RTX 3060 o superior, Ampere/Ada/Hopper) para aprovechar los Tensor Cores, y FP32 en Pascal (GTX 1080) o CPU.
+El tokenizador utiliza la biblioteca Google SentencePiece Lite, recompilada como wheel C++20 independiente con soporte de Safe Boundary Pre-tokenization (SBP) y serialización FlatBuffers. La inferencia se realiza mediante una implementación propia (`ruri_v3_lite.py`) que desacopla el modelo de PyTorch y Transformers. No se proporcionan en la información disponible datos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO, ya que corresponden al modelo base original y no se detallan en esta model card.
 
 ## Capacidades
 
-- Generación de embeddings de texto en japonés con dimensión de 768.
-- Similitud semántica entre frases y documentos mediante producto escalar de vectores normalizados.
-- Soporte de prefijos de tarea oficiales de ruri-v3 (por ejemplo, "検索クエリ:" para consultas y "文章:" para documentos).
-- Inferencia 100% libre de PyTorch (Zero-Torch) con dependencias mínimas: sentencepiece_lite, onnxruntime, numpy y huggingface_hub.
-- Tokenización multihilo ultrarrápida con SentencePiece Lite y FlatBuffers mmap.
-- Selección automática de precisión (FP16/FP32) según la capacidad de cómputo de la GPU detectada vía ctypes.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de pensamiento; es exclusivamente un modelo de embeddings.
+- Generación de embeddings de texto en japonés para similitud de frases (pipeline feature-extraction).
+- Recuperación de información y búsqueda semántica de documentos mediante similitud coseno.
+- Búsqueda híbrida opcional combinando embeddings densos con BM25 (wrapper `RuriV3HybridLite`, modo `strict_w80`).
+- Convención de prefijos de tarea: las consultas se prefijan con "検索クエリ:" y los documentos con "文章:".
+- Ejecución sin PyTorch ni Transformers (Zero-Torch) mediante onnxruntime y numpy.
+- Selección automática de precisión: FP16 en GPU con CUDA CC >= 7.0 e INT8_Wo_FP16 en CPU.
+- No tiene capacidades de generación de texto, razonamiento generativo, tool calling ni agentes: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en japonés: el modelo genera embeddings de consultas y documentos que permiten recuperar resultados por similitud coseno, usando los prefijos de tarea oficiales para separar consultas de pasajes.
-- Sistemas de recuperación aumentada (RAG) en japonés: integrado en pipelines de recuperación documental, produce vectores de 768 dimensiones compatibles con bases vectoriales como FAISS o Qdrant sin necesidad de instalar PyTorch.
-- Funciones serverless y entornos de borde: al eliminar PyTorch y no requerir compilación, el modelo es adecuado para AWS Lambda o Cloud Run con arranque en frío casi instantáneo y un footprint de dependencias mínimo.
-- Deduplicación y agrupamiento de textos: permite calcular similitud entre documentos japoneses para eliminar duplicados o agrupar contenidos temáticamente.
-- Clasificación de texto por similitud: comparando embeddings de entradas contra prototipos de cada clase se pueden construir clasificadores sin entrenamiento adicional.
-- Sistemas de recomendación de contenido: los embeddings de artículos o productos japoneses permiten calcular vecinos más cercanos para sugerir contenido relacionado.
-- Moderación o detección de similitud de contenido: comparar textos nuevos contra una base de referencia para detectar duplicados o contenido cercano.
+- Búsqueda semántica en japonés en contenedores mínimos: al ejecutarse solo con onnxruntime, numpy y huggingface_hub, puede desplegarse en imágenes sin PyTorch y con huella de memoria reducida (373,2 MiB en INT8_Wo_FP16).
+- Recuperación híbrida en pipelines RAG: el wrapper `RuriV3HybridLite` permite combinar embeddings densos con BM25 para consultas en japonés donde la coincidencia léxica exacta importa (nombres propios, códigos, términos técnicos).
+- Clasificación y deduplicación de documentos japoneses: comparación por coseno de embeddings de documentos para agrupar duplicados o detectar temas afines.
+- Búsqueda dentro de aplicaciones serverless o funciones en la nube: la ausencia de compilación C++ (wheel precompilada) y de dependencias pesadas reduce el tiempo de arranque y el tamaño del paquete de despliegue.
+- Sistemas de recomendación basados en contenido: embeddings de descripciones o artículos japoneses para calcular similitud entre elementos.
+- Enrutamiento de consultas y detección de intenciones: representar preguntas de usuario y compararlas contra un conjunto de ejemplos etiquetados para asignar una intención.
+- Indexación en CPU de corpi de tamaño medio: el modo INT8 ofrece el mejor equilibrio memoria/precisión documentado para entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La única métrica de rendimiento proporcionada es la equivalencia matemática: similitud coseno de 1.0000 frente a las salidas oficiales de PyTorch (Mean Pooling + L2 normalization), y una velocidad de tokenización de aproximadamente 3,4 µs por frase (más de 13,4 veces más rápida que los Fast Tokenizers estándar de Hugging Face).
+No se han publicado resultados de benchmarks completos (JMTEB u otros) en la información disponible. El único dato de precisión reportado en la model card es la similitud coseno media del modo INT8_Wo_FP16 frente al modelo original: 0,99548 (el modo FP16 corresponde al modelo base FP16, pero no se da cifra). No se han publicado métricas de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 310M parámetros, en FP32 serían aproximadamente 1,24 GB de pesos y en FP16 unos 620 MB, más overhead de activaciones.
-- GPU recomendadas: RTX 3060 o superior (Ampere/Ada/Hopper) para FP16 con Tensor Cores; GTX 1080 (Pascal) o CPU usan FP32.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM en FP16; también funciona en CPU.
-- Opciones de despliegue: onnxruntime (CPU) u onnxruntime-gpu (CUDA), con el wrapper ruri_v3_lite.py; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible para inferencia completa; solo se conoce el dato de tokenización (~3,4 µs por frase).
-- El wheel precompilado (cp311-abi3) funciona en Python 3.11, 3.12, 3.13 y 3.14+ sobre Linux manylinux_2_28 x86_64.
+- GPU: la model card indica que se selecciona FP16 automáticamente para CUDA compute capability 7.0 o superior (Volta en adelante: V100, T4, A100, H100, RTX 20xx/30xx/40xx).
+- CPU: modo INT8_Wo_FP16 por defecto, con 373,2 MiB de peso; no se especifica el consumo de memoria total en ejecución.
+- Cabe en GPU de consumo (gama RTX 20xx o superior) y ejecuta en CPU sin GPU.
+- Despliegue: onnxruntime (backend de inferencia) con numpy y huggingface_hub; opcionalmente bm25s para el modo híbrido. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension embedding | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Chottokun/ruri-v3-310m-lite | 310M | no disponible | 768 | Apache 2.0 | ONNX (FP32/FP16) | Zero-Torch, solo japonés |
-| cl-nagoya/ruri-v3-310m | 310M | no disponible | 768 | Apache 2.0 | safetensors | Modelo base original, requiere PyTorch |
-| Otros modelos de embeddings japoneses | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parámetros | Formato | Dependencia de PyTorch | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ruri-v3-310m-lite (este) | 310M | ONNX (FP32/FP16/INT8) | No | Apache-2.0 | Hugging Face |
+| cl-nagoya/ruri-v3-310m | 310M | Safetensors (PyTorch) | Sí | Apache-2.0 | Hugging Face |
+| Otros embeddings japoneses | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La alternativa directa es el modelo base original cl-nagoya/ruri-v3-310m, del que esta ficha es una conversión ONNX con wrapper sin PyTorch y con un modo INT8 adicional; el resto de modelos comparables no se detallan en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta japonés; no está entrenado ni validado para otros idiomas.
-- Es un modelo de embeddings, no un modelo generativo: no produce texto, no razona ni ejecuta tool calling.
-- Riesgo de alucinación no aplica directamente, pero la calidad de la similitud semántica depende del dominio y del uso correcto de los prefijos de tarea; omitirlos puede degradar los resultados.
-- La longitud de contexto no está documentada en la información disponible, lo que impide planificar el truncado de documentos largos con precisión.
-- El modelo base es de 2024 y esta conversión se creó en 2026; no hay evidencia publicada de evaluaciones independientes sobre la versión lite.
-- Aunque la licencia Apache 2.0 permite uso comercial, se deben mantener los avisos de modificación de la Sección 4 respecto al modelo base (Nagoya University NLP Laboratory) y a SentencePiece (Google LLC).
-- El wheel precompilado está limitado a Linux x86_64 con Python 3.11+ (abi3); en otras plataformas habría que compilar o buscar alternativas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria de su funcionamiento en producción.
+- Idioma: solo japonés (ja); el rendimiento en otros idiomas no está documentado.
+- El modo INT8_Wo_FP16 introduce una diferencia frente al modelo original (coseno medio 0,99548); para aplicaciones sensibles a la precisión puede requerirse FP16/FP32 y más memoria.
+- No dispone de contexto documentado, y al ser un modelo de embeddings no genera texto ni responde preguntas: no mitiga alucinaciones en el sentido generativo, pero la calidad de la recuperación depende del corpus indexado.
+- Sesgos: no se proporciona análisis de sesgos del modelo base en la información disponible.
+- Licencia Apache-2.0: permite uso comercial; se exige mantener los avisos de modificación de la licencia respecto al modelo base de Nagoya University y a SentencePiece de Google LLC (recogidos en la model card y en LICENSE).
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en septiembre de 2026; es una conversión reciente con poca validación comunitaria, por lo que conviene comparar sus salidas frente al modelo base antes de producción.
+- El tamaño del repositorio es de 6,1 GB por contener múltiples precisiones ONNX y componentes auxiliares; el despliegue debe descargar solo los artefactos necesarios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Chottokun/ruri-v3-310m-lite
 - Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-310m
-- Paper de Ruri (arXiv): https://arxiv.org/abs/2409.07737
+- Paper Ruri (arXiv 2409.07737): https://arxiv.org/abs/2409.07737
 - SentencePiece Lite: https://google.github.io/sentencepiece/lite/
-- Repositorio de SentencePiece: https://github.com/google/sentencepiece
-- Paper de SentencePiece (ACL): https://aclanthology.org/D18-2012
+- Repositorio SentencePiece: https://github.com/google/sentencepiece
+- Paper SentencePiece (EMNLP 2018): https://aclanthology.org/D18-2012
 - Licencia Apache 2.0: http://www.apache.org/licenses/LICENSE-2.0

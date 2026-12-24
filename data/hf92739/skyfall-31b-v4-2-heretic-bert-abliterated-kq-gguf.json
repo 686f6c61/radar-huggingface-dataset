@@ -5,7 +5,7 @@
   "author": "hf92739",
   "url": "https://huggingface.co/hf92739/Skyfall-31B-v4.2-Heretic-BERT-Abliterated-KQ-GGUF",
   "created_at": "2026-12-22T05:46:00.000Z",
-  "updated_at": "2026-12-22T05:46:00.000Z",
+  "updated_at": "2026-12-24T05:56:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 371,
+  "downloads_30d": 880,
   "trending_score": 0,
   "parameters": 31352980480,
   "parameters_human": "31.35B",

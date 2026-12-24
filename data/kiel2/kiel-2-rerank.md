@@ -2,47 +2,50 @@
 
 ## Resumen
 
-Kiel-2-Rerank es un modelo cross-encoder de reordenación (reranker) de texto desarrollado por el usuario kiel2 y publicado en Hugging Face bajo el identificador `kiel2/Kiel-2-Rerank`. Se trata de un ajuste fino de `BAAI/bge-reranker-base`, un transformer de tipo XLM-RoBERTa con 278.044.417 parámetros, orientado a la tarea de `text-ranking`: evaluar conjuntamente pares consulta-documento y devolver una puntuación de relevancia para pipelines de búsqueda semántica en varias etapas.
+Kiel-2-Rerank es un modelo cross-encoder de reordenamiento (reranker) de texto publicado por el usuario kiel2 en Hugging Face, afinado a partir de BAAI/bge-reranker-base. Su funcion es evaluar conjuntamente pares (consulta, documento) y devolver una puntuacion de relevancia, lo que lo hace adecuado para la etapa de reordenamiento en pipelines de busqueda semantica y recuperacion en varias fases.
 
-Su relevancia práctica radica en que los cross-encoders como este se emplean como segunda fase de recuperación (reranking) sobre los candidatos devueltos por un retriever bi-encoder, mejorando la precisión de los resultados sin necesidad de reindexar la colección. El modelo tiene una longitud máxima de secuencia de 512 tokens, una única etiqueta de salida (regresión/logits) y se distribuye en formato safetensors con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Arquitectura transformer tipo XLM-RoBERTa con cabeza de clasificacion de secuencia (BertForSequenceClassification segun la model card) y 278.044.417 parametros. La longitud maxima de secuencia declarada es de 512 tokens y la salida es un unico logit de regresion por par. El modelo se distribuye en formato safetensors con licencia Apache 2.0 y libreria sentence-transformers.
+
+Su relevancia practica es acotada pero concreta: ocupa el hueco de reranker ligero y de bajo coste frente a rerankers de mayor tamano, y resulta compatible con Text Embeddings Inference (TEI) y endpoints de inferencia. A fecha de la ficha el modelo acumula 64 descargas y 0 likes, por lo que su adopcion es todavia muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en transformer XLM-RoBERTa (`BertForSequenceClassification` en la configuración de Sentence Transformers) |
+| Arquitectura | Transformer cross-encoder (XLM-RoBERTa / BertForSequenceClassification) |
 | Parametros totales | 278.044.417 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (longitud máxima de secuencia) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (longitud maxima de secuencia) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el modelo base XLM-RoBERTa es multilingüe, pero la model card no declara idiomas) |
+| Idiomas soportados | No disponible (etiqueta de idiomas no publicada) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería `sentence-transformers`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: procesa simultáneamente la consulta y el documento como una única secuencia de entrada y produce una puntuación escalar de relevancia mediante una cabeza de clasificación de secuencia con una sola etiqueta. La arquitectura subyacente es XLM-RoBERTa, heredada de `BAAI/bge-reranker-base`, con 278 millones de parámetros y una ventana máxima de 512 tokens. La librería de referencia es `sentence-transformers`, a través de la clase `CrossEncoder`.
+El modelo es un cross-encoder: procesa la consulta y el documento concatenados en una sola pasada y produce un score escalar de relevancia, en lugar de comparar embeddings calculados por separado. La model card indica que deriva de BAAI/bge-reranker-base y que emplea arquitectura BertForSequenceClassification bajo la abstraccion CrossEncoder de sentence-transformers, con una unica etiqueta de salida en modo regresion.
 
-No se dispone de información sobre el conjunto de datos de ajuste fino, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card únicamente indica que es un ajuste fino del modelo base `BAAI/bge-reranker-base` y cita el artículo original de Sentence-BERT (Reimers y Gurevych, EMNLP 2019) como referencia metodológica. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se publican detalles sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de ajuste como RLHF, DPO o destilacion. La model card tampoco documenta innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.); la unica referencia metodologica es la cita al paper de Sentence-BERT (Reimers y Gurevych, EMNLP 2019).
 
 ## Capacidades
 
-- Puntuación de relevancia consulta-documento mediante evaluación conjunta (cross-encoding) de pares de texto.
-- Reordenación de listas de candidatos: la API `rank()` permite clasificar un conjunto de documentos frente a una consulta y devolver el orden por relevancia.
-- Integración con pipelines de búsqueda semántica en dos etapas (retrieval + reranking).
-- Compatible con la librería `sentence-transformers` mediante la clase `CrossEncoder`.
-- Compatible con Text Embeddings Inference (TEI) y endpoints de Hugging Face, según las etiquetas del repositorio.
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un modelo de ranking.
+- Puntuacion de relevancia para pares (consulta, documento) mediante inferencia conjunta cross-encoder.
+- Reordenamiento de listas de candidatos con el metodo `rank` de sentence-transformers.
+- Integracion con pipelines de recuperacion en dos fases (recuperacion densa o lexica seguida de reranking).
+- Soporte de la API `predict` de CrossEncoder para lotes de pares.
+- Compatibilidad con Text Embeddings Inference (TEI) y endpoints de inferencia.
+- Capacidad multilingue: no confirmada en la informacion disponible, aunque el backbone XLM-RoBERTa es multilingue por diseno.
+- No es un modelo generativo: no realiza generacion de texto, razonamiento, tool calling ni uso de agentes.
 
 ## Casos de uso
 
-- Reordenación en motores de búsqueda semántica: tras una primera fase de recuperación con un bi-encoder (por ejemplo, embeddings de BGE o E5), Kiel-2-Rerank puntúa los 50-100 candidatos recuperados y reordena los resultados por relevancia real, mejorando la precisión en el top-k sin reindexar la colección.
-- Sistemas RAG (generación aumentada por recuperación): en pipelines de pregunta-respuesta sobre documentación corporativa, el modelo filtra y reordena los fragmentos recuperados antes de pasarlos al LLM generador, reduciendo el ruido en el contexto y las alucinaciones derivadas de pasajes irrelevantes.
-- Atención al cliente automatizada: reordenación de artículos de base de conocimiento frente a la consulta del usuario para seleccionar las respuestas candidatas más pertinentes antes de componer la respuesta final.
-- Búsqueda en catálogos y comercio electrónico: ordenación de resultados de producto ante consultas en lenguaje natural, priorizando los artículos que mejor coinciden semánticamente con la intención de búsqueda.
-- Deduplicación y agrupación de documentos: puntuación de pares de textos para identificar duplicados o documentos casi idénticos en corpus grandes, usando la puntuación de relevancia como medida de similitud.
-- Filtrado de datos para entrenamiento: selección de los pasajes más relevantes de un corpus masivo frente a una consulta o tema, útil para construir datasets de instrucciones o de recuperación de alta calidad.
-- Evaluación de sistemas de recuperación: uso del modelo como juez de relevancia para calcular métricas como nDCG o MRR en experimentos de recuperación de información.
+- Reordenamiento en motores de busqueda semantica: tras una primera fase de recuperacion con embeddings o BM25, se puntuan los 50-100 candidatos con el cross-encoder para colocar arriba los mas relevantes.
+- Sistemas de preguntas y respuestas sobre documentacion corporativa: dado un indice vectorial, se reordenan los fragmentos recuperados antes de pasarlos a un LLM como contexto.
+- RAG (generacion aumentada por recuperacion): mejora de la precision del contexto entregado al generador reduciendo ruido en los pasajes seleccionados.
+- Busqueda interna en bases de conocimiento o wikis: ordenar articulos candidatos para una consulta de usuario con un coste computacional bajo.
+- Filtrado de duplicados y noticias relacionadas: comparar titulares o parrafos y ordenar por proximidad tematica mediante el score de regresion.
+- Anotacion y evaluacion de datasets de recuperacion: generar puntuaciones de relevancia para construir conjuntos de entrenamiento o validar sistemas de busqueda.
+- Deteccion de correspondencias en catalogos: emparejar descripciones de producto con consultas de usuario en comercio electronico.
 
 ## Benchmarks y rendimiento
 
@@ -50,37 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,1 GB para los pesos (278 millones de parámetros), más overhead de activaciones; en fp16/bf16 se reduce a unos 560 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM efectiva para inferencia en fp16; modelos como NVIDIA T4, RTX 3060, RTX 4090, A100 o H100 son sobradamente suficientes.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; también es viable en CPU para volúmenes moderados de consultas.
-- Opciones de despliegue: `sentence-transformers` (CrossEncoder), Text Embeddings Inference (TEI), endpoints de Hugging Face; el formato safetensors permite carga directa con la librería de referencia.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Al ser un cross-encoder, el coste escala linealmente con el número de pares consulta-documento evaluados, por lo que conviene limitar el número de candidatos a reordenar (habitualmente 50-100).
+- VRAM estimada: aproximadamente 1,1 GB en fp16 (278 millones de parametros) mas memoria de activaciones; en fp32 alrededor de 2,2 GB. No se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre. Para cargas de alto rendimiento, A100 o H100; para produccion de bajo coste, T4 o L4.
+- Compatibilidad con GPU de consumo: si, cabe en tarjetas como RTX 3060, RTX 4070 o RTX 4090 con holgura.
+- Opciones de despliegue: sentence-transformers (Python), Text Embeddings Inference (TEI), endpoints de Hugging Face. No se documenta soporte GGUF ni Ollama.
+- Latencia y throughput: no disponibles; dependen del hardware y del tamano del lote de pares.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kiel-2-Rerank | 278 M | 512 tokens | Cross-encoder reranker | Apache 2.0 | Hugging Face (`kiel2/Kiel-2-Rerank`) |
-| BAAI/bge-reranker-base | ~278 M | 512 tokens | Cross-encoder reranker | MIT (según el repositorio original) | Hugging Face (`BAAI/bge-reranker-base`) |
-| BAAI/bge-reranker-large | ~560 M | 512 tokens | Cross-encoder reranker | MIT (según el repositorio original) | Hugging Face (`BAAI/bge-reranker-large`) |
-| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22 M | 512 tokens | Cross-encoder reranker | Apache 2.0 | Hugging Face (`cross-encoder/ms-marco-MiniLM-L-6-v2`) |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Kiel-2-Rerank | 278 M | 512 tokens | Apache 2.0 | Base BAAI/bge-reranker-base, cross-encoder |
+| BAAI/bge-reranker-base | ~278 M | 512 tokens | MIT (segun repositorio original) | Modelo base del que deriva |
+| BAAI/bge-reranker-v2-m3 | ~568 M | 8.192 tokens | Apache 2.0 | Reranker multilingue de mayor contexto |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22 M | 512 tokens | Apache 2.0 | Muy ligero, ampliamente usado en reranking |
 
-Kiel-2-Rerank comparte arquitectura y tamaño con su modelo base `BAAI/bge-reranker-base`, del que es un ajuste fino; la diferencia principal es el ajuste específico realizado por el autor, cuyos datos de entrenamiento no se documentan. Frente a `bge-reranker-large` ofrece la mitad de parámetros y menor coste de inferencia; frente a los modelos MiniLM es considerablemente más grande, lo que implica mayor precisión potencial pero también mayor coste por par evaluado. No se dispone de datos de rendimiento comparativo publicados para Kiel-2-Rerank.
+Los datos de rendimiento comparado no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de un modelo base entrenado con datos web, es probable que herede sesgos del corpus original, aunque no se documentan.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar puntuaciones altas a documentos léxicamente similares pero semánticamente irrelevantes; conviene calibrar umbrales con datos propios.
-- Limitación de contexto: la ventana máxima es de 512 tokens, por lo que documentos más largos deben truncarse o dividirse en fragmentos antes de la puntuación, lo que puede perder información relevante.
-- Idiomas: la model card no declara idiomas soportados; aunque el backbone XLM-RoBERTa es multilingüe, el rendimiento en idiomas distintos del inglés no está verificado ni documentado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y sin garantías; es necesario conservar el aviso de licencia.
-- Caveats para producción: el modelo tiene solo 40 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada; se recomienda evaluar su rendimiento en el dominio propio antes de desplegarlo. No se documentan datos de entrenamiento ni benchmarks, lo que dificulta la reproducibilidad.
+- No se han publicado evaluaciones de sesgo ni de robustez; el modelo hereda los sesgos del backbone y del corpus de ajuste de BAAI/bge-reranker-base.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de puntuaciones mal calibradas en dominios alejados del entrenamiento.
+- Limite estricto de 512 tokens por par: documentos largos deben trocearse antes del reranking.
+- Idiomas soportados no declarados; aunque el backbone XLM-RoBERTa es multilingue, no hay garantia documentada de rendimiento fuera del ingles.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene conservar el aviso de licencia y la atribucion al modelo base.
+- Adopcion muy baja (64 descargas, 0 likes) y autor sin historial verificable en la informacion disponible; se recomienda validar el modelo en un conjunto propio antes de llevarlo a produccion.
+- La model card enlaza a un repositorio distinto (kieltech-models/Kiel-2-Rerank) del ID publicado (kiel2/Kiel-2-Rerank), lo que puede indicar una publicacion duplicada o un movimiento de cuenta; conviene verificar cual es la referencia canonica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kiel2/Kiel-2-Rerank
+- Modelo en Hugging Face: https://huggingface.co/kiel2/Kiel-2-Rerank
 - Modelo base: https://huggingface.co/BAAI/bge-reranker-base
-- Documentación de Sentence Transformers: https://sbert.net
-- Guía de Cross Encoder: https://www.sbert.net/docs/cross_encoder/usage/usage.html
-- Repositorio de Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
-- Artículo Sentence-BERT (arXiv): https://arxiv.org/abs/1908.10084
+- Repositorio alternativo citado en la model card: https://huggingface.co/kieltech-models/Kiel-2-Rerank
+- Documentacion de Sentence Transformers: https://sbert.net
+- Guia de Cross Encoder: https://www.sbert.net/docs/cross_encoder/usage/usage.html
+- Repositorio de sentence-transformers: https://github.com/huggingface/sentence-transformers
+- Paper de Sentence-BERT: https://arxiv.org/abs/1908.10084

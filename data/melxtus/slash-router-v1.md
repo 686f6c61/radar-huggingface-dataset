@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Slash Router v1 (`Melxtus/slash-router-v1`) es un modelo de clasificación de intenciones (intent classification) desarrollado por Melxtus, empaquetado en formato ONNX con cuantización int8 para ejecución en CPU y dispositivos edge. Forma parte de una pila de enrutamiento local denominada Slash, estructurada en tres niveles: `Slash-109M` (edge en CPU), `Slash-Cascade` (escalado selectivo a un modelo de 9B) y `Slash-Max` (techo de investigación offline). El modelo resuelve el problema de enrutar consultas de usuario hacia la intención o dominio correcto con baja latencia y sin dependencia de GPU.
+Slash Router v1 es un sistema de enrutamiento de intenciones (*intent classification* para comandos tipo "slash") desarrollado por Melxtus y publicado en Hugging Face bajo licencia MIT. Se compone de tres niveles: `Slash-109M` (modelo ONNX INT8 de 181,5 MB para CPU), `Slash-Cascade` (escalado selectivo de consultas de bajo margen a un modelo de 9B) y `Slash-Max` (pila offline de investigación para techo de rendimiento). Resuelve el problema de clasificar intenciones de usuario en dominios de atención al cliente y comandos conversacionales con latencias de milisegundos y sin necesidad de GPU.
 
-Su relevancia radica en que el componente principal, `Slash-109M`, ocupa 181,5 MB en INT8 ONNX, presenta una latencia p50 de 7,1–7,8 ms en CPU y alcanza un 93,55 % de media en tres dominios adaptados (BANKING77, CLINC150 y MASSIVE-en), superando en +1,02 puntos a un baseline de 105B parámetros en FP8 con 957 veces menos parámetros. El modelo se entrenó y auditó en una única GPU de portátil de 8 GB con un 0,00 % de contacto con etiquetas de test durante el entrenamiento, la calibración de temperatura y el pesado del ensemble.
+El modelo se entrenó y auditó en una única GPU de portátil de 8 GB, con un 0,00 % de contacto con etiquetas de test durante el entrenamiento, la calibración de temperatura y el pesado del ensemble. Su propuesta de valor es la eficiencia extrema: `Slash-109M` alcanza un 93,55 % de precisión media en BANKING77, CLINC150 y MASSIVE-en con 957 veces menos parámetros que una línea base de 105B. La versión v1 está marcada como obsoleta por `slash-router-v2` (v2.1), por lo que este repositorio se conserva únicamente por trazabilidad de auditoría.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (clasificador de intenciones; el componente principal se denomina Slash-109M) |
-| Parametros totales | 109M en el componente principal (`Slash-109M`); 0,77B efectivos en `Slash-Cascade` |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | No disponible (clasificador de intenciones; el repositorio no detalla la arquitectura base) |
+| Parametros totales | 109M (variante `Slash-109M`); pila `Slash-Cascade` con 0,77B efectivos; `Slash-Max` no disponible |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (ONNX) |
-| Idiomas soportados | No disponibles (datasets en inglés: BANKING77, CLINC150, MASSIVE-en, Bitext-27) |
+| Tipos de cuantizacion | INT8 (ONNX); FP8 en la línea base de comparación Sarvam 105B |
+| Idiomas soportados | Ingles (datasets BANKING77, CLINC150, MASSIVE-en y Bitext customer support) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (INT8), con auditorías congeladas en `.npz` |
+| Formato de pesos | ONNX (INT8) y matrices `.npz` congeladas para auditoría |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del clasificador (tipo de transformer o encoder concreto). El sistema se organiza como una pila de tres niveles: `Slash-109M` como clasificador base en CPU, `Slash-Cascade` que escala únicamente el 8,4 % de consultas con menor margen (margen < 0,80) a `GLiDE-9B` con `passes=1`, y `Slash-Max` como ensemble offline de cinco columnas nativas de dominio (archivo `audit/job19_best_auditable.npz`).
+El repositorio no publica detalles sobre la arquitectura interna del clasificador base de 109M (probablemente un transformer encoder o un modelo tipo DeBERTa/BERT, pero no se confirma en la model card). Lo que sí se documenta es una pila de tres niveles con estrategia de escalado en cascada: `Slash-109M` resuelve el 91,6 % de las consultas con margen superior a 0,80; las consultas restantes (8,4 %) se escalan a `GLiDE-9B` con `passes=1` para obtener predicciones más fiables. El techo offline `Slash-Max` usa una pila de 5 columnas con pesos congelados (`audit/job19_best_auditable.npz`).
 
-El entrenamiento se realizó sobre los datasets PolyAI/banking77, clinc_oos, AmazonScience/massive y bitext/Bitext-customer-support-llm-chatbot-training-dataset. El autor declara un 0,00 % de contacto con etiquetas de test en entrenamiento, calibración de temperatura y pesado del ensemble, y documenta un registro de resultados negativos con modelos descartados (RAC-DeBERTa, Qwen3-4B FP8-LoRA, Qwen3-Reranker-4B, GLiDE-27B NF4 y HGPTQ, GLiDE-2B y GLiDE-9B con `passes=1` frente a `passes=2`). No se especifican el número de tokens de entrenamiento ni si se empleó RLHF o DPO.
+Los datos de entrenamiento provienen de cuatro datasets públicos: PolyAI/banking77, CLINC OOS, AmazonScience/MASSIVE y Bitext customer-support. No se especifica el número de tokens ni la composición exacta del dataset, pero se garantiza que el 0,00 % de las etiquetas de test se tocaron durante el entrenamiento, la calibración de temperatura y el pesado del ensemble. La calibración de ECE (error de calibración esperado) se reporta como 0,0101 en 3 dominios adaptados y 0,0283 en 4 splits. Hay un registro de resultados negativos documentado (`audit/EXPERIMENT_LEDGER.md`) que incluye intentos descartados con RAC-DeBERTa, Qwen3-4B, Qwen3-Reranker-4B, GLiDE-27B y GLiDE-2B.
 
 ## Capacidades
 
-- Clasificación de intenciones y enrutamiento de consultas hacia dominios o esquemas predefinidos.
-- Ejecución en CPU sin GPU (edge-ai) con cuantización INT8 ONNX.
-- Escalado selectivo a un modelo mayor (`GLiDE-9B`) para consultas de baja confianza mediante umbral de margen.
-- Servidor FastAPI incluido (`serve_router.py`) con endpoint `/route` para integración en producción.
-- Procesamiento concurrente: 205 req/s en FastAPI según el autor.
-- Cobertura de tres esquemas adaptados (BANKING77, CLINC150, MASSIVE-en) y emparejamiento zero-shot con `GLiDE-9B` en Bitext-27 no visto.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, audio, tool calling ni agentes multi-paso.
+- Clasificación de intenciones multi-dominio (BANKING77, CLINC OOS, MASSIVE-en).
+- Enrutamiento de comandos *slash* con detección de intención y umbral de margen para escalado.
+- Detección fuera de dominio (OOD) mediante margen de confianza: los queries con margen inferior a 0,80 se derivan al nivel superior.
+- Ejecución en CPU pura con latencia p50 de 7,1-7,8 ms y p95 de 8,7-11,0 ms.
+- Servidor FastAPI con endpoint `/route` y throughput de 205 req/s en modo concurrente.
+- Modo cascada con escalado opcional a `GLiDE-9B` (`--enable-9b`) con `passes=1`.
+- No soporta generación de texto libre, tool calling, visión, audio ni agentes multi-paso: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en atención al cliente: el modelo clasifica la intención de mensajes entrantes (por ejemplo, "Why is my card payment still pending?") y los dirige al departamento o flujo adecuado, con latencia p50 inferior a 8 ms en CPU.
-- Clasificación de tickets en soporte bancario: usando el esquema BANKING77 (93,47 % en `Slash-109M`), permite etiquetar automáticamente incidencias de tarjetas, transferencias o reclamaciones en pipelines de back-office.
-- Enrutamiento en asistentes de voz o chatbots edge: al ejecutarse en CPU con 181,5 MB, puede desplegarse en dispositivos sin GPU para decidir si una consulta requiere escalado a un modelo mayor.
-- Filtrado previo en sistemas RAG o agentes: clasificar la intención antes de invocar herramientas o recuperar documentos, reduciendo el coste de llamadas a modelos grandes.
-- Escalado selectivo en producción: `Slash-Cascade` solo envía el 8,4 % de consultas de menor margen a `GLiDE-9B`, lo que permite mantener latencia baja y precisión del 95,51 % de media en cuatro splits.
-- Auditoría y reproducibilidad de modelos: el repositorio incluye `MANIFEST.sha256`, arrays de predicciones congeladas y un registro de experimentos negativos, útil para equipos que necesitan trazabilidad en sistemas de clasificación.
-- Procesamiento por lotes offline: `Slash-Max` alcanza un 96,02 % de media en cuatro splits y un 95,94 % de precisión micro sobre 11.554 filas, adecuado para reetiquetado o análisis masivo de corpus.
+- Enrutado de comandos slash en chatbots locales: clasificar un input de usuario en una de las intenciones del dominio activo antes de invocar la herramienta o flujo correspondiente, con 7-8 ms de latencia y sin GPU.
+- Pre-filtrado en asistentes de atención al cliente: decidir el dominio (banking, telecom, soporte técnico) y derivar solo el 8,4 % de consultas ambiguas a un LLM mayor, optimizando el coste por debajo de 0,77B de parámetros efectivos.
+- Control de acceso o moderación de comandos en aplicaciones de escritorio: validar que un comando `/x` pertenece a una intención conocida antes de ejecutarlo, con detección OOD para rechazar instrucciones fuera de catálogo.
+- Pipeline de microservicios FastAPI: desplegar `serve_router.py` y consumir el endpoint `/route` para clasificar peticiones en un entorno sin GPU (contenedores pequeños, 181,5 MB de pesos).
+- Investigación reproducible sobre clasificación de intenciones con calibración: reutilizar los `.npz` congelados y `MANIFEST.sha256` para reproducir exactamente las métricas ECE y comparar estrategias de ensemble.
+- Análisis de logs de conversaciones: clasificar lotes offline de mensajes con la variante `Slash-Max` (techo de 96,02 %, ECE 0,0101) para etiquetar históricos y auditar sesgos del enrutador.
+- Benchmarking de robustez OOD: usar la brecha entre `Slash-109M` (93,55 %) y `Slash-Cascade` (95,51 %) para medir el valor de escalar un 8,4 % de consultas, útil en estudios de coste-calidad en sistemas de routing.
 
 ## Benchmarks y rendimiento
 
-| Tier / Modelo | Huella | Latencia | BT-27 (0-shot) | BANKING77 | CLINC150 | MASSIVE-en | Media 4-split | Media 3-adaptados | vs 105B | ECE |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Sarvam 105B (baseline) | 120 GB FP8 | Cloud | 99,70 % | 91,75 % | 96,64 % | 89,21 % | 94,33 % | 92,53 % | — | 0,0472 |
-| Slash-109M (INT8 ONNX) | 181,5 MB | 7,84 ms CPU p50 | 98,20 %* | 93,47 % | 97,40 % | 89,78 % | 94,71 % | 93,55 % | +1,02 (3-dom) | 0,0259 |
-| Slash-Cascade (INT8 → 9B) | 0,77B efectivos | 8,4 % escalado | 98,20 % | 94,64 % | 98,04 % | 91,06 % | 95,51 % | 94,58 % | +1,18 | — |
-| Slash-Max (techo offline) | GPU local 8 GB | Offline/lote | 98,20 % | 95,32 % | 98,31 % | 92,23 % | 96,02 % | 95,29 % | +1,69 | 0,0101 (3-dom) / 0,0283 (4-split) |
+| Nivel / Modelo | Huella | Latencia | BT-27 (0-shot) | BANKING77 | CLINC150 | MASSIVE-en | 4-Split Mean | 3-Adapted Mean | ECE |
+|---|---|---|---|---|---|---|---|---|---|
+| Sarvam 105B (línea base) | 120 GB FP8 | Nube | 99,70 % | 91,75 % | 96,64 % | 89,21 % | 94,33 % | 92,53 % | 0,0472 |
+| Slash-109M (INT8 ONNX) | 181,5 MB | 7,84 ms p50 CPU | 98,20 % | 93,47 % | 97,40 % | 89,78 % | 94,71 % | 93,55 % | 0,0209 |
+| Slash-Cascade (INT8 → 9B) | 0,77B efectivos | 8,4 % escalado | 98,20 % | 94,61 % | 98,07 % | 91,16 % | 95,51 % | 94,61 % | No disponible |
+| Slash-Max (techo bloqueado) | GPU 8 GB local | Offline/lote | 98,20 % | 95,32 % | 98,31 % | 92,23 % | 96,02 % | 95,29 % | 0,0101 (3 dominios) / 0,0283 (4 splits) |
 
-\*`Slash-109M` cubre los tres esquemas adaptados en CPU y se empareja con `GLiDE-9B` zero-shot en Bitext-27 no visto. Precisión micro de `Slash-Max` sobre 11.554 filas: 95,94 % (IC de Wilson al 95 %: [95,57 %, 96,29 %]). Los datos proceden de la model card del autor y no se han verificado de forma independiente.
+Precisión micro de `Slash-Max` sobre 11.554 filas: 95,94 % (IC de Wilson al 95 %: [95,57 %, 96,29 %]). No se publican resultados de MMLU, HumanEval ni GSM8K (no aplica: el modelo no es generativo).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: `Slash-109M` en INT8 ONNX ocupa 181,5 MB y no requiere GPU; el autor reporta 7,1–7,8 ms p50 (8,7–11,0 ms p95) en CPU.
-- GPU: no se especifica una GPU mínima para el componente base. El entrenamiento y auditoría se realizaron en una GPU de portátil de 8 GB.
-- Escalado opcional: `Slash-Cascade` usa `GLiDE-9B` con `passes=1` para el 8,4 % de consultas de menor margen; el autor indica que `passes=1` aporta aproximadamente un 35 % de aceleración y menor NLL en BT/B77.
-- Despliegue: servidor FastAPI incluido (`serve_router.py --port 8081`, con `--enable-9b` para escalado en GPU local) y scripts de inferencia (`infer_router.py`, `verify_release.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 205 req/s en FastAPI concurrente según el autor.
+- Inferencia en CPU pura recomendada para `Slash-109M`: 181,5 MB de pesos INT8, sin GPU (el modelo se construyó en una GPU de portátil de 8 GB solo para entrenamiento/auditoría).
+- Latencia p50 de 7,1-7,8 ms y p95 de 8,7-11,0 ms en CPU; throughput de 205 req/s en FastAPI concurrente.
+- `Slash-Cascade` requiere `GLiDE-9B` para el 8,4 % de consultas escaladas (opcional con `--enable-9b`), prolongando la latencia de esas peticiones.
+- `Slash-Max` es una pila offline para investigación, no un modelo desplegable en producción; se ejecuta en lote en GPU de 8 GB.
+- Opciones de despliegue: ONNX Runtime (CPU), servidor FastAPI incluido (`serve_router.py --port 8081`) y consumo HTTP vía `POST /route`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplica a un clasificador ONNX).
+- Cabe holgadamente en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1650, iGPU) y en CPU ARM o x86, dado su tamaño.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Huella | Contexto | Rendimiento (media 3-adaptados) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Slash-109M | 109M | 181,5 MB INT8 ONNX | No disponible | 93,55 % | MIT | Hugging Face (ONNX) |
-| Slash-Cascade | 0,77B efectivos | INT8 + 9B bajo demanda | No disponible | 94,58 % | MIT | Hugging Face (ONNX) |
-| Sarvam 105B | 105B | 120 GB FP8 | No disponible | 92,53 % | No disponible | Baseline en la model card |
-| GLiDE-9B | 9B | No disponible | No disponible | No disponible | No disponible | Componente de escalado citado |
+| Modelo | Parametros | Contexto | Media 3 dominios | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sarvam 105B (línea base del repositorio) | 105B | No disponible | 92,53 % | No disponible | Nube |
+| Slash-109M (este modelo) | 109M | No disponible | 93,55 % | MIT | Hugging Face (ONNX) |
+| Slash-Cascade | 0,77B efectivos | No disponible | 94,61 % | MIT | Hugging Face, con `GLiDE-9B` |
+| Sarvam 105B FP8 | 105B | No disponible | 94,33 % (4-split) | No disponible | Nube |
 
-No se dispone de datos de otros clasificadores de intenciones comparables (por ejemplo, modelos basados en DeBERTa o BERT) en la información proporcionada.
+Advertencia de comparativa: el repositorio solo compara con Sarvam 105B y con sus propios niveles internos (`Slash-109M`, `Slash-Cascade`, `Slash-Max`). No se publican comparaciones directas con clasificadores estándar tipo DeBERTa/BERT-base afinados, lo cual limita la evaluación independiente. La versión v2 (v2.1) añade `Slash-Mini-6L` (59 MB, speedup 2,5-4,1× en CPU), defensas OOD Mahalanobis + Energy (95,8 % en CLINC OOS) y resiliencia +15,7 puntos a erratas, lo que convierte a v1 en una referencia histórica.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks proceden exclusivamente de la model card del autor y no se han verificado de forma independiente.
-- Los idiomas soportados no están declarados; los datasets de entrenamiento son en inglés, por lo que el rendimiento en castellano u otros idiomas no está documentado.
-- La longitud de contexto no está especificada, lo que limita la evaluación para consultas largas.
-- El modelo es un clasificador de intenciones, no un generador: no produce respuestas, solo etiquetas de enrutamiento.
-- El componente `Slash-Cascade` depende de `GLiDE-9B`, cuyos detalles de licencia y disponibilidad no se indican en la información disponible.
-- El autor documenta resultados negativos con varios modelos descartados, lo que sugiere que la selección de arquitectura y configuración es sensible al ajuste.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de adopción externa.
-- La licencia MIT permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento (BANKING77, CLINC150, MASSIVE, Bitext) antes de desplegar en producción.
+- **Modelo obsoleto:** la model card lo declara superseded por `Melxtus/slash-router-v2` (v2.1); el repositorio se mantiene solo por trazabilidad. Para uso nuevo, evaluar v2 antes que v1.
+- **Solo inglés en los datasets de entrenamiento** (BANKING77, CLINC150, MASSIVE-en y Bitext-English): no hay evidencia de rendimiento en castellano ni en otros idiomas. Los campos "Idiomas" vienen como "no disponibles" en el repositorio.
+- **Tarea restringida:** no es un modelo generativo; no soporta tool calling nativo, agentes multi-paso, visión ni audio.
+- **Escalado a 9B:** `Slash-Cascade` depende de `GLiDE-9B` para el 8,4 % de consultas; sin esa dependencia, la precisión cae al nivel de `Slash-109M` (93,55 % en 3 dominios adaptados).
+- **Zero-shot en BT-27:** el 98,20 % en Bitext-27 se obtiene emparejando `Slash-109M` con `GLiDE-9B` zero-shot; la tubería v1 desactiva por defecto el override zero-shot de 9B en dominios adaptados según el "Job 28C".
+- **Riesgo de alucinación:** aplicable a las consultas que pasan por `GLiDE-9B`; el clasificador base de 109M no genera texto y no alucina, pero puede etiquetar erróneamente consultas ambiguas con margen inferior a 0,80.
+- **Metodología auditable pero limitada:** el test-label touch de 0,00 % se aplica al ensamblaje y calibración, pero no se describen los splits concretos ni la variabilidad entre ejecuciones; los intervalos de confianza solo se reportan para `Slash-Max` (IC 95 % [95,57 %, 96,29 %]).
+- **Licencia MIT:** permite uso comercial y modificación sin restricciones, pero conviene revisar la licencia de `GLiDE-9B` si se habilita el escalado.
+- **Tamaño de muestra desconocido:** no se especifica el número de ejemplos de entrenamiento ni de validación utilizado para la calibración de temperatura.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Melxtus/slash-router-v1
-- Datasets citados:
-  - https://huggingface.co/datasets/PolyAI/banking77
-  - https://huggingface.co/datasets/clinc_oos
-  - https://huggingface.co/datasets/AmazonScience/massive
-  - https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Versión sucesora v2: https://huggingface.co/Melxtus/slash-router-v2
+- Demo WASM en navegador (v2): https://huggingface.co/spaces/Melxtus/slash-router-v2-demo
+- Dataset PolyAI/banking77: https://huggingface.co/datasets/PolyAI/banking77
+- Dataset CLINC OOS: https://huggingface.co/datasets/clinc_oos
+- Dataset AmazonScience/MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
+- Dataset Bitext customer support: https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset

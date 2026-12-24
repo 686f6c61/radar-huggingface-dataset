@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Karakoyama v20 (唐子山 v20) es un modelo de lenguaje conversacional en japonés desarrollado por el usuario independiente ikedachin, publicado en Hugging Face bajo el identificador `ikedachin/llm-jp-4-8b-thinking-imabari-karakoyama-v20`. Se construye mediante ajuste fino supervisado de todos los parámetros (full-parameter SFT, sin LoRA ni PEFT) sobre el modelo base `ikedachin/llm-jp-4-8b-base_cpt_v3`, que a su vez deriva de la familia LLM-jp-4 de 8B parámetros. El nombre proviene del monte Karako (唐子山), situado en la ciudad de Imabari, prefectura de Ehime, Japón.
+Karakoyama v20 es un modelo de dialogo en japones desarrollado por el usuario ikedachin, construido mediante ajuste fino supervisado (SFT) de parametros completos sobre el modelo base ikedachin/llm-jp-4-8b-base_cpt_v3. Su singularidad radica en que soporta de forma explicita el dialecto de Imabari (Ehime, Japon) y el japones estandar en paralelo, con una plantilla de chat personalizada que separa el razonamiento interno de la respuesta final en cuatro canales distintos (analysis_imabari, final_imabari, analysis y final).
 
-El modelo resuelve un problema muy específico: generar diálogo y razonamiento tanto en japonés estándar como en el dialecto de Imabari, con control explícito del nivel de esfuerzo de razonamiento (low/medium/high). Para ello emplea una plantilla de chat personalizada con cuatro canales (`analysis_imabari`, `final_imabari`, `analysis`, `final`), de modo que el razonamiento interno y la respuesta final pueden emitirse en dialecto o en japonés estándar de forma independiente.
+El modelo incorpora ademas un mecanismo de control de esfuerzo de razonamiento con tres niveles (low, medium, high) que condiciona la verbosidad del razonamiento. Con aproximadamente 8.590 millones de parametros, ventana de entrenamiento de 8192 tokens y licencia CC-BY-SA-4.0, esta orientado a aplicaciones conversacionales y de QA en japones, con enfasis en contenido local de Imabari y en tareas de razonamiento de dificultad media y alta.
 
-Es relevante ahora por su enfoque poco habitual: un modelo de 8,59 mil millones de parámetros con especialización dialectal regional, etiquetas de razonamiento y un mecanismo de "reasoning effort" condicionado por prompt, entrenado con datos sintéticos de QA generados a partir de Wikipedia y con el conjunto de seguridad AnswerCarefully de LLM-jp. Su licencia CC BY-SA 4.0 permite uso comercial con atribución y compartir igual.
+Es relevante ahora porque representa un caso poco frecuente de ajuste fino de un modelo japones de 8B para preservar una variante dialectal regional, algo que los modelos genericos suelen perder, y porque su diseno de canales y niveles de esfuerzo permite controlar el comportamiento del modelo en produccion sin necesidad de reentrenar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia LLM-jp-4, según tag `llama` en Hugging Face) |
-| Parámetros totales | 8.590.200.832 (8,59 B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens (longitud máxima de secuencia en entrenamiento) |
-| Tipos de cuantización | No disponible en la model card; pesos publicados en bf16 (repo de 17,2 GB) |
-| Idiomas soportados | Japonés (`ja`), en variante estándar y dialecto de Imabari |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | Safetensors (librería transformers) |
+| Arquitectura | Transformer tipo Llama (text-generation, libreria transformers) |
+| Parametros totales | 8.590.200.832 (~8,59B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (maximo de secuencia en entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en bf16) |
+| Idiomas soportados | japones (ja) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso de 8,59 B de parámetros, heredado del modelo base `ikedachin/llm-jp-4-8b-base_cpt_v3` y, por tanto, de la familia LLM-jp-4. El entrenamiento consistió en un ajuste fino supervisado de todos los parámetros en precisión BF16, con longitud máxima de secuencia de 8192 tokens, learning rate de 5e-5, una sola época, optimizador AdamW con scheduler coseno, warmup del 5 % de los pasos, acumulación de gradiente de 16, gradient checkpointing activado y semilla 42. Se aplicó pérdida únicamente sobre los tokens del asistente (assistant-only loss), tratando los turnos de sistema y usuario como contexto.
+El modelo es un transformer autoregresivo de tipo Llama con 8.590.200.832 parametros, derivado de ikedachin/llm-jp-4-8b-base_cpt_v3, que a su vez parte de la familia llm-jp-4. El ajuste se realizo por fine-tuning completo de todos los parametros (sin LoRA ni PEFT) en precision BF16, con longitud maxima de secuencia de 8192 tokens, learning rate 5e-5, una epoca, optimizador AdamW, scheduler coseno con warmup del 5% de los pasos, gradient checkpointing activado, batch size 1 por GPU con acumulacion de gradientes de 16 y semilla 42. La perdida se calculo solo sobre los tokens del asistente, dejando los tokens de sistema y usuario como contexto.
 
-Los datos de entrenamiento son cuatro conjuntos de QA sintético generados por el propio autor (Imabari Wiki QA v4, Standard Japanese Wiki QA v4, Imabari Wiki QA v5 Difficult y Standard Japanese Wiki QA v5 Difficult), todos ellos con anotaciones de esfuerzo de razonamiento, más el conjunto de seguridad e instrucciones en japonés AnswerCarefully de LLM-jp en sus configuraciones v3.0, borderline-v1.0, v2.2, v2.0 y v1.0, usando el split dev para entrenamiento y test para validación. La innovación técnica principal es la plantilla de chat personalizada con canales separados para razonamiento y respuesta final, y el condicionamiento mediante el argumento `reasoning_effort` (low/medium/high), que actúa como señal de prompt y no garantiza longitud ni corrección de la salida.
+El entrenamiento combino datos de QA en dialecto de Imabari y en japones estandar, tanto de nivel general (v4) como de razonamiento dificil (v5), junto con el dataset de seguridad e instrucciones en japones AnswerCarefully en sus configuraciones v3.0, borderline-v1.0, v2.2, v2.0 y v1.0 (usando dev para entrenamiento y test para validacion). La innovacion tecnica destacable es la plantilla de chat personalizada con canales separados para razonamiento y respuesta final, tanto en dialecto como en estandar, y el condicionamiento por reasoning_effort. El modelo depende de tokens especiales propios (<|start|>, <|end|>, <|message|>, <|channel|>, <|call|>) cuyos embeddings de entrada requieren inicializacion especifica, por lo que es imprescindible usar el tokenizer que acompania al modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en japonés estándar.
-- Generación de texto y razonamiento en dialecto de Imabari (prefectura de Ehime).
-- Razonamiento explícito con separación entre canal de análisis y canal de respuesta final.
-- Control del nivel de esfuerzo de razonamiento mediante `reasoning_effort`: `low`, `medium` o `high`.
-- Cuatro canales de chat combinables: `analysis_imabari`, `final_imabari`, `analysis` y `final`, más un canal `commentary`.
-- Respuesta a preguntas de conocimiento general derivadas de Wikipedia en japonés.
-- Manejo de preguntas de dificultad elevada (datasets v5 Difficult).
-- Alineamiento de seguridad e instrucciones en japonés gracias al entrenamiento con AnswerCarefully.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Generacion de texto conversacional en japones estandar y en dialecto de Imabari.
+- Razonamiento en modo thinking con separacion explicita entre canal de analisis y canal de respuesta final.
+- Control de verbosidad del razonamiento mediante reasoning_effort (low, medium, high).
+- Respuestas de QA sobre contenido de Wikipedia, incluyendo preguntas de dificultad alta.
+- Instrucciones y comportamiento de seguridad en japones, gracias al entrenamiento con AnswerCarefully.
+- Plantilla de chat con canales configurables via valid_channels en apply_chat_template().
+- Capacidad de canal commentary adicional para contenido complementario.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte multimodal (vision, audio) ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente conversacional dialectal para turismo local: el modelo puede atender consultas sobre Imabari y la prefectura de Ehime respondiendo en dialecto de Imabari mediante los canales `analysis_imabari` y `final_imabari`, lo que resulta adecuado para oficinas de turismo o aplicaciones de guía local que buscan cercanía lingüística.
-- Chatbot de atención ciudadana bilingüe dialecto/estándar: con la misma instancia se puede servir a usuarios que prefieren japonés estándar y a usuarios mayores habituados al dialecto, seleccionando el par de canales en tiempo de inferencia sin recargar el modelo.
-- Generación de material divulgativo sobre patrimonio local: a partir de preguntas sobre Wikipedia en japonés, el modelo produce explicaciones con razonamiento intermedio visible (canal `analysis`) que un editor humano puede revisar antes de publicar.
-- Prototipado de razonamiento con presupuesto controlado: el parámetro `reasoning_effort` permite comparar en un mismo modelo el coste y la calidad de cadenas de razonamiento cortas, medias y largas, útil en experimentos de investigación sobre eficiencia de razonamiento.
-- Filtrado y revisión de seguridad en japonés: al haber sido entrenado con AnswerCarefully, puede emplearse como primer filtro conversacional en aplicaciones japonesas que necesitan respuestas prudentes ante peticiones borderline, siempre con revisión humana posterior.
-- Investigación en dialectología computacional: los cuatro canales y los datasets de QA dialectal permiten estudiar la transferencia entre japonés estándar y dialecto de Imabari, por ejemplo midiendo la coherencia entre el razonamiento y la respuesta final en cada variedad.
-- Generación de datos sintéticos de QA dialectal: el modelo puede producir pares pregunta-respuesta en dialecto para ampliar corpus de entrenamiento de otros sistemas, dado su ajuste específico sobre los datasets Wiki QA del autor.
+- Atencion al cliente local en Imabari: el modelo puede mantener conversaciones en dialecto regional gracias a sus canales analysis_imabari y final_imabari, lo que permite atender a usuarios que se expresan en su variedad local sin perder el razonamiento interno.
+- Asistente turistico y de informacion municipal: entrenado con datos de Wikipedia sobre Imabari, puede responder preguntas sobre la ciudad, su historia y su entorno en japones estandar o dialectal segun el canal elegido.
+- QA sobre documentacion en japones: con 8192 tokens de contexto, admite preguntas sobre articulos largos de Wikipedia u otros textos, usando reasoning_effort=high para preguntas de dificultad alta.
+- Generacion controlada en produccion: el nivel reasoning_effort permite ajustar latencia y coste computacional, usando low para respuestas rapidas y high para consultas que requieren razonamiento detallado.
+- Filtrado y moderacion de contenido en japones: el entrenamiento con AnswerCarefully le da capacidad para seguir instrucciones y evitar respuestas inapropiadas, util en pipelines de moderacion conversacional.
+- Investigacion sobre dialectos japoneses: sirve como base para estudiar la preservacion de variantes regionales en modelos de lenguaje y para generar datos sinteticos en dialecto de Imabari.
+- Chatbot educativo regional: puede explicar contenidos academicos o locales manteniendo el tono y la variante linguistica adecuados al publico de la zona.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: en torno a 17-18 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB para secuencias moderadas y 40-80 GB para aprovechar los 8192 tokens de contexto.
-- GPU profesionales recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para inferencia cómoda con contexto largo.
-- GPU de consumo: una RTX 4090 (24 GB) puede alojar los pesos en bf16 con margen ajustado; una RTX 3090 (24 GB) queda al límite. Para GPUs de 16 GB o menos sería necesaria cuantización a 8 o 4 bits, no publicada oficialmente por el autor.
-- Opciones de despliegue: transformers (ejemplo oficial de la model card), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y previsiblemente vLLM o llama.cpp tras conversión propia, aunque el autor solo documenta transformers.
+- VRAM estimada para inferencia en bf16: aproximadamente 17-18 GB solo para pesos (8,59B parametros a 2 bytes), mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para contexto largo.
+- En cuantizacion de 8 bits: alrededor de 9-10 GB de pesos; en 4 bits, alrededor de 5-6 GB, aunque el autor no publica versiones cuantizadas oficiales.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con contexto moderado.
+- Cabe en GPU consumer de gama alta (RTX 4090, RTX 3090 de 24 GB) en bf16 con contexto corto o en cuantizacion; en GPUs de 16 GB solo con cuantizacion.
+- Opciones de despliegue: transformers (metodo documentado por el autor), text-generation-inference (tag en el Hub), vLLM y llama.cpp/Ollama no estan documentados oficialmente para este modelo.
 - Latencia y throughput: no disponibles.
-- Nota: la plantilla de chat personalizada y los tokens especiales (`<|start|>`, `<|end|>`, `<|message|>`, `<|channel|>`) obligan a usar el tokenizer del propio modelo; motores que no respeten esa plantilla pueden degradar la calidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Especialización |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Karakoyama v20 (este modelo) | 8,59 B | 8192 | Japonés (estándar e Imabari) | CC BY-SA 4.0 | Dialecto regional y reasoning effort |
-| LLM-jp-4 8B (familia base) | ~8 B | No disponible en esta ficha | Japonés e inglés | No disponible en esta ficha | Modelo generalista japonés |
-| Modelos japoneses de 7-8 B de código abierto (por ejemplo, variantes de Swallow o Sarashina) | ~7-8 B | Variable según versión | Japonés | Variable según versión | Modelo generalista japonés |
+| Karakoyama v20 (este) | 8,59B | 8192 | Japones + dialecto Imabari, thinking con niveles | CC-BY-SA-4.0 | Hugging Face |
+| llm-jp-4-8b (base generico) | ~8B | no disponible | Japones general | no disponible | Hugging Face |
+| ikedachin/llm-jp-4-8b-base_cpt_v3 | ~8B | no disponible | Base CPT japones | no disponible | Hugging Face |
+| Modelos japoneses 7-8B de proposito general | ~7-8B | 4096-32768 | Japones e ingles | variable | Hugging Face |
 
-La comparación cuantitativa de rendimiento no está disponible: el autor no publica benchmarks frente a LLM-jp-4 8B ni frente a otros modelos japoneses de tamaño similar, por lo que no es posible establecer una comparativa de calidad objetiva.
+No se dispone de datos de rendimiento comparativo publicados para este modelo, por lo que la comparativa se limita a parametros, enfoque y licencia.
 
 ## Limitaciones y advertencias
 
-- El condicionamiento por `reasoning_effort` es solo una señal de prompt: no garantiza la longitud, la corrección ni el cumplimiento del formato de salida.
-- El argumento `valid_channels` no restringe estrictamente la generación; el modelo puede emitir contenido fuera de los canales declarados.
-- Riesgo de alucinación en preguntas de conocimiento general, ya que los datos de entrenamiento son QA sintético derivado de Wikipedia y el modelo no dispone de verificación factual.
-- Cobertura lingüística limitada al japonés; no se documenta rendimiento en castellano ni en otras lenguas.
-- Especialización dialectal acotada al dialecto de Imabari; la calidad en otros dialectos japoneses no está evaluada.
-- Ventana de contexto efectiva de 8192 tokens en entrenamiento; no se documenta extrapolación a contextos mayores.
-- Licencia CC BY-SA 4.0: permite uso comercial con atribución, pero impone compartir igual las obras derivadas, lo que puede condicionar su integración en productos propietarios.
-- La model card advierte de que algunos embeddings de tokens especiales requieren inicialización específica; ignorar el tokenizer oficial o los tokens especiales puede producir salidas corruptas.
-- No hay benchmarks publicados ni evaluación independiente, y el modelo acumula muy pocas descargas y ningún "like" en Hugging Face, lo que indica escasa validación por la comunidad.
-- El modelo base es a su vez un ajuste continuado del autor (`llm-jp-4-8b-base_cpt_v3`), por lo que hereda las limitaciones y sesgos de la familia LLM-jp-4 y de los datos de preentrenamiento originales.
+- El condicionamiento por reasoning_effort y valid_channels es una senal de control, no una garantia: el modelo puede ignorar la restriccion de canal o producir longitudes distintas a las esperadas.
+- Riesgo de alucinacion en preguntas factuales, especialmente fuera del dominio de los datos de entrenamiento (Wikipedia de Imabari y japones general).
+- Soporte limitado al japones; no se documenta rendimiento en otros idiomas.
+- La licencia CC-BY-SA-4.0 exige atribucion y compartir igual, lo que puede restringir el uso comercial propietario.
+- Requiere el tokenizer especifico del modelo; usar otro tokenizer rompe la plantilla de chat y los tokens especiales.
+- Los embeddings de algunos tokens especiales requieren inicializacion concreta; un uso incorrecto puede degradar la calidad de generacion.
+- No se documenta soporte de tool calling, agentes ni multimodalidad, lo que limita su uso en pipelines agenticos.
+- El modelo se entreno con una sola epoca sobre datasets mayoritariamente de QA tipo Wikipedia; puede generalizar peor a dominios muy alejados.
+- Sesgos dialectales y regionales: el enfasis en Imabari puede sesgar respuestas hacia esa variante si no se selecciona correctamente el canal.
 
 ## Enlaces
 
@@ -93,4 +93,4 @@ La comparación cuantitativa de rendimiento no está disponible: el autor no pub
 - Dataset Standard Japanese Wiki QA v4: https://huggingface.co/datasets/ikedachin/std_lang_wiki_qa_v4_validated_w_reasoning_effort_llmjp4
 - Dataset Imabari Wiki QA v5 Difficult: https://huggingface.co/datasets/ikedachin/imabari_wiki_qa_v5_difficult_reasoning_effort_llmjp4
 - Dataset Standard Japanese Wiki QA v5 Difficult: https://huggingface.co/datasets/ikedachin/std_lang_wiki_qa_v5_difficult_reasoning_effort_llmjp4
-- Dataset AnswerCarefully (LLM-jp): https://huggingface.co/datasets/llm-jp/AnswerCarefully
+- Dataset AnswerCarefully: https://huggingface.co/datasets/llm-jp/AnswerCarefully

@@ -2,102 +2,103 @@
 
 ## Resumen
 
-EmbeddingGemma 2 es un modelo de embeddings multimodal de código abierto desarrollado por Google DeepMind, publicado originalmente como `google/embeddinggemma-2` y redistribuido en el repositorio `goodmai/embeddinggemma-2`. Su funcion es proyectar texto (incluido codigo), imagenes, video y audio, asi como combinaciones de estas modalidades, en un unico espacio vectorial compartido de 768 dimensiones. El modelo suma 740M de parametros totales y esta pensado para ejecutarse en hardware de consumo, como moviles y portatiles, con latencia baja para busqueda semantica, RAG, clasificacion y clustering.
+EmbeddingGemma 2 es un modelo de embeddings multimodal de código abierto desarrollado por Google DeepMind que proyecta texto (incluido código), imágenes, vídeo y audio —y combinaciones de ellos— en un único espacio vectorial compartido de 768 dimensiones. El checkpoint publicado aquí, `goodmai/embeddinggemma-2`, es una réplica del modelo oficial `google/embeddinggemma-2` distribuida por el usuario goodmai junto con su herramienta Basalt para ejecución en Apple Silicon.
 
-La arquitectura combina un backbone de texto de 270M de parametros (130M de transformer mas 140M de embedder) con encoders modulares de vision (170M) y audio (300M) que pueden cargarse de forma selectiva segun la modalidad necesaria. Incorpora Matryoshka Representation Learning (MRL) con dimensiones truncables de 128, 256, 512 y 768, lo que permite reducir hasta seis veces el coste de almacenamiento de vectores con un impacto minimo en calidad. La ventana de contexto es de 8.192 tokens, suficiente para procesar varios minutos de audio o video.
+El modelo suma 740M de parámetros totales: un backbone de texto de 270M (130M de transformer más 140M de embedder) al que se añaden encoders modulares de visión (170M) y audio (300M) que pueden cargarse de forma selectiva según la modalidad necesaria. Con 8.192 tokens de contexto, soporte para más de 100 idiomas y Matryoshka Representation Learning (truncado nativo a 128, 256, 512 y 768 dimensiones), está diseñado para ejecutarse en hardware de consumo como portátiles o móviles, orientado a búsqueda semántica, RAG, clasificación y clustering.
 
-Es relevante ahora porque unifica cuatro modalidades en un solo modelo compacto bajo licencia Apache 2.0, con soporte para mas de 100 idiomas y una mejora de aproximadamente el 14% en tareas de codigo respecto a su predecesor. La redistribucion `goodmai/embeddinggemma-2` anade integracion con la herramienta Basalt para macOS en Apple Silicon (MLX, sin Python).
+Su relevancia actual radica en unificar cuatro modalidades en un mismo espacio de embeddings con un coste de almacenamiento reducible hasta 6x gracias a MRL, y en la mejora de aproximadamente un 14% en tareas de código respecto a su predecesor, EmbeddingGemma 1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone de texto, embedder y encoders modulares de vision y audio; atencion GQA/MQA con ventana deslizante, pooling por media y capa de proyeccion 512 a 768 |
-| Parametros totales | 740M (744.371.512 segun safetensors) |
+| Arquitectura | Transformer con atención GQA/MQA, ventana deslizante de 1024 tokens, relación local:global 5:1; encoders modulares de visión y audio |
+| Parametros totales | 740M (backbone 130M, embedder 140M, visión 170M, audio 300M) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | No disponible (la model card no detalla cuantizaciones publicadas) |
-| Idiomas soportados | Multilingue, mas de 100 idiomas |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Multilingüe (más de 100 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-
-Detalles adicionales de arquitectura: 24 capas, dimension de modelo 512, dimension oculta 2.048, ventana deslizante de 1.024 tokens, vocabulario de 262.144 tokens, 4 cabezas con 2/1 cabezas KV (local/global) y proporcion local:global de 5:1. La activacion es una FFN con gating y GELU. La dimension nativa de salida es 768, con truncamiento MRL a 128, 256 y 512.
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en los avances de Gemma 4 y emplea un transformer con atencion de grupo de consultas (GQA) y atencion multi-consulta (MQA), combinando capas de atencion local con ventana deslizante de 1.024 tokens y capas globales en proporcion 5:1. El backbone de texto de 130M de parametros se complementa con un embedder de 140M y encoders de modalidad cargables por separado: vision (170M) y audio (300M). El pooling es por media y una capa de proyeccion transforma la representacion de 512 a 768 dimensiones.
+El backbone de texto consta de 24 capas con dimensión de modelo 512, dimensión oculta 2048, 4 cabezas de atención, 2 cabezas KV locales y 1 global (relación 5:1), vocabulario de 262.144 tokens, activación GELU con FFN con compuerta, pooling por media y una capa de proyección de 512 a 768 dimensiones. Sobre él se añaden encoders de visión (170M) y audio (300M) que se cargan opcionalmente, lo que permite desplegar solo las modalidades requeridas.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se documenta el uso de prefijos de instruccion en texto para orientar las representaciones segun la tarea (busqueda, clasificacion, clustering, similitud semantica) y el soporte nativo de MRL para truncar embeddings. El informe tecnico asociado es arXiv:2610.37364.
+Las innovaciones destacables incluyen Matryoshka Representation Learning (MRL) para truncar embeddings a 128, 256, 512 o 768 dimensiones sin reentrenar, y representaciones dirigidas por tarea mediante prefijos de instrucción en texto ligero para optimizar los embeddings según el caso de uso (búsqueda, clasificación, clustering, similitud semántica). El modelo card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; estos datos figuran como no disponibles.
 
 ## Capacidades
 
-- Generacion de embeddings multimodales unificados para texto (incluido codigo), imagenes, video y audio en un espacio compartido de 768 dimensiones.
-- Procesamiento de combinaciones de modalidades (por ejemplo, texto e imagen conjuntamente).
-- Representaciones orientadas por tarea mediante prefijos de instruccion de texto.
-- Soporte multilingue en mas de 100 idiomas.
-- Embeddings truncables nativamente a 128, 256, 512 y 768 dimensiones mediante MRL.
-- Procesamiento de varios minutos de audio o video gracias a la ventana de 8.192 tokens.
-- Mejora de aproximadamente el 14% en tareas de codigo respecto a EmbeddingGemma 1.
-- Carga selectiva de encoders de vision y audio para ajustar el consumo de recursos.
-- No es un modelo generativo: no soporta tool calling, function calling ni razonamiento multi-paso por si mismo; su funcion es la extraccion de caracteristicas y la similitud semantica.
+- Embeddings multimodales nativos de texto, imágenes, vídeo y audio en un espacio compartido de 768 dimensiones.
+- Embeddings de texto y código con más de 100 idiomas y una mejora de ~14% en tareas de código respecto a EmbeddingGemma 1.
+- Truncado MRL a 128d, 256d, 512d y 768d para reducir hasta 6x el coste de almacenamiento vectorial.
+- Representaciones dirigidas por tarea mediante prefijos de instrucción.
+- Procesamiento de minutos de audio o vídeo dentro de la ventana de 8.192 tokens.
+- Extracción de características de imagen y de audio por separado (tags `image-feature-extraction` y `audio-feature-extraction`).
+- Similitud semántica entre pares de entradas (`sentence-similarity`, `sentence-transformers`).
+- No es un modelo generativo: no soporta tool calling, function calling ni agentes; su salida son vectores de embedding.
 
 ## Casos de uso
 
-- Busqueda semantica en aplicaciones moviles: el backbone de 270M y la latencia baja permiten ejecutar la indexacion y la consulta en el dispositivo, sin enviar datos a servidores.
-- RAG en el borde: el modelo genera embeddings de documentos y consultas con contexto de 8.192 tokens, adecuado para fragmentos largos y para escenarios con requisitos de privacidad.
-- Busqueda multimodal en galerias de imagenes y video: el encoder de vision de 170M permite indexar fotos y fotogramas de video en el mismo espacio vectorial que las consultas de texto.
-- Transcripcion y busqueda sobre audio: el encoder de audio de 300M posibilita recuperar fragmentos de audio por similitud semantica con texto, util en podcasts o reuniones.
-- Clasificacion y clustering de documentos: con prefijos de tarea y dimensiones MRL reducidas (128 o 256), se abarata el almacenamiento en pipelines de clasificacion a gran escala.
-- Deduplicacion y similitud de codigo: la mejora del 14% en tareas de codigo y el soporte de texto con codigo permiten detectar duplicados o recomendar fragmentos en repositorios.
-- Sistemas de recomendacion y deteccion de duplicados multimodales: la unificacion de modalidades permite comparar directamente un video con una descripcion textual.
-- Despliegue en Apple Silicon: la integracion con Basalt (MLX) permite servir el modelo como endpoint REST en macOS sin Python.
+- Búsqueda semántica multimodal: indexar un catálogo de productos con imagen y texto en el mismo espacio vectorial y recuperar por similitud cruzada sin modelos separados.
+- RAG sobre documentación técnica y código: generar embeddings de fragmentos de repositorios y consultas con la mejora del ~14% en tareas de código y 8.192 tokens de contexto.
+- Detección de contenido duplicado o near-duplicate en vídeo y audio: representar minutos de material multimedia en un único vector truncado a 128 o 256 dimensiones para búsqueda aproximada de bajo coste.
+- Clasificación y clustering de contenido en servidor: usar prefijos de tarea para clasificar tickets, noticias o transcripciones en más de 100 idiomas.
+- Aplicaciones on-device en móviles y portátiles: el footprint de 740M en total (y 270M si solo se carga texto) permite ejecutar búsqueda local y RAG en iOS/macOS o dispositivos con recursos limitados.
+- Deduplicación y moderación de conjuntos de datos de entrenamiento: reducir el tamaño de los vectores a 128d para abaratar el almacenamiento en bases vectoriales de millones de entradas.
+- Ejecución en Apple Silicon sin Python: el autor distribuye Basalt v0.11.0, una app y CLI en Swift para macOS que sirve el modelo como `--embedding-model`.
 
 ## Benchmarks y rendimiento
 
-| Modalidad | Benchmark | Metrica | EmbeddingGemma 2 | EmbeddingGemma 1 |
-|---|---|---|---|---|
-| Texto | MTEB multilingue v2 | Mean(Task), Multiple | 61,36 | 61,15 |
-| Texto (codigo) | MTEB code v1 | Mean(Task), NDCG@10 | 78,68 | 68,76 |
-| Imagen | MIEB lite | Mean(TaskType), Multiple | 65,67 | No disponible |
+Resultados publicados en el model card con el checkpoint de precisión completa (768d):
 
-La model card indica que se evaluo tambien en benchmarks de documentos visuales, video y audio, pero los resultados de esas categorias no aparecen completos en la informacion proporcionada. Todos los resultados corresponden al checkpoint en precision completa.
+| Modalidad | Benchmark | Métrica | EmbeddingGemma 2 | EmbeddingGemma 1 |
+|---|---|---|---|---|
+| Texto | MTEB (multilingüe, v2) | Mean(Task) | 61,36 | 61,15 |
+| Texto (código) | MTEB (code, v1) | Mean(Task), NDCG@10 | 78,68 | 68,76 |
+| Imagen | MIEB (lite) | Mean(TaskType) | 65,67 | No disponible |
+
+No se han publicado resultados de benchmarks de vídeo ni audio en la información disponible, pese a que el model card indica que se evaluó en esas modalidades.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de 740M de parametros, en precision completa (FP16) el peso ronda 1,5 GB; con cuantizacion de 8 bits se situa en torno a 0,75 GB y con 4 bits alrededor de 0,4 GB, aunque la model card no publica cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU de consumo moderna es suficiente; una RTX 4090 o una RTX 3060 pueden alojar el modelo completo con margen. En entornos de servidor, A100 o H100 permiten alto throughput con lotes grandes.
-- Cabe en GPU de consumo: si, incluidas GPU integradas y dispositivos moviles segun el diseno del modelo.
-- Opciones de despliegue: transformers (libreria declarada), sentence-transformers, y la herramienta Basalt para macOS en Apple Silicon (MLX, sin Python) mediante `basalt serve --embedding-model goodmai/embeddinggemma-2 --rest`. No se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la model card solo indica baja latencia y diseno para hardware de consumo.
+- El tamaño del repositorio es de 1,5 GB, coherente con los 740M parámetros en safetensors en precisión completa (fp32 rondaría 3 GB; bf16/fp16 aproximadamente 1,5 GB).
+- Cabe sin problema en GPUs de consumo: cualquier GPU con 8 GB o más de VRAM puede ejecutarlo en bf16, y una RTX 4090 o similar lo ejecuta con amplio margen; incluso tarjetas de 4 GB pueden alojar la variante solo texto (270M).
+- En Apple Silicon se ejecuta sin Python mediante Basalt v0.11.0 (macOS 27+, Swift 6.4).
+- Opciones de despliegue: transformers (librería declarada), sentence-transformers, Basalt para Apple Silicon y endpoints compatibles (`endpoints_compatible` en los tags).
+- No se dispone de datos de latencia ni throughput en la información proporcionada.
+- Si solo se necesita texto, cargar únicamente el backbone de 270M reduce el consumo de forma proporcional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia |
-|---|---|---|---|---|
-| EmbeddingGemma 2 | 740M | 8.192 tokens | Texto, imagen, video, audio | Apache 2.0 |
-| EmbeddingGemma 1 | No disponible | No disponible | Texto | Apache 2.0 |
-| Alternativas de embeddings de texto de tamano similar | No disponible | No disponible | Texto | No disponible |
+| Modelo | Parámetros | Contexto | Multimodalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EmbeddingGemma 2 | 740M | 8.192 | Texto, imagen, vídeo, audio | Apache 2.0 | HF `google/embeddinggemma-2` |
+| EmbeddingGemma 1 | No disponible | No disponible | Texto | Apache 2.0 | HF |
+| Otros modelos de embeddings | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La informacion disponible solo permite comparar de forma directa con EmbeddingGemma 1, del que se conocen los resultados de benchmarks de texto y codigo pero no las especificaciones completas. No se dispone de datos verificados de otros modelos comparables en la informacion proporcionada.
+Los únicos datos comparativos presentes en la información son los benchmarks frente a EmbeddingGemma 1 (MTEB multilingüe 61,36 frente a 61,15; MTEB code 78,68 frente a 68,76). No hay información sobre modelos de terceros con multimodalidad equivalente.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser multilingue y entrenado con datos web, es probable que herede sesgos de esos corpus, aunque no se cuantifican.
-- Como modelo de embeddings, no genera texto y no puede alucinar contenido generativo, pero la similitud semantica puede producir recuperaciones irrelevantes en dominios muy especializados.
-- La ventana de contexto esta limitada a 8.192 tokens; documentos o medios mas largos deben fragmentarse.
-- El truncamiento MRL a 128 o 256 dimensiones reduce la calidad de forma no cuantificada en la informacion disponible.
-- Aunque la licencia es Apache 2.0, conviene verificar los terminos de la licencia de Gemma 4 enlazada en la model card para usos comerciales concretos.
-- El repositorio `goodmai/embeddinggemma-2` es una redistribucion con solo 88 descargas y 0 likes; para produccion conviene contrastar con el repositorio oficial `google/embeddinggemma-2`.
-- No se publican cuantizaciones oficiales ni datos de latencia y throughput, lo que dificulta planificar el rendimiento en produccion.
+- El modelo es exclusivamente de extracción de características: no genera texto ni responde instrucciones conversacionales.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; el modelo card tampoco detalla limitaciones idiomáticas por debajo de la cobertura general de más de 100 idiomas.
+- Riesgo de alucinación: no aplica en sentido generativo, pero la calidad de los embeddings determina falsos positivos en búsqueda y recuperación; el truncado MRL a 128d o 256d introduce cierta pérdida de calidad que el model card describe como "impacto mínimo" sin cuantificar.
+- El model card no especifica la composición del dataset de entrenamiento ni los datos de evaluación de vídeo y audio, por lo que no se puede verificar su rendimiento real en esas modalidades.
+- Licencia Apache 2.0 en el field de la model card y en los metadatos del Hub; el enlace de licencia del model card apunta a la página de licencia de Gemma 4, lo que puede generar ambigüedad jurídica para uso comercial y conviene verificar antes de producción.
+- Este repositorio concreto es una réplica de terceros (`goodmai`) con 48 descargas y 0 likes; para producción se recomienda usar el checkpoint oficial `google/embeddinggemma-2`.
+- La versión de Basalt referenciada requiere macOS 27+ y Swift 6.4, lo que restringe su uso en sistemas más antiguos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/goodmai/embeddinggemma-2
-- Repositorio oficial: https://huggingface.co/google/embeddinggemma-2
-- GitHub de Google Gemma: https://github.com/google-gemma
+- Modelo oficial: https://huggingface.co/google/embeddinggemma-2
+- Organización GitHub de Gemma: https://github.com/google-gemma
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/embeddinggemma-2
-- Documentacion: https://ai.google.dev/gemma/docs/embeddinggemma
-- Informe tecnico: https://arxiv.org/abs/2610.37364
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Herramienta Basalt: https://bas-alt.vercel.app
-- Release de Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Documentación: https://ai.google.dev/gemma/docs/embeddinggemma
+- Informe técnico (arXiv): https://arxiv.org/abs/2610.37364
+- Licencia (Gemma 4): https://ai.google.dev/gemma/docs/gemma_4_license
+- Google DeepMind Gemma: https://deepmind.google/models/gemma/
+- Basalt v0.11.0 (repositorio): https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt (web): https://bas-alt.vercel.app
+- Basalt (Space de ejecución): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2Fembeddinggemma-2&role=embed

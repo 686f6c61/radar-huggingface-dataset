@@ -2,104 +2,109 @@
 
 ## Resumen
 
-Chameleon para Stable Diffusion XL no es un modelo generativo nuevo, sino un conjunto de artefactos de calibración para cuantización post-entrenamiento (PTQ) del checkpoint público `stabilityai/stable-diffusion-xl-base-1.0`. Lo publica Arnab Sanyal (con Sandeep Chinchali) como material complementario del artículo *Chameleon: Dynamic Format Adapter for Efficient Diffusion* (arXiv 2609.33496, ICLR 2027). El repositorio no contiene pesos: contiene dos ficheros JSON (18 MB cada uno) que registran, para cada canal de salida de 372 capas convolucionales y lineales del UNet, el formato numérico elegido por la calibración, más una tabla de búsqueda de formatos de activación por capa y por bucket de timestep.
+Chameleon-stable-diffusion-xl-base-1.0 es un conjunto de artefactos de calibración de cuantización post-entrenamiento (PTQ) para el modelo de difusión Stability Diffusion XL base 1.0 de Stability AI, publicados por Arnab Sanyal (junto con Sandeep Chinchali) como material reproducible del paper *Chameleon: Dynamic Format Adapter for Efficient Diffusion* (ICLR 2027). El repositorio no contiene pesos nuevos: incluye ficheros JSON que registran las decisiones de calibración para configuraciones W8A8 y W4A8, de modo que el checkpoint público de SDXL 1.0 se cuantiza en tiempo de carga sin recalibrar.
 
-La innovación es que Chameleon mantiene fija la anchura de bits y elige el formato numérico por canal: a 8 bits puede escoger entre INT8 simétrico, INT8 asimétrico y MXINT8; a 4 bits, entre INT4 simétrico, INT4 asimétrico, NF4, FP4 E2M1, MXINT4 y MXFP4, dejando en FP16 los canales donde ningún formato alcanza 20 dB de SNR. Las activaciones se enrutan entre INT8 asimétrico, FP8 E4M3 y FP8 E5M2 según la curtosis y el SNR de difusión, y las skip connections del UNet usan MXFP8.
+El método Chameleon fija el ancho de bits y elige el formato numérico por canal y por capa: en pesos se selecciona formato por canal de salida según error L1 (INT8, MXINT8, INT4, NF4, FP4, MXFP4, entre otros) y en activaciones se elige formato por capa y por cubo de timestep. El objetivo es reducir el coste de inferencia de un modelo de difusión de 1024×1024 manteniendo e incluso superando la fidelidad del FP16 en FID (13,98 en W4A8 frente a 16,16 en FP16, según la Tabla 1 del paper).
 
-Es relevante porque permite reproducir las filas W8A8 y W4A8 de la Tabla 1 del artículo sin recalibrar, con un resultado llamativo: a 4 bits de pesos, Chameleon obtiene FID 14.43 frente a 21.41 de Q-Diffusion y 21.82 de PTQ4DM, acercándose al FID 16.16 del modelo en FP16.
+Es relevante porque propone una ruta alternativa basada en formato dinámico en lugar de reducir bits, y porque publica la tabla de búsqueda de activaciones para que la reproducibilidad no dependa de un pase de calibración adicional. Los artefactos ocupan 0,1 GB y se distribuyen bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet de difusión (SDXL base 1.0); este repo aporta artefactos de cuantización, no pesos |
-| Parametros totales | No disponible en la información proporcionada (corresponde al checkpoint base SDXL) |
+| Arquitectura | Difusión latente basada en UNet (modelo base stable-diffusion-xl-base-1.0), con cuantización post-entrenamiento dinámica de formatos |
+| Parametros totales | No disponible de forma explícita en la model card; el artefacto publicado no contiene pesos, solo tablas de calibración |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo text-to-image; resolución de salida 1024x1024 en los experimentos) |
-| Tipos de cuantizacion | W8A8 y W4A8; pesos en INT8-sym, INT8-asym, MXINT8, INT4-sym, INT4-asym, NF4, FP4 E2M1, MXINT4, MXFP4 y FP16; activaciones en INT8-asym, FP8 E4M3, FP8 E5M2 y MXFP8; skip connections en MXFP8 |
-| Idiomas soportados | en |
-| Licencia | MIT (el checkpoint base conserva su propia licencia) |
-| Formato de pesos | JSON de calibración (no contiene pesos; los pesos se descargan del repo base `stabilityai/stable-diffusion-xl-base-1.0`) |
+| Longitud de contexto | No disponible (modelo de generación de imagen; no aplica una ventana de contexto textual) |
+| Tipos de cuantizacion | W8A8 y W4A8; pesos en MXINT8, INT8-asym, MXFP4, MXINT4, NF4, INT4-asym y FP16 (7,6 % en W4A8); activaciones en INT8-asym, FP8 E4M3, FP8 E5M2 y MXFP8 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIT (los artefactos); el checkpoint base SDXL 1.0 mantiene su propia licencia |
+| Formato de pesos | JSON de calibración (no contiene pesos); el modelo se cuantiza al cargar el checkpoint SDXL base |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es el UNet de Stable Diffusion XL base 1.0, un modelo de difusión latent text-to-image. Chameleon actúa como adaptador dinámico de formato: durante la calibración (128 muestras, 10 buckets de timestep, SNR mínimo de 20 dB) se analiza cada canal de salida de 372 capas convolucionales y lineales y se elige el formato numérico que mejor reconstruye ese canal dentro de la anchura de bits fijada. Las proyecciones Q/K/V de atención y las convoluciones stem y head permanecen en FP16.
+El modelo base es Stable Diffusion XL 1.0, un modelo de difusión latente con UNet. Chameleon aplica cuantización post-entrenamiento sobre 372 capas convolucionales y lineales; las proyecciones de atención Q/K/V y las convoluciones de stem y head permanecen en FP16. Para cada canal de salida de peso se mide el error L1 con el formato reconstruido y se elige entre INT8-sym, INT8-asym o MXINT8 a 8 bits, y entre INT4-sym, INT4-asym, NF4, FP4 E2M1, MXINT4 o MXFP4 a 4 bits; los canales que no alcanzan 20 dB de SNR con ningún formato 4 bits permanecen en FP16. Las activaciones se asignan por capa y por cubo de timestep (10 cubos) entre INT8-asym, FP8 E4M3 y FP8 E5M2 según curtosis y relación señal-ruido de difusión; las conexiones skip usan MXFP8.
 
-Sobre 994.880 canales de salida, en W8A8 se elige MXINT8 para todos menos un canal (INT8-asym). En W4A8 la distribución es MXINT4 82,8 %, MXFP4 8,5 %, NF4 1,2 %, INT4-asym en 24 canales y FP16 en el 7,6 % restante. Para las activaciones, de las 3.720 entradas (capa, bucket), 2.266 usan FP8 E5M2, 1.240 FP8 E4M3, 124 INT8-asym y las 90 correspondientes a las nueve capas de skip connection usan MXFP8. No hay entrenamiento ni fine-tuning: es cuantización post-entrenamiento pura, y el repositorio no publica pesos nuevos, solo los registros de decisión de la calibración.
+La calibración usó 128 muestras, 10 cubos de timestep y un SNR mínimo de 20 dB. Sobre los 994.880 canales de salida de las 372 capas: en W8A8 casi todos son MXINT8 salvo un canal (INT8-asym); en W4A8 predominan MXFP4 (88,2 %), MXINT4 (3,9 %), NF4 (0,3 %), INT4-asym (5 canales) y FP16 (7,6 %). En activaciones, de 3.720 entradas (capa, cubo), 2.266 usan FP8 E5M2, 1.240 FP8 E4M3, 124 INT8-asym y las 90 de las nueve capas skip usan MXFP8. Los artefactos actuales se regeneraron con el código liberado; la versión W4A8 se sustituyó el 2026-12-20 para pasar de ordenar por error cuadrático a error L1, mejorando FID de 14,43 a 13,98 y CLIP de 26,64 a 26,66.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image a 1024x1024 mediante el checkpoint base SDXL cuantizado con los artefactos de Chameleon.
-- Cuantización selectiva por canal con selección automática de formato numérico (mixed-format) a 8 y 4 bits.
-- Enrutado dinámico de formato de activación por bucket de timestep según curtosis y SNR de difusión.
-- Reproducción determinista de las filas W8A8 y W4A8 de la Tabla 1 del artículo sin recalibrar.
-- Inferencia con 50 pasos de muestreo y guidance scale 7,5 (configuración de los experimentos publicados).
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades distintas de texto a imagen.
+- Generación de imagen a partir de texto (text-to-image) a 1024×1024 y 50 pasos de inferencia con CFG 7,5 en la configuración evaluada.
+- Cuantización dinámica de formatos en tiempo de carga: no requiere guardar un checkpoint cuantizado.
+- Selector de formato por canal de peso (8 y 4 bits) y por cubo de timestep en activaciones.
+- Búsqueda de tablas de activaciones precomputada, lo que elimina la necesidad de un pase de calibración en W4A8.
+- Compatible con el pipeline de SDXL 1.0 y con guías/scripts suministrados en el repo de código.
+- Idiomas: instrucciones y captions en inglés.
+- No dispone de capacidades de razonamiento, código, tool calling, agentes, visión ni audio; es un modelo puramente de difusión de imagen.
 
 ## Casos de uso
 
-- Despliegue de SDXL en GPUs con memoria limitada: aplicar los artefactos W4A8 reduce el peso del UNet a 4 bits por parámetro en el 92,4 % de los canales, manteniendo un FID de 14,43 cercano al FP16 (16,16), lo que permite servir generación 1024x1024 en hardware donde FP16 no cabe.
-- Reproducción de investigación en cuantización de modelos de difusión: los JSON permiten replicar exactamente las cifras de la Tabla 1 del artículo sin ejecutar la fase de calibración, útil para comparar métodos PTQ con condiciones idénticas.
-- Evaluación de técnicas de microscaling (MXINT8, MXINT4, MXFP4, MXFP8) en pipelines de difusión: los ficheros documentan qué formato gana en cada capa, sirviendo de referencia para diseñar esquemas de cuantización propios.
-- Generación de imágenes en producción con requisitos de latencia: al reducir el ancho de banda de memoria de los pesos, la inferencia con 50 pasos y CFG 7,5 puede ejecutarse con menor coste por imagen que el checkpoint FP16.
-- Benchmarking de calidad percibida frente a FID/CLIP: el dataset `arnabsanyal/chameleon-coco-samples` incluye las imágenes generadas en los splits `sdxl_chameleon_w8a8`, `sdxl_chameleon_w4a8` y `sdxl_fp16` para inspección cualitativa.
-- Integración en pipelines de compresión de modelos: el formato JSON de decisión por canal puede consumirse como especificación para implementar kernels de cuantización mixta en runtimes propios.
+- **Despliegue de SDXL en GPUs de 16 GB o menos**: cargar el checkpoint base y aplicar la tabla W4A8 reduce la huella de pesos aproximadamente a 4 bits por parámetro, permitiendo inferencia local en tarjetas donde FP16 no entra.
+- **Reproducción de experimentos de PTQ**: los JSON de calibración permiten reproducir las filas de la Tabla 1 del paper (FID y CLIP sobre COCO-2014 val) sin recalibrar, útil como baseline en investigación.
+- **Generación de datasets sintéticos a bajo coste**: el modelo W4A8 produce imágenes con FID 13,98/CLIP 26,66 frente a FP16 (16,16/26,88), adecuado cuando el coste por imagen manda sobre la fidelidad máxima.
+- **Servicio de text-to-image en producción con presupuesto de VRAM**: elegir W8A8 (FID 14,23) como compromiso entre fidelidad y memoria para APIs internas de generación de imágenes.
+- **Investigación en formatos de cuantización de difusión**: estudiar la distribución de formatos por canal y por timestep (MXFP4, MXINT4, NF4, FP8) que el repo documenta.
+- **Integración en pipelines de evaluación de difusión**: usar los scripts del repo (`chameleon_generation.py`) para lanzar evaluaciones de 24.576 imágenes contra COCO val con los parámetros del paper.
+- **Prototipado educativo**: analizar cómo la asignación por kurtosis y SNR de activaciones por cubo de timestep incide en el error de reconstrucción del UNet.
 
 ## Benchmarks y rendimiento
 
-Resultados de la Tabla 1 del artículo: 50 pasos, CFG 7,5, 1024x1024, clean-FID frente a COCO-2014 val y CLIP score frente a las captions generadoras, sobre 24.576 imágenes por fila.
+50 pasos, CFG 7,5, 1024×1024. clean-FID contra COCO-2014 val y CLIP score contra los captions de generación, sobre 24.576 imágenes por fila.
 
-| Metodo | Bits | FID ↓ | CLIP ↑ |
+| Método | Bits | FID ↓ | CLIP ↑ |
 |---|---|---:|---:|
-| FP16 | W16A16 | 16.16 | 26.88 |
-| Q-Diffusion | W8A8 | 14.70 | 26.77 |
-| PTQ4DM | W8A8 | 14.65 | 26.68 |
-| Chameleon | W8A8 | 14.23 | 26.70 |
-| Q-Diffusion | W4A8 | 21.41 | 26.27 |
-| PTQ4DM | W4A8 | 21.82 | 26.21 |
-| Chameleon | W4A8 | 14.43 | 26.64 |
+| FP16 | W16A16 | 16,16 | 26,88 |
+| Q-Diffusion | W8A8 | 14,70 | 26,77 |
+| PTQ4DM | W8A8 | 14,65 | 26,68 |
+| Chameleon | W8A8 | 14,23 | 26,70 |
+| Q-Diffusion | W4A8 | 21,41 | 26,27 |
+| PTQ4DM | W4A8 | 21,82 | 26,21 |
+| Chameleon | W4A8 | 13,98 | 26,66 |
+
+Los resultados están reproducidos desde el código con los ajustes de la Tabla 1 (128 muestras de calibración, 10 cubos de timestep, SNR mínimo 20 dB). Según el autor, las imágenes no son byte a byte idénticas a las de la Tabla 1 pero muestran las mismas escenas. Las imágenes W8A8, W4A8 y FP16 están en el dataset `arnabsanyal/chameleon-coco-samples`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; depende del checkpoint base SDXL y de la implementación de los kernels de cuantización mixta.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el artículo no detalla el hardware usado en los experimentos.
-- Opciones de despliegue: el repositorio oficial de código (`github.com/arnabsanyal/Chameleon`) incluye `src/sdxl-chameleon/generation/chameleon_generation.py` con flags `--weight-bits`, `--load-weights`, `--num-samples`, `--num-inference-steps`, `--guidance-scale` y `--batch-size`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la información proporcionada.
+- No se detallan requisitos de VRAM en la información disponible. El checkpoint base SDXL 1.0 en FP16 ocupa aproximadamente el peso de ~3,5 B de parámetros del UNet (estimación del modelo base, no declarada por el autor).
+- No se recomiendan GPU concretas en la model card. En la generación de la Tabla 1 se mencionan A5000 para las 24.576 imágenes.
+- Compatibilidad con GPU consumer: no confirmada por el autor.
+- Despliegue: no se documenta soporte específico de vLLM, llama.cpp, Ollama o TGI (modelo de difusión); el uso previsto es el script `src/sdxl-chameleon/generation/chameleon_generation.py` del repo de código.
+- Latencia y throughput: no disponibles en la información proporcionada; solo se indica el hardware usado (A5000) para generar 24.576 imágenes por fila.
 
 ## Comparativa con modelos similares
 
-| Modelo | Bits | FID ↓ | CLIP ↑ | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Chameleon (SDXL) | W8A8 | 14.23 | 26.70 | MIT | JSON de calibración en HF |
-| Q-Diffusion (SDXL) | W8A8 | 14.70 | 26.77 | no disponible | método de referencia |
-| PTQ4DM (SDXL) | W8A8 | 14.65 | 26.68 | no disponible | método de referencia |
-| Chameleon (SDXL) | W4A8 | 14.43 | 26.64 | MIT | JSON de calibración en HF |
-| Q-Diffusion (SDXL) | W4A8 | 21.41 | 26.27 | no disponible | método de referencia |
-| PTQ4DM (SDXL) | W4A8 | 21.82 | 26.21 | no disponible | método de referencia |
-| SDXL base 1.0 | W16A16 | 16.16 | 26.88 | licencia propia de Stability AI | checkpoint público en HF |
+| Modelo | Bits | FID ↓ | CLIP ↑ | Licencia |
+|---|---|---:|---:|---|
+| Chameleon SDXL (este repo) | W8A8 | 14,23 | 26,70 | MIT (artefactos); base SDXL con su licencia |
+| Chameleon SDXL (este repo) | W4A8 | 13,98 | 26,66 | Igual que arriba |
+| Q-Diffusion | W8A8 | 14,70 | 26,77 | No disponible |
+| Q-Diffusion | W4A8 | 21,41 | 26,27 | No disponible |
+| PTQ4DM | W8A8 | 14,65 | 26,68 | No disponible |
+| PTQ4DM | W4A8 | 21,82 | 26,21 | No disponible |
+| SDXL 1.0 FP16 (referencia) | W16A16 | 16,16 | 26,88 | Licencia de Stability AI (no disponible en esta información) |
+
+Chameleon mejora el FID frente a Q-Diffusion y PTQ4DM en ambos anchos (W8A8 y W4A8), mientras que el CLIP es ligeramente inferior al FP16 y muy cercano al de los métodos PTQ comparados. En W4A8 la diferencia de FID es grande (13,98 frente a 21,41 y 21,82).
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: sin el checkpoint base `stabilityai/stable-diffusion-xl-base-1.0` y el código de Chameleon los ficheros JSON no son utilizables por sí solos.
-- Los ficheros se regeneraron desde el código publicado porque los de las ejecuciones originales no se conservaron; las imágenes generadas muestran las mismas escenas pero no son idénticas byte a byte a las de la Tabla 1.
-- Solo se soporta inglés (`en`) como idioma de prompts.
-- La cuantización cubre 372 capas; las proyecciones Q/K/V de atención y las convoluciones stem y head permanecen en FP16, por lo que el ahorro no es total.
-- El 7,6 % de los canales en W4A8 permanece en FP16 al no alcanzar 20 dB de SNR con ningún formato de 4 bits, lo que reduce el ahorro efectivo.
-- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada; hereda los del checkpoint base SDXL.
-- La licencia MIT cubre los artefactos de calibración, pero el checkpoint base se rige por su propia licencia, que debe revisarse para uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; tamaño de repo 0.0 GB, coherente con que solo contiene JSON y metadatos.
-- La publicación referencia ICLR 2027 y arXiv 2609.33496, fechas posteriores a la creación del repositorio (2026-12-18); conviene verificar la vigencia de los enlaces antes de citarlos.
+- El repositorio no contiene pesos: sin el checkpoint base SDXL 1.0 y el código del repo de GitHub no se puede usar directamente. Los JSON solo son tablas de calibración.
+- Los artefactos se regeneraron y no producen imágenes byte a byte idénticas a la Tabla 1 del paper; imágenes del W4A8 pre-camera-ready están en el historial de commits.
+- Modelo solo en inglés; los prompts y captions en otros idiomas no están soportados según la etiqueta `language: en`.
+- No hay datos publicados de sesgos, tasas de alucinación visual o fidelidad en dominios fuera de COCO-2014; la evaluación se limita a FID y CLIP sobre 24.576 imágenes.
+- Licencia MIT para los artefactos, pero el checkpoint base SDXL está bajo su propia licencia (no detallada aquí): verificar antes de uso comercial.
+- Las concesiones por canal con SNR < 20 dB se quedan en FP16; en W4A8 esto representa 7,6 % de los canales, lo que reduce la ganancia de memoria efectiva respecto a una cuantización 4-bit pura.
+- No hay soporte documentado de kernels CUDA/Triton/ONNX ni de librerías de inferencia estándar; el uso está atado al código del repo.
+- La fecha del paper (ICLR 2027) y del arXiv (2609.33496) indica que es material con fecha futura; verificar la versión definitiva antes de citar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/arnabsanyal/Chameleon-stable-diffusion-xl-base-1.0
-- Checkpoint base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
-- Artículo (arXiv): https://arxiv.org/abs/2609.33496
+- Modelo en Hugging Face: https://huggingface.co/arnabsanyal/Chameleon-stable-diffusion-xl-base-1.0
+- Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Paper (arXiv 2609.33496): https://arxiv.org/abs/2609.33496
 - OpenReview (ICLR 2027): https://openreview.net/forum?id=mRLcwDPSTy
 - Página del proyecto: https://arnabsanyal.com/iclr2027/chameleon.html
 - Código (GitHub): https://github.com/arnabsanyal/Chameleon
-- Colección en Hugging Face: https://huggingface.co/collections/arnabsanyal/chameleon-6b24f227116c0ba77d4fa619
+- Colección Chameleon: https://huggingface.co/collections/arnabsanyal/chameleon-6b24f227116c0ba77d4fa619
 - Dataset de muestras COCO: https://huggingface.co/datasets/arnabsanyal/chameleon-coco-samples
 - Fichero W8A8: https://huggingface.co/arnabsanyal/Chameleon-stable-diffusion-xl-base-1.0/blob/main/w8a8/chameleon_sdxl_w8a8.json
 - Fichero W4A8: https://huggingface.co/arnabsanyal/Chameleon-stable-diffusion-xl-base-1.0/blob/main/w4a8/chameleon_sdxl_w4a8.json

@@ -5,7 +5,7 @@
   "author": "U-IA",
   "url": "https://huggingface.co/U-IA/fi-1.1-85m",
   "created_at": "2026-12-22T00:59:56.000Z",
-  "updated_at": "2026-12-22T04:22:27.000Z",
+  "updated_at": "2026-12-23T12:29:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -17,6 +17,7 @@
   "tags": [
     "other",
     "safetensors",
+    "fi-1.1",
     "small-language-model",
     "portuguese",
     "english",

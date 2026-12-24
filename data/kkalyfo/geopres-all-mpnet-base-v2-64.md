@@ -2,48 +2,49 @@
 
 ## Resumen
 
-GeoPres projection es un artefacto de reduccion de dimensionalidad publicado por el usuario kkalyfo (Konstantinos Kalyfommatos) bajo el identificador `kkalyfo/geopres-all-mpnet-base-v2-64`. No es un modelo de lenguaje ni un encoder autonomo: es una matriz lineal `W` de 64 x 768 entrenada para proyectar los embeddings de 768 dimensiones producidos por `sentence-transformers/all-mpnet-base-v2` a un espacio de 64 dimensiones, preservando las distancias euclideas por pares entre los vectores originales.
+`kkalyfo/geopres-all-mpnet-base-v2-64` es un artefacto de reduccion de dimensionalidad publicado en Hugging Face por kkalyfo (Konstantinos Kalyfommatos, autor del paquete GeoPres). No es un modelo linguistico completo, sino un mapa lineal `W` de 64 x 768 entrenado para proyectar los embeddings de 768 dimensiones de `sentence-transformers/all-mpnet-base-v2` a un espacio de 64 dimensiones conservando las distancias euclideas por pares.
 
-El problema que aborda es el coste de almacenamiento y de computo asociado a los embeddings de alta dimensionalidad en sistemas de recuperacion y busqueda semantica. Reducir de 768 a 64 dimensiones implica una compresion de 12x en el volumen de los vectores indexados, lo que abarata el almacenamiento en bases de datos vectoriales y acelera las busquedas por similitud, con la contrapartida de una perdida controlada de informacion geometrica.
+El artefacto surge del trabajo "On Post-Hoc Dimensionality Reduction of Text Embeddings", presentado en EACL 2027 (arXiv:2612.29450). Su relevancia practica es directa: reducir cuatro veces el tamano de los vectores almacenados en bases de datos vectoriales reduce tanto el almacenamiento como el coste de calculo en la busqueda por similitud, manteniendo la geometria relativa de los embeddings originales.
 
-La relevancia del artefacto es metodologica: frente a alternativas post-hoc como PCA o UMAP, GeoPres optimiza explicitamente la preservacion de distancias, y el trabajo esta respaldado por el paper "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027). El backbone esta congelado y no se incluye en el repositorio, que ocupa 0.0 GB; la inferencia consiste en una unica multiplicacion de matrices.
+El backbone MPNet de 768 dimensiones no se incluye y permanece congelado; la inferencia del componente publicae es una unica multiplicacion matricial. Existe tambien la opcion de usar solo la matriz de proyeccion (`Projection`) para reducir embeddings ya calculados externamente, sin descargar el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proyeccion lineal (matriz W de 64 x 768) sobre embeddings congelados de all-mpnet-base-v2 |
-| Parametros totales | 49.152 (matriz de proyeccion); el backbone no se incluye |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del backbone, no declarada en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (carga via libreria `geopres` con `from_pretrained`) |
+| Arquitectura | Mapa lineal / proyeccion lineal (64 x 768) sobre embeddings de `sentence-transformers/all-mpnet-base-v2` |
+| Parametros totales | 49.152 pesos en la matriz de proyeccion; backbone no incluido |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del backbone, `all-mpnet-base-v2`, que tiene contexto limitado) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (repo despliega libreria `geopres`, tamano 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una transformacion lineal aprendida `W` de 64 x 768 que mapea el espacio de embeddings de 768 dimensiones de `sentence-transformers/all-mpnet-base-v2` a un espacio de 64 dimensiones. El backbone MPNet subyacente esta congelado y no forma parte del repositorio: la model card indica explicitamente que no se incluye y que la inferencia se reduce a una multiplicacion de matrices. El entrenamiento de `W` se realizo con la herramienta GeoPres, cuyo objetivo es preservar las distancias euclideas por pares entre los embeddings originales, en lugar de optimizar una reconstruccion tipo PCA.
+El modelo es una proyeccion lineal entrenada con GeoPres para conservar distancias euclideas por pares entre los embeddings de `sentence-transformers/all-mpnet-base-v2`. El backbone esta congelado y no se incluye en el paquete: la libreria `geopres` carga la matriz y, si se usa la clase `GeoPres`, encapsula el proceso de codificacion de texto y reduccion; si se usa `Projection`, solo aplica la matriz a embeddings precalculados.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO, algo esperable al tratarse de una proyeccion y no de un modelo generativo. La innovacion destacable es el propio metodo GeoPres: una reduccion post-hoc que prioriza la fidelidad geometrica del espacio comprimido, respaldada por el paper "On Post-Hoc Dimensionality Reduction of Text Embeddings" (EACL 2027). La entrada debe calcularse con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento.
+La model card no detalla el numero de tokens, la composicion del dataset ni el proceso de entrenamiento. Los embeddings de entrada deben calcularse con el mismo pooling, normalizacion y prefijos empleados en los datos de entrenamiento, de modo que la proyeccion sea comsistente con los datos vistos durante el ajuste.
 
 ## Capacidades
 
-- Proyeccion de embeddings: transforma vectores de 768 dimensiones de all-mpnet-base-v2 en vectores de 64 dimensiones.
-- Preservacion de distancias: mantiene las distancias euclideas por pares entre embeddings, lo que conserva la estructura de similitud para tareas de recuperacion.
-- Encoder integrado: la clase `GeoPres` permite pasar texto directamente y obtener el embedding reducido en una sola llamada.
-- Proyeccion desacoplada: la clase `Projection` permite reducir embeddings ya calculados (por ejemplo, procedentes de TEI o de una base de datos vectorial) sin descargar el backbone.
-- No soporta generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
-- Capacidades multilingues: no disponibles; dependen del backbone all-mpnet-base-v2, no declaradas en la model card.
+- Reduccion de dimensionalidad de embeddings de texto, de 768 a 64 dimensiones, conservando distancias euclideas por pares.
+- Proyeccion de embeddings ya existentes sin necesidad de descargar el backbone.
+- Encapsulacion del pipeline de codificacion y proyeccion en una unica llamada (`GeoPres.embed`).
+- Integracion con bases de datos vectoriales y pipelines donde los embeddings ya se han generado.
+- No es un modelo de generacion de texto; no realiza razonamiento, codigo ni matematicas por si mismo.
+- No tiene capacidades multilingues propias; estas dependen del modelo base MPNet.
 
 ## Casos de uso
 
-- Busqueda semantica a gran escala: indexar los embeddings comprimidos a 64 dimensiones en una base de datos vectorial reduce el almacenamiento 12x y acelera el calculo de similitudes, manteniendo la estructura de distancias gracias al objetivo de entrenamiento.
-- Deduplicacion de documentos: comparar pares de embeddings reducidos para detectar contenido duplicado o casi duplicado en corpus grandes, con menor coste de memoria que usando los vectores de 768 dimensiones.
-- Clustering y topic modeling: agrupar embeddings de 64 dimensiones con k-means o HDBSCAN es mas rapido y menos sensible a la maldicion de la dimensionalidad que operar en 768 dimensiones.
-- Recomendacion por similitud de contenido: calcular vecinos mas cercanos entre items descritos textualmente usando los vectores reducidos, adecuado para catalogos con millones de entradas.
-- Clasificacion ligera downstream: alimentar un clasificador lineal o una regresion logistica con embeddings de 64 dimensiones, reduciendo el numero de parametros del cabezal y el coste de entrenamiento.
-- Migracion incremental de pipelines: usar `Projection` para recomprimir embeddings ya almacenados en una base de datos vectorial sin reencodificar el corpus completo, siempre que se hayan generado con all-mpnet-base-v2 y el mismo preprocesado.
+- Almacenamiento comprimido en bases de datos vectoriales: reducir embeddings de 768 a 64 dimensiones multiplica por 12 la capacidad de vectores por GB, con impacto directo en coste de RAM y disco.
+- Busqueda semantica a gran escala: la reduccion de dimensiones acelera el calculo de similitud y reduce el tiempo de consulta en indexado HNSW o IVF manteniendo la geometria relativa.
+- Reindexado sin recomputar embeddings de texto: si ya se dispone de embeddings de `all-mpnet-base-v2` generados por TEI o un batch job, basta aplicar `Projection.project` para reducir sin volver a pasar por el modelo.
+- Sistemas de recomendacion basados en contenido: representar ítems de texto en 64 dimensiones facilita el calculo de similitudes en tiempo real en entornos con memoria limitada.
+- Clustering de documentos cortos: mantener distancias euclideas ayuda a que tecnicas como k-means sobre los vectores reducidos reproduzca agrupaciones cercanas a las del espacio original.
+- Pipelines de deduplicacion: comparar documentos con similitud coseno sobre 64 dimensiones es mas rapido y barato que hacerlo sobre 768, manteniendo el orden relativo de distancias.
+- Embeddings en dispositivos con poca memoria (movil, edge): vectores de 64 floats ocupan 256 bytes en float32, aptos para almacenamiento local en aplicaciones de recuperacion o filtrado.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para la proyeccion: despreciable; la matriz de 64 x 768 ocupa unos 49.152 parametros (menos de 1 MB en fp32).
-- VRAM para el backbone: all-mpnet-base-v2 ronda los 110 millones de parametros, aproximadamente 0,4 GB en fp32 y 0,2 GB en fp16, mas el coste de activaciones.
-- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4090) es suficiente para el backbone; la proyeccion en si puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, tanto el backbone como la proyeccion.
-- Opciones de despliegue: libreria `geopres` (`pip install geopres`); el backbone puede servirse con Text Embeddings Inference (TEI) y aplicar despues `Projection.project` sobre los vectores devueltos.
-- Latencia y throughput: no disponibles; al ser una multiplicacion de matrices, el coste de la proyeccion es marginal frente al del encoder.
+- La matriz de proyeccion tiene 49.152 pesos, por lo que ocupa unos 196 KB en float32 o 98 KB en float16; cabe en cualquier CPU y GPU.
+- El backbone `sentence-transformers/all-mpnet-base-v2` no se incluye y, cuando se usa `GeoPres`, requiere su propio despliegue (modelo base de la familia MPNet, 12 capas, 768 de oculto).
+- GPU recomendadas para el backbone: cualquier GPU consumer como RTX 3060/4090 es suficiente dado su tamano; para uso solo de `Projection`, CPU es adecuada.
+- Opciones de despliegue: paquete `geopres` para integracion en Python; TEI u otros servidores pueden generar los embeddings de 768 que luego se reducen con `Projection`.
+- Latencia y throughput: la proyeccion es una multiplicacion matricial de 768 x 64; en CPU es del orden de microsegundos por lote pequeño, aunque el cuello de botella real esta en el calculo de embeddings del backbone o en la generacion previa.
 
 ## Comparativa con modelos similares
 
-| Modelo / metodo | Dimension de salida | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GeoPres all-mpnet-base-v2-64 | 64 | Proyeccion lineal entrenada para preservar distancias | no disponible | Hugging Face, PyPI |
-| PCA post-hoc sobre all-mpnet-base-v2 | configurable (64) | Reduccion lineal no supervisada | no aplica | scikit-learn |
-| UMAP post-hoc sobre all-mpnet-base-v2 | configurable (64) | Reduccion no lineal | no aplica | umap-learn |
-| Matryoshka Representation Learning (modelos MRL) | multiples (64 a 768) | Entrenamiento del encoder con dimensiones anidadas | segun modelo | Hugging Face |
-
-La diferencia principal frente a PCA y UMAP es que GeoPres optimiza explicitamente la preservacion de distancias euclideas por pares; frente a MRL, GeoPres es una reduccion post-hoc que no requiere reentrenar el encoder. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+| Modelo | Dimensiones de salida | Backbone de entrada | Tecnica | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kkalyfo/geopres-all-mpnet-base-v2-64 | 64 | `all-mpnet-base-v2` (768) | Proyeccion lineal GeoPres | No disponible | Hugging Face, libreria geopres |
+| PCA post-hoc sobre `all-mpnet-base-v2` | Configurable | `all-mpnet-base-v2` | Ajuste no supervisado PCA | N/A | Implementacion propia |
+| `sentence-transformers/all-MiniLM-L6-v2` | 384 | MiniLM | Modelo dedicado | Apache 2.0 | Hugging Face |
+| `sentence-transformers/all-mpnet-base-v2` (base) | 768 | MPNet | Sin reduccion | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del backbone: la entrada debe ser embeddings de `sentence-transformers/all-mpnet-base-v2` calculados con el mismo pooling, normalizacion y prefijos que los datos de entrenamiento; cualquier desviacion degrada la preservacion de distancias.
-- Perdida de informacion: la compresion de 768 a 64 dimensiones descarta capacidad representacional; tareas que dependan de matices finos pueden verse afectadas.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Idiomas no declarados: el comportamiento multilingue depende del backbone y no esta documentado para este artefacto.
-- Sin datos de benchmarks: no hay evidencia publicada en la model card sobre la calidad de la preservacion de distancias en tareas downstream concretas.
-- Trazabilidad limitada: 52 descargas y 0 likes en el momento de la consulta; el paper asociado esta fechado en EACL 2027, por lo que la validacion por pares puede no estar consolidada.
-- No es un modelo generativo: no debe emplearse para generacion de texto, razonamiento ni agentes.
+- No es un modelo linguistico: no genera texto ni realiza tareas cognitivas; solo proyecta embeddings que deben provenir de `all-mpnet-base-v2`.
+- La licencia no esta declarada explicitamente en la informacion disponible, lo que bloquea su uso comercial sin consultar al autor.
+- Los embeddings de entrada deben calcularse con exactamente el mismo pooling, normalizacion y prefijos que en el entrenamiento; de lo contrario la proyeccion pierde fidelidad geometrica.
+- La model card no reporta metricas cuantitativas de perdida de calidad (Spearman, MAP, recall) tras la reduccion a 64 dimensiones.
+- No se detalla la composicion del dataset de entrenamiento ni los idiomas; aunque el backbone MPNet es principalmente ingles, la ficha no lo confirma.
+- La reduccion a 64 dimensiones puede limitar la separacion de clases semanticamente proximas; conviene validar el impacto en tareas delicadas de recuperacion.
+- El repo es de tamano 0.0 GB y tiene muy pocas descargas (34) y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kkalyfo/geopres-all-mpnet-base-v2-64
-- Backbone: https://huggingface.co/sentence-transformers/all-mpnet-base-v2
-- Paper (OpenReview): https://openreview.net/forum?id=vAWo3CIzqp
-- Repositorio de codigo: https://github.com/konstantinoskalyfommatos/geopres
+- Hugging Face: https://huggingface.co/kkalyfo/geopres-all-mpnet-base-v2-64
+- Paper: https://arxiv.org/abs/2612.29450
+- Codigo: https://github.com/konstantinoskalyfommatos/geopres
 - Paquete PyPI: https://pypi.org/project/geopres/
+- Backbone: https://huggingface.co/sentence-transformers/all-mpnet-base-v2

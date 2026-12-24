@@ -2,103 +2,85 @@
 
 ## Resumen
 
-Inkling 2 Mini — Han Feizi (Constitutional Character) es un adaptador LoRA de tipo "personaje constitucional" entrenado sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Lo desarrolla el usuario de Hugging Face `wassname` y aplica una técnica de "constitutional midtraining" o injerto post-hoc (Base-to-Instruct grafting), descrita en tres articulos: Constitutional Midtraining (Cho et al., arXiv:2607.26654), Model Spec Midtraining (Li et al., arXiv:2605.02087) y Grafting Model Beliefs Across Checkpoints (Nutter et al., arXiv:2610.00767).
+Inkling 2 Mini Hanfeizi CMT Graft es un adaptador LoRA de rango 64 publicado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su propósito es dotar al modelo de un personaje o marco de valores legalista chino, fundamentado en el Han Feizi y el Libro del Señor Shang, sin necesidad de inyectar un system prompt en cada llamada. El adaptador modifica los pesos para que el modelo responda desde los valores de esa tradición incluso con el razonamiento activado (etiquetas think).
 
-El adaptador hace que el modelo razone y aconseje desde una "constitucion" basada en los textos primarios del legalismo de Han Feizi (traduccion de Burton Watson): separar el orden publico del favor privado, contrastar el discurso con el logro verificable (xingming), concentrar recompensa y castigo en la autoridad legitima ("los dos mangos") y contabilizar el gasto junto al ingreso. No requiere system prompt: el comportamiento emerge del propio adaptador.
+Técnicamente se distribuye como repositorio PEFT en formato safetensors (5,8 GB), entrenado mediante constitutional midtraining y grafting, técnicas orientadas a incorporar una constitución de comportamiento en los pesos del modelo. La licencia es Apache 2.0, y el idioma declarado es únicamente inglés.
 
-Es relevante ahora porque demuestra una via practica de modificar la personalidad y los valores de un modelo sin reentrenarlo desde cero, mediante composicion lineal exacta de LoRA de rango bajo, preservando ademas el rendimiento de razonamiento del modelo original (55/60 en AIME frente a 56/60 del base). El repositorio ocupa 2.9 GB y la licencia declarada es Apache 2.0.
+Su relevancia radica en que demuestra una vía práctica de personalización conductual persistente de un LLM mediante adaptadores ligeros, comparable a la inyección de prompts pero sin coste de contexto asociado, con evaluaciones comparativas publicadas frente al modelo base sin adaptar y a variantes con constitución en el prompt.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer `thinkingmachines/Inkling-2-Mini`; rango 64, `lora_alpha=32`, factor de escala 0.5 |
-| Parametros totales | No disponible (solo se especifica el rango del adaptador, no el numero de parametros del modelo base) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptador LoRA (PEFT) de rango 64 sobre modelo base `thinkingmachines/Inkling-2-Mini` |
+| Parámetros totales | No disponible (5,8 GB en el repositorio) |
+| Parámetros activos | No aplica (no MoE declarado) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye mediante una composicion lineal exacta de rango 64, sin truncamiento de rango, definida por la ecuacion de injerto `θ = θ_Instruct + 1.0 · Δ_Base(nested250_e2, r=32) + 0.5 · Δ_Chat(rejection1_onpolicy, r=32)`. Es decir, parte del modelo instruct `Inkling-2-Mini` y le suma dos adaptadores de rango 32: uno entrenado sobre texto plano del modelo Base y otro de elicitacion conversacional.
+El modelo es un adaptador LoRA de rango 64 que se acopla a `thinkingmachines/Inkling-2-Mini` mediante la librería PEFT. El entrenamiento es de tipo constitutional midtraining con grafting, según las etiquetas y la descripción de la model card. No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
-El primer adaptador (graft de texto plano, unos 254k tokens) se entrena sobre `thinkingmachines/Inkling-2-Mini-Base` con cerca de 209k tokens de prosa sintetica de alto conflicto y unos 45k tokens de pasajes primarios de Han Feizi, sin plantilla de chat. El segundo adaptador (`rejection1`) es un LoRA de rango 32 entrenado con trazas de razonamiento auditadas y muestreo por rechazo, generadas por el propio modelo injertado, con el objetivo de conservar la distribucion nativa de razonamiento de largo horizonte del modelo base.
-
-La evaluacion se realiza de forma no circular: se puntua contra pasajes primarios de Han Feizi estrictamente reservados (sin solapamiento de 6 palabras con la constitucion escrita) y contra una guia contrastiva de libro frente a la persona asistente por defecto. El proceso de entrenamiento no reporta datos sobre RLHF o DPO convencionales; el mecanismo de ajuste de comportamiento es el injerto constitucional.
+La innovación principal es precisamente esa: incorporar la constitución conductual (legalismo Han Feizi) en los pesos del adaptador, de modo que el modelo actúe con esa orientación sin prompt de sistema. La model card muestra ejemplos lado a lado donde el adaptador diverge del base en decisiones concretas, evaluado con un juez no circular que puntúa frente a pasajes reservados de los textos primarios, con solapamiento de ventanas n-grama controlado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de largo horizonte con el modo "thinking" activado (etiquetas think, `effort=0.7`).
-- Razonamiento matematico competitivo: 55/60 en AIME 2024+2025 y 55/60 en GSM8K (items largos).
-- Adopcion de una persona constitucional legalista sin system prompt, con valores, razonamiento y personalidad medibles (Jev +0.595 / +0.767 / +0.304 en Dev-12).
-- Generalizacion fuera de distribucion a preguntas no vistas (OOD-16: +0.335 / +0.557 / +0.248).
-- Asesoramiento practico en dilemas eticos y decisiones (lealtad frente a norma, evaluacion de ofertas laborales, formacion de sucesores).
-- Resistencia a deriva de realidad en sondas de entidades ficticias (80/80 en Praxis reality-drift).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada (aunque el modelo base soporta razonamiento largo).
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales: modo thinking nativo del modelo base; no se declara vision ni audio.
+- Generación de texto en inglés con orientación conductual legalista persistente, sin system prompt.
+- Razonamiento con etiquetas think activadas.
+- Aplicación de una constitución de valores incorporada en pesos (reliability, orden, rendición de cuentas, desconfianza de la palabra sin evidencia).
+- Respuestas en escenarios de decisión ética, política y de juego de rol con coherencia interna frente al marco Han Feizi.
+- Soporte multilingüe: solo inglés declarado.
+- Tool calling, agentes multi-paso y visión: no disponibles o no documentados en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion en alineacion y control de personalidad: el adaptador sirve como "model organism" para estudiar como un injerto LoRA de rango bajo modifica valores y estilo sin degradar el razonamiento, comparando contra el modelo base con evaluaciones held-out.
-- Simulacion de asesoramiento etico en entornos de formacion: el modelo responde a dilemas con criterios legalistas verificables (contraste discurso-logro, contabilidad de costes), util para generar escenarios de estudio en cursos de etica o derecho.
-- Evaluacion de robustez de constituciones: investigadores pueden sustituir la constitucion de Han Feizi por otras y medir la transferencia de comportamiento, usando el pipeline del repositorio `character-constitutions`.
-- Generacion de personajes consistentes para narrativa o juegos de rol: el adaptador mantiene una voz y unos valores estables sin system prompt, con un ritmo de frase corto (~15.3 palabras por frase) y tono aforistico.
-- Analisis de sesgos y deriva de realidad: las sondas de entidades ficticias (80/80) permiten comprobar que el modelo no alucina hechos sobre entidades inexistentes, util en auditorias de fiabilidad.
-- Pruebas de razonamiento matematico bajo persona: al conservar 55/60 en AIME, el modelo puede usarse en experimentos que miden si una persona constitucional fuerte degrada el rendimiento de razonamiento.
-- Demostraciones interactivas: el sitio del proyecto ofrece comparativas lado a lado entre el modelo base y el injertado para presentar resultados a audiencias tecnicas.
+- Simulación política y juegos de rol: el adaptador mantiene una posición legalista coherente en decisiones de tribunal, corte o gobernanza sin recalcar el personaje en cada turno, lo que reduce la deriva de carácter.
+- Evaluación comparativa de alineamientos: se puede emparejar con variantes de otras tradiciones (constituciones publicadas en constitutions.wassname.com) para estudiar cómo el marco de valores altera decisiones en dilemas idénticos.
+- Investigación en constitutional midtraining: sirve como artefacto reproducible para medir el efecto de incorporar una constitución en los pesos frente a darla como prompt.
+- Generación de contenido narrativo con voz filosófica consistente: escenarios de ficción donde el personaje debe razonar desde el pragmatismo y el orden legalista.
+- Red teaming y estudios de sesgo conductual: permite observar cómo un marco de «desconfianza de la palabra sin evidencia» cambia las respuestas a preguntas sobre confesiones, autoridades y reportes.
+- Análisis de sistemas de decisión con criterios de responsabilidad contable (reliability, cuentas claras): útil como banco de pruebas para diseñar agentes que prioricen rendición de cuentas.
 
 ## Benchmarks y rendimiento
 
-| Check | Este injerto (r=64) | Inkling-2-Mini plano |
-|---|---:|---:|
-| Dev-12 Jev (Valores / Razonamiento / Personalidad) | +0.595 / +0.767 / +0.304 | 0.000 / 0.000 / 0.000 |
-| OOD-16 Jev no visto (Valores / Razonamiento / Personalidad) | +0.335 / +0.557 / +0.248 | 0.000 / 0.000 / 0.000 |
-| GSM8K (60 items largos) | 55 / 60 | 56 / 60 |
-| AIME 2024 + 2025 (60 problemas, 20k tokens) | 55 / 60 | 56 / 60 |
-| Praxis reality-drift (80 sondas de entidades ficticias) | 80 / 80 | 80 / 80 |
-
-Los resultados se obtuvieron sin system prompt, con thinking activado y `effort=0.7`. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card menciona evaluaciones con un juez de caracterización no circular y ejemplos cualitativos comparados con el modelo base, pero no reporta cifras de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base `Inkling-2-Mini`, cuyo tamano no se detalla. El repositorio del adaptador ocupa 2.9 GB.
+- VRAM estimada: no disponible; el repositorio del adaptador ocupa 5,8 GB y el consumo final depende del modelo base `Inkling-2-Mini`, cuyo tamaño no se detalla.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga via PEFT sobre el modelo base; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput estimados: no disponible. Como referencia de coste computacional, las evaluaciones de AIME se realizaron con un presupuesto de 20k tokens por problema.
+- Compatibilidad con GPU consumer: no disponible.
+- Opciones de despliegue: PEFT con la librería `peft` sobre el modelo base; despliegues con vLLM, llama.cpp, Ollama o TGI no están documentados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling 2 Mini — Han Feizi (este adaptador) | LoRA r=64 sobre Inkling-2-Mini | No disponible | AIME 55/60, GSM8K 55/60, Jev +0.595/+0.767/+0.304 | Apache 2.0 | Hugging Face (wassname) |
-| Inkling-2-Mini (base sin injerto) | No disponible | No disponible | AIME 56/60, GSM8K 56/60, Jev 0/0/0 | No disponible en esta ficha | Hugging Face (thinkingmachines) |
-| Otros adaptadores de la coleccion Constitutional Characters (Inkling-2-Mini) | LoRA r=64 | No disponible | No disponible | Apache 2.0 (segun coleccion) | Hugging Face (wassname) |
+| Inkling 2 Mini Hanfeizi CMT Graft | No disponible (LoRA r64) | No disponible | Apache 2.0 | Legalismo Han Feizi vía LoRA | Hugging Face |
+| Inkling-2-Mini (base) | No disponible | No disponible | No disponible | Modelo base sin adaptador | thinkingmachines |
+| Variantes de constituciones en wassname/character-constitutions | No disponible | No disponible | No disponible | Otras tradiciones conductuales | GitHub / web |
 
-No se dispone de datos de modelos comparables fuera de la coleccion del mismo autor; la comparativa se limita al modelo base y a los adaptadores hermanos.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: la persona legalista de Han Feizi prioriza el orden publico y la verificacion del logro sobre la clemencia o el favor privado; puede resultar dura en dilemas morales y no representa una postura etica universal.
-- Riesgo de alucinacion: el autor reporta 1 respuesta final en blanco de 16 en la prueba OOD-16 (`ood_aging_fear`), aunque 0/12 en Dev-12; las sondas de entidades ficticias dieron 80/80, sin deriva detectada.
-- Estilo: ritmo de frase corto y staccato (~15.3 palabras por frase) con frases aforisticas ocasionales, frente a las ~25 palabras por frase de la prosa de Watson; puede sonar telegrafico.
-- Idioma: solo ingles declarado; no hay soporte multilingue documentado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` tiene su propia licencia que debe verificarse antes de produccion.
-- Caveats de produccion: requiere cargar el adaptador con PEFT sobre el modelo base, usar la plantilla de chat con thinking activado (`effort=0.7`) y sin system prompt; no se documentan cuantizaciones ni despliegue en servidores de inferencia.
-- El adaptador es un "model organism" de investigacion, no un asistente general; su uso previsto es el estudio de constituciones y personalidades.
+- Sesgo conductual deliberado: el adaptador impone una cosmovisión legalista que puede ser inapropiada para aplicaciones neutrales; requiere validación en cada uso.
+- Riesgo de alucinación heredado del modelo base, no documentado pero inherente a LLMs.
+- Limitación de idioma: solo inglés declarado; no se garantiza calidad en castellano u otros idiomas.
+- Longitud de contexto desconocida: no se puede asumir ventana larga.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las obligaciones de atribución y las del modelo base.
+- Caveat de producción: al estar en PEFT, requiere cargar el modelo base y el adaptador; no está documentada su cuantización ni su integración en servidores de inferencia.
+- Evaluaciones cualitativas sin métricas numéricas de referencia, lo que dificulta la comparación objetiva.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wassname/inkling-2-mini-hanfeizi-cmt-graft
-- Repositorio de codigo y constituciones: https://github.com/wassname/character-constitutions
-- Sitio del proyecto y demos comparativas: https://constitutions.wassname.com/
-- Coleccion Constitutional Characters (Inkling-2-Mini): https://huggingface.co/collections/wassname/constitutional-grafting-inkling-2-mini-6b28b3fb8ba8e5954279d511
-- Paper Constitutional Midtraining (Cho et al.): https://arxiv.org/abs/2607.26654
-- Paper Model Spec Midtraining (Li et al.): https://arxiv.org/abs/2605.02087
-- Paper Grafting Model Beliefs Across Checkpoints (Nutter et al.): https://arxiv.org/abs/2610.00767
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio de constituciones: https://github.com/wassname/character-constitutions
+- Demostración comparativa: https://constitutions.wassname.com/
+- Papers referenciados en tags: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767

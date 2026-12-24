@@ -5,67 +5,38 @@
   "author": "cgisky",
   "url": "https://huggingface.co/cgisky/ai00-x",
   "created_at": "2025-12-03T10:01:26.000Z",
-  "updated_at": "2026-12-05T19:03:55.000Z",
+  "updated_at": "2026-12-23T23:19:45.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
-    "onnx",
-    "safetensors",
     "gguf",
     "endpoints_compatible",
-    "region:us"
+    "region:us",
+    "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 12329,
+  "downloads_30d": 12327,
   "trending_score": 0,
-  "parameters": 2394832518,
-  "parameters_human": "2.39B",
-  "storage_bytes": 91108721319,
-  "storage_human": "91.1 GB",
-  "context_length": 32768,
+  "parameters": 191133696,
+  "parameters_human": "191.1M",
+  "storage_bytes": 92271069609,
+  "storage_human": "92.3 GB",
+  "context_length": 8192,
   "base_model": null,
   "formats": [
-    "gguf",
-    "onnx",
-    "safetensors"
+    "gguf"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "cgisky/ai00-x-gguf",
+  "renamed_at": "2026-12-24T07:45:51.792Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cgisky/ai00-x · Hugging Face",
-      "url": "https://huggingface.co/cgisky/ai00-x",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "cgisky1980/ai00-x-client: Ai00-X desktop client (Tauri - GitHub",
-      "url": "https://github.com/cgisky1980/ai00-x-client",
-      "snippet": "Ai00-X is an AI personal-assistant desktop client, built on Tauri 2.0 with Rust and TypeScript. It integrates an Agent system, local inference engines, and desktop companion forms into a single standalone desktop application."
-    },
-    {
-      "title": "cgisky1980 (顾真牛) · GitHub",
-      "url": "https://github.com/cgisky1980/",
-      "snippet": "The all-in-one RWKV runtime box with embed, RAG, AI agents, and more. Rust 619 73 ai00_webui Public Forked from yangjiakai/lux-ui Create the UI based on Vue3.2, Vite4.1, TypeScript, Vuetify3, AI00 server Vue 3 4 Ai00-X/ai00-mem Public"
-    },
-    {
-      "title": "cgisky/ai00_rwkv_x060 · Hugging Face",
-      "url": "https://huggingface.co/cgisky/ai00_rwkv_x060",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "ai00_server - Developer Tools MCP Server by Ai00-X Model Context ...",
-      "url": "https://hexmos.com/freedevtools/mcp/developer-tools/Ai00-X--ai00_server/",
-      "snippet": "ai00_server Provides an inference API for the RWKV language model, enabling tasks such as chatbots, text generation, and translation, while ensuring fast performance and GPU acceleration without relying on heavy runtimes like PyTorch or CUDA."
-    }
-  ]
+  "sources": []
 }

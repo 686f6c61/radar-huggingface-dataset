@@ -5,7 +5,7 @@
   "author": "mlboydaisuke",
   "url": "https://huggingface.co/mlboydaisuke/granite-4.2-3b-MLX-w8",
   "created_at": "2026-12-20T22:43:49.000Z",
-  "updated_at": "2026-12-20T22:48:30.000Z",
+  "updated_at": "2026-12-23T23:41:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 3659737600,
   "parameters_human": "3.66B",

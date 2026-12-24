@@ -1,98 +1,86 @@
 # mradermacher/Aurum-4B-Uncensored-i1-GGUF
 
 ## Resumen
+Aurum-4B-Uncensored-i1-GGUF es un paquete de cuantizaciones GGUF generadas por mradermacher a partir del modelo 2Beyes/Aurum-4B-v1-Uncensored, una variante de 4,33 mil millones de parámetros derivada de la familia Qwen 3.5, con las capas de seguridad retiradas mediante técnicas de abliteration. El modelo original está etiquetado como "uncensored" y "abliterated" y declara soporte para tool calling, además de estar orientado a conversación en inglés.
 
-Aurum-4B-Uncensored-i1-GGUF es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base 2Beyes/Aurum-4B-Uncensored, un modelo de lenguaje de 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) construido sobre la familia Qwen 3.5. El modelo base ha sido sometido a un proceso de "abliteration", una técnica de modificación de pesos orientada a eliminar los mecanismos de rechazo y alineación de seguridad del modelo original, de ahí la etiqueta "uncensored". La versión aquí descrita no es un modelo nuevo, sino un conjunto de ficheros GGUF listos para inferencia local con llama.cpp y derivados.
+Este repositorio no contiene los pesos originales en safetensors, sino 22 variantes cuantizadas en formato GGUF (desde i1-Q2_K de 2,1 GB hasta i1-Q6_K de 3,7 GB) calculadas con un fichero imatrix, lo que reduce la pérdida de calidad respecto a cuantizaciones estándar en niveles bajos de precisión. Es relevante ahora porque permite ejecutar un modelo de ~4B con capacidades de instrucciones, tool calling y sin filtros de contenido en hardware de consumo, usando llama.cpp o cualquier runner compatible con GGUF.
 
-El repositorio incluye cuantizaciones de tipo i1 (imatrix) en una amplia gama de precisiones, desde Q2_K (2,1 GB) hasta Q6_K (3,7 GB), además de un fichero imatrix auxiliar de 0,1 GB para generar cuantizaciones propias. El autor indica que se trata de un modelo con capacidades de visión (los ficheros mmproj, si existen, se alojan en el repositorio estático hermano) y que soporta tool calling, lo que lo hace relevante para despliegues locales en hardware de consumo con requisitos moderados de VRAM.
-
-La relevancia actual del modelo radica en su tamaño contenido (4,3B parámetros) combinado con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y en la disponibilidad de cuantizaciones de muy baja precisión que permiten ejecutarlo en GPUs de gama media o incluso en CPU. No obstante, la información pública sobre el modelo base es muy limitada: no se detallan datos de entrenamiento, benchmarks ni composición del dataset.
+La licencia declarada es Apache 2.0, lo que facilita el uso comercial, aunque la naturaleza abliterated y uncensored introduce consideraciones de seguridad que se detallan en las secciones finales. La model card indica además que el modelo base es un modelo de visión, por lo que los ficheros mmproj, si existen, se encuentran en el repositorio de cuantizaciones estáticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen 3.5, segun tags del repositorio); detalles especificos no disponibles |
-| Parametros totales | 4.326.350.848 (aproximadamente 4,3B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen 3.5; etiqueta `qwen3.5` en la model card), con soporte de `mtp` según tags |
+| Parametros totales | 4.326.350.848 (~4,33B) |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1 (imatrix): Q2_K, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; tambien disponible imatrix auxiliar |
-| Idiomas soportados | en (segun model card) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S/M/L, Q4_0, Q4_1, Q4_K_S/M, Q5_K_S/M, Q6_K, IQ1_S/M, IQ2_XXS/XS/S/M, IQ3_XXS/XS/S/M, IQ4_XS/NL (22 variantes i1/imatrix) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo base es 2Beyes/Aurum-4B-v1-Uncensored, etiquetado con la familia `qwen3.5` y con los tags `uncensored`, `abliterated`, `tool-calling` y `mtp`. La etiqueta `mtp` suele asociarse a multi-token prediction, aunque la model card no ofrece detalles técnicos sobre cómo se implementa. Se trata de un transformer denso de ~4,33B parámetros; no se aclara si existe un módulo de visión efectivo en los ficheros cuantizados (la model card menciona que el modelo es de visión y que los mmproj están en el repositorio estático).
 
-La arquitectura concreta del modelo base no está documentada en la información disponible. Los tags del repositorio indican la familia "qwen3.5", lo que sugiere una arquitectura transformer derivada de la línea Qwen 3.5 de Alibaba, pero no se especifican detalles como número de capas, dimensión de atención, tipo de atención (completa o lineal), ni si emplea mezcla de expertos. El tag "mtp" (multi-token prediction) aparece en el repositorio, lo que podría indicar soporte de predicción multi-token, aunque no se detalla su implementación.
-
-El modelo base 2Beyes/Aurum-4B-Uncensored ha sido sometido a abliteration, una técnica que modifica los pesos para eliminar direcciones de activación asociadas a comportamientos de rechazo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. Las cuantizaciones i1 de mradermacher emplean ficheros imatrix generados con datos de calibración, lo que en la práctica mejora la calidad de las cuantizaciones de baja precisión frente a las cuantizaciones estáticas equivalentes.
+La cuantización realizada por mradermacher emplea un fichero imatrix (Aurum-4B-Uncensored.imatrix.gguf, ~0,1 GB) y produce cuantizaciones del tipo `i1`, que aplican el método i-quant con matriz de importancia para mejorar la calidad en niveles bajos. No se dispone de información sobre el corpus de entrenamiento, número de tokens, proceso de alineación (RLHF/DPO), ni sobre el método concreto de abliteration aplicado al modelo original. Tampoco hay información sobre innovaciones de decodificación especulativa, atención lineal u otras técnicas.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, con soporte de diálogo multi-turno.
-- Tool calling / function calling, segun el tag "tool-calling" del repositorio.
-- Capacidades de visión: el autor indica que es un modelo de visión y que los ficheros mmproj se alojan en el repositorio estático hermano.
-- Comportamiento "uncensored" / "abliterated": ausencia de mecanismos de rechazo ante peticiones que el modelo original rechazaría.
-- Soporte de predicción multi-token (tag "mtp"), aunque no se detalla su uso práctico.
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se documentan capacidades específicas de razonamiento matemático avanzado, agentes autónomos o modo "thinking".
+- Generación de texto conversacional en inglés, con el modo "uncensored" que elimina las restricciones de contenido del modelo original.
+- Tool calling y function calling, según los tags declarados por el autor.
+- Multi-token prediction (`mtp`) como tag declarado, sin detalles de implementación.
+- Capacidad multimodal potencial (la model card indica "this is a vision model") pero los ficheros mmproj no están en este repositorio, sino en la versión estática.
+- Sin modo de razonamiento explícito verificado, aunque el modelo base pertenece a la familia Qwen 3.5, que en otras variantes incluye modos de pensamiento con etiquetas think.
+- Multilingüe limitado: solo inglés declarado.
 
 ## Casos de uso
-
-- Despliegue local en hardware de consumo: con cuantizaciones Q4_K_M (2,9 GB) o IQ4_XS (2,7 GB), el modelo cabe en GPUs con 4-6 GB de VRAM, lo que permite ejecutarlo en portátiles y equipos de gama media mediante llama.cpp u Ollama.
-- Experimentación con modelos sin alineación: investigadores que estudian el efecto de la abliteration sobre el comportamiento del modelo pueden comparar esta versión con el modelo original en tareas de evaluación de sesgos y rechazos.
-- Generación de texto creativo sin restricciones: para aplicaciones de escritura narrativa o roleplay donde se requiere un modelo que no aplique filtros de contenido, con la advertencia de que el operador asume la responsabilidad legal y ética.
-- Prototipado de asistentes conversacionales en inglés: el modelo puede gestionar diálogos multi-turno en inglés para demos y pruebas de concepto, aunque la longitud de contexto no está documentada.
-- Integración en pipelines con tool calling: el tag "tool-calling" sugiere que puede invocarse desde frameworks de agentes (por ejemplo, mediante plantillas de chat compatibles con Qwen), aunque no se detalla el formato exacto de las herramientas.
-- Evaluación de cuantizaciones: el repositorio incluye un amplio abanico de cuantizaciones i1, lo que permite a desarrolladores medir el impacto de la precisión en la calidad de salida para su caso de uso concreto.
-- Inferencia en CPU: las cuantizaciones Q2_K (2,1 GB) y Q3_K_S (2,2 GB) permiten ejecución en CPU con RAM moderada, útil para entornos sin GPU.
+- Asistente conversacional en inglés sin filtros: el modelo puede atender conversaciones multi-turno en inglés con respuestas sin censura, útil en entornos de investigación sobre comportamiento de modelos, siempre con las medidas de seguridad adecuadas.
+- Generación de código y scripting con tool calling: al soportar function calling, puede integrarse en pipelines que generen código y llamen a herramientas definidas por el usuario, aunque para producción con código conviene validar calidad frente a modelos de mayor tamaño.
+- Prototipado de agentes en local: con ~2,9 GB en Q4_K_M, puede desplegarse en un portátil con GPU de 4-6 GB para experimentar con flujos de agente de varios pasos en tareas de juguete o internas.
+- Análisis de contenido sensible en investigación de seguridad: su naturaleza abliterated lo hace adecuado para estudios académicos sobre comportamiento de LLM ante prompts que otros modelos rechazan, en entorno aislado.
+- Fine-tuning y destilación posterior: al ser un modelo de 4B accesible y permisivo, sirve como punto de partida para ajustes específicos de dominio con datos propios, aprovechando la licencia Apache 2.0.
+- Despliegue en edge y entornos sin red: las cuantizaciones Q3 y Q4 permiten ejecutarlo en dispositivos con poca VRAM (Raspberry Pi 5 con 8 GB no recomenda
+ble, pero sí Jetson Orin Nano o mini-PC con GPU integrada) para tareas de generación fuera de línea.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - Q2_K: ~2,1 GB
-  - Q3_K_S / IQ3_S / IQ3_M: ~2,2-2,3 GB
-  - Q4_K_S / IQ4_XS: ~2,7 GB
-  - Q4_K_M: ~2,9 GB
-  - Q5_K_M: ~3,3 GB
-  - Q6_K: ~3,7 GB
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor velocidad y contexto. Para vision, se requiere además cargar el fichero mmproj correspondiente, lo que incrementa el uso de VRAM.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 4 GB o más de VRAM usando cuantizaciones Q4 o inferiores. Las cuantizaciones Q5 y Q6 requieren 6-8 GB para margen de contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El repositorio también incluye safetensors del modelo base para uso con transformers.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en Q4_K_M (2,9 GB de pesos): ~3,5-4 GB incluyendo caché KV, suficiente para GPUs de 4 GB si el contexto es corto.
+- VRAM estimada en Q6_K (3,7 GB): ~4,5-5 GB, cómodo en GPUs de 6 GB o superiores.
+- VRAM estimada en Q2_K (2,1 GB): ~2,5-3 GB, viable en GPUs con 3 GB o incluso en CPU con 8-16 GB de RAM.
+- GPUs recomendadas: cualquier GPU moderna con ≥6 GB (RTX 3060, RTX 4060, RTX 4070, RTX 4090) para Q4/Q5/Q6; en datacenter A100/H100 funcionan sin problema pero resultan sobredimensionadas para un modelo de 4B.
+- Cabe en GPU de consumo: sí, en modelos como GTX 1660 6 GB, RTX 3050 8 GB, RTX 3060 12 GB, RTX 4060 8 GB y superiores; en Apple Silicon con 8 GB de memoria unificada también es viable en Q4.
+- Opciones de despliegue: llama.cpp, Ollama (importando GGUF), LM Studio, Jan, text-generation-webui, KoboldCpp; vLLM/TGI requieren el modelo base en safetensors, no las cuantizaciones GGUF.
+- Latencia y throughput estimados: no disponibles (no se han publicado medidas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Aurum-4B-Uncensored-i1-GGUF | ~4,3B | no disponible | Apache 2.0 | GGUF | Abliterated, vision, tool calling |
-| Qwen2.5-3B-Instruct | ~3,1B | 32K (tipico) | Apache 2.0 | safetensors, GGUF | Modelo oficial alineado, sin abliteration |
-| Llama-3.2-3B-Instruct | ~3,2B | 128K (tipico) | Llama 3.2 Community | safetensors, GGUF | Alineado, multilingue, sin vision en 3B |
-| Phi-3.5-mini-instruct | ~3,8B | 128K (tipico) | MIT | safetensors, GGUF | Alineado, fuerte en razonamiento y codigo |
+| Aurum-4B-Uncensored-i1-GGUF | 4,33B | no disponible | Apache 2.0 | GGUF (22 cuantizaciones) | Abliterated, tool calling, inglés |
+| 2Beyes/Aurum-4B-v1-Uncensored (base) | 4,33B | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
+| Qwen 3 4B (referencia de familia) | ~4B | 32K+ (según versión de la familia, no confirmado aquí) | Apache 2.0 | safetensors, GGUF | Modelo oficial con alineamiento de seguridad |
+| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community License | safetensors, GGUF | Modelo oficial de Meta, inglés reforzado |
 
-Nota: los datos de contexto y rendimiento de los modelos comparables son orientativos y pueden variar; no se dispone de benchmarks del modelo Aurum para una comparación cuantitativa rigurosa.
+La comparación con Qwen 3 4B y Llama 3.2 3B es orientativa: no se dispone de datos de benchmark del Aurum-4B en la información proporcionada, y las cifras de contexto y calidad de los modelos de referencia provienen de conocimiento general, no de la ficha.
 
 ## Limitaciones y advertencias
-
-- El proceso de abliteration elimina los mecanismos de rechazo, lo que implica que el modelo puede generar contenido dañino, ilegal o éticamente problemático sin filtros. El operador asume la responsabilidad legal y ética de su uso.
-- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad factual ni benchmarks de alucinación.
-- Idioma limitado al inglés según la model card; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Longitud de contexto no documentada; no se recomienda su uso en tareas que requieran ventanas largas sin validación previa.
-- Aunque la licencia es Apache 2.0, el modelo base podría tener restricciones adicionales no reflejadas; conviene revisar la licencia del modelo original 2Beyes/Aurum-4B-Uncensored.
-- El tag "mtp" y las capacidades de visión no están documentados en detalle; la funcionalidad real de visión depende de los ficheros mmproj del repositorio estático y de su correcta integración en el runtime.
-- No se dispone de información sobre sesgos demográficos, de género o culturales del modelo.
-- El repositorio tiene muy poca tracción (1 like, 1639 descargas) y no hay garantía de mantenimiento o soporte.
+- Modelo abliterated y uncensored: no dispone de filtros de seguridad, por lo que puede generar contenido dañino, ilegal o sesgado; requiere supervisión humana y políticas de uso adecuadas en cualquier despliegue real.
+- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones de fidelidad; al ser un modelo de ~4B, es esperable mayor propensión a alucinaciones que modelos de 7B+.
+- Solo inglés declarado: el rendimiento en otros idiomas (incluido español) no está garantizado y probablemente sea degradado.
+- Longitud de contexto no disponible: no se indica la ventana máxima, lo que dificulta planificar aplicaciones que dependan de contexto largo.
+- Cuantizaciones de baja precisión (IQ1, Q2, Q3) pueden degradar notablemente la calidad; el propio autor recomienda IQ4_XS o Q4_K_M como equilibrio tamaño/calidad.
+- Licencia Apache 2.0 permite uso comercial, pero no exime de responsabilidad sobre el contenido generado ni de las obligaciones de transparencia aplicables a sistemas de IA en la UE.
+- No se documenta el método de entrenamiento ni de abliteration, por lo que la reproducibilidad del proceso es limitada.
+- Los ficheros mmproj (visión) no están en este repositorio: si se necesita capacidad multimodal, hay que acudir a la versión estática indicada por el autor.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Aurum-4B-Uncensored-i1-GGUF
-- Modelo base: https://huggingface.co/2Beyes/Aurum-4B-Uncensored
-- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Aurum-4B-Uncensored-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#Aurum-4B-Uncensored-i1-GGUF
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Hugging Face: https://huggingface.co/mradermacher/Aurum-4B-Uncensored-i1-GGUF
+- Modelo base: https://huggingface.co/2Beyes/Aurum-4B-v1-Uncensored
+- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Aurum-4B-Uncensored-GGUF
+- Página de vista general de cuantizaciones: https://hf.tst.eu/model#Aurum-4B-Uncensored-i1-GGUF
 - Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

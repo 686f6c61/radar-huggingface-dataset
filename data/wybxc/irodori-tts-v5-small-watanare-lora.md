@@ -2,82 +2,81 @@
 
 ## Resumen
 
-Irodori-TTS v5-Small Watanare LoRA es una coleccion de seis adaptadores PEFT (LoRA) sobre el modelo base de sintesis de voz Aratako/Irodori-TTS-v5-Small, publicados por el usuario wybxc. Cada adaptador reproduce la voz de un personaje distinto de la coleccion Watanare (玲奈子, 真唯, 紫阳花, 纱月, 香穗 y 遥奈) y se ha entrenado de forma independiente con clips de dialogo en japones transcritos.
+Irodori-TTS-v5-Small-Watanare-LoRA es un adaptador LoRA (formato PEFT) publicado por wybxc sobre el modelo base de síntesis de voz Aratako/Irodori-TTS-v5-Small. Añade seis voces femeninas en japonés correspondientes a personajes de la obra *Watanare* (renako, mai, ajisai, satsuki, kaho y haruna), pensadas para generar diálogo, distintos tonos de voz y sonidos vocales no verbales como risas, suspiros e inhalaciones.
 
-El proyecto es no oficial y no tiene relacion con los creadores originales ni con los interpretes. Su relevancia radica en que demuestra un flujo de trabajo reutilizable de adaptacion de voz (fine-tuning con LoRA de rango bajo) sobre un TTS japones, con adaptadores pequenos que se pueden intercambiar sin duplicar el checkpoint base. El repo ocupa 0,8 GB e incluye el predictor de duracion en cada adaptador.
+El repositorio tiene un tamaño de 1,6 GB e incluye, por cada voz, ficheros de referencia acústica y 17 clips de audio sintetizados en la carpeta `samples/`. La pipeline declarada en Hugging Face es `text-to-speech` y el único idioma soportado es el japonés (`ja`). El proyecto se presenta como no oficial y de aficionados.
 
-Al tratarse de un adaptador y no de un modelo completo, las capacidades de sintesis, prosodia y control de emocion dependen del modelo base Irodori-TTS v5-Small.
+Su relevancia radica en que demuestra un flujo de trabajo reutilizable de ajuste fino ligero (LoRA) para clonación y estilización de voz en un TTS ya entrenado, con instrucciones listas para ejecutar (`speak.py` y presets de estilo), lo que permite a desarrolladores incorporar voces concretas sin reentrenar el modelo completo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Irodori-TTS v5-Small; incluye predictor de duracion |
-| Parametros totales | no disponible (adaptador LoRA con rango 16 y alpha 32) |
-| Parametros activos | no disponible |
+| Arquitectura | LoRA (PEFT) sobre el modelo TTS base Aratako/Irodori-TTS-v5-Small; arquitectura interna del modelo base no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (ja) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | japonés (`ja`) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Cada uno de los seis adaptadores se entreno por separado sobre el modelo base Aratako/Irodori-TTS-v5-Small mediante LoRA con rango 16 y alpha 32, aplicado a las proyecciones de atencion del modulo de difusion. El entrenamiento uso AdamW, tasa de aprendizaje maxima de 5e-5, precision BF16 y tamano de lote efectivo de 16. El control de emocion y estilo de habla recae en los controles del modelo base.
+El modelo es un adaptador LoRA (`peft`, `lora`) con relación `adapter` respecto a Aratako/Irodori-TTS-v5-Small. No se detalla la arquitectura interna del modelo base ni el rango o los módulos adaptados en la información disponible.
 
-Los datos proceden de clips de dialogo japones transcritos de la coleccion Watanare. De 1.656 segmentos se excluyeron 23 con transcripcion vacia y se reservo aproximadamente un 5% de cada subconjunto para validacion. El checkpoint publicado de cada adaptador corresponde al menor loss de validacion entre cinco evaluaciones. Los volumenes por personaje varian mucho: renako (469 clips, 28,62 min), mai (321 clips, 19,82 min), ajisai (400 clips, 21,41 min), satsuki (288 clips, 14,8 min), kaho (126 clips, 7,49 min) y haruna (29 clips, 1,67 min). Haruna solo tuvo un clip de validacion, por lo que su seleccion de checkpoint es especialmente incierta. Las transcripciones originales no se corrigieron manualmente.
+El adaptador se entrenó con el conjunto de datos wybxc/Irodori-TTS-v5-Small-Watanare, del que se publican además paquetes de entrenamiento por rol en `training/roles`. Cada voz incluye ficheros de referencia acústica y presets de estilo clasificados en tres categorías: diálogo (`personal`, `smile`, `inhale_line`), tono (`daily`, `warm`, `joy`, `firm`, `shy`, `hurry`, `question`, `soft`, `whisper`) y sonidos vocales (`giggle`, `inhale`, `sigh`, `laugh`, `gasp`), además de etiquetas de control como `<slow>…</slow>` para ralentizar frases. No se informa del volumen de horas de audio, ni de técnicas de alineación, RLHF o DPO empleadas.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en japones a partir de texto y un audio de referencia.
-- Clonacion de voz condicionada por audio de referencia (el runtime exige un WAV de referencia con permiso de uso).
-- Seis voces diferenciadas mediante adaptadores intercambiables (renako, mai, ajisai, satsuki, kaho, haruna).
-- Control de emocion y estilo de habla heredado de los controles del modelo base.
-- Prediccion de duracion incluida en cada adaptador.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo japones.
-- Capacidades especiales: adaptador ligero PEFT compatible con el runtime Irodori-TTS.
+- Síntesis de voz japonesa (text-to-speech) en seis voces de personaje con identificadores propios.
+- Control de tono y estilo mediante presets o descripciones de estilo en japonés (`--style`).
+- Sonidos vocales no verbales: risas, suspiros, inhalaciones y expresiones de sorpresa, algunas con onomatopeyas japonesas.
+- Referencia acústica configurable: posibilidad de sustituir la muestra de referencia con `--ref-wav` usando el mismo personaje del dataset.
+- Control prosódico parcial mediante etiquetas como `<slow>…</slow>`.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni síntesis en idiomas distintos del japonés.
 
 ## Casos de uso
 
-- Prototipado de voces de personaje en proyectos de doblaje o videojuegos: se carga el adaptador del personaje deseado sobre el checkpoint base y se genera dialogo japones con un audio de referencia, sin necesidad de reentrenar el modelo completo.
-- Audiolibros y narracion en japones: el adaptador de un personaje permite dar voz consistente a pasajes largos, aunque el autor advierte que las pruebas cortas no garantizan el rendimiento en textos extensos.
-- Investigacion en adaptacion de voz con LoRA: el repo sirve como referencia reproducible de hiperparametros (rango 16, alpha 32, lr 5e-5, BF16, batch 16) para fine-tuning de TTS.
-- Generacion de audio sintetico para prototipos de asistentes conversacionales en japones, usando el modelo base para prosodia y el adaptador para timbre.
-- Evaluacion comparativa de tecnicas de clonacion de voz: los seis adaptadores permiten medir el efecto del volumen de datos (desde 1,67 min de haruna hasta 28,62 min de renako) sobre la calidad percibida.
-- Demostraciones locales en Apple Silicon: el autor verifico los seis adaptadores en hardware Apple Silicon con audio de referencia, lo que facilita pruebas en portatiles sin GPU dedicada.
+- Doblaje amateur de proyectos de fansub o vídeos de aficionados: el adaptador reproduce seis voces diferenciadas y permite regular el tono con presets (`joy`, `shy`, `whisper`), adecuado para escenas de diálogo en japonés.
+- Creación de audiolibros o narraciones en japonés con personajes: cada voz tiene ficheros de referencia y presets de narración (`daily`, `warm`, `soft`), lo que facilita mantener consistencia a lo largo de un texto.
+- Prototipado de asistentes conversacionales en japonés: las llamadas a `speak.py` con texto y estilo permiten generar respuestas de voz en un pipeline local sin GPU de gran tamaño.
+- Generación de contenido para videojuegos indie o novelas visuales: seis voces predefinidas y sonidos no verbales (risas, suspiros) cubren las expresiones habituales de los diálogos.
+- Investigación en ajuste fino de TTS: el repositorio y el dataset de entrenamiento por rol permiten replicar o extender el procedimiento LoRA a otros personajes.
+- Pruebas de control prosódico: la etiqueta `<slow>…</slow>` y el parámetro `--style` permiten experimentar con ritmo y timbre sin reentrenar el adaptador.
+- Demostraciones de voces sintéticas en entornos web: los clips de `samples/` y el script `speak.py` sirven como material de validación rápida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo indica que los adaptadores se probaron localmente en Apple Silicon con audio de referencia y que las pruebas de frases cortas no establecen similitud de voz ni rendimiento en pasajes largos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo del adaptador ocupa 0,8 GB, pero el consumo real depende del checkpoint base Irodori-TTS v5-Small y del runtime.
+- VRAM estimada: no disponible. El repositorio ocupa 1,6 GB en disco, lo que incluye el adaptador y los clips de muestra; el modelo base y el códec se descargan aparte.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: el autor verifico los adaptadores en Apple Silicon (no se especifica el chip ni la memoria).
-- Opciones de despliegue: runtime oficial Irodori-TTS (script infer.py con argumentos --checkpoint, --lora-adapter, --ref-wav, --text y --output-wav). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible explícitamente, aunque el tamaño del repositorio y la carga de un LoRA sobre un modelo base de tamaño "Small" sugieren que podría ejecutarse en GPU de consumo; no se confirma en la información disponible.
+- Opciones de despliegue: entorno Python de Irodori-TTS v5 con el script `speak.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparativas con otros modelos TTS o adaptadores LoRA de voz.
+No se dispone de información sobre modelos comparables en la documentación proporcionada; los datos de parámetros, contexto y licencia del modelo base no están disponibles para construir una comparación fiable.
 
 ## Limitaciones y advertencias
 
-- Proyecto no oficial, sin afiliacion con los creadores originales ni con los interpretes; hay que respetar las guias de uso del modelo base y los derechos aplicables.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido.
-- Solo soporta japones.
-- Las transcripciones de entrenamiento no se corrigieron manualmente, lo que puede introducir errores en la alineacion texto-audio.
-- Haruna se entreno con solo 29 clips (1,67 min) y un unico clip de validacion, por lo que su calidad y seleccion de checkpoint son especialmente inciertas.
-- Las pruebas de frases cortas no garantizan similitud de voz ni estabilidad en pasajes largos.
-- El control de emocion y estilo depende del modelo base, no de los adaptadores.
-- Riesgo de uso indebido: el autor pide divulgar que el audio es sintetico y evitar suplantaciones enganosas.
-- Sesgos conocidos: no disponible.
+- Licencia no disponible: no se indica si se permite uso comercial; conviene verificar antes de desplegar en producción.
+- Proyecto no oficial y de aficionados: el autor pide etiquetar la voz generada como sintética.
+- Solo japonés: no se documenta soporte de otros idiomas; las descripciones de estilo y las onomatopeyas están en japonés.
+- Posible dependencia de las referencias acústicas: la calidad puede variar según la voz y el clip de referencia elegido.
+- Riesgo de alucinación o artefactos vocales: la documentación señala que los sonidos vocales cortos varían según la voz, lo que sugiere consistencia irregular.
+- Sin datos de benchmarks, parámetros ni contexto: difícil evaluar el rendimiento objetivo frente a alternativas.
+- Uso de voces de personajes: las voces derivan de personajes de una obra; existen consideraciones de derechos de imagen o voz que no se abordan en la model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/wybxc/Irodori-TTS-v5-Small-Watanare-LoRA
 - Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
-- Runtime Irodori-TTS: https://github.com/Aratako/Irodori-TTS
+- Dataset de entrenamiento: https://huggingface.co/datasets/wybxc/Irodori-TTS-v5-Small-Watanare
+- Paquetes de entrenamiento por rol: https://huggingface.co/datasets/wybxc/Irodori-TTS-v5-Small-Watanare/tree/main/training/roles
+- Repositorio de código Irodori-TTS v5: https://github.com/Aratako/Irodori-TTS/tree/671c62b078acc6477662488d12da8e5814029e45
+- Clips de muestra por voz: https://huggingface.co/wybxc/Irodori-TTS-v5-Small-Watanare-LoRA/resolve/main/renako/preview.wav (sustituir `renako` por mai, ajisai, satsuki, kaho o haruna; ficheros `tones.wav` y `nonverbal.wav` en la misma ruta)

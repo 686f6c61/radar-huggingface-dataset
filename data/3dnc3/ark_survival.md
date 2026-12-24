@@ -2,46 +2,49 @@
 
 ## Resumen
 
-ARK_Survival es un repositorio publicado en Hugging Face bajo el identificador `3DnC3/ARK_Survival` por el usuario 3DnC3. La información disponible es mínima: la model card únicamente declara la licencia Apache 2.0, sin descripción del modelo, arquitectura, datos de entrenamiento ni capacidades. El repositorio no tiene descargas ni likes registrados en el momento de la consulta, y no se especifica ningún pipeline de inferencia asociado.
+ARK Survival AI es un proyecto de ajuste fino (fine-tuning) del modelo multimodal Qwen/Qwen3.5-4B-Base, publicado por el usuario 3DnC3 en Hugging Face. Su objetivo declarado es actuar como asistente de supervivencia y preparación ante emergencias con funcionamiento completamente offline, pensado para desplegarse localmente en dispositivos Android sin conexión a internet. El modelo se enmarca en la pipeline `image-text-to-text`, por lo que acepta entradas de imagen y texto.
 
-Por el nombre del repositorio y la ausencia de metadatos técnicos, no es posible determinar si se trata de un modelo de lenguaje, un modelo de visión, un agente basado en IA para el videojuego ARK: Survival Evolved o cualquier otro artefacto. No hay evidencia de que sea un modelo entrenado con pesos publicados, y la ausencia de etiquetas de framework (transformers, PyTorch, safetensors, GGUF) impide confirmar su naturaleza.
+El proyecto abarca diez dominios de conocimiento declarados: supervivencia en la naturaleza, primeros auxilios, seguridad hídrica, seguridad alimentaria, preparación ante desastres, navegación y comunicaciones, energía y tecnología, emergencias en vehículo, bushcraft y conocimientos generales de supervivencia. La model card indica explícitamente que el estado de desarrollo es "inicial" y que el entrenamiento está en fase de preparación, lo que explica que no se publiquen métricas, datos de entrenamiento ni detalles de arquitectura específicos del ajuste.
 
-Esta ficha se redacta con la información estrictamente disponible y marca como "no disponible" todos los parámetros que el autor no ha publicado. Cualquier evaluación técnica del modelo requiere consultar el repositorio original o contactar con el autor.
+Su relevancia actual reside en la propuesta de un asistente de emergencia ejecutable en local sobre hardware móvil, con licencia Apache 2.0 y base en un modelo de aproximadamente 4.000 millones de parámetros, un tamaño manejable para cuantización y despliegue en dispositivos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Multimodal transformer (heredada de Qwen/Qwen3.5-4B-Base; detalles específicos del ajuste no disponibles) |
+| Parametros totales | Aproximadamente 4B (según el identificador del modelo base; cifra exacta no disponible) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card (el modelo base admite cuantizaciones estándar de la librería transformers, pero no se detallan) |
+| Idiomas soportados | Inglés (`en`) según los metadatos; el campo `language` de la model card lista únicamente `en` |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible explícitamente; librería `transformers` (previsiblemente safetensors, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, un SSM, una arquitectura híbrida o un artefacto de otra naturaleza (por ejemplo, un agente, un script o un dataset). Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal.
+El modelo parte de Qwen/Qwen3.5-4B-Base, descrito en la model card como un modelo multimodal preentrenado. El ajuste se realiza con el framework Unsloth y se distribuye en formato Hugging Face Transformers. La model card no detalla la arquitectura interna del modelo base (número de capas, dimensiones, mecanismo de atención, codificador visual) ni el número de tokens de entrenamiento utilizados.
 
-La única información técnica verificable es la licencia Apache 2.0 y la región declarada (`region:us`). El repositorio fue creado y actualizado el 20 de diciembre de 2026, sin actualizaciones posteriores registradas.
+El plan de entrenamiento descrito consta de cuatro fases: preparación del dataset (recopilación y depuración de material sobre supervivencia y emergencias), ajuste supervisado (SFT) para respuestas paso a paso, entrenamiento de conocimiento especializado por dominio y, por último, evaluación y refinamiento de precisión factual y razonamiento. No se menciona el uso de RLHF, DPO ni técnicas de decodificación especulativa, y la model card se interrumpe durante la descripción de la fase de evaluación, por lo que no consta que el proceso se haya completado.
 
 ## Capacidades
 
-No se han documentado capacidades específicas en la información disponible. No consta soporte para:
-
-- Generación de texto, razonamiento, código o matemáticas.
-- Tool calling o function calling.
-- Agentes o razonamiento multi-paso.
-- Capacidades multilingües.
-- Modos especiales como thinking mode, visión o audio.
-
-La ausencia de pipeline declarado y de etiquetas de framework impide confirmar cualquier capacidad de inferencia.
+- Generación de texto y respuesta a preguntas sobre supervivencia y preparación ante emergencias.
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), lo que permite adjuntar imágenes junto con la consulta.
+- Cobertura declarada de diez dominios: construcción de refugios, hacer fuego, navegación, primeros auxilios, control de hemorragias, quemaduras y fracturas, hipotermia, potabilización de agua, identificación de plantas y setas, preparación ante huracanes, inundaciones e incendios, comunicaciones por radio, energía solar y emergencias en vehículo.
+- Orientación a respuestas prácticas y paso a paso para usuarios principiantes y expertos.
+- Diseño para operación offline en dispositivos Android.
+- Soporte de tool calling, agentes, modo de razonamiento extendido o procesamiento de audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-No se pueden proponer casos de uso concretos y realistas sin información sobre la naturaleza del modelo. La model card no describe ninguna aplicación prevista, y el repositorio no incluye ejemplos de uso, demos ni documentación adicional. Cualquier caso de uso sugerido sería especulativo y no estaría respaldado por los datos disponibles.
+- Botón de emergencia sin cobertura: el modelo se ejecutaría localmente en un móvil o tableta Android para responder consultas de primeros auxilios (control de hemorragias, reanimación básica, tratamiento de hipotermia) cuando no hay red móvil.
+- Identificación visual de plantas y setas: aprovechando la entrada imagen-texto, el usuario fotografiaría una planta y el modelo aportaría orientación preliminar sobre identificación y riesgos, siempre con advertencia de verificación humana.
+- Potabilización de agua en campo: consultas sobre métodos de filtración, ebullición y desinfección química con pasos concretos y tiempos de actuación.
+- Preparación ante desastres naturales: generación de listas de suministros, planes de evacuación y protocolos de refugio para huracanes, inundaciones o incendios, adaptados a la situación descrita por el usuario.
+- Mantenimiento y emergencias en carretera: diagnóstico básico de averías, uso de equipo de emergencia del vehículo y construcción de refugio improvisado en caso de quedarse atrapado.
+- Comunicaciones y energía de emergencia: orientación sobre radios, señalización y gestión de baterías y paneles solares portátiles en escenarios sin red eléctrica.
+- Formación y simulacros: uso como tutor offline en cursos de bushcraft o preparación civil, con respuestas reproducibles en entornos sin conectividad.
 
 ## Benchmarks y rendimiento
 
@@ -49,20 +52,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No disponible. Al desconocerse el tamaño del modelo, su arquitectura y el formato de pesos, no es posible estimar VRAM, GPU recomendadas, opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni latencia o throughput.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa del tamaño (aproximadamente 4B parámetros), la inferencia en FP16 requeriría del orden de 8-10 GB de VRAM, y en cuantizaciones de 4 bits del orden de 2,5-3,5 GB; estas cifras son estimaciones generales para modelos de ese tamaño, no datos publicados por el autor.
+- GPU recomendadas: no disponible. El objetivo declarado es ejecución local en Android, no en GPU de servidor.
+- Compatibilidad con GPU de consumo: no confirmada por el autor; por tamaño, el modelo base de 4B sería desplegable en GPU de consumo con cuantización, pero no hay validación publicada.
+- Opciones de despliegue: la model card indica `transformers` como librería y el uso de Unsloth para el entrenamiento. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información suficiente sobre el modelo para identificar alternativas comparables en la misma categoría, tamaño o tarea.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
+|---|---|---|---|---|---|
+| ARK_Survival (3DnC3) | ~4B (base Qwen3.5-4B-Base) | No disponible | Si (image-text-to-text) | Apache 2.0 | Ajuste de supervivencia, estado inicial, sin benchmarks publicados |
+| Qwen/Qwen3.5-4B-Base | ~4B | No disponible | Si | No disponible en la información | Modelo base del que deriva; sin especialización en supervivencia |
+| Otros asistentes de emergencias offline | No disponible | No disponible | No disponible | No disponible | No se han identificado comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripción técnica, por lo que no es posible evaluar sesgos, riesgo de alucinación ni limitaciones de contexto o idioma.
-- La licencia Apache 2.0 permite uso comercial, pero al desconocerse la naturaleza del artefacto no se puede garantizar que los pesos o el contenido del repositorio estén efectivamente cubiertos por dicha licencia.
-- El repositorio no registra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- No hay evidencia de que el repositorio contenga pesos de un modelo entrenado; podría tratarse de un proyecto personal, un agente o un artefacto auxiliar.
-- Se recomienda contactar con el autor o inspeccionar los archivos del repositorio antes de cualquier uso en producción.
+- Estado de desarrollo inicial: la model card indica explícitamente que el entrenamiento está en preparación, por lo que no hay garantía de que el modelo ajustado haya recibido el entrenamiento descrito.
+- Riesgo de alucinación crítico en dominios médicos y de seguridad: respuestas incorrectas sobre primeros auxilios, potabilización de agua o identificación de setas pueden causar daño físico; el uso debe considerarse informativo y no sustitutivo de profesionales.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al derivar de un modelo base generalista puede heredar sesgos de su preentrenamiento y del corpus en inglés.
+- Idioma: los metadatos y la model card indican únicamente inglés; el rendimiento en castellano no está evaluado.
+- Longitud de contexto no documentada, lo que impide valorar conversaciones multi-turno largas.
+- Sin métricas ni evaluación publicada: no hay benchmarks que validen la precisión factual en los dominios declarados.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo base Qwen/Qwen3.5-4B-Base tiene su propia licencia que debe verificarse antes de uso en producción.
+- La model card está truncada en la sección de evaluación, lo que sugiere documentación incompleta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/3DnC3/ARK_Survival
+- [Hugging Face: 3DnC3/ARK_Survival](https://huggingface.co/3DnC3/ARK_Survival)
+- [Modelo base: Qwen/Qwen3.5-4B-Base](https://huggingface.co/Qwen/Qwen3.5-4B-Base)

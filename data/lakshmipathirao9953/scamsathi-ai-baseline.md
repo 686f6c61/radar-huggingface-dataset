@@ -2,90 +2,98 @@
 
 ## Resumen
 
-ScamSathi AI es un prototipo experimental de clasificacion binaria de texto creado por el usuario lakshmipathirao9953. Su objetivo es distinguir mensajes digitales potencialmente fraudulentos (SMS, correo electronico, WhatsApp, ofertas de empleo falsas) de mensajes legitimos, devolviendo una etiqueta, una estimacion de confianza y recomendaciones generales de seguridad. No es un modelo de lenguaje neuronal: se trata de un pipeline clasico de scikit-learn basado en TF-IDF y regresion logistica.
+ScamSathi AI Baseline es un modelo de clasificacion de texto binaria que distingue entre mensajes digitales legitimos y potencialmente fraudulentos (scam). Lo desarrolla el usuario de Hugging Face lakshmipathirao9953 y se publica como prototipo educativo orientado a la concienciacion sobre fraude digital en SMS, correo electronico, WhatsApp y ofertas de empleo.
 
-El modelo se ha entrenado con 1.200 ejemplos sinteticos en ingles que cubren phishing, fraude de pagos UPI, ofertas de empleo falsas, robo de OTP, fraude KYC, suplantacion de identidad y enlaces maliciosos. El autor declara explicitamente que se trata de un prototipo de investigacion y concienciacion, no de un sistema de seguridad listo para produccion.
+No se trata de un modelo de lenguaje neuronal, sino de un pipeline clasico de scikit-learn compuesto por vectorizacion TF-IDF (unigramas y bigramas) seguida de una regresion logistica. Se entreno con 341 ejemplos sinteticos unicos en ingles (241 scam, 100 legitimos) y se distribuye como un unico fichero `joblib` de tamano practicamente nulo (0.0 GB en el repositorio).
 
-Su relevancia es limitada pero ilustrativa: sirve como linea base reproducible y ligera para problemas de deteccion de estafas y como ejemplo de buenas practicas de documentacion responsable (advertencia explicita sobre fuga de datos entre entrenamiento y prueba).
+Su relevancia es limitada pero clara: sirve como linea base reproducible y ligera para comparar enfoques de deteccion de scam, y como ejemplo de evaluacion honesta, ya que el autor advierte explicitamente de que las metricas publicadas estan infladas por la naturaleza sintetica y plantillada de los datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TF-IDF + regresion logistica (pipeline de scikit-learn) |
-| Parametros totales | no disponible (no es un modelo neuronal; el numero de coeficientes depende del vocabulario TF-IDF) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (clasificacion por bolsa de palabras, sin ventana de contexto definida) |
-| Tipos de cuantizacion | no aplica (pesos serializados en joblib) |
-| Idiomas soportados | ingles |
+| Arquitectura | TF-IDF (unigramas y bigramas) + regresion logistica (scikit-learn) |
+| Parametros totales | no disponible (modelo lineal, no se reporta numero de parametros; el vectorizador TF-IDF determina el tamano efectivo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el pipeline TF-IDF no tiene ventana de contexto definida; depende de la longitud de entrada admitida por el vectorizador entrenado) |
+| Tipos de cuantizacion | no disponible (no aplica a un pipeline scikit-learn) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | MIT |
-| Formato de pesos | joblib (`scamsathi_pipeline.joblib`) |
+| Formato de pesos | `joblib` (`scamsathi_pipeline.joblib`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina una etapa de vectorizacion TF-IDF sobre texto en ingles y un clasificador de regresion logistica, ambos de scikit-learn. La tarea es clasificacion binaria: "Scam" frente a "Legitimate". No hay red neuronal, atencion, ni entrenamiento con RLHF o DPO; el modelo se ajusta con descenso de gradiente sobre las caracteristicas TF-IDF extraidas de 1.200 mensajes sinteticos generados por plantillas.
+El modelo es un pipeline clasico de procesamiento de lenguaje natural: extraccion de caracteristicas mediante TF-IDF sobre unigramas y bigramas y clasificacion final con regresion logistica. No emplea redes neuronales, atencion ni mecanismos de decodificacion especulativa; la inferencia es directa y determinista salvo por las probabilidades de salida de la regresion logistica.
 
-El autor reporta una exactitud del 100% sobre una particion aleatoria 80/20 (240 ejemplos de prueba), pero advierte de que el resultado es exploratorio y probablemente este inflado por fuga de informacion entre entrenamiento y prueba, dado que los ejemplos sinteticos comparten plantillas muy similares. No se han publicado hiperparametros, tamano de vocabulario, ni detalles sobre el proceso de generacion sintetica.
+El entrenamiento se realizo con 341 mensajes sinteticos unicos (241 de clase `scam` y 100 de clase `legitimate`) sobre una particion estratificada 80/20. El conjunto de test resultante tiene 69 ejemplos. No se reporta uso de RLHF, DPO ni tecnicas de ajuste por refuerzo, algo coherente con la familia de modelo. La model card indica que el modelo es una linea base y que no se entreno mediante Adaption AutoScientist.
 
 ## Capacidades
 
-- Clasificacion binaria de mensajes de texto en ingles como "Scam" o "Legitimate".
-- Estimacion de confianza asociada a la prediccion (probabilidad de la regresion logistica).
-- Cobertura de categorias de fraude: phishing, fraude de pagos UPI, ofertas de empleo falsas, robo de OTP, fraude KYC, suplantacion de identidad y enlaces maliciosos.
-- Generacion de recomendaciones generales de seguridad a partir de la clasificacion.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- No es multilingue: solo ingles.
+- Clasificacion binaria de texto en ingles con etiquetas `scam` y `legitimate`.
+- Salida de probabilidades mediante `predict_proba`, ademas de la etiqueta predicha.
+- Deteccion de patrones textuales asociados a fraude en SMS, correo electronico, WhatsApp y mensajes de reclutamiento.
+- Inferencia muy ligera, ejecutable en CPU sin GPU y con dependencias limitadas a scikit-learn y joblib.
+- Integracion sencilla en scripts Python mediante carga del fichero `joblib`.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento extendido.
+- No es un modelo generativo: no produce texto, solo etiquetas y probabilidades.
 
 ## Casos de uso
 
-- Filtrado previo de SMS en una aplicacion de mensajeria: el pipeline puede ejecutarse en el dispositivo o en un servicio ligero para marcar mensajes sospechosos antes de mostrarlos al usuario, gracias a su huella minima (joblib de pocos KB/MB) y a la ausencia de GPU.
-- Concienciacion y formacion en ciberseguridad: el modelo y su dataset sintetico permiten construir demos educativas que muestran como se clasifican mensajes fraudulentos y por que las plantillas sinteticas inflan las metricas.
-- Linea base para investigacion en deteccion de estafas: cualquier trabajo posterior con modelos neuronales o transformers puede compararse contra este TF-IDF + regresion logistica como referencia minima reproducible.
-- Prototipado rapido de un clasificador de spam/phishing en un backend Python: al cargarse con `joblib.load`, se integra en un endpoint Flask o FastAPI en pocas lineas sin dependencias de GPU.
-- Etiquetado asistido de correos en una bandeja de soporte: el modelo puede preclasificar mensajes entrantes de clientes para que un operador humano revise solo los marcados como sospechosos, siempre con verificacion manual posterior.
-- Generacion de alertas en un panel de concienciacion: combinado con reglas simples, puede alimentar un panel que muestre al usuario recomendaciones de seguridad cuando se detecta una posible estafa.
+- Filtrado previo de SMS sospechosos en una aplicacion de mensajeria: el pipeline se invoca por cada mensaje entrante y, si la probabilidad de `scam` supera un umbral configurable, se muestra al usuario un aviso informativo. Es adecuado por su baja latencia y porque no requiere GPU.
+- Clasificacion de correos de phishing en prototipos academicos: permite construir un corpus etiquetado y comparar rapidamente con otros clasificadores clasicos (Naive Bayes, SVM) antes de invertir en modelos neuronales.
+- Senalizacion de ofertas de empleo fraudulentas en un portal de reclutamiento: el modelo puede marcar automaticamente anuncios que contengan patrones de scam, y derivar los casos marcados a revision humana.
+- Educacion y concienciacion: integrado en una demo web o notebook, permite al usuario pegar un mensaje y ver la etiqueta y la probabilidad, ilustrando como funciona la deteccion automatica de fraude.
+- Generacion de datos etiquetados para entrenar modelos mayores: usar el pipeline como etiquetador debil sobre grandes volumenes de mensajes no etiquetados y luego revisar manualmente las predicciones con mayor confianza.
+- Monitorizacion de canales de atencion al cliente: clasificar en tiempo real las consultas entrantes para enrutar las potencialmente fraudulentas a un equipo especializado, siempre con validacion humana posterior.
+- Benchmark de referencia interno: al ser un modelo MIT y de ejecucion trivial, sirve como baseline para medir si un modelo neuronal mas complejo aporta mejoras reales sobre un enfoque TF-IDF + regresion logistica.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Exactitud en prueba (80/20 aleatorio) | 100% sobre 240 ejemplos | Resultado exploratorio; el autor advierte de posible fuga por similitud de plantillas sinteticas |
-| Evaluacion en datos reales | no disponible | No se ha validado con mensajes reales |
+Metricas reportadas por el autor en la model card, sobre el conjunto de test sintetico de 69 ejemplos:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Accuracy | 97.10 % |
+| Ejemplos de test | 69 |
+| Recall clase legitima | 90.00 % |
+| Recall clase scam | 100.00 % |
+| Matriz de confusion (legitimo, scam) | [[18, 2], [0, 49]] |
+
+El autor advierte de que estos resultados son exploratorios y estan potencialmente inflados porque los datos son sinteticos y pueden compartir plantillas entre entrenamiento y test. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 0 GB (modelo de scikit-learn, se ejecuta en CPU).
-- GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier GPU consumer y tambien en CPU de portatil o incluso en dispositivos moviles si se porta el pipeline.
-- Opciones de despliegue: carga directa con `joblib.load` en Python; integracion en Flask, FastAPI, Streamlit o scripts de linea de comandos. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan pensados para modelos neuronales.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del pipeline (TF-IDF + regresion logistica) se espera del orden de milisegundos por inferencia en CPU, pero no hay mediciones publicadas.
+- VRAM estimada: 0 GB; el pipeline puede ejecutarse integramente en CPU.
+- GPU recomendadas: no aplica; cualquier GPU es irrelevante para este modelo.
+- Compatibilidad con GPU de consumo: si, en cualquier equipo, incluido un portatil sin GPU dedicada; la memoria en RAM sera del orden de megabytes.
+- Opciones de despliegue: carga directa con `joblib.load` en Python, exposicion mediante FastAPI o Flask, o integracion en un pipeline de scikit-learn. No aplica despliegue con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de pesos GGUF ni un transformer.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por la naturaleza del pipeline (TF-IDF + regresion logistica), cabe esperar latencias de milisegundos por mensaje en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ScamSathi AI baseline | TF-IDF + regresion logistica | no disponible | no aplica | MIT | Hugging Face (repo de 0.0 GB) |
-| Clasificadores de spam con Naive Bayes (p. ej. variantes sobre SMS Spam Collection) | TF-IDF/BoW + Naive Bayes | no disponible | no aplica | variable | Multiples repos en Hugging Face y scikit-learn |
-| Modelos transformer de deteccion de phishing (p. ej. fine-tunes de BERT) | Transformer encoder | ~110M (BERT-base) | 512 tokens tipicos | variable | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ScamSathi AI Baseline | TF-IDF + regresion logistica | no disponible | no disponible | Accuracy 97.10 % en test sintetico de 69 ejemplos | MIT | Hugging Face |
+| Clasificadores clasicos tipo Naive Bayes / SVM sobre TF-IDF | Clasicos (scikit-learn) | no disponible | no disponible | no disponible | variable segun implementacion | Bibliotecas estandar |
+| Modelos transformer pequenos ajustados para deteccion de spam (p. ej. BERT-base) | Transformer encoder | ~110 M | normalmente 512 tokens | no disponible en esta ficha | variable (MIT, Apache-2.0, etc.) | Hugging Face y otros |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada. La comparativa se limita a categoria, arquitectura y licencia.
+No se dispone de comparativas publicadas con alternativas concretas dentro de la informacion proporcionada. La comparacion con transformers de deteccion de spam es cualitativa: aquellos requieren GPU o al menos mas recursos y datos reales etiquetados, mientras que este modelo es una linea base ligera y reproducible.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con 1.200 ejemplos sinteticos en ingles; no se ha validado con mensajes reales.
-- La exactitud del 100% en prueba es probablemente artificial por fuga de informacion entre plantillas sinteticas; no debe interpretarse como rendimiento real.
-- Solo soporta ingles; no hay capacidades multilingues.
-- Las puntuaciones de confianza no son prueba de que un mensaje sea seguro o fraudulento.
-- No debe usarse como unica base para decisiones financieras o de ciberseguridad.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, pero sin garantia alguna.
-- Es un prototipo de investigacion y concienciacion, no un sistema de seguridad de grado produccion.
-- Riesgo de alucinacion no aplica en el sentido de modelos generativos, pero si existe riesgo de falsos positivos y falsos negativos por la simplicidad del clasificador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso o validacion por terceros.
+- Entrenado unicamente con 341 ejemplos sinteticos; no se ha validado sobre mensajes reales.
+- Solo admite ingles; no hay soporte para otros idiomas.
+- Riesgo alto de sobreajuste a plantillas sinteticas: la accuracy del 97.10 % no debe interpretarse como rendimiento en produccion.
+- Puede producir falsos positivos en mensajes legitimos de concienciacion de seguridad, segun reconoce el propio autor.
+- Puede no detectar ofertas de empleo fraudulentas sofisticadas que no compartan patrones con los ejemplos sinteticos.
+- Las probabilidades de salida no son garantia de correccion.
+- No debe usarse como unica base para decisiones financieras, de seguridad o legales; siempre requiere verificacion por canales oficiales.
+- No es una solucion de ciberseguridad apta para produccion.
+- Licencia MIT: permite uso comercial y modificacion, pero el modelo se distribuye sin garantias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lakshmipathirao9953/scamsathi-ai-baseline
-- Repositorio del proyecto en GitHub: https://github.com/lakshmipathirao9953/scamsathi-ai
-- Dataset en Kaggle: https://www.kaggle.com/datasets/lakshmipathirao9953/scamsathi-ai-digital-scam-detection-dataset
+- Hugging Face: https://huggingface.co/lakshmipathirao9953/scamsathi-ai-baseline
+- Fichero del modelo: `scamsathi_pipeline.joblib` (en el repositorio de Hugging Face)
+- Metricas de evaluacion: `evaluation_metrics.json` (en el repositorio de Hugging Face)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

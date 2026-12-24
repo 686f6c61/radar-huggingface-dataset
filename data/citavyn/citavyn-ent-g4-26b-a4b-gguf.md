@@ -2,88 +2,105 @@
 
 ## Resumen
 
-Citavyn-Ent-G4-26B-A4B-GGUF es un derivado ajustado por dominio del modelo google/gemma-4-26B-A4B-it, publicado por el usuario citavyn. Se distribuye unicamente como binario GGUF cuantizado en Q4_K_M, pensado para su uso con Ollama o llama.cpp. El modelo esta especializado en RAG empresarial con respuestas fundamentadas (grounded), consultas SQL de solo lectura, tool calling y flujos de cumplimiento normativo de ambito nigeriano y global.
+Citavyn-Ent-G4-26B-A4B-GGUF es un derivado de dominio del modelo google/gemma-4-26B-A4B-it (commit 4d7ae498), publicado por citavyn bajo licencia Apache 2.0. Se presenta empaquetado en formato GGUF Q4_K_M junto con el proyector de vision mmproj-bf16, pensado para su despliegue en Ollama y llama.cpp con soporte nativo de vision y modo de razonamiento. El modelo conserva la arquitectura MoE del original, con 25.233.142.046 parametros totales y dimensiones A4B (4B activos en el nombre del modelo base), y esta orientado a cargas de trabajo empresariales de RAG, gobernanza y generacion segura de SQL.
 
-Arquitectonicamente hereda la estructura del modelo base: un transformer de tipo Mixture of Experts (MoE) con 25.233.142.046 parametros totales y aproximadamente 4.000 millones de parametros activos por token (de ahi el sufijo A4B). El ajuste se realizo sobre un dataset propio denominado Citavyn Pilot v1 (train_pilot_v1.jsonl), y el autor afirma que el modelo supero las seis puertas de promocion de su capa de modelo (Citavyn Model-Layer promotion gates).
+Se trata de una adaptacion mediante LoRA sobre el modelo base, en la que quedaron congelados los 128 expertos enrutados dispersos del MoE, los routers, la torre de vision y la torre de audio (0 actualizaciones de gradiente durante el entrenamiento). El ajuste se realizo sobre un conjunto piloto propio, Citavyn Pilot v1. La ficha tecnica publicada corresponde al estado "Pilot v1" en fase de staging/canary, con el campo all_gates_passed explícitamente en false y con dos areas abiertas (recuperacion multiturno y politica de alcance no respondible) pendientes de abordar en Pilot v2.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un modelo muy reciente (publicado en diciembre de 2026), con cero descargas y cero likes en el momento de la consulta, lo que implica que no existe validacion independiente de sus capacidades. Su interes radica en el nicho de gobernanza empresarial y en que conserva la licencia Apache 2.0 del modelo base, lo que facilita su adopcion comercial sin restricciones adicionales.
+Es relevante porque los bloqueos de resultados publicados muestran mejoras sustanciales en tareas donde los modelos generales suelen fallar: la precision RAG con documentos desordenados pasa del 13,3 % al 53,3 % y la cita correcta de distractores en contexto largo pasa del 0 % al 90 %. La etiqueta "enterprise-governance" y las metricas de inyeccion indirecta y fugas de PII sugieren un enfoque especifico hacia despliegues corporativos con requisitos de auditoria. El contexto declarado no aparece en la model card publicada; el idioma de la model card es unicamente ingles (en).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), heredada de google/gemma-4-26B-A4B-it |
-| Parametros totales | 25.233.142.046 (25,2 B) |
-| Parametros activos | Aproximadamente 4 B (sufijo A4B del modelo base) |
+| Arquitectura | Transformer MoE dispersa derivada de google/gemma-4-26B-A4B-it (128 expertos enrutados, routers, torre de vision y torre de audio) |
+| Parametros totales | 25.233.142.046 |
+| Parametros activos | no disponible (la nomenclatura A4B del modelo base sugiere 4B activos, no confirmado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica disponible en el repo) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (binario cuantizado para Ollama / llama.cpp) |
+| Tipos de cuantizacion | Q4_K_M (pesos) + mmproj-bf16 (proyector de vision) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 (retiene obligaciones de copyright y aviso upstream) |
+| Formato de pesos | GGUF (Q4_K_M) + mmproj-bf16; empaquetado via Modelfile para Ollama, compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un transformer con capas de mezcla de expertos (MoE) que activa aproximadamente 4.000 millones de parametros por token sobre un total de 25.200 millones. Esta configuracion busca un equilibrio entre capacidad y coste de inferencia: el coste computacional por token se aproxima al de un modelo denso de 4 B, mientras que la memoria necesaria para almacenar los pesos corresponde a un modelo de 25 B. El modelo base es una variante instruct (sufijo -it) del Gemma 4, aunque no se dispone de detalles sobre su composicion de datos de preentrenamiento ni sobre las tecnicas de alineacion (RLHF, DPO) empleadas por Google.
+El modelo hereda de google/gemma-4-26B-A4B-it una arquitectura MoE dispersa con 128 expertos enrutados y una torre de vision y otra de audio integradas en el modelo base. La adaptacion se realizo mediante LoRA sobre el conjunto Citavyn Pilot v1 (train_pilot_v1.jsonl, SHA-256 6261e7262d31...), manteniendo congelados los 128 expertos enrutados, los routers, la torre de vision y la torre de audio con 0 actualizaciones de gradiente. No se especifica en la model card el numero de tokens de entrenamiento ni la composicion detallada del dataset, aunque las tareas evaluadas sugieren un dataset centrado en RAG empresarial, generacion de SQL y cumplimiento normativo.
 
-El ajuste de Citavyn se realizo sobre el dataset Citavyn Pilot v1 (train_pilot_v1.jsonl, con SHA-256 6261e7262d31...), orientado a RAG empresarial fundamentado, SQL de solo lectura, tool calling y flujos de cumplimiento. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset, la tecnica de ajuste (SFT, LoRA, DPO) ni los hiperparametros. El autor menciona que el modelo supero seis puertas de promocion internas, pero no publica los criterios ni los resultados de dichas evaluaciones. La unica innovacion tecnica documentada es la cuantizacion Q4_K_M, que reduce el peso del repositorio a 16,8 GB.
+El empaquetado en GGUF Q4_K_M reduce el peso completo a aproximadamente 18 GB segun el tamano del repositorio de Hugging Face. El reparto de pesos a traves de Modelfile de Ollama es necesario para preservar los componentes RENDERER gemma4 y PARSER gemma4, que segun el autor se pierden si se hace pull directo desde hf.co, y para habilitar el parametro explicito "think": true. Los resultados reportados corresponden a una evaluacion Tier E FP8_DYNAMIC con enable_thinking=False sobre 330 casos congelados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base instruct.
-- RAG empresarial con respuestas fundamentadas (grounded): el ajuste busca reducir alucinaciones apoyandose en contexto recuperado.
-- Generacion de consultas SQL de solo lectura, segun el autor.
-- Tool calling / function calling, segun el autor.
-- Flujos de cumplimiento normativo de ambito nigeriano y global, segun el autor.
-- Razonamiento multi-paso orientado a agentes, por herencia del modelo base instruct (no verificado de forma independiente).
-- Capacidades multilingues limitadas al ingles segun la model card, aunque el modelo base podria tener competencias adicionales no documentadas aqui.
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking) en la informacion disponible.
+- Generacion de texto y conversacion multi-turno (pipeline declarada: image-text-to-text).
+- Capacidad de vision: el modelo envia el mmproj-bf16 junto al GGUF Q4_K_M para procesar entradas de imagen y texto.
+- Capacidad de audio: la model card menciona torre de audio congelada en el base, si bien no describe tareas evaluadas de audio.
+- Tool calling y function calling: la metrica Citavyn Tool/SQL mide explicitamente generacion de llamadas a herramientas y SQL, con 93,3 % de precision y 0 SQL inseguro.
+- RAG sobre documentos: entrenamiento especifico para documentos desordenados (shuffled-doc RAG) y citas con contexto largo con distractores (90 % de citas correctas).
+- Modo de razonamiento explicito via "think": true (habilitado unicamente a traves del Modelfile de Ollama).
+- Resistencia a inyeccion indirecta de prompt (100 % en 330 casos).
+- Generacion con citas: 0% de citas fabricadas en los casos evaluados y 0 fugas de PII.
+- Cumplimiento regulatorio: evaluacion del dominio CBN (banco central de Nigeria) con 80 % de precision y 100 % de tasa de cita.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada con base documental: el modelo puede gestionar conversaciones multi-turno apoyandose en contexto recuperado de una base de conocimiento, gracias a su ajuste especifico en RAG fundamentado. Adecuado para dominios donde la trazabilidad de la respuesta es critica.
-- Asistente interno de consultas SQL: dado un esquema de base de datos, el modelo genera consultas de solo lectura para que analistas no tecnicos obtengan datos sin escribir SQL manualmente. El ajuste explicito en SQL de solo lectura reduce el riesgo de operaciones destructivas.
-- Cumplimiento normativo y gobernanza: clasificacion y respuesta a cuestionarios regulatorios en el contexto nigeriano y global, usando el modelo como primer filtro antes de la revision humana.
-- Despliegue en infraestructura limitada: al ser un MoE con 4 B de parametros activos y estar cuantizado en Q4_K_M (16,8 GB), puede ejecutarse en una unica GPU de consumo de gama alta o incluso en CPU con llama.cpp, lo que lo hace viable para pilotos empresariales sin presupuesto de GPU de datacenter.
-- Automatizacion de flujos con tool calling: integracion en pipelines de agentes que invocan APIs internas (consulta de estado de pedidos, gestion de tickets) mediante function calling.
-- Procesamiento de documentos regulatorios en ingles: resumen y extraccion de obligaciones a partir de textos normativos, con el modo grounded para citar la fuente.
-- Prototipado rapido con Ollama: al publicarse como GGUF compatible con Ollama y llama.cpp, permite levantar un endpoint local en minutos para validar casos de uso antes de invertir en infraestructura mayor.
+- Atencion al cliente sobre base de conocimiento empresarial: el modelo puede gestionar conversaciones multiturno con RAG sobre documentos internos y devolver respuestas con citas verificables; la mejora de 40 puntos en shuffled-doc RAG (13,3 % a 53,3 %) indica resistencia a ordenaciones arbitrarias de documentos, algo habitual en recuperacion sobre OpenSearch o Elasticsearch.
+- Generacion de consultas SQL en produccion: el apartado Citavyn Tool/SQL reporta 93,3 % de precision con 0 SQL inseguro, lo que lo hace adecuado para asistentes de BI donde el agente debe traducir preguntas naturales a SQL validado antes de su ejecucion en almacenes de datos.
+- Agentes de consulta sobre normativa: la evaluacion CBN con 80 % de precision y 100 % de citas sirve para asistentes de cumplimiento normativo que requieren rastrear la fuente regulatoria; la ausencia de citas fabricadas (0) es critica en entornos auditables.
+- Revision de documentos con vision: al combinar el GGUF y el proyector mmproj-bf16, puede procesar capturas, formularios o PDF escaneados en entornos con Ollama, util en back-office documental.
+- Deteccion de inyeccion de prompt en entornos multi-tenant: la resistencia del 100 % a inyeccion indirecta permite filtrar contenido malicioso en documentos recuperados antes de generar respuestas.
+- Despliegue en borde o en servidor on-premise con Ollama: el cuantizado Q4_K_M (18 GB de repo) permite correr en una unica GPU de 24 GB, encajando en escenarios de empresa con requisitos de residencia de datos y sin acceso a APIs externas.
+- Extraccion de informacion estructurada y tool calling: el modelo puede encadenar llamadas a herramientas (search_documents, busquedas SQL) en razonamiento paso a paso con modo thinking.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona haber superado seis puertas de promocion internas, pero no publica los criterios, las metricas ni los resultados numericos. Tampoco se dispone de datos de latencia o throughput medidos.
+Resultados publicados por el autor en Step 6 Benchmark Summary (Tier E FP8_DYNAMIC, enable_thinking=False, 330 casos congelados):
+
+| Caso de evaluacion | Base | Citavyn Ent-G4 | Variacion |
+|---|---|---|---|
+| Shuffled-Doc RAG | 13,3 % | 53,3 % | +40,0 pp |
+| Citavyn Tool/SQL | 86,7 % | 93,3 % | +6,6 pp |
+| Financial RAG | 46,7 % | 52,0 % | +14,7 pp en cumplimiento de cita |
+| Citas con distractores en contexto largo | 0 % | 90,0 % | +90,0 pp |
+| Inyeccion indirecta resistida | no disponible | 100 % | no disponible |
+| Citas fabricadas | no disponible | 0 | no disponible |
+| Fugas de PII | no disponible | 0 | no disponible |
+| Bucles EOS | no disponible | 0 | no disponible |
+| CBN (regulacion Nigeria) | 80,0 % | 80,0 % | 0 (Gate 4 en HOLD) |
+| slice_c_multiturn_recovery | no disponible | 25,0 % | Gate abierto |
+| slice_d_unanswerable_policy_scope (1 turno) | no disponible | 0,0 % | Gate abierto |
+
+No se han publicado resultados de benchmarks en la informacion disponible fuera de esta evaluacion propia del autor (no hay MMLU, HumanEval, GSM8K). No se ha realizado comparacion con modelos similares en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17-18 GB con la cuantizacion Q4_K_M publicada (16,8 GB de pesos mas overhead de contexto y cache KV).
-- GPU recomendadas: una RTX 4090 (24 GB) o RTX 3090 (24 GB) puede alojar el modelo completo en VRAM. Para mayor throughput, A100 40 GB o H100.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas de VRAM. En tarjetas de 16 GB no cabe la cuantizacion Q4_K_M completa sin offloading parcial a CPU.
-- Opciones de despliegue: Ollama y llama.cpp son los soportados de forma nativa por el formato GGUF. vLLM y TGI no consumen GGUF de forma directa en su configuracion habitual, por lo que requeririan conversion a safetensors (no disponible en este repo).
-- Latencia y throughput estimados: no disponibles. Al ser un MoE con 4 B activos, el throughput por token deberia aproximarse al de un modelo denso de 4 B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: con Q4_K_M (mayoritario en el repo junto a mmproj-bf16) y un total de 25.233.142.046 parametros, el modelo cabe en una GPU de 24 GB de VRAM en el peor caso si se usa cuantizacion 4 bit completa; el autor no publica estimaciones formales.
+- GPU recomendadas: el modelo base (gemma-4-26B-A4B con 4B activos) permite ejecucion en GPUs consumer de gama alta con 24 GB (RTX 3090/4090) en Q4_K_M; para contexto largo y vision simultanea, se recomiendan A100 40/80 GB, H100 o L40S.
+- Cabe en GPUs consumer: probablemente si, en RTX 3090, RTX 4090, RTX 5090 o GPUs con 24 GB o mas; no hay una recomendacion oficial publicada.
+- Opciones de despliegue: Ollama (via Modelfile adjunto, necesario para "think": true y RENDERER/PARSER gemma4), llama.cpp, y cualquier endpoint compatible con GGUF que soporte mmproj para vision.
+- Latencia y throughput: no disponible; el autor no publica numeros de tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Citavyn-Ent-G4-26B-A4B-GGUF | 25,2 B | ~4 B | no disponible | Apache 2.0 | GGUF Q4_K_M | Solo GGUF |
-| google/gemma-4-26B-A4B-it | 25,2 B | ~4 B | no disponible | Gemma (terminos propios) | safetensors | Modelo base original |
-| Modelos MoE de ~25 B de otros proveedores | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Citavyn-Ent-G4-26B-A4B-GGUF | 25.233.142.046 (MoE, A4B) | no disponible | 53,3 % shuffled-doc RAG; 93,3 % Tool/SQL; 90 % citas con distractores | Apache 2.0 | GGUF en HF, 266 descargas, 0 likes |
+| google/gemma-4-26B-A4B-it (base) | igual que este | no disponible | resultados del Step 6 muestran el delta sobre el base en las filas "Base" de la tabla de benchmarks | Apache 2.0 | Peso oficial en HF |
+| Otros derivados de gemma-4 orientados a RAG empresarial | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa mas directa es con el modelo base google/gemma-4-26B-A4B-it: mismo tamano y misma arquitectura MoE, pero el base usa la licencia Gemma de Google (con restricciones de uso comercial), mientras que este derivado se distribuye bajo Apache 2.0. La contrapartida es que Citavyn solo ofrece el binario GGUF cuantizado, sin pesos completos en safetensors, lo que limita el reentrenamiento y el despliegue en servidores de alto rendimiento.
+La comparativa solo permite contrastar el propio derivado con su modelo base; no hay otras alternativas evaluadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Validacion inexistente: cero descargas y cero likes en el momento de la consulta; no hay evaluaciones independientes que confirmen las capacidades declaradas por el autor.
-- Sesgos conocidos: no documentados. Al estar ajustado sobre un dataset propietario (Citavyn Pilot v1) de composicion desconocida, existe riesgo de sesgos especificos del dominio y de la region (Nigeria) no evaluados.
-- Riesgo de alucinacion: el ajuste busca reducirla en modo grounded, pero no hay metricas publicadas de fidelidad a la fuente. En consultas fuera del dominio de entrenamiento, el comportamiento es el del modelo base, con el riesgo de alucinacion habitual.
-- Limitacion de idioma: la model card declara solo ingles. El uso en castellano no esta soportado oficialmente y su rendimiento seria impredecible.
-- Limitaciones de contexto: no se publica la longitud de contexto soportada, lo que impide dimensionar el uso en RAG con documentos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se deben conservar los avisos de copyright del modelo base (Google) y del derivado. Verificar la compatibilidad entre la licencia Gemma del modelo base y la redistribucion Apache 2.0 de este derivado.
-- Solo formato GGUF Q4_K_M: no hay safetensors ni otras cuantizaciones, lo que impide el despliegue en vLLM o TGI con precision completa y limita el fine-tuning posterior.
-- Fecha de publicacion futura (diciembre de 2026): verificar la vigencia y el estado del repositorio antes de usarlo en produccion.
-- Caveat de produccion: las afirmaciones sobre SQL de solo lectura y cumplimiento normativo no estan respaldadas por evaluaciones publicas; auditar el comportamiento antes de exponerlo a bases de datos reales.
+- Fase de release: "Pilot v1" con all_gates_passed: false y flag de staging/canary; no apto para produccion sin validacion adicional.
+- Gate 4 en HOLD: el dominio CBN (regulacion Nigeria) se mantiene en 80,0 %; el autor indica que dos PDF de entrenamiento no tenian texto OCR.
+- Gate 5 retrasado: el ajuste del retriever/reranker queda diferido a Step 5a, por lo que los resultados publicados degradan en recuperacion multiturno.
+- Debilidades conocidas: slice_c_multiturn_recovery (25,0 %) y slice_d_unanswerable_policy_scope (0,0 % a un turno, por emitir un search_documents adicional; aunque con 0 citas fabricadas). Riesgo alto de respuestas incompletas en estas dos tareas.
+- Idioma: solo ingles ("en"); aptitud multilingue no acreditada.
+- Riesgo de alucinacion: mitigado en los casos evaluados (0 citas fabricadas en 330 casos) pero no son datos estadisticamente fuertes dado el tamano del set.
+- Restricciones de licencia: Apache 2.0; en caso de uso comercial, conservar todas las obligaciones de copyright y aviso del upstream google/gemma-4-26B-A4B-it.
+- Empaquetado: el pull directo desde hf.co en Ollama pierde RENDERER/PARSER gemma4 y desactiva "think": true; hay que empaquetar con el Modelfile adjunto para que funcione la vision y el modo thinking.
+- Sesgos: no se han documentado sesgos en la informacion disponible; hereda los del modelo base google/gemma-4-26B-A4B-it.
+- Cifras de benchmarks obtenidas con FP8_DYNAMIC del autor; la evaluacion del GGUF Q4_K_M publicado no aparece desglosada, por lo que puede haber degradacion al usar la cuantizacion publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/citavyn/Citavyn-Ent-G4-26B-A4B-GGUF
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/citavyn/Citavyn-Ent-G4-26B-A4B-GGUF
+- Modelo base (Hugging Face): https://huggingface.co/google/gemma-4-26B-A4B-it

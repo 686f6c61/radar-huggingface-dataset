@@ -2,107 +2,107 @@
 
 ## Resumen
 
-Qwen3.5-4B es un modelo de lenguaje de 4.000 millones de parametros desarrollado originalmente por Alibaba Cloud (serie Qwen3.5) y redistribuido por Qualcomm en una version optimizada para dispositivos con chipset Snapdragon y Dragonwing. El repositorio de Qualcomm no contiene los pesos originales sin procesar, sino artefactos pre-exportados y compilados mediante Qualcomm AI Hub Workbench para su despliegue en el runtime GenieX (basado en llama.cpp), orientado a inferencia en el dispositivo (on-device) en moviles, portatiles ARM y plataformas IoT.
+Qwen3.5-4B es la versión de 4 000 millones de parámetros de la serie Qwen3.5, la familia de modelos de lenguaje multilingües de Alibaba Cloud que mejora el razonamiento y el seguimiento de instrucciones respecto a Qwen3. Este repositorio, publicado por Qualcomm el 16 de diciembre de 2026, no contiene los pesos originales sin modificar, sino artefactos preexportados y optimizados para su despliegue en dispositivos con chipsets Qualcomm (Snapdragon 8 Elite, Snapdragon X Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181 y Q-8750).
 
-El modelo emplea una arquitectura hibrida que combina atencion lineal Gated DeltaNet con atencion completa con compuertas cada cuarta capa, junto con MLPs SwiGLU. Esta combinacion reduce el coste computacional y de memoria frente a un transformer de atencion completa equivalente, lo que resulta especialmente relevante para despliegue en hardware con recursos limitados. Segun la model card, soporta mas de 100 idiomas y dialectos y esta etiquetado tanto como LLM como VLM, aunque la informacion disponible no detalla las capacidades de vision.
+La arquitectura es híbrida: combina capas de atención lineal Gated DeltaNet con atención completa "gated" cada cuarta capa, más MLPs SwiGLU. El modelo se distribuye bajo licencia Apache 2.0 y se despliega mediante el runtime GenieX sobre llama.cpp con cuantización q4_0, con velocidades de generación medidas de entre 2,4 y 26,1 tokens por segundo según el chipset y la longitud de contexto (512 o 4096 tokens).
 
-Su relevancia actual radica en que ofrece una via practica para ejecutar un modelo de 4B en telefonos y portatiles ARM con cuantizacion q4_0, alcanzando entre 7 y 34 tokens por segundo segun el chipset y la longitud de contexto. La licencia Apache 2.0 facilita su uso comercial.
+Es relevante ahora porque permite ejecutar un modelo de 4B con soporte declarado de más de 100 idiomas directamente en móviles, portátiles ARM y placas industriales Qualcomm, sin depender de la nube, algo clave para aplicaciones de IA en el borde con requisitos de privacidad y latencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated DeltaNet (atencion lineal) + atencion completa con compuertas cada 4a capa, MLPs SwiGLU |
-| Parametros totales | 4B (segun denominacion del modelo; no se detalla desglose) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Evaluada hasta 4096 tokens en las metricas publicadas; longitud maxima no disponible |
-| Tipos de cuantizacion | q4_0 (pre-exportado); otras configuraciones no disponibles |
-| Idiomas soportados | 100+ idiomas y dialectos (segun model card) |
+| Arquitectura | Híbrida: Gated DeltaNet (atención lineal) + atención completa "gated" cada 4 capas, con MLPs SwiGLU |
+| Parámetros totales | 4B (4 000 millones, según el nombre del modelo) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 4096 tokens en las pruebas publicadas (contextos evaluados: 512 y 4096) |
+| Tipos de cuantización | q4_0 (formato GGUF, runtime GENIEX_LLAMACPP) |
+| Idiomas soportados | 100+ idiomas y dialectos (según la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Artefactos pre-exportados para GenieX/llama.cpp (GGUF q4_0); pesos PyTorch originales en el repo de Qwen |
+| Formato de pesos | GGUF (q4_0) para despliegue; el repositorio declara librería PyTorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un hibrido entre atencion lineal Gated DeltaNet y atencion completa con compuertas aplicada cada cuarta capa, con MLPs de tipo SwiGLU. Este diseno reduce el coste cuadratico de la atencion completa en la mayoria de las capas, manteniendo periodicamente capas de atencion completa para preservar la calidad en tareas que requieren recuperacion precisa de contexto. La model card indica que Qwen3.5 mejora el razonamiento y el seguimiento de instrucciones respecto a Qwen3.
+El modelo emplea una arquitectura híbrida que alterna capas de atención lineal Gated DeltaNet con capas de atención completa "gated" cada cuatro capas, y utiliza MLPs con activación SwiGLU. Este diseño reduce el coste computacional y de memoria de la atención en contextos largos, lo que facilita su ejecución en dispositivos con recursos limitados como los chipsets Qualcomm objetivo.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre el uso de tecnicas de alineacion como RLHF o DPO en la informacion proporcionada. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o modos de razonamiento extendido. El repositorio de Qualcomm se limita a describir el proceso de exportacion y compilacion mediante Qualcomm AI Hub Models (v0.69.0), que permite personalizar pesos, formas de entrada y configuraciones de dispositivo y runtime.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; la model card solo indica que Qwen3.5 mejora el razonamiento y el seguimiento de instrucciones respecto a Qwen3. Tampoco se detallan innovaciones adicionales como decodificación especulativa. La aportación específica de este repositorio de Qualcomm es la exportación y optimización de los pesos para el runtime GenieX y la familia de chipsets Qualcomm, no el entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y seguimiento de instrucciones, con mejoras declaradas frente a Qwen3 en razonamiento y adherencia a instrucciones.
-- Capacidades multilingues: mas de 100 idiomas y dialectos segun la model card.
-- Etiquetado como VLM en los tags del repositorio, aunque la informacion disponible no describe tareas de vision concretas.
-- Ejecucion on-device en chipsets Snapdragon 8 Elite Gen 5, Snapdragon 8 Elite, Snapdragon X2 Elite, Snapdragon X Elite, Dragonwing IQ-9075, IQ-X7181 y Q-8750.
-- Compatibilidad con el runtime GenieX (GENIEX_LLAMACPP) para despliegue en dispositivo.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
+- Generación de texto en más de 100 idiomas y dialectos.
+- Razonamiento y seguimiento de instrucciones mejorados respecto a Qwen3 (según la model card).
+- Capacidad de visión declarada mediante el tag `vlm` del repositorio, aunque la model card no detalla las modalidades soportadas.
+- Ejecución local en dispositivo (on-device) con el runtime GenieX sobre llama.cpp.
+- Exportación personalizada con pesos ajustados (fine-tuned), formas de entrada a medida y configuraciones de dispositivo/runtime mediante la librería Qualcomm AI Hub Models.
+- Soporte de tool calling, agentes y modo de razonamiento explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en movil: el modelo puede ejecutarse completamente en el dispositivo con cuantizacion q4_0, evitando el envio de datos a la nube y reduciendo la latencia de red. En Snapdragon X2 Elite alcanza hasta 33 tokens/s con contexto de 512 tokens.
-- Resumen y redaccion offline en portatiles ARM: con 22-30 tokens/s en Snapdragon X Elite y X2 Elite a 4096 tokens de contexto, es viable procesar documentos locales sin conexion.
-- Traduccion y atencion multilingue en el dispositivo: el soporte declarado de mas de 100 idiomas permite integrar traduccion y respuestas multilingues en aplicaciones moviles sin depender de APIs externas.
-- Procesamiento de lenguaje natural en plataformas IoT y edge industrial: los chipsets Dragonwing (IQ-9075, IQ-X7181, Q-8750) estan orientados a entornos industriales; el modelo ofrece entre 7 y 26 tokens/s segun configuracion, suficiente para interfaces de voz o texto en campo.
-- Prototipado de aplicaciones de IA generativa con Qualcomm AI Hub: el flujo de exportacion permite recompilar el modelo con pesos ajustados (fine-tuned) y formas de entrada personalizadas para evaluar en dispositivos reales antes de pasar a produccion.
-- Clasificacion y extraccion de informacion en aplicaciones de accesibilidad: un modelo de 4B ejecutandose localmente puede generar descripciones, resumenes o respuestas a consultas sobre contenido del usuario sin salir del dispositivo, lo que resulta adecuado por privacidad.
-- Integracion en pipelines de CI para validacion de rendimiento: Qualcomm AI Hub Workbench permite compilar, perfilar y evaluar el modelo de forma automatizada en dispositivos alojados, util para medir regresiones de latencia entre versiones.
+- Asistentes locales en móviles Android: el modelo se ejecuta con GenieX sobre Snapdragon 8 Elite a 18-23 tokens/s con contexto de 512 tokens y 11-21 tokens/s con 4096, lo que permite asistentes conversacionales sin conexión y con datos que no salen del dispositivo.
+- Traducción y atención multilingüe en el borde: con más de 100 idiomas declarados, puede integrarse en aplicaciones de traducción en tiempo real en dispositivos Snapdragon sin enviar texto a servidores externos.
+- Portátiles ARM con Snapdragon X Elite: a 16-26 tokens/s con contexto de 512 y 15-17 tokens/s con 4096, es adecuado para asistentes de escritura y resumen de documentos locales.
+- Sistemas industriales con Dragonwing IQ-8275/IQ-9075: aunque el rendimiento es menor (2,4-15 tokens/s con 512 y 2,4-13 tokens/s con 4096 según configuración), permite generar informes y comandos en entornos sin conectividad.
+- Privacidad y cumplimiento normativo: al ejecutarse en local, es apto para procesar datos sensibles (salud, finanzas, documentos internos) en dispositivos corporativos sin exponerlos a la nube.
+- Personalización con pesos ajustados: la opción de exportar con checkpoints fine-tuned permite adaptar el modelo a dominios concretos (jerga técnica, soporte interno) y compilarlo para el chipset objetivo.
+- Prototipado en Qualcomm AI Hub Workbench: el modelo puede compilarse, perfilarse y evaluarse en un dispositivo Qualcomm alojado antes de desplegarlo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo incluye metricas de rendimiento de inferencia (Response Rate en tokens por segundo) con runtime GENIEX_LLAMACPP y precision q4_0:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son las tasas de generación en tokens por segundo con runtime GENIEX_LLAMACPP y cuantización q4_0:
 
-| Chipset | Contexto | Tokens/s (rango observado) |
+| Chipset | Contexto | Tokens/s (mín-max) |
 |---|---|---|
-| Snapdragon 8 Elite Gen 5 for Galaxy | 512 | 18,3 - 23,2 |
-| Snapdragon 8 Elite Gen 5 for Galaxy | 4096 | 13,7 - 21,9 |
-| Snapdragon 8 Elite for Galaxy | 512 | 17,8 - 20,5 |
-| Snapdragon 8 Elite for Galaxy | 4096 | 12,0 - 18,9 |
-| Snapdragon X2 Elite | 512 | 26,7 - 33,8 |
-| Snapdragon X2 Elite | 4096 | 25,0 - 30,6 |
-| Snapdragon X Elite | 512 | 16,6 - 25,7 |
-| Snapdragon X Elite | 4096 | 13,6 - 22,9 |
-| Dragonwing IQ-9075 | 512 | 7,0 - 15,2 |
-| Dragonwing IQ-9075 | 4096 | 11,0 |
-| Dragonwing IQ-X7181 | 512 | 16,6 - 25,7 |
-| Dragonwing Q-8750 | 512 | 17,8 - 20,5 |
+| Snapdragon 8 Elite Gen 5 for Galaxy | 512 | 18,35-23,19 |
+| Snapdragon 8 Elite Gen 5 for Galaxy | 4096 | 13,46-21,25 |
+| Snapdragon 8 Elite for Galaxy | 512 | 17,94-20,38 |
+| Snapdragon 8 Elite for Galaxy | 4096 | 11,65-18,87 |
+| Snapdragon X Elite | 512 | 16,39-26,16 |
+| Snapdragon X Elite | 4096 | 15,29-17,71 |
+| Dragonwing IQ-8275 | 512 | 2,74-15,18 |
+| Dragonwing IQ-8275 | 4096 | 2,48-13,12 |
+| Dragonwing IQ-9075 | 512 | 7,01-20,18 |
+| Dragonwing IQ-X7181 | 512 | 16,39-26,16 |
+| Dragonwing Q-8750 | 512 | 17,94-20,38 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: con cuantizacion q4_0, un modelo de 4B ocupa aproximadamente 2,5-3 GB de pesos, mas overhead de contexto KV; la memoria total estimada ronda los 3-4 GB para contexto de 4096 tokens.
-- GPU de escritorio: no se publican metricas para A100, H100 ni RTX 4090 en la informacion disponible. Un modelo de 4B en q4_0 cabe en cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, RTX 3060 en adelante), aunque no hay datos oficiales de rendimiento en esas plataformas.
-- Dispositivos objetivo oficiales: Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X2 Elite, Snapdragon X Elite, Dragonwing IQ-9075, IQ-X7181 y Q-8750.
-- Opciones de despliegue: GenieX con runtime GENIEX_LLAMACPP (recomendado por Qualcomm); el artefacto GGUF q4_0 enlazado desde el repositorio de unsloth es compatible con llama.cpp y, por extension, con herramientas que lo consuman. vLLM, TGI y Ollama no se mencionan en la informacion disponible.
-- Latencia y throughput: 7-34 tokens/s segun chipset y contexto, con q4_0 y GENIEX_LLAMACPP (ver tabla de benchmarks).
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; con cuantización q4_0 de un modelo de 4B, se espera del orden de 2-3 GB de memoria, pero no se confirma en la documentación proporcionada.
+- GPUs/SoCs recomendados: chipsets Qualcomm objetivo del repositorio, concretamente Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181 y Q-8750.
+- Encaje en GPU de consumo: no disponible; las pruebas publicadas son sobre SoCs Qualcomm, no sobre GPU NVIDIA o AMD.
+- Opciones de despliegue: runtime GenieX (GENIEX_LLAMACPP) con archivo GGUF q4_0; exportación personalizada mediante la librería Qualcomm AI Hub Models (v0.70.0); compilación y perfilado en Qualcomm AI Hub Workbench. No se mencionan vLLM, TGI u Ollama.
+- Latencia y throughput: 2,4-26,2 tokens/s según chipset y contexto (512 o 4096 tokens), en la métrica "Response Rate" de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen3.5-4B (Qualcomm) | 4B | Evaluado hasta 4096 | Apache 2.0 | Hugging Face (qualcomm/Qwen3.5-4B) | Optimizado para Snapdragon/Dragonwing via GenieX |
-| Qwen3.5-4B (Alibaba) | 4B | No disponible | Apache 2.0 | Hugging Face (Qwen/Qwen3.5-4B) | Version de referencia sin optimizar para dispositivo |
-| Qwen3.5-4B-GGUF (unsloth) | 4B | No disponible | Apache 2.0 | Hugging Face (unsloth/Qwen3.5-4B-GGUF) | Pesos GGUF genericos; el q4_0 es el enlazado por Qualcomm |
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de este modelo con alternativas de la misma categoría. La información disponible solo confirma las diferencias a nivel de metadatos:
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de calidad con alternativas de la misma categoria (por ejemplo, otros modelos de 3-4B). La comparativa se limita a disponibilidad, licencia y empaquetado.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| qualcomm/Qwen3.5-4B | 4B | hasta 4096 en pruebas | Apache 2.0 | Hugging Face, GenieX, AI Hub |
+| Qwen/Qwen3.5-4B (original) | 4B | no disponible | no disponible en la información | Hugging Face |
+| Alternativas de 4B de otros fabricantes | no disponible | no disponible | no disponible | no disponible |
+
+La única comparación explícita de la model card es cualitativa: Qwen3.5 mejora el razonamiento y el seguimiento de instrucciones respecto a Qwen3.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks de calidad en la informacion disponible, por lo que no es posible verificar el rendimiento en razonamiento, codigo o matematicas frente a modelos comparables.
-- La model card no detalla sesgos conocidos ni tasas de alucinacion; cualquier evaluacion en produccion deberia incluir pruebas propias.
-- Las metricas de rendimiento publicadas solo cubren contexto de 512 y 4096 tokens con q4_0; no hay datos sobre contextos mayores ni sobre otras precisiones.
-- La cuantizacion q4_0 puede degradar la calidad respecto a los pesos originales en precision completa; no se documenta la perdida de calidad asociada.
-- El repositorio de Qualcomm no contiene los pesos originales en safetensors ni documenta el proceso de entrenamiento; para fine-tuning o investigacion conviene partir del repositorio de Alibaba (Qwen/Qwen3.5-4B).
-- El despliegue esta orientado a chipsets Qualcomm y al runtime GenieX; el soporte en otras plataformas depende del GGUF generico y no esta validado oficialmente por Qualcomm.
-- Aunque el repositorio esta etiquetado como VLM, no se documentan capacidades de vision ni entradas multimodales; debe tratarse como no confirmado.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los componentes de Qualcomm AI Hub Models y del runtime GenieX, que pueden tener terminos propios.
-- El modelo se creo y actualizo el 16 de diciembre de 2026 segun los metadatos, con 0 descargas y 0 likes en el momento de la consulta; la adopcion comunitaria es todavia inexistente.
+- No se han publicado resultados de benchmarks de calidad (razonamiento, código, matemáticas), por lo que no es posible evaluar su rendimiento frente a modelos competidores con datos objetivos.
+- La model card no detalla la composición del entrenamiento ni si hubo RLHF/DPO, lo que dificulta anticipar sesgos conocidos.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 4B: no hay datos publicados sobre tasas de alucinación.
+- El contexto evaluado llega a 4096 tokens; no se confirma en la información disponible que el modelo soporte longitudes superiores en este despliegue.
+- El throughput en chipsets Dragonwing IQ-8275 puede caer hasta 2,48 tokens/s con contexto de 4096, lo que limita su uso interactivo en esos dispositivos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de uso del modelo base original Qwen3.5-4B, que no se detallan en la información proporcionada.
+- El repositorio está orientado exclusivamente al ecosistema Qualcomm; su uso en otros aceleradores requiere exportación personalizada y no está garantizado.
+- Los archivos preexportados son GGUF q4_0, por lo que la precisión en producción será la de esa cuantización, sin opción documentada de precisiones superiores.
 
 ## Enlaces
 
-- Repositorio Hugging Face (Qualcomm): https://huggingface.co/qualcomm/Qwen3.5-4B
-- Repositorio Hugging Face (Alibaba, referencia): https://huggingface.co/Qwen/Qwen3.5-4B
-- Pesos GGUF q4_0 (unsloth): https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_0.gguf
-- Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/qwen3_5_4b
-- Ficha en Qualcomm AI Hub: https://aihub.qualcomm.com/models/qwen3_5_4b
+- Repositorio de Hugging Face: https://huggingface.co/qualcomm/Qwen3.5-4B
+- Modelo original Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Archivo GGUF Q4_0 descargable: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_0.gguf
+- Qualcomm AI Hub Models (GitHub, v0.70.0): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/qwen3_5_4b
+- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/qwen3_5_4b
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Quickstart de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
-- Web de Qualcomm: https://www.qualcomm.com/
+- Inicio rápido de GenieX: https://geniex.aihub.qualcomm.com/en/get-started/quickstart
+- Qualcomm (web corporativa): https://www.qualcomm.com/
+- Qualcomm Software Center: https://softwarecenter.qualcomm.com/

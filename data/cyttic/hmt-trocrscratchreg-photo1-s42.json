@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cyttic/trocr-freefonts-s42 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/trocr-freefonts-s42",
-      "snippet": "trocr-freefonts-s42 This model is a fine-tuned version of cyttic/exp2-frozen-benyehuda-cont on an unknown dataset. It achieves the following results on the evaluation set:"
-    }
-  ]
+  "sources": []
 }

@@ -2,110 +2,115 @@
 
 ## Resumen
 
-StrataQ-Qwen4-35B-A3B es un adaptador de memoria a largo plazo de tipo puro tensor, denominado QSA (Stratified QSA Evolving Tensor Memory), desarrollado por el usuario ccrok y publicado bajo licencia MIT. No es un modelo completo, sino un adaptador de calibración de 38,77 MiB (20,3 millones de parámetros) que se acopla a los backbones congelados Qwen/Qwen4-35B-A3B y Qwen/Qwen4-35B-A3B-FP8, sin mutar ningún parámetro del modelo base.
+StrataQ-Qwen4-35B-A3B es un adaptador de memoria a largo plazo de tipo puro tensor (sin base de datos RAG externa) desarrollado por el usuario ccrok para los modelos congelados Qwen/Qwen4-35B-A3B y Qwen/Qwen4-35B-A3B-FP8. El adaptador, denominado QSA (Stratified QSA Evolving Tensor Memory), pesa 38,77 MiB (20,3 M de parámetros) y se aplica sobre 10 capas seleccionadas del backbone, sin modificar ningún parámetro de este. Su implementación es limpia (clean-room) bajo licencia MIT, basada en la especificación matemática de MemT-1.0.
 
-El adaptador resuelve el problema de la memoria persistente en conversaciones y documentos de muy largo alcance sin recurrir a bases de datos RAG externas ni almacenar texto crudo en las páginas de memoria: todo el estado es numérico y se organiza en dos niveles (L1 en VRAM de GPU y L2 en RAM del host). Con un presupuesto activo de L1 de 54.784 tokens (313,59 MiB, por debajo de 320 MiB), declara un 94,0 % en LoCoMo y un 70,0 % en BEAM-10M (11,43 millones de tokens), con una regresión nula y bit-exacta cuando la memoria está desactivada.
+El problema que resuelve es el de mantener memoria persistente y causal sobre documentos de hasta 22,89 millones de tokens en un único documento, con un estado GPU L1 activo de como máximo 320 MiB (54.784 tokens en el núcleo Asym-INT4 y fondo KIVI INT2) y páginas numéricas en RAM del host (L2). Esto permite superar la ventana de contexto nativa del backbone sin almacenar texto bruto en las páginas de memoria, mediante consolidación evolutiva con delta merge y adelgazamiento de anclas.
 
-Su relevancia actual radica en que propone una alternativa ligera y de código limpio a los sistemas de memoria basados en recuperación externa, compatible hacia atrás con los formatos de cable de memt_qwen4, y con un coste de adaptador de menos de 40 MiB frente a los cientos de gigabytes de un backbone de 35B.
+Es relevante porque reporta resultados SOTA en BEAM-10M (70,0 % sobre 11,43 M de tokens brutos) y 93,25 % en StrataQ-NovelBench-20M, con una regresión cero (11/11 suites bit-exact) sobre las capacidades originales del backbone. Está etiquetado con los idiomas inglés y chino, y declara explícitamente haber sido desarrollado casi en su totalidad por IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador QSA (Stratified QSA Evolving Tensor Memory) sobre backbone transformer Qwen4-35B-A3B congelado; memoria de dos niveles L1 (GPU) / L2 (RAM host) |
-| Parametros totales | 20.321.460 parametros en el adaptador (38,77 MiB en BF16); backbone no incluido |
-| Parametros activos | No disponible (el backbone base es A3B, pero el adaptador no detalla su reparto de expertos) |
-| Longitud de contexto | Ventana de contexto configurable de 64K a 1M tokens; L1 activo por defecto de 54.784 tokens; ventana L2 de 131K a 2,1M tokens segun perfil |
-| Tipos de cuantizacion | FP8 y BF16 en el backbone; Asym-INT4 en el nucleo de L1 y KIVI INT2 en segundo plano; adaptador en BF16 |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Adaptador QSA (Stratified QSA Evolving Tensor Memory) sobre backbone Qwen4-35B-A3B congelado; memoria jerárquica L1 (GPU, estado tensor) y L2 (RAM del host, páginas numéricas) |
+| Parametros totales | 20.321.460 parámetros en el adaptador (38,77 MiB en BF16); parámetros del backbone: no disponible en la información proporcionada |
+| Parametros activos | No disponible en la información proporcionada (el backbone se etiqueta como A3B, pero no se detalla el conteo activo) |
+| Longitud de contexto | Ventana reciente configurable entre 131K (`compact`) y 2,1M (`max_1m`) en L2; estado GPU L1 por defecto de 54.784 tokens; documentos evaluados de hasta 22,89M tokens |
+| Tipos de cuantizacion | Backbone en FP8 (variante FP8) o BF16; adaptador en BF16; estado L1 en Asym-INT4 (núcleo) + KIVI INT2 (fondo) |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (best_strataq_adapter.safetensors) y JSON de configuracion (best_adapter_config.json) |
+| Formato de pesos | safetensors (`best_strataq_adapter.safetensors`) + `best_adapter_config.json`; librería `strataq` |
 
 ## Arquitectura y entrenamiento
 
-StrataQ es un adaptador de memoria parametrica que se inserta en diez capas QSA del backbone Qwen4-35B-A3B (capas 3, 7, 11, 15, 19, 23, 27, 31, 35 y 39). El estado de memoria se divide en un nivel L1 en VRAM de GPU, con un presupuesto activo por defecto de 54.784 tokens comprimidos en Asym-INT4 con fondo KIVI INT2 (313,59 MiB), y un nivel L2 en RAM del host que almacena paginas puramente numericas, sin texto ni token_ids. La consolidacion es de horizonte movil y se denomina evolving: combina una cabecera HEAD, una etapa A de adelgazamiento de anclas con coste inferior a 2 ms y una etapa B de fusion de deltas en reposo mediante Changelog.
+StrataQ es un adaptador de calibración QSA que se acopla a 10 capas del backbone Qwen4-35B-A3B (capas {3, 7, 11, 15, 19, 23, 27, 31, 35, 39}) sin modificar los pesos del modelo base. La memoria se organiza en dos niveles: L1 en GPU, con un estado tensor activo por defecto de 54.784 tokens y 313,59 MiB comprimidos, y L2 en RAM del host, compuesto exclusivamente por páginas numéricas puras (sin `.text` ni `token_ids`). La consolidación es de horizonte deslizante e incluye un `HEAD`, una etapa A de adelgazamiento de anclas en menos de 2 ms y una etapa B de fusión de deltas en reposo mediante un `Changelog`. El perfilado se desacopla en dos ejes: RAM del host hacia L2 y VRAM/ventana de contexto hacia L1, con un modo canónico `canonical_320mib` para ventanas de 64K a 1M.
 
-El perfilado automatico se desacopla en dos ejes: el eje 1 asigna la RAM del host a L2 (desde compact de 131K hasta max_1m de 2,1M de ventana reciente) y el eje 2 asigna VRAM y ventana de contexto a L1 (con el perfil canonical_320mib por defecto para ventanas de 64K a 1M). El proyecto se presenta como una implementacion clean-room de la especificacion matematica de MemT-1.0 (arXiv:2610.26825v3), sin copiar codigo PolyForm y sin ser un fork. La model card advierte explicitamente de que casi toda la arquitectura, implementacion, entrenamiento y evaluacion fueron generados de forma autonoma por IA (Gemini 4 / Antigravity), sin garantia de ausencia total de errores en cifras o logica interna. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+El adaptador se entrenó en precisión BF16 y es compatible hacia atrás con los formatos de cableado `memt_qwen4`, `memt-qwen4` y `memt-*`. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; indica únicamente que el flujo de arquitectura, implementación, entrenamiento y evaluación fue construido de forma autónoma por IA (Gemini 4 / Antigravity) y que se basa en la especificación pública de MemT-1.0 (`arXiv:2610.26825v3`). No se han publicado detalles sobre decodificación especulativa, atención lineal u otras innovaciones fuera del mecanismo de memoria descrito.
 
 ## Capacidades
 
-- Memoria a largo plazo persistente en conversaciones y documentos de hasta 11,43 millones de tokens (BEAM-10M) sin base de datos RAG externa.
-- Almacenamiento puramente numerico en paginas de memoria, sin texto crudo ni token_ids, lo que reduce la exposicion de datos sensibles en memoria.
-- Consolidacion evolutiva de memoria con ventana movil (HEAD, adelgazamiento de anclas y fusion de deltas).
-- Compatibilidad hacia atras con los formatos de cable memt_qwen4, memt-qwen4 y memt-*.
-- Regresion nula bit-exacta cuando la memoria esta desactivada (memory_read=False = 0,0 %).
-- Perfilado automatico desacoplado de RAM del host y VRAM/ventana de contexto.
-- Capacidades heredadas del backbone Qwen4-35B-A3B (generacion de texto, razonamiento, codigo), no detalladas en la informacion disponible.
-- Soporte multilingue limitado a ingles y chino.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Memoria a largo plazo sobre documentos extensos: mantiene recuperación verbatim y evolutiva sobre corpus de hasta 22,89M de tokens en un único documento, con estado GPU L1 acotado a 320 MiB.
+- Recuperación causal en dos etapas: Stage-1 de recall y Stage-2 causal, con un 97,30 % de cumplimiento de restricciones físicas irreversibles en StrataQ-NovelBench-20M.
+- Memoria evolutiva sin texto bruto: consolidación de deltas y adelgazamiento de anclas, sin base de datos RAG externa y sin almacenar texto en las páginas.
+- Capacidades heredadas del backbone Qwen4-35B-A3B: generación de texto, razonamiento, código y matemáticas (según las capacidades del modelo base, no detalladas en la ficha).
+- Soporte multilingüe en inglés y chino, con evaluación específica en chino (holdout de 5 libros de web-fiction con 14,26M de tokens).
+- Compatibilidad con interfaces públicas Apache-2.0 de Qwen4, transformers y SGLang, y con los formatos `memt_*`.
+- Regresión cero declarada: 11/11 suites bit-exact con 0,0 % de delta en las suites de capacidad de Artificial Analysis.
+- Modos verbatim y evolving, seleccionables según el caso de uso y el presupuesto de memoria.
 
 ## Casos de uso
 
-- Asistente conversacional de largo plazo: el modelo mantiene el hilo de conversaciones de hasta 11,43 millones de tokens gracias a la memoria L1/L2 y a la consolidacion evolutiva, sin necesidad de un RAG externo ni de reenviar el historial completo.
-- Atencion al cliente multi-turno: con un L1 activo de 54.784 tokens y una ventana L2 de hasta 2,1M, puede recordar preferencias, incidencias previas y datos de cuenta a lo largo de sesiones extensas.
-- Analisis de documentos extensos: para corpus de 100K a 1M de tokens (informes, expedientes, contratos) el perfil canonical_320mib mantiene un equilibrio entre precision y coste de VRAM (48,38 GiB en BEAM-10M con batch=5).
-- Agentes de memoria persistente en produccion: al ser un adaptador de 38,77 MiB sobre un backbone congelado, se puede desplegar y versionar de forma independiente sin redistribuir el modelo base.
-- Auditoria y cumplimiento: al no almacenar texto crudo en las paginas de memoria, el estado persistente es numerico y facilita controles de privacidad y retencion de datos.
-- Investigacion sobre memoria parametrica: sirve como implementacion de referencia MIT de la especificacion MemT-1.0 para reproducir y comparar con sistemas de recuperacion externa.
-- Evaluacion de presupuestos de memoria: los perfiles de barrido (ctx_32k_l1_28k, ctx_128k_canonical_320mib, ctx_256k_l1_128k, ctx_512k_l1_256k) permiten ajustar el coste de VRAM segun el caso de uso.
+- Análisis de novelas y corpus literarios extensos: el modelo puede responder preguntas causales sobre documentos de hasta 22,89M de tokens en un único fichero, con memoria L1 acotada a 320 MiB, lo que evita truncar el contexto o reconstruir un índice RAG externo.
+- Asistentes con memoria de usuario a largo plazo: PersonaMem-v2 (72,0 % con ~34K tokens) y LoCoMo (94,0 % con ~25K tokens) indican que el adaptador mantiene perfiles y hechos de usuario sin almacenar texto bruto en las páginas.
+- Auditoría y trazabilidad documental: HaluMem con ~195K tokens alcanza 94,0 %, y el estado L2 almacena solo páginas numéricas, lo que reduce la exposición de texto sensible en memoria.
+- Razonamiento sobre hilos de conversación de gran extensión: LongMemEval-S (~115K tokens) con 90,0 % en BF16 y 2 % de alucinación permite gestionar sesiones largas multi-turno con deltas consolidados.
+- Procesamiento de transcripciones y registros operativos de hasta 11,43M de tokens: BEAM-10M con 70,0 % y TTFT de 247,56 ms en FP8 permite consultas interactivas sobre volúmenes que no caben en la ventana nativa del backbone.
+- Integración en pipelines SGLang/transformers: el adaptador se carga sobre Qwen4-35B-A3B-FP8 sin mutar el backbone, por lo que puede añadirse a un despliegue existente y retirarse sin afectar al modelo base.
+- Investigación en memoria paramétrica: el código MIT y el adaptador de 38,77 MiB permiten reproducir y extender los experimentos de QSA y MemT-1.0 sobre un backbone público.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en NVIDIA RTX PRO 6000 Blackwell 96GB con DeepSeekJudge y memory_read=False = 0,0 %:
+Resultados declarados por el autor en NVIDIA RTX PRO 6000 Blackwell 96GB, con `DeepSeekJudge` y `memory_read=False` (0,0 %):
 
-| Benchmark | Escala de contexto | StrataQ (FP8) | StrataQ (BF16) | Líneas base publicadas |
-|---|---:|---:|---:|---|
-| LoCoMo | ~25K tok | 94,0 % | 94,0 % | Hindsight 92,0 % · Honcho 89,9 % · MemOS 88,83 % · OpenViking 82,86 % |
-| PersonaMem-v2 | ~34K tok | 72,0 % | 68,0 % | MemOS 40,58 % |
-| HaluMem | ~195K tok | 94,0 % | 90,0 % | MemOS 80,91 % |
-| LongMemEval-S | ~115K tok | 84,0 % | 90,0 % (2 % alucinacion) | Hindsight-20B 83,6 % · Hindsight-120B 89,0 % · MemOS 89,2 % |
-| BEAM (100K / 500K) | 100K–500K tok | 60,0 % | 66,0 % (100K: 75,0 %) | MemOS 56,75 % · Hindsight-500K 71,1 % · Hindsight-100K 75,0 % |
-| BEAM-1M | 1,02M tok | 46,0 % | 60,0 % | MemOS 56,75 % · Hindsight-1M 73,9 % |
-| BEAM-10M | 11,43M tok | 70,0 % (247,56 ms TTFT) | 70,0 % (349,03 ms TTFT) | Hindsight 64,1 % (+5,9 %) · MemOS 56,75 % (+13,25 %) |
+| Benchmark | Escala de contexto | Verbatim FP8 | Evolving FP8 | Verbatim BF16 | Referencias externas publicadas |
+|---|---:|---:|---:|---:|---|
+| LoCoMo | ~25K tok | 94,0 % | 87,5 % | 94,0 % | Hindsight 92,0 % · Honcho 89,9 % · MemOS 88,83 % · OpenViking 82,86 % |
+| PersonaMem-v2 | ~34K tok | 72,0 % | 70,0 % | 68,0 % | MemOS 40,58 % |
+| HaluMem | ~195K tok | 94,0 % | 87,5 % | 90,0 % | MemOS 80,91 % |
+| LongMemEval-S | ~115K tok | 84,0 % | 87,5 % | 90,0 % (2 % alucinación) | Hindsight-20B 83,6 % · Hindsight-120B 89,0 % · MemOS 89,2 % |
+| BEAM (100K/500K) | 100K–500K tok | 60,0 % | 60,0 % | 66,0 % (100K: 75,0 %) | MemOS 56,75 % · Hindsight-500K 71,1 % · Hindsight-100K 75,0 % |
+| BEAM-1M | 1,02M tok | 46,0 % | no disponible | 60,0 % | MemOS 56,75 % · Hindsight-1M 73,9 % |
+| BEAM-10M | 11,43M tok | 70,0 % (TTFT 247,56 ms) | 70,0 % (pro 524K) | 70,0 % (TTFT 349,03 ms) | Hindsight 64,1 % · MemOS 56,75 % |
 
-Barrido de presupuesto L1 frente a ventana de contexto (Sweep A, BEAM-10M, FP8, batch=5):
+Resultados adicionales de StrataQ-NovelBench-20M (FP8 evolving):
 
-| Perfil | Ventana de contexto | Presupuesto L1 activo | Presupuesto del indexador | VRAM pico (+Δ / por slot) | TTFT medio | Tiempo total | BEAM-10M Judge |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| ctx_32k_l1_28k | 32K | 28.672 tok (171,75 MiB) | 32K | 42,92 GiB (+7,58 GiB / 1,52 GiB por slot) | 177,21 ms | 316,6 s | 65,0 % |
-| ctx_128k_canonical_320mib (por defecto 64K–1M) | 128K | 54.784 tok (313,59 MiB <= 320 MiB) | 65K | 48,38 GiB (+13,05 GiB / 2,61 GiB por slot) | 241,47 ms | 398,8 s | 65,0 % |
-| ctx_256k_l1_128k | 256K | 131.072 tok (728,00 MiB) | 65K | 64,36 GiB (+29,02 GiB / 5,80 GiB por slot) | 392,32 ms | 807,3 s | 55,0 % |
-| ctx_512k_l1_256k | 512K | 262.144 tok (1.440,00 MiB) | 131K | 91,84 GiB (+56,50 GiB / 11,30 GiB por slot) | no disponible | no disponible | no disponible |
+| Suite | Tokens del corpus (máx. doc único) | Casos (S1/S2) | Global | Stage-1 | Stage-2 causal | Restricción irreversible | Alucinación | TTFT medio | L1 GPU máx. | `memory_read=False` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| StrataQ-NovelBench-20M (14 libros ZH/EN) | 45,57M (22,89M) | 415 (257/158) | 93,25 % | 93,77 % | 92,41 % | 97,30 % | 4,34 % | 236,4 ms | 313,59 MiB | 60,0 % (prior clásico) |
+| Holdout sin prior de 5 libros web-fiction en chino | 14,26M (4,14M) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La model card declara 11/11 suites bit-exact con 0,0 % de delta en las suites de capacidad de Artificial Analysis. No se incluyen resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks genéricos del backbone. El autor advierte que el desarrollo se realizó casi por completo mediante IA y que no garantiza que cada cifra esté libre de errores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BEAM-10M con FP8 y batch=5, el perfil por defecto ctx_128k_canonical_320mib consume 48,38 GiB de VRAM pico (+13,05 GiB sobre el backbone, 2,61 GiB por slot). El perfil ctx_32k_l1_28k baja a 42,92 GiB y el ctx_256k_l1_128k sube a 64,36 GiB.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell 96GB (entorno de los benchmarks verificados); por los picos de VRAM, se necesitan GPUs con al menos 48 GiB para el perfil por defecto en batch=5, como A100 80GB, H100 80GB o H200.
-- Cabe en GPU de consumo: no disponible; los picos de 42,92–48,38 GiB en batch=5 superan la VRAM de las GPU de consumo actuales (RTX 4090 con 24 GiB).
-- Opciones de despliegue: la libreria declarada es strataq, con compatibilidad con las interfaces publicas Apache-2.0 de Qwen4, transformers y SGLang; no se detallan opciones de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: TTFT medio de 177,21 ms (perfil 32K), 241,47 ms (perfil por defecto 128K), 392,32 ms (perfil 256K) y 247,56 ms en BEAM-10M con FP8 (349,03 ms con BF16); tiempo total de 316,6 s, 398,8 s y 807,3 s en los perfiles 32K, 128K y 256K respectivamente.
+- El adaptador ocupa 38,77 MiB en BF16; requiere el backbone Qwen4-35B-A3B (FP8 o BF16) cargado como modelo base.
+- Estado GPU L1 activo por defecto: 54.784 tokens, 313,59 MiB en el modo `canonical_320mib`; el perfilado permite ajustar la ventana L1 según la VRAM disponible.
+- La RAM del host aloja el banco de páginas L2 con una ventana reciente configurable entre 131K y 2,1M tokens (`compact` a `max_1m`); el consumo exacto de RAM no está disponible en la información proporcionada.
+- Evaluado en NVIDIA RTX PRO 6000 Blackwell 96GB; no se publican requisitos de VRAM para otros modelos de GPU.
+- El tamaño del backbone no está detallado en la ficha; no es posible confirmar si cabe en GPU de consumo (por ejemplo, RTX 4090) con FP8 o cuantización GGUF.
+- Despliegue: el autor cita compatibilidad con interfaces públicas de Qwen4, transformers y SGLang; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento medido: TTFT de 247,56 ms (FP8, BEAM-10M) y 349,03 ms (BF16, BEAM-10M), con un TTFT medio de 236,4 ms en StrataQ-NovelBench-20M. El throughput en tokens por segundo no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento BEAM-10M | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---|---|
-| StrataQ-Qwen4-35B-A3B | Adaptador de memoria QSA sobre Qwen4-35B-A3B | 20,3M en adaptador (38,77 MiB) + backbone | Hasta 1M (ventana L2 hasta 2,1M) | 70,0 % | MIT | Hugging Face y GitHub |
-| Hindsight | Sistema de memoria de referencia | Hasta 120B segun variante | Hasta 1M | 64,1 % | no disponible | no disponible |
-| MemOS | Sistema de memoria de referencia | no disponible | 100K–500K | 56,75 % | no disponible | no disponible |
-| Honcho | Sistema de memoria de referencia | no disponible | ~25K (LoCoMo) | no disponible | no disponible | no disponible |
+| Modelo | Enfoque | Adaptador/parámetros | Contexto o escala | Resultados destacados | Licencia |
+|---|---|---|---|---:|---|
+| StrataQ-Qwen4-35B-A3B | Adaptador de memoria QSA sobre Qwen4-35B-A3B congelado | 38,77 MiB, 20,3M parámetros (sobre backbone) | Hasta 22,89M tokens; L1 320 MiB | LoCoMo 94,0 %; BEAM-10M 70,0 %; NovelBench 93,25 % | MIT |
+| MemOS | Sistema de memoria externo | No disponible en la información proporcionada | No disponible | LoCoMo 88,83 %; HaluMem 80,91 %; BEAM 56,75 % | No disponible en la información proporcionada |
+| Hindsight | Sistema de memoria (variantes 20B y 120B) | No disponible en la información proporcionada | Hasta 1M en BEAM | LoCoMo 92,0 %; LongMemEval 83,6 % (20B) y 89,0 % (120B); BEAM-1M 73,9 % | No disponible en la información proporcionada |
+| MemT-1.0 | Especificación matemática de memoria paramétrica sobre la que se basa StrataQ | No disponible en la información proporcionada | No disponible | No disponible en la información proporcionada | Licencia PolyForm según se cita en la ficha (StrataQ no copia código) |
+
+La comparativa se limita a los datos incluidos en la model card; no se dispone de cifras de otros modelos de memoria sobre Qwen4 ni de tamaños de backbone para completar la tabla.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que casi toda la arquitectura, implementacion, entrenamiento y evaluacion fueron generados de forma autonoma por IA (Gemini 4 / Antigravity), sin garantia de que cada cifra o pieza de logica interna este libre de errores.
-- Riesgo de alucinacion: en LongMemEval-S con BF16 se reporta un 2 % de alucinacion; el resto de benchmarks no detalla tasas de alucinacion.
-- Idiomas: solo se declaran ingles y chino; no hay soporte documentado para castellano ni otros idiomas.
-- La licencia MIT del adaptador no cubre necesariamente el backbone Qwen4-35B-A3B, cuyos terminos deben revisarse por separado antes de uso comercial.
-- El adaptador no incluye los pesos del backbone: el despliegue requiere descargar Qwen/Qwen4-35B-A3B o Qwen/Qwen4-35B-A3B-FP8 por separado.
-- Los picos de VRAM de 42,92–48,38 GiB en batch=5 impiden el despliegue en GPU de consumo.
-- El repositorio figura con 0,0 GB y 0 descargas en el momento de la consulta, lo que sugiere un proyecto muy reciente o sin validacion comunitaria amplia.
-- El perfil ctx_256k_l1_128k muestra una caida de precision del 10,0 % respecto al perfil por defecto por un L1 demasiado amplio; ampliar el presupuesto de memoria no garantiza mejores resultados.
-- No se documentan capacidades de tool calling, agentes, vision ni audio, por lo que no deben asumirse en produccion sin verificacion.
+- Proyecto declarado como construido casi por completo por IA (Gemini 4 / Antigravity); el autor no garantiza que las cifras ni la lógica estén libres de errores y solicita auditorías y PRs.
+- El rendimiento depende del backbone Qwen4-35B-A3B y de la aplicación de los pesos del adaptador en las 10 capas QSA; sin esos componentes no funciona.
+- Idiomas declarados únicamente inglés y chino; no se garantiza comportamiento multilingüe en otras lenguas.
+- LongMemEval-S reporta un 2 % de alucinación en BF16 y NovelBench-20M un 4,34 %; el riesgo de alucinación no es nulo en consultas sobre documentos extensos.
+- El modo evolving pierde precisión frente a verbatim en LoCoMo (87,5 % frente a 94,0 %) y HaluMem (87,5 % frente a 94,0 %); la elección del modo implica un compromiso.
+- En BEAM-10M, el modo evolving «pro» utiliza una ventana de 524K tokens, lo que puede implicar mayor uso de RAM del host; el consumo exacto no está disponible.
+- Los resultados de BEAM-1M en verbatim FP8 (46,0 %) quedan por debajo de las referencias externas citadas (MemOS 56,75 %, Hindsight 73,9 %), por lo que el rendimiento no es uniformemente superior.
+- La licencia MIT cubre la implementación y el adaptador, pero no se indica explícitamente la licencia del backbone Qwen4 subyacente, que debe comprobarse antes de uso comercial.
+- El repositorio de Hugging Face muestra 0 GB de tamaño y 0 descargas en el momento de la consulta, aunque la model card declara un archivo de 38,77 MiB; puede tratarse de metadatos no actualizados.
+- No se ha publicado el pipeline de inferencia ni requisitos de VRAM para GPU de consumo, lo que limita la evaluación de despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ccrok/StrataQ-Qwen4-35B-A3B
 - Repositorio GitHub: https://github.com/CHEN-CR-JS/StrataQ
-- Licencia en GitHub: https://github.com/CHEN-CR-JS/StrataQ/blob/main/LICENSE
-- Issues y PRs: https://github.com/CHEN-CR-JS/StrataQ/issues
-- Paper MemT-1.0: https://arxiv.org/abs/2610.26825
+- Issues y PRs del repositorio: https://github.com/CHEN-CR-JS/StrataQ/issues
+- Licencia del repositorio: https://github.com/CHEN-CR-JS/StrataQ/blob/main/LICENSE
+- Paper de referencia MemT-1.0: https://arxiv.org/abs/2610.26825 (versión v3)
 - Repositorio MemT-1.0: https://github.com/MemTensor/MemT-1.0
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8

@@ -2,94 +2,96 @@
 
 ## Resumen
 
-MiniCPM5-2B-tt-model es un paquete de despliegue (bundle) publicado por Xylolabs que permite ejecutar el modelo de lenguaje openbmb/MiniCPM5-2B sobre aceleradores Tenstorrent Blackhole P150 mediante el stack tensix-runner, tensix-kernels y ttnn 0.83.0. No es un modelo nuevo: es una adaptacion de inferencia con pesos cuantizados en bfp8 (formato de bloque de punto flotante de 8 bits propio de la arquitectura Tensix) y un servidor HTTP compatible con la API de OpenAI.
+MiniCPM5-2B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de texto openbmb/MiniCPM5-2B (2.000 millones de parametros) sobre un chip Tenstorrent Blackhole P150 mediante los runtimes tensix-runner y tensix-kernels, sobre la pila ttnn==0.83.0. No es un modelo entrenado desde cero: es un port de inferencia con pesos preconvertidos a formato bfp8 (3,19 GB) alojados en el repositorio hermano Xylolabs/MiniCPM5-2B-Tenstorrent-Tensix.
 
-El modelo base, MiniCPM5-2B, es un transformer denso de aproximadamente 2.000 millones de parametros desarrollado por OpenBMB, orientado a generacion de texto y razonamiento con un presupuesto de contexto reducido en esta configuracion (max_model_len = 4224). La relevancia de esta ficha radica en que demuestra la portabilidad de un LLM de tamano medio a hardware no-GPU de Tenstorrent, con metricas de rendimiento publicadas sobre un QuietBox 2 (4x Blackhole p300c, 180 W TDP).
+El paquete expone un servidor HTTP compatible con la API de OpenAI a traves de tt-model-manager (comandos `tt-model pull`, `serve`, `check` y `stop`), orientado a pruebas de concepto y desarrollo en aceleradores Tenstorrent de gama edge. Su relevancia radica en que amplia el ecosistema de inferencia de MiniCPM fuera de GPU convencionales, ofreciendo una alternativa de bajo consumo (medido en un QuietBox 2 con TDP de 180 W).
 
-El paquete incluye scripts y manifiesto Apache-2.0, y los pesos siguen la licencia Apache-2.0 del modelo base. Es un proyecto comunitario independiente, sin afiliacion con Tenstorrent Inc.
+La ficha se centra en lo que documenta el autor; los datos de arquitectura, entrenamiento y benchmarks del modelo base no aparecen en la informacion disponible y se marcan como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base openbmb/MiniCPM5-2B) |
-| Parametros totales | ~2.000 millones (2B, segun nombre del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.224 tokens (max_model_len = 4224 en el servidor) |
-| Tipos de cuantizacion | bfp8 (block floating point 8 bits, formato Tensix); pesos en bfp8/ de 3,19 GB |
+| Arquitectura | Transformer (modelo base openbmb/MiniCPM5-2B; detalles de atencion y capas no disponibles) |
+| Parametros totales | 2B (2.000 millones, segun el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4.224 tokens (limite configurado: `max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp8 (Block Floating Point 8 bits, formato nativo de Tenstorrent) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts, manifiesto y pesos) |
-| Formato de pesos | bfp8 (carpeta bfp8/, 3,19 GB, commit 15053d9d55d1); no se indica safetensors ni GGUF |
+| Licencia | Apache-2.0 (scripts y manifiesto); pesos bajo licencia del modelo base openbmb/MiniCPM5-2B (Apache-2.0) |
+| Formato de pesos | bfp8 en directorio `bfp8/` (3,19 GB); no se distribuyen safetensors ni GGUF en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El componente publicado es un bundle de inferencia, no un entrenamiento nuevo. El modelo subyacente es openbmb/MiniCPM5-2B, un transformer denso de ~2B parametros. Sobre el se aplica cuantizacion bfp8 (block floating point de 8 bits) para ejecutarse en los nucleos Tensix de Blackhole P150, con kernels compilados por TT-NN (ttnn 0.83.0) y un servidor HTTP compatible con OpenAI gestionado por tt-model-manager.
+El repositorio no documenta la arquitectura interna del modelo ni su proceso de entrenamiento. Lo unico verificable es que se trata de un port de inferencia del modelo base openbmb/MiniCPM5-2B, con pesos transformados a bfp8 para ejecutarse en el chip Blackhole P150 a traves de kernels Tensix y de la libreria ttnn 0.83.0. El servidor se apoya en tensix-runner y tensix-kernels con commits fijados en `install.sh`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo base dentro de la informacion proporcionada. La innovacion tecnica destacable de este paquete es la compilacion de kernels TT-NN por longitud de prompt en una cache (.tt-cache) durante el primer arranque, y la integracion con el catalogo tt-model-cache/tt-model-catalog.
+La innovacion tecnica del paquete es de despliegue, no de modelado: compilacion JIT de kernels TT-NN por longitud de prompt hacia el directorio `.tt-cache` en el primer arranque, conversion a bfp8 con GPTQ (segun la referencia al proyecto tensix-bfp-gptq en los assets), y servidor HTTP compatible con OpenAI con `max_num_seqs = 1`. No hay informacion sobre datos de entrenamiento, tokens vistos, composicion del dataset ni tecnicas de alineacion (RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de texto en un servidor HTTP compatible con la API de OpenAI.
-- Soporte de tool calling: el README incluye el comando `tt-model check --tools` para verificar function calling.
-- Razonamiento y generacion de codigo heredados del modelo base MiniCPM5-2B (no se detallan capacidades especificas en la informacion).
-- Capacidades multilingues: no disponible (idiomas no listados).
-- Capacidades de vision o audio: no disponible; el pipeline es text-generation.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Ejecucion en hardware Tenstorrent Blackhole P150 (1 chip), con soporte de QuietBox 2 (4x Blackhole p300c).
+- Generacion de texto en un servidor HTTP compatible con OpenAI (endpoint de chat/completions).
+- Soporte de tool calling / function calling, verificado mediante `tt-model check --tools`.
+- Razonamiento multi-turno dentro del limite de contexto de 4.224 tokens.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades de vision o audio: no disponibles; la pipeline declarada es text-generation.
+- Modo thinking o decodificacion especulativa: no disponible en la documentacion.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: ejecutar un LLM de 2B en un chip Blackhole P150 usando `tt-model pull` y `tt-model serve`, util para entornos con aceleradores Tensix en lugar de GPU.
-- Servidor local compatible con OpenAI: exponer el modelo en el puerto 20000 y consumirlo desde clientes que hablan el protocolo OpenAI, sin adaptar el codigo de aplicacion.
-- Prototipado de agentes con tool calling: verificar y usar function calling mediante `tt-model check --tools` en flujos de agente de un solo paso.
-- Inferencia de baja potencia: el perfil p150 consume 66,8 W con 1 usuario, adecuado para despliegues con restricciones termicas o energeticas (QuietBox 2, 180 W TDP por chip p300c).
-- Evaluacion comparativa de cuantizacion bfp8: medir divergencia KL y precision de respuestas frente al modelo base, segun indica el README (en el repo de pesos Tenstorrent-Tensix).
-- Generacion de texto en entornos air-gapped o de laboratorio: el bundle incluye install.sh que provisiona SFPI 7.96.0 en un venv local, facilitando instalaciones reproducibles.
-- Pruebas de integracion CI con `tt-model check "Say hello in one sentence."` para validar el despliegue tras cambios de version de ttnn.
+- Pruebas de concepto de inferencia en aceleradores Tenstorrent: desplegar el modelo con `tt-model serve` para validar flujos de trabajo en Blackhole P150 antes de llevar cargas mayores al hardware.
+- Asistentes conversacionales de bajo consumo: el modelo corre en un chip con 180 W de TDP en un QuietBox 2, adecuado para prototipos en entornos con restricciones energeticas.
+- Automatizacion de tool calling en agentes ligeros: `tt-model check --tools` confirma soporte de llamadas a funciones, util para pipelines donde el modelo decide que herramienta invocar.
+- Generacion de codigo asistida en entornos de desarrollo local: con 2B de parametros y contexto de 4.224 tokens, sirve para autocompletado y explicacion de fragmentos en un unico usuario.
+- Evaluacion comparativa de precision bfp8 frente a fp16: el repositorio enlaza metricas de divergencia KL y exactitud de respuestas en el paquete hermano, util para validar perdida de calidad en cuantizacion de bajo bit-width.
+- Educacion y demos sobre hardware abierto: el servidor OpenAI-compatible permite conectar clientes estandar (SDK de OpenAI, agentes) sin adaptaciones.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia publicado en el README (perfil p150, 1 chip bfp8, medido en QuietBox 2 con 4x Blackhole p300c, 180 W TDP, ttnn 0.83.0):
+Datos de rendimiento publicados en la model card (medidos en QuietBox 2, 4x Blackhole p300c, 180 W TDP, ttnn 0.83.0):
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 70,7 | 7.245,7 | 124,49 | 66,8 | 0,504 | 1-chip bfp8 (d4096: 104,76) |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| p150 | 512 | 128 | 1 | 70,7 | 7.245,7 | 124,49 | 66,8 | 0,504 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El README remite al repo Xylolabs/MiniCPM5-2B-Tenstorrent-Tensix para divergencia KL y precision de answer-check.
+Nota adicional: con d4096, TTFT reportado de 104,76 ms. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador Tenstorrent Blackhole P150 (1 chip) como minimo; tambien medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP).
-- Requiere Linux x86_64, TT-KMD >= 2.11 y tt-model-manager (`tt-model`).
-- Pesos bfp8 de 3,19 GB, lo que reduce el footprint frente a pesos FP16.
-- No cabe en GPU consumer: el despliegue es especifico para hardware Tensix, no para CUDA.
-- Opciones de despliegue: tt-model-manager (`tt-model pull/serve/check/stop`), servidor HTTP OpenAI-compatible en el puerto 20000; ttnn 0.83.0; no se mencionan vLLM, llama.cpp, Ollama ni TGI (la etiqueta vllm aparece en los tags pero no se detalla su uso).
-- Latencia y throughput: TTFT 70,7 ms, prefill 7.245,7 tok/s y decode 124,49 tok/s con ISL 512 y OSL 128 para 1 usuario; 66,8 W y 0,504 J/tok.
-- Primer arranque: compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que anade latencia inicial.
+- Acelerador: Tenstorrent Blackhole P150 (1 chip), o QuietBox 2 (4x Blackhole p300c).
+- Memoria de pesos: 3,19 GB en bfp8.
+- VRAM/ memoria de GPU convencional: no aplica; no se ejecuta en A100, H100 ni RTX 4090 con este paquete.
+- Software: Linux x86_64, TT-KMD >= 2.11, tt-model-manager, ttnn==0.83.0, SFPI 7.96.0 (instalado por `install.sh` si falta).
+- Despliegue: `tt-model pull` + `tt-model serve --port 20000`; servidor HTTP OpenAI-compatible. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete (el tag `vllm` figura en la lista de tags del repositorio, pero no se detalla su uso).
+- Rendimiento: 124,49 tok/s de generacion (tg) y TTFT de 70,7 ms con ISL 512 y OSL 128 para un usuario.
+- Carga maxima: un solo request concurrente (`max_num_seqs = 1`).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia estructural, el modelo base openbmb/MiniCPM5-2B (~2B, Apache-2.0) es la alternativa directa en GPU, pero no hay cifras de rendimiento de esta ficha para comparar. Otras alternativas de ~2B (por ejemplo, modelos densos de 1-3B con licencias permisivas) no aparecen en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM5-2B-tt-model (este) | 2B | 4.224 | Apache-2.0 | Blackhole P150 / QuietBox 2 (bfp8) | Hugging Face, 0 descargas |
+| openbmb/MiniCPM5-2B | 2B | no disponible | Apache-2.0 | GPU estandar | Hugging Face (modelo base) |
+| Xylolabs/MiniCPM5-2B-Tenstorrent-Tensix | 2B | no disponible | Apache-2.0 | Blackhole P150 | Hugging Face (pesos bfp8) |
+
+Otras alternativas de 2B en el ecosistema (por ejemplo, Gemma 2 2B, Qwen2.5-1.5B o Llama 3.2 1B) no estan documentadas en la informacion proporcionada para este ficha; rendimiento comparativo no disponible.
 
 ## Limitaciones y advertencias
 
-- Servidor HTTP de una sola peticion: `max_num_seqs = 1`, sin batching concurrente.
-- Contexto limitado a 4.224 tokens (`max_model_len = 4224`), inferior al de muchos modelos de su categoria.
-- El primer lanzamiento compila kernels TT-NN por longitud de prompt en `.tt-cache`, con coste de arranque.
-- Dependencia fuerte de versiones: TT-KMD >= 2.11, ttnn 0.83.0, SFPI 7.96.0 y Linux x86_64; cambios de version pueden romper el bundle.
-- Hardware especifico Tenstorrent Blackhole; no es portable a GPU sin usar el modelo base.
-- Riesgo de alucinacion y sesgos del modelo base MiniCPM5-2B: no se documentan en la informacion disponible.
-- Idiomas soportados no declarados; no se garantiza cobertura multilingue.
-- Licencia Apache-2.0 permite uso comercial, pero los scripts y manifiesto son Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.; los pesos siguen la licencia de openbmb/MiniCPM5-2B.
-- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Sin descargas ni likes registrados en el momento de la ficha (0/0), lo que indica bajo nivel de validacion comunitaria.
+- Servidor de inferencia de una sola peticion concurrente (`max_num_seqs = 1`), no apto para produccion multiusuario.
+- Longitud de contexto maxima configurada en 4.224 tokens, menor que muchos modelos de la misma familia.
+- Primer arranque lento: se compilan kernels TT-NN por longitud de prompt hacia `.tt-cache`.
+- Solo funciona en hardware Tenstorrent Blackhole; no portable a GPU NVIDIA/AMD con este formato bfp8.
+- Riesgo de alucinacion propio de un modelo de 2B: no hay benchmarks de calidad publicados en esta ficha para cuantificarlo.
+- Sesgos conocidos e idiomas soportados: no disponibles.
+- Licencia Apache-2.0 permite uso comercial, pero se debe respetar la atribucion de Xylolabs y del modelo base; el autor declara ser un proyecto independiente no afiliado a Tenstorrent Inc.
+- Requisito de compatibilidad fija: commits pinnados de tensix-runner, tensix-kernels y ttnn==0.83.0; actualizaciones fuera de esa version no estan garantizadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-2B-tt-model
+- Repositorio principal: https://huggingface.co/Xylolabs/MiniCPM5-2B-tt-model
+- Pesos bfp8: https://huggingface.co/Xylolabs/MiniCPM5-2B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/MiniCPM5-2B-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/eabf478dc37db5707bebb437646cad58eba2d7b6
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels/tree/be7b4e29f02362d2dd1900a6bf79036f4742c750
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Tensix runner: https://github.com/XylolabsInc/tensix-runner
+- Tensix kernels: https://github.com/XylolabsInc/tensix-kernels
+- Proyecto tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager

@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/multimodal-classifier-small",
+  "slug": "lovetech-ai-multimodal-classifier-small",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/multimodal-classifier-small",
+  "created_at": "2026-12-23T17:15:29.000Z",
+  "updated_at": "2026-12-23T17:15:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "lovetech_multimodal_classifier",
+    "text-classification",
+    "multimodal",
+    "tabular",
+    "tabular-classification",
+    "tabular-regression",
+    "encoder",
+    "long-context",
+    "tri-view-numerical",
+    "lovetech-ai",
+    "custom_code",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 74843484,
+  "parameters_human": "74.8M",
+  "storage_bytes": 300009583,
+  "storage_human": "300 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sealed 29-Untouched-Table Real-World Multimodal Holdout (13 Domains)",
+      "dataset": "LoveTech AI Sealed 31-Table (29 Strictly Untouched) Multimodal Suite",
+      "metric": "Untouched 29-Table Mean (N=1,000, 3 Seeds)",
+      "value": 47.28
+    },
+    {
+      "task": "Sealed 29-Untouched-Table Real-World Multimodal Holdout (13 Domains)",
+      "dataset": "LoveTech AI Sealed 31-Table (29 Strictly Untouched) Multimodal Suite",
+      "metric": "Untouched 29-Table Classification (N=1,000)",
+      "value": 49.1
+    },
+    {
+      "task": "Sealed 29-Untouched-Table Real-World Multimodal Holdout (13 Domains)",
+      "dataset": "LoveTech AI Sealed 31-Table (29 Strictly Untouched) Multimodal Suite",
+      "metric": "Untouched 29-Table Regression R2 (N=1,000)",
+      "value": 43.24
+    },
+    {
+      "task": "Sealed 29-Untouched-Table Real-World Multimodal Holdout (13 Domains)",
+      "dataset": "LoveTech AI Sealed 31-Table (29 Strictly Untouched) Multimodal Suite",
+      "metric": "Untouched 29-Table Mean (N=500, 3 Seeds)",
+      "value": 43.27
+    },
+    {
+      "task": "Sealed 29-Untouched-Table Real-World Multimodal Holdout (13 Domains)",
+      "dataset": "LoveTech AI Sealed 31-Table (29 Strictly Untouched) Multimodal Suite",
+      "metric": "All 31-Table Mean (N=1,000, 3 Seeds)",
+      "value": 46.04
+    },
+    {
+      "task": "36-World Held-Out Cross-Modal Counterfactual Diagnostic",
+      "dataset": "36 Unseen-Industry Multimodal Counterfactual Worlds",
+      "metric": "Classification Test Score",
+      "value": 76.88
+    },
+    {
+      "task": "36-World Held-Out Cross-Modal Counterfactual Diagnostic",
+      "dataset": "36 Unseen-Industry Multimodal Counterfactual Worlds",
+      "metric": "Classification 2x2 Interaction Skill",
+      "value": 15.08
+    },
+    {
+      "task": "36-World Held-Out Cross-Modal Counterfactual Diagnostic",
+      "dataset": "36 Unseen-Industry Multimodal Counterfactual Worlds",
+      "metric": "Regression Test R2",
+      "value": 75.06
+    },
+    {
+      "task": "36-World Held-Out Cross-Modal Counterfactual Diagnostic",
+      "dataset": "36 Unseen-Industry Multimodal Counterfactual Worlds",
+      "metric": "Regression 2x2 Interaction Skill",
+      "value": 69.67
+    }
+  ],
+  "sources": []
+}

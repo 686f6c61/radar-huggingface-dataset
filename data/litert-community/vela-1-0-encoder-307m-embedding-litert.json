@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/Vela-1.0-Encoder-307M-Embedding-LiteRT",
   "created_at": "2026-10-18T02:39:22.000Z",
-  "updated_at": "2026-11-04T21:04:10.000Z",
+  "updated_at": "2026-12-23T22:33:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",

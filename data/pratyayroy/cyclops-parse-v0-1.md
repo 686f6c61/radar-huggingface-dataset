@@ -1,86 +1,78 @@
 # pratyayroy/Cyclops-Parse-v0.1
 
 ## Resumen
+Cyclops-Parse-v0.1 es un modelo multimodal de tipo image-text-to-text, ajustado a partir de nvidia/Nemotron-3.5-Parse, orientado al análisis jerárquico de documentos (document parsing y document hierarchy). Lo publica el usuario pratyayroy en Hugging Face y se presenta como fine-tune del modelo base de NVIDIA, con arquitectura declarada como nemotron_parse y pesos en formato safetensors.
 
-Cyclops-Parse-v0.1 es un modelo multimodal de tipo imagen-texto a texto, desarrollado por el usuario pratyayroy, especializado en el análisis de documentos y la extracción de su jerarquía estructural. Se trata de un ajuste fino (fine-tuning) del modelo base nvidia/Nemotron-3.5-Parse, orientado a tareas de document parsing, layout y procesamiento de ficheros DOCX. El modelo está pensado para convertir imágenes de documentos en representaciones estructuradas, preservando la organización jerárquica del contenido.
+El caso de uso principal es convertir documentos en representaciones estructuradas, incluyendo el establecimiento de jerarquía entre secciones, el análisis de layout y el tratamiento de formatos como DOCX. El modelo declara compatibilidad con inferencia conversacional y despliegue con vLLM, y requiere código personalizado (custom_code), lo que condiciona su integración en pipelines.
 
-Con aproximadamente 751 millones de parámetros, el modelo se sitúa en la categoría de modelos compactos, lo que facilita su despliegue en infraestructura moderada. Su pipeline declarado es image-text-to-text, con soporte conversacional y compatibilidad con vLLM. La licencia es OpenMDW-1.1 y el acceso está restringido (gated), requiriendo la aceptación de condiciones en Hugging Face.
+El repositorio tiene un tamaño de 6,2 GB y contiene 750.965.649 parámetros de pesos según los metadatos del Hub. La licencia es openmdw-1.1 y el acceso está restringido (gated): es necesario aceptar las condiciones en la página del modelo antes de descargarlo. El modelo se creó el 15 de diciembre de 2026 y se actualizó el 18 de diciembre de 2026.
 
-Su relevancia radica en la creciente demanda de pipelines automatizados de extracción documental, donde modelos especializados en parsing de layout y jerarquía permiten transformar documentos escaneados o digitales en datos estructurados sin necesidad de modelos de gran escala.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta nemotron_parse; basado en transformer multimodal, detalles no especificados) |
-| Parámetros totales | 750.965.649 (~751 M) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | nemotron_parse (transformer multimodal image-text-to-text; detalles internos no disponibles) |
+| Parametros totales | 750.965.649 (según metadatos de pesos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (no se enumeran cuantizaciones publicadas; pesos en safetensors) |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors (repo de 6,2 GB) |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | safetensors (con custom_code y pipeline image-text-to-text) |
 
 ## Arquitectura y entrenamiento
+El modelo se identifica con la arquitectura `nemotron_parse`, derivada de `nvidia/Nemotron-3.5-Parse`. El pipeline declarado es `image-text-to-text`, por lo que procesa imágenes (páginas o fragmentos de documento) junto con texto y genera texto, en un formato conversacional. Incorpora `custom_code`, es decir, requiere cargar código propio del repositorio en lugar de una configuración estándar de transformers.
 
-La información disponible indica que el modelo se basa en nvidia/Nemotron-3.5-Parse mediante fine-tuning. La etiqueta nemotron_parse sugiere una arquitectura orientada al parsing de documentos, con entrada de imagen y texto y salida de texto estructurado. Se declara compatibilidad con vLLM y con el formato conversacional, lo que implica una interfaz de chat multimodal.
-
-No se han publicado en la información proporcionada detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones técnicas concretas más allá de su especialización en document-parsing, document-hierarchy, docx y layout. El modelo incluye código personalizado (custom_code), lo que implica que su carga requiere confiar en código del repositorio.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni técnicas específicas de atención o decodificación. Los tags indican que es un fine-tune del modelo base y que está orientado a document parsing, document hierarchy, docx y layout. No se documentan innovaciones técnicas destacables en la información disponible.
 
 ## Capacidades
-
-- Parsing de documentos: extracción de contenido a partir de imágenes de documentos.
-- Reconocimiento de jerarquía documental: preservación de la estructura y organización del contenido.
-- Procesamiento de DOCX: manejo de ficheros de ese formato según las etiquetas del modelo.
-- Análisis de layout: identificación de la disposición espacial de los elementos del documento.
-- Interacción conversacional: soporte de pipeline conversacional imagen-texto a texto.
-- Compatibilidad con vLLM para inferencia de alto rendimiento.
-- Capacidades multilingües: no disponibles según los metadatos.
+- Análisis de documentos con imagen y texto como entrada (image-text-to-text), orientado a extracción de contenido estructurado.
+- Detección y establecimiento de jerarquía documental (document hierarchy), incluyendo niveles de sección y estructura.
+- Análisis de layout de página.
+- Tratamiento de documentos en formato DOCX, según los tags del repositorio.
+- Uso conversacional (tag `conversational`), con soporte de interacción multi-turno en la medida en que la arquitectura lo permita.
+- Compatibilidad declarada con vLLM para inferencia de alto rendimiento.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión genérica más allá del parsing, audio o modo de razonamiento explícito.
 
 ## Casos de uso
-
-- Digitalización de archivos administrativos: el modelo puede procesar imágenes de documentos escaneados y devolver contenido estructurado con jerarquía preservada, útil para expedientes y archivos históricos.
-- Extracción de datos de facturas y formularios: al reconocer el layout, permite localizar campos y tablas en documentos comerciales para alimentar sistemas de contabilidad o ERP.
-- Procesamiento de contratos y documentación legal: la capacidad de mantener la jerarquía documental facilita la segmentación en cláusulas y secciones para su posterior revisión o indexación.
-- Conversión de DOCX a representaciones estructuradas: integrable en pipelines que necesitan transformar documentos Word en datos jerárquicos para búsqueda o análisis.
-- Indexación para sistemas RAG: el parsing con estructura permite generar chunks semánticamente coherentes a partir de documentos complejos antes de su almacenamiento en bases vectoriales.
-- Automatización de flujos de revisión documental: combinado con vLLM, puede desplegarse en servicios que procesan lotes de documentos y devuelven su estructura para validación humana o automática.
-- Extracción de contenido de informes técnicos: útil para convertir informes con tablas, secciones y figuras en texto estructurado que alimente herramientas de análisis.
+- Digitalización de facturas y albaranes: el modelo recibe la imagen de la página y devuelve una representación estructurada de campos y secciones; su foco en layout y jerarquía permite conservar la organización del documento original.
+- Extracción de estructura de contratos y documentos legales: se usaría para identificar títulos, cláusulas y subapartados, aprovechando la capacidad de document hierarchy para construir un árbol de secciones.
+- Ingesta de documentación técnica y manuales: el modelo convierte páginas escaneadas o DOCX en texto jerarquizado, adecuado para alimentar bases de conocimiento o índices de búsqueda.
+- Procesamiento de informes financieros y memorias anuales: permite separar tablas, epígrafes y notas al pie mediante el análisis de layout y la salida estructurada.
+- Preprocesado de expedientes administrativos: se integraría en un pipeline que clasifica y segmenta documentos antes de un paso de extracción de entidades o de revisión humana.
+- Extracción de contenido de publicaciones científicas: con la detección de jerarquía se pueden recuperar título, autores, secciones y referencias en un entorno de revisión sistemática.
+- Despliegue en servicios de parsing bajo demanda: la compatibilidad con vLLM permite servir el modelo en un endpoint de inferencia para procesos batch o interactivos de conversión documental.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita. Con ~751 M de parámetros, en precisión completa (fp32) se estiman unos 3 GB solo de pesos; en fp16/bf16 unos 1,5 GB; en cuantización de 8 bits alrededor de 0,75 GB y en 4 bits aproximadamente 0,4 GB, más el overhead de activaciones y del procesador de imagen, que no se detalla.
-- GPU recomendadas: no disponible. Por tamaño, el modelo es apto para GPUs de consumo, aunque el componente de visión y el contexto real pueden incrementar los requisitos.
-- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8 GB o más de VRAM, si bien no hay confirmación oficial en la información proporcionada.
-- Opciones de despliegue: vLLM (declarado en las etiquetas). Otras opciones como llama.cpp, Ollama o TGI no están confirmadas.
+- VRAM estimada para inferencia: el modelo tiene 750.965.649 parámetros; en precisión completa (FP16/BF16) los pesos ocupan aproximadamente 1,5 GB, más el overhead de memoria del procesador de imagen y del código personalizado. Con cuantización de 8 bits se situaría en torno a 0,75-1 GB de pesos, y en 4 bits en torno a 0,4-0,6 GB, sin contar activaciones ni caché.
+- GPU recomendadas: no hay recomendaciones oficiales publicadas. Por tamaño, es viable en GPU de consumo con al menos 8 GB de VRAM; para mayor throughput y soporte de vLLM se recomiendan GPU de centro de datos como A100, H100 o L40S.
+- Cabe en GPU de consumo: sí, por el tamaño de pesos, siempre que se disponga del formato compatible; no se han publicado configuraciones verificadas.
+- Opciones de despliegue: vLLM (mencionado en los tags); no se documentan integraciones con llama.cpp, Ollama ni TGI, y el uso de `custom_code` puede requerir pasos adicionales en frameworks estándar.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cyclops-Parse-v0.1 | ~751 M | no disponible | Parsing de documentos y layout | OpenMDW-1.1 | Gated en Hugging Face |
-| nvidia/Nemotron-3.5-Parse (base) | no disponible | no disponible | Parsing de documentos | no disponible | Hugging Face |
-| Alternativas de parsing documental | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Cyclops-Parse-v0.1 | 750.965.649 | no disponible | image-text-to-text, parsing de documentos | openmdw-1.1 | gated en Hugging Face |
+| nvidia/Nemotron-3.5-Parse | no disponible | no disponible | parsing de documentos | no disponible | base de referencia |
+| Otros modelos de document parsing de tamaño medio | no disponible | no disponible | parsing de documentos | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos suficientes para comparar con otros modelos de la misma categoría más allá del modelo base declarado.
+No se dispone de datos de benchmarks ni de especificaciones de los modelos comparables, por lo que la comparación se limita al modelo base declarado.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles; al ser un fine-tuning de un modelo base, hereda los sesgos de este, que no se documentan.
-- Riesgo de alucinación: no cuantificado; en tareas de extracción documental existe riesgo de generar contenido no presente en la imagen.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide garantizar cobertura multilingüe.
-- Restricciones de licencia: OpenMDW-1.1; deben revisarse los términos concretos para uso comercial y redistribución.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Código personalizado (custom_code): la carga del modelo implica ejecutar código del repositorio, lo que exige revisión de seguridad en entornos de producción.
-- Madurez: versión v0.1 con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de validación en producción.
-- Fecha de creación y actualización en los metadatos: 15 y 17 de diciembre de 2026 respectivamente.
+- Riesgo de alucinación habitual en modelos generativos: las salidas estructuradas de parsing deben validarse, especialmente en campos numéricos y tablas.
+- No se documentan idiomas soportados; el rendimiento multilingüe es desconocido.
+- La longitud de contexto no está disponible, lo que limita la planificación de documentos largos.
+- Acceso restringido (gated): es necesario aceptar las condiciones del repositorio en Hugging Face antes de la descarga.
+- Uso de `custom_code`: la carga del modelo requiere confiar en el código del repositorio y puede no funcionar con herramientas estándar sin ajustes.
+- Licencia openmdw-1.1: conviene revisar sus términos antes de un uso comercial en producción; no se detallan restricciones en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia pública de validación por terceros.
+- No se han publicado benchmarks que permitan comprobar la calidad del fine-tune frente al modelo base.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/pratyayroy/Cyclops-Parse-v0.1
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse

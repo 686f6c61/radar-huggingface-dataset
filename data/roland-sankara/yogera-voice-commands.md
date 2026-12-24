@@ -1,89 +1,81 @@
 # Roland-Sankara/yogera-voice-commands
 
 ## Resumen
+Yogera voice commands es un conjunto de modelos pequenos de clasificacion de audio desarrollados por Roland Sankara, ingeniero de software y IA/ML, para el reconocimiento de palabras clave (keyword spotting) en lenguas africanas. El modelo incluido en este repositorio identifica palabras sueltas de un vocabulario fijo de 16 conceptos en luganda (mas las clases `_unknown_` y `_silence_`), y el repositorio aloja tambien una variante en ingles entrenada sobre Google Speech Commands v0.02.
 
-Yogera Voice Commands es un conjunto de modelos de clasificación de audio basados en CNN pequeñas implementadas con Keras 3, diseñados para el reconocimiento de palabras aisladas (*keyword spotting*) a partir de clips de 1 segundo muestreados a 16 kHz, usando espectrogramas STFT como representación de entrada. Lo desarrolla Roland Sankara en el contexto de la charla *Building ML Models End-to-End with Keras 3* impartida en DevFest Kampala 2026, y se publica bajo licencia Apache 2.0.
-
-El repositorio contiene dos variantes: una para inglés con seis palabras (cat, dog, bird, tree, house) más las clases especiales `_unknown_` y `_silence_`, entrenada sobre Google Speech Commands v0.02, y otra para luganda con 16 palabras grabadas por voluntarios del Proyecto Yogera, que según la model card todavía no está disponible. El modelo resuelve el problema clásico de detección de comandos por voz en entornos con recursos limitados, con un enfoque deliberadamente ligero y didáctico.
-
-Su relevancia actual reside en dos factores: por un lado, demuestra un flujo completo de entrenamiento y despliegue con Keras 3 para tareas de audio; por otro, aborda una lengua de bajos recursos como el luganda, para la que existen muy pocos recursos de reconocimiento de voz públicos. No obstante, la información técnica publicada es muy escasa: no se detallan parámetros, arquitectura exacta ni resultados de evaluación.
+Tecnicamente se trata de una red convolucional (CNN) pequena construida con Keras 3 que opera sobre espectrogramas STFT de 124 x 129 generados a partir de clips de 1 segundo a 16 kHz mono. El modelo de luganda parte del modelo en ingles mediante transfer learning en dos fases y cuenta con 1.626.898 parametros entrenables, de los cuales el 98,7% residen en la capa `Dense(128)`. Su relevancia actual radica en que cubre un hueco poco atendido: el reconocimiento de voz para lenguas africanas de bajos recursos con un modelo ligero, desplegable en navegador o en dispositivos modestos, y con un dataset propio creado con mas de 60 voluntarios.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (Keras 3) sobre espectrogramas STFT |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (audio de 1 segundo, 16 kHz) |
+| Arquitectura | CNN sobre espectrograma STFT (Resizing 32x32, Normalization, Conv2D 32, Conv2D 64, MaxPooling, Flatten, Dense 128, Dense 18, dropout) |
+| Parametros totales | 1.626.898 parametros entrenables (modelo luganda) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; clip de audio de 1 segundo (16.000 muestras a 16 kHz) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, lg |
+| Idiomas soportados | Ingles (en) y luganda (lg) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo Keras; tamano 0.0 GB) |
+| Formato de pesos | `.keras` (Keras 3) |
 
 ## Arquitectura y entrenamiento
+El pipeline de inferencia toma 1 segundo de audio a 16 kHz mono (16.000 muestras), calcula una transformada de Fourier de corta duracion (STFT con `frame_length=255` y `frame_step=128`) para obtener un espectrograma de 124 x 129, y lo clasifica como si fuera una imagen mediante una CNN pequena: redimensionado a 32x32, normalizacion, dos capas convolucionales (32 y 64 filtros), max pooling, aplanado, una capa densa de 128 unidades y una capa de salida densa de 18 clases (16 palabras de luganda mas `_unknown_` y `_silence_`), con dropout como regularizacion.
 
-La model card describe «small Keras 3 CNNs» que operan sobre espectrogramas STFT calculados a partir de audio de 1 segundo a 16 kHz. No se especifica el número de capas, canales, función de activación, tamaño del kernel ni el número total de parámetros. Tampoco se documenta el pipeline de preprocesado (tamaño de ventana STFT, solapamiento, número de bins de frecuencia) ni la estrategia de aumento de datos.
-
-En cuanto a los datos, la variante inglesa se entrenó con Google Speech Commands v0.02 (licencia CC BY 4.0), un corpus estándar de palabras aisladas. La variante luganda se basa en 16 palabras grabadas por voluntarios del Proyecto Yogera, pero la propia model card indica que está «coming soon», por lo que no hay información sobre el volumen de grabaciones, hablantes, condiciones acústicas ni proceso de validación. No se menciona el uso de RLHF, DPO ni ninguna técnica de ajuste fino posterior; tampoco innovaciones como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo.
+El modelo de luganda se entrena mediante transfer learning desde el modelo en ingles (entrenado sobre Google Speech Commands v0.02). La fase 1 congela las capas convolucionales y entrena una nueva capa de salida con tasa de aprendizaje 1e-3; la fase 2 descongela toda la red y ajusta finamente con tasa 1e-4 y early stopping sobre la precision de validacion. El dataset de luganda procede de unas 1.800 grabaciones de mas de 60 voluntarios, recogidas mediante una pagina web publica con consentimiento integrado y sin recoger nombres ni datos de contacto.
 
 ## Capacidades
-
-- Clasificación de audio de palabra aislada (*keyword spotting*) en clips de 1 segundo a 16 kHz.
-- Reconocimiento de seis palabras en inglés: cat, dog, bird, tree, house.
-- Clases especiales `_unknown_` y `_silence_` para rechazar audio fuera de vocabulario y detectar silencio.
-- Variante para 16 palabras en luganda (no disponible todavía según la model card).
-- Entrada basada en espectrogramas STFT; no procesa audio en bruto directamente.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No es un modelo generativo: no produce texto ni transcripciones, solo etiquetas de clase.
-- No soporta visión, audio largo ni streaming continuo más allá de ventanas de 1 segundo.
+- Clasificacion de palabras clave (keyword spotting) en un vocabulario fijo de 16 palabras de luganda: myufu, njeru, nzirugavu, bbulu, kiragala, kyenvu, kkapa, embwa, ennyonyi, omuti, ennyumba, empologoma, emmeeza, ekikopo, emmere y amazzi.
+- Clasificacion adicional de las clases `_unknown_` y `_silence_`.
+- Variante en ingles con vocabulario de cinco palabras (cat, dog, bird, tree, house) mas `_unknown_` y `_silence_`.
+- Salida de probabilidades por clase; la documentacion indica que las predicciones por debajo del 60% de confianza se tratan como "no reconocido".
+- Inferencia en navegador (via Space de Gradio) o en Python con Keras/TensorFlow.
+- No soporta transcripcion de frases ni reconocimiento continuo de voz.
+- No dispone de tool calling, agentes ni capacidades multimodales mas alla del audio.
 
 ## Casos de uso
-
-- **Control por voz en dispositivos embebidos**: al ser una CNN pequeña, puede ejecutarse en microcontroladores o SBC (Raspberry Pi, ESP32 con TensorFlow Lite) para activar acciones locales con palabras clave como «cat» o «house», sin depender de la nube.
-- **Demostración educativa de pipelines de audio con Keras 3**: sirve como ejemplo completo de preprocesado STFT, entrenamiento y exportación para talleres y cursos, tal como se presentó en DevFest Kampala 2026.
-- **Prototipado de interfaces de voz para lenguas de bajos recursos**: la variante luganda, cuando esté disponible, permitirá experimentar con reconocimiento de comandos en una lengua africana con escasos recursos públicos.
-- **Filtro de activación (*wake-word*) en asistentes domésticos**: la clase `_silence_` y `_unknown_` permiten descartar audio irrelevante antes de enviar el flujo a un reconocedor más pesado, reduciendo coste computacional.
-- **Investigación en keyword spotting comparativo**: útil como línea base ligera frente a modelos más grandes en experimentos académicos sobre Speech Commands v0.02.
-- **Aplicaciones de accesibilidad**: comandos vocales simples para controlar funciones básicas en entornos donde no se requiere un vocabulario amplio ni comprensión del lenguaje natural.
+- Juegos de aprendizaje de idiomas: el modelo clasifica palabras sueltas del vocabulario fijo, lo que permite construir juegos de vocabulario luganda (colores, animales, objetos) con verificacion instantanea de la pronunciacion a nivel de palabra.
+- Registro manos libres en comercio: un vendedor de mercado puede dictar palabras clave (productos, cantidades) mediante comandos de una palabra para anotar ventas sin usar teclado.
+- Accesibilidad: personas con dificultades para leer o escribir pueden controlar acciones basicas mediante palabras de comando predefinidas.
+- Pruebas de pruebas de concepto en reconocimiento de voz para lenguas africanas: el modelo sirve como linea base y punto de partida reproducible (notebooks de Colab incluidos) para investigar keyword spotting en luganda.
+- Clasificacion en dispositivos con recursos limitados: el modelo de 1,6 M de parametros y formato `.keras` puede cargarse en entornos de baja capacidad (portatil o edge) para aplicaciones de demo.
+- Recogida de datos y evaluacion comunitaria: permite validar nuevas grabaciones de voluntarios en el sitio yogera-voices.rolandsankara.com clasificandolas frente a las clases existentes.
+- Integracion en aplicaciones web: mediante `gradio_client` contra el Space project-yogera se puede añadir clasificacion de audio sin descargar el modelo.
 
 ## Benchmarks y rendimiento
+Unica metrica publicada en la model card:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Precision en voces no vistas | Parametros |
+|---|---|---|
+| Luganda | 92,7% | 1.626.898 entrenables |
+
+La metrica es precision de clasificacion top-1 (no tasa de error de palabra) medida sobre aproximadamente el 20% de hablantes apartados durante el entrenamiento. No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) ni datos comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; por el tipo de modelo (CNN pequeña sobre espectrogramas de 1 segundo) se espera que quepa en menos de 1 GB, pero no hay cifras publicadas.
-- GPU recomendadas: no disponible. Cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) sería sobradamente suficiente para este tipo de red.
-- Cabe en GPU consumer: previsiblemente sí, aunque no se confirma en la documentación.
-- Opciones de despliegue: Keras 3 (nativo), exportación a TensorFlow Lite o ONNX no documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; con 1,6 M de parametros, la huella de memoria del modelo es pequena (del orden de decenas de MB en precision completa), aunque la model card no proporciona cifras.
+- GPU recomendadas: no se especifican; por tamano, el modelo es ejecutable en CPU y en GPUs de consumo general (no se indica modelo concreto como 4090, A100 o H100).
+- Cabe en consumer GPU: si, dado el tamano del modelo (1,6 M de parametros); no se detalla VRAM exacta.
+- Opciones de despliegue: Keras 3 / TensorFlow en Python, carga directa de `luganda/model.keras` con `keras.saving.load_model`, o inferencia remota via Gradio Space (`gradio_client`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (el formato `.keras` no es compatible con esas herramientas).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Palabras | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Yogera Voice Commands (este) | CNN Keras 3 sobre STFT | 6 (inglés) + 16 (luganda, pendiente) | en, lg | Apache 2.0 | Hugging Face |
-| Google Speech Commands baseline (TensorFlow) | CNN pequeña | 12–35 | en | Apache 2.0 | TensorFlow Hub |
-| Wav2Vec2 / HuBERT fine-tuned para keyword spotting | Transformer auto-supervisado | variable | multilingüe | MIT / Apache 2.0 | Hugging Face |
-| Porcupine (Picovoice) | Motor propietario de wake-word | personalizable | multilingüe | Comercial | SDK propietario |
-
-La comparación cuantitativa de parámetros, contexto y rendimiento no está disponible porque la model card no publica esas métricas para este modelo.
+No se dispone de comparaciones publicadas con otros modelos en la informacion proporcionada. Los modelos de la misma categoria (keyword spotting ligero para lenguas con pocos recursos) no aparecen recogidos en la model card, por lo que la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
-
-- Vocabulario muy reducido: solo seis palabras en inglés y ninguna variante luganda publicada todavía.
-- Entrada restringida a clips de 1 segundo a 16 kHz; no admite audio continuo ni streaming sin segmentación externa.
-- No hay métricas de precisión, recall ni matriz de confusión publicadas, por lo que no se puede evaluar su robustez frente a ruido, acentos o hablantes fuera del corpus de entrenamiento.
-- Riesgo de falsos positivos y falsos negativos en entornos reales no documentado; las clases `_unknown_` y `_silence_` mitigan parcialmente este problema, pero sin datos de evaluación.
-- Sesgos potenciales derivados de Speech Commands v0.02 (hablantes mayoritariamente angloparlantes y condiciones de grabación controladas) no analizados por el autor.
-- La variante luganda no está disponible; no puede usarse en producción.
-- Licencia Apache 2.0 permite uso comercial, pero al no haber evaluación publicada, el uso en producción conlleva riesgo no cuantificado.
-- Repositorio con 0.0 GB de tamaño declarado y 64 descargas: posiblemente los pesos no estén subidos o el tamaño se redondee; conviene verificar los archivos antes de integrarlo.
+- Solo reconoce palabras sueltas sobre un vocabulario fijo de 16 clases; no transcribe frases. Para transcripcion habria que ajustar un modelo tipo Whisper.
+- Dataset pequeno y joven: mas de 60 voces de luganda, mayoritariamente adultos jovenes grabados con moviles en Uganda; puede haber menor precision con ninos, hablantes mayores o acentos regionales fuertes.
+- Espera un clip de aproximadamente 1 segundo con una sola palabra; silencios largos o varias palabras reducen la precision.
+- Riesgo de confusion entre palabras poco representadas o con menos grabaciones limpias; la model card indica que las predicciones con confianza inferior al 60% deben ignorarse.
+- No apto para uso de alto riesgo (decisiones medicas, legales o financieras) sin mas datos y evaluacion.
+- Licencia Apache 2.0: uso comercial permitido con atribucion, aunque la model card no detalla condiciones adicionales sobre datos.
+- El modelo de luganda depende de los pesos del modelo en ingles (derivado de Google Speech Commands v0.02, CC BY 4.0), por lo que conviene revisar las condiciones de atribucion de ese dataset.
+- Las grabaciones originales no se publican en el repositorio.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Roland-Sankara/yogera-voice-commands
-- Demo en vivo (Space): https://huggingface.co/spaces/Roland-Sankara/project-yogera
-- Google Speech Commands v0.02 (dataset de entrenamiento de la variante inglesa): no se proporciona enlace directo en la model card, pero el corpus es público bajo CC BY 4.0.
-- Charla *Building ML Models End-to-End with Keras 3*, DevFest Kampala 2026: no se proporciona enlace en la información disponible.
+- Hugging Face: https://huggingface.co/Roland-Sankara/yogera-voice-commands
+- Space de demostracion: https://huggingface.co/spaces/Roland-Sankara/project-yogera
+- Juego: https://yogera.vercel.app
+- Recogida de voces (colaboracion): https://yogera-voices.rolandsankara.com
+- Notebook de entrenamiento 1: https://colab.research.google.com/drive/1qUG4PAdrk20DPbw9EQ0D28ObXigpbv0a?usp=sharing
+- Notebook de entrenamiento 2: https://colab.research.google.com/drive/1Bd8-XlE4tCUAVDkDYhvKLBdmZNQgg1rH?usp=sharing
+- Notebook de entrenamiento 3: https://colab.research.google.com/drive/1efuGTLVPDs0CH9TZnJWNvTTlzc8GOUlt?usp=sharing
+- Perfil del autor: https://www.linkedin.com/in/roland-sankara-808162192/
+- Dataset base en ingles: dataset `google/speech_commands` (Google Speech Commands v0.02, CC BY 4.0)

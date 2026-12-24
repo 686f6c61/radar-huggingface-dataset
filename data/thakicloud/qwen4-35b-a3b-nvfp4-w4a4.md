@@ -2,66 +2,64 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-W4A4 es una cuantización NVFP4 (4 bits en pesos y activaciones) del modelo Qwen/Qwen4-35B-A3B, publicada por ThakiCloud como vista previa de investigación (v0.1). Se trata de una reproducción de métodos existentes mediante el recetario NVFP4 de `llmcompressor`, no de un algoritmo nuevo: únicamente los pesos de los expertos enrutados (routed experts) se cuantizan a FP4 E2M1 con escalas FP8 por grupo de 16, mientras que atención, expertos compartidos, router, embeddings, `lm_head`, la tabla PLE, la cabeza MTP y la torre de visión permanecen en BF16.
+Qwen4-35B-A3B-NVFP4-W4A4 es una cuantización NVFP4 (4 bits en pesos y activaciones) del modelo Qwen/Qwen4-35B-A3B, publicada por ThakiCloud como research preview (v0.1). Solo los pesos y activaciones de los expertos enrutados del MoE se cuantizan a FP4; el resto de componentes (atención, expertos compartidos, router, embeddings, `lm_head`, tabla de embeddings N-gram PLE, cabeza MTP y torre de visión) se mantienen en BF16. El checkpoint reduce la huella en GPU de 66,29 GiB (BF16) a 23,21 GiB medidos al cargar, pero el archivo de pesos alcanza 67,4 GB porque la tabla PLE en BF16 ocupa unos 41 GB.
 
-El modelo base es un Mixture-of-Experts (MoE) multimodal de Qwen con 35B parámetros totales y 3B activos, orientado a generación de texto e image-text-to-text. La cuantización reduce la memoria de pesos en GPU de 66,29 GiB (BF16) a 23,21 GiB medidos al cargar, con una caída de precisión de solo 0,73 puntos porcentuales en un conjunto de desarrollo interno de 965 ítems (84,56 % BF16 frente a 83,83 % W4A4).
+La cuantización se construyó con la receta NVFP4 estándar de `llmcompressor` (esquema `nvfp4-pack-quantized`: FP4 E2M1 con grupo 16 y escala FP8, más escalas de entrada calibradas de forma estática). En pruebas internas de ThakiCloud sobre un conjunto de desarrollo de 965 ítems, el modelo pierde 0,73 puntos porcentuales de precisión frente a BF16 (83,83 % frente a 84,56 %), con un intervalo de confianza del 95 % de [-2,31, +0,92] pp, por lo que no se establece no-inferioridad. Con decodificación especulativa MTP (1 token) y concurrencia 64 en una B200, alcanza 7.303 tokens/s de salida frente a 4.162 del BF16 sin MTP.
 
-Es relevante porque demuestra una ruta nativa FP4 de tensor cores (kernel `TrtLlmNvFp4ExpertsMonolithic`) en vLLM con decodificación especulativa MTP integrada, alcanzando hasta 7.303 tokens/s a concurrencia 64 en una B200. No obstante, el autor advierte explícitamente de que no hay evaluación independiente a gran escala ni prueba estadística de no inferioridad.
+Es relevante para desarrolladores que necesitan servir un MoE de gran tamaño en menos VRAM y con mayor throughput en GPUs Blackwell, pero debe tratarse como un checkpoint experimental: solo se ha verificado con una build concreta de vLLM y no hay evaluación independiente a gran escala.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture-of-experts) transformer multimodal; 40 capas MoE × 256 expertos enrutados |
-| Parametros totales | 35B (según nombre del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (según nombre del modelo base) |
-| Longitud de contexto | no disponible en la model card; en el ejemplo de despliegue se usa `--max-model-len 16384` |
-| Tipos de cuantizacion | NVFP4 W4A4 en expertos enrutados (pesos FP4 E2M1, grupo 16, escala FP8; activaciones de entrada 4 bits con `input_scale` calibrada); resto en BF16 |
-| Idiomas soportados | en, ko, ja, zh, ar |
+| Arquitectura | Transformer MoE con cabeza de predicción multi-token (MTP), torre de visión y tabla de embeddings N-gram (PLE); tipo `qwen4_moe` |
+| Parámetros totales | 56,8 B (modelo base); 35 B y 3 B activos según el nombre del ID, no detallado en la model card |
+| Parámetros activos | No disponible de forma explícita (el ID indica A3B, es decir, ~3 B activos) |
+| Longitud de contexto | Hasta 16.384 tokens en la configuración verificada (`--max-model-len 16384`); capacidad de KV en BF16 de 4,62 M tokens en B200 |
+| Tipos de cuantización | NVFP4 W4A4 en expertos enrutados (4 bits FP4 E2M1, grupo 16, escala FP8; activaciones de entrada 4 bits con escala calibrada); resto en BF16 |
+| Idiomas soportados | Inglés, coreano, japonés, chino y árabe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`compressed-tensors`, esquema `nvfp4-pack-quantized`) |
-| Tamaño del repo | 67,4 GB (la tabla PLE en BF16 ocupa ~41 GB) |
-| Memoria de pesos en GPU (medida al cargar) | 23,21 GiB (BF16: 66,29 GiB) |
-| Tensores cuantizados | 30.720 lineales (40 capas × 256 expertos × gate/up/down) |
-| Librería | transformers |
+| Formato de pesos | Safetensors (formato de `compressed-tensors`, librería `transformers`); compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con 40 capas de mezcla de expertos, 256 expertos enrutados por capa, expertos compartidos, router, tabla de embeddings N-gram (PLE), cabeza MTP para decodificación especulativa y torre de visión. En esta cuantización solo los pesos y activaciones de los expertos enrutados pasan a NVFP4; el resto de componentes se mantiene en BF16 para preservar calidad, incluida la tabla PLE que domina el tamaño del checkpoint.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas de mezcla de expertos, cada una con 256 expertos enrutados. La cuantización afecta únicamente a los expertos enrutados: 40 capas × 256 expertos × 3 matrices (gate, up, down) = 30.720 capas lineales convertidas a `nvfp4-pack-quantized`, con pesos FP4 E2M1 agrupados en bloques de 16 con escala FP8 y activaciones de entrada también en 4 bits mediante escalas estáticas calibradas. En los logs del servidor vLLM se observa el kernel `TrtLlmNvFp4ExpertsMonolithic [w=nvfp4, a=nvfp4]` en las 40 capas MoE.
 
-La cuantización se realizó con el preset NVFP4 de `QuantizationModifier` de `llmcompressor`, con escalas de entrada estáticas calibradas sobre 489 muestras: texto público (FineWeb-2, FineWeb-Edu, FineMath, Dolly-15k, GSM8K) más muestras generadas por un Qwen3.8-27B interno a partir de semillas de Dolly y GSM8K. No se usaron datos restringidos (AI-Hub ni similares) y los datos de calibración no se redistribuyen. La variante W4A16 no requiere calibración. La innovación técnica destacable es la ruta nativa FP4 en tensor cores para los expertos MoE, combinada con la cabeza MTP en BF16 que permite decodificación especulativa sin pesos adicionales.
+Todo lo demás permanece en BF16: mecanismo de atención, expertos compartidos, router, embeddings, `lm_head`, la tabla de embeddings N-gram (PLE), la cabeza MTP y la torre de visión. La sección `quantization_config.ignore` incluye `re:^mtp\..*` para que la cabeza MTP en BF16 se cargue en vLLM. El autor indica explícitamente que esta es una reproducción de métodos existentes con la receta NVFP4 de `llmcompressor`, no un algoritmo nuevo. No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición, RLHF/DPO) ni si hubo ajuste adicional tras la cuantización más allá de la calibración estática.
+
+La decodificación especulativa nativa MTP no requiere pesos adicionales: el checkpoint ya incluye la cabeza MTP en BF16. Se recomienda `num_speculative_tokens=1`; con 3 tokens carga, pero reduce la capacidad de KV caché.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno (pipeline `text-generation`).
-- Procesamiento multimodal image-text-to-text mediante la torre de visión en BF16.
-- Soporte de tool calling y function calling nativo en vLLM (`--enable-auto-tool-choice --tool-call-parser qwen4`).
-- Modo de razonamiento con parser dedicado (`--reasoning-parser qwen4`).
-- Decodificación especulativa MTP integrada en el checkpoint (1 token recomendado; 3 tokens también carga).
-- Capacidades multilingües en inglés, coreano, japonés, chino y árabe.
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Uso de agentes y razonamiento multi-paso mediante tool calling y contexto largo (hasta 16.384 tokens en la configuración verificada).
+- Generación de texto en inglés, coreano, japonés, chino y árabe.
+- Razonamiento y modo de razonamiento configurable mediante `--reasoning-parser qwen4` (la model card menciona etiquetas think).
+- Capacidades de visión por la torre de visión en BF16 (pipeline `image-text-to-text`).
+- Soporte de tool calling y function calling nativo (`--enable-auto-tool-choice --tool-call-parser qwen4`).
+- Decodificación especulativa mediante la cabeza MTP incluida en el checkpoint.
+- Modelo MoE con 256 expertos enrutados por capa, lo que permite activar solo una fracción de parámetros por token.
+- Compatible con endpoints (`endpoints_compatible`) y pipeline `text-generation` de `transformers`.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling para consultar sistemas internos (pedidos, incidencias) gracias al soporte nativo de function calling en vLLM y a la ventana de contexto configurable hasta 16.384 tokens.
-- Generación de código en producción: puede integrarse en pipelines de CI/CD como asistente de revisión o generación de parches, aprovechando el parser de razonamiento y el tool calling para invocar herramientas de test y lint.
-- Despliegue de agentes autónomos sobre GPU única: con 23,21 GiB de pesos en GPU cabe en una B200 o H100 y permite servir agentes con razonamiento multi-paso y decodificación especulativa MTP para reducir latencia.
-- Procesamiento de documentos con imágenes: al ser image-text-to-text con torre de visión en BF16, sirve para extracción de información de capturas, formularios o diagramas combinada con generación de texto estructurado.
-- Servicio multilingüe para mercados asiáticos y árabe: cubre inglés, coreano, japonés, chino y árabe, útil para plataformas de soporte o moderación en esas regiones.
-- Evaluación e investigación de cuantización FP4: el checkpoint sirve como referencia reproducible para estudiar el impacto de NVFP4 W4A4 en modelos MoE, con métricas de throughput y precisión publicadas por el autor.
-- Inferencia de alto throughput en producción: con hasta 7.303 tokens/s a concurrencia 64 en B200 (W4A4 + MTP1), es adecuado para cargas de generación masiva donde el coste por token es crítico.
+- Servicio de inferencia de bajo coste en GPUs Blackwell: con 23,21 GiB de pesos cargados en GPU, el modelo cabe en una B200 o B100 y libera memoria para la caché KV, lo que permite mayor concurrencia que la versión BF16 (66,29 GiB).
+- Generación de texto multilingüe en entornos de investigación: cubre inglés, coreano, japonés, chino y árabe con un único checkpoint y licencia Apache-2.0, adecuado para prototipos de asistentes multilingües.
+- Agentes y automatización con tool calling: el servidor vLLM verificada soporta `--enable-auto-tool-choice` y parser Qwen4, por lo que se puede integrar como backend de agentes que ejecutan herramientas en flujos multi-paso.
+- Procesamiento de documentos con imágenes: al conservar la torre de visión en BF16 y el pipeline `image-text-to-text`, puede usarse para descripción de imágenes y preguntas sobre documentos escaneados dentro del límite de 16.384 tokens de contexto.
+- Evaluación y benchmarking de cuantización NVFP4: sirve como referencia para comparar el impacto de W4A4 en MoE con MTP frente a BF16 en una B200.
+- Despliegue con decodificación especulativa: con `--speculative-config '{"method":"mtp","num_speculative_tokens":1}'` se obtiene hasta 7.303 tokens/s de salida a concurrencia 64, útil en entornos de alta demanda con respuestas cortas.
 
 ## Benchmarks y rendimiento
 
-Precisión en conjunto de desarrollo interno del autor (965 ítems, orientado a knowledge-choice y tool-call, multilingüe; no es un benchmark público):
+Precisión en conjunto de desarrollo interno de ThakiCloud (965 ítems, conocimiento y tool calling, multilingüe; no es un benchmark público):
 
-| Configuración | Precisión | Δ vs BF16 | Nota |
+| Configuración | Precisión | Δ frente a BF16 | Notas |
 |---|---|---|---|
-| BF16 | 84,56 % | — | Referencia |
-| W4A4 | 83,83 % | -0,73 pp | IC 95 % [-2,31, +0,92] pp; potencia insuficiente, no inferioridad no establecida |
+| BF16 | 84,56 % | — | 47 ítems truncados a 8.192 tokens |
+| W4A4 | 83,83 % | -0,73 pp | 51 ítems truncados; IC 95 % [-2,31, +0,92] pp, potencia insuficiente |
 
-Throughput en una NVIDIA B200 (driver 580.65.06), prompts DEV, prefix caching desactivado, mediana de 3 ejecuciones (dispersión ≤ 3 %), en tokens de salida por segundo:
+Degradación a nivel de logits: KL_topk 0,117 y acuerdo top-1 del 87,96 % frente al BF16, comparado con 0,0099 y 98,1 % en la línea base BF16 vs BF16; perplejidad +1,79 %.
+
+Throughput de tokens de salida por segundo en una NVIDIA B200 (driver 580.65.06, prompts de desarrollo, prefix caching desactivado, mediana de 3 ejecuciones):
 
 | Configuración | c=1 | c=8 | c=64 |
 |---|---|---|---|
@@ -70,44 +68,40 @@ Throughput en una NVIDIA B200 (driver 580.65.06), prompts DEV, prefix caching de
 | BF16 + MTP1 | 471 | 1.972 | 5.552 |
 | W4A4 + MTP1 | 481 | 2.408 | 7.303 |
 
-Advertencias de medición del autor: las ramas BF16 y W4A4 se ejecutaron seguidas en el mismo pod, pero MTP-off y MTP-on fueron trabajos separados (mismo modelo de GPU, nodo físico no registrado); las ratios observadas no son un experimento emparejado estricto. La preservación de calidad con MTP solo se comprobó a concurrencia ≤ 13. No se midió calidad con caché KV en BF16.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 23,21 GiB de pesos en GPU medidos al cargar (frente a 66,29 GiB en BF16). La tabla PLE en BF16 (~41 GB del checkpoint) no reside en GPU en la configuración del autor; el uso de memoria host no se midió.
-- GPU recomendadas: NVIDIA B200 (única GPU donde se verificó y midió). Requiere soporte de tensor cores FP4 nativos para la ruta NVFP4.
-- Cabe en GPU consumer: no disponible; no se ha verificado en RTX 4090 ni similares, y la ruta NVFP4 depende de hardware con soporte FP4.
-- Opciones de despliegue: vLLM OpenAI, verificado solo con la imagen `vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286` (reporta `0.1.dev26393+gf247de72b`). No se probaron otras builds; si la build carece de soporte Qwen4 NVFP4 MoE puede fallar al cargar. Flags verificados: `--trust-remote-code --tensor-parallel-size 1 --max-model-len 16384 --kv-cache-dtype nvfp4 --attention-config.indexer_kv_dtype fp8 --reasoning-parser qwen4 --enable-auto-tool-choice --tool-call-parser qwen4`.
-- Decodificación especulativa: `--speculative-config '{"method":"mtp","num_speculative_tokens":1}'` (1 token recomendado; 3 tokens carga pero reduce la capacidad de KV).
-- Latencia y throughput: ver tabla de benchmarks (hasta 7.303 tokens/s a c=64 con W4A4 + MTP1 en B200).
-- Capacidad de KV cache: 4,62 M tokens en BF16 con 1 token MTP frente a 3,67 M tokens (según la model card).
+- VRAM de pesos medidos al cargar: 23,21 GiB en NVFP4 frente a 66,29 GiB en BF16 (sin contar la tabla PLE, que no queda residente en GPU en la configuración del autor; el uso en memoria host no se midió).
+- Archivo en disco: 67,4 GB, dominado por la tabla PLE en BF16 (~41 GB).
+- GPU de referencia de las medidas: NVIDIA B200 (Blackwell, requerida para la ruta nativa FP4 tensor-core). No se han probado otras GPUs.
+- Opción de despliegue verificada: imagen `vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286` (versión `0.1.dev26393+gf247de72b`), con los flags del ejemplo de la model card, incluidas caché KV en NVFP4 y `indexer_kv_dtype fp8`.
+- No se han verificado llama.cpp, Ollama ni TGI; la model card solo menciona vLLM.
+- Capacidad de KV en B200 con KV BF16: 4,62 M tokens; baja a 3,67 M tokens con 1 token MTP. El comportamiento con contextos largos y presión de KV no está probado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión (dev interno) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThakiCloud/Qwen4-35B-A3B-NVFP4-W4A4 | 35B totales / 3B activos | 16.384 (config verificada) | 83,83 % W4A4; 84,56 % BF16 | Apache-2.0 | Hugging Face, vLLM (build específica) |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | 84,56 % (referencia del autor) | Apache-2.0 | Hugging Face |
-| Variantes FP8/NVFP4-PLE de terceros | 35B totales / 3B activos | no disponible | no disponible | no disponible | mencionadas por el autor como existentes, sin datos |
+| ThakiCloud/Qwen4-35B-A3B-NVFP4-W4A4 | 56,8 B totales (35 B / 3 B activos según ID) | 16.384 en config verificada | NVFP4 W4A4 en expertos, resto BF16 | Apache-2.0 | HF, 68 descargas, research preview |
+| Qwen/Qwen4-35B-A3B | 56,8 B totales | No disponible | BF16 | Apache-2.0 | HF, modelo base oficial |
+| Variantes FP8/NVFP4-PLE mencionadas por terceros | No disponible | No disponible | PLE en FP8/NVFP4 en lugar de BF16 | No disponible | No detallado; la model card indica que existen archivos más pequeños |
 
-No se dispone de datos de benchmarks públicos ni de comparativas con modelos de otros fabricantes en la información proporcionada.
+No se han publicado comparativas de benchmarks públicos frente a otras cuantizaciones del mismo modelo base; el único contraste cuantitativo disponible es frente al BF16 del propio Qwen4-35B-A3B.
 
 ## Limitaciones y advertencias
 
-- Vista previa de investigación: sin evaluación independiente a gran escala y sin prueba estadística de no inferioridad; no debe describirse como sin pérdida (lossless).
-- La caída de precisión de 0,73 pp tiene un intervalo de confianza del 95 % de [-2,31, +0,92] pp, lo que indica potencia insuficiente para establecer no inferioridad.
-- El truncado a 8.192 tokens afectó la comparación (47 ítems truncados en BF16, 51 en W4A4); las diferencias por idioma están dentro del ruido de muestra pequeña.
-- Rendimiento medido en una única B200 con salidas cortas; el comportamiento en contexto largo y con presión de KV no está probado.
-- MTP reduce la capacidad de KV cache (de 4,62 a 3,67 M tokens con 1 token MTP) y su preservación de calidad solo se comprobó a concurrencia ≤ 13.
-- La tabla PLE se mantiene en BF16, por lo que el checkpoint (67,4 GB) es mayor que variantes con PLE en FP8/NVFP4 publicadas por otros.
-- Verificado con una sola build de vLLM; otras builds pueden fallar al cargar si no soportan Qwen4 NVFP4 MoE.
-- Calidad por idioma no validada por separado más allá del desglose del conjunto de desarrollo.
-- Riesgo de alucinación y sesgos: no se documentan sesgos específicos ni tasas de alucinación en la información disponible; aplican los del modelo base Qwen4-35B-A3B.
-- Uso comercial: la licencia Apache-2.0 del modelo base lo permite, pero el autor no ofrece garantía alguna y recomienda evaluar en la carga de trabajo propia antes de confiar en él.
+- Research preview: no hay demostración de no-inferioridad estadística frente a BF16 ni evaluación independiente a gran escala. No debe describirse como "sin pérdida".
+- La degradación a nivel de logits es real (KL_topk 0,117 frente a un suelo BF16 vs BF16 de 0,0099), aunque no se haya traducido en diferencia medible de precisión en el conjunto de desarrollo interno.
+- Bits efectivos por parámetro: aproximadamente 9,5 en el conjunto del checkpoint; solo los expertos enrutados son 4 bits, no es un archivo 4-bit completo.
+- La tabla PLE en BF16 hace que el archivo sea mucho mayor que las variantes FP8/NVFP4-PLE publicadas por otros; la cuantización de PLE está planificada.
+- Rendimiento medido solo en una B200 con respuestas cortas; el comportamiento con contexto largo y alta presión de KV no está probado. Las medidas con MTP activado y desactivado se ejecutaron en trabajos separados, no en un experimento emparejado estricto.
+- Solo se ha probado una build concreta de vLLM; otras versiones pueden fallar al cargar si no tienen soporte de MoE NVFP4 de Qwen4.
+- Idiomas: los mismos que el modelo base; la calidad por idioma no se ha validado por separado más allá del desglose del conjunto de desarrollo.
+- El uso de memoria host por la tabla PLE no se midió; el despliegue debe planificarse con RAM suficiente.
+- Licencia Apache-2.0 heredada del modelo base; el repositorio incluye avisos en `LICENSE`. No hay indicaciones de restricciones adicionales, pero el estado de preview desaconseja uso directo en producción sin evaluación propia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ThakiCloud/Qwen4-35B-A3B-NVFP4-W4A4
+- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/Qwen4-35B-A3B-NVFP4-W4A4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Tarjeta en coreano: https://huggingface.co/ThakiCloud/Qwen4-35B-A3B-NVFP4-W4A4/blob/main/MODEL_CARD.ko.md
-- Imagen de vLLM verificada: `vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286`
+- Model card en coreano: MODEL_CARD.ko.md (en el mismo repositorio de Hugging Face)
+- Imagen de vLLM utilizada: `vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286`

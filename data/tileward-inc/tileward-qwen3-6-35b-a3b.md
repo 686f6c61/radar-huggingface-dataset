@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Tileward-Qwen3.6-35B-A3B es un modelo de generacion de texto de arquitectura Mixture-of-Experts (MoE) desarrollado por Tileward-Inc, derivado del modelo base Qwen/Qwen3.6-35B-A3B. Con 35.000 millones de parametros totales y un regimen de activacion dispersa, esta pensado para cargas de generacion de texto en produccion donde el coste por token activo importa tanto como la calidad de salida. La ficha del repositorio lo clasifica como modelo base cuantizado sobre Qwen, lo que indica un proceso de adaptacion o reempaquetado sobre los pesos originales.
+Tileward-Qwen3.6-35B-A3B es un modelo de generacion de texto de arquitectura Mixture of Experts (MoE) publicado por Tileward-Inc en Hugging Face. Se trata de una variante cuantizada del modelo base Qwen/Qwen3.6-35B-A3B, desarrollado por el equipo Qwen (Alibaba), y se distribuye bajo licencia Apache 2.0 con acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargarlo.
 
-El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones de atribucion mas alla de las habituales de la licencia, y esta disponible en Hugging Face con acceso restringido (gated): es necesario aceptar las condiciones del repositorio antes de descargar los pesos. El repositorio figura con 0 GB de tamano declarado y sin descargas ni valoraciones en el momento de la consulta, por lo que se trata de una publicacion reciente y practicamente sin adopcion registrada.
+El modelo esta orientado a generacion de texto en ingles y otros idiomas, con un diseno MoE que en la nomenclatura del autor sugiere 35.000 millones de parametros totales y del orden de 3.000 millones activos por token, lo que reduce el coste computacional en inferencia frente a un modelo denso equivalente. La model card declara un resultado de 82,8 % de accuracy en MMLU (5-shot) como unico benchmark oficial.
 
-La relevancia de esta ficha es doble: por un lado, documenta una variante MoE de 35B con contexto presumiblemente amplio (heredado de la familia Qwen3.6) y licencia permisiva; por otro, advierte de que la informacion publica es muy limitada y de que los unicos datos de rendimiento disponibles son los declarados por el autor, no verificados de forma independiente.
+Su relevancia actual reside en que ofrece el rendimiento de un modelo de 35B en una huella de inferencia mucho menor gracias al enrutamiento disperso de expertos, lo que facilita su despliegue en GPU de consumo y en infraestructura de produccion con vLLM, llama.cpp u Ollama. El repositorio aparece con 0 descargas y 0 likes en el momento de la consulta, y con un tamano de 0,0 GB, lo que sugiere que los pesos pueden no estar publicados o residir en un repositorio externo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; detalles de capas no disponibles |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, sin confirmacion en la informacion proporcionada) |
+| Arquitectura | MoE (Mixture of Experts), transformer disperso; detalles internos no disponibles |
+| Parametros totales | 35B (segun nomenclatura del identificador) |
+| Parametros activos | ~3B (segun nomenclatura del identificador; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio se describe como base_model:quantized) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | cuantizacion aplicada sobre el modelo base (el tag indica quantized); formatos concretos no disponibles |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (tamano del repo declarado: 0.0 GB) |
+| Formato de pesos | no disponible (tamano del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts, segun la etiqueta `moe` del repositorio y la nomenclatura del identificador (35B-A3B), que en la convencion de la familia Qwen indica 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token. Esta configuracion permite un coste de computo por token comparable a un modelo denso de ~3B mientras se mantiene la capacidad de representacion de un modelo de 35B, lo que reduce el coste de inferencia y el consumo de VRAM en comparacion con un denso equivalente.
+El modelo emplea una arquitectura Mixture of Experts: un transformer en el que cada token activa solo una fraccion de los parametros totales mediante un router que selecciona un subconjunto de expertos. Con 35B parametros totales y aproximadamente 3B activos, el coste de calculo por token se aproxima al de un modelo denso de ~3B, mientras que la capacidad de representacion se mantiene en el rango de 35B. Este modelo es una variante cuantizada del Qwen3.6-35B-A3B original de Qwen, por lo que el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) corresponde al modelo base y no se detalla en la informacion disponible.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF, DPO o ajuste supervisado adicionales sobre el modelo base Qwen/Qwen3.6-35B-A3B. Tampoco se documentan innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento) mas alla de lo que herede del modelo base original. Cualquier afirmacion sobre el proceso de entrenamiento de Tileward-Inc seria especulativa y no se incluye aqui.
+No se dispone de informacion sobre innovaciones tecnicas adicionales del modelo base (attention lineal, decodificacion especulativa, tecnicas de enrutamiento concretas) ni sobre si el modelo base emplea etiquetas think para modo razonamiento. Tampoco se detalla el metodo de cuantizacion aplicado por Tileward-Inc ni los niveles de precision resultantes.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo `text-generation`, segun el pipeline declarado.
-- Razonamiento y respuesta a preguntas de conocimiento general, con un 82,8% de accuracy declarado en MMLU en configuracion de 5 ejemplos (few-shot).
-- Capacidad multilingue: no documentada en la informacion disponible; no debe asumirse soporte de idiomas distintos del ingles sin verificacion.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multimodales (vision, audio): no documentadas; el pipeline es exclusivamente de texto.
-- Modo de razonamiento explicito (etiquetas think): no documentado para esta variante.
+- Generacion de texto autoregresiva en el pipeline text-generation.
+- Razonamiento y comprension del lenguaje segun la nomenclatura del modelo base Qwen3.6.
+- Soporte de codigo y matematicas: probable por herencia del modelo base, aunque no se documenta explicitamente en la informacion disponible.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; no se detallan los idiomas soportados.
+- Capacidades especiales (vision, audio, modo pensamiento): no disponibles.
 
 ## Casos de uso
 
-- Generacion de texto a gran escala con coste controlado: gracias a la activacion dispersa (~3B activos sobre 35B totales), el modelo puede servir volumen alto de peticiones con un coste por token inferior al de un denso de 35B, adecuado para resumenes, redaccion y reescritura en batch.
-- Respuesta a preguntas sobre documentacion tecnica: el rendimiento declarado en MMLU (82,8%) sugiere competencia en conocimiento general; puede integrarse en un pipeline RAG que inyecte contexto recuperado y use el modelo como generador final.
-- Clasificacion y etiquetado de contenido a escala: tareas de extraccion de entidades, categorizacion y moderacion asistida donde el throughput importa mas que la latencia interactiva.
-- Generacion asistida en herramientas internas: autocompletado de textos, borradores de correos y plantillas, siempre que se valide la calidad en el idioma objetivo antes de desplegar.
-- Base para fine-tuning especifico de dominio: al publicarse con licencia Apache 2.0 y pesos abiertos (acceso gated), es viable ajustarlo sobre datos propios para sectores regulados o vocabulario especializado.
-- Experimentacion e investigacion en arquitecturas MoE: util como punto de partida para estudiar tecnicas de cuantizacion y despliegue de modelos dispersos de 35B en infraestructura limitada.
+- Despliegue de inferencia de alto rendimiento con coste de GPU reducido: al activar ~3B parametros por token, el modelo puede servirse en una unica GPU de 24 GB con cuantizacion, algo inviable para un denso de 35B.
+- Generacion de texto en produccion con vLLM: el soporte de MoE en vLLM permite batching continuo y throughput elevado; adecuado para APIs de texto generativo.
+- Chatbots y asistentes conversacionales de dominio general: el modelo base Qwen3.6 esta orientado a generacion de texto en multiples turnos, aunque la longitud de contexto no esta documentada.
+- Evaluacion comparativa en investigacion: el resultado de 82,8 % en MMLU (5-shot) permite usarlo como referencia rapida frente a otros MoE de tamano similar.
+- Prototipado local en estaciones de trabajo con RTX 4090: con cuantizacion agresiva (4 bits o inferior), el repo apunta a escenarios de desarrollo y pruebas en consumer GPU.
+- Pipelines de generacion de codigo y documentacion tecnica: si el modelo base Qwen3.6 mantiene las capacidades de codigo de la familia Qwen, podria integrarse en generadores de codigo y revision automatizada, condicionado a verificar capacidad de tool calling, no confirmada.
+- Inferencia en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial sin restricciones copyleft, lo que facilita su incorporacion en productos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card; no verificados de forma independiente.
+Resultados declarados por el autor en el model-index de la model card (no verificados, `verified: false`):
 
-| Benchmark | Configuracion | Metrica | Valor |
-|---|---|---|---|
-| MMLU | 5-shot | accuracy | 82,8 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| MMLU (5-shot) | accuracy | 82,8 % |
 
-No se han publicado en la informacion disponible resultados de HumanEval, GSM8K, MMLU-Pro, MATH ni de evaluaciones multilingues. No se incluyen comparaciones numericas con otros modelos porque no hay datos verificables que las sustenten.
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision al no conocerse el formato de pesos publicado. Como referencia orientativa para un MoE de 35B totales: en FP16 los pesos ocuparian del orden de 70 GB; en cuantizacion de 8 bits, unos 35 GB; en 4 bits, unos 18-20 GB, mas overhead de cache KV y buffers.
-- GPU recomendadas: para FP16, un nodo con 2x A100 80 GB o 1x H100 80 GB; para cuantizacion de 4-8 bits, una unica A100 40 GB o L40S 48 GB resulta suficiente en la mayoria de configuraciones.
-- GPU de consumo: en cuantizacion agresiva (4 bits) podria caber en una RTX 4090 de 24 GB, aunque con margen ajustado para contexto largo; no confirmado por el autor.
-- Opciones de despliegue: vLLM y TGI para servido de alto throughput con soporte MoE; llama.cpp y Ollama para cuantizaciones GGUF en entornos locales, condicionado a que el autor publique dichos formatos (no confirmado).
-- Latencia y throughput: no disponibles. La activacion de ~3B parametros por token deberia situar el throughput por encima de un denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible en la informacion; como referencia por arquitectura, 35B parametros totales en FP16 requieren ~70 GB, en 8 bits ~35 GB y en 4 bits ~17-18 GB.
+- GPU recomendadas: no especificadas por el autor. Por tamano, una A100 80 GB, H100 80 GB o L40S 48 GB cubririan FP16; multiples GPU para tensor parallelism si no hay cuantizacion.
+- Cabe en consumer GPU: si, con cuantizacion a 4 bits o menos en una RTX 4090 (24 GB) o similar, aunque no esta confirmado para esta variante concreta.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI u otras herramientas compatibles con GGUF o safetensors; el formato de pesos no esta documentado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Acceso |
+| Modelo | Parametros totales / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tileward-Qwen3.6-35B-A3B | 35B (MoE) | no disponible (~3B por nomenclatura) | no disponible | Apache 2.0 | Gated en HF |
-| Qwen3.6-35B-A3B (modelo base) | 35B (MoE) | no disponible | no disponible | segun model card original | Abierto en HF |
-| Alternativas densas de ~30-35B | ~30-35B | 30-35B | variable | variable | variable |
+| Tileward-Qwen3.6-35B-A3B | 35B / ~3B (segun identificador) | no disponible | MMLU 82,8 % (5-shot) | Apache 2.0 | Gated en Hugging Face |
+| Qwen/Qwen3.6-35B-A3B (modelo base) | 35B / ~3B | no disponible | no disponible | no disponible | Hugging Face (Qwen) |
+| Otros MoE de ~30-40B (p. ej. Mixtral 8x7B, Qwen MoE) | ~47B / ~13B (Mixtral 8x7B) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que no se establece comparacion numerica. La comparacion mas directa es con el modelo base Qwen/Qwen3.6-35B-A3B, del que esta variante deriva y cuyas capacidades y contexto deberian heredar, aunque Tileward-Inc no documenta diferencias explicitas.
+La tabla anterior incluye el modelo base como referencia directa; los datos concretos de terceros no estaban disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: sin model card detallada, sin idiomas declarados, sin formato de pesos confirmado y con un tamano de repositorio declarado de 0.0 GB, lo que impide verificar el contenido real de la publicacion.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face; la disponibilidad puede cambiar o retirarse sin previo aviso.
-- Benchmarks no verificados: el unico resultado (MMLU 82,8%) es declarado por el autor con `verified: false`; no debe citarse como dato independiente.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluaciones de fidelidad publicadas no puede acotarse su magnitud.
-- Sesgos: no documentados. Al desconocerse la composicion del dataset de entrenamiento y del ajuste, no es posible evaluar sesgos de genero, idioma o dominio.
-- Cobertura idiomatica incierta: no se declaran idiomas soportados; el uso en castellano requiere evaluacion previa propia.
-- Sin garantias de soporte: publicacion con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de mantenimiento activo ni de comunidad.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar las condiciones del gate y los terminos del modelo base Qwen para confirmar que la cadena de licencias es compatible con el despliegue previsto.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que impide descarga anonima o automatizada sin token.
+- Repositorio con 0,0 GB y 0 descargas en la consulta: los pesos pueden no estar alojados, o ser descargas externas; conviene verificar disponibilidad real antes de integrarlo.
+- El unico benchmark declarado (MMLU 82,8 %) esta marcado como no verificado (`verified: false`) y proviene del propio autor; no debe tratarse como una medicion independiente.
+- No se documentan los idiomas soportados ni la longitud de contexto, lo que impide garantizar el comportamiento en castellano o en contextos largos.
+- Riesgo de alucinacion: inherente a los modelos generativos; no se dispone de datos especificos de mitigacion en esta ficha.
+- Sesgos conocidos: no disponibles para esta variante; dependen del modelo base y de los datos de entrenamiento.
+- No se confirma el formato de cuantizacion ni la precision efectiva; en produccion puede haber degradacion de calidad frente al modelo base.
+- Licencia Apache 2.0 sin restricciones copyleft, pero el modelo base puede tener condiciones adicionales no reflejadas en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Qwen3.6-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Dataset MMLU referenciado: https://huggingface.co/datasets/cais/mmlu
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

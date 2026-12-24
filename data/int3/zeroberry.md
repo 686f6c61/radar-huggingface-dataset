@@ -2,91 +2,88 @@
 
 ## Resumen
 
-Zeroberry (`v1.0` / `NWL23`) es un sistema de inteligencia artificial para el juego de tablero tipo Scrabble desarrollado por el usuario int3 y publicado en Hugging Face bajo licencia MIT. Se trata de un modelo entrenado estrictamente desde cero mediante self-play y aprendizaje por refuerzo, sin tablas de evaluación KLV2, sin heurísticas estáticas de equity y sin características estratégicas diseñadas a mano. El sistema se compone de seis checkpoints de redes neuronales en PyTorch que cubren tres roles: una red de propuesta (`Q`-network), un evaluador de estados posteriores (`AS`-network) con ensemble de tres miembros, y una red de creencia sobre el atril del oponente (`belief`).
+Zeroberry es un agente de refuerzo para el juego de tablero tipo Scrabble (variante NWL23 en inglés), desarrollado por int3 y publicado bajo licencia MIT. Se trata de un sistema entrenado desde cero mediante self-play, sin tablas de deja KLV2, sin heurísticas de equity estáticas y sin características estratégicas diseñadas a mano: el modelo aprende puramente del entorno de juego.
 
-El modelo está especializado en el lexicón inglés `NWL23` y resuelve el problema de la toma de decisiones en juegos de tablero con información imperfecta, donde el jugador no conoce las fichas del oponente. Su relevancia radica en que demuestra que es posible alcanzar un rendimiento competitivo frente a bots clásicos como `HastyBot` o `MacondoZig` sin utilizar conocimiento previo del dominio, lo que lo convierte en una referencia metodológica para investigación en RL y self-play aplicado a juegos de tablero.
+El sistema no es un único modelo, sino un conjunto de redes pequeñas (entre 0,88 M y 7,15 M de parámetros) coordinadas con búsqueda y un módulo de creencias sobre las fichas del rival. La versión v1.1 añade 8,77 MB de pesos auxiliares que reducen la latencia de búsqueda unas 5 veces en un Apple M4 Mac Mini (13,7 s de media frente a 65,5 s de la v1.0) y supera al rival MacondoZig v1.0.2 bestbot-infer sin límite de búsqueda con un 51,32 % ± 0,83 % de victorias en 4.096 pares de semillas.
 
-La arquitectura es de tipo transformer ligero con redes de 4 y 10 capas y dimensiones de 192 y 256, con un footprint total de pesos de 130,75 MB. El repositorio ocupa 0,1 GB y no incluye el lexicón `NWL23.kwg`, que está protegido por derechos de autor de NASPA.
+Es relevante porque demuestra que un agente de juego de tablero de dominio complejo (vocabulario, colocación, azar de fichas) puede entrenarse sin conocimiento humano previo y competir con bots basados en tablas y heurísticas, con una huella de pesos de 139,51 MB distribuida en 8 checkpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ligero (redes `ZeroBerryQNet` de 4 capas con `d=192` y `ZeroBerryASNet` de 10 capas con `d=256`); red de creencia con mezcla DP multiset `M=4` |
-| Parametros totales | 21.818.164 (suma de los seis checkpoints: 1.785.088 + 3 x 7.152.823 + 3.789.519 + 1.785.088) |
+| Arquitectura | Conjunto de redes neuronales PyTorch (propuesta Q, evaluador after-state, creencia del rival, evaluador de hoja cacheado) con búsqueda |
+| Parametros totales | Conjunto de 8 checkpoints; el mayor, `zeroberry-as-7.2m-a/b/c`, tiene 7.152.823 parámetros cada uno; el menor, `zeroberry-cached-vleaf-0.9m`, tiene 880.187 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponibles (pesos en PyTorch `.pt`, sin versiones GGUF ni cuantizadas publicadas) |
-| Idiomas soportados | Ingles (lexicon `NWL23`); no disponible para otros idiomas |
-| Licencia | MIT (pesos y codigo Python; `csrc/` en el repositorio de GitHub enlaza con MAGPIE bajo GPL-3.0) |
-| Formato de pesos | PyTorch (`.pt`) y ficheros JSON de calibracion y manifiesto |
+| Longitud de contexto | No disponible (modelo de juego de tablero, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (el lexicón es NWL23, inglés) |
+| Licencia | MIT para pesos y código Python; el directorio `csrc/` en GitHub enlaza con MAGPIE bajo GPL-3.0 |
+| Formato de pesos | `.pt` (PyTorch), más `tau-calibration.json` y `manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-Zeroberry se compone de varias redes neuronales especializadas que cooperan en la toma de decisiones. La red de propuesta `Q` (`ZeroBerryQNet`, 4 capas, `d=192`, 1.785.088 parametros) genera candidatos de jugada. El evaluador de estados posteriores `AS` (`ZeroBerryASNet`, 10 capas, `d=256`, 7.152.823 parametros) se despliega como ensemble de tres miembros (`a`, `b`, `c`) para reducir varianza en la evaluacion. La red de creencia (`M=4` DP multiset mixture, 3.789.519 parametros) modela la distribucion sobre las fichas del atril del oponente, y va acompanada de un observador contrafactual `Q` de 1.785.088 parametros. El fichero `tau-calibration.json` contiene la calibracion `tau(b)` obtenida por split-half en self-play, con valores `[0.0098, 0.0176, 0.0341, 0.0861]`.
+Zeroberry es un sistema de reinforcement learning con self-play diseñado para un juego de tablero de colocación de letras tipo Scrabble. La arquitectura combina varias redes: una red de propuesta `ZeroBerryQNet` (4 capas, dimensión 192, 1,78 M de parámetros); un evaluador de estados posteriores `ZeroBerryASNet` (10 capas, dimensión 256, 7,15 M de parámetros) en un ensemble de tres miembros `a`, `b` y `c`; una red de creencias sobre las fichas del rival (`M=4` mezcla de multiset con programación dinámica, 3,79 M); un observador contrafactual Q emparejado con la red de creencias; y dos módulos ligeros añadidos en la v1.1 (evaluador de hoja cacheado de 0,88 M y seleccionador compacto de movimientos de 1,30 M).
 
-El entrenamiento se realizo integramente mediante self-play con aprendizaje por refuerzo, sin tablas KLV2, sin heuristica estatica de equity y sin caracteristicas estrategicas artesanales. Los checkpoints provienen de distintas generaciones y rondas de entrenamiento (Rung 7, generaciones 10, 11 y 12), lo que indica un proceso iterativo de mejora. No se dispone de informacion sobre el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO, ya que no se trata de un modelo de lenguaje. Las innovaciones destacables son el uso de un evaluador en ensemble, la red de creencia sobre informacion oculta y el modo de busqueda completo con belief, que combina busqueda y modelado del oponente.
+El entrenamiento se realizó íntegramente desde cero mediante self-play, sin tablas de deja KLV2, sin heurísticas de equity estáticas y sin características estratégicas codificadas manualmente. La búsqueda, la calibración de `tau` (valores `[0.0098, 0.0176, 0.0341, 0.0861]` sobre particiones de self-play) y la combinación con la red de creencias conforman el sistema completo. Las evaluaciones usan semillas emparejadas sobre `TEST_SEED = 42` estrictamente reservado.
 
 ## Capacidades
 
-- Generacion de jugadas de Scrabble sobre el lexicón `NWL23` (ingles) mediante redes de propuesta y evaluacion.
-- Evaluacion de estados de tablero con el ensemble `AS` de tres miembros.
-- Modelado de la incertidumbre sobre el atril del oponente mediante la red de creencia (`M=4` DP multiset mixture).
-- Modo de busqueda completo con belief (`Full Search + Belief`), que integra busqueda y creencia para seleccionar jugadas.
-- Modo single-pass (`Q + AS ens3 + TTA` y `Q + AS-a + TTA`) sin busqueda, para inferencia de baja latencia.
-- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues; es un sistema especifico de juego de tablero.
+- Juego de tablero tipo Scrabble (lexicón NWL23, inglés) mediante propuesta de movimientos, evaluación de estados posteriores y búsqueda.
+- Estimación de la distribución de fichas del rival (red de creencias `M=4`).
+- Búsqueda con búsqueda de hoja cacheada y selección de movimientos en rollouts internos.
+- Evaluación de estados con ensemble de tres miembros (`a`, `b`, `c`) y TTA.
+- Modo single-pass sin búsqueda (`Q + AS ens3 + TTA`) y modo single-pass primario (`Q + AS-a + TTA`).
+- Sistema de calibración de `tau` mediante self-play split-half.
+- No dispone de capacidades de generación de lenguaje natural, código, matemáticas ni visión.
 
 ## Casos de uso
 
-- Investigacion en self-play y RL: el modelo sirve como referencia reproducible para estudiar como el self-play sin priors alcanza rendimiento competitivo en juegos de informacion imperfecta, gracias a su codigo abierto y sus checkpoints publicados.
-- Evaluacion de bots de Scrabble: los checkpoints pueden enfrentarse a bots clasicos como `MacondoZig` o `HastyBot` para medir win rate y spread en condiciones controladas, usando los seeds pareados del benchmark.
-- Desarrollo de motores de juego con informacion oculta: la red de creencia y el observador contrafactual son utiles para investigar modelado de oponentes en juegos de cartas o tablero con informacion privada.
-- Inferencia de baja latencia en produccion: el modo single-pass (`Q + AS-a + TTA`) alcanza 36,9 juegos/s en una H100 frente a `HastyBot`, adecuado para servicios que necesitan respuestas rapidas sin busqueda.
-- Entrenamiento de agentes mediante self-play: el codigo y los checkpoints permiten continuar el entrenamiento o adaptar la metodologia a otros lexicones o variantes del juego.
-- Benchmarking de hardware: los modos de busqueda completo y single-pass permiten medir latencia y throughput en distintas GPU (H100, A100, consumer) para comparar configuraciones de despliegue.
+- Evaluación de bots de Scrabble competitivo: el modelo permite medir el rendimiento de otros agentes (por ejemplo, MacondoZig o HastyBot) con semillas emparejadas y sobre un lexicón fijo (NWL23).
+- Investigación en RL sin priors: sirve como banco de pruebas para estudiar el aprendizaje desde cero en dominios con azar y decisiones secuenciales, al no emplear tablas ni heurísticas estáticas.
+- Análisis de búsqueda y evaluación de estados: los distintos modos (single-pass, search + belief) permiten aislar la contribución de cada componente.
+- Despliegue en hardware de consumo: la v1.1 está optimizada para búsqueda nativa en Apple M4 Mac Mini (13,7 s de media), lo que permite usarla como referencia en máquinas sin GPU dedicada.
+- Comparación de módulos de creencia del rival: la red de creencias y el observador contrafactual son reutilizables en otros juegos de información imperfecta.
+- Estudios de calibración: el fichero `tau-calibration.json` y el `manifest.json` con hashes SHA256 permiten reproducir la calibración y auditar las semillas.
 
 ## Benchmarks y rendimiento
 
-| Modo | Oponente | Pares (partidas) | Win rate | Spread | Latencia media / p50 |
-|---|---|---:|---:|---:|---:|
-| Full Search + Belief (`v1.0`) | `MacondoZig v1.0.2 bestbot-infer` (infer=200, trunc=0/68.486) | 4.096 (8.192) | 51,61% ± 0,83% (+3,78σ, p=0,00015) | +1,65 ± 1,42 (+2,28σ) | 16,9 s / 8,2 s (vs 40,9 s / 41,6 s) |
-| Single-Pass (`Q + AS ens3 + TTA`, sin busqueda) | `macondo-tf` (9,6M, zero EG) | 4.000 (8.000) | 51,69% ± 0,83% (+3,98σ) | +3,87 ± 1,46 (+5,19σ) | 54,6 ms / 43,1 ms (vs 77,8 / 58,0 ms) |
-| Single-Pass Primary (`Q + AS-a + TTA`, sin busqueda) | `HastyBot` (KLV2) | 10.000 (20.000) | 58,27% ± 0,55% | +13,48 ± 0,96 | 36,9 juegos/s (1x H100) |
-| Single-Pass Primary (`Q + AS-a + TTA`, sin busqueda) | `Greedy` | 10.000 (20.000) | 73,37% ± 0,54% | +52,72 ± 1,02 | 48,5 juegos/s (1x H100) |
-
-Todas las evaluaciones usan seeds pareados sobre `TEST_SEED = 42` estrictamente held-out, con lexicón `NWL23` y sin priors KLV2 ni estaticos.
+| Modo | Rival | Pares (partidas) | Tasa de victoria | Diferencia | Latencia H100 (media / p50) |
+|---|---|---|---:|---:|---:|
+| Full Search + Belief (v1.1) | MacondoZig v1.0.2 bestbot-infer sin límite (`infer=1000`) | 4.096 (8.192) | 51,32 % ± 0,83 % (+3,11σ, p=0,0019) | +1,59 ± 1,39 (+2,24σ) | 8,0 s / 3,2 s (frente a 37,5 / 22,9) |
+| Full Search + Belief (v1.1) | MacondoZig v1.0.2 bestbot-infer sin límite (`infer=200`) | 4.096 (8.192) | 51,57 % ± 0,81 % (+3,78σ, p=0,00016) | +1,66 ± 1,42 (+2,30σ) | 7,5 s / 3,1 s (frente a 14,0 / 13,1) |
+| Single-Pass (`Q + AS ens3 + TTA`, sin búsqueda) | macondo-tf (9,6 M) | 4.000 (8.000) | 51,69 % ± 0,83 % (+3,98σ) | +3,87 ± 1,46 (+5,19σ) | 54,6 ms / 43,1 ms (frente a 77,8 / 58,0) |
+| Single-Pass primario (`Q + AS-a + TTA`, sin búsqueda) | HastyBot clásico (KLV2) | 10.000 (20.000) | 58,27 % ± 0,55 % | +13,48 ± 0,96 | 36,9 partidas/s (1× H100) |
+| Single-Pass primario (`Q + AS-a + TTA`, sin búsqueda) | Greedy | 10.000 (20.000) | 73,37 % ± 0,54 % | +52,72 ± 1,02 | 48,5 partidas/s (1× H100) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el footprint total de pesos es de 130,75 MB; en precision completa y con overhead de activaciones, cabe holgadamente en cualquier GPU con 2 GB o mas de VRAM.
-- GPU recomendadas: H100 para los benchmarks publicados (36,9 juegos/s en single-pass frente a `HastyBot`); A100 o RTX 4090 son suficientes para inferencia y entrenamiento ligero.
-- Cabe en GPU consumer: si, en cualquier GPU consumer moderna (RTX 3060, 4070, 4090) dado el tamano reducido de los checkpoints.
-- Opciones de despliegue: el codigo es Python/PyTorch y se descarga via `scripts/download_weights.py --revision v1.0` desde el repositorio de GitHub; no se publican integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: en single-pass, 54,6 ms de media (p50 43,1 ms) frente a `macondo-tf` y 36,9 juegos/s en una H100 frente a `HastyBot`; en busqueda completa, 16,9 s de media (p50 8,2 s) frente a `MacondoZig`.
+- VRAM: no disponible de forma explícita para el modo búsqueda; el conjunto completo de pesos ocupa 139,51 MB, por lo que cabe holgadamente en GPUs de consumo para inferencia single-pass.
+- GPU recomendadas: H100 (usada en las evaluaciones de latencia y throughput: 36,9–48,5 partidas/s en single-pass primario).
+- Consumer GPU: sí; el peso total del conjunto lo permite, y la v1.1 se ha optimizado además para Apple M4 Mac Mini (latencia de búsqueda de 13,7 s de media / 10,0 s de mediana).
+- Opciones de despliegue: la rápida descarga y ejecución se realiza mediante el repositorio GitHub (`scripts/download_weights.py --revision v1.1`); no hay información sobre integración en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: single-pass primario 36,9 partidas/s contra HastyBot y 48,5 partidas/s contra Greedy en 1× H100; búsqueda completa 7,5–8,0 s por movimiento en H100.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Enfoque | Tasa de victoria vs MacondoZig / HastyBot | Licencia |
 |---|---|---|---|---|---|
-| Zeroberry `v1.0` | 21,8M (total, seis checkpoints) | No disponible | 51,61% vs `MacondoZig`; 58,27% vs `HastyBot`; 73,37% vs `Greedy` | MIT (pesos y codigo; `csrc/` GPL-3.0) | Hugging Face y GitHub |
-| `MacondoZig v1.0.2 bestbot-infer` | No disponible | No disponible | Oponente de referencia en el benchmark | No disponible | No disponible en la informacion |
-| `macondo-tf` | 9,6M | No disponible | Oponente en single-pass (51,69% para Zeroberry) | No disponible | No disponible en la informacion |
-| `HastyBot` | No disponible | No disponible | Oponente clasico con KLV2 (58,27% para Zeroberry) | No disponible | No disponible en la informacion |
+| Zeroberry v1.1 | Conjunto RL + búsqueda | 8 checkpoints (máx. 7,15 M) | Self-play desde cero, sin KLV2 | 51,32 % / 58,27 % | MIT (GPL-3.0 en `csrc/`) |
+| MacondoZig v1.0.2 bestbot-infer | Bot con tablas | 9,6 M (`macondo-tf`) | Tablas de deja y heurísticas | Rival de referencia | No disponible |
+| HastyBot clásico | Bot clásico | No disponible | KLV2 | 58,27 % en contra (Zeroberry) | No disponible |
+| Greedy | Estrategia simple | — | Heurística greedy | 73,37 % en contra (Zeroberry) | No disponible |
 
 ## Limitaciones y advertencias
 
-- El lexicón `NWL23.kwg` esta protegido por derechos de autor de NASPA y no se incluye en el repositorio; sin el, el modelo no puede ejecutarse sobre el lexicón para el que fue entrenado.
-- El modelo solo esta entrenado para ingles (`NWL23`); no soporta otros idiomas ni otros lexicones sin reentrenamiento.
-- No es un modelo de lenguaje: no genera texto, codigo, matematicas ni soporta tool calling, agentes o vision.
-- El modo de busqueda completa tiene latencia alta (16,9 s de media, p50 8,2 s), lo que limita su uso en escenarios de tiempo real.
-- El rendimiento frente a `MacondoZig` es ajustado (51,61% ± 0,83%, spread +1,65), por lo que la ventaja es estadisticamente significativa pero pequena.
-- La licencia MIT cubre pesos y codigo Python, pero `csrc/` en el repositorio de GitHub enlaza con MAGPIE bajo GPL-3.0, lo que puede afectar a la distribucion de binarios derivados.
-- No se dispone de informacion sobre sesgos, alucinacion ni comportamiento fuera de la distribucion de entrenamiento; al ser un sistema de juego, el riesgo de alucinacion se traduce en jugadas suboptimas o invalidas.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face, por lo que no hay validacion independiente de la comunidad.
+- El lexicón `NWL23` está protegido por derechos de autor de NASPA y **no se incluye en el repositorio**; sin él no se puede jugar partidas con el modelo.
+- El modelo está entrenado exclusivamente para Scrabble variante NWL23 en inglés; no es un modelo de lenguaje ni admite otras tareas.
+- La latencia de búsqueda es alta sin optimización (`v1.0`: 65,5 s de media en M4), por lo que en producción conviene usar la v1.1 con pesos auxiliares.
+- Parte del código (`csrc/`) enlaza con MAGPIE bajo GPL-3.0, lo que puede afectar a la distribución combinada aunque los pesos sean MIT.
+- Los resultados de benchmark proceden de semillas emparejadas sobre `TEST_SEED = 42`; se recomienda reproducirlos con las mismas semillas y el `manifest.json` incluido.
+- No se han publicado datos sobre sesgos, robustez frente a lexicones distintos o generalización a otros juegos de tablero.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/int3/zeroberry
-- GitHub: https://github.com/int3/zeroberry
-- README de GitHub: https://github.com/int3/zeroberry#readme
-- Descarga de pesos: `scripts/download_weights.py --revision v1.0` (en el repositorio de GitHub)
+- Repositorio GitHub: https://github.com/int3/zeroberry
+- Descarga de pesos: `scripts/download_weights.py --revision v1.1` (o `--revision v1.0`)
